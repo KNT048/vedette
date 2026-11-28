@@ -218,3 +218,17 @@ func TestDistroNoFix_NeverBecomesNotAffected(t *testing.T) {
 		t.Fatalf("the statement's absence closed it: %+v", r.NotAffected)
 	}
 }
+
+// Two files of one distribution may both state a release's package affected with no fix yet (Ubuntu's OSV record and its VEX
+// statement): the one that says why no fix comes is the word, whatever order the rows come in.
+func TestDistroNoFix_TheReasonOfEitherFileIsKept(t *testing.T) {
+	t.Parallel()
+	vex := DistroFix{Distro: "ubuntu", Release: "26.04", Package: "acme-widget", Status: "open"}
+	osv := vex
+	osv.Reason = "negligible"
+	for _, rows := range [][]DistroFix{{osv, vex}, {vex, osv}} {
+		if f, ok := chooseInRelease(rows, "26.04", "2.1.0-1ubuntu2"); !ok || f.Reason != "negligible" {
+			t.Errorf("%+v: chose %+v", rows, f)
+		}
+	}
+}

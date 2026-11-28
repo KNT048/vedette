@@ -244,7 +244,9 @@ func chooseInRelease(rows []DistroFix, release, _ string) (DistroFix, bool) {
 		case distroTriage:
 			triage = f
 		case "open":
-			if open == nil || open.Pro && !f.Pro { // a public release's word over a Pro pocket's
+			// a public release's word over a Pro pocket's; of two alike, the one that says why no fix comes (Ubuntu's OSV record names a
+			// negligible priority, its VEX statement of the same package does not)
+			if open == nil || open.Pro && !f.Pro || open.Pro == f.Pro && open.Reason == "" && f.Reason != "" {
 				open = f
 			}
 		}

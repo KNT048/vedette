@@ -70,7 +70,9 @@ func pkgReleaseText(p string) bool { return pkgrel.Release(p) }
 //   - installed version at or above the version the distribution fixed it in, or the distribution says the package is
 //     not affected: proved not affected (no new finding; an open suspected one closes as not_relevant);
 //   - installed below the fixed version: affected, basis version, and "Fixed in <distro version> for <release>";
-//   - no word (no row for the release and package, still open, needs triage, deferred, ignored): NVD decides, as before.
+//   - affected with no fix yet (open, whatever the reason): affected; a finding only of a CVE some exploitation signal names, a
+//     decided pair with no finding otherwise (DistroNoFixYet);
+//   - no word that decides (no row for the release and package, being triaged): undecided with the cause named (distroSilence).
 //
 // A fixed version beats "not affected" (feeds keep both kinds for Ubuntu from two files): the comparison is the stronger
 // evidence, and it keeps a finding open rather than closing one.

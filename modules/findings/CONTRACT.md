@@ -670,9 +670,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `distro_triage` when the distribution states it is still triaging the CVE for the package and release, `distro_other_packages`,
   `distro_other_releases`, `distro_other_build`, `distro_no_data`; an agent's package row without its release or
   source asks for it, `package_unknown`), which no check of the vendor's advisory reads (`checkable`: the vendor does not speak for the
-  distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. The distribution's "affected, no fix yet" of a CVE on no exploited
-  list raises no finding (it would ask for an update that does not exist) until the fix or an exploited list comes; the coverage counts
-  it decided affected (`distro_no_fix`). The rows of a package's release rank fixed, then not affected, then being triaged, then
+  distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. Every CVE the distribution's data states anything about for the
+  distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
+  the product (feeds' `DistroCVEs` brings it to the pass; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or
+  above it), not affected proves it, being triaged leaves it undecided with `distro_triage` (asked, in the group that waits for the
+  distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life, and the
+  lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no
+  exploitation signal names (`Vuln.Signalled`, feeds' `ExploitationSignalled`, and the exploited lists) it raises no finding (it would ask
+  for an update that does not exist) until the fix or a signal comes; it is never a proof, so nothing closes by it and an upstream range
+  never turns it into "not affected"; the coverage counts it decided affected (`distro_no_fix`) and by the distribution's reason, the
+  running kernel's apart (`Coverage.NoFix`, `NoFixReasons`: the lowest priorities last). Another builder's package of the same source is
+  never decided by these statements (a vendor's or PPA's build is its upstream product; a build of a builder Vedette cannot tell stays
+  `distro_other_build`). `TestDistroNoFix_EveryStatementDecidesItsPair`, `TestDistroNoFix_NeverBecomesNotAffected`. The rows of a package's release rank fixed, then not affected, then being triaged, then
   "affected, no fix yet" (`chooseInRelease`): a stated triage outranks an OSV record without a fixed event, which mixes "needed" and
   "needs triage"; a "not affected" stated only for an Ubuntu Pro pocket never outranks the public release's own "affected, no fix
   yet" (`TestDistroStatus_ProPocketNotAffectedNeverOutranksThePublicReleasesAffected`). An exploited CVE being triaged is the suspected upstream finding of a package the distribution has not answered for
@@ -683,8 +692,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   through Ubuntu Pro only, never a free update (`TestDistroStatus_*`).
   `TestMatchAsset_AlpineRowsDecideCatalogueCVEs`, `TestMatchAsset_UnfixedDistributionWordRaisesOnlyExploitedCVEs`. A package the
   distribution built (its revision carries the distribution's mark, or it is the distribution's kernel) is judged by that data alone
-  while the distribution's feeds are on (`Vuln.DistroOn`, `distroDecides`): its word "affected, no fix yet" (status `open`) is a
-  finding with no fixed package yet (fix `none_yet`; Debian's reason when it publishes no security update), and with no word yet NVD's
+  while the distribution's feeds are on (`Vuln.DistroOn`, `distroDecides`): its word "affected, no fix yet" (status `open`) of an
+  exploited CVE is a finding with no fixed package yet (fix `none_yet`; Debian's reason when it publishes no security update), and with no word yet NVD's
   upstream ranges still raise a finding, never confirmed, whose evidence says the distribution has not published its answer yet
   (`awaitingDistro`): the distribution's word, when it comes, closes or confirms it. A person's patched mark on a fix only Ubuntu Pro
   has reopens saying so.

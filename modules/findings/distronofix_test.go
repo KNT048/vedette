@@ -55,6 +55,10 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 	listed.Vendor, listed.Product = "Acme", "Widget"
 	signalled := only("CVE-2026-91012", ubuntu("open", "", ""))
 	signalled.Signalled = true
+	// the pass gives a device the catalogue CVEs whose rows name a vendor of its lines, and those its distribution's data states for its
+	// packages: a record of the product under another vendor's name (a new owner) still reaches the distribution's package
+	otherVendor := only("CVE-2026-91019", ubuntu("fixed", "2.3.4-1ubuntu1", ""))
+	otherVendor.Affected = []Affected{{CPE: "cpe:2.3:a:globex:widget_server:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.5"}}}
 	cases := []struct {
 		name    string
 		device  string
@@ -100,6 +104,7 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 			vuln: nvd("CVE-2026-91016", "2.5", ubuntu("open", "", "")), cause: CauseDistroSilent, detail: DistroOtherBuild},
 		{name: "a PPA build is its upstream product", device: "u-3", sw: "p-widget",
 			vuln: nvd("CVE-2026-91017", "2.5", ubuntu("open", "", "")), by: RangeNVD, affect: true, finding: true},
+		{name: "NVD lists the product under another vendor's name", device: "u-1", sw: "u-widget", vuln: otherVendor, by: RangeDistro, affect: true, finding: true},
 		{name: "Alpine's fix of another release line, no record naming the product", device: "a-1", sw: "a-widget", unrelated: true,
 			vuln: only("CVE-2026-91018", DistroFix{Distro: "alpine", Release: "3.24", Package: "acme-widget", Status: "fixed", Fixed: "3.0.1-r0"})},
 	}

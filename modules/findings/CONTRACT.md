@@ -672,7 +672,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   source asks for it, `package_unknown`), which no check of the vendor's advisory reads (`checkable`: the vendor does not speak for the
   distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. Every CVE the distribution's data states anything about for the
   distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
-  the product (feeds' `DistroCVEs` brings it to the pass; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or
+  the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
+  the CVE's rows name: `matchSet.byPkg`; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or
   above it), not affected proves it, being triaged leaves it undecided with `distro_triage` (asked, in the group that waits for the
   distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life, and the
   lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no

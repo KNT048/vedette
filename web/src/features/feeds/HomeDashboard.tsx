@@ -102,18 +102,19 @@ function Tiles({ o, noClaim }: { o: Overview; noClaim: boolean }) {
 
 /** The CVEs in three numbers. Decided by Vedette: the (software, CVE) pairs its own data decided in the last match pass (the coverage's
  *  decided pairs, less those a person or the customer's AI decided; readable by an administrator, so it is left out for anyone else).
- *  Researched by your AI: the answers a person confirmed and those waiting for one. Still unknown: every other CVE nobody has decided. */
+ *  Researched by your AI: every undecided pair the AI researched, whatever its answer, plus the answers a person confirmed; "wait for you"
+ *  are the proposals a person still has to confirm. Still unknown: the Not decided tab's own headline number
+ *  (the possible CVEs less the answers Review AI answers lists); the older-build and distribution groups are shown there, not on Home. */
 function PossibleLine({ o }: { o: Overview }) {
   const { t } = useTranslation('feeds')
   const admin = useCan('admin')
   const coverage = useCoverage(admin)
-  const { possible, older_build: older, distro_pending: distro } = o.possible
-  // the AI's not-affected answers are the ones Review AI answers lists; every other undecided CVE is still unknown
-  const waiting = useReviewTotal().data ?? 0
-  const unknown = Math.max(0, possible - waiting) + older + distro
+  const { possible, proposals: waiting, researched: undecidedResearched } = o.possible
+  // the Not decided tab's headline: the not-affected answers Review AI answers lists are taken out of its count
+  const unknown = Math.max(0, possible - (useReviewTotal().data ?? 0))
   const sum = (by: (b: string) => boolean) => (coverage.data?.decided ?? []).filter((d) => by(d.by)).reduce((n, d) => n + d.affected + d.not_affected, 0)
   const decided = coverage.data ? sum((b) => b !== 'person' && b !== 'ai_confirmed') : null
-  const researched = waiting + (coverage.data ? sum((b) => b === 'ai_confirmed') : 0)
+  const researched = undecidedResearched + (coverage.data ? sum((b) => b === 'ai_confirmed') : 0)
   if (!decided && !researched && !unknown) return null
   const link = 'text-accent underline-offset-4 hover:underline'
   return (

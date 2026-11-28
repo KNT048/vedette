@@ -616,6 +616,7 @@ export const PossibleCounts = z.object({
   distro_pending_exploited: z.number().int().min(0).describe('How many of distro_pending are on an exploited list'),
   deferred: z.number().int().min(0).describe('Possible CVEs an update their line already needs covers (PossibleRow.deferred), counted apart from possible and its causes: Home\'s "still unknown" leaves them out. Never exploited'),
   proposals: z.number().int().min(0).describe('AI proposals waiting for a person'),
+  researched: z.number().int().min(0).describe('Undecided pairs (any group, settled ones not) the customer\'s AI researched, whatever the verdict: a proposal, unsure, or a reading that keeps the CVE possible. Home\'s "researched by your AI" adds the answers a person confirmed'),
   unchecked: z.number().int().min(0).describe('Possible CVEs a check can still look at, those reported only for an older build included, the deferred ones not (a check leaves a line every device\'s row of which is deferred): what the "Check possible with AI" button counts'),
   settled: z.number().int().min(0).describe('Settled not affected by the box from a vendor\'s advisory'),
   causes: z.object(Object.fromEntries(PossibleCause.options.map((c) => [c, z.number().int().min(0)])) as Record<z.infer<typeof PossibleCause>, z.ZodNumber>)

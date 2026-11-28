@@ -313,3 +313,22 @@ func TestInput_DistributionSilenceIsNotAnInputItem(t *testing.T) {
 		t.Errorf("Home: input %d, waiting for the distribution %d; want 0 and 1", o.Input, o.Possible.DistroPending)
 	}
 }
+
+func TestPossible_ResearchedCountsEveryVerdictOfTheAI(t *testing.T) {
+	t.Parallel()
+	read := func(cve, state string, research *LineResearch) PossibleItem {
+		q := Question{AssetID: "d-1", SoftwareID: "s-1", CVE: cve, Kind: QuestionNoRangeData, Detail: QuestionDetail{Version: "2.4.1"}}
+		return PossibleItem{Question: q, CVE: cve, State: state, Check: &Check{Reading: &LineStatement{Research: research}}}
+	}
+	r := &LineResearch{Layer: "quick"}
+	items := []PossibleItem{
+		read("CVE-2026-62001", PossibleProposal, r), // a proposal
+		read("CVE-2026-62002", PossibleOpen, r),     // unsure, still possible
+		read("CVE-2026-62003", PossibleOpen, nil),   // read from pages, no research
+		read("CVE-2026-62004", PossibleSettled, r),  // settled: not counted
+		{Question: Question{AssetID: "d-1", SoftwareID: "s-1", CVE: "CVE-2026-62005", Kind: QuestionNoRangeData}, CVE: "CVE-2026-62005", State: PossibleOpen},
+	}
+	if c := countPossible(items, ReadState{}); c.Researched != 2 {
+		t.Errorf("researched %d, want 2 (the proposal and the unsure reading)", c.Researched)
+	}
+}

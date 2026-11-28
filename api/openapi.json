@@ -61429,6 +61429,12 @@
                           "maximum": 9007199254740991,
                           "description": "AI proposals waiting for a person"
                         },
+                        "researched": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Undecided pairs (any group, settled ones not) the customer's AI researched, whatever the verdict: a proposal, unsure, or a reading that keeps the CVE possible. Home's \"researched by your AI\" adds the answers a person confirmed"
+                        },
                         "unchecked": {
                           "type": "integer",
                           "minimum": 0,
@@ -61518,6 +61524,7 @@
                         "distro_pending_exploited",
                         "deferred",
                         "proposals",
+                        "researched",
                         "unchecked",
                         "settled",
                         "causes"
@@ -63486,6 +63493,12 @@
                           "maximum": 9007199254740991,
                           "description": "AI proposals waiting for a person"
                         },
+                        "researched": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Undecided pairs (any group, settled ones not) the customer's AI researched, whatever the verdict: a proposal, unsure, or a reading that keeps the CVE possible. Home's \"researched by your AI\" adds the answers a person confirmed"
+                        },
                         "unchecked": {
                           "type": "integer",
                           "minimum": 0,
@@ -63575,6 +63588,7 @@
                         "distro_pending_exploited",
                         "deferred",
                         "proposals",
+                        "researched",
                         "unchecked",
                         "settled",
                         "causes"

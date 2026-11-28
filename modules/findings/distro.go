@@ -471,6 +471,14 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		}
 	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself
 		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) {
+			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
+			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
+			// cautious word stands
+			rest := slices.DeleteFunc(slices.Clone(rows), func(r DistroFix) bool { return r.Status == "not_affected" })
+			if g, ok := d.choose(rest, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, ver, false) {
+				a.kind, a.reason, a.pro = distroNeeded, g.Reason, g.Pro
+				return a, true
+			}
 			return distroAnswer{}, false
 		}
 		a.kind = distroNotAffected

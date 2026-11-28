@@ -219,6 +219,36 @@ func TestDistroNoFix_NeverBecomesNotAffected(t *testing.T) {
 	}
 }
 
+// Ubuntu ships some packages as Debian built them (a plain revision, "2.1.0-1"): its "not affected", which compares no version, needs
+// Ubuntu's own mark to apply, while its "affected, no fix yet" applies to such a build. When the release's package has both words (the
+// VEX statement and the OSV record), the one that applies stands: affected with no fix, never undecided for "another build", never
+// closed; a build with Ubuntu's mark is closed by the "not affected".
+func TestDistroNoFix_AnUnmarkedBuildKeepsTheAffectedBesideANotAffected(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "a", Name: "web-01", OS: "Ubuntu 26.04.1 LTS", Software: []Software{{ID: "s-widget", Display: "Widget", Vendor: "Acme",
+		Product: "Widget", Version: "2.1.0", Source: "agent", Packaged: true, PkgVersion: "2.1.0-1", PkgSource: "acme-widget"}}}
+	row := func(status string) DistroFix {
+		return DistroFix{Distro: "ubuntu", Release: "26.04", Package: "acme-widget", Status: status}
+	}
+	v := Vuln{CVE: "CVE-2026-91031", NVDAnswered: true, Origin: RangeNVD, DistroOn: map[string]bool{"ubuntu": true},
+		Distro: []DistroFix{row("not_affected"), row("open")}}
+	in := swInfoOn(a.Software[0], a)
+	if d, ok := distroVerdict(in, v); !ok || !d.noFix() || distroSilence(in, v) != DistroNoFixYet {
+		t.Fatalf("an unmarked build: %+v %v, cause %q", d, ok, distroSilence(in, v))
+	}
+	if r := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, distroNow); len(r.NotAffected) != 0 || len(r.New) != 0 {
+		t.Fatalf("an unmarked build: %+v", r)
+	}
+	v.Signalled = true // exploited: a finding with no fixed package
+	if r := MatchAsset(a, []Vuln{v}, nil, distroNow); len(r.New) != 1 || FixOf(a, a.Software[0], v).Kind != FixNoneYet {
+		t.Fatalf("an unmarked build of an exploited CVE: %+v", r)
+	}
+	a.Software[0].PkgVersion = "2.1.0-1ubuntu2" // Ubuntu's own build: its "not affected" applies
+	if r := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, distroNow); len(r.NotAffected) != 1 {
+		t.Fatalf("Ubuntu's own build: %+v", r)
+	}
+}
+
 // Two files of one distribution may both state a release's package affected with no fix yet (Ubuntu's OSV record and its VEX
 // statement): the one that says why no fix comes is the word, whatever order the rows come in.
 func TestDistroNoFix_TheReasonOfEitherFileIsKept(t *testing.T) {

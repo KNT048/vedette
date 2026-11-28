@@ -51,3 +51,21 @@ func TestParsePackages(t *testing.T) {
 		t.Error("more than MaxPackages installed packages were accepted")
 	}
 }
+
+// dpkg accepts a Maintainer or Homepage written over several lines (a continuation line starts with a space) and dpkg-query prints
+// them as stored, newline included: such a package keeps its place and the rest of the box's list is still read.
+func TestParsePackagesFieldOverSeveralLines(t *testing.T) {
+	t.Parallel()
+	out := "acme-widget\t1.0-1\tall\t\tinstalled\thttps://acme.example/\n x\tAcme Packagers\n <pkg@acme.example>\n" +
+		"bash\t5.2.21-2ubuntu4\tamd64\tbash\tinstalled\t\tUbuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>\n"
+	list, dropped, err := parsePackages([]byte(out))
+	if err != nil || dropped != 0 || len(list) != 2 {
+		t.Fatalf("list %+v, dropped %d, err %v; want acme-widget and bash", list, dropped, err)
+	}
+	if a := list[0]; a.Name != "acme-widget" || a.HomepageHost != "acme.example" || a.MaintainerDomain != "acme.example" {
+		t.Errorf("acme-widget read as %+v", a)
+	}
+	if b := list[1]; b.Name != "bash" || b.MaintainerDomain != "lists.ubuntu.com" {
+		t.Errorf("bash read as %+v", b)
+	}
+}

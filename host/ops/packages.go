@@ -79,6 +79,24 @@ func (o *Ops) readPackages(ctx context.Context) (any, error) {
 	return api.PackagesState{Packages: list}, nil
 }
 
+// packageLines are the lines of argsDpkgQueryList's output, one per package: dpkg keeps a Homepage or Maintainer written over
+// several lines and dpkg-query prints it as stored, so a line that starts with a space or a tab (dpkg's continuation line) belongs
+// to the line before it, joined by a space. A package line never starts with one: it starts with the package name.
+func packageLines(out []byte) [][]byte {
+	var lines [][]byte
+	for _, l := range bytes.Split(out, []byte("\n")) {
+		if n := len(lines); n > 0 && len(l) > 0 && (l[0] == ' ' || l[0] == '\t') {
+			lines[n-1] = slices.Concat(lines[n-1], []byte(" "), l[1:])
+			continue
+		}
+		lines = append(lines, l)
+	}
+	if n := len(lines); n > 0 && len(lines[n-1]) == 0 {
+		lines = lines[:n-1]
+	}
+	return lines
+}
+
 // parsePackages reads argsDpkgQueryList's output. The structure fails closed (a line without at least 7 fields, an unknown
 // status, no installed package, too many): then it returns no list at all. A package in a changing state gives
 // errPackagesChanging (after the structure of every line has been checked). One installed package whose name, version,
@@ -88,10 +106,7 @@ func (o *Ops) readPackages(ctx context.Context) (any, error) {
 func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
 	list = []api.Package{}
 	inFlux := false
-	lines := bytes.Split(out, []byte("\n"))
-	if n := len(lines); n > 0 && len(lines[n-1]) == 0 {
-		lines = lines[:n-1]
-	}
+	lines := packageLines(out)
 	if len(lines) > api.MaxPackages*2 { // installed or not: dpkg's database itself is bounded too
 		return nil, 0, errors.New("dpkg-query listed too many packages")
 	}

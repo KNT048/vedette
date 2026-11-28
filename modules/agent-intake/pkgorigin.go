@@ -76,10 +76,11 @@ func letters(s string) string {
 
 // firstWord is the letters and digits label begins with, lower case ("pop" of "pop-os-release", "rocky" of "Rocky Enterprise").
 func firstWord(label string) string {
-	if i := strings.IndexFunc(label, func(r rune) bool { return !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9') }); i >= 0 {
-		label = label[:i]
+	end := strings.IndexFunc(label, func(r rune) bool { return letters(string(r)) == "" })
+	if end < 0 {
+		end = len(label)
 	}
-	return strings.ToLower(label)
+	return strings.ToLower(label[:end])
 }
 
 // namesDistro says whether a label (an archive's Origin, an rpm Vendor) is the distribution's: its first word is the distribution's

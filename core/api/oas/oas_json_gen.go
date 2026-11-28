@@ -217578,6 +217578,10 @@ func (s *FindingsGetFindingsOverviewOKPossible) encodeFields(e *jx.Encoder) {
 		e.Int(s.Proposals)
 	}
 	{
+		e.FieldStart("researched")
+		e.Int(s.Researched)
+	}
+	{
 		e.FieldStart("settled")
 		e.Int(s.Settled)
 	}
@@ -217587,7 +217591,7 @@ func (s *FindingsGetFindingsOverviewOKPossible) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [9]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [10]string{
 	0: "causes",
 	1: "deferred",
 	2: "distro_pending",
@@ -217595,8 +217599,9 @@ var jsonFieldsNameOfFindingsGetFindingsOverviewOKPossible = [9]string{
 	4: "older_build",
 	5: "possible",
 	6: "proposals",
-	7: "settled",
-	8: "unchecked",
+	7: "researched",
+	8: "settled",
+	9: "unchecked",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKPossible from json.
@@ -217690,8 +217695,20 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"proposals\"")
 			}
-		case "settled":
+		case "researched":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Researched = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"researched\"")
+			}
+		case "settled":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Settled = int(v)
@@ -217703,7 +217720,7 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"settled\"")
 			}
 		case "unchecked":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Unchecked = int(v)
@@ -217725,7 +217742,7 @@ func (s *FindingsGetFindingsOverviewOKPossible) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -218969,6 +218986,10 @@ func (s *FindingsGetFindingsPossibleOKCounts) encodeFields(e *jx.Encoder) {
 		e.Int(s.Proposals)
 	}
 	{
+		e.FieldStart("researched")
+		e.Int(s.Researched)
+	}
+	{
 		e.FieldStart("settled")
 		e.Int(s.Settled)
 	}
@@ -218978,7 +218999,7 @@ func (s *FindingsGetFindingsPossibleOKCounts) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [9]string{
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [10]string{
 	0: "causes",
 	1: "deferred",
 	2: "distro_pending",
@@ -218986,8 +219007,9 @@ var jsonFieldsNameOfFindingsGetFindingsPossibleOKCounts = [9]string{
 	4: "older_build",
 	5: "possible",
 	6: "proposals",
-	7: "settled",
-	8: "unchecked",
+	7: "researched",
+	8: "settled",
+	9: "unchecked",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKCounts from json.
@@ -219081,8 +219103,20 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"proposals\"")
 			}
-		case "settled":
+		case "researched":
 			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Researched = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"researched\"")
+			}
+		case "settled":
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Settled = int(v)
@@ -219094,7 +219128,7 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"settled\"")
 			}
 		case "unchecked":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Unchecked = int(v)
@@ -219116,7 +219150,7 @@ func (s *FindingsGetFindingsPossibleOKCounts) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

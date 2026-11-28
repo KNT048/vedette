@@ -7,6 +7,8 @@ import { renderApp } from '@/test/render'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
 import { questions } from './modelMocks'
+import { reviewCount } from './possibleMocks'
+import { API } from '@/mocks/http'
 
 const T = { timeout: 8000 }
 const answered = (cve: string) => !!questions.get().find((q) => q.cve === cve)?.answered
@@ -216,6 +218,11 @@ describe('Home', () => {
     // Vedette decides most CVEs: its figure is far above what is still unknown
     const nums = (line.textContent ?? '').match(/[\d,]+(?= decided by Vedette)|[\d,]+(?= still unknown)/g)!.map((x) => Number(x.replace(/,/g, '')))
     expect(nums[0]).toBeGreaterThan(nums[1]! * 10)
+    // the unknown figure is the Not decided tab's own headline, and the AI figure counts every verdict, not only the proposals
+    const overview = await (await fetch(`${API}/findings/overview`)).json() as { possible: { possible: number; proposals: number; researched: number } }
+    expect(nums[1]).toBe(overview.possible.possible - reviewCount()) // the Not decided tab's headline
+    expect(overview.possible.researched).toBeGreaterThan(overview.possible.proposals)
+    expect(line).toHaveTextContent(new RegExp(`${overview.possible.proposals} wait for you`))
     await waitFor(() => expect(within(line).getByRole('link', { name: /^[\d,]+ researched by your AI, [1-9]\d* wait for you$/ })).toBeInTheDocument(), T)
     expect(within(line).getByRole('link', { name: /^[\d,]+ researched by your AI, \d+ wait for you$/ })).toHaveAttribute('href', '/findings?tab=review')
     expect(within(line).getByRole('link', { name: /^[\d,]+ still unknown$/ })).toHaveAttribute('href', '/findings?tab=possible')

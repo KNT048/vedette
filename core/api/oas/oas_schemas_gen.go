@@ -121618,6 +121618,10 @@ type FindingsGetFindingsOverviewOKPossible struct {
 	Possible int `json:"possible"`
 	// AI proposals waiting for a person.
 	Proposals int `json:"proposals"`
+	// Undecided pairs (any group, settled ones not) the customer's AI researched, whatever the verdict: a
+	// proposal, unsure, or a reading that keeps the CVE possible. Home's "researched by your AI" adds the
+	// answers a person confirmed.
+	Researched int `json:"researched"`
 	// Settled not affected by the box from a vendor's advisory.
 	Settled int `json:"settled"`
 	// Possible CVEs a check can still look at, those reported only for an older build included, the
@@ -121659,6 +121663,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) GetPossible() int {
 // GetProposals returns the value of Proposals.
 func (s *FindingsGetFindingsOverviewOKPossible) GetProposals() int {
 	return s.Proposals
+}
+
+// GetResearched returns the value of Researched.
+func (s *FindingsGetFindingsOverviewOKPossible) GetResearched() int {
+	return s.Researched
 }
 
 // GetSettled returns the value of Settled.
@@ -121704,6 +121713,11 @@ func (s *FindingsGetFindingsOverviewOKPossible) SetPossible(val int) {
 // SetProposals sets the value of Proposals.
 func (s *FindingsGetFindingsOverviewOKPossible) SetProposals(val int) {
 	s.Proposals = val
+}
+
+// SetResearched sets the value of Researched.
+func (s *FindingsGetFindingsOverviewOKPossible) SetResearched(val int) {
+	s.Researched = val
 }
 
 // SetSettled sets the value of Settled.
@@ -122361,6 +122375,10 @@ type FindingsGetFindingsPossibleOKCounts struct {
 	Possible int `json:"possible"`
 	// AI proposals waiting for a person.
 	Proposals int `json:"proposals"`
+	// Undecided pairs (any group, settled ones not) the customer's AI researched, whatever the verdict: a
+	// proposal, unsure, or a reading that keeps the CVE possible. Home's "researched by your AI" adds the
+	// answers a person confirmed.
+	Researched int `json:"researched"`
 	// Settled not affected by the box from a vendor's advisory.
 	Settled int `json:"settled"`
 	// Possible CVEs a check can still look at, those reported only for an older build included, the
@@ -122402,6 +122420,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) GetPossible() int {
 // GetProposals returns the value of Proposals.
 func (s *FindingsGetFindingsPossibleOKCounts) GetProposals() int {
 	return s.Proposals
+}
+
+// GetResearched returns the value of Researched.
+func (s *FindingsGetFindingsPossibleOKCounts) GetResearched() int {
+	return s.Researched
 }
 
 // GetSettled returns the value of Settled.
@@ -122447,6 +122470,11 @@ func (s *FindingsGetFindingsPossibleOKCounts) SetPossible(val int) {
 // SetProposals sets the value of Proposals.
 func (s *FindingsGetFindingsPossibleOKCounts) SetProposals(val int) {
 	s.Proposals = val
+}
+
+// SetResearched sets the value of Researched.
+func (s *FindingsGetFindingsPossibleOKCounts) SetResearched(val int) {
+	s.Researched = val
 }
 
 // SetSettled sets the value of Settled.

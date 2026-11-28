@@ -245,11 +245,14 @@ type PossibleCounts struct {
 	DistroPending          int `json:"distro_pending"`
 	DistroPendingExploited int `json:"distro_pending_exploited"`
 	// Deferred: covered by an update their line already needs (PossibleItem.Deferred), not in Possible or its causes; never exploited
-	Deferred  int            `json:"deferred"`
-	Proposals int            `json:"proposals"`
-	Unchecked int            `json:"unchecked"`
-	Settled   int            `json:"settled"`
-	Causes    map[string]int `json:"causes"` // the possible CVEs of Possible by cause (PossibleCause), every cause of the list present
+	Deferred  int `json:"deferred"`
+	Proposals int `json:"proposals"`
+	// Researched: undecided pairs (any group, settled ones not) the customer's AI researched, whatever the verdict (a proposal, unsure,
+	// a reading that keeps the CVE possible); derived from the readings' research, nothing stored
+	Researched int            `json:"researched"`
+	Unchecked  int            `json:"unchecked"`
+	Settled    int            `json:"settled"`
+	Causes     map[string]int `json:"causes"` // the possible CVEs of Possible by cause (PossibleCause), every cause of the list present
 }
 
 func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
@@ -264,6 +267,9 @@ func countPossible(items []PossibleItem, rs ReadState) PossibleCounts {
 			continue
 		case PossibleProposal:
 			c.Proposals++
+		}
+		if it.Check != nil && it.Check.Reading != nil && it.Check.Reading.Research != nil {
+			c.Researched++
 		}
 		if it.Checkable() && it.Deferred == nil { // a check leaves a deferred CVE (checkUnits)
 			c.Unchecked++

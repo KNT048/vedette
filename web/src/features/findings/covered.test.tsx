@@ -53,7 +53,7 @@ describe('CVEs an update covers', () => {
     const c = possibleCounts()
     renderApp('/')
     const line = await screen.findByTestId('home-undecided', {}, T)
-    const unknown = c.possible + c.older_build + c.distro_pending - reviewCount()
+    const unknown = c.possible - reviewCount() // the Not decided tab's own headline
     await waitFor(() => expect(line).toHaveTextContent(new RegExp(`${unknown} still unknown`, 'i')), T)
   })
 

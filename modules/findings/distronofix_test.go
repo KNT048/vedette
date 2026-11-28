@@ -33,8 +33,10 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 		{ID: "u-2", Name: "web-02", OS: "Ubuntu 26.04.1 LTS", Software: []Software{pkg("m-widget", "Widget", "2.1.0", "2.1.0-1ubuntu26.04", "acme-widget")}},
 		// a PPA's build: the upstream product
 		{ID: "u-3", Name: "web-03", OS: "Ubuntu 26.04.1 LTS", Software: []Software{pkg("p-widget", "Widget", "2.1.0", "2.1.0-1~ppa1", "acme-widget")}},
+		// Alpine's data lists fixed releases only: a row that decides nothing leaves the package to the upstream ranges
+		{ID: "a-1", Name: "gw-01", OS: "Alpine Linux 3.23.8", Software: []Software{pkg("a-widget", "Widget", "2.1.0", "2.1.0-r0", "acme-widget")}},
 	}
-	on := map[string]bool{"ubuntu": true, "debian": true}
+	on := map[string]bool{"ubuntu": true, "debian": true, "alpine": true}
 	only := func(cve string, rows ...DistroFix) Vuln { // a CVE only the distribution lists for the package
 		return Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Distro: rows, DistroOn: on}
 	}
@@ -64,6 +66,8 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 		detail  string
 		finding bool   // the pass raises a finding of it
 		reason  string // affected_no_fix: the reason the coverage counts it under
+		// unrelated: no source relates the pair (no record names the product, and the distribution's data decides nothing for it)
+		unrelated bool
 	}{
 		{name: "fixed above the installed build", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91001", ubuntu("fixed", "2.3.4-1ubuntu1", "")),
 			by: RangeDistro, affect: true, finding: true},
@@ -96,6 +100,8 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 			vuln: nvd("CVE-2026-91016", "2.5", ubuntu("open", "", "")), cause: CauseDistroSilent, detail: DistroOtherBuild},
 		{name: "a PPA build is its upstream product", device: "u-3", sw: "p-widget",
 			vuln: nvd("CVE-2026-91017", "2.5", ubuntu("open", "", "")), by: RangeNVD, affect: true, finding: true},
+		{name: "Alpine's fix of another release line, no record naming the product", device: "a-1", sw: "a-widget", unrelated: true,
+			vuln: only("CVE-2026-91018", DistroFix{Distro: "alpine", Release: "3.24", Package: "acme-widget", Status: "fixed", Fixed: "3.0.1-r0"})},
 	}
 	var vulns []Vuln
 	for _, c := range cases {
@@ -137,6 +143,12 @@ func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			key := c.device + "/" + lineKey(c.vuln.CVE, c.sw)
 			st, ok := states[key]
+			if c.unrelated {
+				if ok || findings[key] {
+					t.Errorf("related: %+v, finding %v", st, findings[key])
+				}
+				return
+			}
 			if !ok {
 				t.Fatalf("the pair is not related")
 			}

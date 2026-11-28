@@ -659,6 +659,10 @@ func distroSpeaks(in swInfo, v Vuln) bool {
 	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" || in.pkgRel == "" && !d.anyRelease || len(v.Distro) == 0 {
 		return false
 	}
+	if d.fixedOnly { // data of fixed releases only (Alpine): a row that decides nothing leaves the package to the upstream ranges
+		_, ok := distroVerdict(in, v)
+		return ok
+	}
 	pkg := d.source(in.pkgSrc)
 	ver := d.release(in.pkgVer)
 	if ver == "" || !d.own(pkg, ver, false) {

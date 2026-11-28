@@ -1,0 +1,185 @@
+package agentintake
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/go-faster/jx"
+
+	"github.com/knt048/vedette/core/api/oas"
+	"github.com/knt048/vedette/core/observe"
+)
+
+// Who built a package is told from what the package database records, against the device's own distribution: the same rule for every
+// package, with synthetic packages only. The distribution's archive, its rpm Vendor or its maintainers' domain say distribution; another
+// archive or Vendor says vendor, with its domain kept; nothing (or only a domain that is not the distribution's) says not known.
+func TestPackageOrigin(t *testing.T) {
+	t.Parallel()
+	deb := func(distro string, r row) observe.PkgMeta {
+		items, _ := mapPackages(withDistro(map[string][]row{"deb_packages": {r}}, distro), 10)
+		if len(items) != 1 {
+			t.Fatalf("%d items for %v", len(items), r)
+		}
+		return items[0].Meta
+	}
+	rpm := func(distro string, r row) observe.PkgMeta {
+		items, _ := mapPackages(map[string][]row{"os_version": {{"platform": distro}}, "rpm_packages": {r}}, 10)
+		if len(items) != 1 {
+			t.Fatalf("%d items for %v", len(items), r)
+		}
+		return items[0].Meta
+	}
+	widget := func(extra map[string]string) row {
+		r := row{"name": "acme-widget", "version": "2.1.0-1", "arch": "amd64"}
+		for k, v := range extra {
+			r[k] = v
+		}
+		return r
+	}
+	cases := []struct {
+		name string
+		got  observe.PkgMeta
+		want observe.PkgMeta
+	}{
+		{"the distribution's archive", deb("debian", widget(map[string]string{"archive": "Debian", "repo": "deb.debian.org", "maintainer": "Jane Doe <jane@example.org>"})),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Archive: "Debian", Repo: "deb.debian.org", Maint: "example.org"}},
+		{"the distribution's security archive", deb("ubuntu", widget(map[string]string{"archive": "UbuntuESM", "repo": "esm.ubuntu.com"})),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Archive: "UbuntuESM", Repo: "esm.ubuntu.com"}},
+		{"a maintainer of the distribution, no archive", deb("debian", widget(map[string]string{"maintainer": "Example Team <team+pkg@lists.debian.org>"})),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Maint: "lists.debian.org"}},
+		{"a Debian maintainer on Ubuntu (a synced source)", deb("ubuntu", widget(map[string]string{"maintainer": "tracker.debian.org"})),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Maint: "tracker.debian.org"}},
+		{"a vendor's archive", deb("ubuntu", widget(map[string]string{"archive": "Acme Repo", "repo": "repo.example.com", "maintainer": "Acme Packagers <pkg@example.com>", "homepage": "https://www.example.com/widget"})),
+			observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme Repo", Repo: "repo.example.com", Maint: "example.com", Home: "www.example.com"}},
+		{"a rebuild of the distribution's source in another archive", deb("ubuntu", widget(map[string]string{"archive": "LP-PPA-example-widget", "maintainer": "lists.ubuntu.com"})),
+			observe.PkgMeta{Origin: observe.OriginVendor, Archive: "LP-PPA-example-widget", Maint: "lists.ubuntu.com"}},
+		{"another distribution's archive", deb("ubuntu", widget(map[string]string{"archive": "Debian"})),
+			observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Debian"}},
+		{"only a domain that is not the distribution's", deb("debian", widget(map[string]string{"maintainer": "Jane Doe <jane@example.org>"})),
+			observe.PkgMeta{Maint: "example.org"}},
+		{"no metadata", deb("debian", widget(nil)), observe.PkgMeta{}},
+		{"no distribution known", deb("", widget(map[string]string{"archive": "Acme Repo", "maintainer": "example.com"})),
+			observe.PkgMeta{Archive: "Acme Repo", Maint: "example.com"}},
+		{"the distribution's rpm Vendor", rpm("rocky", row{"name": "acme-widget", "version": "2.1.0", "vendor": "Rocky Enterprise Software Foundation", "packager": "Release Engineering <releng@rockylinux.org>"}),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Vendor: "Rocky Enterprise Software Foundation", Maint: "rockylinux.org"}},
+		{"a distribution whose Vendor is not its ID", rpm("rhel", row{"name": "acme-widget", "version": "2.1.0", "vendor": "Red Hat, Inc.", "url": "https://www.example.com/"}),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Vendor: "Red Hat, Inc.", Home: "www.example.com"}},
+		{"another project's rpm on the distribution", rpm("rocky", row{"name": "acme-widget", "version": "2.1.0", "vendor": "Fedora Project"}),
+			observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Fedora Project"}},
+		{"a vendor's rpm", rpm("rhel", row{"name": "acme-widget", "version": "2.1.0", "vendor": "Acme Corp <https://example.com/>", "packager": "John Smith <john@example.com>"}),
+			observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Acme Corp", Maint: "example.com"}},
+		{"an rpm without a Vendor", rpm("rhel", row{"name": "acme-widget", "version": "2.1.0", "vendor": "(none)"}), observe.PkgMeta{}},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, c.got, c.want)
+		}
+	}
+}
+
+// The text a package carries is the packager's: what is kept is cut to a domain, a host or a short plain label at the boundary, and text
+// that does not fit is dropped, never the package.
+func TestPackageMetadataIsCleanedNotTheRow(t *testing.T) {
+	t.Parallel()
+	m := observe.PkgMeta{
+		Origin: "trusted", Archive: `Acme"},"origin":"distribution`, Repo: "repo.example.com:8443", Maint: "Jane Doe <jane@example.com>",
+		Vendor: strings.Repeat("Acme Corp, ", 20), Home: "https://user:pw@www.example.com:8443/x?y",
+	}.Clean()
+	if m.Origin != "" || m.Archive != "" || m.Repo != "" || m.Maint != "" || m.Home != "" { // Clean takes hosts only, never cuts a URL itself
+		t.Fatalf("Clean kept %+v", m)
+	}
+	if m.Vendor == "" || len([]rune(m.Vendor)) > 64 || strings.HasSuffix(m.Vendor, ",") || m != m.Clean() {
+		t.Fatalf("vendor %q is not cut to a clean label", m.Vendor)
+	}
+	for in, want := range map[string]string{
+		"Jane Doe <jane@Example.COM>": "example.com", "pkg@lists.example.com": "lists.example.com", "lists.example.com": "lists.example.com",
+		"Jane Doe": "", "jane@localhost": "", "jane@exаmple.com": "", "": "", "a@b.example.com>, c@d.example.com": "d.example.com",
+	} {
+		if got := observe.MailDomain(in); got != want {
+			t.Errorf("MailDomain(%q) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[string]string{
+		"https://user:pw@www.example.com:8443/x?y": "www.example.com", "http://example.com": "example.com", "www.example.com/widget": "www.example.com",
+		"javascript:alert(1)": "", "https://[2001:db8::1]/": "", "file:///etc/passwd": "",
+	} {
+		if got := observe.URLHost(in); got != want {
+			t.Errorf("URLHost(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	// A log from an agent: a metadata value that is not clean text (a control character, a number, an overlong homepage) is blanked,
+	// and the package stays with the rest of its metadata.
+	key := strings.Repeat("k", 43)
+	body := `{"node_key":"` + key + `","log_type":"result","data":[{"name":"deb_packages","action":"snapshot","snapshot":[` +
+		`{"name":"acme-widget","version":"2.1.0-1","arch":"amd64","source":"","maintainer":"example.com","homepage":"https://www.example.com/` + strings.Repeat("x", 300) + `","archive":"Acme\u0007Repo","repo":5}]}]}`
+	in := parse(t, body)
+	rows := in.snaps["deb_packages"]
+	if len(rows) != 1 || rows[0]["name"] != "acme-widget" || rows[0]["maintainer"] != "example.com" || rows[0]["homepage"] != "" || rows[0]["archive"] != "" || rows[0]["repo"] != "" {
+		t.Fatalf("rows %v (dropped %d)", rows, in.dropped)
+	}
+}
+
+// A payload from an agent that sends no metadata (an older osquery config, the package reporter before it, Wazuh) parses and maps
+// exactly as before: the same rows, no metadata.
+func TestOlderPayloadsWithoutMetadataStillParse(t *testing.T) {
+	t.Parallel()
+	key := strings.Repeat("k", 43)
+	in := parse(t, `{"node_key":"`+key+`","log_type":"result","data":[`+
+		`{"name":"deb_packages","action":"snapshot","snapshot":[{"name":"acme-widget","version":"2.1.0-1","arch":"amd64","source":"acme"}]},`+
+		`{"name":"rpm_packages","action":"snapshot","snapshot":[{"name":"acme-tool","version":"1.0","release":"1","arch":"x86_64","epoch":""}]}]}`)
+	if in.dropped != 0 {
+		t.Fatalf("%d rows dropped", in.dropped)
+	}
+	items, dropped := mapPackages(withDistro(in.snaps, "ubuntu"), maxRows)
+	if dropped != 0 || len(items) != 2 {
+		t.Fatalf("%d items, %d dropped: %+v", len(items), dropped, items)
+	}
+	for _, it := range items {
+		if !it.Meta.IsZero() || !it.Packaged {
+			t.Errorf("%s: meta %+v packaged %v", it.Product, it.Meta, it.Packaged)
+		}
+	}
+	if items[0].PkgVersion != "2.1.0-1" || items[0].PkgSource != "acme" {
+		t.Errorf("the deb row lost its release: %+v", items[0])
+	}
+}
+
+// Two packages that are one row (one package of two architectures, binaries of one source at one release): it keeps the first's
+// metadata, takes an origin when the first knows none, and knows none when the two say different ones.
+func TestOneRowJoinsTheOriginOfItsPackages(t *testing.T) {
+	t.Parallel()
+	join := func(a, b row) observe.PkgMeta {
+		items, _ := mapPackages(withDistro(map[string][]row{"deb_packages": {a, b}}, "ubuntu"), 10)
+		if len(items) != 1 {
+			t.Fatalf("%d items", len(items))
+		}
+		return items[0].Meta
+	}
+	bin := func(arch string, extra map[string]string) row {
+		r := row{"name": "acme-widget", "version": "2.1.0-1", "arch": arch}
+		for k, v := range extra {
+			r[k] = v
+		}
+		return r
+	}
+	if m := join(bin("amd64", nil), bin("i386", map[string]string{"archive": "Ubuntu"})); m.Origin != observe.OriginDistribution {
+		t.Errorf("unknown then distribution: %+v", m)
+	}
+	if m := join(bin("amd64", map[string]string{"archive": "Ubuntu"}), bin("i386", map[string]string{"archive": "Acme Repo"})); m.Origin != "" || m.Archive != "Ubuntu" {
+		t.Errorf("distribution and vendor: %+v", m)
+	}
+}
+
+func parse(t *testing.T, body string) logIn {
+	t.Helper()
+	var req oas.InventoryPostIntakeOsqueryLogReq
+	if err := req.Decode(jx.DecodeStr(body)); err != nil {
+		t.Fatal(err)
+	}
+	in, ok := parseLog(&req)
+	if !ok {
+		t.Fatal("the log was refused")
+	}
+	return in
+}

@@ -46,6 +46,40 @@ func TestBoxPackagesMapsTheHostsDpkgList(t *testing.T) {
 	}
 }
 
+// The box tells who built each of its own packages the way an agent does: the archive the host found for the installed version,
+// against the box's own distribution (the host's os-release ID, "ubuntu" here).
+func TestBoxPackagesSayWhoBuiltThem(t *testing.T) {
+	t.Parallel()
+	h := servertest.Start(t, nil, func(o *server.Options) {
+		o.Readers.Packages = func(context.Context) (any, error) {
+			return api.PackagesState{Packages: []api.Package{
+				{Name: "acme-widget", Version: "2.1.0-1", Arch: "amd64", Source: "acme-widget", MaintainerDomain: "example.com", HomepageHost: "www.example.com",
+					Archive: "Acme Repo", RepoHost: "repo.example.com"},
+				{Name: "acme-base", Version: "1.0-1ubuntu1", Arch: "amd64", Source: "acme-base", MaintainerDomain: "lists.ubuntu.com", Archive: "Ubuntu", RepoHost: "archive.ubuntu.com"},
+				{Name: "acme-local", Version: "0.1", Arch: "all", Source: "acme-local"},
+			}}, nil
+		}
+	})
+	items, err := (boxPackages{c: h.Client}).Packages(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]observe.PkgMeta{}
+	for _, it := range items {
+		got[it.Product] = it.Meta
+	}
+	want := map[string]observe.PkgMeta{
+		"acme-widget": {Origin: observe.OriginVendor, Archive: "Acme Repo", Repo: "repo.example.com", Maint: "example.com", Home: "www.example.com"},
+		"acme-base":   {Origin: observe.OriginDistribution, Archive: "Ubuntu", Repo: "archive.ubuntu.com", Maint: "lists.ubuntu.com"},
+		"acme-local":  {},
+	}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s: %+v, want %+v", p, got[p], w)
+		}
+	}
+}
+
 // While dpkg is mid-change the host answers 409 packages_changing; that is no list (nil, nil), so the inventory keeps the
 // last good one instead of closing findings for the packages apt is replacing.
 func TestBoxPackagesKeepsTheListWhileDpkgIsChanging(t *testing.T) {

@@ -72,7 +72,7 @@ func debUpstream(v string) string {
 // (windowsRow), first in the list so a list cut at limit keeps it.
 func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, dropped int) {
 	seen := map[string]int{} // key -> index in items
-	add := func(display, vendor, product, version string, kev []string, packaged bool, pkgVersion, pkgSource string, conf float64) {
+	add := func(display, vendor, product, version string, kev []string, packaged bool, pkgVersion, pkgSource string, conf float64, meta observe.PkgMeta) {
 		if !debver.Valid(pkgVersion) && !apkver.Valid(pkgVersion) || pkgSource == "" {
 			pkgVersion, pkgSource = "", ""
 		}
@@ -84,6 +84,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		k := strings.ToLower(vendor) + "\x00" + strings.ToLower(product) + "\x00" + version
 		if i, ok := seen[k]; ok {
 			items[i].Confidence = max(items[i].Confidence, conf) // a version the machine stated outranks one from its components
+			items[i].Meta = joinMeta(items[i].Meta, meta)
 			if pkgVersion == "" {
 				return
 			}
@@ -101,7 +102,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 		seen[k] = len(items)
 		s := observe.Software{Display: display, Vendor: vendor, Product: product, Version: version, Confidence: conf, Packaged: packaged,
-			PkgVersion: pkgVersion, PkgSource: pkgSource}
+			PkgVersion: pkgVersion, PkgSource: pkgSource, Meta: meta}
 		if len(kev) > 0 {
 			s.KevKeys = slices.Clone(kev)
 		}
@@ -113,8 +114,9 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 	}
 	running := runningImages(snaps["deb_packages"])
+	distro := snapsDistro(snaps)
 	for _, r := range snaps["deb_packages"] {
-		name := r["name"]
+		name, meta := r["name"], debMeta(r, distro)
 		p, ok := linuxProduct(name, sourceName(r["source"]))
 		version := debUpstream(r["version"])
 		src := strings.ToLower(cmp.Or(sourceName(r["source"]), name)) // dpkg leaves Source out when it equals the package name
@@ -127,20 +129,20 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 		switch {
 		case ok && p.Upstream:
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence)
+			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence, meta)
 		case ok:
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, true, full, src, softwareConfidence)
+			add(p.Product, p.Vendor, p.Product, version, p.KEV, true, full, src, softwareConfidence, meta)
 		default:
-			add(name, name, name, version, nil, true, full, src, softwareConfidence)
+			add(name, name, name, version, nil, true, full, src, softwareConfidence, meta)
 		}
 	}
 	for _, r := range snaps["rpm_packages"] {
-		name := r["name"]
+		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
 		if ok {
-			add(p.Product, p.Vendor, p.Product, r["version"], p.KEV, !p.Upstream, "", "", softwareConfidence)
+			add(p.Product, p.Vendor, p.Product, r["version"], p.KEV, !p.Upstream, "", "", softwareConfidence, meta)
 		} else {
-			add(name, name, name, r["version"], nil, true, "", "", softwareConfidence)
+			add(name, name, name, r["version"], nil, true, "", "", softwareConfidence, meta)
 		}
 	}
 	for _, r := range snaps["apk_packages"] {
@@ -155,11 +157,11 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		p, ok := linuxProduct(name, origin)
 		switch {
 		case ok && p.Upstream:
-			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, false, "", "", softwareConfidence)
+			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
 		case ok:
-			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, true, r["version"], origin, softwareConfidence)
+			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, true, r["version"], origin, softwareConfidence, observe.PkgMeta{})
 		default:
-			add(name, name, name, upstream, nil, true, r["version"], origin, softwareConfidence)
+			add(name, name, name, upstream, nil, true, r["version"], origin, softwareConfidence, observe.PkgMeta{})
 		}
 	}
 	for _, r := range snaps["pacman_packages"] {
@@ -171,15 +173,15 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			continue
 		}
 		if p, ok := linuxProduct(name); ok {
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence)
+			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
 		} else {
-			add(name, name, name, version, nil, false, "", "", softwareConfidence)
+			add(name, name, name, version, nil, false, "", "", softwareConfidence, observe.PkgMeta{})
 		}
 	}
 	sql := sqlServerVersions(snaps["programs"])
 	fx := dotnetFrameworks(snaps["programs"])
 	for _, f := range fx.rows {
-		add(f.display, f.p.Vendor, f.p.Product, f.version, f.p.KEV, false, "", "", softwareConfidence)
+		add(f.display, f.p.Vendor, f.p.Product, f.version, f.p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
 	}
 	for _, r := range sqlUmbrellaFirst(snaps["programs"]) {
 		if r["reg_key"] != "" {
@@ -200,11 +202,11 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			if p.Version != "" || p.VersionNotOwn {
 				version = p.Version // the release the name states ("Eclipse Temurin JDK with Hotspot 21.0.7+6": 21.0.7, not 21.0.7.6)
 			}
-			add(name, p.Vendor, p.Product, version, p.KEV, false, "", "", conf)
+			add(name, p.Vendor, p.Product, version, p.KEV, false, "", "", conf, observe.PkgMeta{})
 		case r["publisher"] != "":
-			add(name, r["publisher"], name, version, nil, false, "", "", conf)
+			add(name, r["publisher"], name, version, nil, false, "", "", conf, observe.PkgMeta{})
 		default:
-			add(name, name, name, version, nil, false, "", "", conf)
+			add(name, name, name, version, nil, false, "", "", conf, observe.PkgMeta{})
 		}
 	}
 	return items, dropped
@@ -299,8 +301,15 @@ func sameSourceRelease(source, binary string) bool {
 
 // DebPackage is one installed Debian package: name, full Debian version and source package ("" when it has none). Kernel is the
 // running kernel release ("7.0.0-43-generic", the same on every package; "" when not known), so the Kernel row takes the
-// running kernel's image.
-type DebPackage struct{ Name, Version, Source, Kernel string }
+// running kernel's image. Maintainer and Homepage are dpkg's fields as written (only the address's domain and the page's host are
+// kept), Archive and Repo the Origin label and host of the apt archive whose list holds the installed version ("" when none does);
+// Distro is the machine's os-release ID ("ubuntu", the same on every package), against which they tell who built the package
+// (pkgorigin.go).
+type DebPackage struct {
+	Name, Version, Source, Kernel       string
+	Maintainer, Homepage, Archive, Repo string
+	Distro                              string
+}
 
 // MapDebPackages turns a dpkg list into software the way an osquery deb_packages snapshot is turned (same table, same upstream
 // version, same limits), so the box's own list (vedette-host) and an osquery agent on the same machine give the same rows.
@@ -309,10 +318,13 @@ type DebPackage struct{ Name, Version, Source, Kernel string }
 // (the inventory refuses a list over its 5 000 items, so the box keeps its last list instead of a part of the box).
 func MapDebPackages(pkgs []DebPackage) (items []observe.Software, dropped int) {
 	rows := make([]row, 0, len(pkgs))
+	distro := ""
 	for _, p := range pkgs {
-		rows = append(rows, row{"name": p.Name, "version": p.Version, "source": p.Source, "kernel": p.Kernel})
+		rows = append(rows, row{"name": p.Name, "version": p.Version, "source": p.Source, "kernel": p.Kernel,
+			"maintainer": p.Maintainer, "homepage": p.Homepage, "archive": p.Archive, "repo": p.Repo})
+		distro = cmp.Or(distro, p.Distro)
 	}
-	return mapPackages(map[string][]row{"deb_packages": rows}, len(rows))
+	return mapPackages(withDistro(map[string][]row{"deb_packages": rows}, distro), len(rows))
 }
 
 // fits reports whether s is 1..maxName runes (the rows are already clean text).

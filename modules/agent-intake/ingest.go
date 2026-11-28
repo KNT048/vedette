@@ -69,7 +69,8 @@ func (s *Service) Log(ctx context.Context, src netip.Addr, in logIn) error {
 			return err
 		}
 	}
-	in.snaps = withWindows(withKernel(in.snaps, kernel), win)
+	// The distribution the node enrolled on tells who built its packages when the request has no os_version row (pkgorigin.go).
+	in.snaps = withDistro(withWindows(withKernel(in.snaps, kernel), win), n.platform)
 	taken, err := s.deliver(ctx, src.Unmap().WithZone(""), hint, mac, n.id, in)
 	if err != nil || !ip.IsValid() { // the enrolment's name, the first report and the approval need the address the node declared
 		return err

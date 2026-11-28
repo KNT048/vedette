@@ -219,8 +219,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `version_needed` for an agent's package row without its release; `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`), or an
   unnamed class (`other_distro_silent`, `other_record_unread`, `other_dropped`: the matcher reached the pair and neither decided nor
   asked, so nobody is told why; the target is none). Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `none`). A device the
-  pass finds unchanged keeps the counts of its last full match; the sum of each pass is one row of `fnd_coverage_run` (the newest 30
-  kept, in the data export) and `GET /findings/coverage` (admin, counts only, Settings → Diagnostics) serves the last one. Counting reads the pass's readings and the rows its write left and
+  pass finds unchanged keeps the counts of its last full match (a device is stamped unchanged only once its match was counted); the sum
+  of each pass is one row of `fnd_coverage_run` (the newest 30 kept, in the data export) and `GET /findings/coverage` (admin, counts
+  only, Settings → Diagnostics and Home) serves the last one. The sum is recorded only when it is of the whole
+  inventory: every watched device the pass did not see deleted or ignored has counts (`covers.pass`). A device whose reading moved
+  during its write (the first pass after a start matches every device in full while the box reads its own packages and agents report
+  back) is read and matched once more at the end of the pass; a device still without counts, or one the pass could not read and that
+  has none yet, makes the pass partial: it records nothing, the last complete coverage stands, and a warning names the devices. Its
+  writes are those of any pass: a device it did not match is not judged, so nothing closes or reopens for it.
+  `TestCoverage_TheFirstPassAfterAStartCountsADeviceThatReadsAgainDuringIt`, `TestCoverage_APassThatMissesADeviceKeepsTheLastCompleteCoverage`,
+  `TestCoverage_ADeviceThePassCannotReadMakesItPartial`. Counting reads the pass's readings and the rows its write left and
   changes no finding or question. The test-only build tag `holdout` runs the matcher without the catalogue's CPE aliases, so the same pass
   shows what rests on catalogue rows. `TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue` (made-up products in every
   standard record shape; shapes not decided yet are skipped with the rule that will decide them). The CVEs of the pass's match set it

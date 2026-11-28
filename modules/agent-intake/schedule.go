@@ -17,6 +17,11 @@ type scheduleQuery struct {
 	interval              int
 }
 
+// debPackagesQuery is the Debian package list with the domain of each maintainer's address ("Example Packagers
+// <pkg@lists.example.com>" is "lists.example.com"; "" when the field has no address). SQLite's own string functions, on the machine.
+const debPackagesQuery = `SELECT name, version, arch, source, CASE WHEN instr(maintainer, '@') > 0 ` +
+	`THEN rtrim(substr(maintainer, instr(maintainer, '@') + 1), '> ') ELSE '' END AS maintainer FROM deb_packages;`
+
 // programsQuery is the Windows package list with the versions the machine itself registers for what runs: each SQL Server
 // instance's PatchLevel, and each installed version of the .NET shared frameworks. The registry arms are first: a compound SELECT
 // takes its column names from the first, and their rows come before the list's. reg_key is the registry key of a registry row,
@@ -35,8 +40,10 @@ var schedule = []scheduleQuery{
 	// to ~26 hours after the first hour, and a renamed machine kept its old name a day. One row; Fleet asks its host vitals hourly too.
 	{name: "system_info", query: "SELECT hostname, hardware_vendor, hardware_model FROM system_info;", interval: 3600},
 	{name: "interfaces", query: "SELECT d.mac, a.address FROM interface_details d JOIN interface_addresses a USING (interface) WHERE a.address NOT LIKE '%:%' AND a.address NOT LIKE '127.%' AND a.address NOT LIKE '169.254.%' AND d.mac != '00:00:00:00:00:00';", interval: 3600},
-	{name: "deb_packages", query: "SELECT name, version, arch, source FROM deb_packages;", interval: 3600, platform: "linux"},
-	{name: "rpm_packages", query: "SELECT name, version, release, arch, epoch FROM rpm_packages;", interval: 3600, platform: "linux"},
+	// Who built each package (pkgorigin.go): a deb's maintainer is sent as the domain of its address only, cut on the machine, so no
+	// person's name or address leaves it; an rpm's Vendor is an organisation's name.
+	{name: "deb_packages", query: debPackagesQuery, interval: 3600, platform: "linux"},
+	{name: "rpm_packages", query: "SELECT name, version, release, arch, epoch, vendor FROM rpm_packages;", interval: 3600, platform: "linux"},
 	// With the installed programs, the versions the machine registers for what runs, where an Uninstall entry does not say it:
 	// - the build of each SQL Server instance (Setup\PatchLevel, cumulative and security updates included), whose release's own
 	//   Uninstall entry has no version or the one it was installed with. The key pattern is exact: osquery lists the subkeys of

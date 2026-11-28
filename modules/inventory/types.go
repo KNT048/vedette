@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/observe"
 )
 
 // Kinds are the 13 kinds behaviour is keyed on: the fragile and regular-scan settings list them, and every device type acts
@@ -207,6 +208,8 @@ type SoftwareItem struct {
 	PkgVersion, PkgSource string
 	// Instance tells two readings of one product by one source apart (observe.Software.Instance).
 	Instance string
+	// Meta is who built the package (observe.PkgMeta): kept as checkItem cleans it, on an agent's reading only (pkg_meta).
+	Meta observe.PkgMeta
 }
 
 // Observed is a value with where it came from (contract.ts Observed).

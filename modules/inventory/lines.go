@@ -281,6 +281,7 @@ func productLine(ctx context.Context, tx *sql.Tx, assetID, productKey, train str
 // is not kept: a reading written by an earlier build, a person's edit of a line, a stated OS; such a reading follows its line.
 type itemEvidence struct {
 	vendor, product, version, kev, instance string
+	meta                                    string // pkg_meta (pkgmeta.go): who built the package, "" when not known
 	ok                                      bool
 }
 
@@ -311,13 +312,13 @@ func (e itemEvidence) item(r Reading) SoftwareItem {
 }
 
 // evidenceCols are the kept item of a reading r, as scanEvidence reads them.
-const evidenceCols = `r.item_vendor, r.item_product, ifnull(r.item_version, ''), ifnull(r.item_kev, ''), ifnull(r.item_instance, '')`
+const evidenceCols = `r.item_vendor, r.item_product, ifnull(r.item_version, ''), ifnull(r.item_kev, ''), ifnull(r.item_instance, ''), ifnull(r.pkg_meta, '')`
 
 // evidenceDest are the scan destinations of evidenceCols; done turns what they read into the evidence.
 func evidenceDest() (dst []any, done func() itemEvidence) {
 	var vendor, product sql.NullString
 	var e itemEvidence
-	return []any{&vendor, &product, &e.version, &e.kev, &e.instance}, func() itemEvidence {
+	return []any{&vendor, &product, &e.version, &e.kev, &e.instance, &e.meta}, func() itemEvidence {
 		e.vendor, e.product, e.ok = vendor.String, product.String, vendor.Valid && product.Valid
 		if !e.ok {
 			return itemEvidence{}
@@ -330,22 +331,25 @@ func evidenceDest() (dst []any, done func() itemEvidence) {
 // release stays (version and package release); a new release is a new reading (the lapse and "not installed" rules read it). ev is
 // what the source sent (itemEvidence); without it the reading keeps none.
 func putReading(ctx context.Context, tx *sql.Tx, lineID string, r Reading, ev itemEvidence) error {
-	var vendor, product, version, kev, inst any // NULL: not kept
+	var vendor, product, version, kev, inst, meta any // NULL: not kept
 	if ev.ok {
 		vendor, product, version, kev, inst = ev.vendor, ev.product, ev.version, ev.kev, ev.instance
+		if ev.meta != "" {
+			meta = ev.meta
+		}
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO inv_software_reading (software_id, source, instance, display, version, pkg_version, pkg_source, packaged, cpe, confidence, set_by, first_seen, seen_at, addr_id,
-			item_vendor, item_product, item_version, item_kev, item_instance)
-		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+			item_vendor, item_product, item_version, item_kev, item_instance, pkg_meta)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
 		ON CONFLICT (software_id, source, instance, addr_id) DO UPDATE SET
 			first_seen = CASE WHEN ifnull(inv_software_reading.version, '') = ifnull(excluded.version, '') AND ifnull(inv_software_reading.pkg_version, '') = ifnull(excluded.pkg_version, '')
 				AND excluded.source <> 'manual' THEN inv_software_reading.first_seen ELSE excluded.first_seen END,
 			display = excluded.display, version = excluded.version, pkg_version = excluded.pkg_version, pkg_source = excluded.pkg_source, packaged = excluded.packaged,
 			cpe = excluded.cpe, confidence = excluded.confidence, set_by = excluded.set_by, seen_at = excluded.seen_at,
 			item_vendor = excluded.item_vendor, item_product = excluded.item_product, item_version = excluded.item_version, item_kev = excluded.item_kev,
-			item_instance = excluded.item_instance`,
+			item_instance = excluded.item_instance, pkg_meta = excluded.pkg_meta`,
 		lineID, r.Source, r.Instance, clip(r.Display, maxSwField), nullStr(r.Version), nullStr(r.PkgVersion), nullStr(r.PkgSource), r.Packaged, nullStr(r.CPE), r.Confidence,
-		nullStr(r.SetBy), r.FirstSeen, r.SeenAt, r.Addr, vendor, product, version, kev, inst)
+		nullStr(r.SetBy), r.FirstSeen, r.SeenAt, r.Addr, vendor, product, version, kev, inst, meta)
 	if err != nil {
 		return fmt.Errorf("inventory: store software reading: %w", err)
 	}

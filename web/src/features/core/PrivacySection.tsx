@@ -110,6 +110,7 @@ function Body({ d }: { d: PrivacyState }) {
           {([
             ['bugNote', 'privacy.bugNote.body', 'privacy.bugNote.bodyInfo'],
             ['mirrorNote', 'privacy.mirrorNote.body', 'privacy.mirrorNote.bodyInfo'],
+            ['packageNote', 'privacy.packageNote.body', 'privacy.packageNote.bodyInfo'],
             ['telemetry', 'privacy.telemetry.statement', 'privacy.telemetry.statementInfo'],
             ['cookie', 'privacy.cookie.body', 'privacy.cookie.bodyInfo'],
           ] as const).map(([k, body, info]) => (

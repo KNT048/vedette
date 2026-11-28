@@ -180,6 +180,8 @@ type Software struct {
 	// name, an install. "" when the source has one reading of the product (two readings without one are told apart by version).
 	// At most 120 printable characters.
 	Instance string
+	// Meta is who built a package row (PkgMeta): the zero value for every other row and for a source that does not read it.
+	Meta PkgMeta
 }
 
 // Approver accepts the device an enrolled agent reports on: the person who made the enrolment token and ran the install

@@ -94,6 +94,7 @@ func FuzzParseLog(f *testing.F) {
 	key := strings.Repeat("k", 43)
 	for _, s := range []string{
 		`{"node_key":"` + key + `","log_type":"result","data":[{"name":"deb_packages","hostIdentifier":"srv","calendarTime":"Wed Nov 11 08:00:00 2026 UTC","unixTime":1,"epoch":0,"counter":0,"numerics":false,"decorations":{"a":"b"},"action":"snapshot","snapshot":[{"name":"openssh-server","version":"1:9.6p1-3ubuntu13.5","arch":"amd64","source":"openssh"}]}]}`,
+		`{"node_key":"` + key + `","log_type":"result","data":[{"name":"os_version","action":"snapshot","snapshot":[{"platform":"ubuntu"}]},{"name":"deb_packages","action":"snapshot","snapshot":[{"name":"acme-widget","version":"2.1.0-1","arch":"amd64","source":"","maintainer":"Jane <jane@example.com>","homepage":"https://www.example.com/w","archive":"Acme Repo","repo":"repo.example.com"},{"name":"libfoo1","version":"1.2-3","maintainer":"lists.debian.org","archive":"Ubuntu\u0007"}]},{"name":"rpm_packages","action":"snapshot","snapshot":[{"name":"acme-widget","version":"2.1.0","vendor":"Acme Corp <https://example.com/>","packager":"x@example.com","url":5}]}]}`,
 		`{"node_key":"` + key + `","log_type":"result","data":[{"name":"interfaces","action":"snapshot","snapshot":[{"mac":"52:54:00:aa:bb:01","address":"192.0.2.10"},{"mac":"zz","address":"::1"}]}]}`,
 		`{"node_key":"` + key + `","log_type":"result","data":[{"name":"os_version","action":"snapshot","snapshot":[{"name":"Ubuntu","version":"24.04","major":"24","minor":"4","patch":"0","build":"","platform":"ubuntu","arch":"x86_64"}]},{"name":"system_info","action":"snapshot","snapshot":[{"hostname":"srv","hardware_vendor":"QEMU","hardware_model":"Standard PC"}]}]}`,
 		`{"node_key":"` + key + `","log_type":"status","data":[{"filename":"x.cpp","line":"1","message":"m","severity":"0","version":"5.12.1"}]}`,
@@ -158,6 +159,9 @@ func FuzzParseLog(f *testing.F) {
 			clean(t, "version", it.Version, maxVersion)
 			if len(it.Vendor)+len(it.Product)+1 > maxKeyBytes {
 				t.Fatalf("key of %q|%q is over %d bytes", it.Vendor, it.Product, maxKeyBytes)
+			}
+			if it.Meta != it.Meta.Clean() || strings.Contains(it.Meta.Maint+it.Meta.Home+it.Meta.Repo, "@") {
+				t.Fatalf("package metadata %+v is not what the inventory keeps", it.Meta)
 			}
 		}
 	})

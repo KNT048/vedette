@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
 )
@@ -22,11 +23,15 @@ import (
 // box: 409 packages_changing, which core reads as "keep the list, read again next time".
 
 // argsDpkgQueryList is the one dpkg-query of the package list: tab-separated name, version, architecture, source
-// package and status, one package per line (dpkg-query reads the \t and \n escapes of the format itself).
-var argsDpkgQueryList = []string{"-W", `-f=${Package}\t${Version}\t${Architecture}\t${source:Package}\t${db:Status-Status}\n`}
+// package, status, homepage and maintainer, one package per line (dpkg-query reads the \t and \n escapes of the format
+// itself). The maintainer is last: it is the packager's free text, so a tab in it stays inside its own field.
+var argsDpkgQueryList = []string{"-W", `-f=${Package}\t${Version}\t${Architecture}\t${source:Package}\t${db:Status-Status}\t${Homepage}\t${Maintainer}\n`}
 
-// maxPackagesOutput bounds dpkg-query's output: MaxPackages lines of at most about 400 bytes.
-const maxPackagesOutput = 8 << 20
+// pkgFields is the number of fields of one line of argsDpkgQueryList.
+const pkgFields = 7
+
+// maxPackagesOutput bounds dpkg-query's output: MaxPackages lines of at most about 800 bytes.
+const maxPackagesOutput = 16 << 20
 
 var (
 	// debPkgNameRE is Debian policy 5.6.1 (dpkg enforces it): lower case, digits, + - ., at least two characters,
@@ -70,27 +75,44 @@ func (o *Ops) readPackages(ctx context.Context) (any, error) {
 	if dropped > 0 {
 		o.log.WarnContext(ctx, "packages: installed packages with a name, version or architecture outside dpkg's rules were left out", "dropped", dropped, "listed", len(list))
 	}
+	o.withArchives(ctx, list)
 	return api.PackagesState{Packages: list}, nil
 }
 
-// parsePackages reads argsDpkgQueryList's output. The structure fails closed (a line without exactly 5 fields, an unknown
-// status, no installed package, too many): then it returns no list at all. A package in a changing state gives
-// errPackagesChanging (after the structure of every line has been checked). One installed package whose name, version,
-// architecture or source does not pass dpkg's rules (an old third-party package, a very long version) is left out and
-// counted in dropped, so it cannot hide the rest of the box; its text is never used.
-func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
-	list = []api.Package{}
-	inFlux := false
-	lines := bytes.Split(out, []byte("\n"))
+// packageLines are the lines of argsDpkgQueryList's output, one per package: dpkg keeps a Homepage or Maintainer written over
+// several lines and dpkg-query prints it as stored, so a line that starts with a space or a tab (dpkg's continuation line) belongs
+// to the line before it, joined by a space. A package line never starts with one: it starts with the package name.
+func packageLines(out []byte) [][]byte {
+	var lines [][]byte
+	for _, l := range bytes.Split(out, []byte("\n")) {
+		if n := len(lines); n > 0 && len(l) > 0 && (l[0] == ' ' || l[0] == '\t') {
+			lines[n-1] = slices.Concat(lines[n-1], []byte(" "), l[1:])
+			continue
+		}
+		lines = append(lines, l)
+	}
 	if n := len(lines); n > 0 && len(lines[n-1]) == 0 {
 		lines = lines[:n-1]
 	}
+	return lines
+}
+
+// parsePackages reads argsDpkgQueryList's output. The structure fails closed (a line without at least 7 fields, an unknown
+// status, no installed package, too many): then it returns no list at all. A package in a changing state gives
+// errPackagesChanging (after the structure of every line has been checked). One installed package whose name, version,
+// architecture or source does not pass dpkg's rules (an old third-party package, a very long version) is left out and
+// counted in dropped, so it cannot hide the rest of the box; its text is never used. Of the homepage only its host is kept,
+// of the maintainer only the domain of its address (core/observe URLHost, MailDomain): never a person's name or address.
+func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
+	list = []api.Package{}
+	inFlux := false
+	lines := packageLines(out)
 	if len(lines) > api.MaxPackages*2 { // installed or not: dpkg's database itself is bounded too
 		return nil, 0, errors.New("dpkg-query listed too many packages")
 	}
 	for i, l := range lines {
-		f := bytes.Split(l, []byte("\t"))
-		if len(f) != 5 {
+		f := bytes.SplitN(l, []byte("\t"), pkgFields)
+		if len(f) != pkgFields {
 			return nil, 0, fmt.Errorf("dpkg-query line %d has %d fields", i+1, len(f))
 		}
 		name, version, arch, source, status := string(f[0]), string(f[1]), string(f[2]), string(f[3]), string(f[4])
@@ -108,7 +130,8 @@ func parsePackages(out []byte) (list []api.Package, dropped int, err error) {
 			dropped++
 			continue
 		}
-		list = append(list, api.Package{Name: name, Version: version, Arch: arch, Source: source})
+		list = append(list, api.Package{Name: name, Version: version, Arch: arch, Source: source,
+			HomepageHost: observe.URLHost(string(f[5])), MaintainerDomain: observe.MailDomain(string(f[6]))})
 	}
 	switch {
 	case inFlux:

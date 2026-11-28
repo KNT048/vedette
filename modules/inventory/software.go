@@ -87,6 +87,7 @@ func checkItem(i int, it SoftwareItem) (SoftwareItem, error) {
 		if !debver.Valid(it.PkgVersion) && !apkver.Valid(it.PkgVersion) || !pkgSourceRE.MatchString(it.PkgSource) || !it.Packaged {
 			it.PkgVersion, it.PkgSource = "", "" // Only a well-formed pair of a package database row is kept
 		}
+		it.Meta = it.Meta.Clean() // evidence of who built it: a field that does not fit is dropped, the item stays
 		if len(it.KevKeys) > maxKeys {
 			return it, invalid("software %d: at most %d match keys", i, maxKeys)
 		}
@@ -205,8 +206,12 @@ func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt strin
 		if it.Guess && inst == "" {
 			inst = instanceOSGuess
 		}
+		ev := evidenceOf(it, inst)
+		if agentSource(source) {
+			ev.meta = metaJSON(it.Meta)
+		}
 		out = append(out, listed{id: id, reading: Reading{Source: source, Instance: inst, Display: display, Version: version, PkgVersion: pv, PkgSource: ps,
-			CPE: it.CPE, Packaged: packaged(it, source), Confidence: it.Confidence, FirstSeen: seenAt, SeenAt: seenAt}, ev: evidenceOf(it, inst)})
+			CPE: it.CPE, Packaged: packaged(it, source), Confidence: it.Confidence, FirstSeen: seenAt, SeenAt: seenAt}, ev: ev})
 	}
 	type slot struct{ key, line, inst string }
 	versions := map[slot]map[string]bool{}
@@ -443,6 +448,9 @@ func (s *Service) ReplaceSoftware(ctx context.Context, hint observe.AssetHint, s
 	for i, it := range items {
 		conv[i] = SoftwareItem{Display: it.Display, Vendor: it.Vendor, Product: it.Product, Version: it.Version, CPE: it.CPE, KevKeys: it.KevKeys, Confidence: it.Confidence, Guess: it.Guess, Packaged: it.Packaged,
 			PkgVersion: it.PkgVersion, PkgSource: it.PkgSource, Instance: it.Instance}
+		if class == observe.Agent { // only an agent reads a package database (MK-2)
+			conv[i].Meta = it.Meta
+		}
 		if len(it.KevKeys) == 0 && it.CPE != "" && cat != nil && !it.Guess {
 			conv[i].KevKeys = cat.keysForCPE(it.CPE) // nmap's "apple:iphone_os" is CISA's "Apple|iOS"; nil keeps the vendor|product key
 		}

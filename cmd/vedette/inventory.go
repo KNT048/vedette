@@ -171,7 +171,8 @@ func (b boxPackages) Packages(ctx context.Context) ([]inventory.SoftwareItem, er
 	if err != nil {
 		return nil, err
 	}
-	kernel, ok := runningKernel(b.c.Info(ctx))
+	info, infoErr := b.c.Info(ctx)
+	kernel, ok := runningKernel(info, infoErr)
 	if !ok { // the host did not answer which kernel runs (busy, restarting): keep the last good list, read again next run
 		if b.log != nil {
 			b.log.InfoContext(ctx, "inventory: the box did not say which kernel it runs; its package list is kept and read again at the next run")
@@ -180,7 +181,8 @@ func (b boxPackages) Packages(ctx context.Context) ([]inventory.SoftwareItem, er
 	}
 	pkgs := make([]agentintake.DebPackage, len(st.Packages))
 	for i, p := range st.Packages {
-		pkgs[i] = agentintake.DebPackage{Name: p.Name, Version: p.Version, Source: p.Source, Kernel: kernel}
+		pkgs[i] = agentintake.DebPackage{Name: p.Name, Version: p.Version, Source: p.Source, Kernel: kernel,
+			Maintainer: p.MaintainerDomain, Homepage: p.HomepageHost, Archive: p.Archive, Repo: p.RepoHost, Distro: info.OS.Distro}
 	}
 	sw, dropped := agentintake.MapDebPackages(pkgs)
 	if len(sw) == 0 { // the host never sends an empty list; an empty result must not empty the box's software
@@ -192,7 +194,7 @@ func (b boxPackages) Packages(ctx context.Context) ([]inventory.SoftwareItem, er
 	out := make([]inventory.SoftwareItem, len(sw))
 	for i, s := range sw {
 		out[i] = inventory.SoftwareItem{Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, CPE: s.CPE, KevKeys: s.KevKeys, Packaged: s.Packaged,
-			PkgVersion: s.PkgVersion, PkgSource: s.PkgSource}
+			PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, Meta: s.Meta}
 	}
 	return out, nil
 }

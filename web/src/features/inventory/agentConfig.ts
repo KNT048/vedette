@@ -15,6 +15,8 @@
 //   HKLM\SOFTWARE[\WOW6432Node]\dotnet\Setup\InstalledVersions\<arch>\sharedfx\<framework>: one per installed .NET runtime version, which
 //   the runtime installers register (the Uninstall entries of the host and its resolver keep an older runtime's version).
 //   https://github.com/osquery/osquery/blob/5.12.1/specs/windows/registry.table)
+//   (who built each package: deb_packages `maintainer` cut on the machine to the domain of its address, so no name or address leaves it; rpm_packages `vendor`.
+//   Both columns are in osquery 5.x's tables. https://osquery.io/schema/ deb_packages, rpm_packages)
 //   (INV-22: `listening_ports` JOIN `processes` for Open services of a machine that has only an agent; on Linux only the network namespace of
 //   pid 1 (process_namespaces), Windows has no net_namespace column so it has its own query. https://osquery.io/schema/ listening_ports, process_namespaces)
 //   (`interfaces` lets the box know the machine's MAC/IP to match the device; cpu_brand, physical_memory and patches are left out because the store has no field for them.)
@@ -41,8 +43,8 @@ export const OSQUERY_SCHEDULE = JSON.stringify({
     os_version: { query: 'SELECT name, version, major, minor, patch, build, platform, arch FROM os_version;', interval: 3600, snapshot: true },
     system_info: { query: 'SELECT hostname, hardware_vendor, hardware_model FROM system_info;', interval: 3600, snapshot: true },
     interfaces: { query: "SELECT d.mac, a.address FROM interface_details d JOIN interface_addresses a USING (interface) WHERE a.address NOT LIKE '%:%' AND a.address NOT LIKE '127.%' AND a.address NOT LIKE '169.254.%' AND d.mac != '00:00:00:00:00:00';", interval: 3600, snapshot: true },
-    deb_packages: { query: 'SELECT name, version, arch, source FROM deb_packages;', interval: 3600, snapshot: true, platform: 'linux' },
-    rpm_packages: { query: 'SELECT name, version, release, arch, epoch FROM rpm_packages;', interval: 3600, snapshot: true, platform: 'linux' },
+    deb_packages: { query: "SELECT name, version, arch, source, CASE WHEN instr(maintainer, '@') > 0 THEN rtrim(substr(maintainer, instr(maintainer, '@') + 1), '> ') ELSE '' END AS maintainer FROM deb_packages;", interval: 3600, snapshot: true, platform: 'linux' },
+    rpm_packages: { query: 'SELECT name, version, release, arch, epoch, vendor FROM rpm_packages;', interval: 3600, snapshot: true, platform: 'linux' },
     programs: { query: "SELECT '' AS name, r.data AS version, '' AS publisher, '' AS install_date, r.key AS reg_key FROM registry r WHERE r.key LIKE 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\MSSQL%\\Setup' AND r.name = 'PatchLevel' UNION ALL SELECT '', r.name, '', '', r.key FROM registry r WHERE r.key LIKE 'HKEY_LOCAL_MACHINE\\SOFTWARE\\dotnet\\Setup\\InstalledVersions\\%\\sharedfx\\%' AND r.type != 'subkey' UNION ALL SELECT '', r.name, '', '', r.key FROM registry r WHERE r.key LIKE 'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\dotnet\\Setup\\InstalledVersions\\%\\sharedfx\\%' AND r.type != 'subkey' UNION ALL SELECT name, version, publisher, install_date, '' FROM programs;", interval: 3600, snapshot: true, platform: 'windows' },
     kernel_info: { query: 'SELECT version FROM kernel_info;', interval: 3600, snapshot: true, platform: 'linux' },
     os_revision: { query: 'SELECT name, version, revision, arch FROM os_version;', interval: 3600, snapshot: true, platform: 'windows' },

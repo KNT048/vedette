@@ -31,6 +31,8 @@ Vedette runs on your own machine. Your devices, logs, findings and AI keys **nev
 
 **Mirror port traffic stays on the box.** When a card of the box listens on a mirror (SPAN) port, the sensor reads only the names your devices look up (DNS), the server names of their TLS connections, the hosts of their web requests and the public addresses they open connections to, never the content of the traffic. The box compares these with the threat feeds it already holds and keeps only the matches (shown in Logs as bad connections, kept as long as the logs); everything that matches nothing is dropped at once. None of it leaves the box, except the matches you choose to forward to your own SIEM (flow 7) or that reach your alert channels as incidents (flow 5).
 
+**Who built each package stays on the box.** With a device's package list, its agent, the package reporter and the box's own read send what the package database records about who built each package: the archive the installed version comes from and that archive's host, an rpm's vendor, the host of the package's homepage, and the domain of its maintainer's address (only the domain: the name and the address are cut on the device). The box keeps it with the device's software and sends none of it anywhere.
+
 Cookies: only the three that signing in needs, all first-party and never sent anywhere but your box: the session cookie (`__Host-vedette_session`), its anti-forgery companion (`__Host-vedette_csrf`) and a trusted-device cookie (`__Secure-vedette_device`) that keeps someone else's failed guesses from locking you out. No tracking, no analytics, no third-party fonts or scripts.
 
 Export or delete all your data: Settings → Data.

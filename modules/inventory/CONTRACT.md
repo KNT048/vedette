@@ -105,7 +105,11 @@ detail is in its doc comment.
 - **INV-24** Agent readings (osquery, Wazuh) not reported again for 30 days are deleted (the job counts only while inventory and
   agent-intake are on).
 - **INV-28** `inv_source` records when each source first reported (the "still learning" window). An agent's packaged row keeps the
-  full package version and source package for distribution matching.
+  full package version and source package for distribution matching. An agent's reading (osquery, Wazuh, the box) also keeps who built
+  the package (`inv_software_reading.pkg_meta`, `pkgmeta.go`: `core/observe.PkgMeta` cleaned at the boundary by `PkgMeta.Clean`: origin
+  `distribution`/`vendor`, archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
+  NULL when none). It moves with the reading (`itemEvidence`), is cleared by a list without it, is never stored for a sensor, and
+  stays on the box (PRIVACY.md "Who built each package"). Nothing matches on it yet. `TestReadingKeepsWhoBuiltThePackage`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark.
 - **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or

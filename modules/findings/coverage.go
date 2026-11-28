@@ -23,8 +23,8 @@ import (
 // function the lists call too: a question's CVE is counted as the lists show it). A pair the matcher reached that ended as neither a finding, a question nor a
 // proof is counted under a CoverageOther class: it is undecided and no one is told why, so its target is zero. Beside it, the identity coverage
 // counts the software lines by how the box knows what product they are (CoverageIdentity*). The counts are of the readings the pass
-// made: a device the pass found unchanged keeps the counts of its last full match. Each pass's sum is one row of fnd_coverage_run; the
-// counting changes no finding or question.
+// made: a device the pass found unchanged keeps the counts of its last full match. Each pass's sum is one row of fnd_coverage_run, only
+// when it is of every device of the inventory (covers.pass); the counting changes no finding or question.
 
 // The identity methods of a software line.
 const (
@@ -212,13 +212,23 @@ func (c *covers) set(id string, d deviceCover) {
 	c.m[id] = d
 }
 
-// pass keeps only the devices of live and stores their sum as the last pass's coverage, with the CVEs the pass set aside as outside the
-// reporting window. The closing gate's answers in shadow are summed only on a pass that recorded them (shadow): a pass without it
-// reports none, even of a device that kept its counts from an earlier pass, and drops the closures recorded meanwhile.
-func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bool) {
+// pass keeps only the devices of live (every device of the inventory the pass covers) and, when each of them has counts (of this pass's
+// match, or of its last full match when the pass found it unchanged or could not read it), stores their sum as the last pass's coverage,
+// with the CVEs the pass set aside as outside the reporting window. It returns the devices of live without counts, sorted: when there
+// are any, the sum is of part of the inventory and the last complete coverage stands (the first pass after a start has no earlier
+// counts, so a device it could not count would otherwise go missing from the coverage until the next pass). The closing gate's answers
+// in shadow are summed only on a pass that recorded them (shadow): a pass without it reports none, even of a device that kept its
+// counts from an earlier pass, and drops the closures recorded meanwhile.
+func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bool) (missing []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	maps.DeleteFunc(c.m, func(id string, _ deviceCover) bool { return !live[id] })
+	for id := range live {
+		if _, ok := c.m[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	slices.Sort(missing)
 	out := Coverage{At: at, OutsideWindow: outside, Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
 	decided, possible, identity, noFix := map[string][2]int{}, map[causeDetail]int{}, map[string]int{}, map[string][2]int{}
 	var gate map[gateCount]int // nil when the shadow is off
@@ -288,7 +298,10 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 		c.gate = gateReport{would: sortedGateCounts(gate), gone: c.takeGone()}
 	}
 	c.gone = nil
-	c.last = &out
+	if len(missing) == 0 {
+		c.last = &out
+	}
+	return missing
 }
 
 // get is the last pass's coverage; false before the first pass.

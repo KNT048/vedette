@@ -132,12 +132,9 @@ func distroOf(in swInfo) (string, string) {
 // distribution feeds keep their rows for these packages only). A kernel counts by its Kernel row alone
 // (distroRows). "" and nil when no distribution's data can say something about the device.
 func DevicePackages(a Asset) (distro, release string, pkgs []string) {
-	d, rel, rows := distroRows(a)
-	if d == nil || len(rows) == 0 {
+	d, rel, pkgs := distroRows(a)
+	if d == nil || len(pkgs) == 0 {
 		return "", "", nil
-	}
-	for _, r := range rows {
-		pkgs = append(pkgs, r.pkg)
 	}
 	slices.Sort(pkgs)
 	if d.anyRelease {
@@ -146,20 +143,12 @@ func DevicePackages(a Asset) (distro, release string, pkgs []string) {
 	return d.id, rel, slices.Compact(pkgs)
 }
 
-// distroPkgRow is a row the distribution's word may decide: its swInfo, its package release and its source package as the
-// security data names it.
-type distroPkgRow struct {
-	s   Software
-	in  swInfo
-	ver string // the package release ("1:9.6p1-3ubuntu13.14", "10.2_p1-r1")
-	pkg string
-}
-
-// distroRows are the device's package rows compared with their distribution's data (distroData.pkgOf: an agent's package row
-// with its release and source package, or a package release a person gave), with that distribution and the device's release ("" when
-// the OS names none: no row, unless the distribution's rows of every release are read, Alpine). A kernel's packages other than its
-// Kernel row (kernelPart) are never compared: the Kernel row stands for the running kernel, which is the source package the data lists.
-func distroRows(a Asset) (d *distroData, release string, rows []distroPkgRow) {
+// distroRows are the source packages, as the security data names them, of the device's package rows compared with their
+// distribution's data (distroData.pkgOf: an agent's package row with its release and source package, or a package release a person
+// gave), with that distribution and the device's release ("" when the OS names none: no row, unless the distribution's rows of every
+// release are read, Alpine). A kernel's packages other than its Kernel row (kernelPart) are never compared: the Kernel row stands for the
+// running kernel, which is the source package the data lists. One step per row: the match pass reads it several times per device.
+func distroRows(a Asset) (d *distroData, release string, pkgs []string) {
 	d = distroOfDevice(a)
 	if d == nil {
 		return nil, "", nil
@@ -170,16 +159,13 @@ func distroRows(a Asset) (d *distroData, release string, rows []distroPkgRow) {
 		return d, "", nil
 	}
 	for _, s := range a.Software {
-		ver, src, ok := d.pkgOf(s, osName)
+		_, src, ok := d.pkgOf(s, osName)
 		if !ok || d.kernelRule && kernelPart(s) {
 			continue
 		}
-		in := newSWInfo(s, osName)
-		in.install = installOf(s, a)
-		in.pkgVer, in.pkgSrc, in.pkgDistro, in.pkgRel = ver, src, d, release
-		rows = append(rows, distroPkgRow{s: s, in: in, ver: ver, pkg: d.source(src)})
+		pkgs = append(pkgs, d.source(src))
 	}
-	return d, release, rows
+	return d, release, pkgs
 }
 
 // Distribution kernels. Ubuntu and Debian name a kernel's packages after its ABI (linux-image-7.0.0-43-generic,

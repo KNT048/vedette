@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -277,5 +278,28 @@ func TestDistroNoFix_TheReasonOfEitherFileIsKept(t *testing.T) {
 		if f, ok := chooseInRelease(rows, "26.04", "2.1.0-1ubuntu2"); !ok || f.Reason != "negligible" {
 			t.Errorf("%+v: chose %+v", rows, f)
 		}
+	}
+}
+
+// The match pass reads a device's distribution packages several times per pass (its catalogue scope, its match stamp, the entries a
+// distribution's data states for its packages), so the read grows with the device's package rows, not with their square: a server
+// with two thousand packages costs a few times one with five hundred. Counted in allocations, which do not depend on the machine.
+func TestDevicePackages_GrowsWithTheRowsNotTheirSquare(t *testing.T) {
+	device := func(n int) Asset {
+		a := Asset{ID: "a", Name: "web-01", OS: "Ubuntu 24.04.3 LTS"}
+		for i := range n {
+			a.Software = append(a.Software, Software{ID: fmt.Sprintf("s-%d", i), Display: fmt.Sprintf("pkg%d", i), Vendor: "Acme",
+				Product: fmt.Sprintf("pkg%d", i), Version: "1.2.3", Source: "agent", Packaged: true, PkgVersion: "1.2.3-1ubuntu0.2",
+				PkgSource: fmt.Sprintf("pkg%d", i)})
+		}
+		return a
+	}
+	small, large := device(100), device(800)
+	if _, _, pkgs := DevicePackages(large); len(pkgs) != 800 {
+		t.Fatalf("packages %d, want 800", len(pkgs))
+	}
+	per := func(a Asset) float64 { return testing.AllocsPerRun(3, func() { DevicePackages(a) }) }
+	if s, l := per(small), per(large); l > 8*2*s { // eight times the rows: about eight times the allocations, never sixty-four
+		t.Fatalf("allocations: %.0f for 100 rows, %.0f for 800", s, l)
 	}
 }

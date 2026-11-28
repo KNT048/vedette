@@ -11,8 +11,8 @@ import (
 )
 
 // Who built a package is told from what the package database records, against the device's own distribution: the same rule for every
-// package, with synthetic packages only. The distribution's archive, its rpm Vendor or its maintainers' domain say distribution; another
-// archive or Vendor says vendor, with its domain kept; nothing (or only a domain that is not the distribution's) says not known.
+// package, with synthetic packages only. The distribution's archive or its rpm Vendor say distribution; another archive or Vendor says
+// vendor, with its domain kept; nothing, or only a maintainer domain (the distribution's or not), says not known.
 func TestPackageOrigin(t *testing.T) {
 	t.Parallel()
 	deb := func(distro string, r row) observe.PkgMeta {
@@ -46,9 +46,7 @@ func TestPackageOrigin(t *testing.T) {
 		{"the distribution's security archive", deb("ubuntu", widget(map[string]string{"archive": "UbuntuESM", "repo": "esm.ubuntu.com"})),
 			observe.PkgMeta{Origin: observe.OriginDistribution, Archive: "UbuntuESM", Repo: "esm.ubuntu.com"}},
 		{"a maintainer of the distribution, no archive", deb("debian", widget(map[string]string{"maintainer": "Example Team <team+pkg@lists.debian.org>"})),
-			observe.PkgMeta{Origin: observe.OriginDistribution, Maint: "lists.debian.org"}},
-		{"a Debian maintainer on Ubuntu (a synced source)", deb("ubuntu", widget(map[string]string{"maintainer": "tracker.debian.org"})),
-			observe.PkgMeta{Origin: observe.OriginDistribution, Maint: "tracker.debian.org"}},
+			observe.PkgMeta{Maint: "lists.debian.org"}},
 		{"a vendor's archive", deb("ubuntu", widget(map[string]string{"archive": "Acme Repo", "repo": "repo.example.com", "maintainer": "Acme Packagers <pkg@example.com>", "homepage": "https://www.example.com/widget"})),
 			observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme Repo", Repo: "repo.example.com", Maint: "example.com", Home: "www.example.com"}},
 		{"a rebuild of the distribution's source in another archive", deb("ubuntu", widget(map[string]string{"archive": "LP-PPA-example-widget", "maintainer": "lists.ubuntu.com"})),
@@ -182,4 +180,49 @@ func parse(t *testing.T, body string) logIn {
 		t.Fatal("the log was refused")
 	}
 	return in
+}
+
+// A vendor's build is never called the distribution's. Vendor repositories that rebuild a distribution's source keep its Maintainer
+// (a database's own apt archive, a language runtime's PPA), so without an archive a distribution maintainer's domain decides nothing;
+// a build service's or another product line's rpm Vendor that begins like the distribution's is not the distribution's. Synthetic
+// packages only.
+func TestPackageOriginNeverCallsAVendorBuildTheDistributions(t *testing.T) {
+	t.Parallel()
+	meta := func(distro, table string, r row) observe.PkgMeta {
+		r["name"], r["version"] = "acme-widget", "2.1.0-1"
+		items, _ := mapPackages(map[string][]row{"os_version": {{"platform": distro}}, table: {r}}, 10)
+		if len(items) != 1 {
+			t.Fatalf("%d items for %v", len(items), r)
+		}
+		return items[0].Meta
+	}
+	cases := []struct {
+		name string
+		got  observe.PkgMeta
+		want observe.PkgMeta
+	}{
+		{"a vendor's rebuild with the distribution's maintainer, no archive", meta("debian", "deb_packages", row{"maintainer": "Example Team <team+widget@tracker.debian.org>"}),
+			observe.PkgMeta{Maint: "tracker.debian.org"}},
+		{"a vendor's rebuild of a Debian source on Ubuntu, no archive", meta("ubuntu", "deb_packages", row{"maintainer": "alioth-lists.debian.net"}),
+			observe.PkgMeta{Maint: "alioth-lists.debian.net"}},
+		{"a PPA build with the Ubuntu maintainer, no archive", meta("ubuntu", "deb_packages", row{"maintainer": "lists.ubuntu.com"}),
+			observe.PkgMeta{Maint: "lists.ubuntu.com"}},
+		{"an rpm without a Vendor, packaged at the distribution's domain", meta("almalinux", "rpm_packages", row{"vendor": "(none)", "packager": "Builder <packager@almalinux.org>"}),
+			observe.PkgMeta{Maint: "almalinux.org"}},
+		{"another Oracle product line's rpm on Oracle Linux", meta("ol", "rpm_packages", row{"vendor": "Oracle and/or its affiliates"}),
+			observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Oracle and/or its affiliates"}},
+		{"Oracle Linux's own rpm", meta("ol", "rpm_packages", row{"vendor": "Oracle America"}),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Vendor: "Oracle America"}},
+		{"a vendor name that only begins with a short distribution ID", meta("ol", "rpm_packages", row{"vendor": "Olympus Widgets Ltd"}),
+			observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Olympus Widgets Ltd"}},
+		{"a third party's build on the distribution's build service", meta("fedora", "rpm_packages", row{"vendor": "Fedora Project COPR (acme/widget)"}),
+			observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Fedora Project COPR (acme/widget)"}},
+		{"the distribution's own rpm", meta("fedora", "rpm_packages", row{"vendor": "Fedora Project"}),
+			observe.PkgMeta{Origin: observe.OriginDistribution, Vendor: "Fedora Project"}},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, c.got, c.want)
+		}
+	}
 }

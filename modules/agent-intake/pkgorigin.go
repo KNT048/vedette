@@ -17,23 +17,31 @@ import (
 //     (ubuntu-security-status: a version no Ubuntu archive offers).
 //  2. An rpm's Vendor tag: the distribution's when it names the distribution, another party's otherwise (EPEL's "Fedora Project" on
 //     Rocky Linux is not Rocky's build).
-//  3. Only a maintainer address: the distribution's when its domain is the distribution's. Any other domain decides nothing: Debian's
-//     own maintainers often write a personal address, so a domain alone never says a vendor built the package; it stays as evidence.
-//  4. Nothing else, or no known distribution: not known ("").
+//  3. Anything else, or no known distribution: not known (""). A maintainer address alone decides nothing either way: Debian's own
+//     maintainers often write a personal address, so another domain never says a vendor built the package, and a vendor's
+//     repository that rebuilds the distribution's source keeps the distribution's Maintainer, so the distribution's domain never says
+//     the distribution built it. The domain stays as evidence.
+//
+// A label names the distribution when its first word is the distribution's ID ("Debian Backports" on debian, "Rocky Enterprise
+// Software Foundation" on rocky; not a longer word that only begins like a short ID), or it begins with one of the distribution's own marks (distroBuilders), and does not begin with one
+// of the marks of a build service the distribution runs for others.
 
-// distroMarks is what a distribution's own builds carry where it is not the distribution's ID itself: one row per DISTRIBUTION,
-// never per product. Without a row a distribution is known by its ID alone (archive "Debian" and maintainer @lists.debian.org on
-// debian, rpm Vendor "Rocky Enterprise Software Foundation" on rocky, "Fedora Project" on fedora).
+// distroMarks is what a distribution's own builds carry where it is not the distribution's ID as a first word: one row per
+// DISTRIBUTION, never per product. Without a row a distribution is known by its ID alone (archive "Debian" on debian, rpm Vendor
+// "Rocky Enterprise Software Foundation" on rocky, "Fedora Project" on fedora).
 type distroMarks struct {
-	domains []string // maintainer address domains of its packages (and their subdomains)
-	vendors []string // rpm Vendor beginnings, lower case letters and digits only
+	vendors []string // archive label or rpm Vendor beginnings of its own builds, lower case letters and digits only
+	others  []string // beginnings of the builds of a service it runs for third parties, which are not its builds
 }
 
 var distroBuilders = map[string]distroMarks{
-	// Ubuntu builds Debian's sources: a package synced from Debian keeps its Debian maintainer. Canonical maintains Ubuntu.
-	"ubuntu":              {domains: []string{"canonical.com", "debian.org", "debian.net"}},
-	"rhel":                {vendors: []string{"redhat"}},
-	"ol":                  {vendors: []string{"oracle"}},
+	// Ubuntu's archives other than the main one are Canonical's too: "UbuntuESM", "UbuntuESMApps", "UbuntuFIPS".
+	"ubuntu": {vendors: []string{"ubuntu"}},
+	// Fedora's COPR builds anyone's packages ("Fedora Project COPR (owner/project)").
+	"fedora": {others: []string{"fedoraprojectcopr"}},
+	"rhel":   {vendors: []string{"redhat"}},
+	// Oracle Linux's own Vendor; Oracle's other product lines ("Oracle Corporation", "Oracle and/or its affiliates") are not its builds.
+	"ol":                  {vendors: []string{"oracleamerica"}},
 	"amzn":                {vendors: []string{"amazon"}},
 	"sles":                {vendors: []string{"suse"}},
 	"sled":                {vendors: []string{"suse"}},
@@ -66,33 +74,32 @@ func letters(s string) string {
 	}, s)
 }
 
-// namesDistro says whether a label (an archive's Origin, an rpm Vendor) is the distribution's: it begins with the distribution's ID,
-// or with one of its row's vendor names.
+// firstWord is the letters and digits label begins with, lower case ("pop" of "pop-os-release", "rocky" of "Rocky Enterprise").
+func firstWord(label string) string {
+	if i := strings.IndexFunc(label, func(r rune) bool { return !('a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9') }); i >= 0 {
+		label = label[:i]
+	}
+	return strings.ToLower(label)
+}
+
+// namesDistro says whether a label (an archive's Origin, an rpm Vendor) is the distribution's: its first word is the distribution's
+// ID, or it begins with one of its row's vendor marks, and it does not begin with one of the row's marks of others' builds.
 func namesDistro(label, id string) bool {
 	l := letters(label)
 	if l == "" {
 		return false
 	}
-	if strings.HasPrefix(l, letters(id)) {
-		return true
-	}
-	for _, v := range distroBuilders[id].vendors {
-		if strings.HasPrefix(l, v) {
-			return true
+	marks := distroBuilders[id]
+	for _, o := range marks.others {
+		if strings.HasPrefix(l, o) {
+			return false
 		}
 	}
-	return false
-}
-
-// domainOfDistro says whether a maintainer domain is the distribution's: its registered name is the ID ("lists.debian.org",
-// "alioth-lists.debian.net" on debian), or it is one of the row's domains or below one.
-func domainOfDistro(domain, id string) bool {
-	labels := strings.Split(domain, ".")
-	if len(labels) >= 2 && labels[len(labels)-2] == id {
+	if firstWord(label) == letters(id) {
 		return true
 	}
-	for _, d := range distroBuilders[id].domains {
-		if domain == d || strings.HasSuffix(domain, "."+d) {
+	for _, v := range marks.vendors {
+		if strings.HasPrefix(l, v) {
 			return true
 		}
 	}
@@ -115,8 +122,6 @@ func originOf(m observe.PkgMeta, id string) string {
 			return observe.OriginDistribution
 		}
 		return observe.OriginVendor
-	case m.Maint != "" && domainOfDistro(m.Maint, id):
-		return observe.OriginDistribution
 	}
 	return ""
 }

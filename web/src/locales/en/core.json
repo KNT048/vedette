@@ -1273,6 +1273,11 @@
       "body": "The box sends nothing when you report a problem.",
       "bodyInfo": "You download a filtered diagnostic file and press Open GitHub issue; your own browser opens GitHub with your text filled in."
     },
+    "packageNote": {
+      "title": "Who built each package",
+      "body": "What the package database says about who built each package stays on the box.",
+      "bodyInfo": "Who built each package stays on the box. With a device's package list, its agent, the package reporter and the box's own read send what the package database records about who built each package: the archive the installed version comes from and that archive's host, an rpm's vendor, the host of the package's homepage, and the domain of its maintainer's address (only the domain: the name and the address are cut on the device). The box keeps it with the device's software and sends none of it anywhere."
+    },
     "mirrorNote": {
       "title": "Mirror port",
       "body": "What the sensor reads on a mirror port stays on the box; only matches with a threat feed are kept.",

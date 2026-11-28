@@ -28,6 +28,11 @@
 ## Modifying: `RevokeToken` — revoking deletes the token row and (through the foreign key) its machines
 - An enrolled machine gets `node_invalid` on its next call (POST-3); data already received in `inv_*` is kept. Switching to "mark as revoked" requires changing the lookup in `service.go` and the `node-prune` job.
 
+## Modifying: who built a package (`pkgorigin.go` `originOf`, `distroBuilders`, `pkgMetaColumns`; `core/observe.PkgMeta`, INV-29)
+- **Three senders, one rule**: osquery's `deb_packages`/`rpm_packages` queries (`schedule.go` and `agentConfig.ts`, compared by test), the package reporter's dpkg and rpm sections (`scripts/osquery.sh`), and vedette-host's package read (`host/ops/packages.go`, `host/ops/aptorigin.go`, through `MapDebPackages` in `cmd/vedette/inventory.go`). A field added to one must be cut to a domain or host on the machine in all three: the person's name and address never leave the device.
+- **inventory** stores it per reading (`pkg_meta`, `modules/inventory/pkgmeta.go`) after `PkgMeta.Clean`; nothing matches on it yet. A later reader (findings) must treat a missing origin as unknown, not as distribution.
+- **PRIVACY.md** "Who built each package stays on the box" and Settings → Privacy (`privacy.packageNote`, word for word, `privacyFlows.test.ts`): a field that could leave the box needs a flow row first.
+
 ## Modifying: the osquery protocol (`/intake/osquery/{enroll,config,log}`) — 1 caller: `osqueryd` on the customer's server
 - **Install script and manual install** (`web/src/features/inventory/{scripts/*,agentConfig.ts}`): the `*_tls_endpoint` flags point to exactly these three paths; changing a path = the script's SHA-256 changes and every machine that already installed must install again.
 - **Query schedule** (`schedule.go` = `OSQUERY_SCHEDULE` in `agentConfig.ts`; `schedule_test.go` matches each query, interval and platform): adding/removing a query requires changing `schedule.go`, the `columns` table in `parse.go`, the GUI and the mapper; `interfaces` is the machine-identifying query (INV-12), and removing it = no machine can record anything.

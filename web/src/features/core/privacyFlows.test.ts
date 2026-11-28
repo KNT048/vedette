@@ -86,6 +86,13 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toContain('never the content of the traffic')
     expect(note.bodyInfo).toContain('keeps only the matches')
   })
+  it('the package-origin paragraph is word for word on the page', () => {
+    const md = readFileSync(resolve(__dirname, '../../../../PRIVACY.md'), 'utf8').split('\n').find((l) => l.startsWith('**Who built each package stays on the box.**'))
+    const note = (core as { privacy: { packageNote: { bodyInfo: string } } }).privacy.packageNote
+    expect(note.bodyInfo).toBe(plain(md!))
+    expect(note.bodyInfo).toContain('only the domain: the name and the address are cut on the device')
+    expect(note.bodyInfo).toContain('sends none of it anywhere')
+  })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {
     const ui = `${flows[String(id)]!.what} ${(flows[String(id)]!.items ?? []).join(' ')} ${flows[String(id)]!.to}`

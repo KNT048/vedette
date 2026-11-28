@@ -235,7 +235,14 @@ type Vuln struct {
 	// DistroOn: the distributions ("ubuntu", "debian") whose feed of fixed and affected rows is on and loaded or loading (feeds' DistroOn). A
 	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
 	DistroOn map[string]bool
+	// Signalled: some exploitation signal names the CVE, of any age (feeds' ExploitationSignalled: an exploited-list entry, an exploited
+	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
+	// finding; of any other it is a decided pair with no finding (exploited).
+	Signalled bool
 }
+
+// exploited says some exploitation signal names the CVE: it is an exploited list's entry, or Signalled.
+func (v Vuln) exploited() bool { return v.listed() || v.Signalled }
 
 // RangesCVEOrg and RangesCVEOrgPartial mark a Vuln whose affected versions come from the CNA's CVE.org record because
 // NVD has none. Only a complete list (the CNA states what an unlisted version is) may prove "not affected"; on a
@@ -822,7 +829,7 @@ func (d *devMatch) read(vi int) *entryRead {
 				info, nm = d.own[i].info, d.own[i].named[vi]
 			}
 		}
-		if out == outNone && !v.listed() && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
+		if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
 			// the distribution's "affected, no fix yet" on its package: no other installation's proof closes the line (unspoken)
 			e.unproved = true
 		}
@@ -1677,6 +1684,11 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOtherSeries)}, outRuledOut
 	}
 	if d, ok := distroVerdict(in, v); ok { // The distribution's own word on its package comes before NVD's upstream ranges
+		if d.noFix() && !v.exploited() {
+			// decided affected with no fix yet (DistroNoFixYet): no finding, which would ask for an update that does not exist; no
+			// proof either, so nothing closes (the coverage counts it decided, CoverageDistroNoFix)
+			return Match{}, outNone
+		}
 		return distroMatch(a, s, in, v, d, now)
 	}
 	if distroDecides(in, v) { // the distribution built it and has no word yet: NVD's upstream range decides, never confirmed
@@ -1728,9 +1740,9 @@ func awaitingDistro(a Asset, s Software, in swInfo, v Vuln, m Match, out outcome
 // triagedAffected is the suspected finding of an exploited CVE the distribution states it is still triaging for the package while it
 // also states the release's package affected with no fix yet (Ubuntu's OSV record beside its VEX triage, or a triage row older than the
 // affected one while its feed is held): a triage never weakens a finding of an exploited CVE to nothing, and the stated affected is
-// never confirmed by it either (awaitingDistro's terms). ok is false for a CVE on no exploited list or without such a stated affected.
+// never confirmed by it either (awaitingDistro's terms). ok is false for a CVE no exploitation signal names, or without such a stated affected.
 func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, bool) {
-	if !v.listed() || distroSilence(in, v) != DistroTriaging {
+	if !v.exploited() || distroSilence(in, v) != DistroTriaging {
 		return Match{}, false
 	}
 	w := v

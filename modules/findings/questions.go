@@ -406,7 +406,9 @@ func uncheckedRow(a Asset, s Software, in swInfo, v Vuln, named bool, m Match, o
 //   - distro_silent: a distribution's package (pkgBuilt) whose distribution's word alone judges it (not upstreamJudges) and whose
 //     distribution's data the box keeps has no word on it for v; silence says why (distroSilence: another package, other releases,
 //     another build, no row of the CVE, no data of the distribution, or no package release: CauseVersionNeeded). The vendor's advisory
-//     does not speak for the distribution's build, so no check reads it (checkable).
+//     does not speak for the distribution's build, so no check reads it (checkable). A CVE only the distribution lists for the
+//     package (distroSpeaks: being triaged, a fix about another kernel series) is asked too: no CVE record names the product, but the
+//     distribution's own statement relates the pair.
 //   - no_version: a row with no version that v's NVD list names, and that no "add the version" item lists (v is not keyed to it);
 //   - network_version: a version read from the network (not trustedReading) for a CVE on no exploited list, which matchOne never
 //     compares (a guess, a distribution's backported build answering with its upstream version): the device's agent or a person
@@ -419,7 +421,7 @@ func askRow(a Asset, s Software, in swInfo, v Vuln, keyed, named bool) (Unchecke
 		return "", "", false
 	}
 	if in.pkgBuilt() && !upstreamJudges(in, v) {
-		if _, ok := distroVerdict(in, v); ok || !keyed && len(rowEntries(s, in, v)) == 0 {
+		if _, ok := distroVerdict(in, v); ok || !keyed && len(rowEntries(s, in, v)) == 0 && !distroSpeaks(in, v) {
 			return "", "", false
 		}
 		switch c := distroSilence(in, v); c {

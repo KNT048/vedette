@@ -92,8 +92,11 @@ type distroAnswer struct {
 	from    string // the release of the row that decided when it is another than the device's (an Alpine fix of a later branch), else ""
 	fixed   string // the fixed version (fixed here, needed)
 	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
-	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (Debian), "" otherwise
+	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
 }
+
+// noFix says the answer is the distribution's "affected, no fix yet" (status open): affected, with no fixed package to install.
+func (d distroAnswer) noFix() bool { return d.kind == distroNeeded && d.fixed == "" }
 
 // DistroSource names where a distribution's word comes from, for the evidence line and FixedIn.Source.
 func DistroSource(name string) string {
@@ -470,9 +473,9 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		}
 		a.kind = distroNotAffected
 	case "open": // affected, no fix yet: the device has the flaw until the distribution publishes a fixed package
-		// Of a CVE on no exploited list it raises nothing: such a finding asks for an update (StartUrgency) that does not exist, so it
-		// waits for the distribution's fix or an exploited list (DistroNoFixYet names why it is undecided meanwhile).
-		if !v.listed() || !d.own(pkg, ver, false) {
+		// A word on every CVE: the pair is decided affected. Only a CVE some exploitation signal names becomes a finding (judge); any
+		// other would ask for an update that does not exist, so it is decided with no finding (DistroNoFixYet) until the fix comes.
+		if !d.own(pkg, ver, false) {
 			return distroAnswer{}, false
 		}
 		a.kind, a.reason, a.pro = distroNeeded, f.Reason, f.Pro
@@ -608,9 +611,9 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 // Why a distribution's package stays undecided for a CVE (distroSilence): the package is judged by its distribution's word alone and
 // the distribution's data the box keeps has no word it may decide by. A closed list.
 const (
-	// DistroNoFixYet: the distribution lists its package as affected with no fixed release yet, and the CVE is on no exploited list:
-	// it becomes a finding when the distribution publishes the fix or the CVE is exploited. Not a cause of an undecided pair: the
-	// distribution decided it, and the coverage counts it decided affected (CoverageDistroNoFix).
+	// DistroNoFixYet: the distribution lists its own build of the package as affected with no fixed release yet (affected_no_fix), and
+	// no exploitation signal names the CVE: it becomes a finding when the distribution publishes the fix or a signal comes. Not a cause
+	// of an undecided pair: the distribution decided it, and the coverage counts it decided affected (CoverageDistroNoFix).
 	DistroNoFixYet = "distro_no_fix_yet"
 	// DistroOtherPackages: the distribution lists the CVE for other packages only (another kernel flavour of the release, such as
 	// linux-aws or linux-azure, or the package in no release the box keeps).
@@ -637,6 +640,25 @@ const (
 var DistroSilences = []string{DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNotListed, DistroTriaging,
 	DistroNoData, CauseVersionNeeded}
 
+// distroSpeaks says the distribution's data states something about the installation for v, whatever the status: a row of its source
+// package (as the data names it) for the device's release, and the installed release is the distribution's own build. Such a pair is
+// related to the line even when no CVE record or NVD row names the product (a CVE only the distribution lists for its package): its
+// statement decides it, or names why it does not (distroSilence). A build the distribution did not make is never spoken for.
+func distroSpeaks(in swInfo, v Vuln) bool {
+	d := in.pkgDistro
+	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" || in.pkgRel == "" && !d.anyRelease || len(v.Distro) == 0 {
+		return false
+	}
+	pkg := d.source(in.pkgSrc)
+	ver := d.release(in.pkgVer)
+	if ver == "" || !d.own(pkg, ver, false) {
+		return false
+	}
+	return slices.ContainsFunc(v.Distro, func(f DistroFix) bool {
+		return f.Distro == d.id && f.Package == pkg && (d.anyRelease || f.Release == in.pkgRel)
+	})
+}
+
 // distroSilence is why the distribution's data decides nothing (or DistroNoFixYet: it decided "affected, no fix yet" and no finding is
 // raised) for a package it built (distroVerdict has no word and NVD's upstream
 // ranges may not judge it: upstreamJudges), one of DistroSilences; "" when its data or the upstream ranges decide, or the row is not an
@@ -651,13 +673,20 @@ func distroSilence(in swInfo, v Vuln) string {
 	case in.pkgVer == "" || in.pkgSrc == "":
 		return CauseVersionNeeded
 	}
-	if _, ok := distroVerdict(in, v); ok || upstreamJudges(in, v) {
+	if a, ok := distroVerdict(in, v); ok {
+		if a.noFix() && !v.exploited() { // decided "affected, no fix yet", with no finding
+			return DistroNoFixYet
+		}
 		return ""
 	}
+	if upstreamJudges(in, v) {
+		return ""
+	}
+	// no word that decides: a statement about the package is about another build than the installed one (its "affected, no fix yet"
+	// included: a build the distribution did not make is never decided by it)
 	pkg := d.source(in.pkgSrc)
 	release := func(f DistroFix) bool { return d.anyRelease || f.Release == in.pkgRel }
-	var mine, sameRelease, samePkg, listed, decisive bool
-	open, triage := false, false
+	var mine, sameRelease, samePkg, listed, decisive, triage bool
 	for _, f := range v.Distro {
 		if f.Distro != d.id {
 			continue
@@ -666,7 +695,6 @@ func distroSilence(in swInfo, v Vuln) string {
 		switch {
 		case f.Package == pkg && release(f):
 			mine = true
-			open = open || f.Status == "open"
 			triage = triage || f.Status == distroTriage
 			decisive = decisive || f.Status == "fixed" || f.Status == "not_affected"
 		case release(f):
@@ -678,8 +706,6 @@ func distroSilence(in swInfo, v Vuln) string {
 	switch {
 	case triage && !decisive: // the triage outranks "open" (chooseInRelease); a fixed or not-affected row about another build does not wait for it
 		return DistroTriaging
-	case open && !v.listed():
-		return DistroNoFixYet
 	case mine:
 		return DistroOtherBuild
 	case sameRelease:

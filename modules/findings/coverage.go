@@ -76,6 +76,42 @@ type Coverage struct {
 	Decided       []CoverageSource `json:"decided"`  // by source, the most pairs first
 	Possible      []CoverageCause  `json:"possible"` // by cause, the most first
 	Identity      []CoverageMethod `json:"identity"` // by method, in IdentityMethods order
+	// NoFix is the pairs of Decided's CoverageDistroNoFix (affected, no fix from the distribution yet, no finding) by the distribution's
+	// reason, in NoFixReasons order (the lowest priorities last); a reason with no pair is left out.
+	NoFix []CoverageNoFix `json:"no_fix"`
+}
+
+// CoverageNoFix is how many pairs the distribution states affected with no fix yet for one reason, and how many of them are of a
+// device's running kernel (its Kernel row: one flaw of the kernel the device runs, whatever kernel packages it keeps).
+type CoverageNoFix struct {
+	Reason string `json:"reason"`
+	Pairs  int    `json:"pairs"`
+	Kernel int    `json:"kernel"`
+}
+
+// NoFixNoReason is the reason of an "affected, no fix yet" the distribution states no reason for: Ubuntu's needed, deferred and
+// pending (its security data does not tell them apart), Debian's open entry with a security update expected.
+const NoFixNoReason = "none_stated"
+
+// NoFixReasons are the reasons of an "affected, no fix yet", in the order they are shown: none stated, then Debian's reasons for
+// publishing no security update, then the lowest priorities (Debian's unimportant, Ubuntu's negligible), which come last.
+var NoFixReasons = []string{NoFixNoReason, "postponed", "minor", "ignored", "end_of_life", "unimportant", "negligible"}
+
+// noFixOf is the reason the coverage counts the distribution's "affected, no fix yet" of row s under (NoFixReasons; a reason the list
+// does not know is counted as none stated), and whether s is the device's running kernel.
+func noFixOf(s Software, in swInfo, v Vuln) noFixWord {
+	a, _ := distroVerdict(in, v)
+	r := a.reason
+	if !slices.Contains(NoFixReasons, r) {
+		r = NoFixNoReason
+	}
+	return noFixWord{reason: r, kernel: isKernelRow(s)}
+}
+
+// noFixWord is noFixOf's answer.
+type noFixWord struct {
+	reason string
+	kernel bool
 }
 
 // CoverageSource is how many pairs one source decided, each way.
@@ -120,6 +156,7 @@ type deviceCover struct {
 	unlinked map[nameKey]identityAsk
 	byAI     map[nameKey]bool
 	gate     map[gateCount]int // the closing gate's answers in shadow (gateCount without n)
+	noFix    map[string][2]int // affected, no fix yet: reason -> pairs, of them the running kernel's
 }
 
 // covers is the counts of each device the pass matched, by device id, and the sum of the last pass.
@@ -182,8 +219,8 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	maps.DeleteFunc(c.m, func(id string, _ deviceCover) bool { return !live[id] })
-	out := Coverage{At: at, OutsideWindow: outside, Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}}
-	decided, possible, identity := map[string][2]int{}, map[causeDetail]int{}, map[string]int{}
+	out := Coverage{At: at, OutsideWindow: outside, Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
+	decided, possible, identity, noFix := map[string][2]int{}, map[causeDetail]int{}, map[string]int{}, map[string][2]int{}
 	var gate map[gateCount]int // nil when the shadow is off
 	for _, d := range c.m {
 		for k, n := range d.gate {
@@ -208,6 +245,15 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 		}
 		for k, n := range d.identity {
 			identity[k] += n
+		}
+		for k, n := range d.noFix {
+			s := noFix[k]
+			noFix[k] = [2]int{s[0] + n[0], s[1] + n[1]}
+		}
+	}
+	for _, r := range NoFixReasons {
+		if n := noFix[r]; n[0] > 0 {
+			out.NoFix = append(out.NoFix, CoverageNoFix{Reason: r, Pairs: n[0], Kernel: n[1]})
 		}
 	}
 	for by, n := range decided {
@@ -250,7 +296,7 @@ func (c *covers) get() (Coverage, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.last == nil {
-		none := Coverage{Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}}
+		none := Coverage{Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
 		for _, m := range IdentityMethods {
 			none.Identity = append(none.Identity, CoverageMethod{Method: m})
 		}
@@ -327,6 +373,10 @@ type pairState struct {
 	// the producer of the step that decided it; "" otherwise. exploited: the CVE is on an exploited list.
 	gate, gateCause, gateBy string
 	exploited               bool
+	// noFix: decided by CoverageDistroNoFix, the distribution's reason (NoFixReasons), and kernel whether the line is the device's
+	// running kernel; "" and false otherwise
+	noFix  string
+	kernel bool
 }
 
 // coverOf counts device dm.a's pairs and lines from the readings of its match (dm, every entry read) and its findings and questions as
@@ -339,6 +389,17 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 		case st.by != "" && st.affected:
 			n := d.decided[st.by]
 			d.decided[st.by] = [2]int{n[0] + 1, n[1]}
+			if st.noFix != "" {
+				if d.noFix == nil {
+					d.noFix = map[string][2]int{}
+				}
+				k := d.noFix[st.noFix]
+				k[0]++
+				if st.kernel {
+					k[1]++
+				}
+				d.noFix[st.noFix] = k
+			}
 		case st.by != "":
 			n := d.decided[st.by]
 			d.decided[st.by] = [2]int{n[0], n[1] + 1}
@@ -381,6 +442,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 	ruledOut := map[string]string{}    // lineKey -> the source of the rows that name another product (no proof)
 	var shadows map[string]*pairShadow // lineKey -> what the closing gate reads from the steps that decided it (Match.gate); nil when off
 	linked := map[string]bool{}        // stored line id -> the line has a related pair
+	noFix := map[string]noFixWord{}    // lineKey -> the distribution's "affected, no fix yet" that decides it (class DistroNoFixYet)
 	seen := make(map[string]bool, len(dm.vulns))
 	for vi, v := range dm.vulns {
 		if !ValidCVE(v.CVE) || seen[v.CVE] {
@@ -435,18 +497,25 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		}
 		for _, i := range cand {
 			s := dm.sws[i]
-			if reached[i] || s.Guess || !keyedBy(dm.keys[i], ek) && (!dm.named[i][vi] || !recordNames(s, dm.infos[i], v)) {
+			// a row the record names, or one its distribution's data speaks for (a CVE only the distribution lists for its package)
+			if reached[i] || s.Guess || !keyedBy(dm.keys[i], ek) && (!dm.named[i][vi] || !recordNames(s, dm.infos[i], v) && !distroSpeaks(dm.infos[i], v)) {
 				continue
 			}
 			line, class := storedLine(s.ID), CoverageOtherRecordUnread
 			if in := dm.infos[i]; in.pkgBuilt() && !upstreamJudges(in, v) {
-				if _, ok := distroVerdict(in, v); !ok { // only its distribution's word may decide it: why it has none (distroSilence)
-					class = cmp.Or(distroSilence(in, v), CoverageOtherDistroSilent)
+				// only its distribution's word may decide it: decided "affected, no fix yet" (DistroNoFixYet), or why it has no word
+				if c := distroSilence(in, v); c != "" {
+					class = c
+				} else if _, ok := distroVerdict(in, v); !ok {
+					class = CoverageOtherDistroSilent
 				}
 			}
 			// the distribution's "affected, no fix yet" on one reading of the line decides it, whatever another reading's silence
 			if key := lineKey(v.CVE, line); related[key] == "" || class == DistroNoFixYet {
 				related[key] = class
+				if class == DistroNoFixYet {
+					noFix[key] = noFixOf(s, dm.infos[i], v)
+				}
 			}
 			linked[line] = true
 		}
@@ -493,9 +562,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			continue
 		}
 		switch {
-		case class == DistroNoFixYet: // the distribution says affected and has no fix: decided, raised once a fix or an exploited list comes;
+		case class == DistroNoFixYet: // the distribution says affected and has no fix: decided, raised once a fix or an exploitation signal comes;
 			// another installation's proof does not close it
-			state[key] = pairState{by: CoverageDistroNoFix, affected: true}
+			state[key] = pairState{by: CoverageDistroNoFix, affected: true, noFix: noFix[key].reason, kernel: noFix[key].kernel}
 		case proofs[key] != "":
 			state[key] = shadows[key].on(dm, pairState{by: proofs[key]})
 		case ruledOut[key] != "":

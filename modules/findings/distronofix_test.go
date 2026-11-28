@@ -1,0 +1,220 @@
+package findings
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// Every statement a distribution's data makes about its own build of a package decides the pair (installation, CVE), whether or not a
+// CVE record or NVD names the product (a CVE the distribution alone lists for the package is a pair all the same):
+//   - fixed F above the installed build: affected with that fix (a finding); fixed at or below it, or not affected: not affected (proof);
+//   - affected with no fix yet (Ubuntu needed / deferred / pending, Debian open / postponed / ignored / end-of-life, and the lowest
+//     priorities, Debian unimportant and Ubuntu negligible): decided affected with no fix (affected_no_fix), never a finding, unless some
+//     exploitation signal names the CVE: then a finding, as an exploited CVE's always is;
+//   - being triaged: undecided, with the triage named (a question in the group that waits for the distribution).
+//
+// Another builder's package of the same source is never decided by the distribution's statements, each pair is counted once whatever
+// path reached it, and "affected, no fix yet" is never turned into "not affected" by an upstream range.
+func TestDistroNoFix_EveryStatementDecidesItsPair(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	now := *e.clock
+	pkg := func(id, product, version, full, source string) Software {
+		return Software{ID: id, Display: product, Vendor: "Acme", Product: product, Version: version, Source: "agent", Packaged: true, PkgVersion: full,
+			PkgSource: source, KevKeys: []string{"acme|widget"}}
+	}
+	kernel := Software{ID: "u-kernel", Display: "Kernel", Vendor: "Linux", Product: "Kernel", Version: "7.0.0", Source: "agent", Packaged: true,
+		PkgVersion: "7.0.0-44.44", PkgSource: "linux-signed"}
+	devices := []Asset{
+		{ID: "u-1", Name: "web-01", OS: "Ubuntu 26.04.1 LTS", Software: []Software{pkg("u-widget", "Widget", "2.1.0", "2.1.0-1ubuntu2", "acme-widget"), kernel}},
+		{ID: "d-1", Name: "db-01", OS: "Debian GNU/Linux 13 (trixie)", Software: []Software{pkg("d-widget", "Widget", "2.1.0", "2.1.0-1", "acme-widget")}},
+		// a build with Ubuntu's mark outside Ubuntu's own revision form: its builder is not known
+		{ID: "u-2", Name: "web-02", OS: "Ubuntu 26.04.1 LTS", Software: []Software{pkg("m-widget", "Widget", "2.1.0", "2.1.0-1ubuntu26.04", "acme-widget")}},
+		// a PPA's build: the upstream product
+		{ID: "u-3", Name: "web-03", OS: "Ubuntu 26.04.1 LTS", Software: []Software{pkg("p-widget", "Widget", "2.1.0", "2.1.0-1~ppa1", "acme-widget")}},
+	}
+	on := map[string]bool{"ubuntu": true, "debian": true}
+	only := func(cve string, rows ...DistroFix) Vuln { // a CVE only the distribution lists for the package
+		return Vuln{CVE: cve, NVDAnswered: true, Origin: RangeNVD, Distro: rows, DistroOn: on}
+	}
+	nvd := func(cve, end string, rows ...DistroFix) Vuln { // a CVE NVD lists for the product too
+		v := only(cve, rows...)
+		v.Affected = []Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: end}}}
+		return v
+	}
+	ubuntu := func(status, fixed, reason string) DistroFix {
+		return DistroFix{Distro: "ubuntu", Release: "26.04", Package: "acme-widget", Status: status, Fixed: fixed, Reason: reason}
+	}
+	debian := func(status, fixed, reason string) DistroFix {
+		return DistroFix{Distro: "debian", Release: "13", Package: "acme-widget", Status: status, Fixed: fixed, Reason: reason}
+	}
+	listed := only("CVE-2026-91011", ubuntu("open", "", ""))
+	listed.Vendor, listed.Product = "Acme", "Widget"
+	signalled := only("CVE-2026-91012", ubuntu("open", "", ""))
+	signalled.Signalled = true
+	cases := []struct {
+		name    string
+		device  string
+		sw      string
+		vuln    Vuln
+		by      string
+		affect  bool
+		cause   string
+		detail  string
+		finding bool   // the pass raises a finding of it
+		reason  string // affected_no_fix: the reason the coverage counts it under
+	}{
+		{name: "fixed above the installed build", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91001", ubuntu("fixed", "2.3.4-1ubuntu1", "")),
+			by: RangeDistro, affect: true, finding: true},
+		{name: "fixed at the installed build", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91002", ubuntu("fixed", "2.1.0-1ubuntu2", "")), by: RangeDistro},
+		{name: "not affected", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91003", ubuntu("not_affected", "", "")), by: RangeDistro},
+		{name: "Ubuntu needed, deferred or pending", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91004", ubuntu("open", "", "")),
+			by: CoverageDistroNoFix, affect: true, reason: NoFixNoReason},
+		{name: "Ubuntu negligible", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91005", ubuntu("open", "", "negligible")),
+			by: CoverageDistroNoFix, affect: true, reason: "negligible"},
+		{name: "Debian postponed", device: "d-1", sw: "d-widget", vuln: only("CVE-2026-91006", debian("open", "", "postponed")),
+			by: CoverageDistroNoFix, affect: true, reason: "postponed"},
+		{name: "Debian ignored", device: "d-1", sw: "d-widget", vuln: only("CVE-2026-91007", debian("open", "", "ignored")),
+			by: CoverageDistroNoFix, affect: true, reason: "ignored"},
+		{name: "Debian end of life", device: "d-1", sw: "d-widget", vuln: only("CVE-2026-91008", debian("open", "", "end_of_life")),
+			by: CoverageDistroNoFix, affect: true, reason: "end_of_life"},
+		{name: "Debian unimportant", device: "d-1", sw: "d-widget", vuln: only("CVE-2026-91009", debian("open", "", "unimportant")),
+			by: CoverageDistroNoFix, affect: true, reason: "unimportant"},
+		{name: "being triaged", device: "u-1", sw: "u-widget", vuln: only("CVE-2026-91010", ubuntu(distroTriage, "", "")),
+			cause: CauseDistroSilent, detail: DistroTriaging},
+		{name: "no fix yet of an exploited list's entry", device: "u-1", sw: "u-widget", vuln: listed, by: RangeDistro, affect: true, finding: true},
+		{name: "no fix yet of a CVE with an exploitation signal", device: "u-1", sw: "u-widget", vuln: signalled, by: RangeDistro, affect: true, finding: true},
+		{name: "no fix yet beside NVD's range that covers the version", device: "u-1", sw: "u-widget",
+			vuln: nvd("CVE-2026-91013", "2.5", ubuntu("open", "", "")), by: CoverageDistroNoFix, affect: true, reason: NoFixNoReason},
+		{name: "no fix yet beside NVD's range that does not cover the version", device: "u-1", sw: "u-widget",
+			vuln: nvd("CVE-2026-91014", "2.0", ubuntu("open", "", "")), by: CoverageDistroNoFix, affect: true, reason: NoFixNoReason},
+		{name: "the running kernel's no fix yet", device: "u-1", sw: "u-kernel",
+			vuln: only("CVE-2026-91015", DistroFix{Distro: "ubuntu", Release: "26.04", Package: "linux", Status: "open"}), by: CoverageDistroNoFix, affect: true,
+			reason: NoFixNoReason},
+		{name: "a build of an unknown builder is not the distribution's", device: "u-2", sw: "m-widget",
+			vuln: nvd("CVE-2026-91016", "2.5", ubuntu("open", "", "")), cause: CauseDistroSilent, detail: DistroOtherBuild},
+		{name: "a PPA build is its upstream product", device: "u-3", sw: "p-widget",
+			vuln: nvd("CVE-2026-91017", "2.5", ubuntu("open", "", "")), by: RangeNVD, affect: true, finding: true},
+	}
+	var vulns []Vuln
+	for _, c := range cases {
+		vulns = append(vulns, c.vuln)
+	}
+	e.inv.assets = map[string]AssetView{}
+	e.inv.match = map[string]Asset{}
+	for _, a := range devices {
+		e.inv.assets[a.ID] = AssetView{ID: a.ID, Hostname: ptr(a.Name), IP: "192.0.2.10", Kind: "server", Approved: true}
+		e.inv.match[a.ID] = a
+	}
+	e.feeds.vulns = vulns
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	states := map[string]pairState{}
+	findings := map[string]bool{}
+	for _, a := range devices {
+		rows, err := readDeviceRows(t.Context(), e.db.Reader(), a.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range rows.findings {
+			if f.Detected {
+				findings[a.ID+"/"+lineKey(f.CVE, f.SoftwareID)] = true
+			}
+		}
+		in, err := e.svc.causeInputsOf(t.Context(), rows.questions, cveSet(vulns))
+		if err != nil {
+			t.Fatal(err)
+		}
+		read, _ := inWindow(vulns)
+		st, _ := pairStates(newDevMatch(a, read, now), rows, in)
+		for k, v := range st {
+			states[a.ID+"/"+k] = v
+		}
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			key := c.device + "/" + lineKey(c.vuln.CVE, c.sw)
+			st, ok := states[key]
+			if !ok {
+				t.Fatalf("the pair is not related")
+			}
+			if st.by != c.by || st.affected != c.affect || st.cause != c.cause || st.detail != c.detail || st.noFix != c.reason {
+				t.Errorf("state %+v, want by %q affected %v cause %q detail %q reason %q", st, c.by, c.affect, c.cause, c.detail, c.reason)
+			}
+			if findings[key] != c.finding {
+				t.Errorf("finding %v, want %v", findings[key], c.finding)
+			}
+		})
+	}
+	// each pair once, whatever reached it (a distribution's row, NVD's rows, both; NVD's rows and the exploited entry also relate the
+	// other devices' lines), every pair named, and no other device's build decided by Ubuntu's or Debian's word on its own
+	cov, ok, err := e.svc.Coverage(t.Context())
+	if err != nil || !ok {
+		t.Fatalf("coverage %v %v", ok, err)
+	}
+	if cov.Pairs != len(states) {
+		t.Errorf("the coverage counts %d pairs, the pairs are %d", cov.Pairs, len(states))
+	}
+	noFix := map[string]int{}
+	for k, st := range states {
+		if strings.HasPrefix(st.cause, CoverageOther) {
+			t.Errorf("%s: unnamed %q", k, st.cause)
+		}
+		if st.by == CoverageDistroNoFix {
+			noFix[st.noFix]++
+			if !strings.HasPrefix(k, "u-1/") && !strings.HasPrefix(k, "d-1/") {
+				t.Errorf("%s: another builder's package decided by the distribution's no fix: %+v", k, st)
+			}
+		}
+	}
+	if noFix[NoFixNoReason] != 6 || len(noFix) != 6 { // 91004, 91013, 91014, 91015 (kernel), 91016, 91017 on web-01
+		t.Errorf("no fix by reason %v", noFix)
+	}
+	// the decided "affected, no fix yet" by reason, the running kernel's apart, the lowest priorities last
+	got := map[string]int{}
+	kernelPairs := 0
+	for _, n := range cov.NoFix {
+		got[n.Reason] = n.Pairs
+		kernelPairs += n.Kernel
+	}
+	for r, n := range noFix {
+		if got[r] != n {
+			t.Errorf("no fix %q: %d pairs, want %d (%+v)", r, got[r], n, cov.NoFix)
+		}
+	}
+	if kernelPairs != 1 || len(cov.NoFix) != len(noFix) {
+		t.Errorf("no fix %+v: kernel %d", cov.NoFix, kernelPairs)
+	}
+	if i, j := slices.IndexFunc(cov.NoFix, func(n CoverageNoFix) bool { return n.Reason == "unimportant" }),
+		slices.IndexFunc(cov.NoFix, func(n CoverageNoFix) bool { return n.Reason == NoFixNoReason }); i < j {
+		t.Errorf("the lowest priority comes before the others: %+v", cov.NoFix)
+	}
+}
+
+// "Affected, no fix yet" stays affected: an upstream range that does not cover the version never closes a finding the distribution's
+// word keeps open, nor proves the pair not affected; and the statement's absence (a feed that lost the row) closes nothing either.
+func TestDistroNoFix_NeverBecomesNotAffected(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "a", Name: "web-01", OS: "Ubuntu 26.04.1 LTS", Software: []Software{{ID: "s-widget", Display: "Widget", Vendor: "Acme",
+		Product: "Widget", Version: "2.1.0", Source: "agent", Packaged: true, PkgVersion: "2.1.0-1ubuntu2", PkgSource: "acme-widget"}}}
+	v := Vuln{CVE: "CVE-2026-91021", NVDAnswered: true, Origin: RangeNVD, DistroOn: map[string]bool{"ubuntu": true},
+		Affected: []Affected{{CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.0"}}},
+		Distro:   []DistroFix{{Distro: "ubuntu", Release: "26.04", Package: "acme-widget", Status: "open"}}}
+	have := map[string]bool{v.CVE: true} // a finding of the pair from an earlier pass
+	for _, signalled := range []bool{false, true} {
+		v.Signalled = signalled
+		r := MatchAsset(a, []Vuln{v}, have, distroNow)
+		if len(r.NotAffected) != 0 || len(r.New) != 0 && !signalled || signalled && len(r.New)+len(r.Existing) != 1 {
+			t.Fatalf("signalled %v: %+v", signalled, r)
+		}
+		if c := distroSilence(swInfoOn(a.Software[0], a), v); c == "" && !signalled || signalled && c != "" {
+			t.Fatalf("signalled %v: cause %q", signalled, c)
+		}
+	}
+	v.Distro = nil
+	if r := MatchAsset(a, []Vuln{v}, have, distroNow); len(r.NotAffected) != 0 {
+		t.Fatalf("the statement's absence closed it: %+v", r.NotAffected)
+	}
+}

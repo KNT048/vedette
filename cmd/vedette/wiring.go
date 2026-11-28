@@ -712,6 +712,11 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
+	// any exploitation signal of any age: a distribution's "affected, no fix yet" of such a CVE is a finding, of any other a decided pair
+	signalled, err := a.st.ExploitationSignalled(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
 	var out []findings.Vuln
 	for _, cve := range cves {
 		e, inCatalogue := cat[cve]
@@ -720,7 +725,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
 		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, DistroOn: on, Origin: recordOrigin(rows), Stamp: stamps[cve],
-			UnlistedUnaffected: unaffected[cve]}
+			UnlistedUnaffected: unaffected[cve], Signalled: signalled[cve]}
 		complete := true
 		for _, r := range rows {
 			// the list is complete when its author's every row says what is not listed (the CNA's, as an exploited-list entry reads

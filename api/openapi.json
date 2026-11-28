@@ -57712,7 +57712,7 @@
                           "by": {
                             "type": "string",
                             "maxLength": 64,
-                            "description": "The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE on no exploited list: affected, no finding until the fix or an exploited list comes)"
+                            "description": "The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason)"
                           },
                           "affected": {
                             "type": "integer",
@@ -57813,6 +57813,45 @@
                         "additionalProperties": false
                       },
                       "description": "Software lines by how the box knows what product they are"
+                    },
+                    "no_fix": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "none_stated",
+                              "postponed",
+                              "minor",
+                              "ignored",
+                              "end_of_life",
+                              "unimportant",
+                              "negligible"
+                            ],
+                            "description": "Why the distribution has no fixed package: none_stated (Ubuntu needed, deferred or pending, which its data does not tell apart; Debian open with a security update expected); Debian: postponed (a later point release fixes it), minor (no security advisory), ignored (not fixed in this release), end_of_life (no security support for the package any more); the lowest priorities, last: unimportant (Debian) and negligible (Ubuntu)"
+                          },
+                          "pairs": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "kernel": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Of pairs, those of a device's running kernel"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "pairs",
+                          "kernel"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by the distribution's reason, in that order; a reason with no pair is left out"
                     }
                   },
                   "required": [
@@ -57823,7 +57862,8 @@
                     "outside_window",
                     "decided",
                     "possible",
-                    "identity"
+                    "identity",
+                    "no_fix"
                   ],
                   "additionalProperties": false,
                   "description": "Decision coverage of the last match pass: what decided each related (line, CVE) pair, why the rest is undecided, and how each line is identified. Counts only, no device data"

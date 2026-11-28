@@ -70,7 +70,9 @@ func pkgReleaseText(p string) bool { return pkgrel.Release(p) }
 //   - installed version at or above the version the distribution fixed it in, or the distribution says the package is
 //     not affected: proved not affected (no new finding; an open suspected one closes as not_relevant);
 //   - installed below the fixed version: affected, basis version, and "Fixed in <distro version> for <release>";
-//   - no word (no row for the release and package, still open, needs triage, deferred, ignored): NVD decides, as before.
+//   - affected with no fix yet (open, whatever the reason): affected; a finding only of a CVE some exploitation signal names, a
+//     decided pair with no finding otherwise (DistroNoFixYet);
+//   - no word that decides (no row for the release and package, being triaged): undecided with the cause named (distroSilence).
 //
 // A fixed version beats "not affected" (feeds keep both kinds for Ubuntu from two files): the comparison is the stronger
 // evidence, and it keeps a finding open rather than closing one.
@@ -92,8 +94,11 @@ type distroAnswer struct {
 	from    string // the release of the row that decided when it is another than the device's (an Alpine fix of a later branch), else ""
 	fixed   string // the fixed version (fixed here, needed)
 	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
-	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (Debian), "" otherwise
+	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
 }
+
+// noFix says the answer is the distribution's "affected, no fix yet" (status open): affected, with no fixed package to install.
+func (d distroAnswer) noFix() bool { return d.kind == distroNeeded && d.fixed == "" }
 
 // DistroSource names where a distribution's word comes from, for the evidence line and FixedIn.Source.
 func DistroSource(name string) string {
@@ -127,12 +132,9 @@ func distroOf(in swInfo) (string, string) {
 // distribution feeds keep their rows for these packages only). A kernel counts by its Kernel row alone
 // (distroRows). "" and nil when no distribution's data can say something about the device.
 func DevicePackages(a Asset) (distro, release string, pkgs []string) {
-	d, rel, rows := distroRows(a)
-	if d == nil || len(rows) == 0 {
+	d, rel, pkgs := distroRows(a)
+	if d == nil || len(pkgs) == 0 {
 		return "", "", nil
-	}
-	for _, r := range rows {
-		pkgs = append(pkgs, r.pkg)
 	}
 	slices.Sort(pkgs)
 	if d.anyRelease {
@@ -141,20 +143,12 @@ func DevicePackages(a Asset) (distro, release string, pkgs []string) {
 	return d.id, rel, slices.Compact(pkgs)
 }
 
-// distroPkgRow is a row the distribution's word may decide: its swInfo, its package release and its source package as the
-// security data names it.
-type distroPkgRow struct {
-	s   Software
-	in  swInfo
-	ver string // the package release ("1:9.6p1-3ubuntu13.14", "10.2_p1-r1")
-	pkg string
-}
-
-// distroRows are the device's package rows compared with their distribution's data (distroData.pkgOf: an agent's package row
-// with its release and source package, or a package release a person gave), with that distribution and the device's release ("" when
-// the OS names none: no row, unless the distribution's rows of every release are read, Alpine). A kernel's packages other than its
-// Kernel row (kernelPart) are never compared: the Kernel row stands for the running kernel, which is the source package the data lists.
-func distroRows(a Asset) (d *distroData, release string, rows []distroPkgRow) {
+// distroRows are the source packages, as the security data names them, of the device's package rows compared with their
+// distribution's data (distroData.pkgOf: an agent's package row with its release and source package, or a package release a person
+// gave), with that distribution and the device's release ("" when the OS names none: no row, unless the distribution's rows of every
+// release are read, Alpine). A kernel's packages other than its Kernel row (kernelPart) are never compared: the Kernel row stands for the
+// running kernel, which is the source package the data lists. One step per row: the match pass reads it several times per device.
+func distroRows(a Asset) (d *distroData, release string, pkgs []string) {
 	d = distroOfDevice(a)
 	if d == nil {
 		return nil, "", nil
@@ -165,16 +159,13 @@ func distroRows(a Asset) (d *distroData, release string, rows []distroPkgRow) {
 		return d, "", nil
 	}
 	for _, s := range a.Software {
-		ver, src, ok := d.pkgOf(s, osName)
+		_, src, ok := d.pkgOf(s, osName)
 		if !ok || d.kernelRule && kernelPart(s) {
 			continue
 		}
-		in := newSWInfo(s, osName)
-		in.install = installOf(s, a)
-		in.pkgVer, in.pkgSrc, in.pkgDistro, in.pkgRel = ver, src, d, release
-		rows = append(rows, distroPkgRow{s: s, in: in, ver: ver, pkg: d.source(src)})
+		pkgs = append(pkgs, d.source(src))
 	}
-	return d, release, rows
+	return d, release, pkgs
 }
 
 // Distribution kernels. Ubuntu and Debian name a kernel's packages after its ABI (linux-image-7.0.0-43-generic,
@@ -466,13 +457,21 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		}
 	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself
 		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) {
+			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
+			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
+			// cautious word stands
+			rest := slices.DeleteFunc(slices.Clone(rows), func(r DistroFix) bool { return r.Status == "not_affected" })
+			if g, ok := d.choose(rest, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, ver, false) {
+				a.kind, a.reason, a.pro = distroNeeded, g.Reason, g.Pro
+				return a, true
+			}
 			return distroAnswer{}, false
 		}
 		a.kind = distroNotAffected
 	case "open": // affected, no fix yet: the device has the flaw until the distribution publishes a fixed package
-		// Of a CVE on no exploited list it raises nothing: such a finding asks for an update (StartUrgency) that does not exist, so it
-		// waits for the distribution's fix or an exploited list (DistroNoFixYet names why it is undecided meanwhile).
-		if !v.listed() || !d.own(pkg, ver, false) {
+		// A word on every CVE: the pair is decided affected. Only a CVE some exploitation signal names becomes a finding (judge); any
+		// other would ask for an update that does not exist, so it is decided with no finding (DistroNoFixYet) until the fix comes.
+		if !d.own(pkg, ver, false) {
 			return distroAnswer{}, false
 		}
 		a.kind, a.reason, a.pro = distroNeeded, f.Reason, f.Pro
@@ -608,9 +607,9 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 // Why a distribution's package stays undecided for a CVE (distroSilence): the package is judged by its distribution's word alone and
 // the distribution's data the box keeps has no word it may decide by. A closed list.
 const (
-	// DistroNoFixYet: the distribution lists its package as affected with no fixed release yet, and the CVE is on no exploited list:
-	// it becomes a finding when the distribution publishes the fix or the CVE is exploited. Not a cause of an undecided pair: the
-	// distribution decided it, and the coverage counts it decided affected (CoverageDistroNoFix).
+	// DistroNoFixYet: the distribution lists its own build of the package as affected with no fixed release yet (affected_no_fix), and
+	// no exploitation signal names the CVE: it becomes a finding when the distribution publishes the fix or a signal comes. Not a cause
+	// of an undecided pair: the distribution decided it, and the coverage counts it decided affected (CoverageDistroNoFix).
 	DistroNoFixYet = "distro_no_fix_yet"
 	// DistroOtherPackages: the distribution lists the CVE for other packages only (another kernel flavour of the release, such as
 	// linux-aws or linux-azure, or the package in no release the box keeps).
@@ -637,6 +636,29 @@ const (
 var DistroSilences = []string{DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNotListed, DistroTriaging,
 	DistroNoData, CauseVersionNeeded}
 
+// distroSpeaks says the distribution's data states something about the installation for v, whatever the status: a row of its source
+// package (as the data names it) for the device's release, and the installed release is the distribution's own build. Such a pair is
+// related to the line even when no CVE record or NVD row names the product (a CVE only the distribution lists for its package): its
+// statement decides it, or names why it does not (distroSilence). A build the distribution did not make is never spoken for.
+func distroSpeaks(in swInfo, v Vuln) bool {
+	d := in.pkgDistro
+	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" || in.pkgRel == "" && !d.anyRelease || len(v.Distro) == 0 {
+		return false
+	}
+	if d.fixedOnly { // data of fixed releases only (Alpine): a row that decides nothing leaves the package to the upstream ranges
+		_, ok := distroVerdict(in, v)
+		return ok
+	}
+	pkg := d.source(in.pkgSrc)
+	ver := d.release(in.pkgVer)
+	if ver == "" || !d.own(pkg, ver, false) {
+		return false
+	}
+	return slices.ContainsFunc(v.Distro, func(f DistroFix) bool {
+		return f.Distro == d.id && f.Package == pkg && (d.anyRelease || f.Release == in.pkgRel)
+	})
+}
+
 // distroSilence is why the distribution's data decides nothing (or DistroNoFixYet: it decided "affected, no fix yet" and no finding is
 // raised) for a package it built (distroVerdict has no word and NVD's upstream
 // ranges may not judge it: upstreamJudges), one of DistroSilences; "" when its data or the upstream ranges decide, or the row is not an
@@ -651,13 +673,20 @@ func distroSilence(in swInfo, v Vuln) string {
 	case in.pkgVer == "" || in.pkgSrc == "":
 		return CauseVersionNeeded
 	}
-	if _, ok := distroVerdict(in, v); ok || upstreamJudges(in, v) {
+	if a, ok := distroVerdict(in, v); ok {
+		if a.noFix() && !v.exploited() { // decided "affected, no fix yet", with no finding
+			return DistroNoFixYet
+		}
 		return ""
 	}
+	if upstreamJudges(in, v) {
+		return ""
+	}
+	// no word that decides: a statement about the package is about another build than the installed one (its "affected, no fix yet"
+	// included: a build the distribution did not make is never decided by it)
 	pkg := d.source(in.pkgSrc)
 	release := func(f DistroFix) bool { return d.anyRelease || f.Release == in.pkgRel }
-	var mine, sameRelease, samePkg, listed, decisive bool
-	open, triage := false, false
+	var mine, sameRelease, samePkg, listed, decisive, triage bool
 	for _, f := range v.Distro {
 		if f.Distro != d.id {
 			continue
@@ -666,7 +695,6 @@ func distroSilence(in swInfo, v Vuln) string {
 		switch {
 		case f.Package == pkg && release(f):
 			mine = true
-			open = open || f.Status == "open"
 			triage = triage || f.Status == distroTriage
 			decisive = decisive || f.Status == "fixed" || f.Status == "not_affected"
 		case release(f):
@@ -678,8 +706,6 @@ func distroSilence(in swInfo, v Vuln) string {
 	switch {
 	case triage && !decisive: // the triage outranks "open" (chooseInRelease); a fixed or not-affected row about another build does not wait for it
 		return DistroTriaging
-	case open && !v.listed():
-		return DistroNoFixYet
 	case mine:
 		return DistroOtherBuild
 	case sameRelease:

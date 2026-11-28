@@ -97236,6 +97236,9 @@ type FindingsGetFindingsCoverageOK struct {
 	Identity []FindingsGetFindingsCoverageOKIdentityItem `json:"identity"`
 	// Their software lines, and the network OS a device states without one.
 	Lines int `json:"lines"`
+	// The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by
+	// the distribution's reason, in that order; a reason with no pair is left out.
+	NoFix []FindingsGetFindingsCoverageOKNoFixItem `json:"no_fix"`
 	// CVEs naming a product the devices run that the pass set aside as outside the reporting window
 	// (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in
 	// that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age
@@ -97270,6 +97273,11 @@ func (s *FindingsGetFindingsCoverageOK) GetIdentity() []FindingsGetFindingsCover
 // GetLines returns the value of Lines.
 func (s *FindingsGetFindingsCoverageOK) GetLines() int {
 	return s.Lines
+}
+
+// GetNoFix returns the value of NoFix.
+func (s *FindingsGetFindingsCoverageOK) GetNoFix() []FindingsGetFindingsCoverageOKNoFixItem {
+	return s.NoFix
 }
 
 // GetOutsideWindow returns the value of OutsideWindow.
@@ -97312,6 +97320,11 @@ func (s *FindingsGetFindingsCoverageOK) SetLines(val int) {
 	s.Lines = val
 }
 
+// SetNoFix sets the value of NoFix.
+func (s *FindingsGetFindingsCoverageOK) SetNoFix(val []FindingsGetFindingsCoverageOKNoFixItem) {
+	s.NoFix = val
+}
+
 // SetOutsideWindow sets the value of OutsideWindow.
 func (s *FindingsGetFindingsCoverageOK) SetOutsideWindow(val int) {
 	s.OutsideWindow = val
@@ -97331,8 +97344,8 @@ type FindingsGetFindingsCoverageOKDecidedItem struct {
 	Affected int `json:"affected"`
 	// The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory,
 	// ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix
-	// (the distribution lists the package affected with no fix yet for a CVE on no exploited list:
-	// affected, no finding until the fix or an exploited list comes).
+	// (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names:
+	// affected, no finding until the fix or a signal comes; no_fix counts them by reason).
 	By          string `json:"by"`
 	NotAffected int    `json:"not_affected"`
 }
@@ -97465,6 +97478,129 @@ func (s *FindingsGetFindingsCoverageOKIdentityItemMethod) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodNone:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodNone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsCoverageOKNoFixItem struct {
+	// Of pairs, those of a device's running kernel.
+	Kernel int `json:"kernel"`
+	Pairs  int `json:"pairs"`
+	// Why the distribution has no fixed package: none_stated (Ubuntu needed, deferred or pending, which
+	// its data does not tell apart; Debian open with a security update expected); Debian: postponed (a
+	// later point release fixes it), minor (no security advisory), ignored (not fixed in this release),
+	// end_of_life (no security support for the package any more); the lowest priorities, last: unimportant
+	// (Debian) and negligible (Ubuntu).
+	Reason FindingsGetFindingsCoverageOKNoFixItemReason `json:"reason"`
+}
+
+// GetKernel returns the value of Kernel.
+func (s *FindingsGetFindingsCoverageOKNoFixItem) GetKernel() int {
+	return s.Kernel
+}
+
+// GetPairs returns the value of Pairs.
+func (s *FindingsGetFindingsCoverageOKNoFixItem) GetPairs() int {
+	return s.Pairs
+}
+
+// GetReason returns the value of Reason.
+func (s *FindingsGetFindingsCoverageOKNoFixItem) GetReason() FindingsGetFindingsCoverageOKNoFixItemReason {
+	return s.Reason
+}
+
+// SetKernel sets the value of Kernel.
+func (s *FindingsGetFindingsCoverageOKNoFixItem) SetKernel(val int) {
+	s.Kernel = val
+}
+
+// SetPairs sets the value of Pairs.
+func (s *FindingsGetFindingsCoverageOKNoFixItem) SetPairs(val int) {
+	s.Pairs = val
+}
+
+// SetReason sets the value of Reason.
+func (s *FindingsGetFindingsCoverageOKNoFixItem) SetReason(val FindingsGetFindingsCoverageOKNoFixItemReason) {
+	s.Reason = val
+}
+
+// Why the distribution has no fixed package: none_stated (Ubuntu needed, deferred or pending, which
+// its data does not tell apart; Debian open with a security update expected); Debian: postponed (a
+// later point release fixes it), minor (no security advisory), ignored (not fixed in this release),
+// end_of_life (no security support for the package any more); the lowest priorities, last: unimportant
+// (Debian) and negligible (Ubuntu).
+type FindingsGetFindingsCoverageOKNoFixItemReason string
+
+const (
+	FindingsGetFindingsCoverageOKNoFixItemReasonNoneStated  FindingsGetFindingsCoverageOKNoFixItemReason = "none_stated"
+	FindingsGetFindingsCoverageOKNoFixItemReasonPostponed   FindingsGetFindingsCoverageOKNoFixItemReason = "postponed"
+	FindingsGetFindingsCoverageOKNoFixItemReasonMinor       FindingsGetFindingsCoverageOKNoFixItemReason = "minor"
+	FindingsGetFindingsCoverageOKNoFixItemReasonIgnored     FindingsGetFindingsCoverageOKNoFixItemReason = "ignored"
+	FindingsGetFindingsCoverageOKNoFixItemReasonEndOfLife   FindingsGetFindingsCoverageOKNoFixItemReason = "end_of_life"
+	FindingsGetFindingsCoverageOKNoFixItemReasonUnimportant FindingsGetFindingsCoverageOKNoFixItemReason = "unimportant"
+	FindingsGetFindingsCoverageOKNoFixItemReasonNegligible  FindingsGetFindingsCoverageOKNoFixItemReason = "negligible"
+)
+
+// AllValues returns all FindingsGetFindingsCoverageOKNoFixItemReason values.
+func (FindingsGetFindingsCoverageOKNoFixItemReason) AllValues() []FindingsGetFindingsCoverageOKNoFixItemReason {
+	return []FindingsGetFindingsCoverageOKNoFixItemReason{
+		FindingsGetFindingsCoverageOKNoFixItemReasonNoneStated,
+		FindingsGetFindingsCoverageOKNoFixItemReasonPostponed,
+		FindingsGetFindingsCoverageOKNoFixItemReasonMinor,
+		FindingsGetFindingsCoverageOKNoFixItemReasonIgnored,
+		FindingsGetFindingsCoverageOKNoFixItemReasonEndOfLife,
+		FindingsGetFindingsCoverageOKNoFixItemReasonUnimportant,
+		FindingsGetFindingsCoverageOKNoFixItemReasonNegligible,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsCoverageOKNoFixItemReason) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsCoverageOKNoFixItemReasonNoneStated:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonPostponed:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonMinor:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonIgnored:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonEndOfLife:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonUnimportant:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonNegligible:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsCoverageOKNoFixItemReason) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsCoverageOKNoFixItemReason(data) {
+	case FindingsGetFindingsCoverageOKNoFixItemReasonNoneStated:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonNoneStated
+		return nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonPostponed:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonPostponed
+		return nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonMinor:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonMinor
+		return nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonIgnored:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonIgnored
+		return nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonEndOfLife:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonEndOfLife
+		return nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonUnimportant:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonUnimportant
+		return nil
+	case FindingsGetFindingsCoverageOKNoFixItemReasonNegligible:
+		*s = FindingsGetFindingsCoverageOKNoFixItemReasonNegligible
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

@@ -663,7 +663,7 @@ export const Coverage = z.object({
   pairs: coverageCount.describe('(software line, CVE) pairs the catalogue relates on them'),
   outside_window: coverageCount.describe('CVEs naming a product the devices run that the pass set aside as outside the reporting window (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported'),
   decided: z.array(z.object({
-    by: z.string().max(64).describe('The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE on no exploited list: affected, no finding until the fix or an exploited list comes)'),
+    by: z.string().max(64).describe('The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason)'),
     affected: coverageCount, not_affected: coverageCount,
   })).describe('Decided pairs by source, the most first'),
   possible: z.array(z.object({
@@ -678,6 +678,11 @@ export const Coverage = z.object({
     method: z.enum(['stated', 'catalogue', 'record', 'ai', 'ai_family', 'none']).describe('stated: the source states the product (a CPE, a distribution package); catalogue: the product catalogue names it; record: its own name reaches a CVE record or NVD row; ai: the customer\'s AI chose its product among the catalogue\'s; ai_family: the AI said it is only a part of a catalogue product\'s family (an agent, a client), which opens no finding; none: nothing in the catalogue is matched to it'),
     lines: coverageCount,
   })).describe('Software lines by how the box knows what product they are'),
+  no_fix: z.array(z.object({
+    reason: z.enum(['none_stated', 'postponed', 'minor', 'ignored', 'end_of_life', 'unimportant', 'negligible']).describe('Why the distribution has no fixed package: none_stated (Ubuntu needed, deferred or pending, which its data does not tell apart; Debian open with a security update expected); Debian: postponed (a later point release fixes it), minor (no security advisory), ignored (not fixed in this release), end_of_life (no security support for the package any more); the lowest priorities, last: unimportant (Debian) and negligible (Ubuntu)'),
+    pairs: coverageCount,
+    kernel: coverageCount.describe('Of pairs, those of a device\'s running kernel'),
+  })).describe('The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by the distribution\'s reason, in that order; a reason with no pair is left out'),
 }).describe('Decision coverage of the last match pass: what decided each related (line, CVE) pair, why the rest is undecided, and how each line is identified. Counts only, no device data')
 export const Overview = z.object({
   open: z.object({

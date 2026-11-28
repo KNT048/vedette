@@ -51,10 +51,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   in `feeds_distro_triage` and are replaced with the feed's other rows by each good pull. While nvd-recent is not loaded the tier CVEs
   are what the catalogue holds now (never fewer than the match pass reads), no packages are recorded, and the Feeds page says the feed
   is partly loaded until the pull after the load (`distroWindowWaits`). A row is only ever a stated token: silence is never read as
-  "not affected". Findings reads them all (`DistroFixes`, `DistroFixesFor`) and judges a package the
+  "not affected". Every CVE a feed that is on states anything about for a device's package, whatever the status (fixed, not affected,
+  open, being triaged), reaches findings' match pass (`DistroCVEs`, `TestDistroCVEs_EveryStatedStatusReachesTheMatchPass`): a CVE only
+  the distribution lists for the package is a pair all the same. Findings reads them all (`DistroFixes`, `DistroFixesFor`) and judges a package the
   distribution built by that word alone while the distribution's feed of fixed and affected rows (debian-tracker, ubuntu-osv; never
   ubuntu-vex) is on (`DistroOn`: on and loaded, or loading). Debian's open entries it will not fix in a security update (no DSA,
-  postponed, ignored, unimportant, end-of-life) are kept with that reason (`feeds_distro_fix.reason`, `DistroReasons`).
+  postponed, ignored, unimportant, end-of-life) are kept with that reason (`feeds_distro_fix.reason`, `DistroReasons`), and so is
+  Ubuntu's negligible, its lowest priority, read from the OSV record's own Ubuntu severity for a release's package with no fixed event
+  (`TestParseUbuntuOSV_NegligibleIsTheReasonOfAPackageWithNoFix`).
 - **INV-22b** A distribution pull depends on the catalogue's window and the inventory: a feed whose last good pull kept no tier row
   while both are there now (`distroPartial`: the first pulls of a new box come before the window loads) shows as an error on the Feeds
   page and is pulled again at the next check, not a day later; a device's new package or release pulls it again at the next check

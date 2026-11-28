@@ -550,11 +550,15 @@ AND d.cve IN (SELECT value FROM json_each(?)) ORDER BY d.cve, d.distro, d.releas
 // Release "" asks for every release of the distribution.
 type DistroPackage struct{ Distro, Release, Package string }
 
-// DistroCVEs returns the CVEs the enabled distribution feeds say something about (fixed or not affected) for these packages: a CVE a
-// distribution has fixed in a package reaches the match pass before NVD names the upstream product. Its "affected, no fix yet" alone
-// does not: findings raises no finding of it for a CVE on no exploited list. Sorted.
+// DistroCVEs returns the CVEs the enabled distribution feeds state anything about for these packages, whatever the status: fixed,
+// not affected, affected with no fix yet (open) and being triaged. Each such statement decides the pair of an installation of the
+// distribution's own build, or names why it stays undecided, so every one reaches the match pass, before or without NVD naming the
+// upstream product (a CVE only the distribution lists for its package is a pair all the same). Sorted.
 func (s *Store) DistroCVEs(ctx context.Context, pkgs []DistroPackage) ([]string, error) {
 	cves := map[string]bool{}
+	if err := s.triageCVEs(ctx, pkgs, cves); err != nil {
+		return nil, err
+	}
 	for chunk := range slices.Chunk(pkgs, 400) {
 		triples := make([][3]string, len(chunk))
 		for i, p := range chunk {
@@ -567,7 +571,7 @@ func (s *Store) DistroCVEs(ctx context.Context, pkgs []DistroPackage) ([]string,
 		got, err := stringSet(ctx, s.db.Reader(), `SELECT DISTINCT d.cve FROM json_each(?) j
 JOIN feeds_distro_fix d ON d.distro = json_extract(j.value, '$[0]') AND d.package = json_extract(j.value, '$[2]')
   AND (json_extract(j.value, '$[1]') = '' OR d.release = json_extract(j.value, '$[1]'))
-JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.status IN ('fixed', 'not_affected')`, string(part))
+JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1`, string(part))
 		if err != nil {
 			return nil, err
 		}
@@ -576,6 +580,38 @@ JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.status IN ('
 		}
 	}
 	return slices.Sorted(mapsKeys(cves)), nil
+}
+
+// triageCVEs adds to cves the CVEs an enabled feed states it is still triaging for one of pkgs (feeds_distro_triage). The table has no
+// index on the package, and it holds the rows of the devices' packages only, so it is read once and filtered here.
+func (s *Store) triageCVEs(ctx context.Context, pkgs []DistroPackage, cves map[string]bool) error {
+	if len(pkgs) == 0 {
+		return nil
+	}
+	want := make(map[DistroPackage]bool, len(pkgs))
+	for _, p := range pkgs {
+		want[p] = true
+	}
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve FROM feeds_distro_triage d
+JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1`)
+	if err != nil {
+		return fmt.Errorf("feeds: distribution CVEs: %w", err)
+	}
+	for rows.Next() {
+		var p DistroPackage
+		var cve string
+		if err := rows.Scan(&p.Distro, &p.Release, &p.Package, &cve); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("feeds: distribution CVEs: %w", err)
+		}
+		if want[p] || want[DistroPackage{Distro: p.Distro, Package: p.Package}] { // release "" asks for every release
+			cves[cve] = true
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fmt.Errorf("feeds: distribution CVEs: %w", err)
+	}
+	return nil
 }
 
 // distroRowsSQL is every stored word of the distribution feeds as one row shape: feeds_distro_fix's statuses this release reads, and

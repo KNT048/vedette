@@ -93,7 +93,7 @@ type DistroFix struct {
 	// Pro: the word is about the package as Ubuntu Pro (ESM) ships it: a fix only Ubuntu Pro has (DistroFixed), or a package Ubuntu
 	// tracks for the release only in an Ubuntu Pro pocket (esm-apps, esm-infra), whose fix would come through Ubuntu Pro (DistroOpen)
 	Pro    bool
-	Reason string // DistroOpen from Debian: why no security update comes (DistroReason*), "" when one is expected
+	Reason string // DistroOpen: why no security update comes (DistroReason*: Debian's reasons, Ubuntu's negligible), "" when one is expected
 }
 
 // Why Debian publishes no security update for an entry it lists as affected (DistroFix.Reason, feeds_distro_fix.reason).
@@ -103,10 +103,13 @@ const (
 	DistroReasonMinor       = "minor"       // a minor issue: no security advisory, a later point release fixes it
 	DistroReasonUnimportant = "unimportant" // Debian rates it unimportant for its packages
 	DistroReasonEndOfLife   = "end_of_life" // the release no longer gets security support for the package
+	// DistroReasonNegligible is Ubuntu's: it rates the CVE negligible, its lowest priority (as Debian's unimportant)
+	DistroReasonNegligible = "negligible"
 )
 
 // DistroReasons lists every reason.
-var DistroReasons = []string{DistroReasonPostponed, DistroReasonIgnored, DistroReasonMinor, DistroReasonUnimportant, DistroReasonEndOfLife}
+var DistroReasons = []string{DistroReasonPostponed, DistroReasonIgnored, DistroReasonMinor, DistroReasonUnimportant, DistroReasonEndOfLife,
+	DistroReasonNegligible}
 
 // DistroWant says which rows a pull keeps: every row of a CVE of the CISA list; of a tier CVE (the catalogue's last 12 months) only
 // the rows of a source package some device runs, in a release some device runs, since the parse of every package of every tier CVE
@@ -424,7 +427,12 @@ func zipEnd(data []byte) (files, dir int, ok bool) {
 type osvRecord struct {
 	ID        string `json:"id"`
 	Withdrawn string `json:"withdrawn"` // a withdrawn record decides nothing
-	Affected  []struct {
+	// Severity: Ubuntu's own priority of the CVE is the entry of type "Ubuntu" ("negligible", "low", "medium", "high", "critical")
+	Severity []struct {
+		Type  string `json:"type"`
+		Score string `json:"score"`
+	} `json:"severity"`
+	Affected []struct {
 		Package struct {
 			Ecosystem string `json:"ecosystem"`
 			Name      string `json:"name"`
@@ -435,6 +443,17 @@ type osvRecord struct {
 			} `json:"events"`
 		} `json:"ranges"`
 	} `json:"affected"`
+}
+
+// noFixReason is the reason an Ubuntu record gives its packages with no fixed release: DistroReasonNegligible when Ubuntu rates the
+// CVE negligible (its lowest priority, for which it plans no security update), "" otherwise.
+func (rec osvRecord) noFixReason() string {
+	for _, s := range rec.Severity {
+		if s.Type == "Ubuntu" && strings.EqualFold(strings.TrimSpace(s.Score), "negligible") {
+			return DistroReasonNegligible
+		}
+	}
+	return ""
 }
 
 // ParseUbuntuOSV reads Canonical's osv-all.tar.xz and keeps, for the CVEs in want (DistroWant.Row), the first fixed version
@@ -498,9 +517,10 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 				}
 			}
 		}
+		reason := rec.noFixReason()
 		for _, k := range open { // a fix for the same release and package elsewhere in the record wins
 			if _, ok := got[k]; !ok {
-				got[k] = DistroFix{Distro: DistroUbuntu, Release: k.release, Package: k.pkg, CVE: cve, Status: DistroOpen}
+				got[k] = DistroFix{Distro: DistroUbuntu, Release: k.release, Package: k.pkg, CVE: cve, Status: DistroOpen, Reason: reason}
 			}
 		}
 		if len(got) > distroMaxRowsPerCVE {

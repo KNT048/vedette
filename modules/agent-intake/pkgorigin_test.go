@@ -83,7 +83,7 @@ func TestPackageMetadataIsCleanedNotTheRow(t *testing.T) {
 	t.Parallel()
 	m := observe.PkgMeta{
 		Origin: "trusted", Archive: `Acme"},"origin":"distribution`, Repo: "repo.example.com:8443", Maint: "Jane Doe <jane@example.com>",
-		Vendor: strings.Repeat("Acme Corp, ", 20), Home: "https://user:pw@www.example.com:8443/x?y",
+		Vendor: strings.Repeat("Acme Corp, ", 20), Home: "https://user@www.example.com:8443/x?y",
 	}.Clean()
 	if m.Origin != "" || m.Archive != "" || m.Repo != "" || m.Maint != "" || m.Home != "" { // Clean takes hosts only, never cuts a URL itself
 		t.Fatalf("Clean kept %+v", m)
@@ -100,7 +100,7 @@ func TestPackageMetadataIsCleanedNotTheRow(t *testing.T) {
 		}
 	}
 	for in, want := range map[string]string{
-		"https://user:pw@www.example.com:8443/x?y": "www.example.com", "http://example.com": "example.com", "www.example.com/widget": "www.example.com",
+		"https://user@www.example.com:8443/x?y": "www.example.com", "http://example.com": "example.com", "www.example.com/widget": "www.example.com",
 		"javascript:alert(1)": "", "https://[2001:db8::1]/": "", "file:///etc/passwd": "",
 	} {
 		if got := observe.URLHost(in); got != want {

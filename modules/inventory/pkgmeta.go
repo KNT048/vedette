@@ -20,7 +20,7 @@ type pkgMetaDoc struct {
 	Home    string `json:"homepage_host,omitempty"`
 }
 
-// maxPkgMeta bounds the stored text (the column's CHECK): the six bounded fields fit with room to spare.
+// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the six bounded fields fit with room to spare.
 const maxPkgMeta = 1200
 
 // metaJSON is the stored text of m, "" (NULL) when it holds nothing. m is cleaned again, so no caller stores more than Clean keeps.

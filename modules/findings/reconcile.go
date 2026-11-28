@@ -517,6 +517,9 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	for _, id := range ignored { // an ignored device is not gone: its findings stay as they are
 		live[id] = true
 	}
+	// covered is the inventory the pass's coverage must count: every watched device but one deleted or ignored during the pass. A
+	// device that cannot be read stays in it: a pass without its counts (it has none yet after a start) is of part of the inventory.
+	covered := make(map[string]bool, len(ids))
 	assets := make([]Asset, 0, len(ids))
 	for _, id := range ids {
 		live[id] = true
@@ -525,12 +528,14 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
 		if err != nil {
+			covered[id] = true
 			if err := skip(id, fmt.Errorf("reading the device: %w", err)); err != nil {
 				return res, err
 			}
 			continue
 		}
 		if ok { // else deleted (or ignored) since the list was read
+			covered[id] = true
 			assets = append(assets, a)
 		}
 	}
@@ -554,6 +559,22 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 	}
 	matched := make(map[string]bool, len(assets))
+	// writeDevice matches device a and adds what it changed; it says what the match left for the coverage.
+	writeDevice := func(a Asset) (passCount, error) {
+		s.stamps.drop(a.ID) // kept again only once both its writes are done
+		up, how, err := s.upsertSplit(ctx, a, in)
+		if err != nil {
+			return how, err
+		}
+		res.Created += len(up.Created)
+		res.Closed += up.Closed
+		res.Reopened += up.Reopened
+		if how == countLeft {
+			delete(covered, a.ID)
+		}
+		return how, nil
+	}
+	var recount []string // devices written but not counted: their reading moved during the pass
 	for _, a := range assets {
 		if len(vulns) == 0 {
 			break // no catalogue loaded yet: nothing can match
@@ -567,8 +588,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			res.Unchanged++
 			continue
 		}
-		s.stamps.drop(a.ID) // kept again only once both its writes are done
-		up, err := s.upsertSplit(ctx, a, in)
+		how, err := writeDevice(a)
 		if err != nil {
 			if err := skip(a.ID, err); err != nil {
 				return res, err
@@ -576,14 +596,39 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			continue
 		}
 		res.Devices++
-		res.Created += len(up.Created)
-		res.Closed += up.Closed
-		res.Reopened += up.Reopened
+		if how == countMoved {
+			recount = append(recount, a.ID)
+		}
+	}
+	// A device whose reading moved while the pass ran (the first pass after a start matches every device in full, while the box reads
+	// its own packages, agents report back and an update identifies the lines again) was written from the newer reading, but its
+	// counts were of the older one and are not kept. It is read and matched once more, so the pass counts the whole inventory.
+	for _, id := range recount {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
+		switch {
+		case err != nil:
+			err = fmt.Errorf("reading the device: %w", err)
+		case !ok: // deleted (or ignored) meanwhile
+			delete(covered, id)
+			continue
+		default:
+			_, err = writeDevice(a)
+		}
+		if err != nil {
+			if err := skip(id, err); err != nil {
+				return res, err
+			}
+		}
 	}
 	s.stamps.keepOnly(matched)
 	if len(vulns) > 0 {
-		s.covers.pass(matched, s.now().UTC(), len(outside), in.shadow)
-		if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
+		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
+		if missing := s.covers.pass(covered, s.now().UTC(), len(outside), in.shadow); len(missing) > 0 {
+			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
+		} else if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
 			if ctx.Err() != nil {
 				return res, ctx.Err()
 			}
@@ -733,9 +778,11 @@ func cveSet(vulns []Vuln) map[string]bool {
 // upsertSplit matches one device against the entries of set that can concern it, in two writes, the backlog under the Backlog mark.
 // Each write judges every finding of the device whose CVE is in its part of the whole set (a CVE the device no longer runs a product
 // of is gone), and both store the questions of the whole match (each write replaces them).
-// Once both writes ran on the device as it was read, the device's match stamp is kept (matchstamp.go).
-func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (UpsertResult, error) {
-	var sum UpsertResult
+// Once both writes ran on the device as it was read and its decision coverage is counted, the device's match stamp is kept
+// (matchstamp.go): a device the next pass finds unchanged always has the counts of its last full match. how says what the match left
+// for the coverage.
+func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum UpsertResult, how passCount, err error) {
+	how = countNone
 	set := in.set
 	idx := set.devIdx(a)
 	dev := pick(set.vulns, idx)
@@ -775,27 +822,43 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (Upser
 	}
 	if len(allBacklog) > 0 {
 		if err := add(s.cfg.Backlog(ctx), backlog, allBacklog); err != nil {
-			return sum, err
+			return sum, how, err
 		}
 	}
 	if err := add(ctx, recent, allRecent); err != nil {
-		return sum, err
+		return sum, how, err
 	}
-	if last != nil && last.wrote && !last.changed { // counted from the readings the writes were made of (coverage.go)
+	switch {
+	case last != nil && !last.wrote:
+		return sum, countLeft, nil
+	case last != nil && last.changed:
+		how = countMoved
+	case last != nil: // counted from the readings the writes were made of (coverage.go)
 		if ci, err := s.causeInputsOf(ctx, last.rows.questions, in.set.cveSetOnce()); err == nil {
 			s.covers.set(a.ID, coverOf(dm, last.rows, ci))
+			how = countDone
 		} else { // the device keeps its last counts: they change nothing
 			s.cfg.Log.WarnContext(ctx, "findings: could not count the decision coverage of a device", "device", a.ID, "error", err)
 		}
 	}
-	if in.ok && stampable && last != nil {
+	if in.ok && stampable && how == countDone {
 		a.winList = nil // the stamp hashes the device as MatchInput gives it
 		if stamp, ok := s.matchStamp(a, in, idx, last.rows, now, gen); ok {
 			s.stamps.set(a.ID, stamp)
 		}
 	}
-	return sum, nil
+	return sum, how, nil
 }
+
+// passCount is what one device's match in a pass left for the decision coverage (upsertSplit).
+type passCount uint8
+
+const (
+	countNone  passCount = iota // written, but its counts could not be taken: it keeps its last ones, if any
+	countDone                   // counted from the readings of this match
+	countMoved                  // written from a newer reading than the one its match was computed for: not counted
+	countLeft                   // ignored or deleted before its write: no longer part of the inventory the pass covers
+)
 
 func (s *Service) deleteWithin(ctx context.Context, id string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, eventWriteTimeout)

@@ -152,8 +152,29 @@ func debApplies(distro string) func(pkg, release, installed, fixed string) bool 
 			_, ef := debUpstream(fixed)
 			return ei == ef && !otherReleaseBuild(distro, release, installed)
 		}
+		// a later upstream than the fix: the release's own build of it carries the release's update mark when the fix does (an update
+		// of a stable release); a plain revision without it ("4.0.5-1" from a vendor's own repository beside Debian's fix
+		// "4.0.2-1+deb13u1" or Ubuntu's "3.12.1-1ubuntu1.2") may be another builder's package of the same source, so the fix says
+		// nothing about it: never "not affected" by the distribution's word
+		if c > 0 && releaseUpdate(distro, fixed) && !releaseUpdate(distro, installed) {
+			return false
+		}
 		return c > 0 && laterUpstream(installed, fixed)
 	}
+}
+
+// releaseUpdateRE are the marks a distribution writes in the revision of its own update of a stable release: Debian's stable and
+// security updates ("+deb13u1", "~deb12u3"), Ubuntu's upload mark ("1ubuntu1.2", "0ubuntu0.24.04.1", "3build1").
+var releaseUpdateRE = map[string]*regexp.Regexp{
+	"debian": regexp.MustCompile(`[+~]deb[0-9]+u[0-9]+`),
+	"ubuntu": regexp.MustCompile(`[0-9](?:ubuntu|build)[0-9]`),
+}
+
+// releaseUpdate says a Debian or Ubuntu version's revision carries the distribution's mark of its own build for a release
+// (releaseUpdateRE).
+func releaseUpdate(distro, version string) bool {
+	re := releaseUpdateRE[distro]
+	return re != nil && re.MatchString(debver.Revision(version))
 }
 
 // The release a Debian or Ubuntu revision names, by the distributions' version conventions: Debian's stable and security updates

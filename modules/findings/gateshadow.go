@@ -554,7 +554,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns []Vuln, f Finding, via Via
 			break
 		}
 	}
-	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.listed()}
+	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
 	if via == ViaNotInstalled || via == ViaSoftwareRemoved || rejected {
 		g.would = gateWouldExit
 		return g

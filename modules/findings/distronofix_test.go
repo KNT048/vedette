@@ -303,3 +303,39 @@ func TestDevicePackages_GrowsWithTheRowsNotTheirSquare(t *testing.T) {
 		t.Fatalf("allocations: %.0f for 100 rows, %.0f for 800", s, l)
 	}
 }
+
+// A vendor's own package of the same source can carry a plain revision ("4.0.5-1" from the vendor's repository) that reads like the
+// distribution's: when the distribution's fix for the release carries the release's update mark (Debian "+deb13u1", Ubuntu
+// "1ubuntu1.2") and the installed build has none at a later upstream release, it is not that release's build. The distribution's rows
+// never prove it not affected nor close its finding; it stays undecided with the other build named. The distribution's own build of a
+// later upstream (it carries the mark) is still decided by the fix as before.
+func TestDistroNoFix_AnUnmarkedBuildOfALaterUpstreamIsNotTheDistributions(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		os, release, distro, fixed, vendor, own string
+	}{
+		{"Debian GNU/Linux 13 (trixie)", "13", "debian", "4.0.2-1+deb13u1", "4.0.5-1", "4.0.5-1+deb13u1"},
+		{"Ubuntu 24.04.3 LTS", "24.04", "ubuntu", "3.12.1-1ubuntu1.2", "4.0.5-1", "4.0.5-1ubuntu1"},
+	} {
+		a := Asset{ID: "a", Name: "mq-01", OS: c.os, Software: []Software{{ID: "s-widget", Display: "Widget", Vendor: "Acme", Product: "Widget",
+			Version: "4.0.5", Source: "agent", Packaged: true, PkgVersion: c.vendor, PkgSource: "acme-widget"}}}
+		v := Vuln{CVE: "CVE-2026-91041", NVDAnswered: true, Origin: RangeNVD, DistroOn: map[string]bool{c.distro: true},
+			Affected: []Affected{{CPE: "cpe:2.3:a:globex:widget_server:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "4.0.6"}}},
+			Distro:   []DistroFix{{Distro: c.distro, Release: c.release, Package: "acme-widget", Status: "fixed", Fixed: c.fixed}}}
+		have := map[string]bool{v.CVE: true}
+		in := swInfoOn(a.Software[0], a)
+		if d, ok := distroVerdict(in, v); ok {
+			t.Errorf("%s %s: decided by the distribution's fix: %+v", c.distro, c.vendor, d)
+		}
+		if got := distroSilence(in, v); got != DistroOtherBuild {
+			t.Errorf("%s %s: cause %q, want %q", c.distro, c.vendor, got, DistroOtherBuild)
+		}
+		if r := MatchAsset(a, []Vuln{v}, have, distroNow); len(r.NotAffected) != 0 {
+			t.Errorf("%s %s: closed by the distribution's fix: %+v", c.distro, c.vendor, r.NotAffected)
+		}
+		a.Software[0].PkgVersion = c.own // the distribution's own build of the later upstream: its fix decides, as before
+		if r := MatchAsset(a, []Vuln{v}, have, distroNow); len(r.NotAffected) != 1 {
+			t.Errorf("%s %s: the distribution's own build is not decided: %+v", c.distro, c.own, r)
+		}
+	}
+}

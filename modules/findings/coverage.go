@@ -370,7 +370,7 @@ type pairState struct {
 	cause    string // undecided: why (PossibleCause, or an unnamed class)
 	detail   string // undecided with a question: the matcher's own reason (coverDetail)
 	// gate: for a pair decided not affected by a proof or ruled out, the closing gate's answer in shadow (gateWould), its cause and
-	// the producer of the step that decided it; "" otherwise. exploited: the CVE is on an exploited list.
+	// the producer of the step that decided it; "" otherwise. exploited: some exploitation signal names the CVE (Vuln.exploited).
 	gate, gateCause, gateBy string
 	exploited               bool
 	// noFix: decided by CoverageDistroNoFix, the distribution's reason (NoFixReasons), and kernel whether the line is the device's
@@ -591,7 +591,7 @@ func (sh *pairShadow) on(dm *devMatch, st pairState) pairState {
 	v := dm.vulns[sh.v]
 	var c GateCause
 	st.gate, c, st.gateBy = gateWould(dm.a, dm.sws[sh.row], dm.infos[sh.row], v, sh.steps)
-	st.gateCause, st.exploited = string(c), v.listed()
+	st.gateCause, st.exploited = string(c), v.exploited()
 	return st
 }
 

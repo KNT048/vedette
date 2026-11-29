@@ -175,7 +175,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   exploited-list view a CNA row of a product the list's entry does not name ("MongoDB and MongoDB Server" beside the record's "MongoDB
   Server") is read beside NVD's too, only ever "affected" whatever its list (`otherRecordRows`): the list's wording never drops the
   record's word that a version is affected, and never lets another product's list close an exploited CVE
-  (`TestKevAffected_TheRecordsOtherProductsOnlyEverSayAffected`). An ADP row is read only when NVD gives none. `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
+  (`TestKevAffected_TheRecordsOtherProductsOnlyEverSayAffected`). Such a row that calls a release another row of its product names
+  as a fix affected (trains written from no start, each before its own fix) is not read there (`callsAFixAffected`,
+  `TestKevAffected_ARecordsLadderOfTrainsNeverCallsAFixedReleaseAffected`). An ADP row is read only when NVD gives none. `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
   the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or the CVE Program's
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges

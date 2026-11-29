@@ -458,6 +458,22 @@ export const AiResearch = z.object({
       bytes: z.number().int().min(0).describe('Their bytes as received'),
       excerpt_chars: z.number().int().min(0).describe('Characters of excerpts the box cut from them'),
     }),
+    released_after_fix: z.object({
+      line: z.string().describe('The installed release train as the release sentence names it ("9")'),
+      released: z.string().describe('The earliest day the release sentence\'s date allows (YYYY-MM-DD)'),
+      published: z.string().describe('The day the CVE was published (YYYY-MM-DD)'),
+      after: z.string().describe('The latest of the publication day, the dates the vendor\'s statement gives and the fix\'s day (YYYY-MM-DD): the line was first released after it'),
+      fix: z.string().describe('The fixed or last affected release the vendor\'s statement names'),
+      quote: z.string().describe('The sentence that dates the line\'s first release, as the box found it word for word'),
+      url: z.string().describe('Its page; "" when it is from the CVE record or a reference page the box read'),
+      host: z.string(),
+      quote_check: z.enum(['tool', 'digest', 'live']).describe('Where the box found the release sentence'),
+      fix_day: z.string().optional().describe('An exploited CVE only: the latest day the sentence dating the vendor\'s fix allows (YYYY-MM-DD)'),
+      fix_quote: z.string().optional().describe('An exploited CVE only: the sentence dating the vendor\'s fix, naming the fixed release or the CVE, as the box found it word for word'),
+      fix_url: z.string().optional().describe('Its page; "" when it is from the CVE record or a reference page the box read'),
+      fix_host: z.string().optional(),
+      fix_check: z.enum(['tool', 'digest', 'live']).optional().describe('Where the box found the sentence dating the fix'),
+    }).optional().describe('Present when the "not affected" rests on a line the vendor\'s list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor\'s fix: the box checked the vendor\'s quote, the dated sentences and the dates; a proposal a person confirms'),
   }),
 }).describe('How the customer\'s AI researched a CVE Vedette cannot decide for one release line, shared by every device and version on the line')
 export const AiReading = z.object({

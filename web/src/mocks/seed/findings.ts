@@ -354,7 +354,8 @@ export function checkKeyOf(q: Pick<QuestionRecord, 'id' | 'kind' | 'software' | 
 
 type Research = NonNullable<NonNullable<CheckRecord['reading']>['research']>
 /** How the customer's AI researched one release line, as the box stores it: the layers that ran, the pages they read, the tokens. */
-function researchOf(o: { tokens: number; pages: string[]; quote?: Research['quote_check']; inferred?: boolean; confidence?: 'high' | 'medium' | 'low'; verdict?: string; fixedIn?: string; strong?: boolean; refused?: string[] }): Research {
+function researchOf(o: { tokens: number; pages: string[]; quote?: Research['quote_check']; inferred?: boolean; confidence?: 'high' | 'medium' | 'low'; verdict?: string; fixedIn?: string; strong?: boolean; refused?: string[];
+  later?: Research['detail']['released_after_fix'] }): Research {
   const verdict = o.verdict ?? 'not_affected'
   const confidence = o.confidence ?? 'high'
   const quote = o.quote ?? 'digest'
@@ -367,7 +368,8 @@ function researchOf(o: { tokens: number; pages: string[]; quote?: Research['quot
     detail: {
       mode: 'balanced', verdict, confidence, basis: o.inferred ? 'inferred' : 'stated', fixed_in: o.fixedIn ?? '', trap: '', note: '',
       steps: o.strong ? [step('quick', 'qwen3:8b', 'Local quick', 'none', 0.3), step('strong', 'claude-sonnet-5', 'Strong cloud', 'provider', 0.7)] : [step('quick', 'qwen3:8b', 'Local quick', 'none', 1)],
-      reader: 3, fallback: !!o.strong, fetch: { pages: o.pages.length, bytes: 48_000 * o.pages.length, excerpt_chars: 6200 },
+      reader: 4, fallback: !!o.strong, fetch: { pages: o.pages.length, bytes: 48_000 * o.pages.length, excerpt_chars: 6200 },
+      ...(o.later ? { released_after_fix: o.later } : {}),
     },
   }
 }
@@ -429,14 +431,24 @@ export function seedPossibleChecks(): Record<string, CheckRecord> {
   const sql = { id: 'fq-srvacc-1', kind: 'no_range_data' as const, software: { id: 's-srvacc-sql', name: 'Microsoft SQL Server 2019 Enterprise Edition (64-bit) with Reporting Services and Integration Services', version: '15.0.4385.2' }, undecided: { reason: 'no_ranges' as const } }
   // the AI's "not affected" answers from its research of a release line, which wait for a person: varied confidence, pages, tokens and
   // evidence (one inferred, one whose quote was not found, one with no quote, one exploited, one from two layers)
-  type Answer = { pages?: string[]; tokens: number; quote: string; confidence?: 'high' | 'medium' | 'low'; found?: boolean; inferred?: boolean; strong?: boolean; reason?: string }
+  type Answer = { pages?: string[]; tokens: number; quote: string; confidence?: 'high' | 'medium' | 'low'; found?: boolean; inferred?: boolean; strong?: boolean; reason?: string;
+    later?: Research['detail']['released_after_fix'] }
   const answer = (q: ReturnType<typeof pcq>, cve: string, o: Answer): [string, CheckRecord] => {
     const found = o.found ?? o.quote !== ''
     const quote = !o.quote ? 'none' as const : found ? 'digest' as const : 'not_found' as const
-    return ai(q, cve, 'not_affected', found ? 'confident' : 'likely', o.quote, o.reason ?? 'The vendor names the releases this affects; this version is not among them.',
+    return ai(q, cve, 'not_affected', found && !o.later ? 'confident' : 'likely', o.quote, o.reason ?? 'The vendor names the releases this affects; this version is not among them.',
       { reading: { status: 'not_affected', line: '21', stated_line: '21', introduced: null, fixed_in: null, last_affected: null, host: 'vendor.example.com', vendor_page: true, quote_found: found,
-        research: researchOf({ tokens: o.tokens, pages: o.pages ?? [ADVISORY], quote, confidence: o.confidence, inferred: o.inferred, strong: o.strong }) } })
+        research: researchOf({ tokens: o.tokens, pages: o.pages ?? [ADVISORY], quote, confidence: o.confidence, inferred: o.inferred || !!o.later, strong: o.strong, later: o.later }) } })
   }
+  // a line the vendor's 2018 list leaves out, first released in 2023: proposed not affected on the line's dated release sentence
+  const HISTORY = 'https://vendor.example.com/java/release-history'
+  const laterLine = answer(pcq(11), pcCve(11), { tokens: 16_400, pages: [ADVISORY, HISTORY], strong: true, confidence: 'medium',
+    quote: 'Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.',
+    reason: 'Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018 and after the fix shipped on 16 Oct 2018, and on a later line than every release the vendor\'s statement names (the latest: 11.0.1), which leaves the line out. The fix\'s day is from the sentence dating the fix, and the vendor does not name this line: confirm it, or reject it if the line is affected.',
+    later: { line: '21', released: '2023-09-19', published: '2018-10-16', after: '2018-10-16', fix: '11.0.1', quote: 'Java SE 21 (LTS) | General availability: 19 September 2023', url: HISTORY,
+      host: 'vendor.example.com', quote_check: 'live', fix_day: '2018-10-16',
+      fix_quote: 'Java SE 11.0.1 and 8u191 were released on October 16, 2018 with the October Critical Patch Update.',
+      fix_url: 'https://vendor.example.com/security-alerts/cpuoct2018', fix_host: 'vendor.example.com', fix_check: 'live' } })
   const PAGES = [ADVISORY, 'https://mikrotik.example.com/security/advisories', 'https://nvd.example.org/vuln/detail', 'https://cve.example.org/record']
   const answers: [string, CheckRecord][] = [
     answer(pcq(1), pcCve(1), { tokens: 8_200, quote: 'Only JDK 21.0.9 and later contain the affected parser; 21.0.7 is not affected.' }),
@@ -449,6 +461,7 @@ export function seedPossibleChecks(): Record<string, CheckRecord> {
     answer(pcq(8), pcCve(8), { tokens: 5_200, confidence: 'low', quote: '', reason: 'No page names this release line; the AI concluded it from the release notes.' }),
     answer(pcq(9), pcCve(9), { tokens: 9_800, quote: 'This issue was introduced in 21.0.9.' }),
     answer(pcq(10), pcCve(10), { tokens: 8_800, quote: 'Not affected: JDK 21.0.8 and earlier.' }),
+    laterLine,
     answer(pcq(12), pcCve(12), { tokens: 7_700, quote: 'Releases below 21.0.9 are unaffected.' }),
     answer(pcq(13), pcCve(13), { tokens: 12_300, pages: PAGES.slice(0, 3), quote: 'Only the Windows installer of 21.0.10 is affected.' }),
     answer(pcq(14), pcCve(14), { tokens: 6_900, confidence: 'medium', quote: 'The vulnerable module is not built into this update.' }),

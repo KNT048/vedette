@@ -56,6 +56,9 @@ func (c possibleChecker) Record(ctx context.Context, cve string) (findings.CVERe
 	}
 	out := findings.CVERecordText{Description: b.Description, Solution: b.Solution, Workaround: b.Workaround, Read: b.RecordAt != nil,
 		Kept: kept[cve], Rows: recordRows(b.Ranges), Stamp: stamps[cve]}
+	if b.Published != nil {
+		out.Published = *b.Published
+	}
 	for _, r := range b.References {
 		out.Refs = append(out.Refs, findings.RefLink{URL: r.URL, Tags: r.Tags})
 	}
@@ -178,7 +181,9 @@ func (c possibleChecker) Research(ctx context.Context, actor string, req finding
 	out := findings.ResearchAnswer{Verdict: findings.ProposeVerdict{Status: ans.Verdict, Introduced: ans.Introduced, FixedIn: ans.FixedIn, LastAffected: ans.LastAffected,
 		Line: ans.Line, Reason: ans.Reason, Quote: ans.Quote}, Confidence: ans.Confidence, Basis: ans.Basis, Trap: ans.Trap, URL: ans.URL,
 		QuoteCheck: ans.QuoteCheck, QuotedText: ans.QuotedText, Mode: ans.Mode, Layer: ans.Layer, Note: ans.Note, Model: ans.Model, Profile: ans.Profile,
-		ActivityID: ans.ActivityID, TokensIn: ans.TokensIn, TokensOut: ans.TokensOut, Fallback: ans.Fallback}
+		ActivityID: ans.ActivityID, TokensIn: ans.TokensIn, TokensOut: ans.TokensOut, Fallback: ans.Fallback, Ground: ans.Ground,
+		ReleaseQuote: ans.ReleaseQuote, ReleaseURL: ans.ReleaseURL, ReleaseCheck: ans.ReleaseCheck, FixQuote: ans.FixQuote, FixURL: ans.FixURL,
+		FixCheck: ans.FixCheck}
 	for _, st := range ans.Steps {
 		out.Steps = append(out.Steps, researchStepOf(st))
 	}

@@ -46,14 +46,14 @@ func TestReleasedAfterFix_DecidesAReleasePublishedAfterEveryFix(t *testing.T) {
 	}{
 		{name: "Ubuntu 26.04, fixed in 22.04 and 24.04", os: ubuntu2604, full: "2.3.0-1ubuntu1",
 			rows: []DistroFix{afterRow("ubuntu", "22.04", "fixed", "2.0.1-1ubuntu0.1"), afterRow("ubuntu", "24.04", "fixed", "2.1.0-1ubuntu0.2")},
-			says: "Ubuntu 26.04 was released on 23 April 2026, after CVE-2016-70001 was fixed (or not affected) in every Ubuntu release its data lists for the acme-widget package (newest listed: 24.04; highest fixed release: 2.1.0-1ubuntu0.2). Ubuntu's data does not list 26.04 for this CVE, and this device has 2.3.0-1ubuntu1, at or above every fix (Ubuntu security data; release dates from Debian's distro-info-data)."},
+			says: "Ubuntu 26.04 was released on 23 Apr 2026, after CVE-2016-70001 was fixed (or not affected) in every Ubuntu release its data lists for the acme-widget package (newest listed: 24.04; highest fixed release: 2.1.0-1ubuntu0.2). Ubuntu's data does not list 26.04 for this CVE, and this device has 2.3.0-1ubuntu1, at or above every fix (Ubuntu security data; release dates from Debian's distro-info-data)."},
 		{name: "Ubuntu 26.04, a fix only Ubuntu Pro has in an older release and not affected in a newer one", os: ubuntu2604, full: "2.3.0-1ubuntu1",
 			rows: []DistroFix{{Distro: "ubuntu", Release: "16.04", Package: "acme-widget", Status: "fixed", Fixed: "1.9.0-1ubuntu0.1+esm2", Pro: true},
 				afterRow("ubuntu", "24.04", "not_affected", "")},
 			says: "(newest listed: 24.04; highest fixed release: 1.9.0-1ubuntu0.1+esm2)"},
 		{name: "Debian 13, fixed in 11 and 12", os: debian13, full: "2.3.0-1",
 			rows: []DistroFix{afterRow("debian", "11", "fixed", "2.0.1-1+deb11u1"), afterRow("debian", "12", "fixed", "2.1.0-1+deb12u2")},
-			says: "Debian 13 was released on 9 August 2025, after CVE-2016-70001 was fixed (or not affected) in every Debian release its data lists for the acme-widget package (newest listed: 12;"},
+			says: "Debian 13 was released on 9 Aug 2025, after CVE-2016-70001 was fixed (or not affected) in every Debian release its data lists for the acme-widget package (newest listed: 12;"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v := afterVuln("CVE-2016-70001", c.rows...)

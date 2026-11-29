@@ -734,7 +734,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `distroreleases.go`) dates the device's release and every listed one, and the device's was published after each of them and after
   the CVE's publication when known; the installed release is at or above every fixed release the data names. Alpine (whose data lists
   fixes per branch only), a vendor's or PPA's build and an upstream product are never decided by it. The proof (an exploited CVE's
-  too) says so in its sentence, which is the closing note of a finding it closes ("Ubuntu 26.04 was released on 23 April 2026, after
+  too) says so in its sentence, which is the closing note of a finding it closes ("Ubuntu 26.04 was released on 23 Apr 2026, after
   CVE-… was fixed (or not affected) in every Ubuntu release its data lists …"); the closing gate reads it as a `ProofReleasedAfterFix`
   of the distribution tracker format, scoped to the distribution's build of that release and source package from the highest fixed
   release on; the coverage counts it under its own source `released_after_fix`. `TestReleasedAfterFix_*`, `TestDistroReleases_DataIsValid`.

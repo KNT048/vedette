@@ -3,6 +3,8 @@ package findings
 import (
 	"fmt"
 	"time"
+
+	"github.com/knt048/vedette/core/orgtime"
 )
 
 // A release published after every fix. Ubuntu's and Debian's security data lists, for a CVE and a source package, the releases that
@@ -93,7 +95,7 @@ func afterFixWords(in swInfo, v Vuln, d distroAnswer) string {
 	when := ""
 	if in.pkgDistro != nil {
 		if t, ok := releaseDay(in.pkgDistro.id, d.release); ok {
-			when = " on " + t.Format("2 January 2006")
+			when = " on " + orgtime.CalendarDay(t)
 		}
 	}
 	return fmt.Sprintf("%s %s was released%s, after %s was fixed (or not affected) in every %s release its data lists for the %s package (newest listed: %s; highest fixed release: %s). %s's data does not list %s for this CVE, and this device has %s, at or above every fix (%s; release dates from Debian's distro-info-data).",

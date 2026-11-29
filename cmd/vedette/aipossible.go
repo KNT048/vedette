@@ -56,6 +56,9 @@ func (c possibleChecker) Record(ctx context.Context, cve string) (findings.CVERe
 	}
 	out := findings.CVERecordText{Description: b.Description, Solution: b.Solution, Workaround: b.Workaround, Read: b.RecordAt != nil,
 		Kept: kept[cve], Rows: recordRows(b.Ranges), Stamp: stamps[cve]}
+	if b.Modified != nil {
+		out.Modified = *b.Modified // the CVE's last change: a shared research item older than it is not used
+	}
 	for _, r := range b.References {
 		out.Refs = append(out.Refs, findings.RefLink{URL: r.URL, Tags: r.Tags})
 	}

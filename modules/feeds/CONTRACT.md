@@ -44,7 +44,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   catalogue's CVEs the match pass reads (the tier CVEs: every CVE of the catalogue the reporting window does not set aside, `tierCVEs`,
   `TestDistroTierCVEsAreTheCVEsTheMatcherReads`) the same words for the source packages and releases the devices run (`DistroWant`,
   `DistroLister`: Alpine every branch); ubuntu-osv and debian-tracker keep those packages' rows of every release
-  (`DistroWant.EveryRelease`) and ubuntu-vex of the devices' releases and every newer one (`DistroWant.Since`), so findings sees every
+  (`DistroWant.EveryRelease`) and ubuntu-vex of the devices' releases and every newer one (`DistroWant.Since`), with its affected and under-investigation words of every release (`DistroWant.Unfixed`, `TestParseUbuntuVEXKeepsEveryReleasesUnfixedWord`), so findings sees every
   release the data lists for a CVE and package (findings INV-14r, `TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages`). ubuntu-vex reads its statements through one table of OpenVEX statuses (`vexStatuses`; another
   status rejects the CVE file), of a plain release and of the release's Ubuntu Pro pockets esm-apps and esm-infra (`Pro` set: the word
   is about the package as Ubuntu Pro ships it); it keeps one row per release and package, the most cautious (`vexRank`), and no row

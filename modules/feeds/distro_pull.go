@@ -279,7 +279,8 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 	// every feed keeps the tier rows of the devices' packages, ubuntu-vex too: its "not affected" is Ubuntu's only word that a
 	// release's package is not affected (Ubuntu's OSV file lists affected packages only). The files of fixed and affected rows keep
 	// them in every release (EveryRelease: the rule of a release published after every fix reads each release the data lists);
-	// ubuntu-vex keeps only the devices' releases and the newer ones (Since): the not-affected statements of every release cost
+	// ubuntu-vex keeps the devices' releases and the newer ones (Since), and the affected and triage words of every release (Unfixed):
+	// the not-affected statements of every release cost
 	// 561,161 rows and 485 MB of peak RSS on 2026-11-15.
 	keep := distroKeep(dev) // the packages and releases the tier rows are kept for, stored with them
 	ready := true           // nvd-recent is loaded: the stored record of what the tier rows were kept for is complete

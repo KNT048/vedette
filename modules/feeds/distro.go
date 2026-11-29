@@ -126,13 +126,21 @@ type DistroWant struct {
 	Releases map[string]bool
 	// EveryRelease keeps a tier CVE's rows of the devices' packages in every release, not only the devices' (ubuntu-osv,
 	// debian-tracker): findings reads every release the data lists for a CVE and package to tell a device's release published after
-	// the distribution fixed the CVE in each of them (findings' releasedAfterFix). These two files state every status but Ubuntu's
-	// "not affected", and only the devices' packages are kept (no kernel flavour no device runs).
+	// the distribution fixed the CVE in each of them (findings' releasedAfterFix). Only the devices' packages are kept (no kernel
+	// flavour no device runs).
 	EveryRelease bool
 	// Since also keeps a tier CVE's rows of the devices' packages in every release at or after it (ubuntu-vex: Since is the oldest
 	// release a device runs), so a release newer than the device's that only Ubuntu's VEX file states "not affected" is still seen as
-	// listed; the older releases' "not affected" statements are the bulk of that file and are not kept. "" keeps none.
+	// listed; the older releases' "not affected" statements are the bulk of that file and are not kept. Their "affected" and "under
+	// investigation" words are kept in every release (Unfixed): the VEX file is the only one that names a triage apart from "needed"
+	// and an Ubuntu Pro pocket's unfixed package, and findings never decides a later release while one of them stands. "" keeps none.
 	Since string
+}
+
+// Unfixed says whether a row stating the CVE affected with no fix yet, or being triaged, is kept: every row Row keeps, and with Since
+// set a tier CVE's row of a device's package in any release, older than Since too (DistroWant.Since).
+func (w DistroWant) Unfixed(cve, release, pkg string) bool {
+	return w.Row(cve, release, pkg) || w.Since != "" && w.Tier[cve] && w.Packages[pkg]
 }
 
 // CVE says whether some row of the CVE may be kept: its entry is read.
@@ -767,7 +775,8 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 					unknown = codename
 					continue
 				}
-				if !want.Row(cve, rel, name) {
+				// an older release's "not affected" and "fixed" are left out (Since); its affected and triage words are kept (Unfixed)
+				if !want.Row(cve, rel, name) && (status == DistroNotAffected || status == DistroFixed || !want.Unfixed(cve, rel, name)) {
 					continue
 				}
 				k := key{rel, name}

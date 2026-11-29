@@ -1,7 +1,9 @@
 package feeds
 
 import (
+	"bytes"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -69,5 +71,35 @@ func TestDistroWant_KeepsEveryReleaseOfTheDevicesPackages(t *testing.T) {
 	want.EveryRelease = false
 	if res, err := ParseDebianTracker(strings.NewReader(doc), want); err != nil || len(res.Rows) != 0 {
 		t.Fatalf("without EveryRelease: %+v %v", res.Rows, err)
+	}
+}
+
+// Ubuntu's VEX file is the only one that states a release's triage and an Ubuntu Pro pocket's "affected, no fix yet" (the OSV file
+// keeps no open row for a Pro-only entry and writes a triage like "needed"). Those words are kept for the devices' packages in every
+// release, older than Since too, so a release published after the CVE closed is never decided while an older release is still
+// affected or being triaged; only the bulk of older "not affected" statements is left out.
+func TestParseUbuntuVEXKeepsEveryReleasesUnfixedWord(t *testing.T) {
+	t.Parallel()
+	stmt := func(status, codename string) string {
+		return `{"status":"` + status + `","products":[{"@id":"pkg:deb/ubuntu/acme-widget@2.0.1-1?arch=source&distro=` + codename + `"}]}`
+	}
+	doc := `{"statements":[` + stmt("affected", "esm-apps/focal") + `,` + stmt("under_investigation", "jammy") + `,` +
+		stmt("not_affected", "noble") + `,` + stmt("not_affected", "resolute") + `,` +
+		`{"status":"affected","products":[{"@id":"pkg:deb/ubuntu/acme-gadget@1.0-1?arch=source&distro=jammy"}]}]}`
+	data := xzTar(t, [2]string{"vex/cve/2016/CVE-2016-70001.json", doc})
+	want := DistroWant{Tier: map[string]bool{"CVE-2016-70001": true}, Packages: map[string]bool{"acme-widget": true},
+		Releases: map[string]bool{"26.04": true}, Since: "26.04"}
+	res, err := ParseUbuntuVEX(bytes.NewReader(data), want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range res.Rows {
+		got = append(got, r.Release+" "+r.Package+" "+r.Status+" "+strconv.FormatBool(r.Pro))
+	}
+	slices.Sort(got)
+	exp := []string{"20.04 acme-widget open true", "22.04 acme-widget under_investigation false", "26.04 acme-widget not_affected false"}
+	if !slices.Equal(got, exp) {
+		t.Fatalf("rows\n%v\nwant\n%v", got, exp)
 	}
 }

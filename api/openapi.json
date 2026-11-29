@@ -52642,7 +52642,7 @@
                                                   "additionalProperties": false
                                                 },
                                                 "released_after_fix": {
-                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                   "type": "object",
                                                   "properties": {
                                                     "line": {
@@ -52659,7 +52659,7 @@
                                                     },
                                                     "after": {
                                                       "type": "string",
-                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                      "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                     },
                                                     "fix": {
                                                       "type": "string",
@@ -52684,6 +52684,30 @@
                                                         "live"
                                                       ],
                                                       "description": "Where the box found the release sentence"
+                                                    },
+                                                    "fix_day": {
+                                                      "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_quote": {
+                                                      "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_url": {
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_host": {
+                                                      "type": "string"
+                                                    },
+                                                    "fix_check": {
+                                                      "description": "Where the box found the sentence dating the fix",
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ]
                                                     }
                                                   },
                                                   "required": [
@@ -54056,7 +54080,7 @@
                                                   "additionalProperties": false
                                                 },
                                                 "released_after_fix": {
-                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                   "type": "object",
                                                   "properties": {
                                                     "line": {
@@ -54073,7 +54097,7 @@
                                                     },
                                                     "after": {
                                                       "type": "string",
-                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                      "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                     },
                                                     "fix": {
                                                       "type": "string",
@@ -54098,6 +54122,30 @@
                                                         "live"
                                                       ],
                                                       "description": "Where the box found the release sentence"
+                                                    },
+                                                    "fix_day": {
+                                                      "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_quote": {
+                                                      "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_url": {
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_host": {
+                                                      "type": "string"
+                                                    },
+                                                    "fix_check": {
+                                                      "description": "Where the box found the sentence dating the fix",
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ]
                                                     }
                                                   },
                                                   "required": [
@@ -55491,7 +55539,7 @@
                                                   "additionalProperties": false
                                                 },
                                                 "released_after_fix": {
-                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                   "type": "object",
                                                   "properties": {
                                                     "line": {
@@ -55508,7 +55556,7 @@
                                                     },
                                                     "after": {
                                                       "type": "string",
-                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                      "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                     },
                                                     "fix": {
                                                       "type": "string",
@@ -55533,6 +55581,30 @@
                                                         "live"
                                                       ],
                                                       "description": "Where the box found the release sentence"
+                                                    },
+                                                    "fix_day": {
+                                                      "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_quote": {
+                                                      "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_url": {
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_host": {
+                                                      "type": "string"
+                                                    },
+                                                    "fix_check": {
+                                                      "description": "Where the box found the sentence dating the fix",
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ]
                                                     }
                                                   },
                                                   "required": [
@@ -56906,7 +56978,7 @@
                                                   "additionalProperties": false
                                                 },
                                                 "released_after_fix": {
-                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                   "type": "object",
                                                   "properties": {
                                                     "line": {
@@ -56923,7 +56995,7 @@
                                                     },
                                                     "after": {
                                                       "type": "string",
-                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                      "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                     },
                                                     "fix": {
                                                       "type": "string",
@@ -56948,6 +57020,30 @@
                                                         "live"
                                                       ],
                                                       "description": "Where the box found the release sentence"
+                                                    },
+                                                    "fix_day": {
+                                                      "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_quote": {
+                                                      "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_url": {
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                      "type": "string"
+                                                    },
+                                                    "fix_host": {
+                                                      "type": "string"
+                                                    },
+                                                    "fix_check": {
+                                                      "description": "Where the box found the sentence dating the fix",
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ]
                                                     }
                                                   },
                                                   "required": [
@@ -57757,7 +57853,7 @@
                                                         "additionalProperties": false
                                                       },
                                                       "released_after_fix": {
-                                                        "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                        "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                         "type": "object",
                                                         "properties": {
                                                           "line": {
@@ -57774,7 +57870,7 @@
                                                           },
                                                           "after": {
                                                             "type": "string",
-                                                            "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                            "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                           },
                                                           "fix": {
                                                             "type": "string",
@@ -57799,6 +57895,30 @@
                                                               "live"
                                                             ],
                                                             "description": "Where the box found the release sentence"
+                                                          },
+                                                          "fix_day": {
+                                                            "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_quote": {
+                                                            "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_url": {
+                                                            "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_host": {
+                                                            "type": "string"
+                                                          },
+                                                          "fix_check": {
+                                                            "description": "Where the box found the sentence dating the fix",
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "tool",
+                                                              "digest",
+                                                              "live"
+                                                            ]
                                                           }
                                                         },
                                                         "required": [
@@ -63450,7 +63570,7 @@
                                                         "additionalProperties": false
                                                       },
                                                       "released_after_fix": {
-                                                        "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                        "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                         "type": "object",
                                                         "properties": {
                                                           "line": {
@@ -63467,7 +63587,7 @@
                                                           },
                                                           "after": {
                                                             "type": "string",
-                                                            "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                            "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                           },
                                                           "fix": {
                                                             "type": "string",
@@ -63492,6 +63612,30 @@
                                                               "live"
                                                             ],
                                                             "description": "Where the box found the release sentence"
+                                                          },
+                                                          "fix_day": {
+                                                            "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_quote": {
+                                                            "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_url": {
+                                                            "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_host": {
+                                                            "type": "string"
+                                                          },
+                                                          "fix_check": {
+                                                            "description": "Where the box found the sentence dating the fix",
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "tool",
+                                                              "digest",
+                                                              "live"
+                                                            ]
                                                           }
                                                         },
                                                         "required": [
@@ -65832,7 +65976,7 @@
                                                         "additionalProperties": false
                                                       },
                                                       "released_after_fix": {
-                                                        "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                        "description": "Present when the \"not affected\" rests on a line the vendor's list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's quote, the dated sentences and the dates; a proposal a person confirms",
                                                         "type": "object",
                                                         "properties": {
                                                           "line": {
@@ -65849,7 +65993,7 @@
                                                           },
                                                           "after": {
                                                             "type": "string",
-                                                            "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                            "description": "The latest of the publication day, the dates the vendor's statement gives and the fix's day (YYYY-MM-DD): the line was first released after it"
                                                           },
                                                           "fix": {
                                                             "type": "string",
@@ -65874,6 +66018,30 @@
                                                               "live"
                                                             ],
                                                             "description": "Where the box found the release sentence"
+                                                          },
+                                                          "fix_day": {
+                                                            "description": "An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD)",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_quote": {
+                                                            "description": "An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as the box found it word for word",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_url": {
+                                                            "description": "Its page; \"\" when it is from the CVE record or a reference page the box read",
+                                                            "type": "string"
+                                                          },
+                                                          "fix_host": {
+                                                            "type": "string"
+                                                          },
+                                                          "fix_check": {
+                                                            "description": "Where the box found the sentence dating the fix",
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "tool",
+                                                              "digest",
+                                                              "live"
+                                                            ]
                                                           }
                                                         },
                                                         "required": [

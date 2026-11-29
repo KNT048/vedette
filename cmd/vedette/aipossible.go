@@ -182,7 +182,8 @@ func (c possibleChecker) Research(ctx context.Context, actor string, req finding
 		Line: ans.Line, Reason: ans.Reason, Quote: ans.Quote}, Confidence: ans.Confidence, Basis: ans.Basis, Trap: ans.Trap, URL: ans.URL,
 		QuoteCheck: ans.QuoteCheck, QuotedText: ans.QuotedText, Mode: ans.Mode, Layer: ans.Layer, Note: ans.Note, Model: ans.Model, Profile: ans.Profile,
 		ActivityID: ans.ActivityID, TokensIn: ans.TokensIn, TokensOut: ans.TokensOut, Fallback: ans.Fallback, Ground: ans.Ground,
-		ReleaseQuote: ans.ReleaseQuote, ReleaseURL: ans.ReleaseURL, ReleaseCheck: ans.ReleaseCheck}
+		ReleaseQuote: ans.ReleaseQuote, ReleaseURL: ans.ReleaseURL, ReleaseCheck: ans.ReleaseCheck, FixQuote: ans.FixQuote, FixURL: ans.FixURL,
+		FixCheck: ans.FixCheck}
 	for _, st := range ans.Steps {
 		out.Steps = append(out.Steps, researchStepOf(st))
 	}

@@ -133,7 +133,8 @@ func TestLaterLine_WhatTheBoxCannotCheckStaysUnsure(t *testing.T) {
 // An exploited CVE's later-line proposal is confirmed in bulk only when the person names it.
 func TestLaterLine_AnExploitedProposalNeedsItsName(t *testing.T) {
 	t.Parallel()
-	e, _ := laterWorld(t, "9.2.1", true, laterNine, QuoteTool)
+	e, fc := laterWorld(t, "9.2.1", true, laterNine, QuoteTool)
+	withFixQuote(fc, "9.2.1", laterFixDated, QuoteTool)
 	runCheck(t, e)
 	rev, err := e.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax})
 	if err != nil || rev.Total != 1 || rev.Exploited != 1 {
@@ -145,6 +146,71 @@ func TestLaterLine_AnExploitedProposalNeedsItsName(t *testing.T) {
 	}
 	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, []string{cveQuill}, "ana@example.com"); err != nil || got.Confirmed != 1 {
 		t.Fatalf("naming it: %+v %v", got, err)
+	}
+}
+
+// laterFixDated dates the vendor's fix release; laterFixPage is its page.
+const (
+	laterFixDated = "Quillfeather Mail 7.7 was released on September 3, 2012 with the fix for CVE-2026-991001."
+	laterFixPage  = "https://quillfeather.example/mail/7.7-release-notes"
+)
+
+// withFixQuote gives the research answer of version a sentence dating the vendor's fix, with its quote check.
+func withFixQuote(fc *fakeChecker, version, quote, check string) {
+	a := fc.answers[cveQuill+"|"+version]
+	a.FixQuote, a.FixURL, a.FixCheck = quote, laterFixPage, check
+	fc.answers[cveQuill+"|"+version] = a
+}
+
+// For an exploited CVE the publication day is not enough (a CVE exploited before its fix is often published before the fix ships):
+// the proposal also needs a sentence the box found that dates the vendor's fix, naming the fixed release or the CVE, and the line must
+// be first released after that day. A CVE on no exploited list keeps the publication day alone.
+func TestLaterLine_AnExploitedCVENeedsTheFixDated(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, quote, check string
+		proposal           bool
+		why                string
+	}{
+		{"no dated fix", "", QuoteNone, false, "exploited"},
+		{"a dated fix the box could not find", laterFixDated, QuoteNotFound, false, "exploited"},
+		{"a fix sentence with no date", "Quillfeather Mail 7.7 fixes CVE-2026-991001.", QuoteTool, false, "gives no date"},
+		{"a dated sentence of another release", "Quillfeather Mail 7.5 was released on May 2, 2012.", QuoteTool, false, "names neither"},
+		{"a fix shipped after the line", "Quillfeather Mail 7.7 was released on April 1, 2014 with the fix for CVE-2026-991001.", QuoteTool, false, "not after"},
+		{"a fix dated before the line", laterFixDated, QuoteTool, true, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, fc := laterWorld(t, "9.2.1", true, laterNine, QuoteTool)
+			withFixQuote(fc, "9.2.1", c.quote, c.check)
+			runCheck(t, e)
+			it := quillItem(t, e)
+			if it.Check == nil {
+				t.Fatal("no check")
+			}
+			if !c.proposal {
+				if it.Check.Verdict != VerdictUnsure || !strings.Contains(it.Check.Reason, c.why) {
+					t.Fatalf("check %s %q: want unsure saying %q", it.Check.Verdict, it.Check.Reason, c.why)
+				}
+				return
+			}
+			if it.State != PossibleProposal || it.Check.Verdict != VerdictNotAffected {
+				t.Fatalf("check %s %q: want a proposal", it.Check.Verdict, it.Check.Reason)
+			}
+			ev := it.Check.Reading.Research.Detail.ReleasedAfterFix
+			if ev.FixQuote != laterFixDated || ev.FixURL != laterFixPage || ev.FixDay != "2012-09-03" || ev.After != "2012-09-03" {
+				t.Errorf("evidence %+v", ev)
+			}
+			if !strings.Contains(it.Check.Reason, "fix shipped on 3 Sep 2012") {
+				t.Errorf("reason %q does not say the day the fix shipped", it.Check.Reason)
+			}
+		})
+	}
+	// on no exploited list the same answer without a dated fix is a proposal
+	e, _ := laterWorld(t, "9.2.1", false, laterNine, QuoteTool)
+	runCheck(t, e)
+	if it := quillItem(t, e); it.Check == nil || it.Check.Verdict != VerdictNotAffected {
+		t.Fatalf("not exploited: %+v", it.Check)
 	}
 }
 
@@ -265,7 +331,7 @@ func TestLaterLine_AFixTheBoxCannotOrderProvesNothing(t *testing.T) {
 		st := LineStatement{Status: StatementNotAffected, QuoteFound: true, Basis: BasisUnpaired, Quote: quote, Last: c.last, Line: c.line}
 		a := ans
 		a.ReleaseQuote = c.release
-		ev, why := releasedAfterFix(rec, []CheckID{id}, st, a, names, nil, vendors, now)
+		ev, why := releasedAfterFix(rec, []CheckID{id}, st, a, false, names, nil, vendors, now)
 		if got := ev != nil; got != c.want {
 			t.Errorf("%s: proposed %v (%q), want %v", c.name, got, why, c.want)
 		}

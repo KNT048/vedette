@@ -1283,12 +1283,15 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		// both sentences and the dates (releasedAfterFix); never when the reading already decides every version of the line
 		var later *ReleasedAfterFix
 		if ans.Ground == GroundReleasedAfterFix && !decidesEvery(st, ids) {
-			ev, why := releasedAfterFix(rec, ids, st, ans, ownNames(rec, id.Product), eds, ownVendors(id.Product), now)
+			// any exploitation signal (or a list that cannot be read) asks for the fix's own date
+			signalled, err := s.cfg.Feeds.Exploited(ctx, []string{cve})
+			exploited := err != nil || signalled[cve]
+			ev, why := releasedAfterFix(rec, ids, st, ans, exploited, ownNames(rec, id.Product), eds, ownVendors(id.Product), now)
 			switch {
 			case ev != nil:
 				later = ev
 				st.Status, st.Basis = StatementNotAffected, BasisInferred
-				st.Reason = ev.sentence(item.Product)
+				st.Reason = ev.sentence(id.Product)
 			case why != "" && (st.Status == StatementNotAffected || st.Status == StatementFixed):
 				st.Status = StatementUnsure
 				st.Reason = oneLine("Not proposed as not affected: "+why+". "+st.Reason, 600)

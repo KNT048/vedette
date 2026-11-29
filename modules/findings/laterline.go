@@ -13,7 +13,7 @@ import (
 	"github.com/knt048/vedette/core/versionscheme"
 )
 
-// A line first released after every fix (P-12). A vendor's list of affected releases often leaves out the lines that did not exist
+// A line first released after every fix, researched by the customer's AI. A vendor's list of affected releases often leaves out the lines that did not exist
 // yet: a 2012 CVE listing "7.0 through 7.6, fixed in 7.7" says nothing of line 9, first released in 2014, which came with the fix.
 // The vendor never names that line, so the box cannot read it as stated; the research answers it with the ground
 // GroundReleasedAfterFix, and the box checks the claim itself before a person sees it:
@@ -23,7 +23,10 @@ import (
 //   - the CVE record has no row of this product on the line (its own row decides);
 //   - a second sentence (ResearchAnswer.ReleaseQuote), found word for word on a page the research read, names this product's line and a
 //     date, and the earliest day that date allows is after the CVE's publication day (the box's own date: a fix the vendor stated
-//     existed by then) and after every date the vendor's statement gives.
+//     existed by then) and after every date the vendor's statement gives;
+//   - for an exploited CVE (on an exploited list or named by any exploitation signal), which is often published before its fix ships,
+//     also a sentence found word for word that names the fixed release or the CVE and dates the vendor's fix, and the line's first
+//     release after the latest day that date allows.
 //
 // Then the reading is "not affected", basis inferred: a proposal in Review AI answers with the box's sentence, both quotes and both
 // pages, which a person confirms (an exploited CVE only by name). Anything short of it is unsure, with the reason. An older line the
@@ -45,6 +48,13 @@ type ReleasedAfterFix struct {
 	Host      string `json:"host"`
 	// QuoteCheck is where the box found the release sentence (tool, digest or live).
 	QuoteCheck string `json:"quote_check"`
+	// FixDay, FixQuote, FixURL, FixHost and FixCheck: the sentence dating the vendor's fix and the latest day it allows, set when the
+	// CVE is exploited (only then is it required); empty otherwise.
+	FixDay   string `json:"fix_day,omitempty"`
+	FixQuote string `json:"fix_quote,omitempty"`
+	FixURL   string `json:"fix_url,omitempty"`
+	FixHost  string `json:"fix_host,omitempty"`
+	FixCheck string `json:"fix_check,omitempty"`
 }
 
 // sentence is the reading's reason as a person reads it in Review AI answers.
@@ -54,14 +64,18 @@ func (ev ReleasedAfterFix) sentence(product string) string {
 		head = p.Display + " " + ev.Line
 	}
 	when := "this CVE was published on " + humanDay(ev.Published)
-	if ev.After != ev.Published {
+	fixed := "Vedette did not check the day the fix itself shipped"
+	if ev.FixDay != "" { // an exploited CVE: the fix's own day was checked
+		when += " and after the fix shipped on " + humanDay(ev.FixDay)
+		fixed = "The fix's day is from the sentence dating the fix"
+	}
+	if ev.After != ev.Published && ev.After != ev.FixDay {
 		when += " and after " + humanDay(ev.After) + ", the latest date the vendor's statement gives"
 	}
-	// only what the box checked: the dated sentence, the CVE's publication day and the releases the statement names; never the day the
-	// fix shipped, which may come after the publication of a CVE exploited before its fix
+	// only what the box checked: the dated sentences, the CVE's publication day and the releases the statement names
 	return oneLine(fmt.Sprintf("%s was first released on %s, as the release sentence below says: after %s, and on a later line than every "+
-		"release the vendor's statement names (the latest: %s), which leaves the line out. Vedette did not check the day the fix itself "+
-		"shipped, and the vendor does not name this line: confirm it, or reject it if the line is affected.", head, humanDay(ev.Released), when, ev.Fix), 600)
+		"release the vendor's statement names (the latest: %s), which leaves the line out. %s, and the vendor does not name this line: "+
+		"confirm it, or reject it if the line is affected.", head, humanDay(ev.Released), when, ev.Fix, fixed), 600)
 }
 
 func humanDay(day string) string {
@@ -95,7 +109,7 @@ func decidesEvery(st LineStatement, ids []CheckID) bool {
 // releasedAfterFix checks a research answer whose ground is GroundReleasedAfterFix for the versions ids of one line (st is the reading
 // as the box made it: quote found, bounds kept only where named, basis): the evidence when every check holds, else why not ("" when
 // the answer claims nothing). names, editions and vendors are the product's own (ownNames, the item's edition, ownVendors).
-func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans ResearchAnswer, names, editions, vendors []string,
+func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans ResearchAnswer, exploited bool, names, editions, vendors []string,
 	now time.Time) (*ReleasedAfterFix, string) {
 	if ans.Ground != GroundReleasedAfterFix || len(ids) == 0 {
 		return nil, ""
@@ -165,11 +179,35 @@ func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans Re
 	if d, ok := lastDay(st.Quote); ok && d.After(after) {
 		after = d
 	}
+	// an exploited CVE is often published before its fix ships: its publication day proves nothing, so the vendor's fix must be dated
+	// by a sentence the box found that names the fixed release or the CVE
+	var fixDay time.Time
+	fq := strings.TrimSpace(ans.FixQuote)
+	if exploited {
+		if fq == "" || !quoteChecked(ans.FixCheck) {
+			return nil, "this CVE is exploited, and no sentence dating the vendor's fix was found word for word on a page the research read"
+		}
+		if names, _ := cveMentions(fq, st.CVE); !namesToken(fq, fix) && !names {
+			return nil, "the sentence dating the fix names neither " + fix + " nor " + st.CVE
+		}
+		d, ok := lastDay(fq)
+		if !ok {
+			return nil, "the sentence dating the fix gives no date"
+		}
+		fixDay = d
+		if d.After(after) {
+			after = d
+		}
+	}
 	if !released.After(after) || released.After(now) {
 		return nil, fmt.Sprintf("line %s was first released on %s, not after %s", line, orgtime.CalendarDay(released), orgtime.CalendarDay(after))
 	}
-	return &ReleasedAfterFix{Line: line, Released: released.Format(time.DateOnly), Published: published.Format(time.DateOnly), After: after.Format(time.DateOnly),
-		Fix: fix, Quote: oneLine(rq, 400), URL: clipBytes(ans.ReleaseURL, 2000), Host: hostOf(ans.ReleaseURL), QuoteCheck: ans.ReleaseCheck}, ""
+	ev := &ReleasedAfterFix{Line: line, Released: released.Format(time.DateOnly), Published: published.Format(time.DateOnly), After: after.Format(time.DateOnly),
+		Fix: fix, Quote: oneLine(rq, 400), URL: clipBytes(ans.ReleaseURL, 2000), Host: hostOf(ans.ReleaseURL), QuoteCheck: ans.ReleaseCheck}
+	if !fixDay.IsZero() {
+		ev.FixDay, ev.FixQuote, ev.FixURL, ev.FixHost, ev.FixCheck = fixDay.Format(time.DateOnly), oneLine(fq, 400), clipBytes(ans.FixURL, 2000), hostOf(ans.FixURL), ans.FixCheck
+	}
+	return ev, ""
 }
 
 // trainNames is how a sentence may name the release train of id, the one whose first release dates every release of it: for a product

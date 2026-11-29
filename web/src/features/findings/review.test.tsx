@@ -74,6 +74,10 @@ describe('Review AI answers', () => {
     expect(within(row).getByText('“Java SE 21 (LTS) | General availability: 19 September 2023”')).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: 'Release date page' })).toHaveAttribute('href', 'https://vendor.example.com/java/release-history')
     expect(within(row).getByRole('link', { name: 'Source page' })).toBeInTheDocument()
+    // an exploited CVE: the sentence dating the vendor's fix, with its page
+    expect(within(row).getByTestId('review-later')).toHaveTextContent('after the fix shipped on 16 Oct 2018')
+    expect(within(row).getByText('“Java SE 11.0.1 and 8u191 were released on October 16, 2018 with the October Critical Patch Update.”')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Fix date page' })).toHaveAttribute('href', 'https://vendor.example.com/security-alerts/cpuoct2018')
     await userEvent.click(within(row).getByRole('button', { name: 'Show how the AI decided CVE-2026-250211' }))
     expect(within(row).getByText(/inferred from the day the line was first released/)).toBeInTheDocument()
   })

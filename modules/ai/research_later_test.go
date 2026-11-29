@@ -18,10 +18,11 @@ func TestResearch_ALaterLineRestsOnACheckedReleaseDate(t *testing.T) {
 	const (
 		listed   = "Quillfeather Mail 7.0 through 7.6 is affected; the issue is fixed in Quillfeather Mail 7.7."
 		released = "Quillfeather Mail 9 was first released on March 18, 2014."
+		fixDated = "Quillfeather Mail 7.7 was released on September 3, 2012 with the fix."
 	)
 	answer := func(v, rq, rurl string) string {
 		b, _ := json.Marshal(ai.ResearchVerdict{Verdict: v, Confidence: "high", Basis: "inferred", FixedIn: "7.7", Line: "7", URL: "https://quillfeather.example/qsa",
-			Quote: listed, Reason: "r", Trap: "later train", Ground: ai.GroundReleasedAfterFix, ReleaseQuote: rq, ReleaseURL: rurl})
+			Quote: listed, Reason: "r", Trap: "later train", Ground: ai.GroundReleasedAfterFix, ReleaseQuote: rq, ReleaseURL: rurl, FixQuote: fixDated, FixURL: rurl})
 		return string(b)
 	}
 	req := researchReq
@@ -34,7 +35,7 @@ func TestResearch_ALaterLineRestsOnACheckedReleaseDate(t *testing.T) {
 		second    string
 		wantCheck string
 	}{
-		{"a dated sentence the web tools returned", []string{"Release history. " + released}, answer("not_affected", released, "https://example.com/sa"), ai.QuoteTool},
+		{"a dated sentence the web tools returned", []string{"Release history. " + released + " " + fixDated}, answer("not_affected", released, "https://example.com/sa"), ai.QuoteTool},
 		{"an excerpt's date the box's page lacks", nil, answer("not_affected", released, ""), ai.QuoteNotFound},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -60,13 +61,16 @@ func TestResearch_ALaterLineRestsOnACheckedReleaseDate(t *testing.T) {
 			if ans.Ground != ai.GroundReleasedAfterFix || ans.ReleaseQuote != released || ans.ReleaseCheck != c.wantCheck || !ai.QuoteChecked(ans.QuoteCheck) {
 				t.Errorf("ground %q release %q checked %q quote %q, want %s", ans.Ground, ans.ReleaseQuote, ans.ReleaseCheck, ans.QuoteCheck, c.wantCheck)
 			}
+			if ans.FixQuote != fixDated || ans.FixCheck != c.wantCheck {
+				t.Errorf("the dated fix %q checked %q, want %s", ans.FixQuote, ans.FixCheck, c.wantCheck)
+			}
 			if got := ans.Steps[len(ans.Steps)-1].ReleaseCheck; got != c.wantCheck {
 				t.Errorf("the step's release check %q", got)
 			}
 			if c.wantCheck == ai.QuoteNotFound && !strings.Contains(ans.Note, "escalating") {
 				t.Errorf("an unchecked release date stood alone: note %q", ans.Note)
 			}
-			for _, want := range []string{"released_after_fix", "FIRST\n  RELEASED AFTER", "PARALLEL line", "release_quote"} {
+			for _, want := range []string{"released_after_fix", "FIRST\n  RELEASED AFTER", "PARALLEL line", "release_quote", "fix_quote"} {
 				if !strings.Contains(reqs[1].System, want) {
 					t.Errorf("the task lacks %q", want)
 				}

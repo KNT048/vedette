@@ -151,6 +151,8 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
               {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a> : null}
               {later ? <span className="[overflow-wrap:anywhere]">“{later.quote}”</span> : null}
               {later?.url ? <a href={later.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.releaseSource')}<ExternalLink aria-hidden className="size-3" /></a> : null}
+              {later?.fix_quote ? <span className="[overflow-wrap:anywhere]">“{later.fix_quote}”</span> : null}
+              {later?.fix_url ? <a href={later.fix_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.fixSource')}<ExternalLink aria-hidden className="size-3" /></a> : null}
               {r.finding ? <Link to={`/findings/${encodeURIComponent(r.finding)}`} className="text-accent underline-offset-4 hover:underline">{t('review.wouldClose')}</Link> : null}
             </Fragment>,
           ]}

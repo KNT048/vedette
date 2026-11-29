@@ -128,6 +128,9 @@ type ResearchAnswer struct {
 	// Ground is what a "not affected" rests on beyond the quote: "none", or GroundReleasedAfterFix with ReleaseQuote, the sentence of the
 	// line's first release with its date, from ReleaseURL ("" for the digest), and ReleaseCheck, where the box found it.
 	Ground, ReleaseQuote, ReleaseURL, ReleaseCheck string
+	// FixQuote is a sentence dating the vendor's fix, from FixURL, and FixCheck where the box found it: a later line of an exploited CVE
+	// needs it (releasedAfterFix).
+	FixQuote, FixURL, FixCheck string
 	// Fetch is what the box read for the research (set by findings): the pages, their bytes, and the excerpts' characters.
 	Fetch ResearchFetch
 }

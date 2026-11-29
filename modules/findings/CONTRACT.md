@@ -453,11 +453,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   installs one train per minor release; never a release inside the train, whose date says nothing of when a parallel line branched
   off), and the earliest day its date allows (a full date
   or a month; a year alone or a numeric day and month is none) is after the CVE's publication day (`CVERecordText.Published`, the
-  box's own date) and after every date the vendor's quote gives, and not in the future. Then the reading is `not_affected`, basis
-  `inferred`, its reason the box's sentence ("Line 9 was first released on 18 Mar 2014, as the release sentence below says: after this CVE was published on …", saying
-  that the day the fix shipped was not checked: a CVE exploited before its fix may be published before it), its
+  box's own date) and after every date the vendor's quote gives, and not in the future. **An exploited CVE** (on an exploited list or
+  named by any exploitation signal, `Feeds.Exploited`; a list that cannot be read counts as exploited), often published before its fix
+  ships, needs one more sentence: the answer's `FixQuote` found word for word (`FixCheck`), naming the fixed or last affected release
+  or the CVE, with a date, and the line first released after the latest day that date allows; without it the reading is `unsure`
+  (`TestLaterLine_AnExploitedCVENeedsTheFixDated`). Then the reading is `not_affected`, basis
+  `inferred`, its reason the box's sentence ("Line 9 was first released on 18 Mar 2014, as the release sentence below says: after this CVE was published on …", with
+  "and after the fix shipped on …" for an exploited CVE, else saying that the day the fix shipped was not checked), its
   check `likely`, and the research detail keeps the check (`ResearchDetail.ReleasedAfterFix`, `AiResearch.detail.released_after_fix`:
-  the release sentence, its page and host, the dates and the fix) for Review AI answers, which shows the reason, both quotes and both
+  the release sentence, its page and host, the dates and the fix, and for an exploited CVE the sentence dating the fix with its page) for Review AI answers, which shows the reason, every quote and its
   pages; `verdictFor` applies it to the reading's own line only, to a version on a line after the fix (`lineAfter`). It is a proposal like every AI "not
   affected" (an exploited CVE confirmed only by name). Short of any check the reading is `unsure`, its reason saying which check
   failed: an older line the list leaves out and a parallel line released before the fix stay unsure

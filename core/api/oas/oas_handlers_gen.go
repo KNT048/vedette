@@ -11139,7 +11139,8 @@ func (s *Server) handleCorePatchCoreAccountRequest(args [0]string, argsEscaped b
 
 // handleCorePatchCorePrivacyRequest handles core_patch_core_privacy operation.
 //
-// Turn the anonymous signal and update checks on/off.
+// Turn the anonymous signal, update checks and the shared research (send, receive, relay address)
+// on/off.
 //
 // PATCH /core/privacy
 func (s *Server) handleCorePatchCorePrivacyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11223,7 +11224,7 @@ func (s *Server) handleCorePatchCorePrivacyRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CorePatchCorePrivacyOperation,
-			OperationSummary: "Turn the anonymous signal and update checks on/off",
+			OperationSummary: "Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off",
 			OperationID:      "core_patch_core_privacy",
 			Body:             request,
 			RawBody:          rawBody,

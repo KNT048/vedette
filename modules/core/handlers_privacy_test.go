@@ -36,10 +36,10 @@ func TestPrivacy_GetDefaultsAndShape(t *testing.T) {
 	r := admin.get("/core/privacy")
 	wantOK(t, r, 200)
 	f := flowsOf(t, r)
-	if len(f) != 15 {
+	if len(f) != 16 {
 		t.Fatalf("flows = %s", r.Raw)
 	}
-	for id := 1; id <= 16; id++ {
+	for id := 1; id <= 17; id++ {
 		if id == 4 { // retired: nothing is sent for it
 			continue
 		}
@@ -54,6 +54,7 @@ func TestPrivacy_GetDefaultsAndShape(t *testing.T) {
 		13: {"off", "reason", nil}, // mcp-server is off by default
 		15: {"off", "reason", nil}, // exposure is off by default; on, Shodan is asked only on a click
 		16: {"off", "reason", nil}, // Greenbone is off by default
+		17: {"on", "switch", nil},  // shared research: receiving is on by default (sending needs a relay address)
 	}
 	for id, w := range want {
 		if f[id] != w {
@@ -232,7 +233,7 @@ func TestPrivacy_FactsPort(t *testing.T) {
 	if s, _ := state(mk(nil), 12); s != "off" { // no port: nothing is configured
 		t.Errorf("flow 12 without a port = %s", s)
 	}
-	if v, err := mk(fakeFacts{conn: true}).CoreGetCorePrivacy(t.Context()); err != nil || len(v.Flows) != 15 || string(v.Flows[10].Control) != "reason" || v.Flows[10].ID != 12 {
+	if v, err := mk(fakeFacts{conn: true}).CoreGetCorePrivacy(t.Context()); err != nil || len(v.Flows) != 16 || string(v.Flows[10].Control) != "reason" || v.Flows[10].ID != 12 {
 		t.Errorf("flow 12 = %+v, %v", v.Flows, err)
 	}
 	if s, c := state(mk(nil), 3); s != "off" || c { // no port: no provider configured
@@ -380,7 +381,7 @@ func TestPrivacy_AnswersHaveExactlyTheSchemaKeys(t *testing.T) {
 	}
 	check := func(name string, r reply) {
 		t.Helper()
-		if got := keys(r.JSON); !slices.Equal(got, []string{"flows", "telemetry", "update_check"}) {
+		if got := keys(r.JSON); !slices.Equal(got, []string{"community", "flows", "telemetry", "update_check"}) {
 			t.Errorf("%s keys = %v", name, got)
 		}
 		tel, _ := r.JSON["telemetry"].(map[string]any)
@@ -391,7 +392,7 @@ func TestPrivacy_AnswersHaveExactlyTheSchemaKeys(t *testing.T) {
 			t.Errorf("%s update_check = %v", name, r.JSON["update_check"])
 		}
 		flows, _ := r.JSON["flows"].([]any)
-		if len(flows) != 15 {
+		if len(flows) != 16 {
 			t.Fatalf("%s flows = %d", name, len(flows))
 		}
 		for i, f := range flows {

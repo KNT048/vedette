@@ -14,6 +14,7 @@ import { useScope } from '@/lib/v1'
 import { usePrivacy, useSavePrivacy } from './api'
 import { errMsg, ReadOnlyNote, useGate } from './parts'
 import type { PrivacyFlow, PrivacyState } from './types'
+import { CommunitySection } from './CommunitySection'
 
 // Flow 1 names the hosts of the custom feeds on the box, read from the same list as Settings → Feeds → "Where this box connects". Only mounted when the feeds module is on.
 function CustomFeedHosts() {
@@ -79,6 +80,7 @@ function Body({ d }: { d: PrivacyState }) {
           {f.id === 1 ? <Link className="text-accent underline-offset-4 hover:underline" to="/settings/feeds">{t('privacy.flow.1.link')}</Link> : null}
           {f.id === 15 ? <Link className="text-accent underline-offset-4 hover:underline" to="/exposure">{t('privacy.flow.15.link')}</Link> : null}
           {f.id === 16 ? <Link className="text-accent underline-offset-4 hover:underline" to="/exposure?tab=settings#greenbone">{t('privacy.flow.16.link')}</Link> : null}
+          {f.id === 17 ? <a className="text-accent underline-offset-4 hover:underline" href="#community">{t('privacy.flow.17.link')}</a> : null}
         </span>
       )
   }
@@ -102,6 +104,8 @@ function Body({ d }: { d: PrivacyState }) {
           </div>
         )} />
       </Section>
+
+      <CommunitySection c={d.community} />
 
       {/* The statements without a switch share one folded line instead of headings that only explain. */}
       <details id="telemetry" className="max-w-3xl rounded-md border border-rule p-3">

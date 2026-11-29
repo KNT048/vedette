@@ -9,6 +9,8 @@ export const researchOf = (check: PossibleCheck | null | undefined): Research | 
 
 /** The AI says the answer comes from a product that shares code with this one, not from a page about this product. */
 export const isInferred = (check: PossibleCheck | null | undefined): boolean => researchOf(check)?.detail.basis === 'inferred'
+/** The reading came from the shared research feed (other Vedette boxes), not from this box's own AI. */
+export const isCommunity = (check: PossibleCheck | null | undefined): boolean => researchOf(check)?.detail.mode === 'community'
 
 /** Pages the research read: the pages its layers named, or what the box fetched for it, whichever is more. */
 export function pagesRead(r: Research): number {

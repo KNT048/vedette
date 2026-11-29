@@ -549,15 +549,35 @@ describe('core: privacy (S-CORE-4)', () => {
   it('shows all 15 flows; the anonymous signal says "not sent", no switch, no payload', async () => {
     renderApp('/settings/privacy')
     const table = await screen.findByRole('table', { name: 'Data flows that leave the box' })
-    expect(within(table).getAllByRole('row')).toHaveLength(16)
+    expect(within(table).getAllByRole('row')).toHaveLength(17)
     for (const n of ['MCP server, read by tools you connect', 'Pull feeds directly from their sources', 'Anonymous signal', 'AI assistant', 'Notifications', 'Update check', 'Forwarding to a SIEM', 'News about a CVE', 'External exposure', 'Time sync', 'Single sign-on', 'Connections you add', 'Outside view of your public IP']) expect(within(table).getAllByText(new RegExp(n)).length).toBeGreaterThan(0)
     expect(screen.queryByRole('switch', { name: 'Send anonymous signal' })).toBeNull()
     expect(document.querySelector('pre code')).toBeNull()
-    expect(screen.getByText(/Anonymous signal: not sent\. The box sends nothing to the Vedette project\./)).toBeInTheDocument()
+    expect(screen.getByText(/Anonymous signal: not sent\. The box sends no usage counts and no device or finding data to the Vedette project\./)).toBeInTheDocument()
     const row = within(table).getByText(/2\. Anonymous signal/).closest('tr')!
     expect(within(row).getAllByText('Not sent').length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toMatch(/\bIDS\b|ids_matches/i) // there is no IDS on the box
     await expectNoA11yViolations()
+  })
+
+  it('shared research: no relay means nothing is sent, the example shows every field, and an administrator sets the relay in a dialog (flow 17)', async () => {
+    const user = userEvent.setup()
+    renderApp('/settings/privacy')
+    const section = (await screen.findByRole('heading', { name: 'Shared research' })).closest('section')!
+    expect(within(section).getByTestId('community-relay')).toHaveTextContent('No relay configured yet: nothing is sent.')
+    expect(within(section).getByTestId('community-last')).toHaveTextContent('No relay configured yet, so nothing has been sent.')
+    expect(within(section).getByRole('switch', { name: /Share researched product facts/ })).toBeChecked()
+    expect(within(section).getByTestId('community-example').textContent).toContain('"applies_to": "ranges"')
+    await user.click(within(section).getByRole('button', { name: 'Set relay address' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Relay address'), 'http://10.0.0.5')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText(/must be an https address on a public name/)).toBeInTheDocument()
+    await user.clear(within(dialog).getByLabelText('Relay address'))
+    await user.type(within(dialog).getByLabelText('Relay address'), 'https://relay.example.org/')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(section).getByTestId('community-relay')).toHaveTextContent('https://relay.example.org'))
+    expect(within(section).getByTestId('community-last')).toHaveTextContent(/Last sent .*12 items, 11 accepted, 1 rejected/)
   })
 
   it('the anonymous signal cannot be turned on: 400 telemetry_unavailable, and it reads as off', async () => {

@@ -529,7 +529,8 @@ type Handler interface {
 	CorePatchCoreAccount(ctx context.Context, req *CorePatchCoreAccountReq) (*CorePatchCoreAccountOK, error)
 	// CorePatchCorePrivacy implements core_patch_core_privacy operation.
 	//
-	// Turn the anonymous signal and update checks on/off.
+	// Turn the anonymous signal, update checks and the shared research (send, receive, relay address)
+	// on/off.
 	//
 	// PATCH /core/privacy
 	CorePatchCorePrivacy(ctx context.Context, req *CorePatchCorePrivacyReq) (*CorePatchCorePrivacyOK, error)

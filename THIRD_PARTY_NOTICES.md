@@ -249,6 +249,15 @@ own documentation of that product or firewall (Fortinet, MikroTik, Cisco, Netgat
 Juniper, Synology, Red Hat, Xint's published checks for nginx), each next to the link of its page; no document is copied whole.
 Product names only identify the products. Nothing is fetched by the box: a person opens the links.
 
+## Shared research feed each box sends to and receives from (PRIVACY.md flow 17; S-CORE-4)
+
+No library added: `core/communityfeed` is the wire format, written for Vedette. The feed is data, not code.
+
+| Source | Terms | How it is used |
+|---|---|---|
+| Research results of other Vedette boxes (`github.com/KNT048/vedette-feed` release asset `research.json`, signed with the Vedette release key) | Published by the Vedette project under the project's license (Apache-2.0); each item's quote is a short excerpt (at most 300 characters) of the public page it cites, with that page's address, as a citation | data: per CVE and product (a CPE vendor:product), the version ranges and verdict the cited page states, the page's address and the quote; used on the box only after the signature verifies, to read a release line without an AI call; an "affected" opens a finding only with a quote the box can check, a "not affected" waits for a person |
+| What a box sends to the relay an administrator sets | the same items, built from the box's own research of public pages | data: never the installed version or anything of the box (PRIVACY.md flow 17) |
+
 ## Public pages each box reads for CVE news (only when a person presses the button; S-AI-3)
 
 Read on the box, never stored or redistributed as they are: the box keeps only the AI's summary and the links. No library added; `golang.org/x/net/html` (already linked, row above) reads the advisory pages.

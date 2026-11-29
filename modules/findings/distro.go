@@ -83,6 +83,9 @@ const (
 	distroFixedHere   distroKind = iota + 1 // installed >= fixed
 	distroNotAffected                       // the distribution says its package is not affected
 	distroNeeded                            // installed < fixed
+	// distroReleasedAfter: the data does not list the device's release for the CVE, and that release was published after the
+	// distribution had fixed the CVE in every release it lists for the package (releasedAfterFix)
+	distroReleasedAfter
 )
 
 // distroAnswer is the distribution's word on one software row for one CVE.
@@ -95,6 +98,9 @@ type distroAnswer struct {
 	fixed   string // the fixed version (fixed here, needed)
 	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
 	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
+	// latest is, for distroReleasedAfter, the newest release the data lists for the CVE (published before the device's), whose fixed
+	// release or word it names; fixed is then the highest fixed release the data names in any release. "" otherwise.
+	latest string
 }
 
 // noFix says the answer is the distribution's "affected, no fix yet" (status open): affected, with no fixed package to install.
@@ -435,8 +441,8 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		}
 	}
 	f, ok := d.choose(rows, in.pkgRel, ver)
-	if !ok {
-		return distroAnswer{}, false
+	if !ok { // no word on the device's release: it may be one published after every fix the data lists
+		return releasedAfterFix(in, v, d, pkg, ver, rows)
 	}
 	a := distroAnswer{pkg: pkg, name: d.name, release: cmp.Or(in.pkgRel, f.Release)}
 	if f.Release != a.release {
@@ -553,6 +559,9 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 		note := fmt.Sprintf("Not affected: %s %s fixed %s in %s %s, and this device has %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
 			d.name, d.release, v.CVE, clean(d.pkg), clean(d.fixed), clean(in.pkgVer), src)
 		provedOn := strings.TrimSpace(in.pkgVer)
+		if d.kind == distroReleasedAfter {
+			note = "Not affected: " + afterFixWords(in, v, d) + " Vedette closed this by itself and reopens it if a later match says the device is affected."
+		}
 		if d.kind == distroNotAffected { // the distribution's word on the package, no version compared
 			provedOn = ""
 			note = fmt.Sprintf("Not affected: %s says its %s package of %s %s is not affected by %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",

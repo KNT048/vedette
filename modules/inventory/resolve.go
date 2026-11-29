@@ -63,6 +63,9 @@ type Reading struct {
 	// machine, else the id of one of the device's other addresses (INV-57). Two interfaces of one device read by one scan are two
 	// readings.
 	Addr string
+	// pkgOrigin is who built the package (pkg_meta's origin: observe.OriginDistribution, observe.OriginVendor, "" when not known), read
+	// only for the matcher (matchSoftware); "" on every other read.
+	pkgOrigin string
 }
 
 // entry says whether the reading is a person's entry.

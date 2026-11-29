@@ -722,6 +722,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`TestCompareVersions_DebianTilde`). Debian's `X+reallyY` (the release is Y) compares with nothing
   (`TestMatchAsset_UpstreamBuildOfUnclearReleaseIsNotClosed`). A version move on a line with
   a package release is ordered by the package scheme alone ("1ubuntu2" to "1ubuntu2.1", "+esm3" or "+deb13u1" is `version_moved`).
+- **INV-14r** A release published after every fix. Ubuntu's and Debian's data lists a CVE for a source package in the releases that
+  existed while the distribution tracked it, and never adds a release published after the CVE was closed in all of them. The
+  distribution's own build of such a release (`releasedAfterFix`, reached through `distroVerdict` as `distroReleasedAfter`) is not
+  affected only when every fact holds: the device's package manager says the distribution built the installed version
+  (`Software.PkgOrigin` = `distribution`, inventory's `pkg_meta` origin; unknown or vendor decides nothing), its version has the
+  distribution's own revision form and is not a build left from another release; the distribution's feed of fixed and affected rows
+  is on; no row of the data is about the device's release (any status, any pocket: a row's word decides as before); every row of the
+  distribution for the source package is fixed (with a fixed release) or not affected, and at least one is fixed (any open, deferred,
+  ignored or being-triaged row of any release decides nothing); Debian's distro-info-data copy (`content/catalog/distro-info`,
+  `distroreleases.go`) dates the device's release and every listed one, and the device's was published after each of them and after
+  the CVE's publication when known; the installed release is at or above every fixed release the data names. Alpine (whose data lists
+  fixes per branch only), a vendor's or PPA's build and an upstream product are never decided by it. The proof (an exploited CVE's
+  too) says so in its sentence, which is the closing note of a finding it closes ("Ubuntu 26.04 was released on 23 April 2026, after
+  CVE-… was fixed (or not affected) in every Ubuntu release its data lists …"); the closing gate reads it as a `ProofReleasedAfterFix`
+  of the distribution tracker format, scoped to the distribution's build of that release and source package from the highest fixed
+  release on; the coverage counts it under its own source `released_after_fix`. `TestReleasedAfterFix_*`, `TestDistroReleases_DataIsValid`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

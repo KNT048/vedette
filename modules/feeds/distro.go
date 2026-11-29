@@ -5,11 +5,13 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/ulikunitz/xz"
@@ -122,16 +124,56 @@ type DistroWant struct {
 	// Releases are the releases the devices run as the security data names them ("26.04", "12"); nil keeps the tier rows of every
 	// release (Alpine: a package may come from another branch's repository, so every branch's row is read).
 	Releases map[string]bool
+	// EveryRelease keeps a tier CVE's rows of the devices' packages in every release, not only the devices' (ubuntu-osv,
+	// debian-tracker): findings reads every release the data lists for a CVE and package to tell a device's release published after
+	// the distribution fixed the CVE in each of them (findings' releasedAfterFix). These two files state every status but Ubuntu's
+	// "not affected", and only the devices' packages are kept (no kernel flavour no device runs).
+	EveryRelease bool
+	// Since also keeps a tier CVE's rows of the devices' packages in every release at or after it (ubuntu-vex: Since is the oldest
+	// release a device runs), so a release newer than the device's that only Ubuntu's VEX file states "not affected" is still seen as
+	// listed; the older releases' "not affected" statements are the bulk of that file and are not kept. "" keeps none.
+	Since string
 }
 
 // CVE says whether some row of the CVE may be kept: its entry is read.
 func (w DistroWant) CVE(c string) bool { return w.KEV[c] || w.Tier[c] }
 
 // Row says whether the row of the CVE for the source package of the release is kept: every row of a CVE of the CISA list, and of a
-// tier CVE the rows of a package some device runs in a release some device runs. Every status is kept (fixed, not affected, open):
-// the matcher reads them all.
+// tier CVE the rows of a package some device runs in a release some device runs (every release with EveryRelease, and those at or
+// after Since). Every status is kept (fixed, not affected, open): the matcher reads them all.
 func (w DistroWant) Row(cve, release, pkg string) bool {
-	return w.KEV[cve] || w.Tier[cve] && w.Packages[pkg] && (w.Releases == nil || w.Releases[release])
+	return w.KEV[cve] || w.Tier[cve] && w.Packages[pkg] &&
+		(w.Releases == nil || w.Releases[release] || w.EveryRelease || w.Since != "" && releaseOrder(release, w.Since) >= 0)
+}
+
+// releaseOrder orders two releases as the distribution feeds name them ("26.04" after "24.04", "13" after "12"): by their numbers,
+// major first. A release that is not such a name orders before every other (it is never "at or after" one).
+func releaseOrder(a, b string) int {
+	na, okA := releaseNumbers(a)
+	nb, okB := releaseNumbers(b)
+	switch {
+	case !okA && !okB:
+		return 0
+	case !okA:
+		return -1
+	case !okB:
+		return 1
+	}
+	if c := cmp.Compare(na[0], nb[0]); c != 0 {
+		return c
+	}
+	return cmp.Compare(na[1], nb[1])
+}
+
+// releaseNumbers is a release's major and minor number ("26.04": 26, 4; "13": 13, 0).
+func releaseNumbers(r string) ([2]int, bool) {
+	if !distroReleaseRE.MatchString(r) {
+		return [2]int{}, false
+	}
+	major, minor, _ := strings.Cut(r, ".")
+	x, err1 := strconv.Atoi(major)
+	y, err2 := strconv.Atoi(cmp.Or(minor, "0"))
+	return [2]int{x, y}, err1 == nil && err2 == nil
 }
 
 // DistroResult is one parsed pull.

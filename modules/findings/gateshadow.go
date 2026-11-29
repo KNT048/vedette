@@ -16,31 +16,32 @@ import (
 
 // The producers: the matcher step a shadow comes from.
 const (
-	prodDistroFixed      = "distro_fixed"          // the distribution's fixed package release
-	prodDistroNot        = "distro_not_affected"   // the distribution's word that its package is not affected
-	prodPlatformFixed    = "platform_distro_fixed" // the platform list's step that reads the distribution's fix
-	prodPlatformList     = "platform_list"         // the platform list (hand data)
-	prodEdgeLegacy       = "edge_legacy"           // an Edge Legacy CVE on Chromium Edge (an identity rule)
-	prodLineFixed        = "line_fixed"            // a vendor's line statement: fixed, last affected or introduced
-	prodLineUnaffected   = "line_unaffected"       // a vendor's line statement: the line is not affected
-	prodLineConvention   = "line_convention"       // a line source's convention for lines it does not list
-	prodSchemeFixed      = "scheme_fixed"          // the vendor's rows read in its scheme: past the fix of the train
-	prodSchemeBefore     = "scheme_before"         // older than the first release the rows list
-	prodSchemeStated     = "scheme_stated"         // the vendor's statements of unaffected releases
-	prodSchemeElsewhere  = "scheme_elsewhere"      // listed only on other hardware
-	prodRanges           = "ranges"                // NVD's or the CVE record's ranges, row by row
-	prodPastRecordFix    = "past_record_fix"       // past a fix a partial record states for the train
-	prodOSList           = "os_list"               // NVD lists only other releases of the device's OS
-	prodWindowsRelease   = "windows_release"       // the Windows release's own monthly update data
-	prodWindowsSibling   = "windows_sibling"       // read with the rows of another Windows release on the same build
-	prodEveryReading     = "every_reading"         // every reading of the record gave the verdict
-	prodOtherSeries      = "other_series"          // the exploited list names other Juniper series
-	prodOthersOnly       = "others_only"           // NVD lists other products only
-	prodRuledOutNoProof  = "ruled_out_no_proof"    // outside every row with nothing that proves it
-	prodGoneNoLine       = "gone_no_line"          // a finding on no line that is not detected any more
-	gateWouldIdentity    = "identity"              // the step is an identity rule: not a decision about this product
-	gateWouldExit        = "exit"                  // a finding that went away for a reason other than data (removed, not installed)
-	gateWouldHeld        = "held"                  // a finding the gate would keep: still listed, with its cause
+	prodDistroFixed      = "distro_fixed"              // the distribution's fixed package release
+	prodDistroNot        = "distro_not_affected"       // the distribution's word that its package is not affected
+	prodDistroAfterFix   = "distro_released_after_fix" // the release was published after every fix the distribution's data lists
+	prodPlatformFixed    = "platform_distro_fixed"     // the platform list's step that reads the distribution's fix
+	prodPlatformList     = "platform_list"             // the platform list (hand data)
+	prodEdgeLegacy       = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule)
+	prodLineFixed        = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
+	prodLineUnaffected   = "line_unaffected"           // a vendor's line statement: the line is not affected
+	prodLineConvention   = "line_convention"           // a line source's convention for lines it does not list
+	prodSchemeFixed      = "scheme_fixed"              // the vendor's rows read in its scheme: past the fix of the train
+	prodSchemeBefore     = "scheme_before"             // older than the first release the rows list
+	prodSchemeStated     = "scheme_stated"             // the vendor's statements of unaffected releases
+	prodSchemeElsewhere  = "scheme_elsewhere"          // listed only on other hardware
+	prodRanges           = "ranges"                    // NVD's or the CVE record's ranges, row by row
+	prodPastRecordFix    = "past_record_fix"           // past a fix a partial record states for the train
+	prodOSList           = "os_list"                   // NVD lists only other releases of the device's OS
+	prodWindowsRelease   = "windows_release"           // the Windows release's own monthly update data
+	prodWindowsSibling   = "windows_sibling"           // read with the rows of another Windows release on the same build
+	prodEveryReading     = "every_reading"             // every reading of the record gave the verdict
+	prodOtherSeries      = "other_series"              // the exploited list names other Juniper series
+	prodOthersOnly       = "others_only"               // NVD lists other products only
+	prodRuledOutNoProof  = "ruled_out_no_proof"        // outside every row with nothing that proves it
+	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
+	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
+	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
+	gateWouldHeld        = "held"                      // a finding the gate would keep: still listed, with its cause
 	gateWouldNotAffected = "not_affected"
 )
 
@@ -131,9 +132,14 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 	}
 	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatDistroTracker, Publisher: d.name, Ref: DistroSource(d.name)},
 		Scope: Scope{Product: ProductRef{Vendor: distro, Product: d.pkg}, Origin: OriginSet{Builds: []Origin{b}}, Platform: PlatformSet{Any: true}}}
-	if d.kind == distroNotAffected {
+	switch d.kind {
+	case distroNotAffected:
 		p.Kind, p.Producer, p.Scope.Versions = ProofStatedUnaffected, prodDistroNot, VersionSet{Every: true}
-	} else {
+	case distroReleasedAfter: // the release's own build, main archive or Ubuntu Pro's, at or above every fix the data names
+		p.Kind, p.Producer, p.Note = ProofReleasedAfterFix, prodDistroAfterFix, ReasonReleasedAfterFix
+		p.Scope.Origin = OriginSet{Builds: []Origin{b, {Kind: OriginDistro, Distro: distro, Release: d.release, Pocket: "esm"}}}
+		p.Scope.Versions = VersionSet{Scheme: distroScheme(distro), Ranges: []Span{{From: d.fixed}}}
+	default:
 		p.Kind, p.Producer = ProofFixedAt, prodDistroFixed
 		p.Scope.Versions = VersionSet{Scheme: distroScheme(distro), Ranges: []Span{{From: d.fixed}}}
 	}

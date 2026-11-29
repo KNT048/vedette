@@ -91,6 +91,17 @@ func distroKeep(dev DistroDevices) []string {
 	return out
 }
 
+// oldestRelease is the oldest of releases (releaseOrder), "" when there is none.
+func oldestRelease(releases map[string]bool) string {
+	out := ""
+	for r := range releases {
+		if _, ok := releaseNumbers(r); ok && (out == "" || releaseOrder(r, out) < 0) {
+			out = r
+		}
+	}
+	return out
+}
+
 // keepWant is the DistroWant of the tier rows of keep (distroKeep): its packages and its releases (nil when it names none: every
 // release's rows are kept).
 func keepWant(keep []string) (pkgs, releases map[string]bool) {
@@ -266,8 +277,10 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 		want.KEV[c] = true
 	}
 	// every feed keeps the tier rows of the devices' packages, ubuntu-vex too: its "not affected" is Ubuntu's only word that a
-	// release's package is not affected (Ubuntu's OSV file lists affected packages only). Only the devices' releases' rows are kept:
-	// the not-affected statements of every release cost 561,161 rows and 485 MB of peak RSS on 2026-11-15.
+	// release's package is not affected (Ubuntu's OSV file lists affected packages only). The files of fixed and affected rows keep
+	// them in every release (EveryRelease: the rule of a release published after every fix reads each release the data lists);
+	// ubuntu-vex keeps only the devices' releases and the newer ones (Since): the not-affected statements of every release cost
+	// 561,161 rows and 485 MB of peak RSS on 2026-11-15.
 	keep := distroKeep(dev) // the packages and releases the tier rows are kept for, stored with them
 	ready := true           // nvd-recent is loaded: the stored record of what the tier rows were kept for is complete
 	if keep != nil {
@@ -279,6 +292,12 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 		keep = nil
 	} else {
 		want.Packages, want.Releases = keepWant(keep)
+		switch dec {
+		case DecoderUbuntuOSV, DecoderDebianTracker:
+			want.EveryRelease = true
+		case DecoderUbuntuVEX:
+			want.Since = oldestRelease(want.Releases)
+		}
 	}
 	kept, err := s.st.distroKept(ctx, src.ID)
 	if err != nil {

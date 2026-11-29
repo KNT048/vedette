@@ -442,7 +442,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 	}
 	f, ok := d.choose(rows, in.pkgRel, ver)
 	if !ok { // no word on the device's release: it may be one published after every fix the data lists
-		return releasedAfterFix(in, v, d, pkg, ver, rows)
+		return distroReleasedAfterFix(in, v, d, pkg, ver, rows)
 	}
 	a := distroAnswer{pkg: pkg, name: d.name, release: cmp.Or(in.pkgRel, f.Release)}
 	if f.Release != a.release {

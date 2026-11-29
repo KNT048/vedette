@@ -65,8 +65,9 @@ func TestDistroPullRunsAgainWhenTheWindowAppears(t *testing.T) {
 	if last := hits[len(hits)-1]; last.header.Get("If-None-Match") != "" {
 		t.Fatalf("a conditional pull would keep the rows without the window: %v", last.header)
 	}
-	// the CISA list's 2 rows, and of the window's CVEs the packages the devices run in Debian 12 only: sudo's fix of CVE-2026-0001 and
-	// openssl's of CVE-2026-0002 (not trixie's "not affected", not curl, not glibc)
+	// the CISA list's 2 rows, and of the window's CVEs the packages the devices run, in every release Debian lists (the tracker is a
+	// file of fixed and affected rows: DistroWant.EveryRelease): sudo's fix of CVE-2026-0001 in 12 and its "not affected" in 13, and
+	// openssl's fix of CVE-2026-0002 (not curl, not glibc)
 	var tier []string
 	rows, err := e.db.Reader().QueryContext(t.Context(), `SELECT cve || '/' || release || '/' || package FROM feeds_distro_fix WHERE cve NOT IN ('CVE-2026-10001') ORDER BY 1`)
 	if err != nil {
@@ -80,7 +81,7 @@ func TestDistroPullRunsAgainWhenTheWindowAppears(t *testing.T) {
 		tier = append(tier, s)
 	}
 	_ = rows.Close()
-	if !slices.Equal(tier, []string{"CVE-2026-0001/12/sudo", "CVE-2026-0002/12/openssl"}) {
+	if !slices.Equal(tier, []string{"CVE-2026-0001/12/sudo", "CVE-2026-0001/13/sudo", "CVE-2026-0002/12/openssl"}) {
 		t.Fatalf("tier rows %v", tier)
 	}
 	if len(got) != 1 || !got[0].Catalogue || len(got[0].CVEs) != 0 {

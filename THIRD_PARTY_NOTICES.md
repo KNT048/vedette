@@ -229,6 +229,12 @@ Each box downloads these files itself, keeps on its own disk only the rows of th
 
 Real data in Go test fixtures: `modules/feeds/testdata/brief/` holds the CVE Program record of CVE-2025-22225 (CVE Program Terms of Use, https://www.cve.org/Legal/TermsOfUse; the CNA's `x_generator` fields removed) and NVD's CVE API 2.0 answer for it (public domain; "This product uses the NVD API but is not endorsed or certified by the NVD."), as read on 2026-11-21, for the test of the CVE brief.
 
+## Ubuntu and Debian release dates embedded in the catalog
+
+| Data | Terms | How it is used |
+|---|---|---|
+| distro-info-data, Debian (`salsa.debian.org/debian/distro-info-data`, files `ubuntu.csv` and `debian.csv` at commit `9def35c1661c`, read 2026-11-29; the same files Debian and Ubuntu systems ship as `/usr/share/distro-info/`) | ISC License: "Copyright: 2009-2024, Benjamin Drung; 2009-2021, Stefano Rivera. Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE." (the package's `debian/copyright`) | data, embedded in the binary unchanged: `content/catalog/distro-info/ubuntu.csv` and `debian.csv` (each release's version, codename, creation, release and end-of-life days); findings reads the release day of each release to tell a release published after the distribution fixed a CVE in every release its security data lists. Nothing is fetched by the box: a release added after a Vedette build has no date until the next update, and such a pair stays undecided |
+
 ## Facts copied by hand into the catalog
 
 None: `content/catalog/platform-limits.json` names only the package (`openssh-server`, source package `openssh`) and the command that shows its release; the fixed releases per Alpine branch come from the built-in feed `alpine-osv` (row above, Alpine's secdb through OSV.dev), and the catalog refuses a hand-copied list (`TestPlatformLimits_DataIsValid`).

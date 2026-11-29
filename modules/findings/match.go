@@ -61,6 +61,11 @@ type Software struct {
 	// PkgVersion and PkgSource: a packaged deb row's full Debian version ("1:9.6p1-3ubuntu13.14") and source package
 	// ("openssh"), read against what Ubuntu or Debian say about the CVE (Vuln.Distro); "" otherwise.
 	PkgVersion, PkgSource string
+	// PkgOrigin is who built a packaged row as the device's package manager tells (inventory's pkg_meta origin, core/observe):
+	// PkgOriginDistribution when an archive of the device's own distribution lists the installed version, "vendor" for another party's
+	// build, "" when not known (an older agent, no list holds it). Only the distribution's own build is judged by a rule that reads
+	// what the distribution's data does not list (releasedAfterFix).
+	PkgOrigin string `json:",omitempty"`
 	// Banner is what a service says about its build beside the version (nmap's extrainfo, "Ubuntu Linux; protocol 2.0"); "" when
 	// none. Untrusted; only read for the platform it names.
 	Banner string
@@ -2067,6 +2072,8 @@ type swInfo struct {
 	// the device's release as that data names it ("26.04", "12", "3.23"; "" when the OS names none).
 	pkgDistro *distroData
 	pkgRel    string
+	// pkgOrigin: Software.PkgOrigin of a packaged row, "" otherwise.
+	pkgOrigin string
 	// winNamed: the software is a Windows release row and NVD names its release in some entry of the list.
 	winNamed bool
 	// winBuild: the month of the monthly update a Windows release row's build carries, read from the list's fix builds
@@ -2121,14 +2128,14 @@ func newSWInfo(s Software, osName string) swInfo {
 	}
 	in.packaged = s.Packaged && s.builtBy() == "agent"
 	if in.packaged {
-		in.pkgVer, in.pkgSrc = s.PkgVersion, s.PkgSource
+		in.pkgVer, in.pkgSrc, in.pkgOrigin = s.PkgVersion, s.PkgSource, s.PkgOrigin
 		if in.pkgDistro = distroOfOS(osName); in.pkgDistro != nil {
 			in.pkgRel = in.pkgDistro.rel(osName)
 		}
 		if d := in.pkgDistro; d != nil && d.upstream != nil && in.pkgSrc != "" && d.upstream(d.source(in.pkgSrc), in.pkgVer) {
 			// a package the distribution did not build (a vendor's or PPA's .deb, a native package): its upstream product, judged by the
 			// upstream ranges like a program, never by the distribution's word on its own build of the same source
-			in.packaged, in.pkgVer, in.pkgSrc, in.pkgDistro, in.pkgRel, in.upstreamBuild = false, "", "", nil, "", true
+			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgDistro, in.pkgRel, in.upstreamBuild = false, "", "", "", nil, "", true
 		}
 	}
 	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() {

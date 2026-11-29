@@ -25,9 +25,13 @@ const (
 	ProofOtherPlatform                          // the source states the flaw only on other platforms (OS, architecture)
 	ProofOtherHardware                          // the source states the flaw only on other hardware models
 	ProofPersonNotAffected                      // a person answered not affected for this line and CVE
+	// ProofReleasedAfterFix: a distribution's release published after the distribution fixed the CVE in every release its data
+	// lists for the package (releasedafter.go), read from the dated release table and the data's stated rows, never from silence alone
+	ProofReleasedAfterFix
 )
 
-var proofKindNames = [...]string{"", "fixed_at", "stated_unaffected", "before_introduced", "other_platform", "other_hardware", "person_not_affected"}
+var proofKindNames = [...]string{"", "fixed_at", "stated_unaffected", "before_introduced", "other_platform", "other_hardware", "person_not_affected",
+	"released_after_fix"}
 
 func (k ProofKind) String() string {
 	if int(k) < len(proofKindNames) {

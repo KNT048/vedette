@@ -141,6 +141,9 @@ type MatchSoftware struct {
 	// SetBy is the person who entered the version or last changed it (a person's entry, Source "manual"); "" for a reading of an
 	// agent, a scan or a sensor. Findings names this person when the version they set closes or reopens a finding.
 	SetBy string
+	// PkgOrigin is who built a packaged reading's package as the device's package manager tells (pkg_meta's origin, INV-29):
+	// observe.OriginDistribution, observe.OriginVendor, or "" when not known; "" on every other reading.
+	PkgOrigin string
 }
 
 // MatchDevice is a device with its software, for the matcher of findings.
@@ -236,7 +239,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 // lines a person said are not installed, for MatchDevice.NotInstalled.
 func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location) (live, notInstalled []MatchSoftware, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT s.id, s.vendor, s.product, s.product_key, s.state, ifnull(s.not_installed_by, ''), ifnull(s.not_installed_at, ''),
-		`+guessLine+`, `+readingCols+`
+		`+guessLine+`, `+readingCols+`, ifnull(r.pkg_meta, '')
 		FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
 		WHERE s.asset_id = ? AND (`+liveSW+` OR `+notInstalledSW+`) ORDER BY s.display, s.id, r.source, r.instance, r.addr_id`, id)
 	if err != nil {
@@ -251,11 +254,14 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 	for rows.Next() {
 		var l line
 		var r Reading
+		var meta string
 		if err := rows.Scan(&l.id, &l.vendor, &l.product, &l.key, &l.state, &l.markedBy, &l.markedAt, &l.guess,
-			&r.Source, &r.Instance, &r.Display, &r.Version, &r.PkgVersion, &r.PkgSource, &r.CPE, &r.SetBy, &r.Packaged, &r.Confidence, &r.FirstSeen, &r.SeenAt, &r.Addr); err != nil {
+			&r.Source, &r.Instance, &r.Display, &r.Version, &r.PkgVersion, &r.PkgSource, &r.CPE, &r.SetBy, &r.Packaged, &r.Confidence, &r.FirstSeen, &r.SeenAt, &r.Addr,
+			&meta); err != nil {
 			_ = rows.Close()
 			return nil, nil, fmt.Errorf("inventory: read software: %w", err)
 		}
+		r.pkgOrigin = metaOrigin(meta)
 		if n := len(lines); n > 0 && lines[n-1].id == l.id {
 			lines[n-1].readings = append(lines[n-1].readings, r)
 			continue
@@ -273,7 +279,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy}
+				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgOrigin}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)
 		if l.state == stateNotInstalled {

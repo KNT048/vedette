@@ -664,7 +664,10 @@ func proofBy(a Asset, s Software, in swInfo, v Vuln, m Match) string {
 	case m.why != "":
 		return CoveragePlatformList
 	}
-	if _, ok := distroVerdict(in, v); ok {
+	if d, ok := distroVerdict(in, v); ok {
+		if d.kind == distroReleasedAfter { // counted apart: a release published after every fix, not a row about it
+			return ReasonReleasedAfterFix
+		}
 		return RangeDistro
 	}
 	if lineJudge(a, s, in, v).decides() {

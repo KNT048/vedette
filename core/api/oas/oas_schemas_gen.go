@@ -95639,8 +95639,13 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                         `json:"reader"`
-	Steps  []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -95685,6 +95690,11 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) GetNo
 // GetReader returns the value of Reader.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -95742,6 +95752,11 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetRe
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetSteps(val []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -95794,6 +95809,279 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch) 
 // SetPages sets the value of Pages.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -97345,7 +97633,10 @@ type FindingsGetFindingsCoverageOKDecidedItem struct {
 	// The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory,
 	// ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix
 	// (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names:
-	// affected, no finding until the fix or a signal comes; no_fix counts them by reason).
+	// affected, no finding until the fix or a signal comes; no_fix counts them by reason), or
+	// released_after_fix (not affected: the device's release of the distribution was published after the
+	// distribution fixed the CVE in every release its data lists for the package, and the data does not
+	// list the device's release; the distribution's own build only).
 	By          string `json:"by"`
 	NotAffected int    `json:"not_affected"`
 }
@@ -108744,8 +109035,13 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                `json:"reader"`
-	Steps  []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -108790,6 +109086,11 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) GetNote() stri
 // GetReader returns the value of Reader.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -108847,6 +109148,11 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetReader(val 
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetSteps(val []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -108899,6 +109205,279 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch) SetExcerp
 // SetPages sets the value of Pages.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -123539,8 +124118,13 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                         `json:"reader"`
-	Steps  []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -123585,6 +124169,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) GetNo
 // GetReader returns the value of Reader.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -123642,6 +124231,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetRe
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetSteps(val []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -123694,6 +124288,279 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch) 
 // SetPages sets the value of Pages.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -126924,8 +127791,13 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                       `json:"reader"`
-	Steps  []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -126970,6 +127842,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) GetNote
 // GetReader returns the value of Reader.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -127027,6 +127904,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetRead
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetSteps(val []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -127079,6 +127961,279 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch) Se
 // SetPages sets the value of Pages.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -140310,8 +141465,13 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                   `json:"reader"`
-	Steps  []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -140356,6 +141516,11 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) GetNote() s
 // GetReader returns the value of Reader.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -140413,6 +141578,11 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetReader(v
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetSteps(val []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -140465,6 +141635,279 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch) SetExc
 // SetPages sets the value of Pages.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -144277,8 +145720,13 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                     `json:"reader"`
-	Steps  []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -144323,6 +145771,11 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) GetNote()
 // GetReader returns the value of Reader.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -144380,6 +145833,11 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetReader
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetSteps(val []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -144432,6 +145890,279 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch) SetE
 // SetPages sets the value of Pages.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -148230,8 +149961,13 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail struct {
 	// The research version: 2 reads the box's excerpts first and the web only as a fallback; 3 also reads
 	// http references as https and keeps a record the vendor wrote off the web; a line read by an older
 	// version is researched again once.
-	Reader int                                                                   `json:"reader"`
-	Steps  []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItem `json:"steps"`
+	Reader int `json:"reader"`
+	// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+	// after this CVE was published, on a later line than every release the list names, and, for an
+	// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+	// quote, the dated sentences and the dates; a proposal a person confirms.
+	ReleasedAfterFix OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix `json:"released_after_fix"`
+	Steps            []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItem         `json:"steps"`
 	// The trap of the checklist the AI says it checked.
 	Trap string `json:"trap"`
 	// The AI's own answer before the box's checks of the reading.
@@ -148276,6 +150012,11 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) GetNote() s
 // GetReader returns the value of Reader.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) GetReader() int {
 	return s.Reader
+}
+
+// GetReleasedAfterFix returns the value of ReleasedAfterFix.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) GetReleasedAfterFix() OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return s.ReleasedAfterFix
 }
 
 // GetSteps returns the value of Steps.
@@ -148333,6 +150074,11 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetReader(v
 	s.Reader = val
 }
 
+// SetReleasedAfterFix sets the value of ReleasedAfterFix.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetReleasedAfterFix(val OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	s.ReleasedAfterFix = val
+}
+
 // SetSteps sets the value of Steps.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetSteps(val []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItem) {
 	s.Steps = val
@@ -148385,6 +150131,279 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch) SetExc
 // SetPages sets the value of Pages.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch) SetPages(val int) {
 	s.Pages = val
+}
+
+// Present when the "not affected" rests on a line the vendor's list leaves out being first released
+// after this CVE was published, on a later line than every release the list names, and, for an
+// exploited CVE, after the day a found sentence dates the vendor's fix: the box checked the vendor's
+// quote, the dated sentences and the dates; a proposal a person confirms.
+type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	// The latest of the publication day, the dates the vendor's statement gives and the fix's day
+	// (YYYY-MM-DD): the line was first released after it.
+	After string `json:"after"`
+	// The fixed or last affected release the vendor's statement names.
+	Fix string `json:"fix"`
+	// Where the box found the sentence dating the fix.
+	FixCheck OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck `json:"fix_check"`
+	// An exploited CVE only: the latest day the sentence dating the vendor's fix allows (YYYY-MM-DD).
+	FixDay  OptString `json:"fix_day"`
+	FixHost OptString `json:"fix_host"`
+	// An exploited CVE only: the sentence dating the vendor's fix, naming the fixed release or the CVE, as
+	// the box found it word for word.
+	FixQuote OptString `json:"fix_quote"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	FixURL OptString `json:"fix_url"`
+	Host   string    `json:"host"`
+	// The installed release train as the release sentence names it ("9").
+	Line string `json:"line"`
+	// The day the CVE was published (YYYY-MM-DD).
+	Published string `json:"published"`
+	// The sentence that dates the line's first release, as the box found it word for word.
+	Quote string `json:"quote"`
+	// Where the box found the release sentence.
+	QuoteCheck FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck `json:"quote_check"`
+	// The earliest day the release sentence's date allows (YYYY-MM-DD).
+	Released string `json:"released"`
+	// Its page; "" when it is from the CVE record or a reference page the box read.
+	URL string `json:"url"`
+}
+
+// GetAfter returns the value of After.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetAfter() string {
+	return s.After
+}
+
+// GetFix returns the value of Fix.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFix() string {
+	return s.Fix
+}
+
+// GetFixCheck returns the value of FixCheck.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixCheck() OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return s.FixCheck
+}
+
+// GetFixDay returns the value of FixDay.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixDay() OptString {
+	return s.FixDay
+}
+
+// GetFixHost returns the value of FixHost.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixHost() OptString {
+	return s.FixHost
+}
+
+// GetFixQuote returns the value of FixQuote.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixQuote() OptString {
+	return s.FixQuote
+}
+
+// GetFixURL returns the value of FixURL.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetFixURL() OptString {
+	return s.FixURL
+}
+
+// GetHost returns the value of Host.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetHost() string {
+	return s.Host
+}
+
+// GetLine returns the value of Line.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetLine() string {
+	return s.Line
+}
+
+// GetPublished returns the value of Published.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetPublished() string {
+	return s.Published
+}
+
+// GetQuote returns the value of Quote.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuote() string {
+	return s.Quote
+}
+
+// GetQuoteCheck returns the value of QuoteCheck.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetQuoteCheck() FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return s.QuoteCheck
+}
+
+// GetReleased returns the value of Released.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetReleased() string {
+	return s.Released
+}
+
+// GetURL returns the value of URL.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) GetURL() string {
+	return s.URL
+}
+
+// SetAfter sets the value of After.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetAfter(val string) {
+	s.After = val
+}
+
+// SetFix sets the value of Fix.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFix(val string) {
+	s.Fix = val
+}
+
+// SetFixCheck sets the value of FixCheck.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixCheck(val OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	s.FixCheck = val
+}
+
+// SetFixDay sets the value of FixDay.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixDay(val OptString) {
+	s.FixDay = val
+}
+
+// SetFixHost sets the value of FixHost.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixHost(val OptString) {
+	s.FixHost = val
+}
+
+// SetFixQuote sets the value of FixQuote.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixQuote(val OptString) {
+	s.FixQuote = val
+}
+
+// SetFixURL sets the value of FixURL.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetFixURL(val OptString) {
+	s.FixURL = val
+}
+
+// SetHost sets the value of Host.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetHost(val string) {
+	s.Host = val
+}
+
+// SetLine sets the value of Line.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetLine(val string) {
+	s.Line = val
+}
+
+// SetPublished sets the value of Published.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetPublished(val string) {
+	s.Published = val
+}
+
+// SetQuote sets the value of Quote.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuote(val string) {
+	s.Quote = val
+}
+
+// SetQuoteCheck sets the value of QuoteCheck.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetQuoteCheck(val FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) {
+	s.QuoteCheck = val
+}
+
+// SetReleased sets the value of Released.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetReleased(val string) {
+	s.Released = val
+}
+
+// SetURL sets the value of URL.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetURL(val string) {
+	s.URL = val
+}
+
+// Where the box found the sentence dating the fix.
+type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck string
+
+const (
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool   FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "tool"
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "digest"
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive   FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck = "live"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck values.
+func (FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) AllValues() []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool,
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest,
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(data) {
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckTool
+		return nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckDigest
+		return nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Where the box found the release sentence.
+type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck string
+
+const (
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool   FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "tool"
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "digest"
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive   FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck = "live"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck values.
+func (FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) AllValues() []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck {
+	return []FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck{
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool,
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest,
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck(data) {
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckTool
+		return nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckDigest
+		return nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheckLive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // One layer of a research: how it ran, what it read, what it answered, its tokens (never money).
@@ -233185,6 +235204,102 @@ func (o OptExposurePutExposureTargetsIDTermsOKOpenPortsItemIdent) Or(d ExposureP
 	return d
 }
 
+// NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix is optional FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsDevicesIgnored returns new OptFindingsGetFindingsDevicesIgnored with value set to v.
 func NewOptFindingsGetFindingsDevicesIgnored(v FindingsGetFindingsDevicesIgnored) OptFindingsGetFindingsDevicesIgnored {
 	return OptFindingsGetFindingsDevicesIgnored{
@@ -233415,6 +235530,102 @@ func (o OptFindingsGetFindingsIDOKPackFirewallItemAlternative) Or(d FindingsGetF
 	return d
 }
 
+// NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix is optional FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsOKItemsItemEvidenceSource returns new OptFindingsGetFindingsOKItemsItemEvidenceSource with value set to v.
 func NewOptFindingsGetFindingsOKItemsItemEvidenceSource(v FindingsGetFindingsOKItemsItemEvidenceSource) OptFindingsGetFindingsOKItemsItemEvidenceSource {
 	return OptFindingsGetFindingsOKItemsItemEvidenceSource{
@@ -233501,6 +235712,102 @@ func (o OptFindingsGetFindingsOKItemsItemKevSource) Get() (v FindingsGetFindings
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsGetFindingsOKItemsItemKevSource) Or(d FindingsGetFindingsOKItemsItemKevSource) FindingsGetFindingsOKItemsItemKevSource {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix(v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix is optional FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -233639,6 +235946,102 @@ func (o OptFindingsGetFindingsReviewEvidence) Get() (v FindingsGetFindingsReview
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsGetFindingsReviewEvidence) Or(d FindingsGetFindingsReviewEvidence) FindingsGetFindingsReviewEvidence {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix(v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix is optional FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -233915,6 +236318,294 @@ func (o OptFindingsPostFindingsIDAppliedOKPackFirewallItemAlternative) Get() (v 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsPostFindingsIDAppliedOKPackFirewallItemAlternative) Or(d FindingsPostFindingsIDAppliedOKPackFirewallItemAlternative) FindingsPostFindingsIDAppliedOKPackFirewallItemAlternative {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix is optional FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix is optional FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
+func NewOptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix {
+	return OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix is optional FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix.
+type OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix struct {
+	Value FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix was set.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) Reset() {
+	var v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) SetTo(v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) Get() (v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) Or(d FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck returns new OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck with value set to v.
+func NewOptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck(v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	return OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck is optional FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck.
+type OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck struct {
+	Value FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck was set.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Reset() {
+	var v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) SetTo(v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Get() (v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -124,17 +124,51 @@ var openPublishing = map[string]bool{
 // openHosts are single hosts of an otherwise vendor domain where anyone can publish.
 var openHosts = map[string]bool{"sites.google.com": true, "groups.google.com": true, "docs.google.com": true, "gist.github.com": true}
 
+// openLabels are the first labels of hosts where a vendor's domain carries what anyone writes: public bug trackers, forums,
+// mailing-list archives (bugzilla.redhat.com, bugs.launchpad.net, community.example.com).
+var openLabels = map[string]bool{
+	"bugzilla": true, "bugs": true, "bug": true, "issues": true, "issuetracker": true, "jira": true, "forum": true, "forums": true,
+	"community": true, "communities": true, "discuss": true, "discourse": true, "discussions": true, "lists": true, "lore": true,
+	"mailman": true, "groups": true, "answers": true,
+}
+
+// openSegments are path segments of pages where anyone can write, on a vendor's domain or a code host: issues, pull or merge
+// requests, discussions, wikis, and commit pages, which carry anyone's comments.
+var openSegments = map[string]bool{
+	"issues": true, "issue": true, "pull": true, "pulls": true, "merge_requests": true, "discussions": true, "discussion": true,
+	"wiki": true, "wikis": true, "commit": true, "comments": true, "forum": true, "forums": true, "show_bug.cgi": true,
+}
+
+// openPage says anyone can write on the page u: a host or path of openLabels and openSegments.
+func openPage(u string) bool {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil {
+		return true
+	}
+	label, _, _ := strings.Cut(strings.ToLower(p.Hostname()), ".")
+	if openLabels[label] {
+		return true
+	}
+	for seg := range strings.SplitSeq(strings.ToLower(p.EscapedPath()), "/") {
+		if openSegments[seg] {
+			return true
+		}
+	}
+	return false
+}
+
 // vendorRule says how the page u is the vendor's own domain for a not affected item, "" when it is not: the registrable domain
 // (public suffix list) of u is the CPE vendor's name, the CNA's name, or the registrable domain of one of the CNA's references in
 // the CVE record (rec nil: not read). On a code-hosting site only the same owner path as a CNA reference counts; a site anyone can
-// publish on never does.
+// publish on never does, nor a page anyone can write on (openPage). A name only counts on a domain registered under a public suffix
+// of the ICANN section: a subdomain of a hosting or blog service (gnu.pages.dev, gnu.blogspot.com) is anyone's to take.
 func vendorRule(u, cpe string, rec *cveRecord) string {
 	host, owner := hostOwner(u)
-	dom := regDomain(host)
-	if dom == "" || openPublishing[dom] || openHosts[host] {
+	dom, own := regDomain(host), icannDomain(host)
+	if dom == "" || own == "" || openPublishing[dom] || openPublishing[own] || openHosts[host] || openPage(u) {
 		return ""
 	}
-	if ownerHosted[dom] {
+	if ownerHosted[own] {
 		if rec == nil || owner == "" {
 			return ""
 		}
@@ -146,13 +180,16 @@ func vendorRule(u, cpe string, rec *cveRecord) string {
 		return ""
 	}
 	name := productid.Norm(domainName(dom))
-	if v := cpeVendor(cpe); v != "" && name == productid.Norm(v) {
+	if dom != own { // under a hosting service's suffix: only a reference of the record makes it the vendor's
+		name = ""
+	}
+	if v := cpeVendor(cpe); v != "" && name != "" && name == productid.Norm(v) {
 		return "the product vendor's domain"
 	}
 	if rec == nil {
 		return ""
 	}
-	if rec.cna != "" && name == productid.Norm(rec.cna) {
+	if rec.cna != "" && name != "" && name == productid.Norm(rec.cna) {
 		return "the domain of the CVE record's CNA"
 	}
 	for _, r := range rec.refs {
@@ -185,6 +222,19 @@ func regDomain(host string) string {
 		return ""
 	}
 	return d
+}
+
+// icannDomain is a host's registrable domain under the ICANN section of the public suffix list only: "gnu.pages.dev" -> "pages.dev"
+// (pages.dev is a private suffix), "security.example.co.uk" -> "example.co.uk"; "" when it has none.
+func icannDomain(host string) string {
+	labels := strings.Split(host, ".")
+	for i := 1; i < len(labels); i++ {
+		suffix := strings.Join(labels[i:], ".")
+		if s, icann := publicsuffix.PublicSuffix(suffix); icann && s == suffix {
+			return strings.Join(labels[i-1:], ".")
+		}
+	}
+	return ""
 }
 
 // domainName is a registrable domain without its public suffix ("example.co.uk" -> "example").

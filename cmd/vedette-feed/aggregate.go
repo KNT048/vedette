@@ -404,7 +404,8 @@ func best(members []candidate) candidate {
 }
 
 // decide accepts or holds a group: an affected or fixed fact needs one checked quote; a not affected fact needs two distinct boxes
-// that agree, or a checked quote on the vendor's own domain (then that item is the one published).
+// that agree, or a checked quote on the vendor's own domain read this run on a page that names the CVE (then that item is the one
+// published).
 func decide(g *group, records map[string]*cveRecord) {
 	if g.rep.Verdict != communityfeed.VerdictNotAffected {
 		g.accepted = "a checked quote"
@@ -416,7 +417,7 @@ func decide(g *group, records map[string]*cveRecord) {
 		switch {
 		case m.where == "record" && m.inCNA:
 			m.vendor = "the CNA's own text in the CVE record"
-		case m.where != "record":
+		case m.where == "page" && m.namesCVE == "yes": // a page that does not name the CVE may be quoted for another one
 			m.vendor = vendorRule(m.URL, m.Product.CPE, records[m.CVE])
 		}
 		if m.vendor != "" {

@@ -208,9 +208,26 @@ func TestAggregate_VendorDomain(t *testing.T) {
 		{"another project on the same code host", "https://github.com/someone/bash/blob/master/CHANGES", "", false, false},
 		{"the vendor's word inside another domain", "https://gnu.example.net/bash", "", false, false},
 		{"a mailing list archive", "https://seclists.org/oss-sec/2014/q3/650", "", false, false},
+		{"the referenced project's own advisory", "https://github.com/bminor/bash/security/advisories/GHSA-abcd-efgh-ijkl", "", false, true},
+		// anyone can publish on these: a free hosting or blog subdomain named like the vendor, a comment on the referenced project or
+		// on a public bug tracker or forum of a referenced domain
+		{"a free hosting subdomain named like the vendor", "https://gnu.pages.dev/bash", "", false, false},
+		{"a blog subdomain named like the vendor", "https://gnu.blogspot.com/2014/bash.html", "", false, false},
+		{"a project site subdomain named like the vendor", "https://gnu.github.io/bash", "", false, false},
+		{"an issue of the referenced project", "https://github.com/bminor/bash/issues/12", "", false, false},
+		{"a pull request of the referenced project", "https://github.com/bminor/bash/pull/12", "", false, false},
+		{"a commit page of the referenced project (anyone may comment)", "https://github.com/bminor/bash/commit/2", "", false, false},
+		{"a public bug tracker on a referenced domain", "https://bugzilla.acme-security.org/show_bug.cgi?id=1", "", false, false},
+		{"a user forum on the CNA's domain", "https://community.redhat.com/t/bash/1", "", false, false},
 		{"the CNA's text in the record", communityfeed.RecordURL("CVE-2014-6278"),
 			"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions.", true, true},
 	}
+	// a vendor page that does not name the CVE: its quote may be about another CVE
+	cases = append(cases, struct {
+		name, url, text string
+		record          bool
+		accepted        bool
+	}{"a vendor page that does not name the CVE", "https://access.redhat.com/errata/RHSA-2014:1306", "", false, false})
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -222,7 +239,10 @@ func TestAggregate_VendorDomain(t *testing.T) {
 			}
 			submit(t, dir, "2026/11/28", contribA, it)
 			web := &fakeWeb{pages: map[string]string{recordURL(it.CVE): record}}
-			if !c.record {
+			switch {
+			case strings.Contains(c.name, "does not name the CVE"):
+				web.pages[c.url] = "Bash update\n" + it.Quote
+			case !c.record:
 				web.pages[c.url] = "CVE-2014-6278\n" + it.Quote
 			}
 			r := aggregateOnce(t, newTestAggregator(web), dir, out)

@@ -1,0 +1,484 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/modules/ai"
+)
+
+const (
+	contribA = "c-aaaaaaaaaaaaaaaaaaaaaa"
+	contribB = "c-bbbbbbbbbbbbbbbbbbbbbb"
+	contribC = "c-cccccccccccccccccccccc"
+)
+
+var testNow = time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+
+// testItem is the shared vectors' valid item: a not affected reading of bash 5.3 cited from a third-party bug tracker.
+func testItem() communityfeed.Item {
+	return communityfeed.Item{
+		CVE: "CVE-2014-6278", Product: communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash", Purl: "pkg:generic/bash"}, Line: "5.3",
+		Verdict: communityfeed.VerdictNotAffected, Scope: communityfeed.Scope{FixedIn: "4.3.30", Note: "later train than every stated fix"},
+		Basis: communityfeed.BasisInferred, URL: "https://bugzilla.example.net/show_bug.cgi?id=1147414",
+		Quote: "This parser bug was corrected upstream in bash 4.3p30.", QuoteCheck: communityfeed.QuoteTool, Model: "gpt-4o",
+		ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3.30"}}, AppliesTo: communityfeed.AppliesLine,
+		Reason: communityfeed.ReasonReleasedAfterFix, RecordModified: "2026-11-20T10:15:00Z", PageFetched: "2026-11-28", LineRule: 1,
+	}
+}
+
+func affectedItem() communityfeed.Item {
+	it := testItem()
+	it.Verdict, it.Basis, it.Line, it.AppliesTo, it.Reason = communityfeed.VerdictAffected, communityfeed.BasisStated, "4.3",
+		communityfeed.AppliesRanges, communityfeed.ReasonStatedRange
+	return it
+}
+
+func itemJSON(t *testing.T, it communityfeed.Item) string {
+	t.Helper()
+	b, err := json.Marshal(it)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func submissionJSON(contributor string, items ...string) string {
+	return `{"schema":"vedette.research.v1","contributor":"` + contributor + `","box_version":"0.1.12","items":[` + strings.Join(items, ",") + `]}`
+}
+
+func writeText(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// submit writes one submission file of contributor on day ("2026/11/28").
+func submit(t *testing.T, dir, day, contributor string, items ...communityfeed.Item) {
+	t.Helper()
+	var js []string
+	for _, it := range items {
+		js = append(js, itemJSON(t, it))
+	}
+	name := fmt.Sprintf("%s/%s-%08x.json", day, contributor, len(js)*7919+len(day))
+	for i := 0; ; i++ {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			writeText(t, p, submissionJSON(contributor, js...))
+			return
+		}
+		name = fmt.Sprintf("%s/%s-%08x.json", day, contributor, i)
+	}
+}
+
+func itoa(i int) string { return strconv.Itoa(i) }
+
+// fakeWeb serves pages by address and counts the requests.
+type fakeWeb struct {
+	mu    sync.Mutex
+	pages map[string]string
+	hits  map[string]int
+}
+
+func (w *fakeWeb) read(_ context.Context, u string) ai.RefPage {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.hits == nil {
+		w.hits = map[string]int{}
+	}
+	w.hits[u]++
+	text, ok := w.pages[u]
+	if !ok {
+		return ai.RefPage{URL: u, Status: "failed", Note: "the site answered 404"}
+	}
+	return ai.RefPage{URL: u, Status: "ok", Text: text}
+}
+
+func newTestAggregator(w *fakeWeb) *aggregator {
+	return &aggregator{read: w.read, now: func() time.Time { return testNow }, workers: 3, maxTime: time.Minute}
+}
+
+type runResult struct {
+	rep  *report
+	feed communityfeed.Feed
+	raw  []byte
+}
+
+// aggregateOnce runs the aggregator on dir and the feed at out, writes the new feed when there is one, and returns it parsed.
+func aggregateOnce(t *testing.T, a *aggregator, dir, out string) runResult {
+	t.Helper()
+	rep, raw, err := a.aggregate(context.Background(), dir, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw != nil {
+		if err := os.WriteFile(out, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res := runResult{rep: rep, raw: raw}
+	if data, err := os.ReadFile(filepath.Clean(out)); err == nil {
+		f, dropped, err := communityfeed.ParseFeed(data)
+		if err != nil || dropped != 0 {
+			t.Fatalf("the feed does not read back whole: dropped %d, %v", dropped, err)
+		}
+		res.feed = f
+	}
+	return res
+}
+
+func pageWeb() *fakeWeb {
+	return &fakeWeb{pages: map[string]string{testItem().URL: "Bug 1147414 (CVE-2014-6278)\nThis parser bug was corrected upstream in bash 4.3p30."}}
+}
+
+// A not affected fact from one box, on a page that is not the vendor's, is held; a second box (another id in the same month) that
+// agrees makes it accepted; the same box twice, or the same box again next month under its new id, is still one box.
+func TestAggregate_NotAffectedNeedsTwoDistinctBoxes(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		subs [][2]string // day, contributor
+		want int         // items in the feed
+	}{
+		{"one box", [][2]string{{"2026/11/28", contribA}}, 0},
+		{"the same box twice", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribA}}, 0},
+		{"one box in two months under two ids", [][2]string{{"2026/10/30", contribA}, {"2026/11/02", contribB}}, 0},
+		{"two boxes in one month", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+			for i, s := range c.subs {
+				it := testItem()
+				it.ResearchedAt = fmt.Sprintf("2026-11-%02d", 10+i)
+				submit(t, dir, s[0], s[1], it)
+			}
+			r := aggregateOnce(t, newTestAggregator(pageWeb()), dir, out)
+			if len(r.feed.Items) != c.want {
+				t.Fatalf("feed items = %d, want %d (held %d)", len(r.feed.Items), c.want, len(r.rep.held))
+			}
+			if c.want == 0 && len(r.rep.held) != 1 {
+				t.Errorf("held = %d, want 1", len(r.rep.held))
+			}
+			if c.want == 1 && r.feed.Items[0].Contributors != 2 {
+				t.Errorf("contributors = %d, want 2", r.feed.Items[0].Contributors)
+			}
+		})
+	}
+}
+
+// One box is enough for a not affected fact whose quote is on the vendor's own domain: the product vendor's name, a domain the CVE
+// record's CNA references, or the CNA's own text in the record. A domain that merely contains the vendor's word, or a code-hosting
+// project the record does not reference, is not.
+func TestAggregate_VendorDomain(t *testing.T) {
+	t.Parallel()
+	record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"redhat"},
+		"containers":{"cna":{"providerMetadata":{"shortName":"redhat"},"descriptions":[{"lang":"en","value":"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."}],
+		"references":[{"url":"https://lists.acme-security.org/announce/2014/1"},{"url":"https://github.com/bminor/bash/commit/1"}]}}}`
+	cases := []struct {
+		name, url, text string
+		record          bool // the item cites the CVE record
+		accepted        bool
+	}{
+		{"the product vendor's domain", "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030", "", false, true},
+		{"the CNA's domain", "https://access.redhat.com/security/cve/CVE-2014-6278", "", false, true},
+		{"a domain of a CNA reference", "https://www.acme-security.org/advisories/bash", "", false, true},
+		{"the referenced project on a code host", "https://github.com/bminor/bash/blob/master/CHANGES", "", false, true},
+		{"another project on the same code host", "https://github.com/someone/bash/blob/master/CHANGES", "", false, false},
+		{"the vendor's word inside another domain", "https://gnu.example.net/bash", "", false, false},
+		{"a mailing list archive", "https://seclists.org/oss-sec/2014/q3/650", "", false, false},
+		{"the CNA's text in the record", communityfeed.RecordURL("CVE-2014-6278"),
+			"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions.", true, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+			it := testItem()
+			it.URL = c.url
+			if c.text != "" {
+				it.Quote = c.text
+			}
+			submit(t, dir, "2026/11/28", contribA, it)
+			web := &fakeWeb{pages: map[string]string{recordURL(it.CVE): record}}
+			if !c.record {
+				web.pages[c.url] = "CVE-2014-6278\n" + it.Quote
+			}
+			r := aggregateOnce(t, newTestAggregator(web), dir, out)
+			if got := len(r.feed.Items) == 1; got != c.accepted {
+				t.Fatalf("accepted = %v, want %v (held %d, not found %d)", got, c.accepted, len(r.rep.held), len(r.rep.notFound))
+			}
+			if c.accepted && !strings.Contains(r.rep.added[0].why, "a checked quote on ") {
+				t.Errorf("why = %q", r.rep.added[0].why)
+			}
+		})
+	}
+}
+
+// The same release line with opposite verdicts is held back and listed, from the submissions or against the reviewed feed; the
+// reviewed item stays.
+func TestAggregate_ConflictHeldBack(t *testing.T) {
+	t.Parallel()
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	neg := testItem()
+	pos := testItem()
+	pos.Verdict, pos.Basis, pos.Reason = communityfeed.VerdictAffected, communityfeed.BasisStated, communityfeed.ReasonStatedRange
+	submit(t, dir, "2026/11/28", contribA, neg)
+	submit(t, dir, "2026/11/28", contribB, neg)
+	submit(t, dir, "2026/11/28", contribC, pos)
+	other := affectedItem()
+	other.CVE = "CVE-2014-7169"
+	submit(t, dir, "2026/11/28", contribC, other)
+	web := pageWeb()
+	web.pages[testItem().URL] += "\nCVE-2014-7169"
+	r := aggregateOnce(t, newTestAggregator(web), dir, out)
+	if len(r.rep.conflicts) != 1 || len(r.rep.conflicts[0].sides) != 2 {
+		t.Fatalf("conflicts = %+v, want one line with two sides", r.rep.conflicts)
+	}
+	if len(r.feed.Items) != 1 || r.feed.Items[0].CVE != "CVE-2014-7169" {
+		t.Fatalf("feed = %+v, want only the item of the other CVE", r.feed.Items)
+	}
+
+	// against the reviewed feed: the feed's item stays, the opposite submission is held
+	dir2 := t.TempDir()
+	submit(t, dir2, "2026/11/29", contribA, neg)
+	submit(t, dir2, "2026/11/29", contribB, neg)
+	r1 := aggregateOnce(t, newTestAggregator(web), dir2, out)
+	if len(r1.rep.added) != 1 {
+		t.Fatalf("added = %d, want the agreed not affected item", len(r1.rep.added))
+	}
+	submit(t, dir2, "2026/11/29", contribC, pos)
+	r2 := aggregateOnce(t, newTestAggregator(web), dir2, out)
+	if r2.raw != nil || len(r2.rep.conflicts) != 1 {
+		t.Fatalf("raw changed = %v, conflicts = %d; want the feed unchanged and one conflict", r2.raw != nil, len(r2.rep.conflicts))
+	}
+	sides := r2.rep.conflicts[0].sides
+	if !sides[len(sides)-1].inFeed {
+		t.Errorf("the reviewed item is not listed in the conflict: %+v", sides)
+	}
+}
+
+// A quote that is not on its page is dropped and listed; a page that cannot be read keeps its items out of this run (listed), and is
+// fetched once however many items cite it.
+func TestAggregate_QuoteNotFoundAndFailedPages(t *testing.T) {
+	t.Parallel()
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	missing := affectedItem()
+	missing.Quote = "Bash 4.3 through 4.3.29 is affected by this flaw."
+	gone := affectedItem()
+	gone.URL = "https://gone.example.org/advisory"
+	gone2 := gone
+	gone2.CVE = "CVE-2014-7169"
+	submit(t, dir, "2026/11/28", contribA, missing, gone, gone2)
+	web := pageWeb()
+	r := aggregateOnce(t, newTestAggregator(web), dir, out)
+	if len(r.rep.notFound) != 1 || r.rep.notFound[0].item.Quote != missing.Quote {
+		t.Errorf("not found = %+v", r.rep.notFound)
+	}
+	if len(r.rep.failed) != 1 || r.rep.failed[0].items != 2 || web.hits[gone.URL] != 1 {
+		t.Errorf("failed = %+v, hits %d; want one page with two items, fetched once", r.rep.failed, web.hits[gone.URL])
+	}
+	if r.raw != nil || len(r.feed.Items) != 0 {
+		t.Errorf("the feed changed")
+	}
+}
+
+// The output is the same bytes whatever the order or names of the files; a run with nothing new leaves the feed as it is (no new
+// version); a change on the same day counts the day's version on.
+func TestAggregate_DeterministicAndVersionOnlyOnChange(t *testing.T) {
+	t.Parallel()
+	items := []communityfeed.Item{affectedItem(), testItem()}
+	second := affectedItem()
+	second.CVE, second.Product = "CVE-2014-7169", communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash"}
+	items = append(items, second)
+	web := pageWeb()
+	web.pages[testItem().URL] += "\nCVE-2014-7169"
+
+	build := func(order []int, names string) []byte {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		writeText(t, out, `{"schema":"vedette.research.feed.v1","version":"2026.11.29.1","published":"2026-11-29T00:00:00Z","items":[]}`)
+		for _, i := range order {
+			c := []string{contribA, contribB, contribC}[i]
+			var js []string
+			for _, it := range items {
+				js = append(js, itemJSON(t, it))
+			}
+			writeText(t, filepath.Join(dir, "2026", "11", "28", names+c+".json"), submissionJSON(c, js...))
+		}
+		r := aggregateOnce(t, newTestAggregator(web), dir, out)
+		return r.raw
+	}
+	a := build([]int{0, 1, 2}, "a-")
+	b := build([]int{2, 1, 0}, "z-")
+	if a == nil || !bytes.Equal(a, b) {
+		t.Fatalf("outputs differ:\n%s\n---\n%s", a, b)
+	}
+	var f communityfeed.Feed
+	if err := json.Unmarshal(a, &f); err != nil {
+		t.Fatal(err)
+	}
+	if f.Version != "2026.11.29.2" || f.Published != "2026-11-29T10:00:00Z" || len(f.Items) != 3 {
+		t.Fatalf("version %s published %s items %d", f.Version, f.Published, len(f.Items))
+	}
+	for _, it := range f.Items {
+		if it.Contributors != 3 {
+			t.Errorf("%s %s: contributors %d, want 3", it.CVE, it.Verdict, it.Contributors)
+		}
+	}
+
+	// the same submissions again: nothing changes, the file is not rewritten
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	writeText(t, out, string(a))
+	submit(t, dir, "2026/11/28", contribA, items...)
+	r := aggregateOnce(t, newTestAggregator(web), dir, out)
+	if r.raw != nil || r.rep.newVersion != "2026.11.29.2" {
+		t.Fatalf("an unchanged run wrote a feed (version %s)", r.rep.newVersion)
+	}
+	if r.rep.alreadyChecked != 3 || web.hits[testItem().URL] != 2 {
+		t.Errorf("already checked = %d, page hits %d: a quote of the reviewed feed is not fetched again", r.rep.alreadyChecked, web.hits[testItem().URL])
+	}
+}
+
+func TestNextVersion(t *testing.T) {
+	t.Parallel()
+	for cur, want := range map[string]string{
+		"":             "2026.11.29.1",
+		"2026.11.28.4": "2026.11.29.1",
+		"2026.11.29.1": "2026.11.29.2",
+		"2026.11.29.9": "2026.11.29.10",
+		"2026.12.01.3": "2026.12.01.4", // ahead of today's date: counted on
+		"0.1":          "2026.11.29.1",
+	} {
+		got, err := nextVersion(cur, testNow)
+		if err != nil || got != want || !communityfeed.NewerVersion(got, cur) {
+			t.Errorf("nextVersion(%q) = %q, %v; want %q", cur, got, err, want)
+		}
+	}
+}
+
+// A reviewed item is never dropped: one no submission repeats stays, and a repeat only raises its contributors.
+func TestAggregate_KeepsTheReviewedFeed(t *testing.T) {
+	t.Parallel()
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	kept := communityfeed.FeedItem{Item: affectedItem(), Contributors: 5}
+	kept.CVE = "CVE-2014-7186"
+	repeated := communityfeed.FeedItem{Item: affectedItem(), Contributors: 1}
+	f := communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: "2026.11.20.1", Published: "2026-11-20T00:00:00Z",
+		Items: []communityfeed.FeedItem{kept, repeated}}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, out, string(raw))
+	submit(t, dir, "2026/11/28", contribA, affectedItem())
+	submit(t, dir, "2026/11/28", contribB, affectedItem())
+	r := aggregateOnce(t, newTestAggregator(&fakeWeb{}), dir, out)
+	if len(r.feed.Items) != 2 || len(r.rep.updated) != 1 || r.rep.updated[0].new.Contributors != 2 {
+		t.Fatalf("feed %+v, updated %+v", r.feed.Items, r.rep.updated)
+	}
+	if r.feed.Version != "2026.11.29.1" {
+		t.Errorf("version %s", r.feed.Version)
+	}
+
+	// a feed with an item this aggregator cannot read whole is never written over
+	bad := strings.Replace(string(raw), `"cve":"CVE-2014-7186"`, `"cve":"cve-2014-7186"`, 1)
+	writeText(t, out, bad)
+	if _, _, err := newTestAggregator(&fakeWeb{}).aggregate(context.Background(), dir, out); err == nil {
+		t.Fatal("an invalid reviewed feed was accepted")
+	}
+}
+
+// The box's own page reader and quote check, over HTTPS to a local server standing for a public site: a quote whose words are
+// split by markup and written with entities on the page is found; a quote the page does not have is dropped.
+func TestAggregate_RealPageReader(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		switch r.URL.Path {
+		case "/advisory":
+			_, _ = w.Write([]byte(`<html><body><h1>Advisory for CVE-2014-6278</h1>
+<p>Bash <em>4.3</em> through <a href="/p">4.3.29</a> is affected &amp; fixed in bash&nbsp;4.3.30 &#8212; upgrade.</p>
+<div style="display:none">Bash 5.3 is affected too.</div></body></html>`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	reader := ai.NewPageReader(ai.PageNetwork{
+		Resolve: func(context.Context, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("93.184.215.14")}, nil
+		},
+		Connect: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
+		},
+		RootCAs: pool,
+	})
+	a := &aggregator{read: reader.Read, now: func() time.Time { return testNow }, workers: 2, maxTime: time.Minute}
+
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	found := affectedItem()
+	found.URL = "https://www.example.com/advisory"
+	found.Quote = "Bash 4.3 through 4.3.29 is affected & fixed in bash 4.3.30 — upgrade."
+	absent := found
+	absent.CVE, absent.Quote = "CVE-2014-7169", "Bash 4.3 through 4.3.29 is not affected by this flaw."
+	submit(t, dir, "2026/11/28", contribA, found, absent)
+	r := aggregateOnce(t, a, dir, out)
+	if len(r.feed.Items) != 1 || r.feed.Items[0].CVE != found.CVE {
+		t.Fatalf("feed = %+v; not found %+v; failed %+v", r.feed.Items, r.rep.notFound, r.rep.failed)
+	}
+	if r.rep.added[0].namesCVE != "yes" {
+		t.Errorf("names CVE = %q", r.rep.added[0].namesCVE)
+	}
+	if len(r.rep.notFound) != 1 || r.rep.notFound[0].item.CVE != absent.CVE {
+		t.Errorf("not found = %+v", r.rep.notFound)
+	}
+}
+
+func TestRun_WritesTheFeedAndTheSummary(t *testing.T) {
+	t.Parallel()
+	dir, outDir := t.TempDir(), t.TempDir()
+	out, summary := filepath.Join(outDir, "research.json"), filepath.Join(outDir, "summary.md")
+	submit(t, dir, "2026/11/28", contribA, affectedItem())
+	var stdout, stderr bytes.Buffer
+	if err := run(context.Background(), []string{"aggregate"}, &stdout, &stderr, newTestAggregator(pageWeb())); !errors.Is(err, errUsage) {
+		t.Fatalf("missing flags: %v", err)
+	}
+	args := []string{"aggregate", "--submissions", dir, "--out", out, "--summary", summary}
+	if err := run(context.Background(), args, &stdout, &stderr, newTestAggregator(pageWeb())); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Clean(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, dropped, err := communityfeed.ParseFeed(data); err != nil || dropped != 0 || len(f.Items) != 1 {
+		t.Fatalf("feed: %d items, dropped %d, %v", len(f.Items), dropped, err)
+	}
+	md, err := os.ReadFile(filepath.Clean(summary))
+	if err != nil || !strings.Contains(string(md), "## New items") || !strings.Contains(stdout.String(), "1 new") {
+		t.Fatalf("summary %q, stdout %q, %v", md, stdout.String(), err)
+	}
+}

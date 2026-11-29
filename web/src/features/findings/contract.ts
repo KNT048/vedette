@@ -679,7 +679,7 @@ export const Coverage = z.object({
   pairs: coverageCount.describe('(software line, CVE) pairs the catalogue relates on them'),
   outside_window: coverageCount.describe('CVEs naming a product the devices run that the pass set aside as outside the reporting window (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported'),
   decided: z.array(z.object({
-    by: z.string().max(64).describe('The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason)'),
+    by: z.string().max(64).describe('The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason), or released_after_fix (not affected: the device\'s release of the distribution was published after the distribution fixed the CVE in every release its data lists for the package, and the data does not list the device\'s release; the distribution\'s own build only)'),
     affected: coverageCount, not_affected: coverageCount,
   })).describe('Decided pairs by source, the most first'),
   possible: z.array(z.object({

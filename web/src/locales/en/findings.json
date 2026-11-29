@@ -1043,6 +1043,7 @@
       "adp": "CVE record (ADP)",
       "distro": "Distribution data",
       "distro_no_fix": "Distribution data: affected, no fix yet (not exploited, no finding until a fix)",
+      "released_after_fix": "Distribution data: release published after every fix",
       "vendor_line": "Vendor release lines",
       "advisory": "Vendor advisory read by the box",
       "ai_confirmed": "AI proposal a person confirmed",

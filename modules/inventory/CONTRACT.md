@@ -109,7 +109,8 @@ detail is in its doc comment.
   the package (`inv_software_reading.pkg_meta`, `pkgmeta.go`: `core/observe.PkgMeta` cleaned at the boundary by `PkgMeta.Clean`: origin
   `distribution`/`vendor`, archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
   NULL when none). It moves with the reading (`itemEvidence`), is cleared by a list without it, is never stored for a sensor, and
-  stays on the box (PRIVACY.md "Who built each package"). Nothing matches on it yet. `TestReadingKeepsWhoBuiltThePackage`.
+  stays on the box (PRIVACY.md "Who built each package"). The matcher's input carries its origin alone (`MatchSoftware.PkgOrigin`:
+  `distribution`, `vendor` or "" when not known). `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputCarriesWhoBuiltThePackage`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark.
 - **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or

@@ -58122,7 +58122,7 @@
                           "by": {
                             "type": "string",
                             "maxLength": 64,
-                            "description": "The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason)"
+                            "description": "The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason), or released_after_fix (not affected: the device's release of the distribution was published after the distribution fixed the CVE in every release its data lists for the package, and the data does not list the device's release; the distribution's own build only)"
                           },
                           "affected": {
                             "type": "integer",

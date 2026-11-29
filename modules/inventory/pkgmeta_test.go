@@ -61,3 +61,44 @@ func TestReadingKeepsWhoBuiltThePackage(t *testing.T) {
 		t.Fatalf("a scan's claim stored %s", got)
 	}
 }
+
+// The matcher's input carries who built each package (MatchSoftware.PkgOrigin): the agent's word, distribution or vendor, and nothing
+// when the agent sent none.
+func TestMatchInputCarriesWhoBuiltThePackage(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	hint := observe.AssetHint{IP: netip.MustParseAddr("192.168.20.62")}
+	origin := func(m observe.PkgMeta) string {
+		t.Helper()
+		sw := observe.Software{Display: "acme-widget", Vendor: "acme-widget", Product: "acme-widget", Version: "2.3.0", Confidence: 0.95, Packaged: true,
+			PkgVersion: "2.3.0-1ubuntu1", PkgSource: "acme-widget", Meta: m}
+		sightedBy(t.Context(), t, e.svc, hint, observe.Osquery)
+		if err := e.svc.ReplaceSoftware(e.ctx(), hint, observe.Osquery, nil, []observe.Software{sw}); err != nil {
+			t.Fatal(err)
+		}
+		md, ok, err := e.svc.MatchInput(e.ctx(), e.idOf("192.168.20.62"))
+		if err != nil || !ok {
+			t.Fatalf("match input: %v %v", ok, err)
+		}
+		for _, s := range md.Software {
+			if s.Product == "acme-widget" {
+				return s.PkgOrigin
+			}
+		}
+		t.Fatalf("no acme-widget row in %+v", md.Software)
+		return ""
+	}
+	for _, c := range []struct {
+		meta observe.PkgMeta
+		want string
+	}{
+		{observe.PkgMeta{Origin: observe.OriginDistribution, Archive: "Ubuntu"}, observe.OriginDistribution},
+		{observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme Repo"}, observe.OriginVendor},
+		{observe.PkgMeta{Maint: "example.com"}, ""},
+		{observe.PkgMeta{}, ""},
+	} {
+		if got := origin(c.meta); got != c.want {
+			t.Errorf("meta %+v: origin %q, want %q", c.meta, got, c.want)
+		}
+	}
+}

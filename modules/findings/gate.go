@@ -103,6 +103,8 @@ var kindFormats = map[ProofKind][]Format{
 	ProofOtherPlatform:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofOtherHardware:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatLineSource},
 	ProofPersonNotAffected: {FormatPerson},
+	// only a distribution's tracker lists every release it tracks a CVE for, with each release's word
+	ProofReleasedAfterFix: {FormatDistroTracker},
 }
 
 // allowedProof says whether not-affected proof p may close a pair: its format is a declared one that can state its kind, its version
@@ -121,7 +123,7 @@ func allowedProof(p Proof, exploited bool) (bool, GateCause) {
 		return false, CauseKindNotAllowed
 	}
 	switch p.Kind {
-	case ProofFixedAt: // a fix: spans that start at the fixed release
+	case ProofFixedAt, ProofReleasedAfterFix: // a fix: spans that start at the fixed release (released after: the highest the data names)
 		if vs.Every || vs.AllExceptListed || len(vs.Exact) > 0 || len(vs.Ranges) == 0 {
 			return false, CauseKindNotAllowed
 		}

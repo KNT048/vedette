@@ -92,6 +92,7 @@ One vulnerability catalogue, the signals that make a CVE urgent, and the indicat
 | `feeds_epss`, `feeds_epss_baseline`, `feeds_epss_hist` | EPSS scores of every CVE; a short daily history for CVEs that have an entry or a signal (the "rising" display). |
 | `feeds_distro_fix` | Distribution fix status per (release, package, CVE): Ubuntu, Debian, Alpine. |
 | `feeds_distro_triage` | A distribution's stated "still triaging" per (release, package, CVE): Ubuntu VEX under_investigation, Debian undetermined. |
+| `feeds_identity` | The identity index, derived and rebuilt by the pulls it comes from: per CNA typed a vendor or an open-source project, the registrable domains of its addresses (CNA list) and those its own records cite, and the vendor and product of the records it wrote as the vendor's own CNA. It proposes who made a package from the package's metadata; it decides nothing. Not in the data export. |
 | `feeds_winrel`, `feeds_winrel_update` | Windows releases and their cumulative updates. |
 | `feeds_nvd_cursor` | Where each paged NVD pull stands. |
 | `feeds_source`, `feeds_fetch_log` | Built-in and custom feeds, and one row per pull attempt. |

@@ -87,7 +87,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-41** The CVE Program's list of CNAs (`cve-cna-list`, `CNAsList.json` from `CVEProject/cve-website`, the list cve.org shows) is
   pulled once a week, at most 2,000,000 bytes, conditional on its ETag, and replaces `feeds_cna` whole: per CNA its short name (lower
   case; a short name two CNAs share is left out), organization name and whether it may be a vendor (`cnaMayBeVendor`: typed Vendor or
-  Open Source, and a scope that does not define itself against another CNA's scope); no contact data. A list that is not one JSON array,
+  Open Source, and a scope that does not define itself against another CNA's scope); of its contact data only the registrable domains
+  of its addresses, for the identity index (INV-42), never an address. A list that is not one JSON array,
   holds no usable entry, or holds fewer than half the CNAs stored is refused and the stored list kept. A record's CNA is the vendor's
   own by the list when one form of its organization name (`cnaOrgForms`: case, punctuation, a leading "The", parts in parentheses and
   trailing legal-form words set aside) is the row's vendor; no name of a vendor or CNA is written in code or data. The list is read only
@@ -95,6 +96,21 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   stand alone. A list that changes what is read emits `RangesUpdatedEvent` (`Catalogue`), and the feed's pulls move `MatchStamp`, so
   findings matches again without the records being read again. `TestOwnCNA_TheCNAListNamesTheOrganization`, `TestParseCNAList_RefusesWhatIsNotTheList`,
   `TestCNAList_PullDecidesWhoseUnaffectedCounts`, `TestCNAList_ArrivingLaterDecidesOnlyTheVendorsOwnRecord` (cmd/vedette).
+
+- **INV-42** The identity index (`feeds_identity`, `identity_index.go`) is derived from what the box already pulls and never edited:
+  per CNA of the list that may be a vendor, the registrable domains (Public Suffix List, both sections) of its e-mail addresses and of
+  its other addresses, a domain more than two CNAs name counting only for a CNA with an e-mail address there (a platform); the domains
+  a CNA's own records cite at least twice where they are at least 90% of the records of any CNA citing them; and the vendor and product
+  of every record row the CNA wrote as the vendor's own CNA (`ownCNA`). The CNA list's pull replaces the domains of the list (read
+  whole, not conditionally, while none is stored); the rest is rebuilt after a pull of the list or of the CVE records that changed
+  what it reads, writing only the rows that changed. `IdentityCandidates` proposes, for one package's names and metadata
+  (maintainer domain, homepage and repository hosts, archive or rpm vendor label), the CNAs they point at with the signals and the
+  products of each, by how well the product's name fits the package's. A domain of a distribution project (`distributionDomains`) is
+  never a signal, nor is a label naming a CNA with an address there. The index proposes only: package metadata is self-declared, so
+  an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it.
+  `TestIdentityCandidates_SyntheticVendorRepository`, `TestIdentityCandidates_MongoDBServerFromItsVendorRepository`,
+  `TestIdentityReferences_OnlyADomainTheCNAsOwnRecordsHold`, `TestCNADomains_KeepOrganizationsDomainsNotPlatforms`,
+  `TestCNAList_PullFillsTheIdentityIndex`.
 
 **Feeds and pulls**
 - **INV-4** A built-in feed cannot be deleted, only switched off or pointed at a mirror. Deleting a custom feed deletes what it

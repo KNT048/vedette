@@ -70,26 +70,43 @@ type rawCNA struct {
 	CNA              struct {
 		Type []string `json:"type"`
 	} `json:"CNA"`
+	// Contact, DisclosurePolicy and SecurityAdvisories give the registrable domains of the CNA's addresses (entryDomains); read
+	// leniently, so a change of their shape never refuses the list.
+	Contact            json.RawMessage `json:"contact"`
+	DisclosurePolicy   json.RawMessage `json:"disclosurePolicy"`
+	SecurityAdvisories json.RawMessage `json:"securityAdvisories"`
+}
+
+// cnaList is a list as read: the CNAs kept (parseCNAList) and the identity index's contact rows of those that may be a vendor.
+type cnaList struct {
+	Rows    []cnaRow
+	Domains []cnaDomain
 }
 
 // parseCNAList reads the list, at most maxBytes. It is refused whole when it is longer, is not one JSON array, or holds no usable
 // entry; an entry without a short name or organization, or with one over its bound, is passed over, and so is a short name two
 // entries share whatever its case (it does not say which organization a record's assigner is). The rows come sorted by short name.
 func parseCNAList(r io.Reader, maxBytes int64) ([]cnaRow, error) {
+	l, err := readCNAList(r, maxBytes)
+	return l.Rows, err
+}
+
+// readCNAList is parseCNAList with the contact rows of the identity index (cnaDomainsOf).
+func readCNAList(r io.Reader, maxBytes int64) (cnaList, error) {
 	lr := &io.LimitedReader{R: r, N: maxBytes + 1}
 	dec := json.NewDecoder(lr)
 	var raw []rawCNA
 	if err := dec.Decode(&raw); err != nil {
 		if lr.N <= 0 {
-			return nil, fmt.Errorf("feeds: CNA list over %d bytes", maxBytes)
+			return cnaList{}, fmt.Errorf("feeds: CNA list over %d bytes", maxBytes)
 		}
-		return nil, fmt.Errorf("feeds: CNA list: %w", err)
+		return cnaList{}, fmt.Errorf("feeds: CNA list: %w", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, errors.New("feeds: CNA list: more than one JSON value")
+		return cnaList{}, errors.New("feeds: CNA list: more than one JSON value")
 	}
 	if lr.N <= 0 {
-		return nil, fmt.Errorf("feeds: CNA list over %d bytes", maxBytes)
+		return cnaList{}, fmt.Errorf("feeds: CNA list over %d bytes", maxBytes)
 	}
 	byShort := map[string]cnaRow{}
 	shared := map[string]bool{}
@@ -106,13 +123,13 @@ func parseCNAList(r io.Reader, maxBytes int64) ([]cnaRow, error) {
 		byShort[short] = cnaRow{Short: short, Org: org, Vendor: cnaMayBeVendor(c.CNA.Type, c.Scope)}
 	}
 	if len(byShort) == 0 {
-		return nil, errors.New("feeds: CNA list holds no usable entry")
+		return cnaList{}, errors.New("feeds: CNA list holds no usable entry")
 	}
 	out := make([]cnaRow, 0, len(byShort))
 	for _, k := range slices.Sorted(maps.Keys(byShort)) {
 		out = append(out, byShort[k])
 	}
-	return out, nil
+	return cnaList{Rows: out, Domains: cnaDomainsOf(raw, out)}, nil
 }
 
 // cnaCoordinator is a scope that defines itself against other CNAs' scopes: "vulnerabilities discovered by X that are not in another
@@ -203,14 +220,19 @@ const (
 	// cnaListFreshDays is how long after the feed's last good pull the list is still read (ownCNA); the feed pulls every 7 days.
 	cnaListFreshDays = "30"
 	// cnaNotice is the licence line of the feed.
-	cnaNotice = "CVE Program Terms of Use (cve.org). Facts only: each CNA's short name, organization name and whether it may be a vendor; no contact data."
+	cnaNotice = "CVE Program Terms of Use (cve.org). Facts only: each CNA's short name, organization name, whether it may be a vendor and the registrable domains of its addresses; no address is kept."
 )
 
-// buildCNAList pulls the CNA list, conditional on the last good pull's ETag and Last-Modified. A list with fewer than half the CNAs
+// buildCNAList pulls the CNA list, conditional on the last good pull's ETag and Last-Modified (unless the identity index holds no
+// contact row yet). A list with fewer than half the CNAs
 // of the list stored is refused (a cut or broken file), and the stored list stays.
 func (s *Service) buildCNAList(ctx context.Context, src sourceRow, p pullPlan) (pullPlan, error) {
 	req := Request{URL: src.URL, MaxBytes: cnaMaxBytes}
-	if src.Status == "ok" {
+	contacts, err := identityContactsStored(ctx, s.DB.Reader())
+	if err != nil {
+		return p, err
+	}
+	if src.Status == "ok" && contacts { // a list stored before the identity index kept its domains is read whole once
 		req.ETag, req.LastModified = orEmpty(src.ETag), orEmpty(src.LastModified)
 	}
 	resp, err := s.get(ctx, req)
@@ -221,7 +243,8 @@ func (s *Service) buildCNAList(ctx context.Context, src sourceRow, p pullPlan) (
 		p.out = outcome{OK: true, NotModified: true, ETag: req.ETag, LastModif: req.LastModified}
 		return p, nil
 	}
-	rows, err := parseCNAList(bytes.NewReader(resp.Body), cnaMaxBytes)
+	list, err := readCNAList(bytes.NewReader(resp.Body), cnaMaxBytes)
+	rows := list.Rows
 	if err != nil {
 		return p, fail(ErrBadSample, "The CVE Program's CNA list could not be read; the stored list was kept.")
 	}
@@ -233,7 +256,7 @@ func (s *Service) buildCNAList(ctx context.Context, src sourceRow, p pullPlan) (
 		return p, fail(ErrBadSample, "The CVE Program's CNA list holds %d CNAs, fewer than half of the %d stored; the stored list was kept.", len(rows), have)
 	}
 	p.out = outcome{OK: true, Bytes: len(resp.Body), ETag: resp.ETag, LastModif: resp.LastModified, Records: len(rows), Accepted: len(rows)}
-	p.cnas, p.hasCNAs = rows, true
+	p.cnas, p.cnaDomains, p.hasCNAs = rows, list.Domains, true
 	return p, nil
 }
 

@@ -1,0 +1,657 @@
+package feeds
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/knt048/vedette/core/domainfence/proofat"
+	"github.com/knt048/vedette/core/observe"
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
+)
+
+// The identity index (feeds_identity) proposes who made a package that no catalogue names, from the package's own metadata: the
+// domain of its maintainer's address, the hosts of its homepage and of the repository it came from, and its archive or rpm vendor
+// label. It is derived from data the box already pulls and is never edited by hand:
+//
+//   - the CVE Program's CNA list: each CNA that may be a vendor, with the registrable domains of its contact and advisory addresses
+//     (contact rows);
+//   - the stored CVE records: the registrable domains a CNA's own records cite and other CNAs' records hardly ever do (reference
+//     rows), and the vendor and product of every record row the CNA wrote as the vendor's own CNA (product rows, ownCNA).
+//
+// A package that a vendor builds in its own repository (a database server from the vendor's apt repository) is named in no
+// catalogue; its maintainer's address is the vendor's domain, and the vendor's CNA lists that domain and writes the CVE records of
+// the product. The index joins the two.
+//
+// The index only proposes. Every field it reads from a package is self-declared: any package can write any Maintainer, Homepage,
+// apt Origin or rpm Vendor. A caller that identifies a package from these candidates holds a weak identity: it may open an
+// "affected" pair from it, it must never decide "not affected" from it (a person confirms such an identity before it can close
+// anything), and it must not use it for a package its distribution built (core/observe OriginDistribution), whose distribution's
+// own data speaks for it. Several vendors or products for one package are a tie the caller resolves (or asks about), never the index.
+
+const (
+	// identityMaxDomains bounds the domains kept of one CNA of the list (the list's most: 7).
+	identityMaxDomains = 16
+	// identityPlatformCNAs: an address domain (not an e-mail domain) that more CNAs than this name is a platform many organizations
+	// use (a code host, a bug bounty service, a hosted form), not an organization's own; it counts only for a CNA whose own e-mail
+	// address is at that domain. Two CNAs of one company share their domains (two short names of one vendor), and stay.
+	identityPlatformCNAs = 2
+	// identityRefMin and identityRefShare: a domain a CNA's own records cite is that CNA's when at least identityRefMin of them cite
+	// it and they are at least identityRefShare (in percent) of all records of any CNA citing it (a vendor's issue tracker is cited by
+	// its own records; a code host, a researcher's blog or a mailing list archive by many CNAs').
+	identityRefMin   = 2
+	identityRefShare = 90
+	// identityMaxProducts bounds the products returned for one vendor, those that fit the package's name first.
+	identityMaxProducts = 500
+	// identityMaxName bounds a package or source name read by IdentityCandidates.
+	identityMaxName = 128
+)
+
+// Kinds of feeds_identity rows.
+const (
+	identityContact   = "contact"
+	identityReference = "reference"
+	identityProduct   = "product"
+)
+
+// distributionDomains are the registrable domains of the projects that build operating system distributions. A package maintained
+// at one of these domains is the distribution's build (or a person's who also works on the distribution), never a sign of a vendor
+// of its own: a domain here is never a signal, and a label naming a CNA with an address at one of them is not either. One row per
+// distribution project, never per product.
+var distributionDomains = map[string]bool{
+	"debian.org": true, "debian.net": true, // Debian
+	"ubuntu.com": true, "canonical.com": true, "launchpad.net": true, // Ubuntu and its build service
+	"fedoraproject.org": true, "redhat.com": true, "centos.org": true, // Fedora, Red Hat Enterprise Linux, CentOS
+	"rockylinux.org": true, "almalinux.org": true, // Rocky Linux, AlmaLinux
+	"opensuse.org": true, "suse.com": true, "suse.de": true, // openSUSE, SUSE Linux Enterprise
+	"alpinelinux.org": true, "archlinux.org": true, "gentoo.org": true, // Alpine, Arch, Gentoo
+}
+
+// registrableDomain is the domain one label below the longest public suffix of host (the Public Suffix List with its private
+// section: "mongodb.org" of repo.mongodb.org, "example.github.io" of a project page), "" for an address, a public suffix itself, or
+// what is not a DNS name. Two hosts of one registrable domain are one owner's; two registrable domains are two owners as far as
+// names tell (mongodb.com and mongodb.org are not joined by their names).
+func registrableDomain(host string) string {
+	h := observe.URLHost(host)
+	if h == "" {
+		return ""
+	}
+	if _, err := netip.ParseAddr(h); err == nil {
+		return ""
+	}
+	d, ok := proofat.Registered(h)
+	if !ok {
+		return ""
+	}
+	return d
+}
+
+// mailRegistrable is the registrable domain of an e-mail address, "" when it is none.
+func mailRegistrable(addr string) string {
+	if !strings.Contains(addr, "@") {
+		return ""
+	}
+	return registrableDomain(observe.MailDomain(addr))
+}
+
+// urlRegistrable is the registrable domain of an http(s) address, "" when it is none.
+func urlRegistrable(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return ""
+	}
+	return registrableDomain(u.Hostname())
+}
+
+// rawLink is an address of the CNA list ({"label": ..., "url": ...}).
+type rawLink struct {
+	URL string `json:"url"`
+}
+
+// rawCNAContact is the part of a list entry's contact data that is read: e-mail addresses and contact pages.
+type rawCNAContact struct {
+	Email []struct {
+		Addr string `json:"emailAddr"`
+	} `json:"email"`
+	Contact []rawLink `json:"contact"`
+	Form    []rawLink `json:"form"`
+}
+
+// cnaDomain is one contact row: a CNA's short name and a registrable domain of its addresses.
+type cnaDomain struct{ Short, Domain string }
+
+// entryDomains is the registrable domains of a list entry's e-mail addresses and of its other addresses (contact pages, forms,
+// disclosure policy, advisories, alerts). A field the list writes in another shape is read as empty: it never refuses the list.
+func entryDomains(c rawCNA) (mail, web []string) {
+	var contacts []rawCNAContact
+	_ = json.Unmarshal(c.Contact, &contacts)
+	var policy []rawLink
+	_ = json.Unmarshal(c.DisclosurePolicy, &policy)
+	var adv struct{ Alerts, Advisories []rawLink }
+	_ = json.Unmarshal(c.SecurityAdvisories, &adv)
+	add := func(list []string, d string) []string {
+		if d == "" || slices.Contains(list, d) {
+			return list
+		}
+		return append(list, d)
+	}
+	links := slices.Concat(policy, adv.Alerts, adv.Advisories)
+	for _, ct := range contacts {
+		for _, e := range ct.Email {
+			mail = add(mail, mailRegistrable(e.Addr))
+		}
+		links = append(links, ct.Contact...)
+		links = append(links, ct.Form...)
+	}
+	for _, l := range links {
+		web = add(web, urlRegistrable(l.URL))
+	}
+	return mail, web
+}
+
+// cnaDomainsOf is the contact rows of a list: for each CNA kept (rows) that may be a vendor, the registrable domains of its e-mail
+// addresses, and those of its other addresses that are not a platform's (identityPlatformCNAs, counted over every entry of the
+// list), at most identityMaxDomains, e-mail domains first. The rows come sorted.
+func cnaDomainsOf(raw []rawCNA, rows []cnaRow) []cnaDomain {
+	kept := map[string]bool{}
+	for _, r := range rows {
+		kept[r.Short] = r.Vendor
+	}
+	type doms struct{ mail, web []string }
+	of := map[string]doms{}
+	named := map[string]map[string]bool{} // domain: the short names naming it
+	for _, c := range raw {
+		short := strings.ToLower(strings.TrimSpace(c.ShortName))
+		if short == "" {
+			continue
+		}
+		mail, web := entryDomains(c)
+		for _, d := range slices.Concat(mail, web) {
+			if named[d] == nil {
+				named[d] = map[string]bool{}
+			}
+			named[d][short] = true
+		}
+		if kept[short] {
+			of[short] = doms{mail, web}
+		}
+	}
+	var out []cnaDomain
+	for _, short := range slices.Sorted(maps.Keys(of)) {
+		d := of[short]
+		list := slices.Clone(d.mail)
+		for _, w := range d.web {
+			if !slices.Contains(list, w) && len(named[w]) <= identityPlatformCNAs {
+				list = append(list, w)
+			}
+		}
+		if len(list) > identityMaxDomains {
+			list = list[:identityMaxDomains]
+		}
+		slices.Sort(list)
+		for _, dom := range list {
+			out = append(out, cnaDomain{Short: short, Domain: dom})
+		}
+	}
+	return out
+}
+
+// applyIdentityContacts replaces the contact rows of the index with those of a list just read.
+func applyIdentityContacts(ctx context.Context, tx *sql.Tx, rows []cnaDomain) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_identity WHERE kind = 'contact'`); err != nil {
+		return fmt.Errorf("feeds: clear identity contacts: %w", err)
+	}
+	for _, r := range rows {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_identity (cna, kind, domain) VALUES (?, 'contact', ?) ON CONFLICT DO NOTHING`,
+			r.Short, r.Domain); err != nil {
+			return fmt.Errorf("feeds: store identity contact: %w", err)
+		}
+	}
+	return nil
+}
+
+// identityContactsStored says whether the index holds contact rows (a box that stored the CNA list before it kept them reads the
+// whole list again once, not conditionally).
+func identityContactsStored(ctx context.Context, q *sql.DB) (bool, error) {
+	var ok bool
+	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM feeds_identity WHERE kind = 'contact')`).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("feeds: read identity contacts: %w", err)
+	}
+	return ok, nil
+}
+
+// identityRow is one reference or product row of the index.
+type identityRow struct {
+	CNA, Kind, Domain, Vendor, Product string
+	CPE                                string
+	Records                            int
+}
+
+func (r identityRow) key() string {
+	return r.CNA + "\x1f" + r.Kind + "\x1f" + r.Domain + "\x1f" + r.Vendor + "\x1f" + r.Product
+}
+
+// identityStats is what one rebuild of the index left in it.
+type identityStats struct{ Contacts, References, Products, Written int }
+
+// refAuthority is the authority part of a feeds_cve_ref url (alias f) in lower case: what lies between "://" and the first "/"
+// (user, host and port; the host is taken out in Go). Grouped in SQL, the references of the whole catalogue come to a few thousand
+// rows.
+const refAuthority = `lower(substr(substr(f.url, instr(f.url, '://') + 3), 1, instr(substr(f.url, instr(f.url, '://') + 3) || '/', '/') - 1))`
+
+// rebuildIdentity derives the reference and product rows of the index from the stored records and the CNA list, and writes what
+// changed. It reads outside the write transaction (a rebuild that races a pull is put right by the next one) and keeps in memory only
+// the grouped rows (tens of thousands of short strings while it runs, nothing after).
+func rebuildIdentity(ctx context.Context, db *store.DB) (identityStats, error) {
+	var st identityStats
+	q := db.Reader()
+	orgs, err := identityOrgs(ctx, q)
+	if err != nil {
+		return st, err
+	}
+	want := map[string]identityRow{}
+	own := map[string]bool{} // assigner + "\x1f" + vendor of the rows the assigner wrote as the vendor's own CNA
+	rows, err := q.QueryContext(ctx, `SELECT lower(c.assigner), r.vendor, r.product, count(DISTINCT r.cve), ifnull(min(nullif(r.cpe, '')), ''),
+	ifnull(max(nullif(r.cpe, '')), '')
+FROM feeds_cve_range r JOIN feeds_cve c ON c.cve = r.cve
+WHERE r.origin = 'cna' AND c.assigner <> '' AND r.vendor <> '' AND r.product <> ''
+GROUP BY 1, 2, 3`)
+	if err != nil {
+		return st, fmt.Errorf("feeds: read identity products: %w", err)
+	}
+	for rows.Next() {
+		var r identityRow
+		var cpeMax string
+		if err := rows.Scan(&r.CNA, &r.Vendor, &r.Product, &r.Records, &r.CPE, &cpeMax); err != nil {
+			_ = rows.Close()
+			return st, fmt.Errorf("feeds: read identity products: %w", err)
+		}
+		if !identityCNA(r.CNA) || !ownCNA(r.CNA, r.Vendor, orgs[r.CNA]) {
+			continue
+		}
+		if r.CPE != cpeMax { // rows of several CPEs: none is the product's
+			r.CPE = ""
+		}
+		r.Kind = identityProduct
+		want[r.key()] = r
+		own[r.CNA+"\x1f"+r.Vendor] = true
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return st, fmt.Errorf("feeds: read identity products: %w", err)
+	}
+	refs, err := identityRefs(ctx, q, own)
+	if err != nil {
+		return st, err
+	}
+	for _, r := range refs {
+		want[r.key()] = r
+	}
+	have := map[string]identityRow{}
+	hrows, err := q.QueryContext(ctx, `SELECT cna, kind, domain, vendor, product, cpe, records FROM feeds_identity WHERE kind IN ('reference', 'product')`)
+	if err != nil {
+		return st, fmt.Errorf("feeds: read identity index: %w", err)
+	}
+	for hrows.Next() {
+		var r identityRow
+		if err := hrows.Scan(&r.CNA, &r.Kind, &r.Domain, &r.Vendor, &r.Product, &r.CPE, &r.Records); err != nil {
+			_ = hrows.Close()
+			return st, fmt.Errorf("feeds: read identity index: %w", err)
+		}
+		have[r.key()] = r
+	}
+	if err := errors.Join(hrows.Err(), hrows.Close()); err != nil {
+		return st, fmt.Errorf("feeds: read identity index: %w", err)
+	}
+	err = db.Write(ctx, func(tx *sql.Tx) error {
+		for k, r := range have {
+			if _, ok := want[k]; ok {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_identity WHERE cna = ? AND kind = ? AND domain = ? AND vendor = ? AND product = ?`,
+				r.CNA, r.Kind, r.Domain, r.Vendor, r.Product); err != nil {
+				return fmt.Errorf("feeds: drop identity row: %w", err)
+			}
+			st.Written++
+		}
+		for k, r := range want {
+			if h, ok := have[k]; ok && h == r {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_identity (cna, kind, domain, vendor, product, cpe, records) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (cna, kind, domain, vendor, product) DO UPDATE SET cpe = excluded.cpe, records = excluded.records`,
+				r.CNA, r.Kind, r.Domain, r.Vendor, r.Product, r.CPE, r.Records); err != nil {
+				return fmt.Errorf("feeds: store identity row: %w", err)
+			}
+			st.Written++
+		}
+		return tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE kind = 'contact'), count(*) FILTER (WHERE kind = 'reference'),
+	count(*) FILTER (WHERE kind = 'product') FROM feeds_identity`).Scan(&st.Contacts, &st.References, &st.Products)
+	})
+	return st, err
+}
+
+// identityCNA says a short name fits the table (lower case, 1 to 64 bytes).
+func identityCNA(s string) bool { return s != "" && len(s) <= cnaMaxShort && s == strings.ToLower(s) }
+
+// identityOrgs is the organization of each CNA of the stored list that may be a vendor (ownCNA's third rule).
+func identityOrgs(ctx context.Context, q *sql.DB) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT short_name, organization FROM feeds_cna WHERE may_be_vendor = 1`)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: read CNAs: %w", err)
+	}
+	out := map[string]string{}
+	for rows.Next() {
+		var s, o string
+		if err := rows.Scan(&s, &o); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("feeds: read CNAs: %w", err)
+		}
+		out[s] = o
+	}
+	return out, errors.Join(rows.Err(), rows.Close())
+}
+
+// identityRefs is the reference rows: per CNA, the registrable domains its own records (a row the CNA wrote as the vendor's own,
+// own) cite at least identityRefMin times, where those records are at least identityRefShare percent of all records citing the
+// domain. Only the CNA's container's references count (an ADP's are another party's).
+func identityRefs(ctx context.Context, q *sql.DB, own map[string]bool) ([]identityRow, error) {
+	total := map[string]int{}           // domain: records of any CNA citing it
+	mine := map[string]map[string]int{} // domain: CNA: its own records citing it
+	read := func(query string, each func(cna, vendor, domain string, n int)) error {
+		rows, err := q.QueryContext(ctx, query)
+		if err != nil {
+			return fmt.Errorf("feeds: read identity references: %w", err)
+		}
+		for rows.Next() {
+			var cna, vendor, auth string
+			var n int
+			if err := rows.Scan(&cna, &vendor, &auth, &n); err != nil {
+				_ = rows.Close()
+				return fmt.Errorf("feeds: read identity references: %w", err)
+			}
+			if d := registrableDomain(auth); d != "" {
+				each(cna, vendor, d, n)
+			}
+		}
+		return errors.Join(rows.Err(), rows.Close())
+	}
+	perCNA := map[string]int{} // cna + domain: records of the CNA citing the domain, own or not (a bound of the own count)
+	if err := read(`SELECT lower(c.assigner), '', `+refAuthority+`, count(DISTINCT f.cve) FROM feeds_cve_ref f JOIN feeds_cve c ON c.cve = f.cve
+WHERE f.source = 'cna' AND c.assigner <> '' GROUP BY 1, 3`, func(cna, _, d string, n int) {
+		total[d] += n
+		perCNA[cna+"\x1f"+d] += n
+	}); err != nil {
+		return nil, err
+	}
+	if err := read(`SELECT lower(c.assigner), r.vendor, `+refAuthority+`, count(DISTINCT f.cve) FROM feeds_cve_ref f JOIN feeds_cve c ON c.cve = f.cve
+JOIN (SELECT DISTINCT cve, vendor FROM feeds_cve_range WHERE origin = 'cna') r ON r.cve = f.cve
+WHERE f.source = 'cna' AND c.assigner <> '' GROUP BY 1, 2, 3`, func(cna, vendor, d string, n int) {
+		if !own[cna+"\x1f"+vendor] {
+			return
+		}
+		if mine[d] == nil {
+			mine[d] = map[string]int{}
+		}
+		mine[d][cna] += n
+	}); err != nil {
+		return nil, err
+	}
+	var out []identityRow
+	for d, by := range mine {
+		for cna, n := range by {
+			n = min(n, perCNA[cna+"\x1f"+d]) // a record of two own vendors is one record
+			if n >= identityRefMin && n*100 >= identityRefShare*total[d] && identityCNA(cna) {
+				out = append(out, identityRow{CNA: cna, Kind: identityReference, Domain: d, Records: n})
+			}
+		}
+	}
+	return out, nil
+}
+
+// rebuildIdentityLogged runs rebuildIdentity after a pull that changed what it reads; a failure is logged and the index kept as it
+// was (nothing decides from it).
+func (s *Service) rebuildIdentityLogged(ctx context.Context, feed string) {
+	st, err := rebuildIdentity(ctx, s.DB)
+	if err != nil {
+		s.Log.ErrorContext(ctx, "rebuilding the identity index failed", "feed", feed, "error", err)
+		return
+	}
+	s.Log.InfoContext(ctx, "identity index rebuilt", "feed", feed, "contacts", st.Contacts, "references", st.References,
+		"products", st.Products, "written", st.Written)
+}
+
+// IdentityQuery is what one installed package says about who made it: its names and its own metadata (core/observe PkgMeta, as the
+// inventory keeps it). Every field may be empty.
+type IdentityQuery struct {
+	Package string // the binary package's name
+	Source  string // its source package's name
+	Maint   string // the domain of its maintainer's (deb) or packager's (rpm) address
+	Home    string // the host of its homepage
+	Repo    string // the host of the repository its installed version came from
+	Label   string // the apt archive's Origin label or the rpm Vendor tag
+}
+
+// Fields of IdentityQuery a signal comes from (IdentitySignal.Field).
+const (
+	IdentityMaintainer = "maintainer"
+	IdentityHomepage   = "homepage"
+	IdentityRepository = "repository"
+	IdentityLabel      = "label"
+)
+
+// How a signal reached a CNA (IdentitySignal.Via).
+const (
+	IdentityViaContact      = "contact"      // a domain of the CNA's own addresses in the CVE Program's CNA list
+	IdentityViaReference    = "reference"    // a domain the CNA's own records cite and others' hardly ever do
+	IdentityViaOrganization = "organization" // the label is a form of the CNA's organization name (cnaOrgForms)
+)
+
+// IdentitySignal is one field of the package that points at a CNA.
+type IdentitySignal struct {
+	Field  string // IdentityMaintainer, IdentityHomepage, IdentityRepository or IdentityLabel
+	Domain string // the registrable domain that matched ("" for a label)
+	Via    string // IdentityViaContact, IdentityViaReference or IdentityViaOrganization
+}
+
+// IdentityProduct is one product the CNA's own records name.
+type IdentityProduct struct {
+	Vendor, Product string // the record rows' vendor and product as feeds_cve_range stores them (the keys the matcher reads)
+	CPE             string // the one CPE the rows give, "" when none or several
+	Records         int    // the CNA's stored records naming it
+	// Fit is how many words of the package's (or source's) name, beyond the vendor's own name, the product's name spells in a row:
+	// "widgetserver" fits acme-widget-server with 2, "server" fits mongodb-org-server with 1, a product named after the vendor fits
+	// with 0, and a product whose name the package name does not spell is -1. A larger fit is a more specific product; which one
+	// wins, and what a tie means, is the caller's.
+	Fit int
+}
+
+// IdentityVendor is one CNA a package's metadata points at, with the signals that point there and the products of its own records.
+type IdentityVendor struct {
+	CNA          string // the CNA's short name (a record's assignerShortName, lower case)
+	Organization string // its organization name as the CNA list writes it ("" when the list no longer holds it)
+	Signals      []IdentitySignal
+	Products     []IdentityProduct // by Fit, then Records, then name; at most identityMaxProducts
+}
+
+// IdentityAnswer is the candidates of one package.
+type IdentityAnswer struct {
+	Vendors []IdentityVendor // by the number of signals, then short name
+	// Distribution names the fields whose domain is a distribution project's (distributionDomains): they point at no vendor.
+	Distribution []string
+}
+
+// IdentityCandidates proposes the vendors and products a package's metadata points at (see the top of this file: the answer is a
+// weak identity; a tie of vendors or products is the caller's to resolve). It reads only the index, by the package's registrable
+// domains and label; a package without metadata gets no candidate.
+func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (IdentityAnswer, error) {
+	var ans IdentityAnswer
+	q.Package, q.Source = identityName(q.Package), identityName(q.Source)
+	byCNA := map[string]*IdentityVendor{}
+	addSignal := func(cna string, sig IdentitySignal) {
+		v := byCNA[cna]
+		if v == nil {
+			v = &IdentityVendor{CNA: cna}
+			byCNA[cna] = v
+		}
+		if !slices.Contains(v.Signals, sig) {
+			v.Signals = append(v.Signals, sig)
+		}
+	}
+	r := s.db.Reader()
+	distroCNA := map[string]bool{} // CNAs with an address at a distribution's domain
+	if err := eachRow(ctx, r, `SELECT DISTINCT cna FROM feeds_identity WHERE kind = 'contact' AND domain IN (SELECT value FROM json_each(?))`,
+		[]any{distributionDomainsJSON()}, func(sc func(...any) error) error {
+			var cna string
+			if err := sc(&cna); err != nil {
+				return err
+			}
+			distroCNA[cna] = true
+			return nil
+		}); err != nil {
+		return ans, err
+	}
+	for _, f := range []struct{ field, host string }{{IdentityMaintainer, q.Maint}, {IdentityHomepage, q.Home}, {IdentityRepository, q.Repo}} {
+		d := registrableDomain(f.host)
+		if d == "" {
+			continue
+		}
+		if distributionDomains[d] {
+			ans.Distribution = append(ans.Distribution, f.field)
+			continue
+		}
+		if err := eachRow(ctx, r, `SELECT cna, kind FROM feeds_identity WHERE domain = ? AND kind IN ('contact', 'reference')`, []any{d},
+			func(sc func(...any) error) error {
+				var cna, kind string
+				if err := sc(&cna, &kind); err != nil {
+					return err
+				}
+				if !distroCNA[cna] {
+					addSignal(cna, IdentitySignal{Field: f.field, Domain: d, Via: kind})
+				}
+				return nil
+			}); err != nil {
+			return ans, err
+		}
+	}
+	orgs, err := identityOrgs(ctx, r)
+	if err != nil {
+		return ans, err
+	}
+	if label := identityLabel(q.Label); label != "" {
+		for _, cna := range slices.Sorted(maps.Keys(orgs)) {
+			if !distroCNA[cna] && slices.Contains(orgFormsOf(orgs[cna]), label) {
+				addSignal(cna, IdentitySignal{Field: IdentityLabel, Via: IdentityViaOrganization})
+			}
+		}
+	}
+	words := [][]string{nameWords(q.Package), nameWords(q.Source)}
+	for cna, v := range byCNA {
+		v.Organization = orgs[cna]
+		if err := eachRow(ctx, r, `SELECT vendor, product, cpe, records FROM feeds_identity WHERE cna = ? AND kind = 'product'`, []any{cna},
+			func(sc func(...any) error) error {
+				var p IdentityProduct
+				if err := sc(&p.Vendor, &p.Product, &p.CPE, &p.Records); err != nil {
+					return err
+				}
+				p.Fit = productFit(p.Vendor, p.Product, words)
+				v.Products = append(v.Products, p)
+				return nil
+			}); err != nil {
+			return ans, err
+		}
+		slices.SortFunc(v.Products, func(a, b IdentityProduct) int {
+			return cmp.Or(cmp.Compare(b.Fit, a.Fit), cmp.Compare(b.Records, a.Records), cmp.Compare(a.Vendor, b.Vendor), cmp.Compare(a.Product, b.Product))
+		})
+		if len(v.Products) > identityMaxProducts {
+			v.Products = v.Products[:identityMaxProducts]
+		}
+		ans.Vendors = append(ans.Vendors, *v)
+	}
+	slices.SortFunc(ans.Vendors, func(a, b IdentityVendor) int {
+		return cmp.Or(cmp.Compare(len(b.Signals), len(a.Signals)), cmp.Compare(a.CNA, b.CNA))
+	})
+	return ans, nil
+}
+
+// eachRow runs a query and calls each with every row's Scan.
+func eachRow(ctx context.Context, q *sql.DB, query string, args []any, each func(scan func(...any) error) error) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("feeds: read identity index: %w", err)
+	}
+	for rows.Next() {
+		if err := each(rows.Scan); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("feeds: read identity index: %w", err)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return fmt.Errorf("feeds: read identity index: %w", err)
+	}
+	return nil
+}
+
+// distributionDomainsJSON is distributionDomains as a JSON array, for json_each.
+func distributionDomainsJSON() string {
+	b, _ := json.Marshal(slices.Sorted(maps.Keys(distributionDomains)))
+	return string(b)
+}
+
+// identityName is a package name as the index reads it: lower case, at most identityMaxName bytes of valid UTF-8, else "".
+func identityName(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if len(s) > identityMaxName || !utf8.ValidString(s) {
+		return ""
+	}
+	return s
+}
+
+// identityLabel is an archive or rpm vendor label as one form of an organization name compares it ("MongoDB, Inc." is
+// "mongodbinc"), "" when it is no label.
+func identityLabel(s string) string {
+	if len(s) > cnaMaxOrg || !utf8.ValidString(s) {
+		return ""
+	}
+	return productid.Norm(s)
+}
+
+// nameWords is the [a-z0-9] words of a package name ("mongodb-org-server" is mongodb, org, server).
+func nameWords(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+}
+
+// productFit is IdentityProduct.Fit of a product (vendor and product keys) for the words of the package's and the source's names:
+// the most words of a run of one name's words that spell the product, not counting a word that is the vendor's name.
+func productFit(vendor, product string, names [][]string) int {
+	best := -1
+	for _, words := range names {
+		for i := range words {
+			spelled := ""
+			for j := i; j < len(words) && len(spelled) < len(product); j++ {
+				spelled += words[j]
+				if spelled != product {
+					continue
+				}
+				n := 0
+				for _, w := range words[i : j+1] {
+					if w != vendor {
+						n++
+					}
+				}
+				best = max(best, n)
+			}
+		}
+	}
+	return best
+}

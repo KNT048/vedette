@@ -9,6 +9,9 @@
 - **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (`log-digest`): changing the "AI-generated" label → violates S-AI-6.
 - Adding a new job: add it to `AiJob`, the assignment table, write `data: internal|public` (the INV-3 decision), update the GUI.
 
+## Modifying: `refFetcher.one`, `checkQuote`, `foldedQuote`, `quoteIn` (the page reader and the quote check) — callers: research, possible findings, `NewPageReader`/`QuoteOnPage` (`cmd/vedette-feed`)
+- **The shared research feed's aggregator** (`cmd/vedette-feed`, run by the feed repository's workflow pinned to a commit) reads cited pages and checks shared quotes with exactly this code: a change to the fold, the line rule or the page text changes which submitted items enter the feed. Run `go test ./cmd/vedette-feed/` with the module's own tests; the aggregator picks the change up when the feed repository moves its pin.
+
 ## Modifying: error codes of an AI job call, the output token cap, `ai_activity.stop` (POST-6)
 - **mitigation** (`POST /findings/{id}/ai`, through `cmd/vedette` `aiMitigation.Run`): returns the `*apierr.Error` of `ai` unchanged; changing a code or message = changing what the finding page shows (`web/src/features/findings/findings.test.tsx` "Ask my AI failing with …").
 - **response** (`planError` in `cmd/vedette/ai_plan.go`): only `budget_reached` (the monthly budget is used up), `rate_limited` (the loop fuse) and "not usable yet" stop the plan loop; any other new code only sets that finding back. `response` no longer has its own cap of 20 per day. A scheduled job (`Actor "system"`) receives 429 `budget_reached` once 80 % of the monthly budget has been spent (`scheduledPausePct`) with no `ai_activity` row, so the plan loop stops quietly; a temporarily reserved budget is 429 `rate_limited` (also stops the run, and the run 5 minutes later tries again). `Config.Alert` of `cmd/vedette` wraps `notify.ErrModuleOff` with `ai.ErrAlertOff`.

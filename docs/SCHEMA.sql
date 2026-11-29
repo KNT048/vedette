@@ -666,6 +666,13 @@ CREATE TABLE feeds_identity (
 
 CREATE INDEX feeds_identity_domain_idx ON feeds_identity (domain) WHERE domain <> '';
 
+CREATE TABLE feeds_cve_copy (
+    cve     TEXT NOT NULL PRIMARY KEY REFERENCES feeds_cve (cve) ON DELETE CASCADE,
+    body    BLOB CHECK (body IS NULL OR length(body) BETWEEN 1 AND 4194304),
+    reader  TEXT NOT NULL CHECK (length(reader) BETWEEN 1 AND 40),
+    read_at TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
 -- module inventory
 
 CREATE TABLE inv_observation (

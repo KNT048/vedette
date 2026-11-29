@@ -67,7 +67,7 @@ type recordWrite struct {
 
 // recordStmts are the prepared statements of one writeRecords call.
 type recordStmts struct {
-	ensure, update, readAt, delRanges, insRange, delRefs, nvdRefs, insRef *sql.Stmt
+	ensure, update, readAt, delRanges, insRange, delRefs, nvdRefs, insRef, keepCopy *sql.Stmt
 }
 
 func prepareRecordStmts(ctx context.Context, tx *sql.Tx) (*recordStmts, error) {
@@ -88,6 +88,8 @@ platforms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`},
 		{&s.delRefs, `DELETE FROM feeds_cve_ref WHERE cve = ? AND (? OR NOT EXISTS (SELECT 1 FROM feeds_cve_ref n WHERE n.cve = feeds_cve_ref.cve AND n.source = 'nvd'))`},
 		{&s.nvdRefs, `SELECT EXISTS (SELECT 1 FROM feeds_cve_ref WHERE cve = ? AND source = 'nvd')`},
 		{&s.insRef, `INSERT INTO feeds_cve_ref (cve, url, tags, source) VALUES (?, ?, ?, ?)`},
+		{&s.keepCopy, `INSERT INTO feeds_cve_copy (cve, body, reader, read_at) VALUES (?, ?, ?, ?)
+ON CONFLICT(cve) DO UPDATE SET body = excluded.body, reader = excluded.reader, read_at = excluded.read_at`},
 	} {
 		if *p.st, err = tx.PrepareContext(ctx, p.q); err != nil {
 			s.close()
@@ -98,7 +100,7 @@ platforms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`},
 }
 
 func (s *recordStmts) close() {
-	for _, st := range []*sql.Stmt{s.ensure, s.update, s.readAt, s.delRanges, s.insRange, s.delRefs, s.nvdRefs, s.insRef} {
+	for _, st := range []*sql.Stmt{s.ensure, s.update, s.readAt, s.delRanges, s.insRange, s.delRefs, s.nvdRefs, s.insRef, s.keepCopy} {
 		if st != nil {
 			_ = st.Close()
 		}
@@ -108,7 +110,7 @@ func (s *recordStmts) close() {
 // writeRecords writes the records the keep rule keeps (recordKeep.keeps), each whole: its catalogue row's record columns, its record
 // ranges (cna and adp, replacing the ones it had) and its references (every CVE the catalogue holds keeps them). A rejected record of a CVE the catalogue
 // holds drops its record ranges and references (NVD's status and the retention rule decide whether the CVE stays). Every CVE written
-// is stamped read (record_at).
+// is stamped read (record_at) and, when it was read from a record's bytes, keeps them (feeds_cve_copy, stamped with recordReader).
 func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKeep, now time.Time) (recordWrite, error) {
 	out := recordWrite{KEVFirst: true}
 	if len(recs) == 0 {
@@ -194,6 +196,11 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 				if _, err := st.insRef.ExecContext(ctx, r.CVE, ref.URL, string(tags), ref.Source); err != nil {
 					return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
 				}
+			}
+		}
+		if c := copyOf(r); c != nil {
+			if _, err := st.keepCopy.ExecContext(ctx, r.CVE, c, recordReader, readAt); err != nil {
+				return out, fmt.Errorf("feeds: CVE record %s: %w", r.CVE, err)
 			}
 		}
 		out.Stored++
@@ -538,6 +545,10 @@ func (s *Service) markRecordsWaiting(ctx context.Context, run *recordRun, cves [
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET record_at = ? WHERE cve IN (SELECT value FROM json_each(?))`, recordWaiting, string(part)); err != nil {
+			return fmt.Errorf("feeds: CVE records waiting: %w", err)
+		}
+		// the rows still come from the copy kept (a re-read keeps them waiting: it writes the record's read time)
+		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve_copy SET read_at = ? WHERE cve IN (SELECT value FROM json_each(?))`, recordWaiting, string(part)); err != nil {
 			return fmt.Errorf("feeds: CVE records waiting: %w", err)
 		}
 		return nil

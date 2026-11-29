@@ -90,7 +90,9 @@ func (s *Service) View(ctx context.Context, id string) (View, error) {
 	}
 	if f.Evidence != nil && f.Evidence.Identity != nil {
 		iv := &IdentityView{IdentityNote: *f.Evidence.Identity}
-		if iv.Reason, iv.Model, err = identityReason(ctx, q, iv.IdentityNote); err != nil {
+		if iv.Method == IdentityMetadata { // no AI took part: the reason is which of the package's fields pointed at the vendor
+			iv.Reason = iv.Basis
+		} else if iv.Reason, iv.Model, err = identityReason(ctx, q, iv.IdentityNote); err != nil {
 			s.cfg.Log.WarnContext(ctx, "findings: the AI's identification of a finding could not be read", "finding", f.ID, "error", err)
 		}
 		v.Identity = iv

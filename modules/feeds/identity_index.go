@@ -654,6 +654,18 @@ func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (Identi
 	return ans, nil
 }
 
+// IdentityStamp changes whenever what IdentityCandidates answers may have changed: the index's rows (their count, their records and
+// the length of their names), read in one pass of the table. A consumer keeps the answers it read for one stamp.
+func (s *Store) IdentityStamp(ctx context.Context) (string, error) {
+	var stamp string
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) || '/' || ifnull(sum(records), 0) || '/' ||
+	ifnull(sum(length(cna) + length(kind) + length(domain) + length(vendor) + length(product) + length(cpe)), 0) FROM feeds_identity`).Scan(&stamp)
+	if err != nil {
+		return "", fmt.Errorf("feeds: identity index stamp: %w", err)
+	}
+	return stamp, nil
+}
+
 // eachRow runs a query and calls each with every row's Scan.
 func eachRow(ctx context.Context, q *sql.DB, query string, args []any, each func(scan func(...any) error) error) error {
 	rows, err := q.QueryContext(ctx, query, args...)

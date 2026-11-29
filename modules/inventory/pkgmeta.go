@@ -8,22 +8,19 @@ import (
 
 // inv_software_reading.pkg_meta: who built the package an agent's reading is of (observe.PkgMeta, cleaned by checkItem), a JSON object
 // of the fields it has, NULL when it has none. It is evidence the reading keeps with its item (itemEvidence): it moves with the reading
-// and goes with it. The matcher reads its origin alone (metaOrigin, MatchSoftware.PkgOrigin); it stays on the box.
+// and goes with it. The matcher reads it (metaOf: MatchSoftware.PkgOrigin and Meta); it stays on the box.
 
-// metaOrigin is the origin of a stored pkg_meta text (observe.OriginDistribution or observe.OriginVendor), "" when it holds none or
-// is not a document metaJSON writes: the matcher reads only these two words from it (MatchSoftware.PkgOrigin).
-func metaOrigin(text string) string {
+// metaOf is a stored pkg_meta text as the matcher reads it, cleaned again (observe.PkgMeta.Clean); the zero value when it holds
+// nothing or is not a document metaJSON writes.
+func metaOf(text string) observe.PkgMeta {
 	if text == "" || len(text) > maxPkgMeta {
-		return ""
+		return observe.PkgMeta{}
 	}
 	var d pkgMetaDoc
 	if err := json.Unmarshal([]byte(text), &d); err != nil {
-		return ""
+		return observe.PkgMeta{}
 	}
-	if d.Origin == observe.OriginDistribution || d.Origin == observe.OriginVendor {
-		return d.Origin
-	}
-	return ""
+	return observe.PkgMeta(d).Clean()
 }
 
 // pkgMetaDoc is the stored form: one key per field, absent when empty.

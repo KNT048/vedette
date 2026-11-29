@@ -30,7 +30,7 @@ func (d *devMatch) aiNumbering(i int) bool {
 	if !ok {
 		return true
 	}
-	in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(x identity) bool { return !x.ai }) // the chosen product's names alone
+	in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(x identity) bool { return !x.weak }) // the chosen product's names alone
 	in.hasCPE = false
 	lowest, named := uint64(0), false
 	for vi := range d.named[i] {

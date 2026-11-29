@@ -149,7 +149,7 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 // ownProduct is the first name the line is identified by (never one an AI chose); zero when none.
 func ownProduct(in swInfo) ProductRef {
 	for _, id := range in.ids {
-		if !id.ai {
+		if !id.weak {
 			return ProductRef{Vendor: id.vendor, Product: id.product}
 		}
 	}
@@ -447,7 +447,7 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: Origin{Kind: OriginUpstream},
 		Version: VersionValue{Scheme: SchemeGeneric, Raw: strings.TrimSpace(in.ver)}}
 	for _, id := range in.ids {
-		if !id.ai {
+		if !id.weak {
 			out.Product = append(out.Product, ProductRef{Vendor: id.vendor, Product: id.product})
 		}
 	}

@@ -910,7 +910,10 @@
   },
   "identity": {
     "by": "Identified by AI as {{title}}",
+    "byMetadata": "Identified from package metadata as {{title}}",
     "topic": "How the AI identified this software",
+    "topicMetadata": "How Vedette identified this package",
+    "infoMetadata": "No catalogue names this package. Its own metadata points at one vendor: {{reason}} Vedette took {{title}} ({{product}}) because the package name spells it with no word left over, and the installed version is inside an affected range of that product. A package writes its own metadata, so this only ever opens findings, never closes one. If it is another product, choose Not this product.",
     "info": "No standard data names this software, so Vedette asked your AI which product of its own catalogue it is. The AI chose {{title}} ({{product}}) among candidates the box offered, and the installed version is inside an affected range of that product. If it is another product, choose Not this product.",
     "reason": "The AI: {{reason}}",
     "reject": "Not this product",
@@ -1033,6 +1036,7 @@
       "stated": "stated by the source {{n}}",
       "catalogue": "product catalogue {{n}}",
       "record": "own name {{n}}",
+      "metadata": "package metadata {{n}}",
       "ai": "identified by AI {{n}}",
       "ai_family": "part of a product family per AI {{n}}",
       "none": "not identified {{n}}"

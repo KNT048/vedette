@@ -63,12 +63,12 @@ func TestReadingKeepsWhoBuiltThePackage(t *testing.T) {
 }
 
 // The matcher's input carries who built each package (MatchSoftware.PkgOrigin): the agent's word, distribution or vendor, and nothing
-// when the agent sent none.
+// when the agent sent none; and the whole metadata as kept (MatchSoftware.Meta), from which findings tells who made a vendor's package.
 func TestMatchInputCarriesWhoBuiltThePackage(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	hint := observe.AssetHint{IP: netip.MustParseAddr("192.168.20.62")}
-	origin := func(m observe.PkgMeta) string {
+	origin := func(m observe.PkgMeta) (string, observe.PkgMeta) {
 		t.Helper()
 		sw := observe.Software{Display: "acme-widget", Vendor: "acme-widget", Product: "acme-widget", Version: "2.3.0", Confidence: 0.95, Packaged: true,
 			PkgVersion: "2.3.0-1ubuntu1", PkgSource: "acme-widget", Meta: m}
@@ -82,11 +82,11 @@ func TestMatchInputCarriesWhoBuiltThePackage(t *testing.T) {
 		}
 		for _, s := range md.Software {
 			if s.Product == "acme-widget" {
-				return s.PkgOrigin
+				return s.PkgOrigin, s.Meta
 			}
 		}
 		t.Fatalf("no acme-widget row in %+v", md.Software)
-		return ""
+		return "", observe.PkgMeta{}
 	}
 	for _, c := range []struct {
 		meta observe.PkgMeta
@@ -95,10 +95,11 @@ func TestMatchInputCarriesWhoBuiltThePackage(t *testing.T) {
 		{observe.PkgMeta{Origin: observe.OriginDistribution, Archive: "Ubuntu"}, observe.OriginDistribution},
 		{observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme Repo"}, observe.OriginVendor},
 		{observe.PkgMeta{Maint: "example.com"}, ""},
+		{observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme", Repo: "pkg.acme.example", Maint: "acme.example", Home: "www.acme.example"}, observe.OriginVendor},
 		{observe.PkgMeta{}, ""},
 	} {
-		if got := origin(c.meta); got != c.want {
-			t.Errorf("meta %+v: origin %q, want %q", c.meta, got, c.want)
+		if got, meta := origin(c.meta); got != c.want || meta != c.meta.Clean() {
+			t.Errorf("meta %+v: origin %q and %+v, want %q and the metadata as kept", c.meta, got, meta, c.want)
 		}
 	}
 }

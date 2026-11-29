@@ -31,7 +31,7 @@ type evidenceDoc struct {
 	AgentRow  bool         `json:"agent_row,omitempty"` // A product-only match on a row the agent reported with its version
 	Source    string       `json:"source,omitempty"`    // snmp or agent: the device itself stated the version (Evidence.Source)
 	Read      *readDoc     `json:"read,omitempty"`      // Stored only (Evidence.Read); apiEvidence leaves it out
-	Identity  *identityDoc `json:"identity,omitempty"`  // Evidence.Identity: the AI's choice of the line's product the finding rests on
+	Identity  *identityDoc `json:"identity,omitempty"`  // Evidence.Identity: the chosen product of the line the finding rests on (the AI's or the package metadata's)
 }
 
 // identityDoc is the JSON of Evidence.Identity.
@@ -42,6 +42,7 @@ type identityDoc struct {
 	Title     string `json:"title"`
 	Publisher string `json:"publisher"`
 	Name      string `json:"name"`
+	Basis     string `json:"basis,omitempty"`
 }
 
 // readDoc is the JSON of Evidence.Read.
@@ -59,7 +60,7 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 	}
 	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source}
 	if n := e.Identity; n != nil {
-		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name}
+		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis}
 	}
 	if r := e.Read; r != nil {
 		d.Read = &readDoc{Software: r.Software, Source: r.Source, Version: r.Version, Pkg: r.Pkg, At: r.At.UTC()}
@@ -85,7 +86,7 @@ func (d *evidenceDoc) evidence() *Evidence {
 	}
 	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source}
 	if n := d.Identity; n != nil {
-		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name}
+		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis}
 	}
 	if r := d.Read; r != nil {
 		e.Read = &Reading{Software: r.Software, Source: r.Source, Version: r.Version, Pkg: r.Pkg, At: r.At}

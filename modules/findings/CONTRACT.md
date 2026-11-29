@@ -218,7 +218,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `distro_other_packages`, `distro_other_releases`, `distro_other_build`, `distro_not_listed`, `distro_triage`, `distro_no_data`,
   `version_needed` for an agent's package row without its release; `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`), or an
   unnamed class (`other_distro_silent`, `other_record_unread`, `other_dropped`: the matcher reached the pair and neither decided nor
-  asked, so nobody is told why; the target is none). Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `none`). A device the
+  asked, so nobody is told why; the target is none), or `identity_unproven` for a pair only a chosen product reached (P-9, P-9m) whose
+  reading the guard set aside. Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `metadata`, `ai`,
+  `ai_family`, `none`). A device the
   pass finds unchanged keeps the counts of its last full match (a device is stamped unchanged only once its match was counted); the sum
   of each pass is one row of `fnd_coverage_run` (the newest 30 kept, in the data export) and `GET /findings/coverage` (admin, counts
   only, Settings → Diagnostics and Home) serves the last one. The sum is recorded only when it is of the whole
@@ -371,7 +373,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   decide (checkable) has the reading's cause, not `version_needed` (`TestCheckable_AnUnlistedLineIsRead`).
   `TestPossibleCause_EveryPossibleRowHasOne`, `TestLineReading_CauseWithoutAIAndWithTheBudgetUsedUp`.
 - **P-9 The customer's AI identifies what no standard data names.** A software line with no CPE, no distribution package, no catalogue
-  alias and no CVE record that writes its names (coverage identity `none`), whose version the agent, SNMP or a person stated, is asked
+  alias and no CVE record that writes its names (coverage identity `none`), whose version the agent, SNMP or a person stated, and that is
+  no distribution's package (`aiPackage`: a package is asked about only when its package manager names another archive, origin `vendor`,
+  or its metadata points at vendors, P-9m; a distribution's native package such as a metapackage is not, nor does a stored answer for
+  it apply), is asked
   about after a match pass (`AutoIdentify`, the same switch, readiness and daily reads as P-7, before the reading). The box generates up to
   20 candidates itself (`identitycand.go`), only from products its own catalogue names (`Identifier.Products`: a range's CPE
   vendor:product, a CVE record's product key, an exploited-list entry; nothing is fetched): the publisher and display name are cleaned
@@ -402,7 +407,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `findings.ai_identity_rejected`) stores a `rejected` row for the name that wins over the AI (the product is never offered for it
   again), drops the AI's choice and matches again at once the finding's device and every device whose last match had a line of that
   name (the findings close `data_corrected`, resolved by that person: `goneVia`, `identityRejectedBy`). No AI: nothing runs, the lines stay `none` in the coverage. `TestAIIdentity_*`,
-  `TestIdentityCandidates`, `TestIdentityScrubber`.
+  `TestIdentityCandidates`, `TestIdentityScrubber`, `TestAIIdentity_ADistributionsNativePackageIsNotTheAIs`.
+- **P-9m A vendor's package gets its product from its package metadata** (`metaidentity.go`), before the AI is asked. A packaged line
+  the device's distribution did not build (not `swInfo.pkgBuilt`, its origin not `distribution`), with no CPE and no catalogue name, whose
+  reading keeps package metadata (inventory INV-28: maintainer domain, homepage and repository hosts, archive or rpm vendor label;
+  `Software.Meta`), is offered to feeds' identity index (`ServiceConfig.Makers`, feeds INV-42; the binary keeps the answers per index
+  stamp, so every read of a device follows the index as it changes). The line takes a product only when the metadata points at exactly one
+  CNA and exactly one of that CNA's own products, at the largest fit, is spelled by the package name with no word left that is not a
+  label of a domain that pointed at the vendor, a word of the vendor's name or an edition word (`editionWords`: `enterprise`); a word
+  such as `doc`, `dev`, `client` or `agent` names another package and blocks it. A tie or no fit goes to P-9 with the vendors' products
+  as the first candidates (`withIndex`; the AI is told the vendors as the publisher, `makerText`; its choice of one passes the box's
+  check when the product's title shares a word with the name); no AI: the line stays `none`. The identity is weak, exactly as the AI's:
+  it only opens through `devMatch.aiGuard` (suspected, `Evidence.Identity` method `metadata` with what it rests on, `Basis`; the view
+  says "Identified from package metadata as <title>"), it never proves, closes or asks, the coverage counts a pair it alone reached and
+  that did not open as undecided `identity_unproven`, and the closing gate never reads it as the line's product (`identity.weak`). "Not
+  this product" holds per package name and CNA on every device (a `rejected` row of publisher `cna:<short name>`; audit
+  `findings.metadata_identity_rejected`). A finding it opened is no anchor of the deferred group. A person's confirmation that would let
+  such an identity close (Product proved) is not offered yet. `TestMetadataIdentity_*` (synthetic vendor Acme),
+  `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
+  exploited CVE, end to end).
 - **P-10 Reported only for an older build.** A possible CVE whose rows are only the exact builds a third party tested
   (`third_party_tested_build`), every one older than the release the line runs (`testedBuilds`: `laterThan`, or an older release line by
   `lineOrder`; a range, a row that does not read or a list `undecidedRows` may have cut reads none), on no exploited list and with no exploitation signal the reporting window keeps it for (`CVERecordText.Kept`, feeds `Store.Kept`: an

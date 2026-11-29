@@ -32,11 +32,12 @@ const (
 	IdentityCatalogue = "catalogue" // the product catalogue gives it CPE names (content/catalog/products)
 	IdentityRecord    = "record"    // its own vendor and product name the product of a CVE record or NVD row it is matched to
 	IdentityNone      = "none"      // nothing in the catalogue is matched to it
+	// IdentityMetadata (metaidentity.go): its package metadata points at one vendor whose own product its package name spells.
 	// IdentityAI (aiidentity.go): the customer's AI chose its product among the catalogue's.
 )
 
 // IdentityMethods lists the identity methods, in the order the coverage shows them.
-var IdentityMethods = []string{IdentityStated, IdentityCatalogue, IdentityRecord, IdentityAI, IdentityAIFamily, IdentityNone}
+var IdentityMethods = []string{IdentityStated, IdentityCatalogue, IdentityRecord, IdentityMetadata, IdentityAI, IdentityAIFamily, IdentityNone}
 
 // CoveragePlatformList is the source of a "not affected" the platform list decided (content/catalog/platform-limits.json): hand data.
 const CoveragePlatformList = "platform_list"
@@ -429,7 +430,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 		d.lines++
 		m := identityOf(s, dm.infos[i], linked[storedLine(s.ID)])
 		d.identity[m]++
-		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily) {
+		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily || m == IdentityMetadata) {
 			if d.byAI == nil {
 				d.byAI = map[nameKey]bool{}
 			}
@@ -496,6 +497,15 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					ruledOut[key] = v.rangeOrigin()
 				}
 			}
+		}
+		// A row only its chosen product reached (the AI's or its package metadata's), whose reading of that product the guard set aside:
+		// related, undecided until a person confirms the product (identity_unproven).
+		for _, i := range e.weak {
+			line := storedLine(dm.sws[i].ID)
+			if key := lineKey(v.CVE, line); related[key] == "" {
+				related[key] = CauseIdentityUnproven
+			}
+			linked[line] = true
 		}
 		// A row the entry's key or its rows name, that the matcher read and left with nothing (a record row it cannot read, a
 		// distribution's package its data has no word on): the catalogue relates it all the same, undecided.
@@ -638,18 +648,16 @@ func recordNames(s Software, in swInfo, v Vuln) bool {
 	return len(rowEntries(s, in, v)) > 0
 }
 
-// identityOf is how the box knows what product line s is: its source states it, the catalogue names it, the customer's AI chose it,
-// or its own name reaches a record (linked: a pair of the line is related), else none.
+// identityOf is how the box knows what product line s is: its source states it, the catalogue names it, its package metadata or the
+// customer's AI chose it, or its own name reaches a record (linked: a pair of the line is related), else none.
 func identityOf(s Software, in swInfo, linked bool) string {
 	switch {
 	case in.hasCPE || in.pkgBuilt():
 		return IdentityStated
 	case len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) > 0:
 		return IdentityCatalogue
-	case s.AIProduct != nil && s.AIProduct.Family:
-		return IdentityAIFamily
 	case s.AIProduct != nil:
-		return IdentityAI
+		return s.AIProduct.method()
 	case linked:
 		return IdentityRecord
 	}

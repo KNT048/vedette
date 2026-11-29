@@ -282,7 +282,8 @@ var recordSkipVendors = map[string]bool{"juniper": true, "microsoft": true}
 // *>:…" with the entry's own names (never a guessed NVD name), an exact version written in the CPE. source is rangesCVEOrg for a
 // complete list (every row says affected or unaffected) and rangesCVEOrgPartial otherwise. A CVE whose entry names several products
 // ("Multiple Products"), a vendor of recordSkipVendors or a product with a version scheme (recordSkipped) has none. nvd names the CVEs
-// NVD gives ranges for: their record rows are read beside NVD's (matchRows' rule: a partial list's rows only say "affected").
+// NVD gives ranges for: their record rows are read beside NVD's (matchRows' rule: a partial list's rows only say "affected"), with
+// the CNA's rows of the record's other products, which only ever say "affected" (otherRecordRows).
 func kevRecordView(ctx context.Context, q queryer) (aff map[string][]AffectedRow, src map[string]string, nvd map[string]bool, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT k.cve, k.vendor, k.product, EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'nvd') FROM feeds_kev k
 WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')
@@ -329,9 +330,38 @@ WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')
 			if rows, source := KEVRecordRows(per, owners[cve].vendor, owners[cve].product); len(rows) > 0 {
 				aff[cve], src[cve] = rows, source
 			}
+			if nvd[cve] {
+				aff[cve] = append(aff[cve], otherRecordRows(per, owners[cve].vendor, owners[cve].product)...)
+			}
 		}
 	}
 	return aff, src, nvd, nil
+}
+
+// otherRecordRows are, of one exploited-list CVE's record ranges, the CNA's rows of the products its list entry does not name (an entry
+// "MongoDB and MongoDB Server" beside the record's product "MongoDB Server"), as the catalogue's view writes them (MatchRow: the name
+// the catalogue knows the record's product by), read beside NVD's rows and only ever saying "affected" (AffectedOnly): the record's
+// word that a version is affected is not lost because the list words the product otherwise, and a list of another product than the
+// entry's never decides "not affected" for an exploited CVE. A line reaches them only by the names the record writes for that product
+// (its own, or one chosen for it: findings' identity from package metadata).
+func otherRecordRows(ranges []Range, vendor, product string) []AffectedRow {
+	k := RecordProductKey(vendor, product)
+	if k.Vendor == "" || k.Product == "" || productid.Norm(product) == "multipleproducts" {
+		return nil
+	}
+	var out []AffectedRow
+	for _, r := range CutCatchAll(ranges) {
+		if r.Origin != OriginCNA || r.Part != "" || !r.Generic() || r.Vendor == k.Vendor && r.Product == k.Product {
+			continue
+		}
+		row, ok := r.MatchRow()
+		if !ok {
+			continue
+		}
+		row.AffectedOnly, row.VendorList = true, false
+		out = append(out, row)
+	}
+	return out
 }
 
 // KEVRecordRows is the view of kevRecordView for one CVE: of its record ranges, the CNA's rows of the product an exploited-list entry

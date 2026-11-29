@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 )
@@ -79,10 +80,28 @@ type AIProduct struct {
 	Publisher, Name string // IdentityKey of the line
 	// Family: the AI said the program is only a part of the product's family (MatchFamily): stored and counted, it opens nothing.
 	Family bool `json:",omitempty"`
+	// Method is IdentityMetadata when the line's package metadata gave the product (metaidentity.go: Publisher is then the CNA,
+	// metaPublisher, and Name the package's name), "" for the AI's choice. Both are weak alike: they only open.
+	Method string `json:",omitempty"`
+	// CPE is a CPE 2.3 name the product is also known by (the index's, metaidentity.go), "" when none.
+	CPE string `json:",omitempty"`
+	// Basis says which of the package's fields pointed at the vendor (an identity from metadata), "" otherwise.
+	Basis string `json:",omitempty"`
 }
 
-// ids are the identities the matcher reads the chosen product by (marked ai): its names as a CPE's (unless it is a record key) and as
-// a CVE record's product key.
+// method is the identity method of the choice: IdentityMetadata, IdentityAIFamily or IdentityAI.
+func (p *AIProduct) method() string {
+	switch {
+	case p.Method == IdentityMetadata:
+		return IdentityMetadata
+	case p.Family:
+		return IdentityAIFamily
+	}
+	return IdentityAI
+}
+
+// ids are the identities the matcher reads the chosen product by (marked weak): its names as a CPE's (unless it is a record key) and
+// as a CVE record's product key, and the names of its CPE when it has one.
 func (p *AIProduct) ids() []identity {
 	if p == nil || p.Family {
 		return nil
@@ -91,16 +110,22 @@ func (p *AIProduct) ids() []identity {
 	if v == "" || pr == "" {
 		return nil
 	}
-	out := []identity{{vendor: v, product: pr, record: true, ai: true}}
+	out := []identity{{vendor: v, product: pr, record: true, weak: true}}
 	if !p.Record {
-		out = append(out, identity{vendor: v, product: pr, ai: true})
+		out = append(out, identity{vendor: v, product: pr, weak: true})
+	}
+	if cv, cp, ok := cpeVendorProduct(p.CPE); ok {
+		if id := (identity{vendor: productid.Norm(cv), product: productid.Norm(cp), weak: true}); id.ok() && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
 	}
 	return out
 }
 
 // note is the identity a finding opened through the product rests on (Evidence.Identity).
 func (p *AIProduct) note() *IdentityNote {
-	return &IdentityNote{Method: IdentityAI, Vendor: p.Vendor, Product: p.Product, Title: p.Title, Publisher: p.Publisher, Name: p.Name}
+	return &IdentityNote{Method: cmpNonEmpty(p.Method, IdentityAI), Vendor: p.Vendor, Product: p.Product, Title: p.Title, Publisher: p.Publisher,
+		Name: p.Name, Basis: p.Basis}
 }
 
 // Identifier is what the identification needs from outside findings (the binary's adapter over feeds and the ai module). nil: no
@@ -227,12 +252,15 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 	return out, nil
 }
 
-// aiProductOf is the product the AI chose for line sw (Family set when it is only a part of that product's family), nil when it chose
-// none, a person rejected it, or the line has names of its own that standard data reads (a CPE, a distribution package, a catalogue
-// alias).
-func (ids *identities) aiProductOf(sw Software) *AIProduct {
-	if len(ids.ai) == 0 || sw.CPE != "" || sw.Packaged || sw.Guess ||
+// aiProductOf is the product the AI chose for line sw of a device of operating system osName (Family set when it is only a part of
+// that product's family), nil when it chose none, a person rejected it, or the line has names of its own that standard data reads (a
+// CPE, a distribution's own package, a catalogue alias). A package is the AI's only when it is a vendor's (aiPackage).
+func (ids *identities) aiProductOf(sw Software, osName string) *AIProduct {
+	if len(ids.ai) == 0 || sw.CPE != "" || sw.Guess ||
 		len(cpeAliases[identity{vendor: productid.Norm(sw.Vendor), product: productid.Norm(sw.Product)}]) > 0 {
+		return nil
+	}
+	if !aiPackage(sw) || sw.Packaged && newSWInfo(sw, osName).pkgBuilt() {
 		return nil
 	}
 	pub, name, ok := IdentityKey(sw)
@@ -248,8 +276,8 @@ func (ids *identities) aiProductOf(sw Software) *AIProduct {
 		Publisher: pub, Name: name, Family: r.Fit == MatchFamily}
 }
 
-// withAIProducts gives each line of a the product the AI chose for it (Software.AIProduct). The rows are copied before any is
-// changed: the inventory's answer may be shared.
+// withAIProducts gives each line of a the product chosen for it (Software.AIProduct): the one its package metadata names
+// (metaidentity.go), else the one the AI chose. The rows are copied before any is changed: the inventory's answer may be shared.
 func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 	ids, err := s.identities(ctx)
 	if err != nil {
@@ -258,19 +286,24 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 	if len(ids.rejectedBy) > 0 {
 		a.rejectedBy = ids.rejectedBy
 	}
-	if len(ids.ai) == 0 {
+	if s.cfg.Makers == nil && len(ids.ai) == 0 {
 		return nil
 	}
-	copied := false
-	for i := range a.Software {
-		p := ids.aiProductOf(a.Software[i])
-		if p == nil {
-			continue
+	sws := slices.Clone(a.Software)
+	changed, err := s.withMetaProducts(ctx, sws, a.OS, ids)
+	if err != nil {
+		return err
+	}
+	for i := range sws {
+		if sws[i].AIProduct != nil {
+			continue // its metadata names its product: the AI is not asked about it
 		}
-		if !copied {
-			a.Software, copied = slices.Clone(a.Software), true
+		if p := ids.aiProductOf(sws[i], a.OS); p != nil {
+			sws[i].AIProduct, changed = p, true
 		}
-		a.Software[i].AIProduct = p
+	}
+	if changed {
+		a.Software = sws
 	}
 	return nil
 }
@@ -278,7 +311,7 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 // identityRejectedBy is the person who said the software of f is not the product the AI chose for it ("Not this product"), "" when f
 // does not rest on the AI's choice or nobody rejected that product.
 func identityRejectedBy(a Asset, f Finding) string {
-	if f.Evidence == nil || f.Evidence.Identity == nil || f.Evidence.Identity.Method != IdentityAI {
+	if f.Evidence == nil || f.Evidence.Identity == nil || !weakMethod(f.Evidence.Identity.Method) {
 		return ""
 	}
 	n := f.Evidence.Identity
@@ -304,24 +337,40 @@ func (i aiInventory) MatchInput(ctx context.Context, assetID string) (Asset, boo
 	return a, true, nil
 }
 
-// identityAsk is one unidentified line as the identification asks about it: its name key, and its names and version as read.
+// identityAsk is one unidentified line as the identification asks about it: its name key, and its names and version as read; and, when
+// its package metadata points at vendors without naming one product (metaTie), those vendors as the AI is told who published it
+// (maker) and their products, offered first (index).
 type identityAsk struct {
 	key                               nameKey
 	vendor, product, display, version string
+	maker                             string
+	index                             []CatalogueProduct
 }
 
 // unlinkedOf is line s of a match as the identification asks about it, when s has no identity of its own (none, or only the AI's) and
 // its version is the device's or a person's word (only such a version may open a finding on no exploited list): ok false otherwise. A
 // line the AI identified is asked again only when its product leaves the candidates (identify).
 func unlinkedOf(s Software, in swInfo, method string) (identityAsk, bool) {
-	if method != IdentityNone && method != IdentityAI && method != IdentityAIFamily || s.Guess || !in.given || !trustedReading(s) {
+	if method != IdentityNone && method != IdentityAI && method != IdentityAIFamily || s.Guess || !in.given || !trustedReading(s) || !aiPackage(s) {
 		return identityAsk{}, false
 	}
 	pub, name, ok := IdentityKey(s)
 	if !ok {
 		return identityAsk{}, false
 	}
-	return identityAsk{key: nameKey{pub, name}, vendor: s.Vendor, product: s.Product, display: s.Display, version: s.Version}, true
+	ask := identityAsk{key: nameKey{pub, name}, vendor: s.Vendor, product: s.Product, display: s.Display, version: s.Version}
+	if t := s.metaTie; t != nil {
+		ask.maker, ask.index = t.maker, t.cands
+	}
+	return ask, true
+}
+
+// aiPackage says the AI may identify line s as far as its packaging goes: a program that is no package, or a package another party
+// than the distribution built as its package manager tells (PkgOrigin vendor) or whose metadata points at vendors (metaTie). A
+// distribution's package, even one whose release has no distribution revision (a native package such as a metapackage), is not:
+// the distribution's data speaks for it, and an AI's product for it (the distribution itself) would only repeat the device's own OS.
+func aiPackage(s Software) bool {
+	return !s.Packaged || s.PkgOrigin == observe.OriginVendor || s.metaTie != nil
 }
 
 // identityState is the one identification run at a time.
@@ -420,9 +469,10 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		if s.ident.waiting(a.key, now) {
 			continue // a call about it failed less than a day ago
 		}
-		cands := ix.identityCandidates(strings.Fields(a.key.publisher), strings.Fields(a.key.name), ids.rejected[a.key])
+		cands := withIndex(a.index, ix.identityCandidates(strings.Fields(a.key.publisher), strings.Fields(a.key.name), ids.rejected[a.key]),
+			ids.rejected[a.key])
 		if len(cands) == 0 {
-			continue // no catalogue product shares a word with it: it stays none, and nothing is asked
+			continue // no catalogue product shares a word with it and its metadata names none: it stays none, and nothing is asked
 		}
 		if r, ok := ids.ai[a.key]; ok && !askAgain(r, cands, now) {
 			continue
@@ -460,7 +510,7 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 		batch := due[i:min(i+identityBatch, len(due))]
 		req := IdentifyRequest{}
 		for k, d := range batch {
-			it := IdentifyItem{Index: k + 1, Publisher: scrub.clean(d.ask.vendor), Name: scrub.clean(cmpNonEmpty(d.ask.display, d.ask.product)),
+			it := IdentifyItem{Index: k + 1, Publisher: scrub.clean(cmpNonEmpty(d.ask.maker, d.ask.vendor)), Name: scrub.clean(cmpNonEmpty(d.ask.display, d.ask.product)),
 				Version: scrub.clean(d.ask.version)}
 			for _, c := range d.cands {
 				it.Candidates = append(it.Candidates, IdentifyCandidate{ID: c.ID, Title: c.Title, Product: c.Product.Vendor + ":" + c.Product.Product, CVEs: c.Product.CVEs})
@@ -573,7 +623,7 @@ func verifyChoices(batch []identityDue, ans IdentifyAnswer, now time.Time) []ide
 				if cand.ID != c.Choice {
 					continue
 				}
-				if !sharesNameWord(cand.Product.Product, strings.Fields(d.ask.key.name)) {
+				if !sharesNameWord(cand.Product.Product, strings.Fields(d.ask.key.name)) && (!cand.index || !sharesNameWord(cand.Title, strings.Fields(d.ask.key.name))) {
 					r.Reason = "The AI chose a product whose name shares no word with the software's."
 					break
 				}
@@ -612,6 +662,10 @@ func (s *Service) storeIdentities(ctx context.Context, rows []identityRow) error
 	return err
 }
 
+// weakMethod says an identity method is a chosen product's (the AI's or the package metadata's): only such an identity opens a
+// finding a person can undo with "Not this product".
+func weakMethod(m string) bool { return m == IdentityAI || m == IdentityMetadata }
+
 // ErrNoIdentity says the finding does not rest on the AI's identification of its software.
 var ErrNoIdentity = &APIError{"not_found", 404, "This finding does not rest on the AI's identification of its software."}
 
@@ -619,7 +673,8 @@ var ErrNoIdentity = &APIError{"not_found", 404, "This finding does not rest on t
 // stored as not this software's for its name (every device, audited), the AI's choice is dropped, and the finding's device and every
 // device whose last match had a line of that name are matched again at once (the findings close as a correction of
 // the box's data; any other device follows at its next match, whose input the rejection changed). The AI may be asked again; that product
-// is never offered for the name again.
+// is never offered for the name again. On a finding its package metadata opened (IdentityMetadata) it is the same, per package name and
+// CNA: the metadata never gives that package the product again (it goes to the AI with the vendor's other products).
 func (s *Service) RejectIdentity(ctx context.Context, findingID, user string) error {
 	if err := ValidUser(user); err != nil {
 		return err
@@ -628,10 +683,14 @@ func (s *Service) RejectIdentity(ctx context.Context, findingID, user string) er
 	if err != nil {
 		return err
 	}
-	if f.Evidence == nil || f.Evidence.Identity == nil || f.Evidence.Identity.Method != IdentityAI {
+	if f.Evidence == nil || f.Evidence.Identity == nil || !weakMethod(f.Evidence.Identity.Method) {
 		return ErrNoIdentity
 	}
 	n := *f.Evidence.Identity
+	action, as := "findings.ai_identity_rejected", "as the AI chose"
+	if n.Method == IdentityMetadata {
+		action, as = "findings.metadata_identity_rejected", "as its package metadata pointed at"
+	}
 	var devices []string
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, _ func(string, any)) error {
 		var r identityRow
@@ -654,9 +713,9 @@ func (s *Service) RejectIdentity(ctx context.Context, findingID, user string) er
 			return fmt.Errorf("findings: dropping an identity: %w", err)
 		}
 		devices = slices.Compact(slices.Sorted(slices.Values(append(s.covers.withName(nameKey{n.Publisher, n.Name}), f.AssetID))))
-		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "findings.ai_identity_rejected", Target: f.ID,
-			Detail: clipBytes(fmt.Sprintf("%s: the software %q is not %s (%s:%s), as the AI chose; applies to every device with it", f.CVE, n.Name,
-				cmpNonEmpty(n.Title, n.Product), n.Vendor, n.Product), 500)})
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: action, Target: f.ID,
+			Detail: clipBytes(fmt.Sprintf("%s: the software %q is not %s (%s:%s), %s; applies to every device with it", f.CVE, n.Name,
+				cmpNonEmpty(n.Title, n.Product), n.Vendor, n.Product, as), 500)})
 	})
 	s.idCache.drop()
 	if err != nil {

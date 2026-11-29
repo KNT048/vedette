@@ -186614,6 +186614,8 @@ func (s *FindingsGetFindingsCoverageOKIdentityItemMethod) Decode(d *jx.Decoder) 
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue
 	case FindingsGetFindingsCoverageOKIdentityItemMethodRecord:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodRecord
+	case FindingsGetFindingsCoverageOKIdentityItemMethodMetadata:
+		*s = FindingsGetFindingsCoverageOKIdentityItemMethodMetadata
 	case FindingsGetFindingsCoverageOKIdentityItemMethodAi:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodAi
 	case FindingsGetFindingsCoverageOKIdentityItemMethodAiFamily:
@@ -207168,7 +207170,7 @@ func (s *FindingsGetFindingsIDViewOKIdentity) Encode(e *jx.Encoder) {
 func (s *FindingsGetFindingsIDViewOKIdentity) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("method")
-		e.Str("ai")
+		s.Method.Encode(e)
 	}
 	{
 		e.FieldStart("model")
@@ -207213,9 +207215,7 @@ func (s *FindingsGetFindingsIDViewOKIdentity) Decode(d *jx.Decoder) error {
 		case "method":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Method = string(v)
-				if err != nil {
+				if err := s.Method.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -207334,6 +207334,46 @@ func (s *FindingsGetFindingsIDViewOKIdentity) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsIDViewOKIdentity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsIDViewOKIdentityMethod as json.
+func (s FindingsGetFindingsIDViewOKIdentityMethod) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsIDViewOKIdentityMethod from json.
+func (s *FindingsGetFindingsIDViewOKIdentityMethod) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsIDViewOKIdentityMethod to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsIDViewOKIdentityMethod(v) {
+	case FindingsGetFindingsIDViewOKIdentityMethodAi:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodAi
+	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
+	default:
+		*s = FindingsGetFindingsIDViewOKIdentityMethod(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsIDViewOKIdentityMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsIDViewOKIdentityMethod) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -254834,7 +254874,7 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) Encode(e *jx.Encoder) {
 func (s *FindingsPostFindingsIDReopenOKIdentity) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("method")
-		e.Str("ai")
+		s.Method.Encode(e)
 	}
 	{
 		e.FieldStart("model")
@@ -254879,9 +254919,7 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) Decode(d *jx.Decoder) error {
 		case "method":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Method = string(v)
-				if err != nil {
+				if err := s.Method.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -255000,6 +255038,46 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsPostFindingsIDReopenOKIdentity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsPostFindingsIDReopenOKIdentityMethod as json.
+func (s FindingsPostFindingsIDReopenOKIdentityMethod) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsPostFindingsIDReopenOKIdentityMethod from json.
+func (s *FindingsPostFindingsIDReopenOKIdentityMethod) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsPostFindingsIDReopenOKIdentityMethod to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsPostFindingsIDReopenOKIdentityMethod(v) {
+	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodAi
+	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
+	default:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethod(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsPostFindingsIDReopenOKIdentityMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsPostFindingsIDReopenOKIdentityMethod) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -260645,7 +260723,7 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) Encode(e *jx.Encoder) {
 func (s *FindingsPostFindingsIDUnverifyOKIdentity) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("method")
-		e.Str("ai")
+		s.Method.Encode(e)
 	}
 	{
 		e.FieldStart("model")
@@ -260690,9 +260768,7 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) Decode(d *jx.Decoder) error {
 		case "method":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Method = string(v)
-				if err != nil {
+				if err := s.Method.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -260811,6 +260887,46 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) MarshalJSON() ([]byte, error)
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsPostFindingsIDUnverifyOKIdentity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsPostFindingsIDUnverifyOKIdentityMethod as json.
+func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsPostFindingsIDUnverifyOKIdentityMethod from json.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsPostFindingsIDUnverifyOKIdentityMethod to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsPostFindingsIDUnverifyOKIdentityMethod(v) {
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAi
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
+	default:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethod(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -266360,7 +266476,7 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) Encode(e *jx.Encoder) {
 func (s *FindingsPostFindingsIDVerifyOKIdentity) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("method")
-		e.Str("ai")
+		s.Method.Encode(e)
 	}
 	{
 		e.FieldStart("model")
@@ -266405,9 +266521,7 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) Decode(d *jx.Decoder) error {
 		case "method":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Method = string(v)
-				if err != nil {
+				if err := s.Method.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -266526,6 +266640,46 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsPostFindingsIDVerifyOKIdentity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsPostFindingsIDVerifyOKIdentityMethod as json.
+func (s FindingsPostFindingsIDVerifyOKIdentityMethod) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsPostFindingsIDVerifyOKIdentityMethod from json.
+func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsPostFindingsIDVerifyOKIdentityMethod to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsPostFindingsIDVerifyOKIdentityMethod(v) {
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAi
+	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
+	default:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethod(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsPostFindingsIDVerifyOKIdentityMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -98318,10 +98318,11 @@ func (s *FindingsGetFindingsCoverageOKDecidedItem) SetNotAffected(val int) {
 type FindingsGetFindingsCoverageOKIdentityItem struct {
 	Lines int `json:"lines"`
 	// Stated: the source states the product (a CPE, a distribution package); catalogue: the product
-	// catalogue names it; record: its own name reaches a CVE record or NVD row; ai: the customer's AI
-	// chose its product among the catalogue's; ai_family: the AI said it is only a part of a catalogue
-	// product's family (an agent, a client), which opens no finding; none: nothing in the catalogue is
-	// matched to it.
+	// catalogue names it; record: its own name reaches a CVE record or NVD row; metadata: its package
+	// metadata points at one vendor whose own product its package name spells (a vendor repository's
+	// package; only opens findings); ai: the customer's AI chose its product among the catalogue's;
+	// ai_family: the AI said it is only a part of a catalogue product's family (an agent, a client), which
+	// opens no finding; none: nothing in the catalogue is matched to it.
 	Method FindingsGetFindingsCoverageOKIdentityItemMethod `json:"method"`
 }
 
@@ -98346,16 +98347,18 @@ func (s *FindingsGetFindingsCoverageOKIdentityItem) SetMethod(val FindingsGetFin
 }
 
 // Stated: the source states the product (a CPE, a distribution package); catalogue: the product
-// catalogue names it; record: its own name reaches a CVE record or NVD row; ai: the customer's AI
-// chose its product among the catalogue's; ai_family: the AI said it is only a part of a catalogue
-// product's family (an agent, a client), which opens no finding; none: nothing in the catalogue is
-// matched to it.
+// catalogue names it; record: its own name reaches a CVE record or NVD row; metadata: its package
+// metadata points at one vendor whose own product its package name spells (a vendor repository's
+// package; only opens findings); ai: the customer's AI chose its product among the catalogue's;
+// ai_family: the AI said it is only a part of a catalogue product's family (an agent, a client), which
+// opens no finding; none: nothing in the catalogue is matched to it.
 type FindingsGetFindingsCoverageOKIdentityItemMethod string
 
 const (
 	FindingsGetFindingsCoverageOKIdentityItemMethodStated    FindingsGetFindingsCoverageOKIdentityItemMethod = "stated"
 	FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue FindingsGetFindingsCoverageOKIdentityItemMethod = "catalogue"
 	FindingsGetFindingsCoverageOKIdentityItemMethodRecord    FindingsGetFindingsCoverageOKIdentityItemMethod = "record"
+	FindingsGetFindingsCoverageOKIdentityItemMethodMetadata  FindingsGetFindingsCoverageOKIdentityItemMethod = "metadata"
 	FindingsGetFindingsCoverageOKIdentityItemMethodAi        FindingsGetFindingsCoverageOKIdentityItemMethod = "ai"
 	FindingsGetFindingsCoverageOKIdentityItemMethodAiFamily  FindingsGetFindingsCoverageOKIdentityItemMethod = "ai_family"
 	FindingsGetFindingsCoverageOKIdentityItemMethodNone      FindingsGetFindingsCoverageOKIdentityItemMethod = "none"
@@ -98367,6 +98370,7 @@ func (FindingsGetFindingsCoverageOKIdentityItemMethod) AllValues() []FindingsGet
 		FindingsGetFindingsCoverageOKIdentityItemMethodStated,
 		FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue,
 		FindingsGetFindingsCoverageOKIdentityItemMethodRecord,
+		FindingsGetFindingsCoverageOKIdentityItemMethodMetadata,
 		FindingsGetFindingsCoverageOKIdentityItemMethodAi,
 		FindingsGetFindingsCoverageOKIdentityItemMethodAiFamily,
 		FindingsGetFindingsCoverageOKIdentityItemMethodNone,
@@ -98381,6 +98385,8 @@ func (s FindingsGetFindingsCoverageOKIdentityItemMethod) MarshalText() ([]byte, 
 	case FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue:
 		return []byte(s), nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodRecord:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKIdentityItemMethodMetadata:
 		return []byte(s), nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodAi:
 		return []byte(s), nil
@@ -98404,6 +98410,9 @@ func (s *FindingsGetFindingsCoverageOKIdentityItemMethod) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodRecord:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodRecord
+		return nil
+	case FindingsGetFindingsCoverageOKIdentityItemMethodMetadata:
+		*s = FindingsGetFindingsCoverageOKIdentityItemMethodMetadata
 		return nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodAi:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodAi
@@ -109044,8 +109053,8 @@ type FindingsGetFindingsIDViewOK struct {
 	// Null while open.
 	Handled NilFindingsGetFindingsIDViewOKHandled `json:"handled"`
 	ID      string                                `json:"id"`
-	// A finding opened through the AI's identification of its software: labelled "Identified by AI as ",
-	// with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
+	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsGetFindingsIDViewOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -112266,25 +112275,31 @@ func (s *FindingsGetFindingsIDViewOKHandledVia) UnmarshalText(data []byte) error
 	}
 }
 
-// The software of the finding is named by no standard data; the customer's AI chose its product among
-// candidates the box generated from its own catalogue, and the version is inside that product's
-// affected range. A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// The software of the finding is named by no standard data; its product was chosen for it (by the
+// customer's AI among candidates the box generated, or from the package's own metadata), and the
+// version is inside that product's affected range. Such a choice only opens findings, never decides
+// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsGetFindingsIDViewOKIdentity struct {
-	Method string `json:"method"`
-	// The model that chose; "" when the choice is no longer stored.
+	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
+	Method FindingsGetFindingsIDViewOKIdentityMethod `json:"method"`
+	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
 	// The catalogue product as the CVE data writes it (vendor and product of a CPE, or a CVE record's
 	// product key).
 	Product string `json:"product"`
-	// The AI's reason; "" when the choice is no longer stored.
+	// The AI's reason ("" when the choice is no longer stored); for metadata, which of the package's
+	// fields pointed at the vendor.
 	Reason string `json:"reason"`
-	// The readable name of the catalogue product the AI chose ("Identified by AI as ").
+	// The readable name of the chosen product ("Identified by AI as ", "Identified from package metadata
+	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
 }
 
 // GetMethod returns the value of Method.
-func (s *FindingsGetFindingsIDViewOKIdentity) GetMethod() string {
+func (s *FindingsGetFindingsIDViewOKIdentity) GetMethod() FindingsGetFindingsIDViewOKIdentityMethod {
 	return s.Method
 }
 
@@ -112314,7 +112329,7 @@ func (s *FindingsGetFindingsIDViewOKIdentity) GetVendor() string {
 }
 
 // SetMethod sets the value of Method.
-func (s *FindingsGetFindingsIDViewOKIdentity) SetMethod(val string) {
+func (s *FindingsGetFindingsIDViewOKIdentity) SetMethod(val FindingsGetFindingsIDViewOKIdentityMethod) {
 	s.Method = val
 }
 
@@ -112341,6 +112356,50 @@ func (s *FindingsGetFindingsIDViewOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsGetFindingsIDViewOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
+type FindingsGetFindingsIDViewOKIdentityMethod string
+
+const (
+	FindingsGetFindingsIDViewOKIdentityMethodAi       FindingsGetFindingsIDViewOKIdentityMethod = "ai"
+	FindingsGetFindingsIDViewOKIdentityMethodMetadata FindingsGetFindingsIDViewOKIdentityMethod = "metadata"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKIdentityMethod values.
+func (FindingsGetFindingsIDViewOKIdentityMethod) AllValues() []FindingsGetFindingsIDViewOKIdentityMethod {
+	return []FindingsGetFindingsIDViewOKIdentityMethod{
+		FindingsGetFindingsIDViewOKIdentityMethodAi,
+		FindingsGetFindingsIDViewOKIdentityMethodMetadata,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKIdentityMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKIdentityMethod) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKIdentityMethod(data) {
+	case FindingsGetFindingsIDViewOKIdentityMethodAi:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodAi
+		return nil
+	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // An open finding that was handled before: the line that says why it is open again.
@@ -141477,8 +141536,8 @@ type FindingsPostFindingsIDReopenOK struct {
 	// Null while open.
 	Handled NilFindingsPostFindingsIDReopenOKHandled `json:"handled"`
 	ID      string                                   `json:"id"`
-	// A finding opened through the AI's identification of its software: labelled "Identified by AI as ",
-	// with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
+	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDReopenOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -144699,25 +144758,31 @@ func (s *FindingsPostFindingsIDReopenOKHandledVia) UnmarshalText(data []byte) er
 	}
 }
 
-// The software of the finding is named by no standard data; the customer's AI chose its product among
-// candidates the box generated from its own catalogue, and the version is inside that product's
-// affected range. A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// The software of the finding is named by no standard data; its product was chosen for it (by the
+// customer's AI among candidates the box generated, or from the package's own metadata), and the
+// version is inside that product's affected range. Such a choice only opens findings, never decides
+// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsPostFindingsIDReopenOKIdentity struct {
-	Method string `json:"method"`
-	// The model that chose; "" when the choice is no longer stored.
+	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
+	Method FindingsPostFindingsIDReopenOKIdentityMethod `json:"method"`
+	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
 	// The catalogue product as the CVE data writes it (vendor and product of a CPE, or a CVE record's
 	// product key).
 	Product string `json:"product"`
-	// The AI's reason; "" when the choice is no longer stored.
+	// The AI's reason ("" when the choice is no longer stored); for metadata, which of the package's
+	// fields pointed at the vendor.
 	Reason string `json:"reason"`
-	// The readable name of the catalogue product the AI chose ("Identified by AI as ").
+	// The readable name of the chosen product ("Identified by AI as ", "Identified from package metadata
+	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
 }
 
 // GetMethod returns the value of Method.
-func (s *FindingsPostFindingsIDReopenOKIdentity) GetMethod() string {
+func (s *FindingsPostFindingsIDReopenOKIdentity) GetMethod() FindingsPostFindingsIDReopenOKIdentityMethod {
 	return s.Method
 }
 
@@ -144747,7 +144812,7 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) GetVendor() string {
 }
 
 // SetMethod sets the value of Method.
-func (s *FindingsPostFindingsIDReopenOKIdentity) SetMethod(val string) {
+func (s *FindingsPostFindingsIDReopenOKIdentity) SetMethod(val FindingsPostFindingsIDReopenOKIdentityMethod) {
 	s.Method = val
 }
 
@@ -144774,6 +144839,50 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsPostFindingsIDReopenOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
+type FindingsPostFindingsIDReopenOKIdentityMethod string
+
+const (
+	FindingsPostFindingsIDReopenOKIdentityMethodAi       FindingsPostFindingsIDReopenOKIdentityMethod = "ai"
+	FindingsPostFindingsIDReopenOKIdentityMethodMetadata FindingsPostFindingsIDReopenOKIdentityMethod = "metadata"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKIdentityMethod values.
+func (FindingsPostFindingsIDReopenOKIdentityMethod) AllValues() []FindingsPostFindingsIDReopenOKIdentityMethod {
+	return []FindingsPostFindingsIDReopenOKIdentityMethod{
+		FindingsPostFindingsIDReopenOKIdentityMethodAi,
+		FindingsPostFindingsIDReopenOKIdentityMethodMetadata,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKIdentityMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKIdentityMethod) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKIdentityMethod(data) {
+	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodAi
+		return nil
+	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // An open finding that was handled before: the line that says why it is open again.
@@ -145733,8 +145842,8 @@ type FindingsPostFindingsIDUnverifyOK struct {
 	// Null while open.
 	Handled NilFindingsPostFindingsIDUnverifyOKHandled `json:"handled"`
 	ID      string                                     `json:"id"`
-	// A finding opened through the AI's identification of its software: labelled "Identified by AI as ",
-	// with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
+	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDUnverifyOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -148955,25 +149064,31 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledVia) UnmarshalText(data []byte) 
 	}
 }
 
-// The software of the finding is named by no standard data; the customer's AI chose its product among
-// candidates the box generated from its own catalogue, and the version is inside that product's
-// affected range. A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// The software of the finding is named by no standard data; its product was chosen for it (by the
+// customer's AI among candidates the box generated, or from the package's own metadata), and the
+// version is inside that product's affected range. Such a choice only opens findings, never decides
+// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsPostFindingsIDUnverifyOKIdentity struct {
-	Method string `json:"method"`
-	// The model that chose; "" when the choice is no longer stored.
+	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
+	Method FindingsPostFindingsIDUnverifyOKIdentityMethod `json:"method"`
+	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
 	// The catalogue product as the CVE data writes it (vendor and product of a CPE, or a CVE record's
 	// product key).
 	Product string `json:"product"`
-	// The AI's reason; "" when the choice is no longer stored.
+	// The AI's reason ("" when the choice is no longer stored); for metadata, which of the package's
+	// fields pointed at the vendor.
 	Reason string `json:"reason"`
-	// The readable name of the catalogue product the AI chose ("Identified by AI as ").
+	// The readable name of the chosen product ("Identified by AI as ", "Identified from package metadata
+	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
 }
 
 // GetMethod returns the value of Method.
-func (s *FindingsPostFindingsIDUnverifyOKIdentity) GetMethod() string {
+func (s *FindingsPostFindingsIDUnverifyOKIdentity) GetMethod() FindingsPostFindingsIDUnverifyOKIdentityMethod {
 	return s.Method
 }
 
@@ -149003,7 +149118,7 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) GetVendor() string {
 }
 
 // SetMethod sets the value of Method.
-func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetMethod(val string) {
+func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetMethod(val FindingsPostFindingsIDUnverifyOKIdentityMethod) {
 	s.Method = val
 }
 
@@ -149030,6 +149145,50 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
+type FindingsPostFindingsIDUnverifyOKIdentityMethod string
+
+const (
+	FindingsPostFindingsIDUnverifyOKIdentityMethodAi       FindingsPostFindingsIDUnverifyOKIdentityMethod = "ai"
+	FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata FindingsPostFindingsIDUnverifyOKIdentityMethod = "metadata"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKIdentityMethod values.
+func (FindingsPostFindingsIDUnverifyOKIdentityMethod) AllValues() []FindingsPostFindingsIDUnverifyOKIdentityMethod {
+	return []FindingsPostFindingsIDUnverifyOKIdentityMethod{
+		FindingsPostFindingsIDUnverifyOKIdentityMethodAi,
+		FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKIdentityMethod(data) {
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAi
+		return nil
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // An open finding that was handled before: the line that says why it is open again.
@@ -149975,8 +150134,8 @@ type FindingsPostFindingsIDVerifyOK struct {
 	// Null while open.
 	Handled NilFindingsPostFindingsIDVerifyOKHandled `json:"handled"`
 	ID      string                                   `json:"id"`
-	// A finding opened through the AI's identification of its software: labelled "Identified by AI as ",
-	// with "Not this product". null for any other finding.
+	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
+	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDVerifyOKIdentity `json:"identity"`
 	// The last match that still detected it.
 	LastSeen time.Time `json:"last_seen"`
@@ -153197,25 +153356,31 @@ func (s *FindingsPostFindingsIDVerifyOKHandledVia) UnmarshalText(data []byte) er
 	}
 }
 
-// The software of the finding is named by no standard data; the customer's AI chose its product among
-// candidates the box generated from its own catalogue, and the version is inside that product's
-// affected range. A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// The software of the finding is named by no standard data; its product was chosen for it (by the
+// customer's AI among candidates the box generated, or from the package's own metadata), and the
+// version is inside that product's affected range. Such a choice only opens findings, never decides
+// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsPostFindingsIDVerifyOKIdentity struct {
-	Method string `json:"method"`
-	// The model that chose; "" when the choice is no longer stored.
+	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
+	Method FindingsPostFindingsIDVerifyOKIdentityMethod `json:"method"`
+	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
 	// The catalogue product as the CVE data writes it (vendor and product of a CPE, or a CVE record's
 	// product key).
 	Product string `json:"product"`
-	// The AI's reason; "" when the choice is no longer stored.
+	// The AI's reason ("" when the choice is no longer stored); for metadata, which of the package's
+	// fields pointed at the vendor.
 	Reason string `json:"reason"`
-	// The readable name of the catalogue product the AI chose ("Identified by AI as ").
+	// The readable name of the chosen product ("Identified by AI as ", "Identified from package metadata
+	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
 }
 
 // GetMethod returns the value of Method.
-func (s *FindingsPostFindingsIDVerifyOKIdentity) GetMethod() string {
+func (s *FindingsPostFindingsIDVerifyOKIdentity) GetMethod() FindingsPostFindingsIDVerifyOKIdentityMethod {
 	return s.Method
 }
 
@@ -153245,7 +153410,7 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) GetVendor() string {
 }
 
 // SetMethod sets the value of Method.
-func (s *FindingsPostFindingsIDVerifyOKIdentity) SetMethod(val string) {
+func (s *FindingsPostFindingsIDVerifyOKIdentity) SetMethod(val FindingsPostFindingsIDVerifyOKIdentityMethod) {
 	s.Method = val
 }
 
@@ -153272,6 +153437,50 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsPostFindingsIDVerifyOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
+type FindingsPostFindingsIDVerifyOKIdentityMethod string
+
+const (
+	FindingsPostFindingsIDVerifyOKIdentityMethodAi       FindingsPostFindingsIDVerifyOKIdentityMethod = "ai"
+	FindingsPostFindingsIDVerifyOKIdentityMethodMetadata FindingsPostFindingsIDVerifyOKIdentityMethod = "metadata"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKIdentityMethod values.
+func (FindingsPostFindingsIDVerifyOKIdentityMethod) AllValues() []FindingsPostFindingsIDVerifyOKIdentityMethod {
+	return []FindingsPostFindingsIDVerifyOKIdentityMethod{
+		FindingsPostFindingsIDVerifyOKIdentityMethodAi,
+		FindingsPostFindingsIDVerifyOKIdentityMethodMetadata,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKIdentityMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKIdentityMethod(data) {
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAi
+		return nil
+	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // An open finding that was handled before: the line that says why it is open again.

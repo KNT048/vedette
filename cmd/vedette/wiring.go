@@ -364,7 +364,7 @@ func declaredOS(d inventory.MatchDevice, candidates []string) (id, version strin
 func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	out := findings.Software{ID: s.ID, Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, KevKeys: s.KevKeys, CPE: s.CPE,
 		Source: s.Source, Packaged: s.Packaged, PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, ReportedSource: s.ReportedSource, Correction: s.Correction, Superseded: s.Superseded,
-		Key: s.Key, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin}
+		Key: s.Key, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta}
 	if t, err := time.Parse(time.RFC3339Nano, s.MarkedAt); err == nil {
 		out.MarkedAt = t
 	}
@@ -1021,6 +1021,9 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Bus != nil {
 		cfg.Publisher = findingsPublisher{d.Bus}
 	}
+	// a vendor's package no catalogue names gets its product from its package metadata and feeds' identity index (metaidentity.go)
+	makers := &findingsMakers{st: fs.Store(), on: feed.on}
+	cfg.Makers = makers.answer
 	if d.Findings, err = findings.NewService(cfg); err != nil {
 		return err
 	}

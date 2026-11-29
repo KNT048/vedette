@@ -36,6 +36,7 @@ type aggregator struct {
 // Caps of one run. A page past maxPagesPerDomain, or a record past maxRecords, waits for a later run (the order of the pages of one
 // domain turns with the day, so every page is reached in time).
 const (
+	rankIDs           = 2 // ids of one fact counted to order the reading (acceptance counts them all)
 	maxPagesPerDomain = 20
 	maxRecords        = 2000
 )
@@ -151,7 +152,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		}
 	}
 	records := map[string]*cveRecord{}
-	a.fetchRecords(ctx, byNeed(recordNeed), records, rep)
+	a.fetchRecords(ctx, byNeed(recordNeed, a.now().UTC().Format(time.DateOnly)), records, rep)
 
 	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records), icannSlot, maxPagesPerDomain, a.hostGap)
 	for _, p := range pages {
@@ -341,7 +342,8 @@ func icannSlot(u string) string {
 	return cmp.Or(icannDomain(h), h)
 }
 
-// supportOf is, per fact (groupKey), how many distinct boxes sent it, before any check.
+// supportOf is, per fact (groupKey), how many distinct boxes sent it before any check, at most rankIDs: it only orders the reading,
+// and senders choose how many ids they use (acceptance counts every id, distinctContributors).
 func supportOf(items []submitted) map[string]int {
 	byKey := map[string][]candidate{}
 	for _, s := range items {
@@ -350,16 +352,28 @@ func supportOf(items []submitted) map[string]int {
 	}
 	out := make(map[string]int, len(byKey))
 	for k, ms := range byKey {
-		out[k] = distinctContributors(ms)
+		out[k] = min(distinctContributors(ms), rankIDs)
 	}
 	return out
 }
 
-// byNeed is the keys of need, the highest need first (then by name).
-func byNeed(need map[string]int) []string {
+// byNeed is the keys of need, the highest need first, ties in an order that turns with day (so a run that reaches a cap does not
+// always leave out the same keys).
+func byNeed(need map[string]int, day string) []string {
 	keys := slices.Sorted(maps.Keys(need))
-	slices.SortStableFunc(keys, func(a, b string) int { return cmp.Compare(need[b], need[a]) })
+	turn := make(map[string]uint64, len(keys))
+	for _, k := range keys {
+		turn[k] = dayTurn(day, k)
+	}
+	slices.SortStableFunc(keys, func(a, b string) int { return cmp.Or(cmp.Compare(need[b], need[a]), cmp.Compare(turn[a], turn[b])) })
 	return keys
+}
+
+// dayTurn is a key's place in the order of one day.
+func dayTurn(day, key string) uint64 {
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(day + "\x00" + key))
+	return h.Sum64()
 }
 
 // pageQueue is the pages this run reads, most needed first: a page a receiving box can re-read (rereadable) or on the product
@@ -379,9 +393,7 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		}
 		r, seen := ranks[s.URL]
 		if !seen {
-			h := fnv.New64a()
-			_, _ = h.Write([]byte(day + "\x00" + s.URL))
-			r = rank{tier: 1, turn: h.Sum64()}
+			r = rank{tier: 1, turn: dayTurn(day, s.URL)}
 		}
 		if rereadable(s.URL, records[s.CVE]) || vendorNamed(s.URL, s.Product.CPE) {
 			r.tier = 0

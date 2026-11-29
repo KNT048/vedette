@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -695,5 +696,38 @@ func TestAggregate_PagesByDomainCappedAndInOrder(t *testing.T) {
 	}
 	if len(r.feed.Items) != 2 { // the spam pages state one fact
 		t.Errorf("feed items = %d, want 2", len(r.feed.Items))
+	}
+}
+
+// Senders choose how many ids they use, so the order of reading counts at most two ids per fact (enough to put agreement first); the
+// acceptance rules count every id as before.
+func TestRanking_CountsAtMostTwoIDs(t *testing.T) {
+	t.Parallel()
+	var items []submitted
+	for i, c := range []string{contribA, contribB, contribC, "c-dddddddddddddddddddddd", "c-eeeeeeeeeeeeeeeeeeeeee"} {
+		items = append(items, submitted{Item: testItem(), contributor: c, month: "2026-11", index: i})
+	}
+	if got := supportOf(items)[groupKey(testItem())]; got != rankIDs {
+		t.Errorf("rank support = %d, want %d", got, rankIDs)
+	}
+}
+
+// The record queue keeps the facts with agreement first and turns the rest with the day, like the page queue, so a run that reaches
+// its cap of records does not always skip the same CVEs.
+func TestRecordQueue_TurnsWithTheDay(t *testing.T) {
+	t.Parallel()
+	need := map[string]int{"CVE-2026-0001": 2}
+	for i := range maxRecords + 500 {
+		need[fmt.Sprintf("CVE-2025-%05d", 10000+i)] = 1
+	}
+	d1, d2 := byNeed(need, "2026-11-29"), byNeed(need, "2026-11-30")
+	if d1[0] != "CVE-2026-0001" || d2[0] != "CVE-2026-0001" {
+		t.Errorf("the CVE with agreement is not first: %s, %s", d1[0], d2[0])
+	}
+	if !slices.Equal(d1, byNeed(need, "2026-11-29")) {
+		t.Error("the order is not the same within a day")
+	}
+	if slices.Equal(d1[:maxRecords], d2[:maxRecords]) {
+		t.Error("the CVEs within the cap are the same on two days")
 	}
 }

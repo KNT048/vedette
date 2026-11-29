@@ -87,8 +87,8 @@ const (
 	selectorRecord = "cve_record"
 	// recordReader is the revision of the reader that turns a record into ranges (recordRanges), stamped on the cursor's address
 	// (recordCursorURL). When this changes, a box reads every stored record again once: from the copies it keeps (feeds_cve_copy,
-	// recordsReparse), or from the whole list when it stored records before copies were kept. "ranges-2" keeps the versions a vendor writes in its own notation (statedRows); "ranges-3" reads VMware's ESXi
-	// versions written as words ("8.0 prior to ESXi80a-20842819", esxiTextRows); "ranges-4" keeps Juniper's fix per maintenance branch
+	// recordsReparse), or from the whole list when it stored records before copies were kept. "ranges-2" keeps the versions a vendor
+	// writes in its own notation (statedRows); "ranges-3" reads VMware's ESXi versions written as words ("8.0 prior to ESXi80a-20842819", esxiTextRows); "ranges-4" keeps Juniper's fix per maintenance branch
 	// ("22.3R2-S2, 22.3R3-S1") as one row per branch (branchFixes); "ranges-5" keeps, for a product with a version scheme, the ranges a
 	// vendor states unaffected (unaffectedRows) and the rows of an entry limited to some models, with the models (statedRows); "ranges-6"
 	// keeps a defaultStatus "unaffected" only from the vendor's own CNA (ownCNA); "ranges-7" leaves out a range inside one

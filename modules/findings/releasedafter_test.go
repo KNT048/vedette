@@ -144,6 +144,54 @@ func TestReleasedAfterFix_NeverWithoutEveryFact(t *testing.T) {
 	}
 }
 
+// An end-of-life word ("affected, but the release is out of security support": Debian's end-of-life, the reason end_of_life) on a release
+// older than the newest release the data lists as fixed was never assessed, so it does not block: the fix is stated for the newer
+// releases and the device's came after them. On the newest listed release, or on one newer than every fixed release, it blocks; so does
+// every other reason of an open row (ignored, postponed, none stated) wherever it is.
+func TestReleasedAfterFix_AnOlderReleasesEndOfLifeDoesNotBlock(t *testing.T) {
+	t.Parallel()
+	eol := func(distro, release string) DistroFix {
+		f := afterRow(distro, release, "open", "")
+		f.Reason = "end_of_life"
+		return f
+	}
+	ignored := afterRow("debian", "11", "open", "")
+	ignored.Reason = "ignored"
+	for _, c := range []struct {
+		name, os, full string
+		rows           []DistroFix
+		decided        bool
+	}{
+		{name: "Debian 13: 10 and 11 out of support, 12 fixed", os: debian13, full: "2.3.0-1",
+			rows: []DistroFix{eol("debian", "10"), eol("debian", "11"), afterRow("debian", "12", "fixed", "2.1.0-1+deb12u2")}, decided: true},
+		{name: "Ubuntu 26.04: 20.04 out of support, 22.04 and 24.04 fixed", os: ubuntu2604, full: "2.3.0-1ubuntu1",
+			rows:    []DistroFix{eol("ubuntu", "20.04"), afterRow("ubuntu", "22.04", "fixed", "2.0.1-1ubuntu0.1"), afterRow("ubuntu", "24.04", "fixed", "2.1.0-1ubuntu0.2")},
+			decided: true},
+		{name: "end of life on the newest listed release", os: debian13, full: "2.3.0-1",
+			rows: []DistroFix{afterRow("debian", "11", "fixed", "2.0.1-1+deb11u1"), eol("debian", "12")}},
+		{name: "end of life on a release newer than every fixed one", os: ubuntu2604, full: "2.3.0-1ubuntu1",
+			rows: []DistroFix{afterRow("ubuntu", "20.04", "fixed", "2.0.1-1ubuntu0.1"), eol("ubuntu", "22.04"), afterRow("ubuntu", "24.04", "not_affected", "")}},
+		{name: "end of life and no release fixed", os: debian13, full: "2.3.0-1", rows: []DistroFix{eol("debian", "11"), afterRow("debian", "12", "not_affected", "")}},
+		{name: "an older release ignored (not end of life)", os: debian13, full: "2.3.0-1",
+			rows: []DistroFix{ignored, afterRow("debian", "12", "fixed", "2.1.0-1+deb12u2")}},
+		{name: "an older release affected with no reason", os: debian13, full: "2.3.0-1",
+			rows: []DistroFix{afterRow("debian", "11", "open", ""), afterRow("debian", "12", "fixed", "2.1.0-1+deb12u2")}},
+		{name: "an older release being triaged", os: debian13, full: "2.3.0-1",
+			rows: []DistroFix{afterRow("debian", "11", distroTriage, ""), afterRow("debian", "12", "fixed", "2.1.0-1+deb12u2")}},
+		{name: "end of life on a release the table does not date", os: debian13, full: "2.3.0-1",
+			rows: []DistroFix{eol("debian", "8.9"), afterRow("debian", "12", "fixed", "2.1.0-1+deb12u2")}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := afterVuln("CVE-2016-70040", c.rows...)
+			a := afterAsset(c.os, c.full, PkgOriginDistribution)
+			d, ok := distroVerdict(swInfoOn(a.Software[0], a), v)
+			if got := ok && d.kind == distroReleasedAfter; got != c.decided {
+				t.Fatalf("decided %v (%+v), want %v", got, d, c.decided)
+			}
+		})
+	}
+}
+
 // The closing gate (in shadow) reads the same proof and closes the pair, on an exploited CVE too: a proof of the new kind, scoped to
 // the distribution's own build of the device's release and source package. It never closes another release's installation, a build of
 // unknown origin, or when another format claims the kind.

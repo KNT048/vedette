@@ -730,7 +730,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   distribution's own revision form and is not a build left from another release; the distribution's feed of fixed and affected rows
   is on; no row of the data is about the device's release (any status, any pocket: a row's word decides as before); every row of the
   distribution for the source package is fixed (with a fixed release) or not affected, and at least one is fixed (any open, deferred,
-  ignored or being-triaged row of any release decides nothing); Debian's distro-info-data copy (`content/catalog/distro-info`,
+  ignored or being-triaged row of any release decides nothing, except an end-of-life word, reason `end_of_life`, on a release
+  older than the newest release stated fixed: not assessed because its support had ended, `outOfSupport`; on the newest listed
+  release or one newer than every fixed release it still decides nothing); Debian's distro-info-data copy (`content/catalog/distro-info`,
   `distroreleases.go`) dates the device's release and every listed one, and the device's was published after each of them and after
   the CVE's publication when known; the installed release is at or above every fixed release the data names. Alpine (whose data lists
   fixes per branch only), a vendor's or PPA's build and an upstream product are never decided by it. The proof (an exploited CVE's

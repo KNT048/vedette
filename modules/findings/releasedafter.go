@@ -33,7 +33,8 @@ const ReasonReleasedAfterFix = "released_after_fix"
 //     own revision form, and it is not a build left from another release (otherReleaseBuild);
 //   - no row is about the device's release, in any pocket and with any status (a row's word decides it, distroVerdict);
 //   - every row is "fixed" with a fixed release or "not affected", and at least one is fixed: an open, deferred, ignored or
-//     being-triaged row anywhere (an "affected, no fix" of any release) leaves the pair undecided;
+//     being-triaged row anywhere (an "affected, no fix" of any release) leaves the pair undecided, except an end-of-life word on a
+//     release older than the newest release stated fixed (outOfSupport: not assessed because its support had ended);
 //   - the release table (distro-info-data) dates the device's release and every listed one, and the device's was published after each
 //     of them, and after the CVE when its publication day is known (a CVE published after the release came out may simply not be
 //     tracked for it yet);
@@ -50,11 +51,21 @@ func releasedAfterFix(in swInfo, v Vuln, d *distroData, pkg, ver string, rows []
 	if !ok || !v.Published.IsZero() && !v.Published.Before(day) {
 		return distroAnswer{}, false
 	}
+	// the newest release the data states a fix for: an end-of-life word of an older release does not block (outOfSupport)
+	var newestFix time.Time
+	for _, f := range rows {
+		if t, ok := releaseDay(d.id, f.Release); ok && f.Status == "fixed" && t.After(newestFix) {
+			newestFix = t
+		}
+	}
 	var latest, highest string
 	var latestDay time.Time
 	for _, f := range rows {
 		if f.Release == in.pkgRel {
 			return distroAnswer{}, false
+		}
+		if outOfSupport(d.id, f, newestFix) {
+			continue
 		}
 		switch f.Status {
 		case "fixed":
@@ -88,6 +99,18 @@ func releasedAfterFix(in swInfo, v Vuln, d *distroData, pkg, ver string, rows []
 		return distroAnswer{}, false
 	}
 	return distroAnswer{kind: distroReleasedAfter, pkg: pkg, name: d.name, release: in.pkgRel, fixed: highest, latest: latest}, true
+}
+
+// outOfSupport says row f is the distribution's "affected" word for a release out of security support (reason end_of_life: Debian's
+// end-of-life) on a release published before newestFix, the newest release the data states a fix for: that release was not assessed
+// because its support had ended, the fix is stated for the newer ones, so it does not block the rule. An end-of-life word on the newest
+// listed release, or on one newer than every fixed release (newestFix zero: none), or on a release the table does not date, still blocks.
+func outOfSupport(distro string, f DistroFix, newestFix time.Time) bool {
+	if f.Status != "open" || f.Reason != "end_of_life" || newestFix.IsZero() {
+		return false
+	}
+	t, ok := releaseDay(distro, f.Release)
+	return ok && t.Before(newestFix)
 }
 
 // afterFixWords is the sentence of a distroReleasedAfter answer d: the reason, the releases it rests on and the device's build.

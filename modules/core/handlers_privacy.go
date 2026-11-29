@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-faster/jx"
 
+	"github.com/knt048/vedette/core/api/apijson"
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
@@ -99,7 +100,50 @@ func (h *APIHandlers) privacyFlows(ctx context.Context, p privacySetting) []oas.
 		// Greenbone's own containers download its images and feed only while an administrator has it enabled in External
 		// exposure, whether the module is on or not; the binary answers through an optional GreenboneEnabled on PrivacyFacts (no answer: off)
 		{ID: 16, State: state(greenboneOn(ctx, h.facts)), Control: rs},
+		// Shared research (community.go): sending needs the switch and a relay address an administrator set (none ships), receiving
+		// its own switch; both run only while findings is on
+		{ID: 17, State: state(h.reg.Enabled("findings") && (p.communityShare() && p.CommunityRelay != "" || p.communityFeed())), Control: sw},
 	}
+}
+
+// communityJSON is the Privacy page's community object, built once for GET and PATCH.
+func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.CoreGetCorePrivacyOKCommunity, error) {
+	v, err := communityViewOf(ctx, h.db, p)
+	if err != nil {
+		return oas.CoreGetCorePrivacyOKCommunity{}, err
+	}
+	out := oas.CoreGetCorePrivacyOKCommunity{Share: v.Share, Feed: v.Feed, RelayURL: v.Relay, NextDue: oas.NilDateTime{Null: true},
+		LastSubmission: oas.NilCoreGetCorePrivacyOKCommunityLastSubmission{Null: true}, LastFeed: oas.NilCoreGetCorePrivacyOKCommunityLastFeed{Null: true},
+		Example: oas.CoreGetCorePrivacyOKCommunityExample{}}
+	if !v.NextDue.IsZero() {
+		out.NextDue = oas.NewNilDateTime(v.NextDue)
+	}
+	nilText := func(s string) oas.NilString {
+		if s == "" {
+			return oas.NilString{Null: true}
+		}
+		return oas.NewNilString(s)
+	}
+	if l := v.Last; l != nil {
+		out.LastSubmission = oas.NewNilCoreGetCorePrivacyOKCommunityLastSubmission(oas.CoreGetCorePrivacyOKCommunityLastSubmission{At: l.At,
+			Status: oas.CoreGetCorePrivacyOKCommunityLastSubmissionStatus(l.Status), Items: l.Items, Accepted: l.Accepted, Rejected: l.Rejected, Message: nilText(l.Message)})
+	}
+	if f := v.FeedRec; f != nil {
+		out.LastFeed = oas.NewNilCoreGetCorePrivacyOKCommunityLastFeed(oas.CoreGetCorePrivacyOKCommunityLastFeed{At: f.At, Version: nilText(f.Version),
+			Items: f.Items, Matched: f.Matched, Error: nilText(f.Error)})
+	}
+	b, err := json.Marshal(CommunityExample())
+	if err != nil {
+		return out, err
+	}
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return out, err
+	}
+	for k, raw := range m {
+		out.Example[k] = jx.Raw(raw)
+	}
+	return out, nil
 }
 
 // greenboneOn is flow 16's state: on while Greenbone is enabled. Core does not read exposure's tables; the binary's
@@ -111,12 +155,17 @@ func greenboneOn(ctx context.Context, f PrivacyFacts) bool {
 
 // privacyView builds the answer of GET and PATCH /core/privacy. The anonymous signal is never sent, so
 // last_sent is null and the payload is empty whatever the switch says.
-func (h *APIHandlers) privacyView(ctx context.Context, p privacySetting) *oas.CoreGetCorePrivacyOK {
+func (h *APIHandlers) privacyView(ctx context.Context, p privacySetting) (*oas.CoreGetCorePrivacyOK, error) {
+	community, err := h.communityJSON(ctx, p)
+	if err != nil {
+		return nil, err
+	}
 	return &oas.CoreGetCorePrivacyOK{
 		Flows:       h.privacyFlows(ctx, p),
 		Telemetry:   oas.CoreGetCorePrivacyOKTelemetry{Enabled: p.telemetry(), LastSent: oas.NilDateTime{Null: true}, Payload: oas.CoreGetCorePrivacyOKTelemetryPayload{}},
 		UpdateCheck: p.updateCheck(),
-	}
+		Community:   community,
+	}, nil
 }
 
 // CoreGetCorePrivacy implements GET /core/privacy (viewer).
@@ -125,7 +174,7 @@ func (h *APIHandlers) CoreGetCorePrivacy(ctx context.Context) (*oas.CoreGetCoreP
 	if err != nil {
 		return nil, err
 	}
-	return h.privacyView(ctx, p), nil
+	return h.privacyView(ctx, p)
 }
 
 // CorePatchCorePrivacy implements PATCH /core/privacy (admin): turns the two switches on or off; an absent
@@ -139,6 +188,13 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 	if v, ok := req.Telemetry.Get(); ok && v { // refused before anything is read or written
 		return nil, apierr.New(400, CodeTelemetryUnavailable, "This version of Vedette does not send an anonymous signal, so it cannot be turned on.")
 	}
+	relay, hasR := req.CommunityRelayURL.Get()
+	if hasR {
+		var ok bool
+		if relay, ok = RelayURL(relay); !ok {
+			return nil, apierr.New(400, CodeRelayURL, "The relay address must be an https address on a public name (port 443), with no user name, query or fragment.")
+		}
+	}
 	err = h.db.Write(ctx, func(tx *sql.Tx) error {
 		if err := h.auth.CheckAdmin(ctx, tx, c.ID, c.SessionID); err != nil {
 			return err
@@ -150,7 +206,9 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 		}
 		_, hasT := req.Telemetry.Get()
 		_, hasU := req.UpdateCheck.Get()
-		if !hasT && !hasU { // nothing to change: no write, no audit row
+		_, hasS := req.CommunityShare.Get()
+		_, hasF := req.CommunityFeed.Get()
+		if !hasT && !hasU && !hasS && !hasF && !hasR { // nothing to change: no write, no audit row
 			p = cur
 			return nil
 		}
@@ -167,6 +225,28 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 				return err
 			}
 		}
+		if v, ok := req.CommunityShare.Get(); ok {
+			cur.CommunityShare = &v
+			if err := h.audit.Append(ctx, tx, audit.Entry{User: c.Email, Action: "privacy.community_share", Target: "shared research", Detail: onOff[v]}); err != nil {
+				return err
+			}
+		}
+		if v, ok := req.CommunityFeed.Get(); ok {
+			cur.CommunityFeed = &v
+			if err := h.audit.Append(ctx, tx, audit.Entry{User: c.Email, Action: "privacy.community_feed", Target: "shared research feed", Detail: onOff[v]}); err != nil {
+				return err
+			}
+		}
+		if hasR && relay != cur.CommunityRelay {
+			cur.CommunityRelay = relay
+			detail := "relay address cleared"
+			if relay != "" {
+				detail = "relay address " + relay
+			}
+			if err := h.audit.Append(ctx, tx, audit.Entry{User: c.Email, Action: "privacy.community_relay", Target: "shared research", Detail: detail}); err != nil {
+				return err
+			}
+		}
 		b, err := json.Marshal(cur)
 		if err != nil {
 			return fmt.Errorf("core: encode setting %s: %w", keyPrivacy, err)
@@ -180,14 +260,9 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 	if err != nil {
 		return nil, err
 	}
-	v := h.privacyView(ctx, p)
-	out := &oas.CorePatchCorePrivacyOK{
-		Flows:       make([]oas.CorePatchCorePrivacyOKFlowsItem, len(v.Flows)),
-		Telemetry:   oas.CorePatchCorePrivacyOKTelemetry{Enabled: v.Telemetry.Enabled, LastSent: v.Telemetry.LastSent, Payload: oas.CorePatchCorePrivacyOKTelemetryPayload(map[string]jx.Raw{})},
-		UpdateCheck: v.UpdateCheck,
+	v, err := h.privacyView(ctx, p)
+	if err != nil {
+		return nil, err
 	}
-	for i, f := range v.Flows {
-		out.Flows[i] = oas.CorePatchCorePrivacyOKFlowsItem{ID: f.ID, Configured: f.Configured, State: oas.CorePatchCorePrivacyOKFlowsItemState(f.State), Control: oas.CorePatchCorePrivacyOKFlowsItemControl(f.Control)}
-	}
-	return out, nil
+	return apijson.Into[oas.CorePatchCorePrivacyOK](v) // the PATCH answer is the GET answer
 }

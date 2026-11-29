@@ -15529,7 +15529,7 @@
                           "id": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 16
+                            "maximum": 17
                           },
                           "state": {
                             "type": "string",
@@ -15595,12 +15595,167 @@
                     },
                     "update_check": {
                       "type": "boolean"
+                    },
+                    "community": {
+                      "type": "object",
+                      "properties": {
+                        "share": {
+                          "type": "boolean",
+                          "description": "Send researched product facts to the relay (flow 17)"
+                        },
+                        "feed": {
+                          "type": "boolean",
+                          "description": "Receive the signed shared feed"
+                        },
+                        "relay_url": {
+                          "type": "string",
+                          "description": "The relay address an administrator set; empty: nothing is sent (\"No relay configured yet\")"
+                        },
+                        "last_submission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sent",
+                                    "retry",
+                                    "refused",
+                                    "failed"
+                                  ],
+                                  "description": "sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused: the relay refused it as not well formed, its items dropped; failed: another answer (check the address), tried again the next day"
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "accepted": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rejected": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "message": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "status",
+                                "items",
+                                "accepted",
+                                "rejected",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_due": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the next submission may go (at most one a day)"
+                        },
+                        "last_feed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Items of the feed"
+                                },
+                                "matched": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Items about a CVE this box has a possible question of"
+                                },
+                                "error": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "version",
+                                "items",
+                                "matched",
+                                "error"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "example": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {},
+                          "description": "An example submission with every field a real one has (no data of this box)"
+                        }
+                      },
+                      "required": [
+                        "share",
+                        "feed",
+                        "relay_url",
+                        "last_submission",
+                        "next_due",
+                        "last_feed",
+                        "example"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "flows",
                     "telemetry",
-                    "update_check"
+                    "update_check",
+                    "community"
                   ],
                   "additionalProperties": false
                 }
@@ -15621,7 +15776,7 @@
       },
       "patch": {
         "operationId": "core_patch_core_privacy",
-        "summary": "Turn the anonymous signal and update checks on/off",
+        "summary": "Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off",
         "tags": [
           "core"
         ],
@@ -15641,6 +15796,16 @@
                   },
                   "update_check": {
                     "type": "boolean"
+                  },
+                  "community_share": {
+                    "type": "boolean"
+                  },
+                  "community_feed": {
+                    "type": "boolean"
+                  },
+                  "community_relay_url": {
+                    "description": "https on a public name, port 443; empty clears it. Anything else: 400 invalid_relay_url",
+                    "type": "string"
                   }
                 },
                 "additionalProperties": false
@@ -15664,7 +15829,7 @@
                           "id": {
                             "type": "integer",
                             "minimum": 1,
-                            "maximum": 16
+                            "maximum": 17
                           },
                           "state": {
                             "type": "string",
@@ -15730,12 +15895,167 @@
                     },
                     "update_check": {
                       "type": "boolean"
+                    },
+                    "community": {
+                      "type": "object",
+                      "properties": {
+                        "share": {
+                          "type": "boolean",
+                          "description": "Send researched product facts to the relay (flow 17)"
+                        },
+                        "feed": {
+                          "type": "boolean",
+                          "description": "Receive the signed shared feed"
+                        },
+                        "relay_url": {
+                          "type": "string",
+                          "description": "The relay address an administrator set; empty: nothing is sent (\"No relay configured yet\")"
+                        },
+                        "last_submission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sent",
+                                    "retry",
+                                    "refused",
+                                    "failed"
+                                  ],
+                                  "description": "sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused: the relay refused it as not well formed, its items dropped; failed: another answer (check the address), tried again the next day"
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "accepted": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rejected": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "message": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "status",
+                                "items",
+                                "accepted",
+                                "rejected",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_due": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the next submission may go (at most one a day)"
+                        },
+                        "last_feed": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "version": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Items of the feed"
+                                },
+                                "matched": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Items about a CVE this box has a possible question of"
+                                },
+                                "error": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "version",
+                                "items",
+                                "matched",
+                                "error"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "example": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {},
+                          "description": "An example submission with every field a real one has (no data of this box)"
+                        }
+                      },
+                      "required": [
+                        "share",
+                        "feed",
+                        "relay_url",
+                        "last_submission",
+                        "next_due",
+                        "last_feed",
+                        "example"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "flows",
                     "telemetry",
-                    "update_check"
+                    "update_check",
+                    "community"
                   ],
                   "additionalProperties": false
                 }
@@ -15857,6 +16177,10 @@
                   },
                   "accept_terms": {
                     "description": "true = the administrator read, understood and agrees to the terms of use (TERMS.md). Required to create the first administrator: anything else gives 400 terms_not_accepted, judged right after the setup code",
+                    "type": "boolean"
+                  },
+                  "community_share": {
+                    "description": "Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked box of the setup form. Nothing is sent until a relay address is set",
                     "type": "boolean"
                   }
                 },
@@ -52476,7 +52800,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -53914,7 +54238,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -55373,7 +55697,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -56812,7 +57136,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -57687,7 +58011,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -63404,7 +63728,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -65810,7 +66134,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",

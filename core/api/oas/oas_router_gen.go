@@ -14971,7 +14971,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 							return r, true
 						case "PATCH":
 							r.name = CorePatchCorePrivacyOperation
-							r.summary = "Turn the anonymous signal and update checks on/off"
+							r.summary = "Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off"
 							r.operationID = "core_patch_core_privacy"
 							r.operationGroup = ""
 							r.pathPattern = "/core/privacy"

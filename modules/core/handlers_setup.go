@@ -365,6 +365,23 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 		if err := q.UpsertSetting(ctx, coredb.UpsertSettingParams{Key: "setup.scope", Value: string(scope), UpdatedAt: now, UpdatedBy: email}); err != nil {
 			return fmt.Errorf("core: store setup scope: %w", err)
 		}
+		// the shared research box of the form (ticked by default; Privacy flow 17): on is the setting's default, so only an unticked box
+		// is written
+		share := req.CommunityShare.Or(true)
+		if !share {
+			p, err := h.privacySetting(ctx, q)
+			if err != nil {
+				return err
+			}
+			p.CommunityShare = &share
+			pb, err := json.Marshal(p)
+			if err != nil {
+				return fmt.Errorf("core: encode setting %s: %w", keyPrivacy, err)
+			}
+			if err := q.UpsertSetting(ctx, coredb.UpsertSettingParams{Key: keyPrivacy, Value: string(pb), UpdatedAt: now, UpdatedBy: email}); err != nil {
+				return fmt.Errorf("core: write setting %s: %w", keyPrivacy, err)
+			}
+		}
 		// The ranges and the commitment are the inventory's scope (Settings › Scanning › Safety) from now on, in this same commit (#350).
 		if h.scope != nil {
 			scopeTx = tx
@@ -384,6 +401,9 @@ func (h *APIHandlers) CorePostCoreSetup(ctx context.Context, req *oas.CorePostCo
 			return err
 		}
 		detail := fmt.Sprintf("bundle %s, %d ranges, time zone %s", req.Bundle.Or(""), len(lan), tz)
+		if !share {
+			detail += ", sharing researched product facts off"
+		}
 		if req.Commitment.Or(false) {
 			detail += ", active-scan commitment confirmed"
 		}

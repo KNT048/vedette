@@ -19,6 +19,7 @@ import { connectorsStore } from '@/mocks/connectors'
 import { newSecret, verifyTotp } from './totp'
 import { checkCode, clearCode, issueCode, maskEmail, sentBody } from './emailCode'
 import { CIDR_RE, compareVersion, fromBase64, GUESSABLE_PASSWORD, guessablePassword, isPrivateCidr, LOCAL_RANGE_NAMES, MIN_PASSWORD, validTimeZone } from './util'
+import { COMMUNITY_EXAMPLE } from './communityExample'
 import type { AccountSession, AdminUser, BoxBackup, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
@@ -655,7 +656,8 @@ const updStore = collection<{ channel: UpdateChannel; mode: 'auto' | 'manual'; c
   components: [comp('software', 'software', '0.9.3', null, 0), comp('host', 'software', '0.9.3', null, 0), comp('data', 'data', '20261106.08', null, 0), comp('pack-mitigation', 'content', '2026.11.04', null, 0), comp('pack-nuclei', 'content', '2026.11.05', null, 0), comp('pack-parsers', 'content', '1.4.0', null, 0)],
   history: [],
 }))
-const privacyStore = collection<{ install_id: string; telemetry: boolean; last_sent: string | null; update_check: boolean }>('core_privacy', () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: daysAgo(0, 0.7), update_check: true }),
+type PrivacyStore = { install_id: string; telemetry: boolean; last_sent: string | null; update_check: boolean; community_share?: boolean; community_feed?: boolean; community_relay?: string }
+const privacyStore = collection<PrivacyStore>('core_privacy', () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: daysAgo(0, 0.7), update_check: true }),
   () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: null, update_check: true }))
 
 const ADVISORIES: Omit<Advisory, 'status'>[] = [
@@ -974,8 +976,21 @@ function telemetryPayload() {
   }
 }
 
+function communityView(p: PrivacyStore) {
+  const relay = p.community_relay ?? ''
+  return {
+    share: p.community_share ?? true, feed: p.community_feed ?? true, relay_url: relay,
+    last_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 12, accepted: 11, rejected: 1, message: null } : null,
+    next_due: relay ? daysAgo(-1, 0.4) : null,
+    last_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 1840, matched: 6, error: null },
+    example: COMMUNITY_EXAMPLE,
+  }
+}
+
 function privacyView() {
   const p = privacyStore.get()
+  const share = p.community_share ?? true
+  const feed = p.community_feed ?? true
   const ai = aiConfigStore.get().configured && isOn('ai')
   const flows: PrivacyFlow[] = [
     { id: 1, state: 'on', control: 'reason' },
@@ -997,8 +1012,10 @@ function privacyView() {
     { id: 15, state: isOn('exposure') ? 'conditional' : 'off', control: 'reason' },
     // On only while Greenbone is enabled in External exposure (the exposure mock keeps the switch)
     { id: 16, state: peek<{ enabled?: boolean }>('exp_greenbone')?.enabled ? 'on' : 'off', control: 'reason' },
+    // Shared research: sending needs a relay address (none ships), receiving its own switch; both only while findings is on
+    { id: 17, state: isOn('findings') && ((share && !!p.community_relay) || feed) ? 'on' : 'off', control: 'switch' },
   ]
-  return { flows, telemetry: { enabled: p.telemetry, last_sent: p.last_sent, payload: telemetryPayload() }, update_check: p.update_check }
+  return { flows, telemetry: { enabled: p.telemetry, last_sent: p.last_sent, payload: telemetryPayload() }, update_check: p.update_check, community: communityView(p) }
 }
 
 const privacyHandlers = [
@@ -1010,12 +1027,20 @@ const privacyHandlers = [
   http.patch(`${API}/core/privacy`, async ({ request }) => {
     const denied = guard('admin')
     if (denied) return denied
-    const b = await body<{ telemetry: boolean; update_check: boolean }>(request)
+    const b = await body<{ telemetry: boolean; update_check: boolean; community_share?: boolean; community_feed?: boolean; community_relay_url?: string }>(request)
+    let relay = b.community_relay_url
+    if (relay !== undefined) {
+      relay = relay.trim().replace(/\/+$/, '')
+      if (relay !== '' && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(\/[A-Za-z0-9._~-]+)*$/.test(relay)) return fail(400, 'invalid_relay_url', 'The relay address must be an https address on a public name (port 443), with no user name, query or fragment.')
+    }
     if (b.telemetry !== undefined && typeof b.telemetry !== 'boolean') return fail(400, 'invalid', 'The switch value must be on or off.')
     if (b.update_check !== undefined && typeof b.update_check !== 'boolean') return fail(400, 'invalid', 'The switch value must be on or off.')
     // Nothing sends the anonymous signal, so it cannot be turned on (the backend answers the same).
     if (b.telemetry === true) return fail(400, 'telemetry_unavailable', 'This version of Vedette does not send an anonymous signal, so it cannot be turned on.')
-    privacyStore.update((p) => ({ ...p, telemetry: b.telemetry ?? p.telemetry, update_check: b.update_check ?? p.update_check }))
+    privacyStore.update((p) => ({ ...p, telemetry: b.telemetry ?? p.telemetry, update_check: b.update_check ?? p.update_check, community_share: b.community_share ?? p.community_share, community_feed: b.community_feed ?? p.community_feed, community_relay: relay ?? p.community_relay }))
+    if (b.community_share !== undefined) audit('privacy.community_share', 'shared research', b.community_share ? 'on' : 'off')
+    if (b.community_feed !== undefined) audit('privacy.community_feed', 'shared research feed', b.community_feed ? 'on' : 'off')
+    if (relay !== undefined) audit('privacy.community_relay', 'shared research', relay ? `relay address ${relay}` : 'relay address cleared')
     if (b.telemetry !== undefined) audit('privacy.telemetry', 'anonymous signal', b.telemetry ? 'on' : 'off')
     if (b.update_check !== undefined) audit('privacy.update_check', 'update check', b.update_check ? 'on' : 'off')
     return HttpResponse.json(privacyView())

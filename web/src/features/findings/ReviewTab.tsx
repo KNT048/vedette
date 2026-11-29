@@ -22,7 +22,7 @@ import { useConfirmReview, useRejectProposal, useReview } from './api'
 import { errMsg } from './errors'
 import { DeviceLine } from './parts'
 import { Chip, ExploitedChip } from './Possible'
-import { confidenceOf, CONFIDENCES, evidenceUrl, isInferred, modelOf, pagesRead, quoteChecked, researchOf, tokens, type Confidence } from './research'
+import { confidenceOf, CONFIDENCES, evidenceUrl, isCommunity, isInferred, modelOf, pagesRead, quoteChecked, researchOf, tokens, type Confidence } from './research'
 import type { PossibleRow } from './types'
 
 const keyOf = (r: PossibleRow) => `${r.id}|${r.cve}`
@@ -141,6 +141,7 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
             {confidenceOf(check) ? <Chip tone={confidenceOf(check) === 'high' ? 'ok' : 'off'}>{t(`review.confidence_${confidenceOf(check)!}`)}</Chip> : null}
             {later ? <Chip tone="off" title={t('review.laterTitle')}>{t('review.later')}</Chip>
               : isInferred(check) ? <Chip tone="off" title={t('review.inferredTitle')}>{t('review.inferred')}</Chip> : null}
+            {isCommunity(check) ? <Chip tone="off" title={t('review.communityTitle')}>{t('review.community')}</Chip> : null}
           </>}
           meta={[
             <Fragment key="what"><DeviceLine device={r.device} badge={false} />{r.software ? <span className="[overflow-wrap:anywhere]">{softwareName(r)}</span> : null}</Fragment>,

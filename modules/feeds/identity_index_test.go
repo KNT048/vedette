@@ -470,7 +470,7 @@ func BenchmarkIdentityIndex(b *testing.B) {
 			runtime.GC()
 			runtime.ReadMemStats(&after)
 		}
-		b.ReportMetric(float64(int64(after.HeapAlloc)-int64(before.HeapAlloc))/1024, "retained-KiB")
+		b.ReportMetric((float64(after.HeapAlloc)-float64(before.HeapAlloc))/1024, "retained-KiB")
 		b.ReportMetric(float64(st.Products+st.References+st.Contacts), "rows")
 	})
 }

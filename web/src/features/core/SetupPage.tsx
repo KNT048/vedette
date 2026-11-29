@@ -10,6 +10,8 @@ import { StandalonePage } from '@/components/common/StandalonePage'
 import { Illustration } from '@/components/common/Illustration'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
+import { CommunityExample } from './CommunitySection'
+import { COMMUNITY_EXAMPLE } from './communityExample'
 import { Field, Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import type { ModuleId } from '@/lib/modules'
@@ -35,6 +37,7 @@ interface State {
   terms: boolean
   org: string; timezone: string; name: string; email: string; password: string; again: string; code: string
   lan: string[]; commitment: boolean; notes: { to: string; text: string }[]
+  share: boolean // shared research (Privacy flow 17): ticked by default, with an example of what is sent
   bundle: BundleId; picked: Set<ModuleId>
 }
 /** Server codes about the ranges (POST /core/setup): shown on the Network step. */
@@ -43,7 +46,7 @@ const noRepeat = (e: React.MouseEvent) => { if (e.detail > 1) e.preventDefault()
 
 const INIT: State = {
   // the box's one time zone: this browser's (under its current name), as the reader's own clock is the likeliest
-  terms: false, org: '', timezone: browserTimeZone() ?? 'Asia/Ho_Chi_Minh', name: '', email: '', password: '', again: '', code: '', lan: [''], commitment: false, notes: [],
+  terms: false, org: '', timezone: browserTimeZone() ?? 'Asia/Ho_Chi_Minh', name: '', email: '', password: '', again: '', code: '', lan: [''], commitment: false, notes: [], share: true,
   bundle: 'smb', picked: new Set<ModuleId>(['core']),
 }
 
@@ -134,6 +137,7 @@ export default function SetupPage() {
       modules: s.bundle === 'custom' ? [...s.picked] : undefined,
       setup_code: s.code.trim(),
       accept_terms: s.terms,
+      community_share: s.share,
     }
     try { await submit.mutateAsync(p) } catch (err) {
       setFinished(false)
@@ -291,6 +295,16 @@ export default function SetupPage() {
         ) : null}
 
         {step === 'modules' ? <ModulesStep s={s} set={set} error={errors.modules} /> : null}
+        {step === 'modules' ? (
+          <div className="mt-4 grid gap-2 border-t border-rule pt-4">
+            <div className="flex items-start gap-2.5">
+              <Checkbox id="s-share" checked={s.share} onCheckedChange={(v) => set({ share: v === true })} className="mt-0.5" />
+              <label htmlFor="s-share" className="text-sm">{t('setup.share.label')}</label>
+            </div>
+            <p className="text-meta text-muted">{t('setup.share.hint')}</p>
+            <CommunityExample example={COMMUNITY_EXAMPLE} />
+          </div>
+        ) : null}
 
         {formError ? <Notice tone="danger" role="alert" className="mb-0 mt-4" title={formError} /> : null}
 

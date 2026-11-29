@@ -39,6 +39,7 @@ export const SetupPayload = z.object({
   modules: z.array(ModuleId).optional(),
   setup_code: z.string().optional().describe('The one-time setup code the box prints in its log while setup is open. Required to create the first administrator: missing or wrong gives 403 invalid_setup_code, 429 rate_limited after repeated wrong tries'),
   accept_terms: z.boolean().optional().describe('true = the administrator read, understood and agrees to the terms of use (TERMS.md). Required to create the first administrator: anything else gives 400 terms_not_accepted, judged right after the setup code'),
+  community_share: z.boolean().optional().describe('Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked box of the setup form. Nothing is sent until a relay address is set'),
 })
 /** The terms of use accepted on this box (Settings -> General). */
 export const TermsState = z.object({
@@ -220,11 +221,31 @@ export const UpdateCheck = UpdatesState.extend({ applied: z.number().describe('I
 export const BundleUpload = z.object({ name: z.string(), size: z.number(), sha256: z.string(), content: z.string().describe('Bundle file content, base64 (UTF-8)') })
 
 // ---- privacy ----
-export const PrivacyFlow = z.object({ id: z.number().int().min(1).max(16), state: z.enum(['on', 'off', 'conditional']), control: z.enum(['switch', 'reason']), configured: z.boolean().optional() })
+export const PrivacyFlow = z.object({ id: z.number().int().min(1).max(17), state: z.enum(['on', 'off', 'conditional']), control: z.enum(['switch', 'reason']), configured: z.boolean().optional() })
+export const CommunitySubmission = z.object({
+  at: ts,
+  status: z.enum(['sent', 'retry', 'refused', 'failed']).describe('sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused: the relay refused it as not well formed, its items dropped; failed: another answer (check the address), tried again the next day'),
+  items: z.number().int(), accepted: z.number().int(), rejected: z.number().int(),
+  message: z.string().nullable(),
+})
+export const CommunityFeedState = z.object({
+  at: ts, version: z.string().nullable(), items: z.number().int().describe('Items of the feed'), matched: z.number().int().describe('Items about a CVE this box has a possible question of'),
+  error: z.string().nullable(),
+})
+export const CommunityState = z.object({
+  share: z.boolean().describe('Send researched product facts to the relay (flow 17)'),
+  feed: z.boolean().describe('Receive the signed shared feed'),
+  relay_url: z.string().describe('The relay address an administrator set; empty: nothing is sent ("No relay configured yet")'),
+  last_submission: CommunitySubmission.nullable(),
+  next_due: ts.nullable().describe('When the next submission may go (at most one a day)'),
+  last_feed: CommunityFeedState.nullable(),
+  example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has (no data of this box)'),
+})
 export const PrivacyState = z.object({
   flows: z.array(PrivacyFlow).describe('Exactly the flows listed in PRIVACY.md'),
   telemetry: z.object({ enabled: z.boolean(), last_sent: ts.nullable(), payload: z.record(z.string(), z.unknown()).describe('Anonymous-signal payload verbatim, exactly what will be sent next hour') }),
   update_check: z.boolean(),
+  community: CommunityState,
 })
 
 // ---- connections to devices (S-AI-7, S-RESP-4) ----
@@ -425,7 +446,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/core/updates/bundle', summary: 'Import an offline bundle; a bad signature is rejected', stories: ['S-CORE-2'], role: 'admin', body: BundleUpload, response: z.object({ applied: z.number(), state: UpdatesState }) },
   // privacy
   { method: 'get', path: '/core/privacy', summary: 'The data flows leaving the box and the verbatim anonymous-signal payload', stories: ['S-CORE-4'], role: 'viewer', response: PrivacyState },
-  { method: 'patch', path: '/core/privacy', summary: 'Turn the anonymous signal and update checks on/off', stories: ['S-CORE-4'], role: 'admin', body: z.object({ telemetry: z.boolean().optional(), update_check: z.boolean().optional() }), response: PrivacyState },
+  { method: 'patch', path: '/core/privacy', summary: 'Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off', stories: ['S-CORE-4'], role: 'admin', body: z.object({ telemetry: z.boolean().optional(), update_check: z.boolean().optional(), community_share: z.boolean().optional(), community_feed: z.boolean().optional(), community_relay_url: z.string().optional().describe('https on a public name, port 443; empty clears it. Anything else: 400 invalid_relay_url') }), response: PrivacyState },
   // MCP
   { method: 'get', path: '/core/connections', summary: 'Connections to devices and services that response actions and the AI use: HTTP API, SSH, RESTCONF, automation platform, MCP server', stories: ['S-AI-7', 'S-RESP-4'], role: 'admin', response: z.object({ items: z.array(Connector) }) },
   { method: 'post', path: '/core/connections', status: 201, summary: 'Add a connection with its allow-list. Write tools start off and run only through approved response actions. "mcp-stdio" is refused: 400 kind_unsupported. The address may be public when the administrator declares it (privacy flow 12)', stories: ['S-AI-7', 'S-RESP-4'], role: 'admin', body: ConnectorInput, response: Connector },

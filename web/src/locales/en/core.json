@@ -1088,7 +1088,7 @@
     "flowFull": "{{flow}}: {{part}}",
     "flowShort": {
       "1": { "what": "Plain HTTPS requests for public feed files; none of your data.", "to": "Each feed's own public source, such as CISA, FIRST and the NVD.", "control": "Not as a whole; turn off single built-in feeds in Settings → Feeds." },
-      "2": { "what": "Not sent. The box sends nothing to the Vedette project." },
+      "2": { "what": "Not sent: no usage counts, no device or finding data." },
       "3": { "what": "The data you choose, job by job, to your provider with your key.", "to": "The AI providers you add, or a model inside your network; reference sites for a check.", "control": "No AI profile, no flow. You choose the profile for each job." },
       "5": { "what": "Alert content, sign-in codes, and approval links and codes.", "to": "The Slack, Telegram, Zalo, webhook or email server you set up.", "control": "Remove the channel, or turn off approvals in chat." },
       "6": { "what": "Your Vedette version, and the apt and image requests of updates.", "to": "GitHub releases, ghcr.io and your distribution's package mirrors.", "control": "Yes — switch update checks off to update by hand only.",
@@ -1103,7 +1103,8 @@
       "13": { "what": "Only while it is on: answers to tools you gave a token to." },
       "14": { "what": "Only while connected: read-only requests to your Wazuh server API.", "control": "Disconnect Wazuh in Inventory → Agents, or turn off agent intake." },
       "15": { "what": "One verified public IP, to Shodan InternetDB, only on a confirmed click.", "control": "Off until an administrator clicks: if nobody clicks, nothing is sent." },
-      "16": { "what": "The OpenVAS container images and the Greenbone Community Feed.", "to": "Greenbone's community registry and your package mirrors.", "control": "Off until an administrator enables OpenVAS in External exposure." }
+      "16": { "what": "The OpenVAS container images and the Greenbone Community Feed.", "to": "Greenbone's community registry and your package mirrors.", "control": "Off until an administrator enables OpenVAS in External exposure." },
+      "17": { "what": "Facts about products your AI researched, never about this box; and the signed shared feed.", "to": "The relay address an administrator sets (none by default); GitHub releases for the feed.", "control": "Yes — switch sharing or receiving off. No relay address, nothing is sent." }
     },
     "col": {
       "flow": "Flow",
@@ -1130,7 +1131,7 @@
       },
       "2": {
         "name": "Anonymous signal",
-        "what": "Not sent. The box sends nothing to the Vedette project. The project runs no server that could receive it.",
+        "what": "Not sent. The box sends no anonymous signal: no usage counts, no device or finding data. The only thing that may go to a server of the Vedette project is the shared research of flow 17, once an administrator sets a relay address.",
         "to": "Nowhere",
         "control": "Not sent"
       },
@@ -1253,12 +1254,52 @@
         "to": "registry.community.greenbone.net (Greenbone AG's community container registry), and the box's own Debian or Ubuntu package mirrors for docker-compose. No Vedette-run server",
         "control": "It is off until an administrator enables OpenVAS (External exposure, Optional deep scan); turning OpenVAS off there stops its containers and the weekly feed update, so nothing more is downloaded. Turning off the External exposure module stops OpenVAS's containers too; they start again when the module is turned on while OpenVAS is enabled.",
         "link": "Open the OpenVAS setting"
+      },
+      "17": {
+        "name": "Shared research (facts about products)",
+        "what": "Sending (only once an administrator sets a relay address; none is set when Vedette ships): at most once a day, the results of your own AI's CVE research that are facts about a product, never about this box: per researched CVE and product, the CVE ID, the product's standard ID (a CPE vendor:product, never the name your devices give it), the release line when the product's version scheme reads one, the version ranges and the verdict (affected, fixed or not affected) the cited page states, the address of that public page and a quote of at most 300 characters that the box found on it, the model family (such as claude-haiku, never your model's own name), the dates of the research, of the page and of the CVE record, the Vedette version, and a random contributor ID that changes on the first of each month and is derived from nothing on the box. Never sent: the installed version, device names, addresses or host names, user names, your organization, keys, tokens, prompts, page text, a quote the box did not find, or a \"not sure\" answer. One request (HTTPS POST, at most 256 KiB, port 443 to a public address only); the relay sees the box's IP address. Receiving: every 6 hours the box downloads the shared feed, a file the Vedette project reviews and signs with its release key, and uses it only after the signature verifies; a shared \"affected\" opens a finding only with a quote it can check, and a shared \"not affected\" waits for a person in Review AI answers. The request carries nothing but your IP address and the User-Agent Vedette.",
+        "to": "The relay address an administrator types under Settings → Privacy (none by default); the feed from GitHub releases (github.com/KNT048/vedette-feed, redirected to release-assets.githubusercontent.com or objects.githubusercontent.com)",
+        "control": "Yes — two switches under Settings → Privacy: sharing (on by default, ticked at first-run setup with an example of what is sent; with no relay address nothing is sent) and receiving the shared feed (on by default). Turning the Findings module off stops both.",
+        "link": "Open the shared research settings"
       }
+    },
+    "community": {
+      "title": "Shared research",
+      "desc": "Share what your AI found out about products with other Vedette boxes, and use what they found, so nobody pays for the same research twice.",
+      "info": "Only facts about products leave the box: the CVE, the product's standard ID, the version ranges and verdict a public page states, that page's address and a short quote the box found on it. Never your devices, addresses, users, installed versions or prompts. What other boxes share never closes anything by itself: a shared \"affected\" opens a finding only with a quote that checks out, and a shared \"not affected\" waits for a person in Review AI answers.",
+      "share": "Share researched product facts",
+      "shareHint": "At most once a day, to the relay address below. With no relay address nothing is sent.",
+      "feed": "Use the shared feed",
+      "feedHint": "Every 6 hours, the signed feed of every box's reviewed results; lines it covers need no AI research here.",
+      "relay": "Relay address",
+      "noRelay": "No relay configured yet: nothing is sent.",
+      "setRelay": "Set relay address",
+      "changeRelay": "Change",
+      "clearRelay": "Remove address",
+      "relayDialog": "Relay address",
+      "relayDialogDesc": "The address of the relay that receives shared research. Only an https address on a public name is accepted.",
+      "relayHint": "For example https://relay.example.org. The box sends one request a day at most, to port 443 of a public address.",
+      "lastOff": "Sharing is off: nothing is sent.",
+      "lastNoRelay": "No relay configured yet, so nothing has been sent.",
+      "lastNone": "Nothing sent yet: the first submission goes with the next daily run that has research to share.",
+      "last": {
+        "sent": "Last sent {{at}}: {{items}} items, {{accepted}} accepted, {{rejected}} rejected.",
+        "retry": "Last try {{at}} did not reach the relay; the same {{items}} items go again tomorrow.",
+        "refused": "Last try {{at}}: the relay refused the submission, so its {{items}} items were dropped.",
+        "failed": "Last try {{at}} failed; the box tries again tomorrow."
+      },
+      "next": "Next submission no earlier than {{at}}.",
+      "feedOff": "The shared feed is off: lines are researched by your own AI only.",
+      "feedNone": "The shared feed has not been downloaded yet.",
+      "feedError": "Feed checked {{at}}: {{error}}",
+      "feedOk": "Feed {{version}} checked {{at}}: {{items}} items, {{matched}} about CVEs this box is checking.",
+      "example": "Example of what is sent",
+      "exampleInfo": "One submission with every field a real one has. The contributor ID is random, made on the box from nothing on it, and changes every month."
     },
     "telemetry": {
       "title": "Anonymous signal",
-      "statement": "Anonymous signal: not sent. The box sends nothing to the Vedette project.",
-      "statementInfo": "The project runs no server that could receive it, and this version has no code that sends it."
+      "statement": "Anonymous signal: not sent. The box sends no usage counts and no device or finding data to the Vedette project.",
+      "statementInfo": "This version has no code that sends it. Shared research (flow 17) is a separate switch below and sends nothing until a relay address is set."
     },
     "cookie": {
       "title": "Cookies",
@@ -1697,6 +1738,10 @@
     "reload": "Reload the page"
   },
   "setup": {
+    "share": {
+      "label": "Share what my AI researches about products with other Vedette boxes, and use what they share",
+      "hint": "Only facts about products: the CVE, the product's standard ID, the versions and verdict a public page states, its address and a short quote. Never your devices, addresses, users, installed versions or prompts. Nothing is sent until a relay address is set under Settings → Privacy, where you can turn this off at any time."
+    },
     "title": "First-time Vedette setup",
     "subtitle": "Four steps, a few minutes.",
     "subtitleInfo": "You can change your choices later in Settings, and set up alert channels there once setup is done.",

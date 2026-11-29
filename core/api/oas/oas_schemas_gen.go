@@ -96275,7 +96275,8 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                  `json:"fallback"`
 	Fetch    FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                                `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -109380,7 +109381,8 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                         `json:"fallback"`
 	Fetch    FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                       `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -124175,7 +124177,8 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                  `json:"fallback"`
 	Fetch    FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                                `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -127560,7 +127563,8 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                `json:"fallback"`
 	Fetch    FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                              `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -140946,7 +140950,8 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                            `json:"fallback"`
 	Fetch    FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                          `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -144913,7 +144918,8 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                              `json:"fallback"`
 	Fetch    FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                            `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -148866,7 +148872,8 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                            `json:"fallback"`
 	Fetch    FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                          `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`

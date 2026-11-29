@@ -1141,6 +1141,8 @@
     "confidence_low": "Low confidence",
     "inferred": "inferred",
     "inferredTitle": "The answer comes from a product that shares its code, not from a page about this product.",
+    "community": "From the community",
+    "communityTitle": "Other Vedette boxes researched this line and shared the result; this box checked the quote where it could. A person confirms it: it never closes anything by itself.",
     "noQuote": "The AI gave no quote.",
     "source": "Source page",
     "wouldClose": "Closes the finding it replaces",

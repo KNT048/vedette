@@ -52800,7 +52800,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -54156,7 +54156,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -55533,7 +55533,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -56890,7 +56890,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -57683,7 +57683,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -63318,7 +63318,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -65642,7 +65642,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer)"
+                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",

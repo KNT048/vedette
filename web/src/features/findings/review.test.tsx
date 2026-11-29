@@ -64,6 +64,12 @@ describe('Review AI answers', () => {
     expect(within(await rowOf('CVE-2026-250201')).queryByText('inferred')).toBeNull()
   })
 
+  it('a row shared by other boxes says "From the community"; the box\'s own answers do not', async () => {
+    renderApp('/findings?tab=review')
+    expect(within(await rowOf('CVE-2026-250210')).getByText('From the community')).toBeInTheDocument()
+    expect(within(await rowOf('CVE-2026-250201')).queryByText('From the community')).toBeNull()
+  })
+
   it('nothing is selected by default: the bar offers "Select all N" and Confirm waits for a selection', async () => {
     renderApp('/findings?tab=review')
     await rows()

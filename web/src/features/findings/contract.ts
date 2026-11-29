@@ -444,7 +444,7 @@ export const AiResearch = z.object({
   quote_check: z.enum(['tool', 'digest', 'live', 'not_found', 'none']).describe('Where the box found the quote: tool (in text the AI\'s tools returned), digest (in what the box read itself: a reference page it fetched, then the reading\'s host is that page, else the CVE record, then the host is null and the quote reads "found in the CVE record", never the page the AI cited), live (on the box\'s own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)'),
   tokens: z.number().int().min(0).describe('Tokens of every layer of the research'),
   detail: z.object({
-    mode: z.string().describe('economy, balanced, thorough, or deeper (a person asked the strong layer)'),
+    mode: z.string().describe('economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled "From the community"'),
     verdict: z.string().describe('The AI\'s own answer before the box\'s checks of the reading'),
     confidence: z.string().describe('The AI\'s own confidence: high, medium or low'),
     basis: z.string().describe('stated: the page states it for this product; inferred: from a product sharing its code'),

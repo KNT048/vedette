@@ -10,7 +10,7 @@ import { useCan } from '@/lib/session'
 import { useRejectProposal, useView } from './api'
 import { errMsg } from './errors'
 import { Chip } from './Possible'
-import { evidenceUrl, isInferred } from './research'
+import { evidenceUrl, isCommunity, isInferred } from './research'
 import type { PossibleCheck } from './types'
 
 /** The chips, the evidence link and "Not right?" of one AI check. */
@@ -23,6 +23,7 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="found-by-ai">
       <Chip tone="accent" icon={Bot} title={check.model ? t('possible.chip.model', { model: check.model }) : undefined}>{t('foundByAi.chip')}</Chip>
       {isInferred(check) ? <Chip tone="off" title={t('review.inferredTitle')}>{t('review.inferred')}</Chip> : null}
+      {isCommunity(check) ? <Chip tone="off" title={t('review.communityTitle')}>{t('review.community')}</Chip> : null}
       {url ? (
         <a href={url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
           className="inline-flex items-center gap-1 text-meta text-accent underline-offset-4 hover:underline">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a>

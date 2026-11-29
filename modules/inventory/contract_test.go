@@ -207,7 +207,8 @@ var seedsInvRows = map[string]bool{
 // checksInvRows are the self-check invariants of modules that depend on the inventory and keep a device id without a foreign key:
 // they count their own rows whose device is gone, so they read inv_asset ids. They may read; a write there still fails.
 var checksInvRows = map[string]bool{
-	"../../modules/findings/selfcheck.go": true,
+	"../../modules/findings/selfcheck.go":         true,
+	"../../cmd/vedette/winrel_onedecider_test.go": true, // reads a seeded device's id back; writes go through the inventory service
 }
 
 func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {

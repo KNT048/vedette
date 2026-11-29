@@ -24,7 +24,7 @@ const PkgOriginDistribution = "distribution"
 // release its data lists for the package: the coverage's source of such a decided pair (Coverage.Decided "by").
 const ReasonReleasedAfterFix = "released_after_fix"
 
-// releasedAfterFix is distroVerdict's answer for a row whose release (in.pkgRel) the data has no row of for v: distroReleasedAfter
+// distroReleasedAfterFix is distroVerdict's answer for a row whose release (in.pkgRel) the data has no row of for v: distroReleasedAfter
 // when every fact holds, else no word. rows are the data's rows of this distribution for the source package pkg (every release); ver
 // the installed package release. The facts, all required:
 //   - the distribution's data lists every CVE it tracks for a package (Ubuntu, Debian; not Alpine's secdb, which lists fixes only, so
@@ -40,7 +40,7 @@ const ReasonReleasedAfterFix = "released_after_fix"
 //     tracked for it yet);
 //   - the installed release is at or above every fixed release the data names (the release's own build carries each fix the
 //     distribution made before it existed); a release the order cannot read decides nothing.
-func releasedAfterFix(in swInfo, v Vuln, d *distroData, pkg, ver string, rows []DistroFix) (distroAnswer, bool) {
+func distroReleasedAfterFix(in swInfo, v Vuln, d *distroData, pkg, ver string, rows []DistroFix) (distroAnswer, bool) {
 	if d.fixedOnly || d.anyRelease || !v.DistroOn[d.id] || in.pkgOrigin != PkgOriginDistribution || in.pkgRel == "" || len(rows) == 0 {
 		return distroAnswer{}, false
 	}

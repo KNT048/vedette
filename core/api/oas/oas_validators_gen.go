@@ -54596,6 +54596,8 @@ func (s FindingsGetFindingsCoverageOKIdentityItemMethod) Validate() error {
 		return nil
 	case "record":
 		return nil
+	case "metadata":
+		return nil
 	case "ai":
 		return nil
 	case "ai_family":
@@ -62171,10 +62173,21 @@ func (s *FindingsGetFindingsIDViewOKIdentity) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if err := s.Method.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "method",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.String{
 			MinLength:     0,
 			MinLengthSet:  false,
-			MaxLength:     200,
+			MaxLength:     300,
 			MaxLengthSet:  true,
 			Email:         false,
 			Hostname:      false,
@@ -62197,6 +62210,17 @@ func (s *FindingsGetFindingsIDViewOKIdentity) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s FindingsGetFindingsIDViewOKIdentityMethod) Validate() error {
+	switch s {
+	case "ai":
+		return nil
+	case "metadata":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsIDViewOKReopened) Validate() error {
@@ -79301,10 +79325,21 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if err := s.Method.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "method",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.String{
 			MinLength:     0,
 			MinLengthSet:  false,
-			MaxLength:     200,
+			MaxLength:     300,
 			MaxLengthSet:  true,
 			Email:         false,
 			Hostname:      false,
@@ -79327,6 +79362,17 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s FindingsPostFindingsIDReopenOKIdentityMethod) Validate() error {
+	switch s {
+	case "ai":
+		return nil
+	case "metadata":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsPostFindingsIDReopenOKReopened) Validate() error {
@@ -81305,10 +81351,21 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if err := s.Method.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "method",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.String{
 			MinLength:     0,
 			MinLengthSet:  false,
-			MaxLength:     200,
+			MaxLength:     300,
 			MaxLengthSet:  true,
 			Email:         false,
 			Hostname:      false,
@@ -81331,6 +81388,17 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) Validate() error {
+	switch s {
+	case "ai":
+		return nil
+	case "metadata":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsPostFindingsIDUnverifyOKReopened) Validate() error {
@@ -83274,10 +83342,21 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if err := s.Method.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "method",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.String{
 			MinLength:     0,
 			MinLengthSet:  false,
-			MaxLength:     200,
+			MaxLength:     300,
 			MaxLengthSet:  true,
 			Email:         false,
 			Hostname:      false,
@@ -83300,6 +83379,17 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s FindingsPostFindingsIDVerifyOKIdentityMethod) Validate() error {
+	switch s {
+	case "ai":
+		return nil
+	case "metadata":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsPostFindingsIDVerifyOKReopened) Validate() error {

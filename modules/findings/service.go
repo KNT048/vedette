@@ -56,6 +56,9 @@ type ServiceConfig struct {
 	// Identifier gives the AI's identification of software lines nothing else identifies its catalogue and its door to the AI
 	// (aiidentity.go); nil: no identification (the AI module is off).
 	Identifier Identifier
+	// Makers proposes who made a package no catalogue names, from its package metadata (feeds' identity index, metaidentity.go); nil:
+	// no identity from package metadata.
+	Makers Makers
 }
 
 // Have is the scope of one device declared by "I have this" (INV-11): its software of KEV key Key that has no version

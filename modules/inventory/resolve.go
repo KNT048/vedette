@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/pkgrel"
 )
 
@@ -63,9 +64,9 @@ type Reading struct {
 	// machine, else the id of one of the device's other addresses (INV-57). Two interfaces of one device read by one scan are two
 	// readings.
 	Addr string
-	// pkgOrigin is who built the package (pkg_meta's origin: observe.OriginDistribution, observe.OriginVendor, "" when not known), read
-	// only for the matcher (matchSoftware); "" on every other read.
-	pkgOrigin string
+	// pkgMeta is who built and who made the package (pkg_meta, metaOf; its Origin: observe.OriginDistribution, observe.OriginVendor,
+	// "" when not known), read only for the matcher (matchSoftware); zero on every other read.
+	pkgMeta observe.PkgMeta
 }
 
 // entry says whether the reading is a person's entry.

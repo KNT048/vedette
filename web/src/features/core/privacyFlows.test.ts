@@ -91,7 +91,8 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     const note = (core as { privacy: { packageNote: { bodyInfo: string } } }).privacy.packageNote
     expect(note.bodyInfo).toBe(plain(md!))
     expect(note.bodyInfo).toContain('only the domain: the name and the address are cut on the device')
-    expect(note.bodyInfo).toContain('sends none of it anywhere')
+    expect(note.bodyInfo).toContain('sends none of it anywhere, with one exception')
+    expect(note.bodyInfo).toContain('your own AI profile when it identifies software')
   })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {

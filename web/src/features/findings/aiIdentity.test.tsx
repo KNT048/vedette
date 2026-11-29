@@ -1,10 +1,11 @@
 // A finding opened through the AI's identification of its software (no standard data names the program) says "Identified by AI as
 // <title>", with the AI's reason and model behind the info icon, and a person's "Not this product" closes it in one click.
 import { describe, expect, it } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { records } from './modelMocks'
+import { AiIdentityBadge } from './Possible'
 
 const T = { timeout: 8000 }
 
@@ -21,6 +22,17 @@ describe('Identified by AI', () => {
     await waitFor(() => expect(records.get().find((r) => r.id === 'fv-pc01-ptracer-1')?.state).toBe('handled'), T)
     expect(records.get().find((r) => r.id === 'fv-pc01-ptracer-1')?.resolved_by).not.toBe('system') // the person's close, not Vedette's
     expect(await screen.findByText(/this software is not Cisco Packet Tracer/, {}, T)).toBeInTheDocument()
+  })
+
+  it('a package its own metadata identified says so, with what it rests on, and no AI model', async () => {
+    render(<AiIdentityBadge identity={{ method: 'metadata', title: 'acme widgetserver', vendor: 'acme', product: 'widgetserver',
+      reason: "The package's maintainer address (acme.example) point at Acme Corp, whose CVE records name this product.", model: '' }} />)
+    const badge = screen.getByTestId('metadata-identity')
+    expect(badge).toHaveTextContent('Identified from package metadata as acme widgetserver')
+    expect(screen.queryByTestId('ai-identity')).toBeNull()
+    await userEvent.click(within(badge).getByRole('button', { name: /How Vedette identified this package/ }))
+    expect((await screen.findAllByText(/maintainer address \(acme\.example\) point at Acme Corp/, {}, T)).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/only ever opens findings, never closes one/).length).toBeGreaterThan(0)
   })
 
   it('a finding the AI did not identify has neither', async () => {

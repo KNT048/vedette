@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
@@ -97,8 +98,15 @@ type Software struct {
 	stated bool
 	// AIProduct is the catalogue product the customer's AI chose for the line when nothing else identifies it (aiidentity.go: one
 	// choice per cleaned publisher and name, set on the line when findings reads its device); nil otherwise. It only opens: a version
-	// inside one of its ranges is a finding, and what its ranges say otherwise decides nothing (devMatch.aiGuard).
+	// inside one of its ranges is a finding, and what its ranges say otherwise decides nothing (devMatch.aiGuard). Its package metadata
+	// gives one the same way, with Method IdentityMetadata (metaidentity.go), before the AI is asked.
 	AIProduct *AIProduct `json:",omitempty"`
+	// Meta is who built and who made a packaged row as its package database tells (inventory's pkg_meta: hosts and labels only): read
+	// for the identity of a vendor's package (metaidentity.go); zero for every other row.
+	Meta observe.PkgMeta `json:",omitzero"`
+	// metaTie: the vendors the row's metadata points at and their products, when it names no single product: the AI is offered them
+	// (unlinkedOf); nil otherwise.
+	metaTie *metaTie
 }
 
 // builtBy is the source whose build rules the row follows: the reported row's for a person's correction of it, else its own.
@@ -356,18 +364,22 @@ type Evidence struct {
 	// version match, never sent. A later proof that the same software's version moved outside every range is an update the device got
 	// (Finding.FixedByUpdate) only against it; nil on a finding written before it was kept (priorReading then reads the sentence).
 	Read *Reading
-	// Identity is, on a finding opened through the product the customer's AI chose for the line (Software.AIProduct), that choice:
-	// the finding page says "Identified by AI as <title>" and offers "Not this product". nil for any other finding.
+	// Identity is, on a finding opened through the product chosen for the line (Software.AIProduct: by the customer's AI, or from its
+	// package metadata), that choice: the finding page says "Identified by AI as <title>" or "Identified from package metadata as
+	// <title>" and offers "Not this product". nil for any other finding.
 	Identity *IdentityNote `json:",omitempty"`
 }
 
 // IdentityNote is the identification a finding rests on when the line's own names do not reach the CVE (Evidence.Identity).
 type IdentityNote struct {
-	Method          string // IdentityAI
+	Method          string // IdentityAI or IdentityMetadata
 	Vendor, Product string // the catalogue product chosen
 	Title           string // its readable name
-	// Publisher and Name are the line's cleaned publisher and name the choice is stored under (IdentityKey).
+	// Publisher and Name are what the choice is stored under: the line's cleaned publisher and name (IdentityKey) for the AI's, the
+	// CNA (metaPublisher) and the package's name for its metadata's.
 	Publisher, Name string
+	// Basis says, for an identity from package metadata, which of the package's fields pointed at the vendor; "" for the AI's.
+	Basis string `json:",omitempty"`
 }
 
 // Reading is one reading of a software row as the matcher compared it (Evidence.Read).
@@ -747,6 +759,10 @@ type entryRead struct {
 	provedEach                                     []Match     // the proof of every row proved not affected, in row order
 	needRows                                       []int       // the rows that need a version, in row order
 	outs                                           []rowOut    // every row the entry reached and how (coverage.go), in row order
+	// weak are the rows whose chosen product (Software.AIProduct: the AI's or the package metadata's) reached the entry while the
+	// row's own names did not, and that the guard left with nothing (aiGuard: a "not affected" or a match without a version of the
+	// chosen product decides nothing): the coverage counts such a pair undecided, identity_unproven. In row order.
+	weak []int
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
@@ -830,8 +846,12 @@ func (d *devMatch) read(vi int) *entryRead {
 		held := false // the chosen product's range holds a version of another numbering (aiGuard)
 		if d.own != nil && d.own[i] != nil {
 			var byAI bool
+			chosen := out
 			if m, out, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
 				info, nm = d.own[i].info, d.own[i].named[vi]
+				if chosen != outNone && out == outNone && !held && !m.lineUnlisted {
+					e.weak = append(e.weak, i)
+				}
 			}
 		}
 		if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
@@ -1027,8 +1047,13 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 			return m0, out0, false, true
 		}
 		m.Evidence.Identity = s.AIProduct.note()
-		m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI identified it as " +
-			clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " among the products of Vedette's catalogue.")
+		if s.AIProduct.Method == IdentityMetadata {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(s.AIProduct.Basis, 300) +
+				" It is identified as " + clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " from that metadata, which the package states itself.")
+		} else {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI identified it as " +
+				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " among the products of Vedette's catalogue.")
+		}
 		return m, out, true, false
 	}
 	return m0, out0, false, false
@@ -2150,7 +2175,7 @@ func newSWInfo(s Software, osName string) swInfo {
 
 // own is the row's reading without the product the AI chose for it (Software.AIProduct): what the line's own names decide.
 func (in swInfo) own() swInfo {
-	in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(i identity) bool { return i.ai })
+	in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(i identity) bool { return i.weak })
 	return in
 }
 
@@ -2639,8 +2664,9 @@ type identity struct {
 	// record: the name a CVE record writes for a product without a CPE (company words and the vendor's name in front dropped,
 	// recordIdentity); it names only a record's range (part ANY), never an NVD CPE.
 	record bool
-	// ai: the product the customer's AI chose for the line (Software.AIProduct), not a name the line or the catalogue gives it.
-	ai bool
+	// weak: a product chosen for the line (Software.AIProduct: the customer's AI's choice, or its package metadata's), not a name the
+	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product.
+	weak bool
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",

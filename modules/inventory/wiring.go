@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
 )
@@ -144,6 +145,9 @@ type MatchSoftware struct {
 	// PkgOrigin is who built a packaged reading's package as the device's package manager tells (pkg_meta's origin, INV-29):
 	// observe.OriginDistribution, observe.OriginVendor, or "" when not known; "" on every other reading.
 	PkgOrigin string
+	// Meta is the reading's whole pkg_meta as kept (INV-28: hosts and labels, never a name or an address): findings tells from it who
+	// made a package no catalogue names (its maintainer's domain, its homepage and repository hosts). Zero on every other reading.
+	Meta observe.PkgMeta
 }
 
 // MatchDevice is a device with its software, for the matcher of findings.
@@ -261,7 +265,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 			_ = rows.Close()
 			return nil, nil, fmt.Errorf("inventory: read software: %w", err)
 		}
-		r.pkgOrigin = metaOrigin(meta)
+		r.pkgMeta = metaOf(meta)
 		if n := len(lines); n > 0 && lines[n-1].id == l.id {
 			lines[n-1].readings = append(lines[n-1].readings, r)
 			continue
@@ -279,7 +283,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgOrigin}
+				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)
 		if l.state == stateNotInstalled {

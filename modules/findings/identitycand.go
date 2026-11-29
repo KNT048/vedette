@@ -118,6 +118,9 @@ type identityCandidate struct {
 	Product CatalogueProduct
 	Title   string
 	score   float64
+	// index: a product of a vendor the line's package metadata points at (metaidentity.go): the AI's choice of it passes the box's
+	// check when its title (the vendor's name and the product's) shares a word with the line's name.
+	index bool
 }
 
 // The words a line's name or a product's name carries that never tell which product it is: articles, packaging and generic software
@@ -426,4 +429,38 @@ func clipRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n])
+}
+
+// withIndex is the candidates of a line whose package metadata points at vendors without naming one product: those vendors' products
+// (index, ranked by metaChoice) first, then the catalogue's (cands) not among them, at most identityCandidateMax, leaving out what a
+// person said the line is not (rejected); cands as they are when index is empty.
+func withIndex(index []CatalogueProduct, cands []identityCandidate, rejected map[string]bool) []identityCandidate {
+	if len(index) == 0 {
+		return cands
+	}
+	out := make([]identityCandidate, 0, identityCandidateMax)
+	seen := map[string]bool{}
+	for _, p := range index {
+		if len(out) == identityCandidateMax {
+			break
+		}
+		if seen[p.key()] || rejected[p.key()] {
+			continue
+		}
+		seen[p.key()] = true
+		out = append(out, identityCandidate{Product: p, Title: titleOf(p), index: true})
+	}
+	for _, c := range cands {
+		if len(out) == identityCandidateMax {
+			break
+		}
+		if !seen[c.Product.key()] {
+			seen[c.Product.key()] = true
+			out = append(out, c)
+		}
+	}
+	for i := range out {
+		out[i].ID = "c" + strconv.Itoa(i+1)
+	}
+	return out
 }

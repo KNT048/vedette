@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
@@ -289,7 +290,8 @@ var recordSkipVendors = map[string]bool{"juniper": true, "microsoft": true}
 // *>:…" with the entry's own names (never a guessed NVD name), an exact version written in the CPE. source is rangesCVEOrg for a
 // complete list (every row says affected or unaffected) and rangesCVEOrgPartial otherwise. A CVE whose entry names several products
 // ("Multiple Products"), a vendor of recordSkipVendors or a product with a version scheme (recordSkipped) has none. nvd names the CVEs
-// NVD gives ranges for: their record rows are read beside NVD's (matchRows' rule: a partial list's rows only say "affected").
+// NVD gives ranges for: their record rows are read beside NVD's (matchRows' rule: a partial list's rows only say "affected"), with
+// the CNA's rows of the record's other products, which only ever say "affected" (otherRecordRows).
 func kevRecordView(ctx context.Context, q queryer) (aff map[string][]AffectedRow, src map[string]string, nvd map[string]bool, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT k.cve, k.vendor, k.product, EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'nvd') FROM feeds_kev k
 WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')
@@ -336,9 +338,99 @@ WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')
 			if rows, source := KEVRecordRows(per, owners[cve].vendor, owners[cve].product); len(rows) > 0 {
 				aff[cve], src[cve] = rows, source
 			}
+			if nvd[cve] {
+				aff[cve] = append(aff[cve], otherRecordRows(per, owners[cve].vendor, owners[cve].product)...)
+			}
 		}
 	}
 	return aff, src, nvd, nil
+}
+
+// otherRecordRows are, of one exploited-list CVE's record ranges, the CNA's rows of the products its list entry does not name (an entry
+// "MongoDB and MongoDB Server" beside the record's product "MongoDB Server"), as the catalogue's view writes them (MatchRow: the name
+// the catalogue knows the record's product by), read beside NVD's rows and only ever saying "affected" (AffectedOnly): the record's
+// word that a version is affected is not lost because the list words the product otherwise, and a list of another product than the
+// entry's never decides "not affected" for an exploited CVE. A line reaches them only by the names the record writes for that product
+// (its own, or one chosen for it: findings' identity from package metadata). A row that calls another row's fixed release affected
+// (callsAFixAffected) is not read.
+func otherRecordRows(ranges []Range, vendor, product string) []AffectedRow {
+	k := RecordProductKey(vendor, product)
+	if k.Vendor == "" || k.Product == "" || productid.Norm(product) == "multipleproducts" {
+		return nil
+	}
+	var out []AffectedRow
+	cut := CutCatchAll(ranges)
+	for i, r := range cut {
+		if r.Origin != OriginCNA || r.Part != "" || !r.Generic() || r.Vendor == k.Vendor && r.Product == k.Product || callsAFixAffected(i, cut) {
+			continue
+		}
+		row, ok := r.MatchRow()
+		if !ok {
+			continue
+		}
+		row.AffectedOnly, row.VendorList = true, false
+		out = append(out, row)
+	}
+	return out
+}
+
+// callsAFixAffected says record row rows[i], read alone, calls affected a release that another row of the same product names as its
+// fixed release: a vendor that lists its trains as rows from no start, each before its own fix ("before 131.0.1", "before 128.3.1",
+// "before 115.16.0"), or each up to its last affected release ("31.0.0 and earlier", "28.3.0 and earlier": the release after it is
+// that train's fix), means each row for its own train, which the record does not bound. Read beside NVD's rows for a product the
+// exploited list does not name (otherRecordRows), such a row would open the CVE on a device that installed its line's fix. A release
+// listed alone is no train, and a row for other operating systems (platforms) is no train of this one. A version either side cannot
+// compare is no contradiction.
+func callsAFixAffected(i int, rows []Range) bool {
+	r := rows[i]
+	for j, b := range rows {
+		if j == i || !sameRecordProduct(r, b) || !slices.Equal(r.Platforms, b.Platforms) || !b.Generic() {
+			continue
+		}
+		if b.EndExcl != "" && rangeHolds(r, b.EndExcl) || b.EndIncl != "" && b.EndIncl != b.StartIncl && rangeHolds(r, b.EndIncl) && endsAbove(r, b.EndIncl) {
+			return true
+		}
+	}
+	return false
+}
+
+// rangeHolds says version v is inside record row r as its numbers compare (cmpLead); false when a bound and v do not compare.
+func rangeHolds(r Range, v string) bool {
+	in := func(bound string, ok func(int) bool) bool {
+		c, known := cmpVersions(v, bound)
+		return known && ok(c)
+	}
+	switch {
+	case r.StartIncl != "" && !in(r.StartIncl, func(c int) bool { return c >= 0 }):
+		return false
+	case r.StartExcl != "" && !in(r.StartExcl, func(c int) bool { return c > 0 }):
+		return false
+	case r.EndExcl != "":
+		return in(r.EndExcl, func(c int) bool { return c < 0 })
+	case r.EndIncl != "":
+		return in(r.EndIncl, func(c int) bool { return c <= 0 })
+	}
+	return true
+}
+
+// endsAbove says record row r holds versions above v (its end, or no end, is above v); false when its end and v do not compare.
+func endsAbove(r Range, v string) bool {
+	end := cmp.Or(r.EndExcl, r.EndIncl)
+	if end == "" {
+		return true
+	}
+	c, known := cmpVersions(end, v)
+	return known && c > 0
+}
+
+// cmpVersions is cmpLead, except that two versions whose numbers are equal and whose texts differ by more than numbers ("2.0-h1" and
+// "2.0") do not compare: a suffix is a later hotfix in one vendor's scheme and an earlier candidate in another's.
+func cmpVersions(a, b string) (int, bool) {
+	c, ok := cmpLead(a, b)
+	if ok && c == 0 && a != b && (strings.Trim(a, "0123456789.") != "" || strings.Trim(b, "0123456789.") != "") {
+		return 0, false
+	}
+	return c, ok
 }
 
 // KEVRecordRows is the view of kevRecordView for one CVE: of its record ranges, the CNA's rows of the product an exploited-list entry

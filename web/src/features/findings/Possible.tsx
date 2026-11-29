@@ -173,9 +173,20 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
 }
 
 /** "Identified by AI as <title>" on a finding opened through the AI's identification of its software (no standard data names it): the
- *  AI's reason and model behind the info icon. Its "Not this product" is AiIdentityReject, among the page's actions. */
+ *  AI's reason and model behind the info icon; "Identified from package metadata as <title>" when the package's own metadata chose it,
+ *  with the fields that pointed at the vendor. Its "Not this product" is AiIdentityReject, among the page's actions. */
 export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
   const { t } = useTranslation('findings')
+  if (identity.method === 'metadata') {
+    return (
+      <span className="inline-flex items-center gap-1" data-testid="metadata-identity">
+        <Chip tone="accent">{t('identity.byMetadata', { title: identity.title })}</Chip>
+        <InfoTip topic={t('identity.topicMetadata')}>
+          <p>{t('identity.infoMetadata', { title: identity.title, product: `${identity.vendor}:${identity.product}`, reason: identity.reason })}</p>
+        </InfoTip>
+      </span>
+    )
+  }
   return (
     <span className="inline-flex items-center gap-1" data-testid="ai-identity">
       <Chip tone="accent" icon={Bot} title={identity.model ? t('possible.chip.model', { model: identity.model }) : undefined}>{t('identity.by', { title: identity.title })}</Chip>

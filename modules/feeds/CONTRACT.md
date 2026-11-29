@@ -117,12 +117,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   homepage agrees with is the weakest signal. A domain of a distribution project (`distributionDomains`) is
   never a signal, nor is a label naming a CNA with an address there, nor is a domain of a service many organizations use
   (`sharedDomains`: code hosts, mailing list services). The index proposes only: package metadata is self-declared, so
-  an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it.
+  an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it (findings
+  P-9m is its consumer). `IdentityStamp` changes with the index's rows, so a consumer keeps answers for one stamp.
   `TestIdentityCandidates_SyntheticVendorRepository`, `TestIdentityCandidates_MongoDBServerFromItsVendorRepository`,
   `TestIdentityCandidates_SharedHostingDomainsPointAtNoOne`,
   `TestIdentityReferences_OnlyADomainTheCNAsOwnRecordsHold`, `TestCNADomains_KeepOrganizationsDomainsNotPlatforms`,
   `TestCNAList_PullFillsTheIdentityIndex`, `TestIdentityCandidates_AVendorWhoseScopeDefersToOtherCNAsKeepsItsDomains`,
-  `TestIdentityRebuild_RecordsAtMostEverySixHoursTheCNAListAtOnce`, `TestProductFit`.
+  `TestIdentityRebuild_RecordsAtMostEverySixHoursTheCNAListAtOnce`, `TestProductFit`, `TestIdentityStamp_MovesWithTheIndex`.
 
 **Feeds and pulls**
 - **INV-4** A built-in feed cannot be deleted, only switched off or pointed at a mirror. Deleting a custom feed deletes what it
@@ -170,8 +171,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `KevAffected`), NVD's rows lead and the CNA's rows of the CVE record are read beside them, as CVE JSON 5 states a version's status (the
   entry that names it, else the entry's `defaultStatus`, else unknown; cve-schema `versions.md`): a version either calls affected is
   affected. A CNA row whose product's list is complete (every row says what an unlisted version is) also decides "not affected"
-  (`VendorList`); any other CNA row beside NVD's only says "affected" (`AffectedOnly`), and only for a version it states. An ADP row is
-  read only when NVD gives none. `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
+  (`VendorList`); any other CNA row beside NVD's only says "affected" (`AffectedOnly`), and only for a version it states. In the
+  exploited-list view a CNA row of a product the list's entry does not name ("MongoDB and MongoDB Server" beside the record's "MongoDB
+  Server") is read beside NVD's too, only ever "affected" whatever its list (`otherRecordRows`): the list's wording never drops the
+  record's word that a version is affected, and never lets another product's list close an exploited CVE
+  (`TestKevAffected_TheRecordsOtherProductsOnlyEverSayAffected`). Such a row that calls a release another row of its product names
+  as a fix affected (trains written from no start, each before its own fix or up to its last affected release) is not read there
+  (`callsAFixAffected`, `TestKevAffected_ARecordsLadderOfTrainsNeverCallsAFixedReleaseAffected`); a release listed alone, a row for
+  other operating systems and a version whose text differs from an equal-numbered bound ("2.0-h1", "2.0") drop no row
+  (`TestOtherRecordRows_ATrainLadderIsReadAsTheVendorMeansIt`). An ADP row is read only when NVD gives none. `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
   the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or the CVE Program's
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges

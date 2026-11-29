@@ -26,7 +26,8 @@ import (
 //     release (updateTarget); a CVE the release does not leave stays an ordinary undecided row, researched. A CVE with no stated range
 //     for the line is grouped (the group says it was not checked one by one, never that the update fixes it);
 //   - its line has an anchor: an open finding of the same device and software line whose range origin is not the AI's reading
-//     (RangeAIRead) and that was not opened through the product the AI chose for the line (Evidence.Identity). An accepted or handled
+//     (RangeAIRead) and that was not opened through a product chosen for the line (Evidence.Identity: the AI's choice or the package
+//     metadata's, both weak). An accepted or handled
 //     finding is not open, so it is no anchor. A line with no such finding has an anchor when the CVE record of another of its
 //     possible CVEs states the line unsupported by its vendor: the record is tagged unsupported when assigned (Feeds.Unsupported) and
 //     one of its rows matches the installed product, edition and line strictly (lineCovered: never on "might"). The action is then to
@@ -68,7 +69,7 @@ type anchor struct {
 func (s *Service) anchorsOf(ctx context.Context, device string) (map[[2]string]anchor, error) {
 	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT id, asset_id, software_id, cve, fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''),
 		fix_channel, fix_key, urgency FROM fnd_finding WHERE state = 'open' AND software_id IS NOT NULL AND (?1 = '' OR asset_id = ?1)
-		AND range_origin <> ?2 AND ifnull(json_extract(evidence, '$.identity.method'), '') <> ?3`, device, RangeAIRead, IdentityAI)
+		AND range_origin <> ?2 AND ifnull(json_extract(evidence, '$.identity.method'), '') NOT IN (?3, ?4)`, device, RangeAIRead, IdentityAI, IdentityMetadata)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the anchors of deferred CVEs: %w", err)
 	}

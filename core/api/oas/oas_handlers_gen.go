@@ -29304,11 +29304,12 @@ func (s *Server) handleFindingsPostFindingsIDAppliedRequest(args [1]string, args
 
 // handleFindingsPostFindingsIDIdentityRejectRequest handles findings_post_findings_id_identity_reject operation.
 //
-// Not this product: the software of a finding the AI's identification opened is not the product the AI
-// chose. Stored for the software's name (every device with it), it wins over the AI: that product is
-// never offered for the name again, and every finding resting on the choice closes at once (matched
-// again). A second click changes nothing. 404 not_found when the finding does not rest on the AI's
-// identification. Audit findings.ai_identity_rejected.
+// Not this product: the software of a finding opened through a chosen product (the AI's
+// identification, or the package's metadata) is not that product. Stored for the software's name
+// (every device with it; for metadata, per package name and vendor), it wins: that product is never
+// chosen for the name again, and every finding resting on the choice closes at once (matched again). A
+// second click changes nothing. 404 not_found when the finding does not rest on a chosen product.
+// Audit findings.ai_identity_rejected or findings.metadata_identity_rejected.
 //
 // POST /findings/{id}/identity/reject
 func (s *Server) handleFindingsPostFindingsIDIdentityRejectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29387,7 +29388,7 @@ func (s *Server) handleFindingsPostFindingsIDIdentityRejectRequest(args [1]strin
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsPostFindingsIDIdentityRejectOperation,
-			OperationSummary: "Not this product: the software of a finding the AI's identification opened is not the product the AI chose. Stored for the software's name (every device with it), it wins over the AI: that product is never offered for the name again, and every finding resting on the choice closes at once (matched again). A second click changes nothing. 404 not_found when the finding does not rest on the AI's identification. Audit findings.ai_identity_rejected",
+			OperationSummary: "Not this product: the software of a finding opened through a chosen product (the AI's identification, or the package's metadata) is not that product. Stored for the software's name (every device with it; for metadata, per package name and vendor), it wins: that product is never chosen for the name again, and every finding resting on the choice closes at once (matched again). A second click changes nothing. 404 not_found when the finding does not rest on a chosen product. Audit findings.ai_identity_rejected or findings.metadata_identity_rejected",
 			OperationID:      "findings_post_findings_id_identity_reject",
 			Body:             nil,
 			RawBody:          rawBody,

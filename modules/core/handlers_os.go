@@ -306,7 +306,17 @@ type privacySetting struct {
 	UpdateCheck *bool `json:"update_check,omitempty"`
 	// Telemetry is the switch of the anonymous signal (PRIVACY.md flow 2); nil means on. Nothing is sent whatever it says.
 	Telemetry *bool `json:"telemetry,omitempty"`
+	// CommunityShare is the switch of sharing research results with other boxes (flow 17, community.go); nil means on, the default
+	// shown ticked at first-run setup. Nothing is sent while CommunityRelay is empty.
+	CommunityShare *bool `json:"community_share,omitempty"`
+	// CommunityFeed is the switch of receiving the shared feed (flow 17); nil means on.
+	CommunityFeed *bool `json:"community_feed,omitempty"`
+	// CommunityRelay is the relay's address an administrator set (RelayURL); "" (the default): nothing is sent.
+	CommunityRelay string `json:"community_relay,omitempty"`
 }
+
+func (p privacySetting) communityShare() bool { return p.CommunityShare == nil || *p.CommunityShare }
+func (p privacySetting) communityFeed() bool  { return p.CommunityFeed == nil || *p.CommunityFeed }
 
 // updateCheckOn reads the switch of update checks from the Privacy setting.
 func (h *OSHandlers) updateCheckOn(ctx context.Context) (bool, error) {

@@ -898,12 +898,9 @@ func citedTools(req ResearchRequest, run *researchRun, url string) []string {
 // checkQuote looks the answer's quote up: in the text the tools returned, then in the digest, then on a live fetch of the cited page by
 // the box (public HTTPS hosts only, like fetch_page). It returns where it was found and the text it was found in.
 func (s *Service) checkQuote(ctx context.Context, v ResearchVerdict, tools, digest []string) (string, string) {
-	q := quoteFolds{norm: normQuote(v.Quote)}
-	if len(q.norm) < 12 {
+	q, ok := foldedQuote(v.Quote)
+	if !ok {
 		return QuoteNone, ""
-	}
-	if reQuoteTags.MatchString(v.Quote) {
-		q.keep = foldQuote(v.Quote, false)
 	}
 	if t, ok := quoteIn(q, tools, false); ok {
 		return QuoteTool, t
@@ -946,6 +943,18 @@ func foldQuote(s string, tags bool) string {
 // quoteFolds is a quote as the check looks it up: folded (norm), and, when it has something like a markup tag, folded with the tag kept
 // (keep): dropping a tag must not hide words the quote carries, as the reading uses the quote as written (its releases and bounds).
 type quoteFolds struct{ norm, keep string }
+
+// foldedQuote is a quote as the check looks it up, ok false when it is too short to check (under 12 characters once folded).
+func foldedQuote(quote string) (quoteFolds, bool) {
+	q := quoteFolds{norm: normQuote(quote)}
+	if len(q.norm) < 12 {
+		return q, false
+	}
+	if reQuoteTags.MatchString(quote) {
+		q.keep = foldQuote(quote, false)
+	}
+	return q, true
+}
 
 // quoteIn finds the folded quote q, whole, in one of texts. A quote of which only a part is found is not checked: the part the model
 // wrote itself may be the very release that decides the verdict. A quote with a tag is found only where the text has that tag too.

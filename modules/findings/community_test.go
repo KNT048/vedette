@@ -98,8 +98,9 @@ func TestCommunity_AnAffectedItemOpensAFindingWithNoAICall(t *testing.T) {
 	b, fc := quillWorld(t, "115.3.0")
 	rec := fc.records[cveQuill]
 	rec.Stamp, rec.Modified = "stamp-1", quillModified
+	rec.Refs = []RefLink{{URL: "https://quillfeather.example/security/"}} // the vendor's site is one the record references
 	fc.records[cveQuill] = rec
-	fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSAText}} // fetchable, not one of the record's references
+	fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSAText}} // fetchable: on a site the record references, though not one of its references
 	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
 	runCheck(t, b)
 	if len(fc.research) != 0 {
@@ -178,6 +179,7 @@ func TestCommunity_AStaleOrUnquotedItemIsResearchedHere(t *testing.T) {
 		b, fc := quillWorld(t, "115.3.0")
 		rec := fc.records[cveQuill]
 		rec.Stamp, rec.Modified = "stamp-1", quillModified
+		rec.Refs = []RefLink{{URL: "https://quillfeather.example/security/"}}
 		fc.records[cveQuill] = rec
 		setup(fc)
 		b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})

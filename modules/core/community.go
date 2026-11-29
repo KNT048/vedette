@@ -154,11 +154,11 @@ func relayDial(_, address string, _ syscall.RawConn) error {
 		return errRelayAddress
 	}
 	a := ap.Addr().Unmap()
-	if ap.Port() != 443 || !a.IsGlobalUnicast() || a.IsPrivate() || netguard.Always(a) || netguard.Metadata(a) {
+	if ap.Port() != 443 || !communityfeed.PublicAddr(a) || netguard.Always(a) || netguard.Metadata(a) {
 		return errRelayAddress
 	}
 	for _, f := range netguard.Forms(a) {
-		if f.IsPrivate() || netguard.Always(f) || !f.IsGlobalUnicast() {
+		if !communityfeed.PublicAddr(f) || netguard.Always(f) {
 			return errRelayAddress
 		}
 	}

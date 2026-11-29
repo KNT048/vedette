@@ -218,6 +218,11 @@ func (s *Service) communityReading(cve string, id CheckID, units []checkUnit, re
 // the whole line and the line is id's, read by the same line rule.
 func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement {
 	var out []LineStatement
+	// a "not affected" item keeps its verdict: its ranges are never read as a fixed statement (inside them it would call a version
+	// affected); it speaks only for its own line
+	if it.Verdict == communityfeed.VerdictNotAffected && it.AppliesTo == communityfeed.AppliesRanges {
+		it.AppliesTo = communityfeed.AppliesLine
+	}
 	switch it.AppliesTo {
 	case communityfeed.AppliesRanges:
 		for _, r := range it.Ranges {
@@ -230,7 +235,7 @@ func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement 
 	case communityfeed.AppliesLine:
 		// the same line read by the same rule; for a product with no scheme (its line here is the version) the line the quote names
 		// that contains the version ("115" for 115.3.0)
-		same := strings.EqualFold(it.Line, id.Line) || productScheme(id.Product) == nil && dottedPrefix(it.Line, id.Version)
+		same := it.Line != "" && (strings.EqualFold(it.Line, id.Line) || productScheme(id.Product) == nil && dottedPrefix(it.Line, id.Version))
 		if it.LineRule == communityfeed.LineRule && same {
 			out = append(out, LineStatement{Status: it.Verdict, Introduced: it.Scope.Introduced, FixedIn: it.Scope.FixedIn, Last: it.Scope.LastAffected, StatedLine: it.Line})
 		}
@@ -244,7 +249,8 @@ func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement 
 func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it communityfeed.FeedItem, st LineStatement, rec CVERecordText,
 	pages []FetchedPage, recText string, fetch func(string) (string, bool), now time.Time) (LineStatement, bool) {
 	record := it.URL == communityfeed.RecordURL(cve)
-	text, reachable, check := "", false, communityfeed.QuoteTool // the feed checked it on its page; this box could not read the page
+	// the feed checked the quote on its page; unless this box reads that page itself, the item's own check stands
+	text, reachable, check := "", false, it.QuoteCheck
 	switch {
 	case record:
 		text, reachable, check = recText, recText != "", communityfeed.QuoteDigest
@@ -254,7 +260,8 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 				text, reachable = p.Text, true
 			}
 		}
-		if !reachable && fetch != nil {
+		// fetched only on a site the CVE record itself references: a signed feed never makes the box contact a host its sender chose
+		if !reachable && fetch != nil && referenceHost(rec.Refs, it.URL) {
 			text, reachable = fetch(it.URL)
 		}
 		if reachable {
@@ -305,9 +312,24 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 		basis = communityfeed.BasisInferred
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
-		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(check), 300), Steps: []ResearchStep{}, Reader: researchReader}}
+		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record), 300), Steps: []ResearchStep{}, Reader: researchReader}}
 	st.Key = st.identity()
 	return st, true
+}
+
+// referenceHost says the page u is on a site the CVE record references (the host of one of its references, as typed or in its https
+// form): the only sites the box contacts to check a shared quote again.
+func referenceHost(refs []RefLink, u string) bool {
+	h := hostOf(u)
+	if h == "" {
+		return false
+	}
+	for _, r := range refs {
+		if hostOf(r.URL) == h || hostOf(httpsForm(r.URL)) == h {
+			return true
+		}
+	}
+	return false
 }
 
 // communityReason is the reading's reason as a person reads it: who stated it and how many boxes agree.
@@ -328,14 +350,14 @@ func communityReason(it communityfeed.FeedItem) string {
 	return "From the community: researched by " + boxes + "; " + why + "."
 }
 
-func communityNote(check string) string {
-	switch check {
-	case communityfeed.QuoteLive:
-		return "Shared by other Vedette boxes; this box found the quote on the page itself."
-	case communityfeed.QuoteDigest:
+func communityNote(reachable, record bool) string {
+	switch {
+	case reachable && record:
 		return "Shared by other Vedette boxes; this box found the quote in the CVE record."
+	case reachable:
+		return "Shared by other Vedette boxes; this box found the quote on the page itself."
 	}
-	return "Shared by other Vedette boxes; the feed's review found the quote on the page, which this box could not read."
+	return "Shared by other Vedette boxes; the feed's review found the quote on the page, which this box did not read (it reads only the sites the CVE record references)."
 }
 
 // IsCommunity says the reading was shared by other boxes.
@@ -511,7 +533,28 @@ func shareItem(st LineStatement, rec CVERecordText, installed map[string]bool) (
 			it.Ranges = []communityfeed.Range{{Introduced: cmpNonEmpty(st.Introduced, "0"), Fixed: st.FixedIn, LastAffected: last}}
 		}
 	}
+	// a line first released after every stated fix (laterline.go): the line as the release sentence names it ("9"), the vendor's fix or
+	// last affected release, and the reason the box checked: a stated fix, or a list of affected releases that leaves the later line out
+	raf := st.Research.Detail.ReleasedAfterFix
+	if raf != nil && st.Status == StatementNotAffected {
+		it.Line, it.Ranges, it.Scope = "", []communityfeed.Range{}, communityfeed.Scope{}
+		if raf.Line != "" && !installed[strings.ToLower(raf.Line)] && len(raf.Line) <= 64 {
+			it.Line = raf.Line
+		}
+		it.Scope.FixedIn = raf.Fix
+		if raf.Fix != "" && raf.Fix == st.Last && st.FixedIn == "" {
+			it.Scope.FixedIn, it.Scope.LastAffected = "", raf.Fix
+		}
+	}
 	switch {
+	case raf != nil && st.Status == StatementNotAffected:
+		if it.Line == "" {
+			return communityfeed.Item{}, false
+		}
+		it.AppliesTo, it.Reason = communityfeed.AppliesLine, communityfeed.ReasonReleasedAfterFix
+		if it.Scope.LastAffected != "" {
+			it.Reason = communityfeed.ReasonVendorListOmits
+		}
 	case len(it.Ranges) > 0 && st.Status != StatementNotAffected:
 		it.AppliesTo, it.Reason = communityfeed.AppliesRanges, communityfeed.ReasonStatedRange
 	case it.Line != "":
@@ -529,6 +572,7 @@ func shareItem(st LineStatement, rec CVERecordText, installed map[string]bool) (
 		communityfeed.ReasonStatedRange:      "the quoted page states these versions",
 		communityfeed.ReasonStatedUnaffected: "the quoted page states this release line is not affected",
 		communityfeed.ReasonReleasedAfterFix: "this release line came after every stated fix",
+		communityfeed.ReasonVendorListOmits:  "the vendor's list of affected releases leaves this later line out",
 	}[it.Reason]
 	if it.Scope.Note == "" {
 		it.Scope.Note = "inferred from the quoted page"

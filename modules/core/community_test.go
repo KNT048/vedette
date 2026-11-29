@@ -283,6 +283,11 @@ func TestCommunity_TheRelayClientReachesOnlyPublicAddresses(t *testing.T) {
 	if err := core.ExportRelayDial("tcp", "127.0.0.1:443"); err == nil {
 		t.Error("loopback was allowed")
 	}
+	for _, a := range []string{"100.64.0.1:443", "192.0.0.8:443", "198.18.0.1:443", "240.0.0.1:443", "[64:ff9b::a40:101]:443"} {
+		if err := core.ExportRelayDial("tcp", a); err == nil {
+			t.Errorf("%s was allowed", a)
+		}
+	}
 	if err := core.ExportRelayDial("tcp", "93.184.215.14:8443"); err == nil {
 		t.Error("a port other than 443 was allowed")
 	}

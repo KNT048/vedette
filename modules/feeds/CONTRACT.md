@@ -274,6 +274,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   older than the one it would read, at most once per 24 hours (the start time is kept in `feeds_nvd_cursor`, row `cve_record_own`, so a
   restart does not reset it), through the same download, rate and fetch log as any whole-list read; that read stamps the CVEs the list
   does not hold, so they start no second one.
+- **INV-42** A new revision of the record reader (`recordReader`) costs no download when the box keeps the copies of its records:
+  every record writeRecords stores keeps its exact bytes in `feeds_cve_copy` (zlib with the fixed dictionary `cverecord_copy.dict`;
+  141,000 records of 2026 are about 152 MB), and after a reader change `recordsReparse` reads each copy again with the same
+  `ParseCVERecord` (its size cap and checks; a copy inflates to at most `RecordMaxBytes`), writing what reading the same record from the
+  whole list writes (`TestCVERecords_ReparseWritesWhatTheArchiveWrites`), each record keeping its read time, so the change log goes on
+  from where the data was. The fetch log counts 0 bytes and says "Re-read N stored CVE records with the new reader, no download". A
+  re-read that stops (the pull's budget, a restart) goes on with the copies not read yet (`TestCVERecords_ReparseGoesOnWhereItStopped`).
+  Only a record without the copy its rows came from (stored by a release that kept none, or a damaged copy) makes the box read the
+  whole list again as before (`TestCVERecords_ReaderChangeWithoutCopiesReadsTheWholeList`); that read keeps the copies.
 - **INV-40** Vendor statements per release line come from line sources declared in `content/catalog/line-sources.json` (the feed, its
   catalogue products, what a listed row states (`semver_range`, `last_affected`) and what a line it does not list means:
   `unaffected_if_supported`, `unaffected_if_assessed` or `unknown`; the builds whose releases it numbers; how a CSAF document names the

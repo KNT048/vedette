@@ -1219,7 +1219,8 @@ func TestCVERecords_YesterdaysArchiveNotYetPublished(t *testing.T) {
 
 // A read of the whole list never rolls back a record read after the archive's midnight; a partial download that met a disk error is
 // removed.
-// A box whose records an older range reader read (its cursor carries no reader stamp) reads the whole list again, once: every record
+// A box whose records an older range reader read (its cursor carries no reader stamp) and that keeps no copy of them (stored before
+// copies were kept: TestCVERecords_ReaderChangeReadsTheStoredCopiesWithoutDownload is the box that does) reads the whole list again, once: every record
 // is replaced, a newer one too, so VMware's ESXi rows that reader dropped appear without waiting for VMware to edit its record; the
 // cursor goes back to the archive's midnight so the changes since are read again.
 func TestCVERecords_ReaderChangeReadsTheWholeListOnce(t *testing.T) {
@@ -1241,6 +1242,9 @@ func TestCVERecords_ReaderChangeReadsTheWholeListOnce(t *testing.T) {
 		}
 		if _, err := tx.ExecContext(t.Context(), `DELETE FROM feeds_cve_range WHERE cve = ? AND version_type LIKE 'vendor:%'`, briefCVE); err != nil {
 			return err // as the older reader stored it
+		}
+		if _, err := tx.ExecContext(t.Context(), `DELETE FROM feeds_cve_copy`); err != nil {
+			return err // stored before copies were kept
 		}
 		now := e.clock()
 		return saveNVDCursor(t.Context(), tx, selectorRecord, recentCursor{URL: o.url("/repo"), Mode: modeDone, From: now, To: now, Until: now})

@@ -98,6 +98,9 @@ type CVERecord struct {
 	// asOf is the time an archive's copy is current as of (the daily list's midnight, the end of a day of changes), stored as the record's
 	// read time so it never claims a change logged after it; zero: read by ID now.
 	asOf time.Time
+	// raw is the record's bytes as read (ParseCVERecord), packed its compressed copy (packCopies, or the stored copy a re-read read):
+	// writeRecords keeps it in feeds_cve_copy so a new reader reads the record again on the box.
+	raw, packed []byte
 }
 
 // SSVC is CISA's SSVC decision points for a CVE, lower case as stored ("" = not given).
@@ -200,7 +203,7 @@ func ParseCVERecord(data []byte, cve string) (CVERecord, error) {
 		return CVERecord{}, fail(ErrBadSample, "The CVE record of %s has more than %d ADP containers.", cve, recordMaxContainers)
 	}
 	out := CVERecord{CVE: cve, State: r.Meta.State, Assigner: recordWord(r.Meta.Assigner), Published: recordTime(r.Meta.Published),
-		Updated: recordTime(r.Meta.Updated)}
+		Updated: recordTime(r.Meta.Updated), raw: data}
 	switch r.Meta.State {
 	case RecordRejected:
 		return out, nil

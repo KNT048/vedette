@@ -458,6 +458,17 @@ export const AiResearch = z.object({
       bytes: z.number().int().min(0).describe('Their bytes as received'),
       excerpt_chars: z.number().int().min(0).describe('Characters of excerpts the box cut from them'),
     }),
+    released_after_fix: z.object({
+      line: z.string().describe('The installed release train as the release sentence names it ("9")'),
+      released: z.string().describe('The earliest day the release sentence\'s date allows (YYYY-MM-DD)'),
+      published: z.string().describe('The day the CVE was published (YYYY-MM-DD)'),
+      after: z.string().describe('The latest of the publication day and the dates the vendor\'s statement gives (YYYY-MM-DD): the line was first released after it'),
+      fix: z.string().describe('The fixed or last affected release the vendor\'s statement names'),
+      quote: z.string().describe('The sentence that dates the line\'s first release, as the box found it word for word'),
+      url: z.string().describe('Its page; "" when it is from the CVE record or a reference page the box read'),
+      host: z.string(),
+      quote_check: z.enum(['tool', 'digest', 'live']).describe('Where the box found the release sentence'),
+    }).optional().describe('Present when the "not affected" rests on the line being first released after every fix the vendor states (the vendor\'s list leaves it out): the box checked the vendor\'s quote, this dated sentence and the dates; a proposal a person confirms'),
   }),
 }).describe('How the customer\'s AI researched a CVE Vedette cannot decide for one release line, shared by every device and version on the line')
 export const AiReading = z.object({

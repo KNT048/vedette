@@ -52640,6 +52640,64 @@
                                                     "excerpt_chars"
                                                   ],
                                                   "additionalProperties": false
+                                                },
+                                                "released_after_fix": {
+                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "line": {
+                                                      "type": "string",
+                                                      "description": "The installed release train as the release sentence names it (\"9\")"
+                                                    },
+                                                    "released": {
+                                                      "type": "string",
+                                                      "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                    },
+                                                    "published": {
+                                                      "type": "string",
+                                                      "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                    },
+                                                    "after": {
+                                                      "type": "string",
+                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                    },
+                                                    "fix": {
+                                                      "type": "string",
+                                                      "description": "The fixed or last affected release the vendor's statement names"
+                                                    },
+                                                    "quote": {
+                                                      "type": "string",
+                                                      "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                    },
+                                                    "host": {
+                                                      "type": "string"
+                                                    },
+                                                    "quote_check": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ],
+                                                      "description": "Where the box found the release sentence"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "line",
+                                                    "released",
+                                                    "published",
+                                                    "after",
+                                                    "fix",
+                                                    "quote",
+                                                    "url",
+                                                    "host",
+                                                    "quote_check"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -53994,6 +54052,64 @@
                                                     "pages",
                                                     "bytes",
                                                     "excerpt_chars"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "released_after_fix": {
+                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "line": {
+                                                      "type": "string",
+                                                      "description": "The installed release train as the release sentence names it (\"9\")"
+                                                    },
+                                                    "released": {
+                                                      "type": "string",
+                                                      "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                    },
+                                                    "published": {
+                                                      "type": "string",
+                                                      "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                    },
+                                                    "after": {
+                                                      "type": "string",
+                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                    },
+                                                    "fix": {
+                                                      "type": "string",
+                                                      "description": "The fixed or last affected release the vendor's statement names"
+                                                    },
+                                                    "quote": {
+                                                      "type": "string",
+                                                      "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                    },
+                                                    "host": {
+                                                      "type": "string"
+                                                    },
+                                                    "quote_check": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ],
+                                                      "description": "Where the box found the release sentence"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "line",
+                                                    "released",
+                                                    "published",
+                                                    "after",
+                                                    "fix",
+                                                    "quote",
+                                                    "url",
+                                                    "host",
+                                                    "quote_check"
                                                   ],
                                                   "additionalProperties": false
                                                 }
@@ -55373,6 +55489,64 @@
                                                     "excerpt_chars"
                                                   ],
                                                   "additionalProperties": false
+                                                },
+                                                "released_after_fix": {
+                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "line": {
+                                                      "type": "string",
+                                                      "description": "The installed release train as the release sentence names it (\"9\")"
+                                                    },
+                                                    "released": {
+                                                      "type": "string",
+                                                      "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                    },
+                                                    "published": {
+                                                      "type": "string",
+                                                      "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                    },
+                                                    "after": {
+                                                      "type": "string",
+                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                    },
+                                                    "fix": {
+                                                      "type": "string",
+                                                      "description": "The fixed or last affected release the vendor's statement names"
+                                                    },
+                                                    "quote": {
+                                                      "type": "string",
+                                                      "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                    },
+                                                    "host": {
+                                                      "type": "string"
+                                                    },
+                                                    "quote_check": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ],
+                                                      "description": "Where the box found the release sentence"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "line",
+                                                    "released",
+                                                    "published",
+                                                    "after",
+                                                    "fix",
+                                                    "quote",
+                                                    "url",
+                                                    "host",
+                                                    "quote_check"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -56730,6 +56904,64 @@
                                                     "excerpt_chars"
                                                   ],
                                                   "additionalProperties": false
+                                                },
+                                                "released_after_fix": {
+                                                  "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "line": {
+                                                      "type": "string",
+                                                      "description": "The installed release train as the release sentence names it (\"9\")"
+                                                    },
+                                                    "released": {
+                                                      "type": "string",
+                                                      "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                    },
+                                                    "published": {
+                                                      "type": "string",
+                                                      "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                    },
+                                                    "after": {
+                                                      "type": "string",
+                                                      "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                    },
+                                                    "fix": {
+                                                      "type": "string",
+                                                      "description": "The fixed or last affected release the vendor's statement names"
+                                                    },
+                                                    "quote": {
+                                                      "type": "string",
+                                                      "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                    },
+                                                    "host": {
+                                                      "type": "string"
+                                                    },
+                                                    "quote_check": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "tool",
+                                                        "digest",
+                                                        "live"
+                                                      ],
+                                                      "description": "Where the box found the release sentence"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "line",
+                                                    "released",
+                                                    "published",
+                                                    "after",
+                                                    "fix",
+                                                    "quote",
+                                                    "url",
+                                                    "host",
+                                                    "quote_check"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -57521,6 +57753,64 @@
                                                           "pages",
                                                           "bytes",
                                                           "excerpt_chars"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      "released_after_fix": {
+                                                        "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "line": {
+                                                            "type": "string",
+                                                            "description": "The installed release train as the release sentence names it (\"9\")"
+                                                          },
+                                                          "released": {
+                                                            "type": "string",
+                                                            "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                          },
+                                                          "published": {
+                                                            "type": "string",
+                                                            "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                          },
+                                                          "after": {
+                                                            "type": "string",
+                                                            "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                          },
+                                                          "fix": {
+                                                            "type": "string",
+                                                            "description": "The fixed or last affected release the vendor's statement names"
+                                                          },
+                                                          "quote": {
+                                                            "type": "string",
+                                                            "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                          },
+                                                          "url": {
+                                                            "type": "string",
+                                                            "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                          },
+                                                          "host": {
+                                                            "type": "string"
+                                                          },
+                                                          "quote_check": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "tool",
+                                                              "digest",
+                                                              "live"
+                                                            ],
+                                                            "description": "Where the box found the release sentence"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "line",
+                                                          "released",
+                                                          "published",
+                                                          "after",
+                                                          "fix",
+                                                          "quote",
+                                                          "url",
+                                                          "host",
+                                                          "quote_check"
                                                         ],
                                                         "additionalProperties": false
                                                       }
@@ -63158,6 +63448,64 @@
                                                           "excerpt_chars"
                                                         ],
                                                         "additionalProperties": false
+                                                      },
+                                                      "released_after_fix": {
+                                                        "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "line": {
+                                                            "type": "string",
+                                                            "description": "The installed release train as the release sentence names it (\"9\")"
+                                                          },
+                                                          "released": {
+                                                            "type": "string",
+                                                            "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                          },
+                                                          "published": {
+                                                            "type": "string",
+                                                            "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                          },
+                                                          "after": {
+                                                            "type": "string",
+                                                            "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                          },
+                                                          "fix": {
+                                                            "type": "string",
+                                                            "description": "The fixed or last affected release the vendor's statement names"
+                                                          },
+                                                          "quote": {
+                                                            "type": "string",
+                                                            "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                          },
+                                                          "url": {
+                                                            "type": "string",
+                                                            "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                          },
+                                                          "host": {
+                                                            "type": "string"
+                                                          },
+                                                          "quote_check": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "tool",
+                                                              "digest",
+                                                              "live"
+                                                            ],
+                                                            "description": "Where the box found the release sentence"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "line",
+                                                          "released",
+                                                          "published",
+                                                          "after",
+                                                          "fix",
+                                                          "quote",
+                                                          "url",
+                                                          "host",
+                                                          "quote_check"
+                                                        ],
+                                                        "additionalProperties": false
                                                       }
                                                     },
                                                     "required": [
@@ -65480,6 +65828,64 @@
                                                           "pages",
                                                           "bytes",
                                                           "excerpt_chars"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      "released_after_fix": {
+                                                        "description": "Present when the \"not affected\" rests on the line being first released after every fix the vendor states (the vendor's list leaves it out): the box checked the vendor's quote, this dated sentence and the dates; a proposal a person confirms",
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "line": {
+                                                            "type": "string",
+                                                            "description": "The installed release train as the release sentence names it (\"9\")"
+                                                          },
+                                                          "released": {
+                                                            "type": "string",
+                                                            "description": "The earliest day the release sentence's date allows (YYYY-MM-DD)"
+                                                          },
+                                                          "published": {
+                                                            "type": "string",
+                                                            "description": "The day the CVE was published (YYYY-MM-DD)"
+                                                          },
+                                                          "after": {
+                                                            "type": "string",
+                                                            "description": "The latest of the publication day and the dates the vendor's statement gives (YYYY-MM-DD): the line was first released after it"
+                                                          },
+                                                          "fix": {
+                                                            "type": "string",
+                                                            "description": "The fixed or last affected release the vendor's statement names"
+                                                          },
+                                                          "quote": {
+                                                            "type": "string",
+                                                            "description": "The sentence that dates the line's first release, as the box found it word for word"
+                                                          },
+                                                          "url": {
+                                                            "type": "string",
+                                                            "description": "Its page; \"\" when it is from the CVE record or a reference page the box read"
+                                                          },
+                                                          "host": {
+                                                            "type": "string"
+                                                          },
+                                                          "quote_check": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "tool",
+                                                              "digest",
+                                                              "live"
+                                                            ],
+                                                            "description": "Where the box found the release sentence"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "line",
+                                                          "released",
+                                                          "published",
+                                                          "after",
+                                                          "fix",
+                                                          "quote",
+                                                          "url",
+                                                          "host",
+                                                          "quote_check"
                                                         ],
                                                         "additionalProperties": false
                                                       }

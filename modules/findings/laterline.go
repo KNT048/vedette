@@ -1,0 +1,281 @@
+package findings
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+)
+
+// A line first released after every fix (P-12). A vendor's list of affected releases often leaves out the lines that did not exist
+// yet: a 2012 CVE listing "7.0 through 7.6, fixed in 7.7" says nothing of line 9, first released in 2014, which came with the fix.
+// The vendor never names that line, so the box cannot read it as stated; the research answers it with the ground
+// GroundReleasedAfterFix, and the box checks the claim itself before a person sees it:
+//
+//   - the vendor's statement (the reading's quote) was found word for word, is this product's (not inferred from another product's
+//     row), names a fixed or last affected release, and every installed release of the line is past each release it names;
+//   - the CVE record has no row of this product on the line (its own row decides);
+//   - a second sentence (ResearchAnswer.ReleaseQuote), found word for word on a page the research read, names this product's line and a
+//     date, and the earliest day that date allows is after the CVE's publication day (the box's own date: a fix the vendor stated
+//     existed by then) and after every date the vendor's statement gives.
+//
+// Then the reading is "not affected", basis inferred: a proposal in Review AI answers with the box's sentence, both quotes and both
+// pages, which a person confirms (an exploited CVE only by name). Anything short of it is unsure, with the reason. An older line the
+// list leaves out (released before the fix: often end of life, never fixed) and a parallel line with a higher number released before
+// the fix fail the date check, so they stay unsure as before.
+
+// GroundReleasedAfterFix is the research's ground of a line first released after every stated fix (ai.GroundReleasedAfterFix).
+const GroundReleasedAfterFix = "released_after_fix"
+
+// ReleasedAfterFix is the box's check of that ground, kept in the research detail of the reading it decided (fnd_line_research).
+type ReleasedAfterFix struct {
+	Line      string `json:"line"`      // the installed line as the release sentence names it ("9")
+	Released  string `json:"released"`  // the earliest day the release sentence's date allows (2006-01-02)
+	Published string `json:"published"` // the day the CVE was published
+	After     string `json:"after"`     // the latest of the publication day and the dates the vendor's statement gives
+	Fix       string `json:"fix"`       // the fixed or last affected release the vendor's statement names
+	Quote     string `json:"quote"`     // the release sentence, as the box found it
+	URL       string `json:"url"`       // its page ("" when it is from the CVE record or a reference page in the digest)
+	Host      string `json:"host"`
+	// QuoteCheck is where the box found the release sentence (tool, digest or live).
+	QuoteCheck string `json:"quote_check"`
+}
+
+// sentence is the reading's reason as a person reads it in Review AI answers.
+func (ev ReleasedAfterFix) sentence(product string) string {
+	head := "Line " + ev.Line
+	if p, ok := productid.ByKey(product); ok && p.Display != "" {
+		head = p.Display + " " + ev.Line
+	}
+	when := "the CVE was published on " + humanDay(ev.Published)
+	if ev.After != ev.Published {
+		when += " and after " + humanDay(ev.After) + ", the latest date the vendor's statement gives"
+	}
+	return oneLine(fmt.Sprintf("%s was first released on %s, after %s, so after every fix this CVE lists (the latest named: %s); the vendor's list leaves the line out. "+
+		"The vendor does not name the line itself: confirm it, or reject it if the line is affected.", head, humanDay(ev.Released), when, ev.Fix), 600)
+}
+
+func humanDay(day string) string {
+	t, err := time.Parse(time.DateOnly, day)
+	if err != nil {
+		return day
+	}
+	return t.Format("2 January 2006")
+}
+
+// laterLine says the reading is "not affected" for id's version because its line was first released after every stated fix: the box's
+// check stands for the reading's own line, and the version is past the fix it named.
+func (st LineStatement) laterLine(id CheckID) bool {
+	if st.Research == nil || st.Research.Detail.ReleasedAfterFix == nil || st.Line != id.Line || !st.QuoteFound {
+		return false
+	}
+	atMost, ok := versionAtMost(id, st.Research.Detail.ReleasedAfterFix.Fix)
+	return !ok || !atMost
+}
+
+// decidesEvery says the reading already decides each version of the line by what its quote states.
+func decidesEvery(st LineStatement, ids []CheckID) bool {
+	for _, id := range ids {
+		if st.verdictFor(id) == "" {
+			return false
+		}
+	}
+	return len(ids) > 0
+}
+
+// releasedAfterFix checks a research answer whose ground is GroundReleasedAfterFix for the versions ids of one line (st is the reading
+// as the box made it: quote found, bounds kept only where named, basis): the evidence when every check holds, else why not ("" when
+// the answer claims nothing). names, editions and vendors are the product's own (ownNames, the item's edition, ownVendors).
+func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans ResearchAnswer, names, editions, vendors []string,
+	now time.Time) (*ReleasedAfterFix, string) {
+	if ans.Ground != GroundReleasedAfterFix || len(ids) == 0 {
+		return nil, ""
+	}
+	id := ids[0]
+	switch {
+	case !st.QuoteFound:
+		return nil, "the vendor's statement of the affected or fixed releases was not found word for word"
+	case st.Basis == BasisInferred:
+		return nil, "the statement it rests on is another product's"
+	case ownRowOnLine(rec, id.Product, id.Line):
+		return nil, "the CVE record has a row of this product on line " + id.Line + ", which decides it"
+	}
+	fix := ""
+	for _, b := range []string{st.FixedIn, st.Last} {
+		if b != "" && namesToken(st.Quote, b) {
+			fix = b
+			break
+		}
+	}
+	if fix == "" {
+		return nil, "the vendor's statement names no fixed or last affected release"
+	}
+	stated := append([]string{fix}, reVersionToken.FindAllString(st.Quote, -1)...)
+	for _, x := range ids {
+		for _, r := range stated {
+			if atMost, ok := versionAtMost(x, r); ok && atMost {
+				return nil, fmt.Sprintf("release %s is not past %s, which the vendor's statement names", x.Release(), r)
+			}
+		}
+	}
+	rq := strings.TrimSpace(ans.ReleaseQuote)
+	if rq == "" || !quoteChecked(ans.ReleaseCheck) {
+		return nil, "no dated sentence of the line's first release was found word for word on a page the research read"
+	}
+	line := ""
+	for _, c := range lineNames(id.Line, id.Version) {
+		if pairedInQuote(rq, c, names, editions, vendors) {
+			line = c
+			break
+		}
+	}
+	if line == "" {
+		return nil, "the release sentence does not name this product's line " + id.Line
+	}
+	for _, x := range ids { // the train the sentence dates holds every installed release of the line
+		if !slices.Contains(lineNames(x.Line, x.Version), line) {
+			return nil, fmt.Sprintf("the release sentence names %s, not the train of %s", line, x.Release())
+		}
+	}
+	released, ok := firstDay(rq)
+	if !ok {
+		return nil, "the release sentence gives no date"
+	}
+	if rec.Published.IsZero() {
+		return nil, "the day the CVE was published is not known"
+	}
+	published := utcDay(rec.Published)
+	after := published
+	if d, ok := lastDay(st.Quote); ok && d.After(after) {
+		after = d
+	}
+	if !released.After(after) || released.After(now) {
+		return nil, fmt.Sprintf("line %s was first released on %s, not after %s", line, released.Format("2 January 2006"), after.Format("2 January 2006"))
+	}
+	return &ReleasedAfterFix{Line: line, Released: released.Format(time.DateOnly), Published: published.Format(time.DateOnly), After: after.Format(time.DateOnly),
+		Fix: fix, Quote: oneLine(rq, 400), URL: clipBytes(ans.ReleaseURL, 2000), Host: hostOf(ans.ReleaseURL), QuoteCheck: ans.ReleaseCheck}, ""
+}
+
+// lineNames is how a sentence may name the release train of version on line, longest first: the line as it is and without its
+// trailing ".0" parts ("8.0" is "8"), and each leading part of the version ("9.2.1": "9.2", "9"). A train first released on a day
+// holds only releases made on or after it, so dating any of them dates the version too.
+func lineNames(line, version string) []string {
+	var out []string
+	add := func(s string) {
+		if s != "" && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	add(line)
+	for l := line; strings.HasSuffix(l, ".0"); {
+		l = strings.TrimSuffix(l, ".0")
+		add(l)
+	}
+	for v := version; ; {
+		if dottedPrefix(v, version) {
+			add(v)
+		}
+		i := strings.LastIndexByte(v, '.')
+		if i <= 0 {
+			break
+		}
+		v = v[:i]
+	}
+	return out
+}
+
+// The dates a sentence writes: 2014-03-18, March 18, 2014, 18 March 2014, and March 2014 (the whole month). A year alone is no date
+// (it may be a release: "Server 2014"), nor a numeric day and month in either order.
+var (
+	monthNames = map[string]time.Month{"jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4, "april": 4, "may": 5,
+		"jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9, "oct": 10, "october": 10,
+		"nov": 11, "november": 11, "dec": 12, "december": 12}
+	reMonth   = `(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)\.?`
+	reISODate = regexp.MustCompile(`\b(\d{4})-(\d{2})-(\d{2})\b`)
+	reMDY     = regexp.MustCompile(`(?i)\b` + reMonth + `\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b`)
+	reDMY     = regexp.MustCompile(`(?i)\b(\d{1,2})(?:st|nd|rd|th)?\s+` + reMonth + `,?\s+(\d{4})\b`)
+	reMY      = regexp.MustCompile(`(?i)\b` + reMonth + `,?\s+(\d{4})\b`)
+)
+
+// dateSpan is the days a written date allows: one day, or a whole month.
+type dateSpan struct{ first, last time.Time }
+
+// datesIn is every date the text writes, each once.
+func datesIn(text string) []dateSpan {
+	var out []dateSpan
+	day := func(y, m, d string) (time.Time, bool) {
+		yy, err1 := strconv.Atoi(y)
+		dd, err2 := strconv.Atoi(d)
+		mm, ok := monthNames[strings.ToLower(m)]
+		if !ok {
+			if n, err := strconv.Atoi(m); err == nil && n >= 1 && n <= 12 {
+				mm, ok = time.Month(n), true
+			}
+		}
+		if err1 != nil || err2 != nil || !ok || yy < 1980 || yy > 2200 || dd < 1 {
+			return time.Time{}, false
+		}
+		t := time.Date(yy, mm, dd, 0, 0, 0, 0, time.UTC)
+		return t, t.Day() == dd // 31 April is no day
+	}
+	rest := []byte(text)
+	take := func(re *regexp.Regexp, parse func(m []string) (dateSpan, bool)) {
+		for _, at := range re.FindAllSubmatchIndex(rest, -1) {
+			m := make([]string, len(at)/2)
+			for i := range m {
+				if at[2*i] >= 0 {
+					m[i] = string(rest[at[2*i]:at[2*i+1]])
+				}
+			}
+			if s, ok := parse(m); ok {
+				out = append(out, s)
+			}
+			for i := at[0]; i < at[1]; i++ { // a date is read once: the month of "March 18, 2014" is not "March 2014" again
+				rest[i] = ' '
+			}
+		}
+	}
+	one := func(t time.Time, ok bool) (dateSpan, bool) { return dateSpan{t, t}, ok }
+	take(reISODate, func(m []string) (dateSpan, bool) { return one(day(m[1], m[2], m[3])) })
+	take(reMDY, func(m []string) (dateSpan, bool) { return one(day(m[3], m[1], m[2])) })
+	take(reDMY, func(m []string) (dateSpan, bool) { return one(day(m[3], m[2], m[1])) })
+	take(reMY, func(m []string) (dateSpan, bool) {
+		t, ok := day(m[2], m[1], "1")
+		return dateSpan{t, t.AddDate(0, 1, -1)}, ok
+	})
+	return out
+}
+
+// firstDay is the earliest day any date of the text allows: a sentence naming several dates is read as early as it may be.
+func firstDay(text string) (time.Time, bool) {
+	ds := datesIn(text)
+	if len(ds) == 0 {
+		return time.Time{}, false
+	}
+	first := ds[0].first
+	for _, d := range ds[1:] {
+		if d.first.Before(first) {
+			first = d.first
+		}
+	}
+	return first, true
+}
+
+// lastDay is the latest day any date of the text allows.
+func lastDay(text string) (time.Time, bool) {
+	ds := datesIn(text)
+	if len(ds) == 0 {
+		return time.Time{}, false
+	}
+	last := ds[0].last
+	for _, d := range ds[1:] {
+		if d.last.After(last) {
+			last = d.last
+		}
+	}
+	return last, true
+}

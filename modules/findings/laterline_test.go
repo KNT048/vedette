@@ -1,0 +1,199 @@
+package findings
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// A line the vendor's list leaves out, first released after every fix it states (laterline.go). The synthetic Quillfeather Mail: the
+// vendor's 2012 advisory lists 7.0 through 7.6, fixed in 7.7; line 9 came out in 2014, line 8 (a parallel branch) before the fix and
+// line 6 (an older, unsupported one) long before.
+const (
+	laterList    = "Quillfeather Mail 7.0 through 7.6 is affected; the issue is fixed in Quillfeather Mail 7.7."
+	laterSA      = "https://quillfeather.example/security/qsa-2012-04"
+	laterSAText  = "Quillfeather Security Advisory QSA-2012-04 (CVE-2026-991001).\n" + laterList
+	laterHistory = "https://quillfeather.example/mail/release-history"
+	laterNine    = "Quillfeather Mail 9 was first released on March 18, 2014."
+)
+
+var laterPublished = time.Date(2012, 8, 28, 0, 0, 0, 0, time.UTC)
+
+// laterWorld is quillWorld at version whose record the vendor's advisory answers, published on laterPublished, the CVE exploited when
+// asked, and the research's answer: not affected by a line released after the fix, with the release sentence and its quote check.
+func laterWorld(t *testing.T, version string, exploited bool, releaseQuote, releaseCheck string) (*env, *fakeChecker) {
+	t.Helper()
+	e, fc := quillWorld(t, version)
+	if exploited {
+		delete(e.feeds.unlisted, cveQuill) // on the exploited list
+		e.feeds.vulns[0].DateAdded = time.Now().UTC().AddDate(0, 0, -3)
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fc.records[cveQuill] = CVERecordText{Description: "Remote code execution in the message renderer.", Published: laterPublished,
+		Rows: []RecordRow{{Vendor: "quillfeather", Product: "mail", Text: "quillfeather mail: affected from 7.0 before 7.7 [cna]"}}}
+	a := quillResearch(StatementNotAffected, QuoteTool, laterList, laterSAText)
+	a.URL, a.Basis = laterSA, BasisInferred
+	a.Verdict.Line, a.Verdict.Introduced, a.Verdict.FixedIn = "7", "7.0", "7.7"
+	a.Verdict.Reason = "Line 9 came after the fix; the vendor's list leaves it out."
+	a.Ground, a.ReleaseQuote, a.ReleaseURL, a.ReleaseCheck = GroundReleasedAfterFix, releaseQuote, laterHistory, releaseCheck
+	fc.answers = map[string]ResearchAnswer{cveQuill + "|" + version: a}
+	return e, fc
+}
+
+// A later line whose release date the box checked reaches a person as a "not affected" proposal: the box's own sentence, the vendor's
+// quote and the release sentence with their pages, basis inferred and confidence likely; nothing is closed or answered.
+func TestLaterLine_ACheckedReleaseDateIsAProposal(t *testing.T) {
+	t.Parallel()
+	e, _ := laterWorld(t, "9.2.1", false, laterNine, QuoteTool)
+	runCheck(t, e)
+	it := quillItem(t, e)
+	if it.State != PossibleProposal || it.Check == nil || it.Check.Verdict != VerdictNotAffected || it.Check.Confidence != ConfidenceLikely {
+		t.Fatalf("item %+v check %+v: want a likely not-affected proposal", it, it.Check)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_question WHERE cve = '` + cveQuill + `' AND answer IS NOT NULL`); n != 0 {
+		t.Error("the proposal answered the question")
+	}
+	rev, err := e.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax})
+	if err != nil || rev.Total != 1 {
+		t.Fatalf("review %+v %v", rev, err)
+	}
+	c := rev.Items[0].Check
+	for _, want := range []string{"was first released on 18 March 2014", "published on 28 August 2012", "7.7"} {
+		if !strings.Contains(c.Reason, want) {
+			t.Errorf("reason %q lacks %q", c.Reason, want)
+		}
+	}
+	if c.Quote != laterList || len(c.Sources) != 1 || c.Sources[0].URL != laterSA {
+		t.Errorf("the vendor's quote %q and page %+v", c.Quote, c.Sources)
+	}
+	r := c.Reading.Research
+	if r == nil || r.Detail.Basis != BasisInferred || r.Detail.ReleasedAfterFix == nil {
+		t.Fatalf("research %+v: want basis inferred and the release check", r)
+	}
+	ev := r.Detail.ReleasedAfterFix
+	if ev.Quote != laterNine || ev.URL != laterHistory || ev.Host != "quillfeather.example" || ev.Released != "2014-03-18" || ev.Published != "2012-08-28" ||
+		ev.Line != "9" || ev.Fix != "7.7" || ev.QuoteCheck != QuoteTool {
+		t.Errorf("release check %+v", ev)
+	}
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{rev.Items[0].ID}, nil, "ana@example.com"); err != nil || got.Confirmed != 1 {
+		t.Fatalf("a person's confirmation: %+v %v", got, err)
+	}
+}
+
+// The model's basis does not matter: an answer that calls the list "stated" (read as a fixed line, past whose fix the version is not
+// on the same train) is checked the same way and proposed the same way.
+func TestLaterLine_TheModelsBasisDoesNotMatter(t *testing.T) {
+	t.Parallel()
+	e, fc := laterWorld(t, "9.2.1", false, laterNine, QuoteTool)
+	a := fc.answers[cveQuill+"|9.2.1"]
+	a.Basis = BasisStated
+	fc.answers[cveQuill+"|9.2.1"] = a
+	runCheck(t, e)
+	it := quillItem(t, e)
+	if it.State != PossibleProposal || it.Check == nil || it.Check.Verdict != VerdictNotAffected || it.Check.Reading.Research.Detail.Basis != BasisInferred {
+		t.Fatalf("check %+v: want an inferred not-affected proposal", it.Check)
+	}
+}
+
+// Short of the box's own checks the answer decides nothing and says why: no dated sentence, a sentence the box could not find (an
+// excerpt's claim a page text talked the model into), an older line left out of the list, or a parallel line with a higher number
+// released before the fix.
+func TestLaterLine_WhatTheBoxCannotCheckStaysUnsure(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, version, quote, check, why string
+	}{
+		{"no dated sentence", "9.2.1", "", QuoteNone, "no dated sentence"},
+		{"a release date the quote check cannot find", "9.2.1", laterNine, QuoteNotFound, "no dated sentence"},
+		{"an older line the list leaves out", "6.4.2", "Quillfeather Mail 6 was first released on May 2, 2010.", QuoteTool, "is not past"},
+		{"a parallel line released before the fix", "8.1.0", "Quillfeather Mail 8 was first released on June 4, 2012.", QuoteTool, "not after 28 August 2012"},
+		{"another product's line", "9.2.1", "Quillfeather Browser 9 was first released on March 18, 2014.", QuoteTool, "does not name this product's line"},
+		{"a year alone", "9.2.1", "Quillfeather Mail 9, released 2014.", QuoteTool, "gives no date"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, _ := laterWorld(t, c.version, false, c.quote, c.check)
+			runCheck(t, e)
+			it := quillItem(t, e)
+			if it.CVE != cveQuill || it.Check == nil || it.Check.Verdict != VerdictUnsure {
+				t.Fatalf("item %+v: want unsure", it.Check)
+			}
+			if !strings.Contains(it.Check.Reason, c.why) || !strings.HasPrefix(it.Check.Reason, "Not proposed as not affected") {
+				t.Errorf("reason %q, want it to say %q", it.Check.Reason, c.why)
+			}
+			if rev, _ := e.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax}); rev.Total != 0 {
+				t.Errorf("review %+v: an unchecked later line reached it", rev)
+			}
+		})
+	}
+}
+
+// An exploited CVE's later-line proposal is confirmed in bulk only when the person names it.
+func TestLaterLine_AnExploitedProposalNeedsItsName(t *testing.T) {
+	t.Parallel()
+	e, _ := laterWorld(t, "9.2.1", true, laterNine, QuoteTool)
+	runCheck(t, e)
+	rev, err := e.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax})
+	if err != nil || rev.Total != 1 || rev.Exploited != 1 {
+		t.Fatalf("review %+v %v: want the exploited proposal", rev, err)
+	}
+	id := rev.Items[0].ID
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, nil, "ana@example.com"); err != nil || got.Confirmed != 0 || got.Skipped[0].Reason != "exploited" {
+		t.Fatalf("without naming it: %+v %v", got, err)
+	}
+	if got, err := e.svc.ConfirmReview(t.Context(), []string{id}, []string{cveQuill}, "ana@example.com"); err != nil || got.Confirmed != 1 {
+		t.Fatalf("naming it: %+v %v", got, err)
+	}
+}
+
+// A research of the version before the later line's check is asked again once when it opened nothing; one that opened a finding stays.
+func TestLaterLine_AnOlderResearchThatOpenedNothingIsAskedOnce(t *testing.T) {
+	t.Parallel()
+	of := func(reader int, status string, found bool) LineStatement {
+		return LineStatement{Status: status, QuoteFound: found, Research: &LineResearch{Detail: ResearchDetail{Reader: reader}}}
+	}
+	for _, c := range []struct {
+		st   LineStatement
+		want bool
+	}{
+		{of(3, StatementUnsure, false), true},
+		{of(3, StatementNotAffected, true), true},
+		{of(3, StatementAffected, true), false},
+		{of(3, StatementFixed, true), false},
+		{of(2, StatementAffected, true), true},
+		{of(researchReader, StatementUnsure, false), false},
+	} {
+		if got := c.st.toResearch(); got != c.want {
+			t.Errorf("reader %d %s found %v: toResearch %v, want %v", c.st.Research.Detail.Reader, c.st.Status, c.st.QuoteFound, got, c.want)
+		}
+	}
+}
+
+// The dates a sentence writes, as early (firstDay) and as late (lastDay) as each allows; a year alone, a numeric day and month and an
+// impossible day are none.
+func TestLaterLine_DatesInASentence(t *testing.T) {
+	t.Parallel()
+	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
+	for _, c := range []struct {
+		text        string
+		first, last string // "" when no date
+	}{
+		{"Quillfeather Mail 9 was first released on March 18, 2014.", "2014-03-18", "2014-03-18"},
+		{"Quillfeather Mail 9 | 18 Mar. 2014 | end of support March 2030", "2014-03-18", "2030-03-31"},
+		{"General availability: 2014-03-18", "2014-03-18", "2014-03-18"},
+		{"Released in Sept 2014", "2014-09-01", "2014-09-30"},
+		{"Server 2014 SP3 shipped 31 April 2016", "", ""},
+		{"Released 03/18/2014", "", ""},
+	} {
+		f, ok := firstDay(c.text)
+		l, _ := lastDay(c.text)
+		switch {
+		case c.first == "" && ok:
+			t.Errorf("%q: read %v as a date", c.text, f)
+		case c.first != "" && (!ok || !f.Equal(day(c.first)) || !l.Equal(day(c.last))):
+			t.Errorf("%q: %v..%v, want %s..%s", c.text, f, l, c.first, c.last)
+		}
+	}
+}

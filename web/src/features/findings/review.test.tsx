@@ -64,6 +64,20 @@ describe('Review AI answers', () => {
     expect(within(await rowOf('CVE-2026-250201')).queryByText('inferred')).toBeNull()
   })
 
+  it('a line released after every fix says why in plain words, with the vendor\'s quote, the dated sentence and both pages', async () => {
+    renderApp('/findings?tab=review')
+    const row = await rowOf('CVE-2026-250211')
+    expect(within(row).getByTestId('review-later')).toHaveTextContent('Java SE 21 was first released on 19 September 2023, after the CVE was published on 16 October 2018')
+    expect(within(row).getByText('line released after the fix')).toBeInTheDocument()
+    expect(within(row).queryByText('inferred')).toBeNull()
+    expect(within(row).getByText('“Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.”')).toBeInTheDocument()
+    expect(within(row).getByText('“Java SE 21 (LTS) | General availability: 19 September 2023”')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Release date page' })).toHaveAttribute('href', 'https://vendor.example.com/java/release-history')
+    expect(within(row).getByRole('link', { name: 'Source page' })).toBeInTheDocument()
+    await userEvent.click(within(row).getByRole('button', { name: 'Show how the AI decided CVE-2026-250211' }))
+    expect(within(row).getByText(/inferred from the day the line was first released/)).toBeInTheDocument()
+  })
+
   it('nothing is selected by default: the bar offers "Select all N" and Confirm waits for a selection', async () => {
     renderApp('/findings?tab=review')
     await rows()

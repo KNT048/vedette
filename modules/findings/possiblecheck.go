@@ -120,6 +120,9 @@ type CVERecordText struct {
 	// Stamp is the record's stamp as the catalogue holds it now (feeds.RecordStamps); "" when unknown. A research reads the record as
 	// it is now, so its reading is keyed by this stamp, whatever stamp a question's older match carries.
 	Stamp string
+	// Published is the day the CVE was published (zero when unknown): a line first released after it came after every fix the vendor
+	// had stated (releasedAfterFix).
+	Published time.Time
 }
 
 // RecordRow is one affected row of a CVE record as a person reads it, with the product it is about (the record's words).
@@ -1276,6 +1279,22 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		if st.Basis == BasisStated && !st.statedForAll(ids, ownNames(rec, id.Product), eds, ownVendors(id.Product)) {
 			st.Basis = BasisUnpaired
 		}
+		// a line the vendor's list leaves out, first released after every fix it states: a proposal for a person when the box checked
+		// both sentences and the dates (releasedAfterFix); never when the reading already decides every version of the line
+		var later *ReleasedAfterFix
+		if ans.Ground == GroundReleasedAfterFix && !decidesEvery(st, ids) {
+			ev, why := releasedAfterFix(rec, ids, st, ans, ownNames(rec, id.Product), eds, ownVendors(id.Product), now)
+			switch {
+			case ev != nil:
+				later = ev
+				st.Status, st.Basis = StatementNotAffected, BasisInferred
+				st.Reason = ev.sentence(item.Product)
+			case why != "" && (st.Status == StatementNotAffected || st.Status == StatementFixed):
+				st.Status = StatementUnsure
+				st.Reason = oneLine("Not proposed as not affected: "+why+". "+st.Reason, 600)
+			}
+			st.Key = st.identity()
+		}
 		ans.Basis = BasisStated // what the research detail shows is the box's basis: stated or inferred, never the model's claim
 		if st.Basis != BasisStated {
 			ans.Basis = BasisInferred
@@ -1285,6 +1304,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			ans.Fetch.ExcerptChars += len(e.Text)
 		}
 		r := lineResearchOf(ans)
+		r.Detail.ReleasedAfterFix = later
 		st.Research = &r
 		res.readings = append(res.readings, st)
 	}

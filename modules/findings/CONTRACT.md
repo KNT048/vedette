@@ -441,7 +441,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`fnd_line_research`: layer, quote check, tokens, the steps), deleted with it, and served with the reading
   (`AiReading.research`). Outcomes: "affected" with a checked quote opens a finding (range origin `ai_read`), with no checked quote it
   decides nothing (`TestResearch_AffectedOpensOnlyWithACheckedQuote`); "not affected" never closes anything: the question stays open
-  as a proposal for a person (`TestResearch_NotAffectedNeverClosesARow`); "unsure" stays possible with the AI's reason. **The AI never
+  as a proposal for a person (`TestResearch_NotAffectedNeverClosesARow`); "unsure" stays possible with the AI's reason. **A line first
+  released after every fix** (`laterline.go`): a "not affected" whose quote does not name the installed line decides nothing, unless
+  the answer's ground is `released_after_fix` and the box's own checks hold (`releasedAfterFix`): the vendor's quote was found, is
+  this product's (not inferred from another product's row), names a fixed or last affected release and every installed release is
+  past each release it names; the record has no row of this product on the line (`ownRowOnLine`); the answer's release sentence was
+  found word for word (`ReleaseCheck` tool, digest or live), names this product's train of the installed releases (`pairedInQuote`
+  with the line, the line without its ".0" parts or a leading part of the version), and the earliest day its date allows (a full date
+  or a month; a year alone or a numeric day and month is none) is after the CVE's publication day (`CVERecordText.Published`, the
+  box's own date) and after every date the vendor's quote gives, and not in the future. Then the reading is `not_affected`, basis
+  `inferred`, its reason the box's sentence ("Line 9 was first released on 18 March 2014, after the CVE was published on …"), its
+  check `likely`, and the research detail keeps the check (`ResearchDetail.ReleasedAfterFix`, `AiResearch.detail.released_after_fix`:
+  the release sentence, its page and host, the dates and the fix) for Review AI answers, which shows the reason, both quotes and both
+  pages; `verdictFor` applies it to the reading's own line only, to a version past the fix. It is a proposal like every AI "not
+  affected" (an exploited CVE confirmed only by name). Short of any check the reading is `unsure`, its reason saying which check
+  failed: an older line the list leaves out and a parallel line released before the fix stay unsure
+  (`TestLaterLine_ACheckedReleaseDateIsAProposal`, `TestLaterLine_WhatTheBoxCannotCheckStaysUnsure`,
+  `TestLaterLine_AnExploitedProposalNeedsItsName`, `TestLaterLine_DatesInASentence`). A research of reader 3 (before this check) that
+  opened nothing (unsure, not affected, or its quote not found) is researched once more; one that opened a finding stays
+  (`TestLaterLine_AnOlderResearchThatOpenedNothingIsAskedOnce`). **The AI never
   closes its own finding either:** a newer reading that no longer calls the version affected (not affected, unsure, past a fix, or
   "affected" with bounds that leave the version out) keeps the older readings that did (`storeStatement`: an older affected or fixed
   reading whose quote was found stays unless the newer one states the same status and bounds;

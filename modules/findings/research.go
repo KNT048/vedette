@@ -125,6 +125,9 @@ type ResearchAnswer struct {
 	Steps                      []ResearchStep
 	TokensIn, TokensOut        int
 	Fallback                   bool // a call with web tools ran
+	// Ground is what a "not affected" rests on beyond the quote: "none", or GroundReleasedAfterFix with ReleaseQuote, the sentence of the
+	// line's first release with its date, from ReleaseURL ("" for the digest), and ReleaseCheck, where the box found it.
+	Ground, ReleaseQuote, ReleaseURL, ReleaseCheck string
 	// Fetch is what the box read for the research (set by findings): the pages, their bytes, and the excerpts' characters.
 	Fetch ResearchFetch
 }
@@ -139,7 +142,9 @@ type ResearchFetch struct {
 // researchReader is the version of the research: a line read by an older one is researched again once (toResearch). 2: the box's
 // excerpts first, the web only as a fallback.
 // 3: http references read as https, no web for a vendor-written record, the shown name with the version.
-const researchReader = 3
+// 4: a line first released after every stated fix may be proposed not affected (releasedAfterFix); a reading of 3 that opened nothing
+// is researched once more (toResearch), one that opened a finding stays.
+const researchReader = 4
 
 // The quote checks of a research (fnd_line_research.quote_check).
 const (
@@ -175,6 +180,9 @@ type ResearchDetail struct {
 	Reader   int           `json:"reader"`
 	Fallback bool          `json:"fallback"`
 	Fetch    ResearchFetch `json:"fetch"`
+	// ReleasedAfterFix is the box's check of a line the vendor's list leaves out, first released after every fix it states: set only
+	// when the reading's "not affected" rests on it (a proposal a person confirms).
+	ReleasedAfterFix *ReleasedAfterFix `json:"released_after_fix,omitempty"`
 }
 
 func lineResearchOf(a ResearchAnswer) LineResearch {
@@ -340,7 +348,9 @@ func researchVerdict(a ResearchAnswer, pages []FetchedPage) (ProposeVerdict, []F
 			v.Status = StatementFixed
 		}
 	}
-	if a.Basis == BasisInferred && v.InferredFrom == "" {
+	// an inference from the line's release date is no inference from another product: its quote is still this product's list, whose
+	// bounds the box checks (releasedAfterFix)
+	if a.Basis == BasisInferred && v.InferredFrom == "" && a.Ground != GroundReleasedAfterFix {
 		v.InferredFrom = "a product sharing its code (the AI's inference)"
 	}
 	switch {

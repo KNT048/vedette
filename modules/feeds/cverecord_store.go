@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
@@ -375,16 +376,18 @@ func otherRecordRows(ranges []Range, vendor, product string) []AffectedRow {
 
 // callsAFixAffected says record row rows[i], read alone, calls affected a release that another row of the same product names as its
 // fixed release: a vendor that lists its trains as rows from no start, each before its own fix ("before 131.0.1", "before 128.3.1",
-// "before 115.16.0"), means each row for its own train, which the record does not bound. Read beside NVD's rows for a product the
-// exploited list does not name (otherRecordRows), such a row would open the CVE on a device that installed its line's fix. A version
-// either side cannot compare is no contradiction.
+// "before 115.16.0"), or each up to its last affected release ("31.0.0 and earlier", "28.3.0 and earlier": the release after it is
+// that train's fix), means each row for its own train, which the record does not bound. Read beside NVD's rows for a product the
+// exploited list does not name (otherRecordRows), such a row would open the CVE on a device that installed its line's fix. A release
+// listed alone is no train, and a row for other operating systems (platforms) is no train of this one. A version either side cannot
+// compare is no contradiction.
 func callsAFixAffected(i int, rows []Range) bool {
 	r := rows[i]
 	for j, b := range rows {
-		if j == i || !sameRecordProduct(r, b) || b.EndExcl == "" || !b.Generic() {
+		if j == i || !sameRecordProduct(r, b) || !slices.Equal(r.Platforms, b.Platforms) || !b.Generic() {
 			continue
 		}
-		if rangeHolds(r, b.EndExcl) {
+		if b.EndExcl != "" && rangeHolds(r, b.EndExcl) || b.EndIncl != "" && b.EndIncl != b.StartIncl && rangeHolds(r, b.EndIncl) && endsAbove(r, b.EndIncl) {
 			return true
 		}
 	}
@@ -394,7 +397,7 @@ func callsAFixAffected(i int, rows []Range) bool {
 // rangeHolds says version v is inside record row r as its numbers compare (cmpLead); false when a bound and v do not compare.
 func rangeHolds(r Range, v string) bool {
 	in := func(bound string, ok func(int) bool) bool {
-		c, known := cmpLead(v, bound)
+		c, known := cmpVersions(v, bound)
 		return known && ok(c)
 	}
 	switch {
@@ -408,6 +411,26 @@ func rangeHolds(r Range, v string) bool {
 		return in(r.EndIncl, func(c int) bool { return c <= 0 })
 	}
 	return true
+}
+
+// endsAbove says record row r holds versions above v (its end, or no end, is above v); false when its end and v do not compare.
+func endsAbove(r Range, v string) bool {
+	end := cmp.Or(r.EndExcl, r.EndIncl)
+	if end == "" {
+		return true
+	}
+	c, known := cmpVersions(end, v)
+	return known && c > 0
+}
+
+// cmpVersions is cmpLead, except that two versions whose numbers are equal and whose texts differ by more than numbers ("2.0-h1" and
+// "2.0") do not compare: a suffix is a later hotfix in one vendor's scheme and an earlier candidate in another's.
+func cmpVersions(a, b string) (int, bool) {
+	c, ok := cmpLead(a, b)
+	if ok && c == 0 && a != b && (strings.Trim(a, "0123456789.") != "" || strings.Trim(b, "0123456789.") != "") {
+		return 0, false
+	}
+	return c, ok
 }
 
 // KEVRecordRows is the view of kevRecordView for one CVE: of its record ranges, the CNA's rows of the product an exploited-list entry

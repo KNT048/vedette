@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -110,5 +111,41 @@ VALUES (?, 'nvd', 'a', 'acme', 'widget_mail', 'cpe:2.3:a:acme:widget_mail:*:*:*:
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("the record's rows read beside NVD's:\n got %q\nwant %q", got, want)
+	}
+}
+
+// The trains of a record read beside NVD's for a product the exploited list does not name, as other vendors write them. Trains written
+// by their last affected release ("31.0.0 and earlier", "28.3.0 and earlier") are a ladder too: the widest row would call 28.3.1, the
+// release after the extended-support line's last affected one, affected, so only the lowest is read. A release listed alone is not a
+// train, and a row for another operating system's builds is not a train of this one: each is read. A version whose numbers equal a
+// bound but whose text differs ("2.0-h1" beside "2.0") is not compared, so no row is dropped for it.
+func TestOtherRecordRows_ATrainLadderIsReadAsTheVendorMeansIt(t *testing.T) {
+	t.Parallel()
+	row := func(si, ei, ee string, platforms ...string) Range {
+		return Range{CVE: "CVE-2026-7104", Origin: OriginCNA, Vendor: "acme", Product: "widgetmail", StartIncl: si, EndIncl: ei, EndExcl: ee,
+			VersionType: "custom", DefaultStatus: DefaultUnknown, Platforms: platforms}
+	}
+	cases := []struct {
+		name string
+		rows []Range
+		want []string
+	}{
+		{"last affected ladder", []Range{row("", "31.0.0", ""), row("", "28.3.0", ""), row("", "15.15.0", "")}, []string{"-15.15.0"}},
+		{"release listed alone", []Range{row("", "", "2.0"), row("1.5", "1.5", "")}, []string{"-2.0", "1.5"}},
+		{"one train per system", []Range{row("", "", "5.3.9", "windows"), row("", "", "5.3", "linux")}, []string{"-5.3.9", "-5.3"}},
+		{"hotfix beside its base release", []Range{row("1.0", "2.0", ""), row("2.0", "", "2.0-h1")}, []string{"1.0-2.0", "2.0-2.0-h1"}},
+	}
+	for _, c := range cases {
+		var got []string
+		for _, r := range otherRecordRows(c.rows, "Acme", "Widget Suite") {
+			if r.StartIncl == "" && r.EndIncl == "" && r.EndExcl == "" { // one release: its version is in the CPE
+				got = append(got, strings.Split(r.CPE, ":")[5])
+				continue
+			}
+			got = append(got, r.StartIncl+"-"+r.EndIncl+r.EndExcl)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: read %q, want %q", c.name, got, c.want)
+		}
 	}
 }

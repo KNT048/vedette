@@ -34,7 +34,8 @@ type cveRecord struct {
 	cnaText string
 	adpText string
 	cna     string
-	refs    []string
+	refs    []string        // the CNA's references
+	hosts   map[string]bool // the hosts of every reference of the record (CNA and ADP): the sites a receiving box re-reads
 }
 
 type rawRecord struct {
@@ -97,9 +98,17 @@ func parseRecord(data, cve string) (cveRecord, bool) {
 		adp = append(adp, c.text())
 	}
 	rec.adpText = strings.Join(adp, "\n")
+	rec.hosts = map[string]bool{}
 	for _, r := range raw.Containers.CNA.References {
 		if len(rec.refs) < 500 {
 			rec.refs = append(rec.refs, r.URL)
+		}
+	}
+	for _, c := range append([]rawContainer{raw.Containers.CNA}, raw.Containers.ADP...) {
+		for _, r := range c.References {
+			if h := hostOf(r.URL); h != "" && len(rec.hosts) < 1000 {
+				rec.hosts[h] = true
+			}
 		}
 	}
 	return rec, true

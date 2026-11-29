@@ -98,6 +98,7 @@ type fakeWeb struct {
 	mu    sync.Mutex
 	pages map[string]string
 	hits  map[string]int
+	order []string
 }
 
 func (w *fakeWeb) read(_ context.Context, u string) ai.RefPage {
@@ -107,6 +108,7 @@ func (w *fakeWeb) read(_ context.Context, u string) ai.RefPage {
 		w.hits = map[string]int{}
 	}
 	w.hits[u]++
+	w.order = append(w.order, u)
 	text, ok := w.pages[u]
 	if !ok {
 		return ai.RefPage{URL: u, Status: "failed", Note: "the site answered 404"}
@@ -147,8 +149,30 @@ func aggregateOnce(t *testing.T, a *aggregator, dir, out string) runResult {
 	return res
 }
 
+// pageWeb serves the bug tracker page of testItem and the records of the two CVEs the tests use, both referencing that page.
 func pageWeb() *fakeWeb {
-	return &fakeWeb{pages: map[string]string{testItem().URL: "Bug 1147414 (CVE-2014-6278)\nThis parser bug was corrected upstream in bash 4.3p30."}}
+	return &fakeWeb{pages: map[string]string{
+		testItem().URL:             "Bug 1147414 (CVE-2014-6278)\nThis parser bug was corrected upstream in bash 4.3p30.",
+		recordURL("CVE-2014-6278"): recordJSON("CVE-2014-6278", testItem().URL),
+		recordURL("CVE-2014-7169"): recordJSON("CVE-2014-7169", testItem().URL),
+	}}
+}
+
+// recordJSON is a published CVE record whose CNA references refs.
+func recordJSON(cve string, refs ...string) string {
+	var rs []string
+	for _, r := range refs {
+		rs = append(rs, `{"url":"`+r+`"}`)
+	}
+	return `{"cveMetadata":{"cveId":"` + cve + `","state":"PUBLISHED","assignerShortName":"mitre"},"containers":{"cna":{"providerMetadata":{"shortName":"mitre"},` +
+		`"descriptions":[{"lang":"en","value":"A flaw."}],"references":[` + strings.Join(rs, ",") + `]}}}`
+}
+
+// lineAffected is an affected reading of one release line: it makes no version not affected, so one box's checked quote is enough.
+func lineAffected() communityfeed.Item {
+	it := affectedItem()
+	it.AppliesTo = communityfeed.AppliesLine
+	return it
 }
 
 // A not affected fact from one box, on a page that is not the vendor's, is held; a second box (another id in the same month) that
@@ -156,25 +180,33 @@ func pageWeb() *fakeWeb {
 func TestAggregate_NotAffectedNeedsTwoDistinctBoxes(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name string
-		subs [][2]string // day, contributor
-		want int         // items in the feed
+		name         string
+		subs         [][2]string // day, contributor
+		want         int         // items in the feed
+		unreferenced bool        // the page is on a host the CVE record does not reference
 	}{
-		{"one box", [][2]string{{"2026/11/28", contribA}}, 0},
-		{"the same box twice", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribA}}, 0},
-		{"one box in two months under two ids", [][2]string{{"2026/10/30", contribA}, {"2026/11/02", contribB}}, 0},
-		{"two boxes in one month", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}, 1},
+		{"one box", [][2]string{{"2026/11/28", contribA}}, 0, false},
+		{"the same box twice", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribA}}, 0, false},
+		{"one box in two months under two ids", [][2]string{{"2026/10/30", contribA}, {"2026/11/02", contribB}}, 0, false},
+		{"two boxes in one month", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}, 1, false},
+		// two ids cost one sender nothing: they count only on a page a receiving box can re-read (one the record references)
+		{"two boxes on a page the record does not reference", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}, 0, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+			web := pageWeb()
 			for i, s := range c.subs {
 				it := testItem()
 				it.ResearchedAt = fmt.Sprintf("2026-11-%02d", 10+i)
+				if c.unreferenced {
+					it.URL = "https://notes.example.org/bash"
+					web.pages[it.URL] = "CVE-2014-6278\n" + it.Quote
+				}
 				submit(t, dir, s[0], s[1], it)
 			}
-			r := aggregateOnce(t, newTestAggregator(pageWeb()), dir, out)
+			r := aggregateOnce(t, newTestAggregator(web), dir, out)
 			if len(r.feed.Items) != c.want {
 				t.Fatalf("feed items = %d, want %d (held %d)", len(r.feed.Items), c.want, len(r.rep.held))
 			}
@@ -267,7 +299,7 @@ func TestAggregate_ConflictHeldBack(t *testing.T) {
 	submit(t, dir, "2026/11/28", contribA, neg)
 	submit(t, dir, "2026/11/28", contribB, neg)
 	submit(t, dir, "2026/11/28", contribC, pos)
-	other := affectedItem()
+	other := lineAffected()
 	other.CVE = "CVE-2014-7169"
 	submit(t, dir, "2026/11/28", contribC, other)
 	web := pageWeb()
@@ -413,7 +445,7 @@ func TestAggregate_KeepsTheReviewedFeed(t *testing.T) {
 	writeText(t, out, string(raw))
 	submit(t, dir, "2026/11/28", contribA, affectedItem())
 	submit(t, dir, "2026/11/28", contribB, affectedItem())
-	r := aggregateOnce(t, newTestAggregator(&fakeWeb{}), dir, out)
+	r := aggregateOnce(t, newTestAggregator(pageWeb()), dir, out)
 	if len(r.feed.Items) != 2 || len(r.rep.updated) != 1 || r.rep.updated[0].new.Contributors != 2 {
 		t.Fatalf("feed %+v, updated %+v", r.feed.Items, r.rep.updated)
 	}
@@ -459,7 +491,7 @@ func TestAggregate_RealPageReader(t *testing.T) {
 	a := &aggregator{read: reader.Read, now: func() time.Time { return testNow }, workers: 2, maxTime: time.Minute}
 
 	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
-	found := affectedItem()
+	found := lineAffected()
 	found.URL = "https://www.example.com/advisory"
 	found.Quote = "Bash 4.3 through 4.3.29 is affected & fixed in bash 4.3.30 — upgrade."
 	absent := found
@@ -481,7 +513,7 @@ func TestRun_WritesTheFeedAndTheSummary(t *testing.T) {
 	t.Parallel()
 	dir, outDir := t.TempDir(), t.TempDir()
 	out, summary := filepath.Join(outDir, "research.json"), filepath.Join(outDir, "summary.md")
-	submit(t, dir, "2026/11/28", contribA, affectedItem())
+	submit(t, dir, "2026/11/28", contribA, lineAffected())
 	var stdout, stderr bytes.Buffer
 	if err := run(context.Background(), []string{"aggregate"}, &stdout, &stderr, newTestAggregator(pageWeb())); !errors.Is(err, errUsage) {
 		t.Fatalf("missing flags: %v", err)
@@ -500,5 +532,133 @@ func TestRun_WritesTheFeedAndTheSummary(t *testing.T) {
 	md, err := os.ReadFile(filepath.Clean(summary))
 	if err != nil || !strings.Contains(string(md), "## New items") || !strings.Contains(stdout.String(), "1 new") {
 		t.Fatalf("summary %q, stdout %q, %v", md, stdout.String(), err)
+	}
+}
+
+// An affected or fixed reading that ends (ranges with a fix or a last affected release, or a fixed line) makes the versions past
+// its end not affected on a receiving box: it needs what a not affected reading needs, two boxes on pages the record references or
+// the vendor's page naming the CVE. An affected reading of a line makes no version not affected: one box is enough.
+func TestAggregate_EndedReadingNeedsAgreementLikeNotAffected(t *testing.T) {
+	t.Parallel()
+	fixedLine := lineAffected()
+	fixedLine.Verdict = communityfeed.VerdictFixed
+	vendor := affectedItem()
+	vendor.URL = "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030"
+	cases := []struct {
+		name     string
+		item     communityfeed.Item
+		boxes    []string
+		accepted bool
+	}{
+		{"affected ranges, one box", affectedItem(), []string{contribA}, false},
+		{"affected ranges, two boxes on a referenced page", affectedItem(), []string{contribA, contribB}, true},
+		{"affected ranges, one box on the vendor's page naming the CVE", vendor, []string{contribA}, true},
+		{"fixed line, one box", fixedLine, []string{contribA}, false},
+		{"affected line, one box", lineAffected(), []string{contribA}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+			for _, b := range c.boxes {
+				submit(t, dir, "2026/11/28", b, c.item)
+			}
+			web := pageWeb()
+			web.pages[vendor.URL] = "CVE-2014-6278\n" + vendor.Quote
+			r := aggregateOnce(t, newTestAggregator(web), dir, out)
+			if got := len(r.feed.Items) == 1; got != c.accepted {
+				t.Fatalf("accepted = %v, want %v (held %+v)", got, c.accepted, r.rep.held)
+			}
+			if !c.accepted && len(r.rep.held) != 1 {
+				t.Errorf("held = %d, want 1 listed", len(r.rep.held))
+			}
+		})
+	}
+}
+
+// For a reading that needs agreement the summary says when its copies arrived and whether they are identical copies (the same page,
+// quote, model and research day), so a reviewer can tell independent boxes from one sender under two ids.
+func TestAggregate_SentColumn(t *testing.T) {
+	t.Parallel()
+	for _, identical := range []bool{true, false} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		a, b := testItem(), testItem()
+		if !identical {
+			b.ResearchedAt = "2026-11-12"
+		}
+		submit(t, dir, "2026/11/27", contribA, a)
+		submit(t, dir, "2026/11/28", contribB, b)
+		r := aggregateOnce(t, newTestAggregator(pageWeb()), dir, out)
+		if len(r.rep.added) != 1 {
+			t.Fatalf("added = %d", len(r.rep.added))
+		}
+		want := "2026-11-27 to 2026-11-28, identical copies: no"
+		if identical {
+			want = "2026-11-27 to 2026-11-28, identical copies: yes"
+		}
+		if got := r.rep.added[0].sent; got != want {
+			t.Errorf("sent = %q, want %q", got, want)
+		}
+		if !strings.Contains(summaryMarkdown(r.rep), md(want, 120)) {
+			t.Errorf("the summary does not show %q", want)
+		}
+	}
+}
+
+// Pages are read by registrable domain: one domain takes one reader at a time and gives at most maxPagesPerDomain pages a run (the
+// others are listed and tried on a later run), so one sender's many subdomains cannot use up the run. Pages a receiving box can
+// re-read (on a host the record references) and facts more boxes sent are read first.
+func TestAggregate_PagesByDomainCappedAndInOrder(t *testing.T) {
+	t.Parallel()
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	web := &fakeWeb{pages: map[string]string{}}
+	var spam []communityfeed.Item
+	for i := range maxPagesPerDomain + 5 {
+		it := lineAffected()
+		it.URL = fmt.Sprintf("https://a%02d.attacker.net/x", i)
+		web.pages[it.URL] = "CVE-2014-6278\n" + it.Quote
+		spam = append(spam, it)
+	}
+	submit(t, dir, "2026/11/28", contribA, spam...)
+	ref := lineAffected()
+	ref.CVE, ref.URL = "CVE-2014-7169", "https://zz.example.org/advisory"
+	web.pages[ref.URL] = "CVE-2014-7169\n" + ref.Quote
+	web.pages[recordURL(ref.CVE)] = recordJSON(ref.CVE, ref.URL)
+	web.pages[recordURL("CVE-2014-6278")] = recordJSON("CVE-2014-6278")
+	submit(t, dir, "2026/11/28", contribB, ref)
+
+	a := newTestAggregator(web)
+	a.workers = 1
+	r := aggregateOnce(t, a, dir, out)
+	read := 0
+	for u := range web.hits {
+		if strings.Contains(u, "attacker.net") {
+			read++
+		}
+	}
+	if read != maxPagesPerDomain {
+		t.Errorf("pages read on one domain = %d, want %d", read, maxPagesPerDomain)
+	}
+	capped := 0
+	for _, f := range r.rep.failed {
+		if strings.Contains(f.note, "pages of one domain") {
+			capped++
+		}
+	}
+	if capped != 5 {
+		t.Errorf("capped pages listed = %d, want 5 (%+v)", capped, r.rep.failed)
+	}
+	firstPage := ""
+	for _, u := range web.order {
+		if !strings.Contains(u, "raw.githubusercontent.com") {
+			firstPage = u
+			break
+		}
+	}
+	if firstPage != ref.URL {
+		t.Errorf("first page read = %s, want the referenced page %s", firstPage, ref.URL)
+	}
+	if len(r.feed.Items) != 2 { // the spam pages state one fact
+		t.Errorf("feed items = %d, want 2", len(r.feed.Items))
 	}
 }

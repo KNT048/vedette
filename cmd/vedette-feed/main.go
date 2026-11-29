@@ -46,7 +46,7 @@ var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR --out
 
 func newAggregator() *aggregator {
 	reader := ai.NewPageReader(ai.PageNetwork{})
-	return &aggregator{read: reader.Read, now: time.Now, hostGap: time.Second, workers: 4}
+	return &aggregator{read: reader.Read, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggregator) error {

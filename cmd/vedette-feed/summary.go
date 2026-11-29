@@ -88,7 +88,7 @@ func summaryMarkdown(r *report) string {
 		{"Distinct facts with a checked quote", strconv.Itoa(r.groups)},
 		{"New items", strconv.Itoa(len(r.added))},
 		{"Changed items", strconv.Itoa(len(r.updated))},
-		{"Held back: not affected without agreement", strconv.Itoa(len(r.held))},
+		{"Held back: needs a second box or the vendor's page", strconv.Itoa(len(r.held))},
 		{"Held back: conflicts", strconv.Itoa(len(r.conflicts))},
 		{"CVE records that could not be read", strconv.Itoa(len(r.recordsFailed))},
 	}
@@ -119,23 +119,23 @@ func summaryMarkdown(r *report) string {
 		})
 	}
 
-	itemHeader := "| CVE | Product | Line | Verdict | Applies to | Contributors | Page | Names the CVE | Accepted by | Quote |\n|---|---|---|---|---|---|---|---|---|---|\n"
+	itemHeader := "| CVE | Product | Line | Verdict | Applies to | Contributors | Sent | Page | Names the CVE | Accepted by | Quote |\n|---|---|---|---|---|---|---|---|---|---|---|\n"
 	itemRow := func(e entry) string {
 		names := map[string]string{"yes": "yes", "no": "**no**", "": "not read now"}[e.namesCVE]
 		page := pageRef(e.item.URL)
 		if e.item.URL == communityfeed.RecordURL(e.item.CVE) {
 			page, names = "the CVE record", "yes"
 		}
-		return fmt.Sprintf("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s |\n", md(e.item.CVE, 20), md(productName(e.item.Product), 120),
-			md(orNone(e.item.Line), 64), md(e.item.Verdict, 20), md(appliesTo(e.item.Item), 120), e.item.Contributors, page, names,
-			md(e.why, 120), md(e.item.Quote, 300))
+		return fmt.Sprintf("| %s | %s | %s | %s | %s | %d | %s | %s | %s | %s | %s |\n", md(e.item.CVE, 20), md(productName(e.item.Product), 120),
+			md(orNone(e.item.Line), 64), md(e.item.Verdict, 20), md(appliesTo(e.item.Item), 120), e.item.Contributors, md(cmp.Or(e.sent, "-"), 120),
+			page, names, md(e.why, 120), md(e.item.Quote, 300))
 	}
 
 	w("## New items\n\n")
 	if len(r.added) == 0 {
 		w("None.\n\n")
 	} else {
-		w("Open a sample of the pages, and every page on a domain you do not recognise: the quote must be there and say what the item says. The not affected items come first, then the items whose page does not name the CVE.\n\n")
+		w("Open a sample of the pages, and every page on a domain you do not recognise: the quote must be there and say what the item says. The not affected items come first, then the other items that make some versions not affected (ranges with an end, a fixed line), then the items whose page does not name the CVE. Sent: the first and last day the copies arrived, and whether two boxes sent identical copies (the same page, quote, model and research day), which may be one sender under two ids.\n\n")
 		added := slices.Clone(r.added)
 		slices.SortStableFunc(added, func(a, b entry) int { return cmp.Compare(lookRank(a), lookRank(b)) })
 		table(itemHeader, len(added), func(i int) string { return itemRow(added[i]) })
@@ -154,11 +154,11 @@ func summaryMarkdown(r *report) string {
 
 	w("## Removed items\n\nNone: this run never removes a reviewed item.\n\n")
 
-	w("## Held back: not affected without agreement\n\n")
+	w("## Held back: needs a second box or the vendor's page\n\n")
 	if len(r.held) == 0 {
 		w("None.\n\n")
 	} else {
-		w("One box only, and its page is not on the vendor's own domain or does not name the CVE: these wait for a second box.\n\n")
+		w("Readings that make some versions not affected (not affected, ranges with an end, a fixed line) with fewer than two boxes on pages the CVE record references, and no checked quote on the vendor's own page naming the CVE: these wait for another box.\n\n")
 		table(itemHeader, len(r.held), func(i int) string {
 			e := r.held[i]
 			e.why = "held"
@@ -211,16 +211,18 @@ func summaryMarkdown(r *report) string {
 	return out
 }
 
-// lookRank orders the new items for the reviewer: not affected first (the verdict a poisoned submission wants), then those whose
-// page does not name the CVE, then the rest.
+// lookRank orders the new items for the reviewer: not affected first (the verdict a poisoned submission wants), then the other
+// readings that make some versions not affected, then those whose page does not name the CVE, then the rest.
 func lookRank(e entry) int {
 	switch {
 	case e.item.Verdict == communityfeed.VerdictNotAffected:
 		return 0
-	case e.namesCVE == "no":
+	case needsAgreement(e.item.Item):
 		return 1
+	case e.namesCVE == "no":
+		return 2
 	}
-	return 2
+	return 3
 }
 
 func appliesTo(it communityfeed.Item) string {

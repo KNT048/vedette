@@ -30,7 +30,7 @@ const (
 var boxVersionRE = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,32}$`)
 
 // dayPathRE is where the relay writes a submission: YYYY/MM/DD/<contributor>-<8 hex digits>.json under the submissions directory.
-var dayPathRE = regexp.MustCompile(`^([0-9]{4})/([0-9]{2})/[0-9]{2}/[^/]+\.json$`)
+var dayPathRE = regexp.MustCompile(`^([0-9]{4})/([0-9]{2})/([0-9]{2})/[^/]+\.json$`)
 
 // shape is the set of keys a JSON value may have: an object with exactly the keys of fields (matched case-sensitively), or an
 // array of elem. A nil shape is not checked here (a scalar, or an array element checked on its own later).
@@ -197,6 +197,7 @@ type submitted struct {
 	communityfeed.Item
 	contributor string
 	month       string // the month of the relay's day directory ("2026-11"): a contributor id is one box only within one month
+	day         string // the relay's day directory ("2026-11-28"), "unknown" outside that layout
 	file        string // the file's path under the submissions directory
 	index       int    // the item's place in the file
 }
@@ -300,9 +301,9 @@ func readSubmissionFile(path, name string) ([]submitted, []rejection, error) {
 	case len(sub.Items) > communityfeed.MaxItems:
 		return nil, nil, fmt.Errorf("items: more than %d", communityfeed.MaxItems)
 	}
-	month := "unknown"
+	month, day := "unknown", "unknown"
 	if m := dayPathRE.FindStringSubmatch(name); m != nil {
-		month = m[1] + "-" + m[2]
+		month, day = m[1]+"-"+m[2], m[1]+"-"+m[2]+"-"+m[3]
 	}
 	var items []submitted
 	var rejected []rejection
@@ -312,7 +313,7 @@ func readSubmissionFile(path, name string) ([]submitted, []rejection, error) {
 			rejected = append(rejected, rejection{file: name, index: i, reason: err.Error()})
 			continue
 		}
-		items = append(items, submitted{Item: it, contributor: sub.Contributor, month: month, file: name, index: i})
+		items = append(items, submitted{Item: it, contributor: sub.Contributor, month: month, day: day, file: name, index: i})
 	}
 	return items, rejected, nil
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io/fs"
 	"maps"
 	"os"
@@ -18,19 +19,30 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/modules/ai"
 )
 
 // aggregator turns the submissions into the proposed feed. Its network is the box's own page reader (read); tests replace it.
 type aggregator struct {
-	read    func(ctx context.Context, url string) ai.RefPage
-	now     func() time.Time
-	hostGap time.Duration // between two requests to one host
-	workers int           // hosts read at the same time
-	maxTime time.Duration // for every fetch of the run; a page not reached by then keeps its items out of this run
+	read      func(ctx context.Context, url string) ai.RefPage
+	now       func() time.Time
+	hostGap   time.Duration // between two requests to one registrable domain
+	recordGap time.Duration // between two requests for CVE records (one host, the CVE Program's repository)
+	workers   int           // registrable domains read at the same time
+	maxTime   time.Duration // for every fetch of the run; a page not reached by then keeps its items out of this run
 }
 
+// Caps of one run. A page past maxPagesPerDomain, or a record past maxRecords, waits for a later run (the order of the pages of one
+// domain turns with the day, so every page is reached in time).
+const (
+	maxPagesPerDomain = 20
+	maxRecords        = 2000
+)
+
 const timeLimitNote = "not fetched: the run's time limit was reached"
+
+var domainCapNote = fmt.Sprintf("not fetched: more than %d pages of one domain in this run (tried on a later run)", maxPagesPerDomain)
 
 // pageResult is one page as this run read it.
 type pageResult struct {
@@ -56,6 +68,7 @@ type group struct {
 	rep          candidate
 	accepted     string // how the group was accepted; "" when held
 	held         string // why the group was held
+	sent         string // for a group that needs agreement: when its copies arrived and whether they are identical (sentOf)
 	conflict     bool
 }
 
@@ -66,6 +79,7 @@ type entry struct {
 	vendor   string
 	namesCVE string
 	inFeed   bool
+	sent     string
 }
 
 type change struct {
@@ -126,25 +140,25 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	for _, it := range old.Items {
 		known[it.URL+"\x00"+it.Quote] = true
 	}
-	var urls []string
-	recordCVEs := map[string]bool{}
+	// how many boxes sent each fact (before any check): what is read first when the run cannot read everything
+	support := supportOf(subs.items)
+	// the CVE records first: of a quote that cites the record, of every fact that needs agreement (the pages the record references,
+	// the vendor's domains), and of every page read this run (a page the record references is read first)
+	recordNeed := map[string]int{}
 	for _, s := range subs.items {
-		switch {
-		case s.URL == communityfeed.RecordURL(s.CVE):
-			recordCVEs[s.CVE] = true
-		case !known[s.URL+"\x00"+s.Quote]:
-			urls = append(urls, s.URL)
+		if s.URL == communityfeed.RecordURL(s.CVE) || needsAgreement(s.Item) || !known[s.URL+"\x00"+s.Quote] {
+			recordNeed[s.CVE] = max(recordNeed[s.CVE], support[groupKey(s.Item)])
 		}
 	}
-	slices.Sort(urls)
-	pages := a.fetchAll(ctx, slices.Compact(urls))
+	records := map[string]*cveRecord{}
+	a.fetchRecords(ctx, byNeed(recordNeed), records, rep)
+
+	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records), icannSlot, maxPagesPerDomain, a.hostGap)
 	for _, p := range pages {
 		if p.ok {
 			rep.pagesRead++
 		}
 	}
-	records := map[string]*cveRecord{}
-	a.fetchRecords(ctx, slices.Sorted(maps.Keys(recordCVEs)), records, rep)
 
 	failed := map[string]*failedPage{}
 	var cands []candidate
@@ -193,14 +207,6 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 
 	groups := groupCandidates(cands)
 	rep.groups = len(groups)
-	// the vendor rule needs the CVE record of a not affected fact that only one box sent
-	need := map[string]bool{}
-	for _, g := range groups {
-		if g.rep.Verdict == communityfeed.VerdictNotAffected && g.contributors < 2 {
-			need[g.rep.CVE] = true
-		}
-	}
-	a.fetchRecords(ctx, slices.Sorted(maps.Keys(need)), records, rep)
 	for _, g := range groups {
 		decide(g, records)
 	}
@@ -244,23 +250,33 @@ func readFeed(path string) (communityfeed.Feed, error) {
 	return f, nil
 }
 
-// fetchAll reads each page once: hosts in parallel (workers), the pages of one host one after the other with hostGap between them.
-func (a *aggregator) fetchAll(ctx context.Context, urls []string) map[string]pageResult {
-	byHost := map[string][]string{}
-	for _, u := range urls {
-		h := hostOf(u)
-		byHost[h] = append(byHost[h], u)
-	}
+// fetchAll reads each address of urls once, in their order of need: the addresses of one slot (slot(u): a registrable domain) one
+// after the other with gap between them, at most perSlot of them (0: no cap; the others are answered domainCapNote), and the slots
+// in parallel (workers), started in the order of their first address.
+func (a *aggregator) fetchAll(ctx context.Context, urls []string, slot func(string) string, perSlot int, gap time.Duration) map[string]pageResult {
+	bySlot := map[string][]string{}
+	var slots []string
 	out := make(map[string]pageResult, len(urls))
+	for _, u := range urls {
+		s := slot(u)
+		if _, seen := bySlot[s]; !seen {
+			slots = append(slots, s)
+		}
+		if perSlot > 0 && len(bySlot[s]) >= perSlot {
+			out[u] = pageResult{note: domainCapNote}
+			continue
+		}
+		bySlot[s] = append(bySlot[s], u)
+	}
 	var mu sync.Mutex
 	jobs := make(chan string)
 	var wg sync.WaitGroup
 	for range max(1, a.workers) {
 		wg.Go(func() {
-			for h := range jobs {
-				for i, u := range byHost[h] {
+			for s := range jobs {
+				for i, u := range bySlot[s] {
 					if i > 0 {
-						pause(ctx, a.hostGap)
+						pause(ctx, gap)
 					}
 					r := pageResult{note: timeLimitNote}
 					if ctx.Err() == nil {
@@ -274,8 +290,8 @@ func (a *aggregator) fetchAll(ctx context.Context, urls []string) map[string]pag
 			}
 		})
 	}
-	for _, h := range slices.Sorted(maps.Keys(byHost)) {
-		jobs <- h
+	for _, s := range slots {
+		jobs <- s
 	}
 	close(jobs)
 	wg.Wait()
@@ -298,11 +314,11 @@ func pause(ctx context.Context, d time.Duration) {
 func (a *aggregator) fetchRecords(ctx context.Context, cves []string, records map[string]*cveRecord, rep *report) {
 	var urls []string
 	for _, c := range cves {
-		if _, done := records[c]; !done {
+		if _, done := records[c]; !done && len(urls) < maxRecords {
 			urls = append(urls, recordURL(c))
 		}
 	}
-	pages := a.fetchAll(ctx, urls)
+	pages := a.fetchAll(ctx, urls, hostOf, 0, a.recordGap)
 	for _, c := range cves {
 		if _, done := records[c]; done {
 			continue
@@ -316,6 +332,81 @@ func (a *aggregator) fetchRecords(ctx context.Context, cves []string, records ma
 		}
 		rep.recordsFailed = append(rep.recordsFailed, c)
 	}
+}
+
+// icannSlot is the registrable domain of an address under the ICANN suffixes (so every subdomain of a hosting service, and every
+// subdomain of one sender's domain, shares one slot), else its host.
+func icannSlot(u string) string {
+	h := hostOf(u)
+	return cmp.Or(icannDomain(h), h)
+}
+
+// supportOf is, per fact (groupKey), how many distinct boxes sent it, before any check.
+func supportOf(items []submitted) map[string]int {
+	byKey := map[string][]candidate{}
+	for _, s := range items {
+		k := groupKey(s.Item)
+		byKey[k] = append(byKey[k], candidate{submitted: s})
+	}
+	out := make(map[string]int, len(byKey))
+	for k, ms := range byKey {
+		out[k] = distinctContributors(ms)
+	}
+	return out
+}
+
+// byNeed is the keys of need, the highest need first (then by name).
+func byNeed(need map[string]int) []string {
+	keys := slices.Sorted(maps.Keys(need))
+	slices.SortStableFunc(keys, func(a, b string) int { return cmp.Compare(need[b], need[a]) })
+	return keys
+}
+
+// pageQueue is the pages this run reads, most needed first: a page a receiving box can re-read (on a host the CVE record
+// references) or on the product vendor's own domain, then the pages of facts more boxes sent; ties in an order that turns with the
+// day, so a domain with more pages than its cap has every page read over a few runs. A page whose quote the reviewed feed already
+// holds, and the CVE record itself, are not read.
+func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*cveRecord) []string {
+	type rank struct {
+		tier, support int
+		turn          uint64
+	}
+	ranks := map[string]rank{}
+	day := a.now().UTC().Format(time.DateOnly)
+	for _, s := range items {
+		if s.URL == communityfeed.RecordURL(s.CVE) || known[s.URL+"\x00"+s.Quote] {
+			continue
+		}
+		r, seen := ranks[s.URL]
+		if !seen {
+			h := fnv.New64a()
+			_, _ = h.Write([]byte(day + "\x00" + s.URL))
+			r = rank{tier: 1, turn: h.Sum64()}
+		}
+		if referenced(s.URL, records[s.CVE]) || vendorNamed(s.URL, s.Product.CPE) {
+			r.tier = 0
+		}
+		r.support = max(r.support, support[groupKey(s.Item)])
+		ranks[s.URL] = r
+	}
+	urls := slices.Sorted(maps.Keys(ranks))
+	slices.SortStableFunc(urls, func(x, y string) int {
+		a, b := ranks[x], ranks[y]
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(b.support, a.support), cmp.Compare(a.turn, b.turn))
+	})
+	return urls
+}
+
+// referenced says the page u is on a host the CVE record references: a site a receiving box re-reads to check a shared quote.
+func referenced(u string, rec *cveRecord) bool {
+	return rec != nil && rec.hosts[hostOf(u)]
+}
+
+// vendorNamed says the page u is on the registrable domain (ICANN suffixes) named like the CPE vendor.
+func vendorNamed(u, cpe string) bool {
+	dom := icannDomain(hostOf(u))
+	v := productid.Norm(cpeVendor(cpe))
+	return dom != "" && v != "" && productid.Norm(domainName(dom)) == v
 }
 
 func namesCVE(text, cve string) bool {
@@ -403,41 +494,84 @@ func best(members []candidate) candidate {
 	})
 }
 
-// decide accepts or holds a group: an affected or fixed fact needs one checked quote; a not affected fact needs two distinct boxes
-// that agree, or a checked quote on the vendor's own domain read this run on a page that names the CVE (then that item is the one
-// published).
+// needsAgreement says a reading makes some version not affected on a receiving box: a not affected reading; an affected or fixed
+// reading that applies by its ranges (a box reads each range as "fixed in", so a version past its end on the same train is not
+// affected); a fixed reading of a line (past its fix the line is not affected). Only an affected reading of a line makes none.
+func needsAgreement(it communityfeed.Item) bool {
+	return it.Verdict == communityfeed.VerdictNotAffected || it.AppliesTo == communityfeed.AppliesRanges || it.Verdict == communityfeed.VerdictFixed
+}
+
+// decide accepts or holds a group. A reading that makes no version not affected needs one checked quote. One that does
+// (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read (the CVE record, or a host the record
+// references: an id costs nothing, a page on such a host is not the sender's to write), or a checked quote on the vendor's own
+// domain read this run on a page that names the CVE; that item is then the one published.
 func decide(g *group, records map[string]*cveRecord) {
-	if g.rep.Verdict != communityfeed.VerdictNotAffected {
+	g.sent = sentOf(g.members)
+	if !needsAgreement(g.rep.Item) {
 		g.accepted = "a checked quote"
+		g.sent = ""
 		return
 	}
-	var vendor []candidate
+	rec := records[g.rep.CVE]
+	var vendor, counted []candidate
 	for i := range g.members {
 		m := &g.members[i]
 		switch {
 		case m.where == "record" && m.inCNA:
 			m.vendor = "the CNA's own text in the CVE record"
 		case m.where == "page" && m.namesCVE == "yes": // a page that does not name the CVE may be quoted for another one
-			m.vendor = vendorRule(m.URL, m.Product.CPE, records[m.CVE])
+			m.vendor = vendorRule(m.URL, m.Product.CPE, rec)
 		}
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
+		if m.where == "record" || referenced(m.URL, rec) {
+			counted = append(counted, *m)
+		}
 	}
-	switch {
-	case g.contributors >= 2:
-		g.accepted = fmt.Sprintf("%d boxes agree", g.contributors)
-		g.rep = best(g.members)
+	switch n := distinctContributors(counted); {
+	case n >= 2:
+		g.accepted = fmt.Sprintf("%d boxes agree on pages the CVE record references", n)
+		g.rep = best(counted)
 		if len(vendor) > 0 {
 			g.rep = best(vendor)
 		}
 	case len(vendor) > 0:
 		g.rep = best(vendor)
 		g.accepted = "a checked quote on " + g.rep.vendor
+	case rec == nil:
+		g.rep = best(g.members)
+		g.held = "needs two boxes on pages the CVE record references, or the vendor's page; the CVE record was not read this run"
 	default:
 		g.rep = best(g.members)
-		g.held = "not affected needs a second box that agrees, or a checked quote on the vendor's own domain"
+		g.held = "needs two boxes on pages the CVE record references, or a checked quote on the vendor's own page naming the CVE"
 	}
+}
+
+// sentOf is when a group's copies arrived (the relay's first and last day) and whether two boxes sent identical copies (the same
+// page, quote, model and research day): what lets a reviewer tell independent boxes from one sender under two ids.
+func sentOf(members []candidate) string {
+	days := make([]string, 0, len(members))
+	copies := map[string]string{} // the copy's fields -> the first contributor that sent it
+	identical := false
+	for _, m := range members {
+		days = append(days, m.day)
+		k := m.URL + "\x00" + m.Quote + "\x00" + m.Model + "\x00" + m.ResearchedAt
+		if c, seen := copies[k]; seen && c != m.contributor {
+			identical = true
+		} else if !seen {
+			copies[k] = m.contributor
+		}
+	}
+	slices.Sort(days)
+	when := days[0]
+	if last := days[len(days)-1]; last != when {
+		when += " to " + last
+	}
+	if identical {
+		return when + ", identical copies: yes"
+	}
+	return when + ", identical copies: no"
 }
 
 func isNegative(verdict string) bool { return verdict == communityfeed.VerdictNotAffected }
@@ -513,7 +647,8 @@ func merge(feed []communityfeed.FeedItem, groups []*group, rep *report) []commun
 		}
 	}
 	for _, g := range groups {
-		e := entry{item: feedItem(g.rep.Item, g.contributors), why: cmp.Or(g.accepted, g.held), vendor: g.rep.vendor, namesCVE: g.rep.namesCVE}
+		e := entry{item: feedItem(g.rep.Item, g.contributors), why: cmp.Or(g.accepted, g.held), vendor: g.rep.vendor, namesCVE: g.rep.namesCVE,
+			sent: g.sent}
 		switch {
 		case g.conflict:
 			continue

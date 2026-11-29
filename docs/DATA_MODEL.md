@@ -87,6 +87,7 @@ One vulnerability catalogue, the signals that make a CVE urgent, and the indicat
 | `feeds_cve_metric` | CVSS scores per (CVE, source, version). Readers pick one with `feeds.PickCVSS` and band it with `feeds.Severity`. |
 | `feeds_cve_range` | Affected version ranges, one row per range and origin (`nvd`, `cna`, `adp`), with the fixed version and the vendor's version notation when the origin states them and NVD's "running on" platform conditions. Vendor rows are kept beside NVD rows; precedence (NVD first) is applied when read. |
 | `feeds_cve_ref` | References with their tags (vendor advisory, patch, mitigation, exploit). |
+| `feeds_cve_copy` | The CVE record each catalogue CVE's record rows were read from, compressed, so a new record reader reads them again on the box instead of downloading the CVE Program's whole list. |
 | `feeds_kev` | An entry on an exploited list in that list's own words (`cisa`, `vulncheck`, `custom:<feed id>`). |
 | `feeds_signal` | Why a CVE is urgent and since when: one row per (CVE, kind, source); `qualifies` says whether it passes the quality rule of its kind. An exploited-list entry is also an `exploited` signal. |
 | `feeds_epss`, `feeds_epss_baseline`, `feeds_epss_hist` | EPSS scores of every CVE; a short daily history for CVEs that have an entry or a signal (the "rising" display). |

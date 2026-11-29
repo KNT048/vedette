@@ -652,6 +652,13 @@ CREATE TABLE feeds_distro_triage (
 
 CREATE INDEX feeds_distro_triage_cve_idx ON feeds_distro_triage (cve);
 
+CREATE TABLE feeds_cve_copy (
+    cve     TEXT NOT NULL PRIMARY KEY REFERENCES feeds_cve (cve) ON DELETE CASCADE,
+    body    BLOB CHECK (body IS NULL OR length(body) BETWEEN 1 AND 4194304),
+    reader  TEXT NOT NULL CHECK (length(reader) BETWEEN 1 AND 40),
+    read_at TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
 -- module inventory
 
 CREATE TABLE inv_observation (

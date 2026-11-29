@@ -443,17 +443,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   decides nothing (`TestResearch_AffectedOpensOnlyWithACheckedQuote`); "not affected" never closes anything: the question stays open
   as a proposal for a person (`TestResearch_NotAffectedNeverClosesARow`); "unsure" stays possible with the AI's reason. **A line first
   released after every fix** (`laterline.go`): a "not affected" whose quote does not name the installed line decides nothing, unless
-  the answer's ground is `released_after_fix` and the box's own checks hold (`releasedAfterFix`): the vendor's quote was found, is
-  this product's (not inferred from another product's row), names a fixed or last affected release and every installed release is
-  past each release it names; the record has no row of this product on the line (`ownRowOnLine`); the answer's release sentence was
+  the answer's ground is `released_after_fix` and the box's own checks hold (`releasedAfterFix`): the research answered "not
+  affected"; the vendor's quote was found, is this product's (not inferred from another product's row), names a fixed or last affected
+  release and every installed release is past each release it names, the fixed or last affected release itself on a line the box
+  orders before the installed line (`lineAfter`: the product's version scheme across lines, else the generic order; one it cannot
+  order proves nothing); the record has no row of this product on the line (`ownRowOnLine`); the answer's release sentence was
   found word for word (`ReleaseCheck` tool, digest or live), names this product's train of the installed releases (`pairedInQuote`
-  with the line, the line without its ".0" parts or a leading part of the version), and the earliest day its date allows (a full date
+  with `trainNames`: a scheme's line, with or without its ".0" parts; else the major release, or the minor one where the catalogue
+  installs one train per minor release; never a release inside the train, whose date says nothing of when a parallel line branched
+  off), and the earliest day its date allows (a full date
   or a month; a year alone or a numeric day and month is none) is after the CVE's publication day (`CVERecordText.Published`, the
   box's own date) and after every date the vendor's quote gives, and not in the future. Then the reading is `not_affected`, basis
-  `inferred`, its reason the box's sentence ("Line 9 was first released on 18 March 2014, after the CVE was published on …"), its
+  `inferred`, its reason the box's sentence ("Line 9 was first released on 18 Mar 2014, as the release sentence below says: after this CVE was published on …", saying
+  that the day the fix shipped was not checked: a CVE exploited before its fix may be published before it), its
   check `likely`, and the research detail keeps the check (`ResearchDetail.ReleasedAfterFix`, `AiResearch.detail.released_after_fix`:
   the release sentence, its page and host, the dates and the fix) for Review AI answers, which shows the reason, both quotes and both
-  pages; `verdictFor` applies it to the reading's own line only, to a version past the fix. It is a proposal like every AI "not
+  pages; `verdictFor` applies it to the reading's own line only, to a version on a line after the fix (`lineAfter`). It is a proposal like every AI "not
   affected" (an exploited CVE confirmed only by name). Short of any check the reading is `unsure`, its reason saying which check
   failed: an older line the list leaves out and a parallel line released before the fix stay unsure
   (`TestLaterLine_ACheckedReleaseDateIsAProposal`, `TestLaterLine_WhatTheBoxCannotCheckStaysUnsure`,

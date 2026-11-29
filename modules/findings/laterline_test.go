@@ -60,7 +60,7 @@ func TestLaterLine_ACheckedReleaseDateIsAProposal(t *testing.T) {
 		t.Fatalf("review %+v %v", rev, err)
 	}
 	c := rev.Items[0].Check
-	for _, want := range []string{"was first released on 18 March 2014", "published on 28 August 2012", "7.7"} {
+	for _, want := range []string{"was first released on 18 Mar 2014", "published on 28 Aug 2012", "did not check the day the fix itself", "7.7"} {
 		if !strings.Contains(c.Reason, want) {
 			t.Errorf("reason %q lacks %q", c.Reason, want)
 		}
@@ -108,7 +108,7 @@ func TestLaterLine_WhatTheBoxCannotCheckStaysUnsure(t *testing.T) {
 		{"no dated sentence", "9.2.1", "", QuoteNone, "no dated sentence"},
 		{"a release date the quote check cannot find", "9.2.1", laterNine, QuoteNotFound, "no dated sentence"},
 		{"an older line the list leaves out", "6.4.2", "Quillfeather Mail 6 was first released on May 2, 2010.", QuoteTool, "is not past"},
-		{"a parallel line released before the fix", "8.1.0", "Quillfeather Mail 8 was first released on June 4, 2012.", QuoteTool, "not after 28 August 2012"},
+		{"a parallel line released before the fix", "8.1.0", "Quillfeather Mail 8 was first released on June 4, 2012.", QuoteTool, "not after 28 Aug 2012"},
 		{"another product's line", "9.2.1", "Quillfeather Browser 9 was first released on March 18, 2014.", QuoteTool, "does not name this product's line"},
 		{"a year alone", "9.2.1", "Quillfeather Mail 9, released 2014.", QuoteTool, "gives no date"},
 	} {
@@ -194,6 +194,80 @@ func TestLaterLine_DatesInASentence(t *testing.T) {
 			t.Errorf("%q: read %v as a date", c.text, f)
 		case c.first != "" && (!ok || !f.Equal(day(c.first)) || !l.Equal(day(c.last))):
 			t.Errorf("%q: %v..%v, want %s..%s", c.text, f, l, c.first, c.last)
+		}
+	}
+}
+
+// The dated sentence must date the line's own train, never a release inside it: a parallel line 8, first released before the fix, has
+// later point releases (8.1, 8.1.0) whose dates say nothing of when the line itself branched off.
+func TestLaterLine_AReleaseInsideTheLineDatesNothing(t *testing.T) {
+	t.Parallel()
+	for _, quote := range []string{
+		"Quillfeather Mail 8.1 was first released on March 4, 2013.",
+		"Quillfeather Mail 8.1.0 was released on March 4, 2013.",
+	} {
+		t.Run(quote, func(t *testing.T) {
+			t.Parallel()
+			e, _ := laterWorld(t, "8.1.0", false, quote, QuoteTool)
+			runCheck(t, e)
+			it := quillItem(t, e)
+			if it.Check == nil || it.Check.Verdict != VerdictUnsure {
+				t.Fatalf("check %+v: a point release of a parallel line was proposed not affected", it.Check)
+			}
+			if !strings.Contains(it.Check.Reason, "does not name this product's line") {
+				t.Errorf("reason %q", it.Check.Reason)
+			}
+		})
+	}
+}
+
+// Only an answer of "not affected" may become the proposal: a research that answered "unsure" or "affected" keeps its answer, whatever
+// ground it names.
+func TestLaterLine_OnlyANotAffectedAnswerIsProposed(t *testing.T) {
+	t.Parallel()
+	for _, status := range []string{StatementUnsure, StatementAffected} {
+		t.Run(status, func(t *testing.T) {
+			t.Parallel()
+			e, fc := laterWorld(t, "9.2.1", false, laterNine, QuoteTool)
+			a := fc.answers[cveQuill+"|9.2.1"]
+			a.Verdict.Status = status
+			fc.answers[cveQuill+"|9.2.1"] = a
+			runCheck(t, e)
+			it := quillItem(t, e)
+			if it.Check != nil && it.Check.Verdict == VerdictNotAffected {
+				t.Fatalf("check %+v: an %s answer became a not-affected proposal", it.Check, status)
+			}
+		})
+	}
+}
+
+// The release the vendor's statement rests on must be ordered below the installed one: one the box cannot order (a wording its
+// scheme does not read) proves nothing, so an older Java line the list leaves out stays unsure even with a dated update sentence.
+func TestLaterLine_AFixTheBoxCannotOrderProvesNothing(t *testing.T) {
+	t.Parallel()
+	rec := CVERecordText{Published: time.Date(2012, 8, 30, 0, 0, 0, 0, time.UTC)}
+	quote := "Java SE 7 Update 6 and earlier"
+	ans := ResearchAnswer{Ground: GroundReleasedAfterFix, ReleaseCheck: QuoteTool}
+	names, vendors := []string{"java se", "java"}, []string{"oracle"}
+	now := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name, version, line, last, release string
+		want                               bool
+	}{
+		{"an older line, a fix the box cannot order", "1.6.0_45", "6", "Update 6", "Java SE 6 Update 45 was released on April 16, 2013.", false},
+		{"a later line, a fix the box cannot order", "1.8.0_491", "8", "Update 6", "Java SE 8 was first released on March 18, 2014.", false},
+		{"an older line, fix in words", "1.6.0_45", "6", "7 Update 6", "Java SE 6 Update 45 was released on April 16, 2013.", false},
+		{"a later line, fix in words", "1.8.0_491", "8", "7 Update 6", "Java SE 8 was first released on March 18, 2014.", true},
+		{"a later line, the stated line", "1.8.0_491", "8", "7", "Java SE 8 was first released on March 18, 2014.", true},
+		{"a later place on the stated line", "1.7.0_10", "7", "7 Update 6", "Java SE 7 Update 10 was released on December 11, 2012.", false},
+	} {
+		id := CheckID{Product: "oracle|java se", Version: c.version, Line: c.line}
+		st := LineStatement{Status: StatementNotAffected, QuoteFound: true, Basis: BasisUnpaired, Quote: quote, Last: c.last, Line: c.line}
+		a := ans
+		a.ReleaseQuote = c.release
+		ev, why := releasedAfterFix(rec, []CheckID{id}, st, a, names, nil, vendors, now)
+		if got := ev != nil; got != c.want {
+			t.Errorf("%s: proposed %v (%q), want %v", c.name, got, why, c.want)
 		}
 	}
 }

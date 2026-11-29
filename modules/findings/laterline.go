@@ -8,7 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // A line first released after every fix (P-12). A vendor's list of affected releases often leaves out the lines that did not exist
@@ -51,12 +53,15 @@ func (ev ReleasedAfterFix) sentence(product string) string {
 	if p, ok := productid.ByKey(product); ok && p.Display != "" {
 		head = p.Display + " " + ev.Line
 	}
-	when := "the CVE was published on " + humanDay(ev.Published)
+	when := "this CVE was published on " + humanDay(ev.Published)
 	if ev.After != ev.Published {
 		when += " and after " + humanDay(ev.After) + ", the latest date the vendor's statement gives"
 	}
-	return oneLine(fmt.Sprintf("%s was first released on %s, after %s, so after every fix this CVE lists (the latest named: %s); the vendor's list leaves the line out. "+
-		"The vendor does not name the line itself: confirm it, or reject it if the line is affected.", head, humanDay(ev.Released), when, ev.Fix), 600)
+	// only what the box checked: the dated sentence, the CVE's publication day and the releases the statement names; never the day the
+	// fix shipped, which may come after the publication of a CVE exploited before its fix
+	return oneLine(fmt.Sprintf("%s was first released on %s, as the release sentence below says: after %s, and on a later line than every "+
+		"release the vendor's statement names (the latest: %s), which leaves the line out. Vedette did not check the day the fix itself "+
+		"shipped, and the vendor does not name this line: confirm it, or reject it if the line is affected.", head, humanDay(ev.Released), when, ev.Fix), 600)
 }
 
 func humanDay(day string) string {
@@ -64,7 +69,7 @@ func humanDay(day string) string {
 	if err != nil {
 		return day
 	}
-	return t.Format("2 January 2006")
+	return orgtime.CalendarDay(t)
 }
 
 // laterLine says the reading is "not affected" for id's version because its line was first released after every stated fix: the box's
@@ -73,8 +78,8 @@ func (st LineStatement) laterLine(id CheckID) bool {
 	if st.Research == nil || st.Research.Detail.ReleasedAfterFix == nil || st.Line != id.Line || !st.QuoteFound {
 		return false
 	}
-	atMost, ok := versionAtMost(id, st.Research.Detail.ReleasedAfterFix.Fix)
-	return !ok || !atMost
+	later, ok := lineAfter(id, st.Research.Detail.ReleasedAfterFix.Fix)
+	return ok && later
 }
 
 // decidesEvery says the reading already decides each version of the line by what its quote states.
@@ -97,6 +102,8 @@ func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans Re
 	}
 	id := ids[0]
 	switch {
+	case st.Status != StatementNotAffected && st.Status != StatementFixed:
+		return nil, "the research did not answer not affected"
 	case !st.QuoteFound:
 		return nil, "the vendor's statement of the affected or fixed releases was not found word for word"
 	case st.Basis == BasisInferred:
@@ -122,12 +129,17 @@ func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans Re
 			}
 		}
 	}
+	for _, x := range ids { // the release the statement rests on must be one the box orders below the installed line
+		if past, ok := lineAfter(x, fix); !ok || !past {
+			return nil, fmt.Sprintf("release %s is not on a line the box can place after %s, which the vendor's statement names", x.Release(), fix)
+		}
+	}
 	rq := strings.TrimSpace(ans.ReleaseQuote)
 	if rq == "" || !quoteChecked(ans.ReleaseCheck) {
 		return nil, "no dated sentence of the line's first release was found word for word on a page the research read"
 	}
 	line := ""
-	for _, c := range lineNames(id.Line, id.Version) {
+	for _, c := range trainNames(id) {
 		if pairedInQuote(rq, c, names, editions, vendors) {
 			line = c
 			break
@@ -137,7 +149,7 @@ func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans Re
 		return nil, "the release sentence does not name this product's line " + id.Line
 	}
 	for _, x := range ids { // the train the sentence dates holds every installed release of the line
-		if !slices.Contains(lineNames(x.Line, x.Version), line) {
+		if !slices.Contains(trainNames(x), line) {
 			return nil, fmt.Sprintf("the release sentence names %s, not the train of %s", line, x.Release())
 		}
 	}
@@ -154,38 +166,75 @@ func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans Re
 		after = d
 	}
 	if !released.After(after) || released.After(now) {
-		return nil, fmt.Sprintf("line %s was first released on %s, not after %s", line, released.Format("2 January 2006"), after.Format("2 January 2006"))
+		return nil, fmt.Sprintf("line %s was first released on %s, not after %s", line, orgtime.CalendarDay(released), orgtime.CalendarDay(after))
 	}
 	return &ReleasedAfterFix{Line: line, Released: released.Format(time.DateOnly), Published: published.Format(time.DateOnly), After: after.Format(time.DateOnly),
 		Fix: fix, Quote: oneLine(rq, 400), URL: clipBytes(ans.ReleaseURL, 2000), Host: hostOf(ans.ReleaseURL), QuoteCheck: ans.ReleaseCheck}, ""
 }
 
-// lineNames is how a sentence may name the release train of version on line, longest first: the line as it is and without its
-// trailing ".0" parts ("8.0" is "8"), and each leading part of the version ("9.2.1": "9.2", "9"). A train first released on a day
-// holds only releases made on or after it, so dating any of them dates the version too.
-func lineNames(line, version string) []string {
+// trainNames is how a sentence may name the release train of id, the one whose first release dates every release of it: for a product
+// with a version scheme its release line as the scheme names it, with and without trailing ".0" parts ("8.0" is "8"); for any other
+// product the major release ("9" of 9.2.1, also written "9.0" or "9.0.0"), or the minor one where the catalogue installs one train per
+// minor release ("3.13" of Python 3.13.2). Never a release inside the train ("9.2", "9.2.1"): a parallel line first released before
+// the fix has later point releases, and their dates say nothing of when the line itself branched off.
+func trainNames(id CheckID) []string {
 	var out []string
 	add := func(s string) {
 		if s != "" && !slices.Contains(out, s) {
 			out = append(out, s)
 		}
 	}
-	add(line)
-	for l := line; strings.HasSuffix(l, ".0"); {
-		l = strings.TrimSuffix(l, ".0")
-		add(l)
+	if productScheme(id.Product) != nil {
+		for l := id.Line; l != ""; l = strings.TrimSuffix(l, ".0") {
+			add(l)
+			if !strings.HasSuffix(l, ".0") {
+				break
+			}
+		}
+		return out
 	}
-	for v := version; ; {
-		if dottedPrefix(v, version) {
-			add(v)
-		}
-		i := strings.LastIndexByte(v, '.')
-		if i <= 0 {
-			break
-		}
-		v = v[:i]
+	m := reLeadingNums.FindString(id.Version)
+	if m == "" {
+		return nil
+	}
+	parts := strings.Split(m, ".")
+	n := 1
+	if p, ok := productOfKey(id.Product); ok && p.Trains == productid.TrainsMajorMinor && len(parts) >= 2 {
+		n = 2
+	}
+	base := strings.Join(parts[:n], ".")
+	add(base)
+	add(base + ".0")
+	if n == 1 {
+		add(base + ".0.0")
 	}
 	return out
+}
+
+// reLeadingNums is the dotted numbers a version starts with ("9.2.1" of "9.2.1a").
+var reLeadingNums = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)*`)
+
+// lineAfter says id's installed release is after release x (ok false when the two cannot be ordered): with the product's version scheme
+// its line is after x's line (Java 8u491 after 7u6, not 7u10 after it), else by the generic order. A release the box cannot order proves
+// nothing.
+func lineAfter(id CheckID, x string) (later, ok bool) {
+	if scheme := productScheme(id.Product); scheme != nil {
+		iv, okI := scheme.Installed(id.Version, id.Build)
+		xv, okX := scheme.Parse(x)
+		if m := reLeadingNums.FindString(x); !okX && m != "" && m != x {
+			xv, okX = scheme.Parse(m) // "7 Update 6": only its line counts, and the line is the number it starts with
+		}
+		if !okI || !okX {
+			return false, false
+		}
+		c, ok := versionscheme.Compare(versionscheme.LineStart(iv), versionscheme.LineStart(xv)) // a later line, not a later place on it
+		return c > 0, ok
+	}
+	if id.Build != "" {
+		return false, false
+	}
+	c, ok := CompareVersions(id.Version, x)
+	return c > 0, ok
 }
 
 // The dates a sentence writes: 2014-03-18, March 18, 2014, 18 March 2014, and March 2014 (the whole month). A year alone is no date

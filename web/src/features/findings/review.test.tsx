@@ -67,8 +67,8 @@ describe('Review AI answers', () => {
   it('a line released after every fix says why in plain words, with the vendor\'s quote, the dated sentence and both pages', async () => {
     renderApp('/findings?tab=review')
     const row = await rowOf('CVE-2026-250211')
-    expect(within(row).getByTestId('review-later')).toHaveTextContent('Java SE 21 was first released on 19 September 2023, after the CVE was published on 16 October 2018')
-    expect(within(row).getByText('line released after the fix')).toBeInTheDocument()
+    expect(within(row).getByTestId('review-later')).toHaveTextContent('Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018')
+    expect(within(row).getByText('line released after the CVE')).toBeInTheDocument()
     expect(within(row).queryByText('inferred')).toBeNull()
     expect(within(row).getByText('“Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.”')).toBeInTheDocument()
     expect(within(row).getByText('“Java SE 21 (LTS) | General availability: 19 September 2023”')).toBeInTheDocument()

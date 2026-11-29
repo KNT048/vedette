@@ -444,7 +444,7 @@ export function seedPossibleChecks(): Record<string, CheckRecord> {
   const HISTORY = 'https://vendor.example.com/java/release-history'
   const laterLine = answer(pcq(11), pcCve(11), { tokens: 16_400, pages: [ADVISORY, HISTORY], strong: true, confidence: 'medium',
     quote: 'Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.',
-    reason: 'Java SE 21 was first released on 19 September 2023, after the CVE was published on 16 October 2018, so after every fix this CVE lists (the latest named: 11.0.1); the vendor\'s list leaves the line out. The vendor does not name the line itself: confirm it, or reject it if the line is affected.',
+    reason: 'Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018, and on a later line than every release the vendor\'s statement names (the latest: 11.0.1), which leaves the line out. Vedette did not check the day the fix itself shipped, and the vendor does not name this line: confirm it, or reject it if the line is affected.',
     later: { line: '21', released: '2023-09-19', published: '2018-10-16', after: '2018-10-16', fix: '11.0.1', quote: 'Java SE 21 (LTS) | General availability: 19 September 2023', url: HISTORY,
       host: 'vendor.example.com', quote_check: 'live' } })
   const PAGES = [ADVISORY, 'https://mikrotik.example.com/security/advisories', 'https://nvd.example.org/vuln/detail', 'https://cve.example.org/record']

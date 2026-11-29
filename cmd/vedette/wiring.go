@@ -296,8 +296,26 @@ func (a findingsInventory) IsIgnored(ctx context.Context, id string) (bool, erro
 	return a.inv.IsIgnored(ctx, id)
 }
 
-// findingsJobs is findings' reconcile job: it heals what a lost event left behind; and its KEV reachability audit (reachJob).
-func findingsJobs(d deps) []jobs.Job { return append(findings.Jobs(d.Findings), reachJob(d)) }
+// findingsJobs is findings' reconcile job: it heals what a lost event left behind; its KEV reachability audit (reachJob); and the
+// shared research feed (communityJobs).
+func findingsJobs(d deps) []jobs.Job {
+	return append(append(findings.Jobs(d.Findings), reachJob(d)), communityJobs(d)...)
+}
+
+// communityJobs share the research readings with the relay an administrator set and receive the signed feed (core community.go,
+// PRIVACY.md flow 17). They run while findings is on: the readings are findings', and so is what the feed is applied to.
+func communityJobs(d deps) []jobs.Job {
+	m, err := core.NewCommunity(core.CommunityConfig{DB: d.DB, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Version: version, Source: d.Findings,
+		Trust: d.PackTrust})
+	if err != nil {
+		d.Log.Error("core: the shared research feed is not wired", "error", err)
+		return nil
+	}
+	return []jobs.Job{
+		{Module: "findings", Name: "community-share", Every: core.CommunityTick, Run: m.Share},
+		{Module: "findings", Name: "community-feed", Every: core.CommunityFeedRun, Run: m.Feed},
+	}
+}
 
 func (a findingsInventory) MatchInput(ctx context.Context, assetID string) (findings.Asset, bool, error) {
 	d, ok, err := a.inv.MatchInput(ctx, assetID)

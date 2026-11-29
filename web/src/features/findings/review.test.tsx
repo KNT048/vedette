@@ -64,6 +64,12 @@ describe('Review AI answers', () => {
     expect(within(await rowOf('CVE-2026-250201')).queryByText('inferred')).toBeNull()
   })
 
+  it('a row shared by other boxes says "From the community"; the box\'s own answers do not', async () => {
+    renderApp('/findings?tab=review')
+    expect(within(await rowOf('CVE-2026-250210')).getByText('From the community')).toBeInTheDocument()
+    expect(within(await rowOf('CVE-2026-250201')).queryByText('From the community')).toBeNull()
+  })
+
   it('a line released after every fix says why in plain words, with the vendor\'s quote, the dated sentence and both pages', async () => {
     renderApp('/findings?tab=review')
     const row = await rowOf('CVE-2026-250211')

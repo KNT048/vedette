@@ -1,5 +1,9 @@
 # Core — Change Impact Map
 
+## Modifying: the shared research (`community.go`, `core/communityfeed`, Privacy flow 17)
+- **What may leave the box** is the `communityfeed.Item` type and findings' `shareItem`: a new field needs PRIVACY.md flow 17, the Privacy screen (`web/src/locales/en/core.json` `privacy.flow.17`), the example (`CommunityExample`, `web/src/features/core/communityExample.ts`) and the relay and feed repository, which validate the same schema.
+- **The feed's signature** uses the release keys over `communityfeed.FeedStatement`; the feed repository's release workflow signs the same statement.
+
 ## Modifying: waiting for Vedette to come back after a restart (`web/src/features/core/useRestartWait.ts`)
 - **One rule for every page that follows a run during which core restarts**: Settings › Data (restore of a kept backup or of a file, `DataSection.tsx`), Settings › Updates (update and rollback, `UpdatesSection.tsx`), the first-run restore (`SetupRestore.tsx`). The page's own run read is the probe: an answer = up; 401 = up with this browser's session gone (a restore brings the backup's accounts and sessions) → `/login?after=restore|update&next=<page>`, where `LoginPage.tsx` says why; anything else = still restarting (reconnecting; `RestartSlow` offers a reload after 3 minutes). A new page that waits on a restart uses the hook, not its own polling rule.
 - **core/server** reads to its end (within the operation's cap) a request body the handler started to read and then refused (`startedBody.drain`): without it a browser still sending a large upload sends the whole request again. A handler that refuses before reading (no session, a wrong setup code) still leaves the body to net/http.

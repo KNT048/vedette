@@ -94,7 +94,7 @@ Extracted **statically** from every call of `fail(`/`refuse(`/the `bad(` functio
 
 Codes built by a validation function with its own table (`response/state.ts` `checkCatalog`: `invalid`, `read_only`; `feeds/parsers.ts`: `too_large`, `bad_config`, `bad_sample`) were added by hand.
 
-#### HTTP 400 (259 codes)
+#### HTTP 400 (260 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -320,6 +320,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `sso_failed` | 400 | The identity provider's answer could not be verified. Ask an administrator to check the SSO settings; the audit log has the reason. | `POST /auth/oidc/callback`: code exchange refused, or the ID token fails a check (signature, alg, iss, aud/azp, exp, nonce); `auth.login_failed` says which |
 | `temp_password_expired` | 400 | This temporary password has expired. Ask an administrator for a new one. | `POST /auth/login` |
 | `telemetry_unavailable` | 400 | This version of Vedette does not send an anonymous signal, so it cannot be turned on. | `PATCH /core/privacy` with `telemetry: true` (backend only. Not in the mock; the GUI does not send it) |
+| `invalid_relay_url` | 400 | The relay address must be an https address on a public name (port 443), with no user name, query or fragment. | `PATCH /core/privacy` with a `community_relay_url` that is not one (Privacy flow 17) |
 | `terms_not_accepted` | 400 | Read the terms of use and tick that you agree to them before you go on. | `POST /core/setup`; `POST /core/setup/restore`. Checked immediately after the setup code |
 | `tls_unavailable` | 400 | Syslog over TLS needs the box's HTTPS certificate; this box serves plain HTTP. Choose UDP or TCP. | module logs: only on a box with no TLS configuration (loopback/dev) |
 | `too_large` | 400/413 | The file is larger than 10 MB. Split it or remove pictures, then upload again. | 4 endpoint (/ai, /core, /feeds, /inventory) |

@@ -16708,10 +16708,16 @@ func (s *CoreGetCoreOidcOKRoleMapItemRole) UnmarshalText(data []byte) error {
 }
 
 type CoreGetCorePrivacyOK struct {
+	Community CoreGetCorePrivacyOKCommunity `json:"community"`
 	// Exactly the flows listed in PRIVACY.md.
 	Flows       []CoreGetCorePrivacyOKFlowsItem `json:"flows"`
 	Telemetry   CoreGetCorePrivacyOKTelemetry   `json:"telemetry"`
 	UpdateCheck bool                            `json:"update_check"`
+}
+
+// GetCommunity returns the value of Community.
+func (s *CoreGetCorePrivacyOK) GetCommunity() CoreGetCorePrivacyOKCommunity {
+	return s.Community
 }
 
 // GetFlows returns the value of Flows.
@@ -16729,6 +16735,11 @@ func (s *CoreGetCorePrivacyOK) GetUpdateCheck() bool {
 	return s.UpdateCheck
 }
 
+// SetCommunity sets the value of Community.
+func (s *CoreGetCorePrivacyOK) SetCommunity(val CoreGetCorePrivacyOKCommunity) {
+	s.Community = val
+}
+
 // SetFlows sets the value of Flows.
 func (s *CoreGetCorePrivacyOK) SetFlows(val []CoreGetCorePrivacyOKFlowsItem) {
 	s.Flows = val
@@ -16742,6 +16753,293 @@ func (s *CoreGetCorePrivacyOK) SetTelemetry(val CoreGetCorePrivacyOKTelemetry) {
 // SetUpdateCheck sets the value of UpdateCheck.
 func (s *CoreGetCorePrivacyOK) SetUpdateCheck(val bool) {
 	s.UpdateCheck = val
+}
+
+type CoreGetCorePrivacyOKCommunity struct {
+	// An example submission with every field a real one has (no data of this box).
+	Example CoreGetCorePrivacyOKCommunityExample `json:"example"`
+	// Receive the signed shared feed.
+	Feed           bool                                           `json:"feed"`
+	LastFeed       NilCoreGetCorePrivacyOKCommunityLastFeed       `json:"last_feed"`
+	LastSubmission NilCoreGetCorePrivacyOKCommunityLastSubmission `json:"last_submission"`
+	// When the next submission may go (at most one a day).
+	NextDue NilDateTime `json:"next_due"`
+	// The relay address an administrator set; empty: nothing is sent ("No relay configured yet").
+	RelayURL string `json:"relay_url"`
+	// Send researched product facts to the relay (flow 17).
+	Share bool `json:"share"`
+}
+
+// GetExample returns the value of Example.
+func (s *CoreGetCorePrivacyOKCommunity) GetExample() CoreGetCorePrivacyOKCommunityExample {
+	return s.Example
+}
+
+// GetFeed returns the value of Feed.
+func (s *CoreGetCorePrivacyOKCommunity) GetFeed() bool {
+	return s.Feed
+}
+
+// GetLastFeed returns the value of LastFeed.
+func (s *CoreGetCorePrivacyOKCommunity) GetLastFeed() NilCoreGetCorePrivacyOKCommunityLastFeed {
+	return s.LastFeed
+}
+
+// GetLastSubmission returns the value of LastSubmission.
+func (s *CoreGetCorePrivacyOKCommunity) GetLastSubmission() NilCoreGetCorePrivacyOKCommunityLastSubmission {
+	return s.LastSubmission
+}
+
+// GetNextDue returns the value of NextDue.
+func (s *CoreGetCorePrivacyOKCommunity) GetNextDue() NilDateTime {
+	return s.NextDue
+}
+
+// GetRelayURL returns the value of RelayURL.
+func (s *CoreGetCorePrivacyOKCommunity) GetRelayURL() string {
+	return s.RelayURL
+}
+
+// GetShare returns the value of Share.
+func (s *CoreGetCorePrivacyOKCommunity) GetShare() bool {
+	return s.Share
+}
+
+// SetExample sets the value of Example.
+func (s *CoreGetCorePrivacyOKCommunity) SetExample(val CoreGetCorePrivacyOKCommunityExample) {
+	s.Example = val
+}
+
+// SetFeed sets the value of Feed.
+func (s *CoreGetCorePrivacyOKCommunity) SetFeed(val bool) {
+	s.Feed = val
+}
+
+// SetLastFeed sets the value of LastFeed.
+func (s *CoreGetCorePrivacyOKCommunity) SetLastFeed(val NilCoreGetCorePrivacyOKCommunityLastFeed) {
+	s.LastFeed = val
+}
+
+// SetLastSubmission sets the value of LastSubmission.
+func (s *CoreGetCorePrivacyOKCommunity) SetLastSubmission(val NilCoreGetCorePrivacyOKCommunityLastSubmission) {
+	s.LastSubmission = val
+}
+
+// SetNextDue sets the value of NextDue.
+func (s *CoreGetCorePrivacyOKCommunity) SetNextDue(val NilDateTime) {
+	s.NextDue = val
+}
+
+// SetRelayURL sets the value of RelayURL.
+func (s *CoreGetCorePrivacyOKCommunity) SetRelayURL(val string) {
+	s.RelayURL = val
+}
+
+// SetShare sets the value of Share.
+func (s *CoreGetCorePrivacyOKCommunity) SetShare(val bool) {
+	s.Share = val
+}
+
+// An example submission with every field a real one has (no data of this box).
+type CoreGetCorePrivacyOKCommunityExample map[string]jx.Raw
+
+func (s *CoreGetCorePrivacyOKCommunityExample) init() CoreGetCorePrivacyOKCommunityExample {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type CoreGetCorePrivacyOKCommunityLastFeed struct {
+	At    time.Time `json:"at"`
+	Error NilString `json:"error"`
+	// Items of the feed.
+	Items int `json:"items"`
+	// Items about a CVE this box has a possible question of.
+	Matched int       `json:"matched"`
+	Version NilString `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) GetAt() time.Time {
+	return s.At
+}
+
+// GetError returns the value of Error.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) GetError() NilString {
+	return s.Error
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) GetItems() int {
+	return s.Items
+}
+
+// GetMatched returns the value of Matched.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) GetMatched() int {
+	return s.Matched
+}
+
+// GetVersion returns the value of Version.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) GetVersion() NilString {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetError sets the value of Error.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMatched sets the value of Matched.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetMatched(val int) {
+	s.Matched = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CoreGetCorePrivacyOKCommunityLastFeed) SetVersion(val NilString) {
+	s.Version = val
+}
+
+type CoreGetCorePrivacyOKCommunityLastSubmission struct {
+	Accepted int       `json:"accepted"`
+	At       time.Time `json:"at"`
+	Items    int       `json:"items"`
+	Message  NilString `json:"message"`
+	Rejected int       `json:"rejected"`
+	// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
+	// the relay refused it as not well formed, its items dropped; failed: another answer (check the
+	// address), tried again the next day.
+	Status CoreGetCorePrivacyOKCommunityLastSubmissionStatus `json:"status"`
+}
+
+// GetAccepted returns the value of Accepted.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetAccepted() int {
+	return s.Accepted
+}
+
+// GetAt returns the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetAt() time.Time {
+	return s.At
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetItems() int {
+	return s.Items
+}
+
+// GetMessage returns the value of Message.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetMessage() NilString {
+	return s.Message
+}
+
+// GetRejected returns the value of Rejected.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetRejected() int {
+	return s.Rejected
+}
+
+// GetStatus returns the value of Status.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetStatus() CoreGetCorePrivacyOKCommunityLastSubmissionStatus {
+	return s.Status
+}
+
+// SetAccepted sets the value of Accepted.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetAccepted(val int) {
+	s.Accepted = val
+}
+
+// SetAt sets the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetStatus(val CoreGetCorePrivacyOKCommunityLastSubmissionStatus) {
+	s.Status = val
+}
+
+// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
+// the relay refused it as not well formed, its items dropped; failed: another answer (check the
+// address), tried again the next day.
+type CoreGetCorePrivacyOKCommunityLastSubmissionStatus string
+
+const (
+	CoreGetCorePrivacyOKCommunityLastSubmissionStatusSent    CoreGetCorePrivacyOKCommunityLastSubmissionStatus = "sent"
+	CoreGetCorePrivacyOKCommunityLastSubmissionStatusRetry   CoreGetCorePrivacyOKCommunityLastSubmissionStatus = "retry"
+	CoreGetCorePrivacyOKCommunityLastSubmissionStatusRefused CoreGetCorePrivacyOKCommunityLastSubmissionStatus = "refused"
+	CoreGetCorePrivacyOKCommunityLastSubmissionStatusFailed  CoreGetCorePrivacyOKCommunityLastSubmissionStatus = "failed"
+)
+
+// AllValues returns all CoreGetCorePrivacyOKCommunityLastSubmissionStatus values.
+func (CoreGetCorePrivacyOKCommunityLastSubmissionStatus) AllValues() []CoreGetCorePrivacyOKCommunityLastSubmissionStatus {
+	return []CoreGetCorePrivacyOKCommunityLastSubmissionStatus{
+		CoreGetCorePrivacyOKCommunityLastSubmissionStatusSent,
+		CoreGetCorePrivacyOKCommunityLastSubmissionStatusRetry,
+		CoreGetCorePrivacyOKCommunityLastSubmissionStatusRefused,
+		CoreGetCorePrivacyOKCommunityLastSubmissionStatusFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCorePrivacyOKCommunityLastSubmissionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusSent:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusRetry:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusRefused:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmissionStatus) UnmarshalText(data []byte) error {
+	switch CoreGetCorePrivacyOKCommunityLastSubmissionStatus(data) {
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusSent:
+		*s = CoreGetCorePrivacyOKCommunityLastSubmissionStatusSent
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusRetry:
+		*s = CoreGetCorePrivacyOKCommunityLastSubmissionStatusRetry
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusRefused:
+		*s = CoreGetCorePrivacyOKCommunityLastSubmissionStatusRefused
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastSubmissionStatusFailed:
+		*s = CoreGetCorePrivacyOKCommunityLastSubmissionStatusFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CoreGetCorePrivacyOKFlowsItem struct {
@@ -21722,10 +22020,16 @@ func (s *CorePatchCoreAccountReq) SetName(val string) {
 }
 
 type CorePatchCorePrivacyOK struct {
+	Community CorePatchCorePrivacyOKCommunity `json:"community"`
 	// Exactly the flows listed in PRIVACY.md.
 	Flows       []CorePatchCorePrivacyOKFlowsItem `json:"flows"`
 	Telemetry   CorePatchCorePrivacyOKTelemetry   `json:"telemetry"`
 	UpdateCheck bool                              `json:"update_check"`
+}
+
+// GetCommunity returns the value of Community.
+func (s *CorePatchCorePrivacyOK) GetCommunity() CorePatchCorePrivacyOKCommunity {
+	return s.Community
 }
 
 // GetFlows returns the value of Flows.
@@ -21743,6 +22047,11 @@ func (s *CorePatchCorePrivacyOK) GetUpdateCheck() bool {
 	return s.UpdateCheck
 }
 
+// SetCommunity sets the value of Community.
+func (s *CorePatchCorePrivacyOK) SetCommunity(val CorePatchCorePrivacyOKCommunity) {
+	s.Community = val
+}
+
 // SetFlows sets the value of Flows.
 func (s *CorePatchCorePrivacyOK) SetFlows(val []CorePatchCorePrivacyOKFlowsItem) {
 	s.Flows = val
@@ -21756,6 +22065,293 @@ func (s *CorePatchCorePrivacyOK) SetTelemetry(val CorePatchCorePrivacyOKTelemetr
 // SetUpdateCheck sets the value of UpdateCheck.
 func (s *CorePatchCorePrivacyOK) SetUpdateCheck(val bool) {
 	s.UpdateCheck = val
+}
+
+type CorePatchCorePrivacyOKCommunity struct {
+	// An example submission with every field a real one has (no data of this box).
+	Example CorePatchCorePrivacyOKCommunityExample `json:"example"`
+	// Receive the signed shared feed.
+	Feed           bool                                             `json:"feed"`
+	LastFeed       NilCorePatchCorePrivacyOKCommunityLastFeed       `json:"last_feed"`
+	LastSubmission NilCorePatchCorePrivacyOKCommunityLastSubmission `json:"last_submission"`
+	// When the next submission may go (at most one a day).
+	NextDue NilDateTime `json:"next_due"`
+	// The relay address an administrator set; empty: nothing is sent ("No relay configured yet").
+	RelayURL string `json:"relay_url"`
+	// Send researched product facts to the relay (flow 17).
+	Share bool `json:"share"`
+}
+
+// GetExample returns the value of Example.
+func (s *CorePatchCorePrivacyOKCommunity) GetExample() CorePatchCorePrivacyOKCommunityExample {
+	return s.Example
+}
+
+// GetFeed returns the value of Feed.
+func (s *CorePatchCorePrivacyOKCommunity) GetFeed() bool {
+	return s.Feed
+}
+
+// GetLastFeed returns the value of LastFeed.
+func (s *CorePatchCorePrivacyOKCommunity) GetLastFeed() NilCorePatchCorePrivacyOKCommunityLastFeed {
+	return s.LastFeed
+}
+
+// GetLastSubmission returns the value of LastSubmission.
+func (s *CorePatchCorePrivacyOKCommunity) GetLastSubmission() NilCorePatchCorePrivacyOKCommunityLastSubmission {
+	return s.LastSubmission
+}
+
+// GetNextDue returns the value of NextDue.
+func (s *CorePatchCorePrivacyOKCommunity) GetNextDue() NilDateTime {
+	return s.NextDue
+}
+
+// GetRelayURL returns the value of RelayURL.
+func (s *CorePatchCorePrivacyOKCommunity) GetRelayURL() string {
+	return s.RelayURL
+}
+
+// GetShare returns the value of Share.
+func (s *CorePatchCorePrivacyOKCommunity) GetShare() bool {
+	return s.Share
+}
+
+// SetExample sets the value of Example.
+func (s *CorePatchCorePrivacyOKCommunity) SetExample(val CorePatchCorePrivacyOKCommunityExample) {
+	s.Example = val
+}
+
+// SetFeed sets the value of Feed.
+func (s *CorePatchCorePrivacyOKCommunity) SetFeed(val bool) {
+	s.Feed = val
+}
+
+// SetLastFeed sets the value of LastFeed.
+func (s *CorePatchCorePrivacyOKCommunity) SetLastFeed(val NilCorePatchCorePrivacyOKCommunityLastFeed) {
+	s.LastFeed = val
+}
+
+// SetLastSubmission sets the value of LastSubmission.
+func (s *CorePatchCorePrivacyOKCommunity) SetLastSubmission(val NilCorePatchCorePrivacyOKCommunityLastSubmission) {
+	s.LastSubmission = val
+}
+
+// SetNextDue sets the value of NextDue.
+func (s *CorePatchCorePrivacyOKCommunity) SetNextDue(val NilDateTime) {
+	s.NextDue = val
+}
+
+// SetRelayURL sets the value of RelayURL.
+func (s *CorePatchCorePrivacyOKCommunity) SetRelayURL(val string) {
+	s.RelayURL = val
+}
+
+// SetShare sets the value of Share.
+func (s *CorePatchCorePrivacyOKCommunity) SetShare(val bool) {
+	s.Share = val
+}
+
+// An example submission with every field a real one has (no data of this box).
+type CorePatchCorePrivacyOKCommunityExample map[string]jx.Raw
+
+func (s *CorePatchCorePrivacyOKCommunityExample) init() CorePatchCorePrivacyOKCommunityExample {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type CorePatchCorePrivacyOKCommunityLastFeed struct {
+	At    time.Time `json:"at"`
+	Error NilString `json:"error"`
+	// Items of the feed.
+	Items int `json:"items"`
+	// Items about a CVE this box has a possible question of.
+	Matched int       `json:"matched"`
+	Version NilString `json:"version"`
+}
+
+// GetAt returns the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) GetAt() time.Time {
+	return s.At
+}
+
+// GetError returns the value of Error.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) GetError() NilString {
+	return s.Error
+}
+
+// GetItems returns the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) GetItems() int {
+	return s.Items
+}
+
+// GetMatched returns the value of Matched.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) GetMatched() int {
+	return s.Matched
+}
+
+// GetVersion returns the value of Version.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) GetVersion() NilString {
+	return s.Version
+}
+
+// SetAt sets the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetError sets the value of Error.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetError(val NilString) {
+	s.Error = val
+}
+
+// SetItems sets the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMatched sets the value of Matched.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetMatched(val int) {
+	s.Matched = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CorePatchCorePrivacyOKCommunityLastFeed) SetVersion(val NilString) {
+	s.Version = val
+}
+
+type CorePatchCorePrivacyOKCommunityLastSubmission struct {
+	Accepted int       `json:"accepted"`
+	At       time.Time `json:"at"`
+	Items    int       `json:"items"`
+	Message  NilString `json:"message"`
+	Rejected int       `json:"rejected"`
+	// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
+	// the relay refused it as not well formed, its items dropped; failed: another answer (check the
+	// address), tried again the next day.
+	Status CorePatchCorePrivacyOKCommunityLastSubmissionStatus `json:"status"`
+}
+
+// GetAccepted returns the value of Accepted.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetAccepted() int {
+	return s.Accepted
+}
+
+// GetAt returns the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetAt() time.Time {
+	return s.At
+}
+
+// GetItems returns the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetItems() int {
+	return s.Items
+}
+
+// GetMessage returns the value of Message.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetMessage() NilString {
+	return s.Message
+}
+
+// GetRejected returns the value of Rejected.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetRejected() int {
+	return s.Rejected
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetStatus() CorePatchCorePrivacyOKCommunityLastSubmissionStatus {
+	return s.Status
+}
+
+// SetAccepted sets the value of Accepted.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetAccepted(val int) {
+	s.Accepted = val
+}
+
+// SetAt sets the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetItems sets the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetStatus(val CorePatchCorePrivacyOKCommunityLastSubmissionStatus) {
+	s.Status = val
+}
+
+// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
+// the relay refused it as not well formed, its items dropped; failed: another answer (check the
+// address), tried again the next day.
+type CorePatchCorePrivacyOKCommunityLastSubmissionStatus string
+
+const (
+	CorePatchCorePrivacyOKCommunityLastSubmissionStatusSent    CorePatchCorePrivacyOKCommunityLastSubmissionStatus = "sent"
+	CorePatchCorePrivacyOKCommunityLastSubmissionStatusRetry   CorePatchCorePrivacyOKCommunityLastSubmissionStatus = "retry"
+	CorePatchCorePrivacyOKCommunityLastSubmissionStatusRefused CorePatchCorePrivacyOKCommunityLastSubmissionStatus = "refused"
+	CorePatchCorePrivacyOKCommunityLastSubmissionStatusFailed  CorePatchCorePrivacyOKCommunityLastSubmissionStatus = "failed"
+)
+
+// AllValues returns all CorePatchCorePrivacyOKCommunityLastSubmissionStatus values.
+func (CorePatchCorePrivacyOKCommunityLastSubmissionStatus) AllValues() []CorePatchCorePrivacyOKCommunityLastSubmissionStatus {
+	return []CorePatchCorePrivacyOKCommunityLastSubmissionStatus{
+		CorePatchCorePrivacyOKCommunityLastSubmissionStatusSent,
+		CorePatchCorePrivacyOKCommunityLastSubmissionStatusRetry,
+		CorePatchCorePrivacyOKCommunityLastSubmissionStatusRefused,
+		CorePatchCorePrivacyOKCommunityLastSubmissionStatusFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePatchCorePrivacyOKCommunityLastSubmissionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusSent:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusRetry:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusRefused:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmissionStatus) UnmarshalText(data []byte) error {
+	switch CorePatchCorePrivacyOKCommunityLastSubmissionStatus(data) {
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusSent:
+		*s = CorePatchCorePrivacyOKCommunityLastSubmissionStatusSent
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusRetry:
+		*s = CorePatchCorePrivacyOKCommunityLastSubmissionStatusRetry
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusRefused:
+		*s = CorePatchCorePrivacyOKCommunityLastSubmissionStatusRefused
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastSubmissionStatusFailed:
+		*s = CorePatchCorePrivacyOKCommunityLastSubmissionStatusFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CorePatchCorePrivacyOKFlowsItem struct {
@@ -21944,8 +22540,27 @@ func (s *CorePatchCorePrivacyOKTelemetryPayload) init() CorePatchCorePrivacyOKTe
 }
 
 type CorePatchCorePrivacyReq struct {
-	Telemetry   OptBool `json:"telemetry"`
-	UpdateCheck OptBool `json:"update_check"`
+	CommunityFeed OptBool `json:"community_feed"`
+	// Https on a public name, port 443; empty clears it. Anything else: 400 invalid_relay_url.
+	CommunityRelayURL OptString `json:"community_relay_url"`
+	CommunityShare    OptBool   `json:"community_share"`
+	Telemetry         OptBool   `json:"telemetry"`
+	UpdateCheck       OptBool   `json:"update_check"`
+}
+
+// GetCommunityFeed returns the value of CommunityFeed.
+func (s *CorePatchCorePrivacyReq) GetCommunityFeed() OptBool {
+	return s.CommunityFeed
+}
+
+// GetCommunityRelayURL returns the value of CommunityRelayURL.
+func (s *CorePatchCorePrivacyReq) GetCommunityRelayURL() OptString {
+	return s.CommunityRelayURL
+}
+
+// GetCommunityShare returns the value of CommunityShare.
+func (s *CorePatchCorePrivacyReq) GetCommunityShare() OptBool {
+	return s.CommunityShare
 }
 
 // GetTelemetry returns the value of Telemetry.
@@ -21956,6 +22571,21 @@ func (s *CorePatchCorePrivacyReq) GetTelemetry() OptBool {
 // GetUpdateCheck returns the value of UpdateCheck.
 func (s *CorePatchCorePrivacyReq) GetUpdateCheck() OptBool {
 	return s.UpdateCheck
+}
+
+// SetCommunityFeed sets the value of CommunityFeed.
+func (s *CorePatchCorePrivacyReq) SetCommunityFeed(val OptBool) {
+	s.CommunityFeed = val
+}
+
+// SetCommunityRelayURL sets the value of CommunityRelayURL.
+func (s *CorePatchCorePrivacyReq) SetCommunityRelayURL(val OptString) {
+	s.CommunityRelayURL = val
+}
+
+// SetCommunityShare sets the value of CommunityShare.
+func (s *CorePatchCorePrivacyReq) SetCommunityShare(val OptBool) {
+	s.CommunityShare = val
 }
 
 // SetTelemetry sets the value of Telemetry.
@@ -30613,10 +31243,13 @@ type CorePostCoreSetupReq struct {
 	Admin       OptCorePostCoreSetupReqAdmin  `json:"admin"`
 	Bundle      OptCorePostCoreSetupReqBundle `json:"bundle"`
 	// True = the user confirms the ranges belong to their company and they may scan them actively.
-	Commitment OptBool                           `json:"commitment"`
-	Lan        []string                          `json:"lan"`
-	Modules    []CorePostCoreSetupReqModulesItem `json:"modules"`
-	Org        OptString                         `json:"org"`
+	Commitment OptBool `json:"commitment"`
+	// Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked
+	// box of the setup form. Nothing is sent until a relay address is set.
+	CommunityShare OptBool                           `json:"community_share"`
+	Lan            []string                          `json:"lan"`
+	Modules        []CorePostCoreSetupReqModulesItem `json:"modules"`
+	Org            OptString                         `json:"org"`
 	// True = use sample data and sign in as the sample administrator; other fields are ignored.
 	Sample OptBool `json:"sample"`
 	// The one-time setup code the box prints in its log while setup is open. Required to create the first
@@ -30647,6 +31280,11 @@ func (s *CorePostCoreSetupReq) GetBundle() OptCorePostCoreSetupReqBundle {
 // GetCommitment returns the value of Commitment.
 func (s *CorePostCoreSetupReq) GetCommitment() OptBool {
 	return s.Commitment
+}
+
+// GetCommunityShare returns the value of CommunityShare.
+func (s *CorePostCoreSetupReq) GetCommunityShare() OptBool {
+	return s.CommunityShare
 }
 
 // GetLan returns the value of Lan.
@@ -30697,6 +31335,11 @@ func (s *CorePostCoreSetupReq) SetBundle(val OptCorePostCoreSetupReqBundle) {
 // SetCommitment sets the value of Commitment.
 func (s *CorePostCoreSetupReq) SetCommitment(val OptBool) {
 	s.Commitment = val
+}
+
+// SetCommunityShare sets the value of CommunityShare.
+func (s *CorePostCoreSetupReq) SetCommunityShare(val OptBool) {
+	s.CommunityShare = val
 }
 
 // SetLan sets the value of Lan.
@@ -95632,7 +96275,8 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                  `json:"fallback"`
 	Fetch    FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                                `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -109028,7 +109672,8 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                         `json:"fallback"`
 	Fetch    FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                       `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -124111,7 +124756,8 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                  `json:"fallback"`
 	Fetch    FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                                `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -127784,7 +128430,8 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                `json:"fallback"`
 	Fetch    FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                              `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -141458,7 +142105,8 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                            `json:"fallback"`
 	Fetch    FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                          `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -145713,7 +146361,8 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                              `json:"fallback"`
 	Fetch    FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                            `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -149954,7 +150603,8 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                            `json:"fallback"`
 	Fetch    FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                          `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer).
+	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
+	// shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -195094,6 +195744,96 @@ func (o NilCoreGetCoreOidcOKDefaultRole) Or(d CoreGetCoreOidcOKDefaultRole) Core
 	return d
 }
 
+// NewNilCoreGetCorePrivacyOKCommunityLastFeed returns new NilCoreGetCorePrivacyOKCommunityLastFeed with value set to v.
+func NewNilCoreGetCorePrivacyOKCommunityLastFeed(v CoreGetCorePrivacyOKCommunityLastFeed) NilCoreGetCorePrivacyOKCommunityLastFeed {
+	return NilCoreGetCorePrivacyOKCommunityLastFeed{
+		Value: v,
+	}
+}
+
+// NilCoreGetCorePrivacyOKCommunityLastFeed is nullable CoreGetCorePrivacyOKCommunityLastFeed.
+type NilCoreGetCorePrivacyOKCommunityLastFeed struct {
+	Value CoreGetCorePrivacyOKCommunityLastFeed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCorePrivacyOKCommunityLastFeed) SetTo(v CoreGetCorePrivacyOKCommunityLastFeed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCorePrivacyOKCommunityLastFeed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCorePrivacyOKCommunityLastFeed) SetToNull() {
+	o.Null = true
+	var v CoreGetCorePrivacyOKCommunityLastFeed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCorePrivacyOKCommunityLastFeed) Get() (v CoreGetCorePrivacyOKCommunityLastFeed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCorePrivacyOKCommunityLastFeed) Or(d CoreGetCorePrivacyOKCommunityLastFeed) CoreGetCorePrivacyOKCommunityLastFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCorePrivacyOKCommunityLastSubmission returns new NilCoreGetCorePrivacyOKCommunityLastSubmission with value set to v.
+func NewNilCoreGetCorePrivacyOKCommunityLastSubmission(v CoreGetCorePrivacyOKCommunityLastSubmission) NilCoreGetCorePrivacyOKCommunityLastSubmission {
+	return NilCoreGetCorePrivacyOKCommunityLastSubmission{
+		Value: v,
+	}
+}
+
+// NilCoreGetCorePrivacyOKCommunityLastSubmission is nullable CoreGetCorePrivacyOKCommunityLastSubmission.
+type NilCoreGetCorePrivacyOKCommunityLastSubmission struct {
+	Value CoreGetCorePrivacyOKCommunityLastSubmission
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCorePrivacyOKCommunityLastSubmission) SetTo(v CoreGetCorePrivacyOKCommunityLastSubmission) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCorePrivacyOKCommunityLastSubmission) SetToNull() {
+	o.Null = true
+	var v CoreGetCorePrivacyOKCommunityLastSubmission
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) Get() (v CoreGetCorePrivacyOKCommunityLastSubmission, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCorePrivacyOKCommunityLastSubmission) Or(d CoreGetCorePrivacyOKCommunityLastSubmission) CoreGetCorePrivacyOKCommunityLastSubmission {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCoreGetCoreSetupRestoreOK returns new NilCoreGetCoreSetupRestoreOK with value set to v.
 func NewNilCoreGetCoreSetupRestoreOK(v CoreGetCoreSetupRestoreOK) NilCoreGetCoreSetupRestoreOK {
 	return NilCoreGetCoreSetupRestoreOK{
@@ -195673,6 +196413,96 @@ func (o NilCoreGetMeOKTwofaMethod) Get() (v CoreGetMeOKTwofaMethod, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCoreGetMeOKTwofaMethod) Or(d CoreGetMeOKTwofaMethod) CoreGetMeOKTwofaMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePatchCorePrivacyOKCommunityLastFeed returns new NilCorePatchCorePrivacyOKCommunityLastFeed with value set to v.
+func NewNilCorePatchCorePrivacyOKCommunityLastFeed(v CorePatchCorePrivacyOKCommunityLastFeed) NilCorePatchCorePrivacyOKCommunityLastFeed {
+	return NilCorePatchCorePrivacyOKCommunityLastFeed{
+		Value: v,
+	}
+}
+
+// NilCorePatchCorePrivacyOKCommunityLastFeed is nullable CorePatchCorePrivacyOKCommunityLastFeed.
+type NilCorePatchCorePrivacyOKCommunityLastFeed struct {
+	Value CorePatchCorePrivacyOKCommunityLastFeed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePatchCorePrivacyOKCommunityLastFeed) SetTo(v CorePatchCorePrivacyOKCommunityLastFeed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePatchCorePrivacyOKCommunityLastFeed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePatchCorePrivacyOKCommunityLastFeed) SetToNull() {
+	o.Null = true
+	var v CorePatchCorePrivacyOKCommunityLastFeed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePatchCorePrivacyOKCommunityLastFeed) Get() (v CorePatchCorePrivacyOKCommunityLastFeed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePatchCorePrivacyOKCommunityLastFeed) Or(d CorePatchCorePrivacyOKCommunityLastFeed) CorePatchCorePrivacyOKCommunityLastFeed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePatchCorePrivacyOKCommunityLastSubmission returns new NilCorePatchCorePrivacyOKCommunityLastSubmission with value set to v.
+func NewNilCorePatchCorePrivacyOKCommunityLastSubmission(v CorePatchCorePrivacyOKCommunityLastSubmission) NilCorePatchCorePrivacyOKCommunityLastSubmission {
+	return NilCorePatchCorePrivacyOKCommunityLastSubmission{
+		Value: v,
+	}
+}
+
+// NilCorePatchCorePrivacyOKCommunityLastSubmission is nullable CorePatchCorePrivacyOKCommunityLastSubmission.
+type NilCorePatchCorePrivacyOKCommunityLastSubmission struct {
+	Value CorePatchCorePrivacyOKCommunityLastSubmission
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePatchCorePrivacyOKCommunityLastSubmission) SetTo(v CorePatchCorePrivacyOKCommunityLastSubmission) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePatchCorePrivacyOKCommunityLastSubmission) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePatchCorePrivacyOKCommunityLastSubmission) SetToNull() {
+	o.Null = true
+	var v CorePatchCorePrivacyOKCommunityLastSubmission
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePatchCorePrivacyOKCommunityLastSubmission) Get() (v CorePatchCorePrivacyOKCommunityLastSubmission, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePatchCorePrivacyOKCommunityLastSubmission) Or(d CorePatchCorePrivacyOKCommunityLastSubmission) CorePatchCorePrivacyOKCommunityLastSubmission {
 	if v, ok := o.Get(); ok {
 		return v
 	}

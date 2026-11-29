@@ -797,9 +797,13 @@ func aiReadNote(q Question, st LineStatement) string {
 	if st.Host != "" {
 		where = st.Host
 	}
-	note := fmt.Sprintf("Read by AI from %s: the vendor's statement lists %s %s as affected by %s", where, clean(q.Detail.Software), clean(q.Detail.Version), q.CVE)
+	by := "Read by AI from"
+	if st.IsCommunity() { // shared by other boxes' research (community.go)
+		by = "From the community, read from"
+	}
+	note := fmt.Sprintf("%s %s: the vendor's statement lists %s %s as affected by %s", by, where, clean(q.Detail.Software), clean(q.Detail.Version), q.CVE)
 	if st.Basis == BasisInferred {
-		note = fmt.Sprintf("Read by AI from %s: the statement names release line %s of %s, not %s %s itself; the AI infers that the same line of %s carried "+
+		note = fmt.Sprintf(by+" %s: the statement names release line %s of %s, not %s %s itself; the AI infers that the same line of %s carried "+
 			"the flaw (%s)", where, clean(st.StatedLine), q.CVE, clean(q.Detail.Software), clean(q.Detail.Version), clean(q.Detail.Software), oneLine(st.Reason, 200))
 	}
 	if st.Quote != "" {

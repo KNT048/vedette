@@ -178,7 +178,7 @@ export function useOsMutations() {
 export const usePrivacy = () => useQuery({ queryKey: ['core', 'privacy'], queryFn: () => api.get<PrivacyState>('/core/privacy') })
 export function useSavePrivacy() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (v: { telemetry?: boolean; update_check?: boolean }) => api.patch<PrivacyState>('/core/privacy', v), onSuccess: (d) => { qc.setQueryData(['core', 'privacy'], d); void qc.invalidateQueries({ queryKey: ['core', 'updates'] }) } })
+  return useMutation({ mutationFn: (v: { telemetry?: boolean; update_check?: boolean; community_share?: boolean; community_feed?: boolean; community_relay_url?: string }) => api.patch<PrivacyState>('/core/privacy', v), onSuccess: (d) => { qc.setQueryData(['core', 'privacy'], d); void qc.invalidateQueries({ queryKey: ['core', 'updates'] }) } })
 }
 
 // ---- connections to devices ----

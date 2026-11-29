@@ -783,7 +783,8 @@ func (UnimplementedHandler) CorePatchCoreAccount(ctx context.Context, req *CoreP
 
 // CorePatchCorePrivacy implements core_patch_core_privacy operation.
 //
-// Turn the anonymous signal and update checks on/off.
+// Turn the anonymous signal, update checks and the shared research (send, receive, relay address)
+// on/off.
 //
 // PATCH /core/privacy
 func (UnimplementedHandler) CorePatchCorePrivacy(ctx context.Context, req *CorePatchCorePrivacyReq) (r *CorePatchCorePrivacyOK, _ error) {

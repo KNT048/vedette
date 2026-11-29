@@ -53567,6 +53567,24 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) Valid
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -53673,6 +53691,73 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch) 
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItem) Validate() error {
@@ -61087,6 +61172,24 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) Validate() err
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -61193,6 +61296,73 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch) Validate(
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItem) Validate() error {
@@ -68939,6 +69109,24 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) Valid
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -69045,6 +69233,73 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch) 
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItem) Validate() error {
@@ -70568,6 +70823,24 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) Validat
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -70674,6 +70947,73 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch) Va
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItem) Validate() error {
@@ -77962,6 +78302,24 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) Validate() 
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -78068,6 +78426,73 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch) Valida
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItem) Validate() error {
@@ -79881,6 +80306,24 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) Validate(
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -79987,6 +80430,73 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch) Vali
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItem) Validate() error {
@@ -81765,6 +82275,24 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) Validate() 
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReleasedAfterFix.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "released_after_fix",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Steps == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -81871,6 +82399,73 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch) Valida
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFix) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.FixCheck.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "fix_check",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.QuoteCheck.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "quote_check",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailReleasedAfterFixQuoteCheck) Validate() error {
+	switch s {
+	case "tool":
+		return nil
+	case "digest":
+		return nil
+	case "live":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItem) Validate() error {

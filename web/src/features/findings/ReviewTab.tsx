@@ -48,7 +48,7 @@ function HowItDecided({ row }: { row: PossibleRow }) {
   const d = r.detail
   return (
     <div className="grid gap-2 border-l border-rule pl-3 text-meta">
-      <p className="text-muted">{t('review.how.summary', { mode: d.mode, basis: t(`review.how.basis_${d.basis === 'inferred' ? 'inferred' : 'stated'}`) })}</p>
+      <p className="text-muted">{t('review.how.summary', { mode: d.mode, basis: t(`review.how.basis_${d.released_after_fix ? 'later' : d.basis === 'inferred' ? 'inferred' : 'stated'}`) })}</p>
       {d.note ? <p>{d.note}</p> : null}
       <ol aria-label={t('review.how.steps')} className="grid gap-2">
         {d.steps.map((s, i) => (
@@ -125,6 +125,8 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
   const [open, setOpen] = useState(false)
   const check = r.check!
   const url = evidenceUrl(check)
+  // a line the vendor's list leaves out, first released after every fix: the box's sentence why, then the vendor's quote and the dated one
+  const later = researchOf(check)?.detail.released_after_fix
   const panel = `review-${keyOf(r).replace(/[^\w-]/g, '_')}`
   const need = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
   return (
@@ -137,15 +139,21 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
             <SeverityBadge severity={r.severity} compact />
             {r.exploited ? <ExploitedChip /> : null}
             {confidenceOf(check) ? <Chip tone={confidenceOf(check) === 'high' ? 'ok' : 'off'}>{t(`review.confidence_${confidenceOf(check)!}`)}</Chip> : null}
-            {isInferred(check) ? <Chip tone="off" title={t('review.inferredTitle')}>{t('review.inferred')}</Chip> : null}
+            {later ? <Chip tone="off" title={t('review.laterTitle')}>{t('review.later')}</Chip>
+              : isInferred(check) ? <Chip tone="off" title={t('review.inferredTitle')}>{t('review.inferred')}</Chip> : null}
             {isCommunity(check) ? <Chip tone="off" title={t('review.communityTitle')}>{t('review.community')}</Chip> : null}
           </>}
           meta={[
             <Fragment key="what"><DeviceLine device={r.device} badge={false} />{r.software ? <span className="[overflow-wrap:anywhere]">{softwareName(r)}</span> : null}</Fragment>,
             <Fragment key="why">
               <EvidenceLine row={r} />
+              {later ? <span data-testid="review-later">{check.reason}</span> : null}
               {check.quote ? <span className="[overflow-wrap:anywhere]">“{check.quote}”</span> : <span>{check.reason || t('review.noQuote')}</span>}
               {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a> : null}
+              {later ? <span className="[overflow-wrap:anywhere]">“{later.quote}”</span> : null}
+              {later?.url ? <a href={later.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.releaseSource')}<ExternalLink aria-hidden className="size-3" /></a> : null}
+              {later?.fix_quote ? <span className="[overflow-wrap:anywhere]">“{later.fix_quote}”</span> : null}
+              {later?.fix_url ? <a href={later.fix_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.fixSource')}<ExternalLink aria-hidden className="size-3" /></a> : null}
               {r.finding ? <Link to={`/findings/${encodeURIComponent(r.finding)}`} className="text-accent underline-offset-4 hover:underline">{t('review.wouldClose')}</Link> : null}
             </Fragment>,
           ]}

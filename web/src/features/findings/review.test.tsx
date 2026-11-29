@@ -70,6 +70,24 @@ describe('Review AI answers', () => {
     expect(within(await rowOf('CVE-2026-250201')).queryByText('From the community')).toBeNull()
   })
 
+  it('a line released after every fix says why in plain words, with the vendor\'s quote, the dated sentence and both pages', async () => {
+    renderApp('/findings?tab=review')
+    const row = await rowOf('CVE-2026-250211')
+    expect(within(row).getByTestId('review-later')).toHaveTextContent('Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018')
+    expect(within(row).getByText('line released after the CVE')).toBeInTheDocument()
+    expect(within(row).queryByText('inferred')).toBeNull()
+    expect(within(row).getByText('“Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.”')).toBeInTheDocument()
+    expect(within(row).getByText('“Java SE 21 (LTS) | General availability: 19 September 2023”')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Release date page' })).toHaveAttribute('href', 'https://vendor.example.com/java/release-history')
+    expect(within(row).getByRole('link', { name: 'Source page' })).toBeInTheDocument()
+    // an exploited CVE: the sentence dating the vendor's fix, with its page
+    expect(within(row).getByTestId('review-later')).toHaveTextContent('after the fix shipped on 16 Oct 2018')
+    expect(within(row).getByText('“Java SE 11.0.1 and 8u191 were released on October 16, 2018 with the October Critical Patch Update.”')).toBeInTheDocument()
+    expect(within(row).getByRole('link', { name: 'Fix date page' })).toHaveAttribute('href', 'https://vendor.example.com/security-alerts/cpuoct2018')
+    await userEvent.click(within(row).getByRole('button', { name: 'Show how the AI decided CVE-2026-250211' }))
+    expect(within(row).getByText(/inferred from the day the line was first released/)).toBeInTheDocument()
+  })
+
   it('nothing is selected by default: the bar offers "Select all N" and Confirm waits for a selection', async () => {
     renderApp('/findings?tab=review')
     await rows()

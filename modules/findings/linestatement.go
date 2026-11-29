@@ -408,7 +408,7 @@ func (st LineStatement) verdictFor(id CheckID) string {
 		}
 		return ""
 	case StatementNotAffected:
-		if names {
+		if names || st.laterLine(id) {
 			return VerdictNotAffected
 		}
 	}
@@ -654,7 +654,10 @@ func (st LineStatement) asCheck(id CheckID) Check {
 	if st.URL != "" {
 		c.Sources = []CheckSource{{URL: st.URL, Status: "ok", Cited: st.QuoteFound}}
 	}
-	if verdict != VerdictUnsure {
+	switch {
+	case verdict == VerdictNotAffected && st.Research != nil && st.Research.Detail.ReleasedAfterFix != nil:
+		c.Confidence = ConfidenceLikely // the vendor never names the line: the box checked its release date against the CVE's
+	case verdict != VerdictUnsure:
 		c.Confidence = ConfidenceConfident
 	}
 	return c
@@ -884,7 +887,9 @@ func (st LineStatement) toResearch() bool {
 		return false
 	}
 	if st.Research != nil { // a research by an older version is researched once again (researchReader)
-		return st.Research.Detail.Reader < researchReader
+		r := st.Research.Detail.Reader
+		// version 4 adds the later line's release date: of a version-3 research only an answer that opens nothing is asked again
+		return r < 3 || r < researchReader && (st.Status == StatementUnsure || st.Status == StatementNotAffected || !st.QuoteFound)
 	}
 	return st.Status == StatementUnsure || !st.QuoteFound
 }

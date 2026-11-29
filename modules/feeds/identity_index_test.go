@@ -268,6 +268,39 @@ func TestIdentityCandidates_SyntheticVendorRepository(t *testing.T) {
 	}
 }
 
+// A domain that many unrelated organizations use (a code host, a mailing list service) points at no one, even when a CNA's own
+// address is there: vendor repositories set a code host as the Homepage of many packages (Docker's compose and buildx plugins,
+// MongoDB's shell, most of HashiCorp's tools) and a GitHub noreply address as the Maintainer (Caddy), and the code host's own CNA
+// writes records only for its hosted service, never for a package. Counted as a signal, it ties the package's real vendor with the
+// code host's CNA, or makes the code host the only vendor of a package it did not make.
+func TestIdentityCandidates_SharedHostingDomainsPointAtNoOne(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	storeCNAList(t, db, cnaListWith(t,
+		cnaEntry{"acme", "Acme Corp", "Vendor", []string{"psirt@acme.example"}, nil},
+		cnaEntry{"github_p", "GitHub, Inc. (Products Only)", "Vendor", []string{"product-cna@github.com"}, nil},
+		cnaEntry{"jenkins", "Jenkins Project", "Open Source", []string{"jenkinsci-cert@googlegroups.com"}, []string{"https://www.jenkins.io/security/"}},
+	))
+	storeIdentityRecords(t, db, map[string][]byte{
+		"CVE-2026-5101": acmeRecord("CVE-2026-5101", "acme", "Acme", "Compose"),
+		"CVE-2026-5102": acmeRecord("CVE-2026-5102", "github_p", "GitHub", "Enterprise Server"),
+	})
+	rebuilt(t, db)
+	if a := candidates(t, s, IdentityQuery{Package: "acme-compose-plugin", Maint: "acme.example", Home: "github.com", Repo: "download.acme.example"}); !slices.Equal(vendorsOf(a), []string{"acme"}) {
+		t.Errorf("a vendor's package with its homepage on a code host: %v", vendorsOf(a))
+	}
+	for _, q := range []IdentityQuery{
+		{Package: "caddy", Maint: "users.noreply.github.com", Home: "caddyserver.example"},
+		{Package: "widget-tool", Home: "github.com", Repo: "widget.example"},
+		{Package: "widget-tool", Home: "gitlab.com"},
+		{Package: "widget-tool", Maint: "googlegroups.com"},
+	} {
+		if a := candidates(t, s, q); len(a.Vendors) != 0 {
+			t.Errorf("%+v: vendors %v, want none", q, vendorsOf(a))
+		}
+	}
+}
+
 // The case the index exists for, on the real data: MongoDB's CNA list entry and two of its CVE records (CVE-2025-14847, exploited,
 // vendor "MongoDB Inc.", product "MongoDB Server", no packageName, CPE or purl), and the control fields of mongodb-org-server from
 // MongoDB's own apt repository (Maintainer "MongoDB Packaging <packaging@mongodb.com>", Homepage http://www.mongodb.org, the

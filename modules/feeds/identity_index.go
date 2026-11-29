@@ -77,6 +77,18 @@ var distributionDomains = map[string]bool{
 	"alpinelinux.org": true, "archlinux.org": true, "gentoo.org": true, // Alpine, Arch, Gentoo
 }
 
+// sharedDomains are registrable domains of services that many unrelated organizations use for their projects: code hosts, mailing
+// list services and hosted pages. Vendor repositories set them as a package's Homepage (a project page on a code host) or Maintainer
+// (a code host's noreply address), and a CNA may have its own address there (the code host's CNA, a project whose security list is a
+// hosted group), so the CNA list's platform rule (identityPlatformCNAs) keeps them. They say nothing about who made a package: a
+// domain here is never a signal. One row per service.
+var sharedDomains = map[string]bool{
+	"github.com": true, "gitlab.com": true, "bitbucket.org": true, "sourceforge.net": true, // code hosts
+	"codeberg.org": true, "gitee.com": true, "sr.ht": true, "pagure.io": true,
+	"googlegroups.com": true, "groups.io": true, "openwall.com": true, // mailing list services and archives
+	"sharepoint.com": true, // hosted pages and forms
+}
+
 // registrableDomain is the domain one label below the longest public suffix of host (the Public Suffix List with its private
 // section: "mongodb.org" of repo.mongodb.org, "example.github.io" of a project page), "" for an address, a public suffix itself, or
 // what is not a DNS name. Two hosts of one registrable domain are one owner's; two registrable domains are two owners as far as
@@ -523,7 +535,7 @@ func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (Identi
 	}
 	for _, f := range []struct{ field, host string }{{IdentityMaintainer, q.Maint}, {IdentityHomepage, q.Home}, {IdentityRepository, q.Repo}} {
 		d := registrableDomain(f.host)
-		if d == "" {
+		if d == "" || sharedDomains[d] {
 			continue
 		}
 		if distributionDomains[d] {

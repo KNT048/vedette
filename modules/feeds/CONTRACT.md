@@ -108,9 +108,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   what it reads, writing only the rows that changed. `IdentityCandidates` proposes, for one package's names and metadata
   (maintainer domain, homepage and repository hosts, archive or rpm vendor label), the CNAs they point at with the signals and the
   products of each, by how well the product's name fits the package's. A domain of a distribution project (`distributionDomains`) is
-  never a signal, nor is a label naming a CNA with an address there. The index proposes only: package metadata is self-declared, so
+  never a signal, nor is a label naming a CNA with an address there, nor is a domain of a service many organizations use
+  (`sharedDomains`: code hosts, mailing list services). The index proposes only: package metadata is self-declared, so
   an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it.
   `TestIdentityCandidates_SyntheticVendorRepository`, `TestIdentityCandidates_MongoDBServerFromItsVendorRepository`,
+  `TestIdentityCandidates_SharedHostingDomainsPointAtNoOne`,
   `TestIdentityReferences_OnlyADomainTheCNAsOwnRecordsHold`, `TestCNADomains_KeepOrganizationsDomainsNotPlatforms`,
   `TestCNAList_PullFillsTheIdentityIndex`.
 

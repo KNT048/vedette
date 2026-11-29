@@ -31,8 +31,11 @@ func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, 
 		r := csv.NewReader(bytes.NewReader(data))
 		r.FieldsPerRecord = -1
 		rows, err := r.ReadAll()
-		if err != nil || len(rows) < 2 {
-			return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: %v", distro, err)
+		if err != nil {
+			return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: %w", distro, err)
+		}
+		if len(rows) < 2 {
+			return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: no release", distro)
 		}
 		col := map[string]int{}
 		for i, h := range rows[0] {

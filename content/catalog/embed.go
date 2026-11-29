@@ -60,14 +60,14 @@ var CWENames []byte
 //go:embed line-sources.json
 var LineSources []byte
 
-// UbuntuReleases and DebianReleases are distro-info/ubuntu.csv and distro-info/debian.csv: an unchanged copy of Debian's
-// distro-info-data (ISC licence, THIRD_PARTY_NOTICES.md), the version, codename, creation, release and end-of-life days of every
-// Ubuntu and Debian release, read by findings (the day each release was published).
+// UbuntuReleases is distro-info/ubuntu.csv: an unchanged copy of Debian's distro-info-data (ISC licence, THIRD_PARTY_NOTICES.md),
+// the version, codename, creation, release and end-of-life days of every Ubuntu release, read by findings (the day each release was
+// published).
 //
 //go:embed distro-info/ubuntu.csv
 var UbuntuReleases []byte
 
-// DebianReleases: see UbuntuReleases.
+// DebianReleases is distro-info/debian.csv, the same for every Debian release.
 //
 //go:embed distro-info/debian.csv
 var DebianReleases []byte

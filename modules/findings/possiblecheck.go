@@ -120,6 +120,9 @@ type CVERecordText struct {
 	// Stamp is the record's stamp as the catalogue holds it now (feeds.RecordStamps); "" when unknown. A research reads the record as
 	// it is now, so its reading is keyed by this stamp, whatever stamp a question's older match carries.
 	Stamp string
+	// Modified is the CVE's last modification as the catalogue holds it (NVD's lastModified); zero when unknown. A shared research
+	// item older than it is not used (community.go).
+	Modified time.Time
 }
 
 // RecordRow is one affected row of a CVE record as a person reads it, with the product it is about (the record's words).
@@ -1192,6 +1195,14 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		qs := make([]Question, 0, len(l.units))
 		for _, u := range l.units {
 			qs = append(qs, u.q)
+		}
+		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
+		// research's does; a person's "Research deeper" always asks this box's AI
+		if !l.units[0].deeper {
+			if st, ok := s.communityReading(cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
+				res.readings = append(res.readings, st)
+				continue
+			}
 		}
 		views := s.lineAssets(ctx, l.units)
 		item := ProposeItem{Vendor: vendor, Product: catalogueName(id.Product, product), Version: strings.Join(versions, ", "), Line: id.Line, Edition: edition(l.units[0].q),

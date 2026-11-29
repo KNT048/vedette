@@ -270,6 +270,9 @@ func plainText(s string, n int) bool {
 	return true
 }
 
+// ValidCPE says whether s is a CPE 2.3 vendor:product as an item names a product.
+func ValidCPE(s string) bool { return cpeRE.MatchString(s) }
+
 // Day is t's UTC calendar day as an item writes it.
 func Day(t time.Time) string { return t.UTC().Format(dayLayout) }
 

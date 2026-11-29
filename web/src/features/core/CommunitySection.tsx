@@ -20,7 +20,7 @@ export function CommunityExample({ example }: { example: Record<string, unknown>
     <details className="rounded-md border border-rule p-2">
       <summary className="cursor-pointer text-meta font-medium">{t('privacy.community.example')}</summary>
       <p className="mt-2 text-meta text-muted">{t('privacy.community.exampleInfo')}</p>
-      <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-[12px] leading-snug" data-testid="community-example">{JSON.stringify(example, null, 2)}</pre>
+      <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-caption leading-snug" data-testid="community-example">{JSON.stringify(example, null, 2)}</pre>
     </details>
   )
 }
@@ -85,7 +85,7 @@ export function CommunitySection({ c }: { c: Community }) {
             <Input id="community-relay-url" type="url" inputMode="url" placeholder="https://" value={relay} aria-invalid={!!err} onChange={(e) => { setRelay(e.target.value); setErr(null) }} />
           </Field>
           <DialogFooter>
-            {c.relay_url ? <Button variant="danger" disabled={save.isPending} onClick={() => void set({ community_relay_url: '' }).then((ok) => ok && setEditing(false))}>{t('privacy.community.clearRelay')}</Button> : null}
+            {c.relay_url ? <Button variant="danger" busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => void set({ community_relay_url: '' }).then((ok) => ok && setEditing(false))}>{t('privacy.community.clearRelay')}</Button> : null}
             <Button onClick={() => setEditing(false)}>{t('common:cancel')}</Button>
             <Button variant="primary" disabled={!relay.trim()} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => void set({ community_relay_url: relay.trim() }).then((ok) => ok && setEditing(false))}>{t('common:save')}</Button>
           </DialogFooter>

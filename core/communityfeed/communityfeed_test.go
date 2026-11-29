@@ -49,7 +49,7 @@ func TestValidate_AcceptsTheExampleAndRefusesEachBadField(t *testing.T) {
 		"line rule":            func(i *Item) { i.LineRule = 0 },
 		"model id not family":  func(i *Item) { i.Model = "My Company Model" },
 		"version too long":     func(i *Item) { i.Scope.FixedIn = strings.Repeat("9", 65) },
-		"hidden format letter": func(i *Item) { i.Quote = "fixed in‮ 4.3" },
+		"hidden format letter": func(i *Item) { i.Quote = "fixed in\u202e 4.3" },
 	}
 	for name, f := range bad {
 		it := validItem()

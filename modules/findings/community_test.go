@@ -17,7 +17,8 @@ var quillModified = time.Date(2026, 11, 20, 8, 59, 0, 0, time.UTC)
 
 // quillShared is a box that researched Quillfeather Mail at version and holds the reading of the quote, with box data planted
 // everywhere the reading or its research could carry it.
-func quillShared(t *testing.T, version string) (*env, *fakeChecker) {
+func quillShared(t *testing.T) (*env, *fakeChecker) {
+	const version = "115.9.0"
 	t.Helper()
 	e, fc := quillWorld(t, version)
 	rec := fc.records[cveQuill]
@@ -46,7 +47,7 @@ func quillFeedItem(t *testing.T, e *env) communityfeed.FeedItem {
 // address, host name, user, path, installed version, token, prompt, profile or model id. Its ranges let a box on another version decide.
 func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 	t.Parallel()
-	e, _ := quillShared(t, "115.9.0")
+	e, _ := quillShared(t)
 	items, newest, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 // (the quote checked again on the page when the box can read it), labelled as from the community.
 func TestCommunity_AnAffectedItemOpensAFindingWithNoAICall(t *testing.T) {
 	t.Parallel()
-	a, _ := quillShared(t, "115.9.0")
+	a, _ := quillShared(t)
 	item := quillFeedItem(t, a)
 
 	b, fc := quillWorld(t, "115.3.0")
@@ -130,7 +131,7 @@ func TestCommunity_AnAffectedItemOpensAFindingWithNoAICall(t *testing.T) {
 // nothing closes and no question is answered.
 func TestCommunity_PastTheFixIsAProposalForAPerson(t *testing.T) {
 	t.Parallel()
-	a, _ := quillShared(t, "115.9.0")
+	a, _ := quillShared(t)
 	item := quillFeedItem(t, a)
 	b, fc := quillWorld(t, "115.14.0")
 	rec := fc.records[cveQuill]
@@ -162,7 +163,7 @@ func TestCommunity_PastTheFixIsAProposalForAPerson(t *testing.T) {
 // quote: the line is researched here as before.
 func TestCommunity_AStaleOrUnquotedItemIsResearchedHere(t *testing.T) {
 	t.Parallel()
-	a, _ := quillShared(t, "115.9.0")
+	a, _ := quillShared(t)
 	item := quillFeedItem(t, a)
 	for name, setup := range map[string]func(*fakeChecker){
 		"newer record": func(fc *fakeChecker) {

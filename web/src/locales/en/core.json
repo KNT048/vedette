@@ -365,7 +365,11 @@
       },
       "privacy": {
         "telemetry": "Change anonymous signal",
-        "update_check": "Change update check"
+        "update_check": "Change update check",
+        "community_share": "Change sharing of researched product facts",
+        "community_feed": "Change use of the shared research feed",
+        "community_relay": "Change the shared research relay address",
+        "community_submit": "Send researched product facts to the relay"
       },
       "mcp": {
         "call": "MCP tool call",

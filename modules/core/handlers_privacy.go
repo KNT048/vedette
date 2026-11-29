@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-faster/jx"
 
+	"github.com/knt048/vedette/core/api/apijson"
 	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
@@ -263,14 +264,5 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 	if err != nil {
 		return nil, err
 	}
-	// the PATCH answer is the GET answer: the same JSON read into the PATCH type
-	b, err := v.MarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	out := &oas.CorePatchCorePrivacyOK{}
-	if err := out.UnmarshalJSON(b); err != nil {
-		return nil, fmt.Errorf("core: privacy answer: %w", err)
-	}
-	return out, nil
+	return apijson.Into[oas.CorePatchCorePrivacyOK](v) // the PATCH answer is the GET answer
 }

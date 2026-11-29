@@ -305,7 +305,7 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 		basis = communityfeed.BasisInferred
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
-		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(it, check), 300), Steps: []ResearchStep{}, Reader: researchReader}}
+		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(check), 300), Steps: []ResearchStep{}, Reader: researchReader}}
 	st.Key = st.identity()
 	return st, true
 }
@@ -328,7 +328,7 @@ func communityReason(it communityfeed.FeedItem) string {
 	return "From the community: researched by " + boxes + "; " + why + "."
 }
 
-func communityNote(it communityfeed.FeedItem, check string) string {
+func communityNote(check string) string {
 	switch check {
 	case communityfeed.QuoteLive:
 		return "Shared by other Vedette boxes; this box found the quote on the page itself."

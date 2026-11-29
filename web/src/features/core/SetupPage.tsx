@@ -300,8 +300,8 @@ export default function SetupPage() {
             <div className="flex items-start gap-2.5">
               <Checkbox id="s-share" checked={s.share} onCheckedChange={(v) => set({ share: v === true })} className="mt-0.5" />
               <label htmlFor="s-share" className="text-sm">{t('setup.share.label')}</label>
+              <InfoTip topic={t('setup.share.label')}>{t('setup.share.hint')}</InfoTip>
             </div>
-            <p className="text-meta text-muted">{t('setup.share.hint')}</p>
             <CommunityExample example={COMMUNITY_EXAMPLE} />
           </div>
         ) : null}

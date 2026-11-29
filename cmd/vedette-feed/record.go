@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,6 +37,7 @@ type cveRecord struct {
 	cna     string
 	refs    []string        // the CNA's references
 	hosts   map[string]bool // the hosts of every reference of the record (CNA and ADP): the sites a receiving box re-reads
+	tenants map[string]bool // host and project path ("github.com/bminor") of every reference on a site of many projects (tenant)
 }
 
 type rawRecord struct {
@@ -104,21 +106,59 @@ func parseRecord(data, cve string) (cveRecord, bool) {
 			rec.refs = append(rec.refs, r.URL)
 		}
 	}
+	rec.tenants = map[string]bool{}
 	for _, c := range append([]rawContainer{raw.Containers.CNA}, raw.Containers.ADP...) {
 		for _, r := range c.References {
 			if h := hostOf(r.URL); h != "" && len(rec.hosts) < 1000 {
 				rec.hosts[h] = true
+			}
+			if h, p, ok := tenant(r.URL); ok && p != "" && len(rec.tenants) < 1000 {
+				rec.tenants[h+"/"+p] = true
 			}
 		}
 	}
 	return rec, true
 }
 
-// ownerHosted are code-hosting sites where every project has its own owner path: a page there is a vendor's own only under the same
-// owner (github.com/<owner>/...) as a reference of the CNA.
-var ownerHosted = map[string]bool{
-	"github.com": true, "gitlab.com": true, "bitbucket.org": true, "codeberg.org": true, "sourceforge.net": true, "gitee.com": true,
-	"launchpad.net": true,
+// tenantHosted are sites of many projects, owners or packages, each under its own path (code hosts, package registries, file hosts):
+// a page there is a project's own only under the same path as a reference of the record, its first n segments (the value:
+// github.com/<owner>, npmjs.com/package/<name>). Keyed by host, or by registrable domain under the ICANN suffixes.
+var tenantHosted = map[string]int{
+	"github.com": 1, "gitlab.com": 1, "bitbucket.org": 1, "codeberg.org": 1, "gitee.com": 1, "launchpad.net": 1,
+	"githubusercontent.com": 1, "sourceforge.net": 2, "npmjs.com": 2, "pypi.org": 2, "rubygems.org": 2, "crates.io": 2,
+	"packagist.org": 2, "nuget.org": 2, "docker.com": 2, "wordpress.org": 2, "pkg.go.dev": 2,
+}
+
+// tenant is the host of u and, on a tenantHosted site, its project path in lower case ("bminor"; "package/bash"; "" when the
+// address is shorter than that); ok false on any other site. Sourceforge's two paths of one project ("projects/x", "p/x") are one.
+func tenant(u string) (host, path string, ok bool) {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil || p.Hostname() == "" {
+		return "", "", false
+	}
+	host = strings.TrimSuffix(strings.ToLower(p.Hostname()), ".")
+	n := tenantHosted[host]
+	if n == 0 {
+		n = tenantHosted[icannDomain(host)]
+	}
+	if n == 0 {
+		return host, "", false
+	}
+	segs := strings.Split(strings.Trim(strings.ToLower(p.EscapedPath()), "/"), "/")
+	if len(segs) < n || slices.Contains(segs[:n], "") {
+		return host, "", true
+	}
+	if host == "sourceforge.net" && segs[0] == "projects" {
+		segs[0] = "p"
+	}
+	return host, strings.Join(segs[:n], "/"), true
+}
+
+// sameTenant says a and b are on one tenantHosted host under the same project path.
+func sameTenant(a, b string) bool {
+	ha, pa, oka := tenant(a)
+	hb, pb, okb := tenant(b)
+	return oka && okb && pa != "" && ha == hb && pa == pb
 }
 
 // openPublishing are sites anyone can publish on (mailing-list archives, social networks, blogs, pastes, forums): never a vendor's own
@@ -146,6 +186,7 @@ var openLabels = map[string]bool{
 var openSegments = map[string]bool{
 	"issues": true, "issue": true, "pull": true, "pulls": true, "merge_requests": true, "discussions": true, "discussion": true,
 	"wiki": true, "wikis": true, "commit": true, "comments": true, "forum": true, "forums": true, "show_bug.cgi": true,
+	"tickets": true, "ticket": true, "bugs": true, "topic": true, "topics": true,
 }
 
 // openPage says anyone can write on the page u: a host or path of openLabels and openSegments.
@@ -166,23 +207,41 @@ func openPage(u string) bool {
 	return false
 }
 
+// openToAnyone says anyone can publish or write on the page u: a site of openPublishing or openHosts, or an openPage.
+func openToAnyone(u string) bool {
+	host := hostOf(u)
+	return openPublishing[regDomain(host)] || openPublishing[icannDomain(host)] || openHosts[host] || openPage(u)
+}
+
+// rereadable says a receiving box can re-read the page u to check a shared quote (it is on a host the CVE record references) and no
+// sender can write on it: not a page anyone can publish or write on, and on a site of many projects the project of a reference.
+func rereadable(u string, rec *cveRecord) bool {
+	if rec == nil || !rec.hosts[hostOf(u)] || openToAnyone(u) {
+		return false
+	}
+	if h, p, ok := tenant(u); ok {
+		return p != "" && rec.tenants[h+"/"+p]
+	}
+	return true
+}
+
 // vendorRule says how the page u is the vendor's own domain for a not affected item, "" when it is not: the registrable domain
 // (public suffix list) of u is the CPE vendor's name, the CNA's name, or the registrable domain of one of the CNA's references in
-// the CVE record (rec nil: not read). On a code-hosting site only the same owner path as a CNA reference counts; a site anyone can
+// the CVE record (rec nil: not read). On a site of many projects only the project path of a CNA reference counts; a site anyone can
 // publish on never does, nor a page anyone can write on (openPage). A name only counts on a domain registered under a public suffix
 // of the ICANN section: a subdomain of a hosting or blog service (gnu.pages.dev, gnu.blogspot.com) is anyone's to take.
 func vendorRule(u, cpe string, rec *cveRecord) string {
-	host, owner := hostOwner(u)
+	host := hostOf(u)
 	dom, own := regDomain(host), icannDomain(host)
-	if dom == "" || own == "" || openPublishing[dom] || openPublishing[own] || openHosts[host] || openPage(u) {
+	if dom == "" || own == "" || openToAnyone(u) {
 		return ""
 	}
-	if ownerHosted[own] {
-		if rec == nil || owner == "" {
+	if _, _, ok := tenant(u); ok {
+		if rec == nil {
 			return ""
 		}
 		for _, r := range rec.refs {
-			if h, o := hostOwner(r); h == host && strings.EqualFold(o, owner) {
+			if sameTenant(u, r) {
 				return "the project of a reference in the CVE record"
 			}
 		}
@@ -202,26 +261,20 @@ func vendorRule(u, cpe string, rec *cveRecord) string {
 		return "the domain of the CVE record's CNA"
 	}
 	for _, r := range rec.refs {
-		if h, _ := hostOwner(r); h != "" && regDomain(h) == dom {
+		if h := hostOf(r); h != "" && regDomain(h) == dom {
 			return "the domain of a reference in the CVE record"
 		}
 	}
 	return ""
 }
 
-// hostOwner is the lower-case host of an address and the first segment of its path.
-func hostOwner(raw string) (string, string) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Hostname() == "" {
-		return "", ""
-	}
-	seg, _, _ := strings.Cut(strings.TrimPrefix(u.EscapedPath(), "/"), "/")
-	return strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), seg
-}
-
+// hostOf is the lower-case host of an address, "" when it has none.
 func hostOf(raw string) string {
-	h, _ := hostOwner(raw)
-	return h
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 }
 
 // regDomain is a host's registrable domain ("security.example.co.uk" -> "example.co.uk"), "" when it has none.

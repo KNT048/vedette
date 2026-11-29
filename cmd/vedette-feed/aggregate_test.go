@@ -31,12 +31,12 @@ const (
 
 var testNow = time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
 
-// testItem is the shared vectors' valid item: a not affected reading of bash 5.3 cited from a third-party bug tracker.
+// testItem is the shared vectors' valid item: a not affected reading of bash 5.3 cited from a third-party security tracker.
 func testItem() communityfeed.Item {
 	return communityfeed.Item{
 		CVE: "CVE-2014-6278", Product: communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash", Purl: "pkg:generic/bash"}, Line: "5.3",
 		Verdict: communityfeed.VerdictNotAffected, Scope: communityfeed.Scope{FixedIn: "4.3.30", Note: "later train than every stated fix"},
-		Basis: communityfeed.BasisInferred, URL: "https://bugzilla.example.net/show_bug.cgi?id=1147414",
+		Basis: communityfeed.BasisInferred, URL: "https://security-tracker.example.net/bash/1147414",
 		Quote: "This parser bug was corrected upstream in bash 4.3p30.", QuoteCheck: communityfeed.QuoteTool, Model: "gpt-4o",
 		ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3.30"}}, AppliesTo: communityfeed.AppliesLine,
 		Reason: communityfeed.ReasonReleasedAfterFix, RecordModified: "2026-11-20T10:15:00Z", PageFetched: "2026-11-28", LineRule: 1,
@@ -149,13 +149,31 @@ func aggregateOnce(t *testing.T, a *aggregator, dir, out string) runResult {
 	return res
 }
 
-// pageWeb serves the bug tracker page of testItem and the records of the two CVEs the tests use, both referencing that page.
+// pageWeb serves the security tracker page of testItem and the records of the two CVEs the tests use, both referencing that page
+// in an ADP container (so a page there is re-readable by a receiving box but not the vendor's own), with other pages of adpRefs.
 func pageWeb() *fakeWeb {
+	refs := append([]string{testItem().URL}, adpRefs...)
 	return &fakeWeb{pages: map[string]string{
 		testItem().URL:             "Bug 1147414 (CVE-2014-6278)\nThis parser bug was corrected upstream in bash 4.3p30.",
-		recordURL("CVE-2014-6278"): recordJSON("CVE-2014-6278", testItem().URL),
-		recordURL("CVE-2014-7169"): recordJSON("CVE-2014-7169", testItem().URL),
+		recordURL("CVE-2014-6278"): recordWithADP("CVE-2014-6278", refs...),
+		recordURL("CVE-2014-7169"): recordWithADP("CVE-2014-7169", refs...),
 	}}
+}
+
+// adpRefs are references the records of pageWeb carry besides testItem's page: a project on a code host, a public bug tracker and a
+// mailing-list archive.
+var adpRefs = []string{"https://github.com/bminor/bash/commit/1", "https://bugzilla.example.net/show_bug.cgi?id=1147414",
+	"https://seclists.org/oss-sec/2014/q3/650"}
+
+// recordWithADP is a published CVE record whose CNA references nothing and whose ADP container references refs.
+func recordWithADP(cve string, refs ...string) string {
+	var rs []string
+	for _, r := range refs {
+		rs = append(rs, `{"url":"`+r+`"}`)
+	}
+	return `{"cveMetadata":{"cveId":"` + cve + `","state":"PUBLISHED","assignerShortName":"mitre"},"containers":{"cna":{"providerMetadata":{"shortName":"mitre"},` +
+		`"descriptions":[{"lang":"en","value":"A flaw."}],"references":[]},"adp":[{"providerMetadata":{"shortName":"CISA-ADP"},"references":[` +
+		strings.Join(rs, ",") + `]}]}}`
 }
 
 // recordJSON is a published CVE record whose CNA references refs.
@@ -179,18 +197,25 @@ func lineAffected() communityfeed.Item {
 // agrees makes it accepted; the same box twice, or the same box again next month under its new id, is still one box.
 func TestAggregate_NotAffectedNeedsTwoDistinctBoxes(t *testing.T) {
 	t.Parallel()
+	two := [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}
 	cases := []struct {
-		name         string
-		subs         [][2]string // day, contributor
-		want         int         // items in the feed
-		unreferenced bool        // the page is on a host the CVE record does not reference
+		name string
+		subs [][2]string // day, contributor
+		want int         // items in the feed
+		url  string      // the page, when not testItem's
 	}{
-		{"one box", [][2]string{{"2026/11/28", contribA}}, 0, false},
-		{"the same box twice", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribA}}, 0, false},
-		{"one box in two months under two ids", [][2]string{{"2026/10/30", contribA}, {"2026/11/02", contribB}}, 0, false},
-		{"two boxes in one month", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}, 1, false},
-		// two ids cost one sender nothing: they count only on a page a receiving box can re-read (one the record references)
-		{"two boxes on a page the record does not reference", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribB}}, 0, true},
+		{"one box", [][2]string{{"2026/11/28", contribA}}, 0, ""},
+		{"the same box twice", [][2]string{{"2026/11/27", contribA}, {"2026/11/28", contribA}}, 0, ""},
+		{"one box in two months under two ids", [][2]string{{"2026/10/30", contribA}, {"2026/11/02", contribB}}, 0, ""},
+		{"two boxes in one month", two, 1, ""},
+		{"two boxes on the referenced project's advisory", two, 1, "https://github.com/bminor/bash/security/advisories/GHSA-abcd-efgh-ijkl"},
+		// two ids cost one sender nothing: they count only on a page a receiving box can re-read (one the record references) and no
+		// sender can write on
+		{"two boxes on a page the record does not reference", two, 0, "https://notes.example.org/bash"},
+		{"two ids on the sender's own project on a referenced code host", two, 0, "https://github.com/someone/notes/blob/main/bash.md"},
+		{"two ids on an issue of the referenced project", two, 0, "https://github.com/bminor/bash/issues/12"},
+		{"two ids on a referenced public bug tracker", two, 0, "https://bugzilla.example.net/show_bug.cgi?id=2"},
+		{"two ids on a referenced mailing-list archive", two, 0, "https://seclists.org/fulldisclosure/2026/Nov/1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -200,8 +225,8 @@ func TestAggregate_NotAffectedNeedsTwoDistinctBoxes(t *testing.T) {
 			for i, s := range c.subs {
 				it := testItem()
 				it.ResearchedAt = fmt.Sprintf("2026-11-%02d", 10+i)
-				if c.unreferenced {
-					it.URL = "https://notes.example.org/bash"
+				if c.url != "" {
+					it.URL = c.url
 					web.pages[it.URL] = "CVE-2014-6278\n" + it.Quote
 				}
 				submit(t, dir, s[0], s[1], it)
@@ -227,7 +252,9 @@ func TestAggregate_VendorDomain(t *testing.T) {
 	t.Parallel()
 	record := `{"cveMetadata":{"cveId":"CVE-2014-6278","state":"PUBLISHED","assignerShortName":"redhat"},
 		"containers":{"cna":{"providerMetadata":{"shortName":"redhat"},"descriptions":[{"lang":"en","value":"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions."}],
-		"references":[{"url":"https://lists.acme-security.org/announce/2014/1"},{"url":"https://github.com/bminor/bash/commit/1"}]}}}`
+		"references":[{"url":"https://lists.acme-security.org/announce/2014/1"},{"url":"https://github.com/bminor/bash/commit/1"},
+		{"url":"https://www.npmjs.com/package/bash"},{"url":"https://raw.githubusercontent.com/bminor/bash/master/CHANGES"},
+		{"url":"https://sourceforge.net/projects/bash/files/"}]}}}`
 	cases := []struct {
 		name, url, text string
 		record          bool // the item cites the CVE record
@@ -251,6 +278,14 @@ func TestAggregate_VendorDomain(t *testing.T) {
 		{"a commit page of the referenced project (anyone may comment)", "https://github.com/bminor/bash/commit/2", "", false, false},
 		{"a public bug tracker on a referenced domain", "https://bugzilla.acme-security.org/show_bug.cgi?id=1", "", false, false},
 		{"a user forum on the CNA's domain", "https://community.redhat.com/t/bash/1", "", false, false},
+		// sites of many projects or packages: only the project of a reference is its own
+		{"the referenced package on a package registry", "https://www.npmjs.com/package/bash", "", false, true},
+		{"another package on a referenced package registry", "https://www.npmjs.com/package/bash-notes", "", false, false},
+		{"the referenced project's raw file", "https://raw.githubusercontent.com/bminor/bash/master/NEWS", "", false, true},
+		{"another owner's raw file on a referenced file host", "https://raw.githubusercontent.com/someone/bash/master/NEWS", "", false, false},
+		{"the referenced project's code on a project host", "https://sourceforge.net/p/bash/code/ci/master/tree/CHANGES", "", false, true},
+		{"another project on a referenced project host", "https://sourceforge.net/p/someone/code/ci/master/tree/CHANGES", "", false, false},
+		{"a ticket of the referenced project", "https://sourceforge.net/p/bash/tickets/12/", "", false, false},
 		{"the CNA's text in the record", communityfeed.RecordURL("CVE-2014-6278"),
 			"GNU Bash through 4.3 bash43-026 processes trailing strings after certain malformed function definitions.", true, true},
 	}

@@ -362,8 +362,8 @@ func byNeed(need map[string]int) []string {
 	return keys
 }
 
-// pageQueue is the pages this run reads, most needed first: a page a receiving box can re-read (on a host the CVE record
-// references) or on the product vendor's own domain, then the pages of facts more boxes sent; ties in an order that turns with the
+// pageQueue is the pages this run reads, most needed first: a page a receiving box can re-read (rereadable) or on the product
+// vendor's own domain, then the pages of facts more boxes sent; ties in an order that turns with the
 // day, so a domain with more pages than its cap has every page read over a few runs. A page whose quote the reviewed feed already
 // holds, and the CVE record itself, are not read.
 func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*cveRecord) []string {
@@ -383,7 +383,7 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 			_, _ = h.Write([]byte(day + "\x00" + s.URL))
 			r = rank{tier: 1, turn: h.Sum64()}
 		}
-		if referenced(s.URL, records[s.CVE]) || vendorNamed(s.URL, s.Product.CPE) {
+		if rereadable(s.URL, records[s.CVE]) || vendorNamed(s.URL, s.Product.CPE) {
 			r.tier = 0
 		}
 		r.support = max(r.support, support[groupKey(s.Item)])
@@ -395,11 +395,6 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(b.support, a.support), cmp.Compare(a.turn, b.turn))
 	})
 	return urls
-}
-
-// referenced says the page u is on a host the CVE record references: a site a receiving box re-reads to check a shared quote.
-func referenced(u string, rec *cveRecord) bool {
-	return rec != nil && rec.hosts[hostOf(u)]
 }
 
 // vendorNamed says the page u is on the registrable domain (ICANN suffixes) named like the CPE vendor.
@@ -502,8 +497,8 @@ func needsAgreement(it communityfeed.Item) bool {
 }
 
 // decide accepts or holds a group. A reading that makes no version not affected needs one checked quote. One that does
-// (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read (the CVE record, or a host the record
-// references: an id costs nothing, a page on such a host is not the sender's to write), or a checked quote on the vendor's own
+// (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read and no sender can write on (the CVE
+// record, or a rereadable page: an id costs nothing, so the page must not be the sender's to write), or a checked quote on the vendor's own
 // domain read this run on a page that names the CVE; that item is then the one published.
 func decide(g *group, records map[string]*cveRecord) {
 	g.sent = sentOf(g.members)
@@ -525,7 +520,7 @@ func decide(g *group, records map[string]*cveRecord) {
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
-		if m.where == "record" || referenced(m.URL, rec) {
+		if m.where == "record" || rereadable(m.URL, rec) {
 			counted = append(counted, *m)
 		}
 	}

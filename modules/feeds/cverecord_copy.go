@@ -95,9 +95,6 @@ func copyOf(r CVERecord) []byte {
 // one gets a row without a body (nothing to read again).
 const stampCopySQL = `INSERT INTO feeds_cve_copy (cve, body, reader, read_at) VALUES (?, NULL, ?, ?) ON CONFLICT(cve) DO UPDATE SET read_at = excluded.read_at`
 
-// copyPending is the reader of a copy a re-read has still to read (recordsReparse).
-const copyPending = "pending"
-
 // recordCopiesMissingSQL counts the CVEs whose record was read without a copy of the rows' record: before copies were kept, by a release
 // that does not keep them, or a copy found damaged. A new reader can read their rows again only from the whole list.
 const recordCopiesMissingSQL = `SELECT count(*) FROM feeds_cve c WHERE c.record_at IS NOT NULL
@@ -111,10 +108,11 @@ func (s *Store) recordCopiesMissing(ctx context.Context) (int, error) {
 	return n, nil
 }
 
-// recordCopiesLeft counts the copies a re-read has still to read.
+// recordCopiesLeft counts the copies a re-read has still to read: those the current reader has not read (their reader is another
+// revision's).
 func (s *Store) recordCopiesLeft(ctx context.Context) (int, error) {
 	var n int
-	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_cve_copy WHERE body IS NOT NULL AND reader = ?`, copyPending).Scan(&n); err != nil {
+	if err := s.db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM feeds_cve_copy WHERE body IS NOT NULL AND reader <> ?`, recordReader).Scan(&n); err != nil {
 		return 0, fmt.Errorf("feeds: CVE record copies: %w", err)
 	}
 	return n, nil
@@ -135,7 +133,7 @@ const recordReparseBytes = 4 << 20
 // recordReparseBytes.
 func (s *Store) recordCopiesAfter(ctx context.Context, after string) ([]storedCopy, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT p.cve, p.body, p.read_at FROM feeds_cve_copy p
-WHERE p.cve > ? AND p.body IS NOT NULL AND p.reader = ? ORDER BY p.cve LIMIT ?`, after, copyPending, recordBatch)
+WHERE p.cve > ? AND p.body IS NOT NULL AND p.reader <> ? ORDER BY p.cve LIMIT ?`, after, recordReader, recordBatch)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: CVE record copies: %w", err)
 	}
@@ -160,18 +158,15 @@ WHERE p.cve > ? AND p.body IS NOT NULL AND p.reader = ? ORDER BY p.cve LIMIT ?`,
 	return out, nil
 }
 
-// recordReparseMark marks a cursor whose re-read from the copies has begun (recordsReparse): its copies were marked to read
-// (copyPending), and it goes on with those not read yet.
-const recordReparseMark = "-reparse"
-
 // recordReparseReserve is the part of a pull's budget a re-read of the stored records leaves: it stops there and goes on at the next
 // check.
 const recordReparseReserve = time.Minute
 
 // recordsReparse reads every stored record again with the current reader after a reader change, from the copies the box keeps: no
-// download. It begins by marking every copy to read (copyPending) and the cursor with recordReparseMark, in one transaction; each step
-// then writes its records as any read does (writeRecords: the rows, the read time the record had, the changes findings matches again,
-// the copy stamped with the reader), so a re-read that stops (the pull's budget, a restart) goes on with the copies not read yet. A copy
+// download. It reads the copies whose reader is not the current one, a step at a time; each step writes its records as any read does
+// (writeRecords: the rows, the read time the record had, the changes findings matches again, the copy stamped with the reader), so a
+// re-read that stops (the pull's budget, a restart) goes on with the copies not read yet. Nothing marks the copies up front: that would
+// rewrite every copy (about 150 MB) in one transaction, holding the writer and growing the write-ahead log by as much. A copy
 // that does not inflate is dropped; a record the new reader cannot read keeps its rows, as a record the archive holds and the reader
 // cannot read does. Only when a record has no copy of what its rows came from (read before copies were kept, or by a release that does
 // not keep them, or a copy damaged) is the whole list read again as before (recordsWhole, every record replaced). Done, the cursor
@@ -188,12 +183,6 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 	}
 	if missing > 0 {
 		return whole(missing)
-	}
-	if mark := recordCursorURL(run.src.URL) + recordReparseMark; cur.URL != mark {
-		cur.URL = mark
-		if err := s.beginReparse(ctx, run, cur); err != nil {
-			return err
-		}
 	}
 	start := time.Now()
 	after := ""
@@ -246,30 +235,6 @@ func (s *Service) recordsReparse(ctx context.Context, run *recordRun, cur recent
 	s.Log.InfoContext(ctx, "CVE records read again with the new reader from the copies on this box, no download", "reader", recordReader,
 		"records", run.reparsed, "took", time.Since(start).Round(time.Millisecond))
 	return s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: cur.From, To: cur.To, Until: cur.Until})
-}
-
-// beginReparse marks every copy to read and saves cur (marked recordReparseMark) in one transaction, unless the feed was edited or
-// turned off meanwhile.
-func (s *Service) beginReparse(ctx context.Context, run *recordRun, cur recentCursor) error {
-	stale := false
-	err := s.DB.Write(ctx, func(tx *sql.Tx) error {
-		row, err := sourceTx(ctx, tx, run.src.ID)
-		if err != nil {
-			return err
-		}
-		if row.Rev != run.src.Rev || !row.Enabled {
-			stale = true
-			return nil
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve_copy SET reader = ? WHERE body IS NOT NULL`, copyPending); err != nil {
-			return fmt.Errorf("feeds: CVE record copies: %w", err)
-		}
-		return saveNVDCursor(ctx, tx, selectorRecord, cur)
-	})
-	if err == nil && stale {
-		return ErrFeedDisabled
-	}
-	return err
 }
 
 // settleCopies stamps the copies the current reader could not read with its revision (their rows stay; a re-read that goes on does not

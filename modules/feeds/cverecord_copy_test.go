@@ -264,8 +264,12 @@ func TestCVERecords_ReparseGoesOnWhereItStopped(t *testing.T) {
 		t.Fatalf("notes %q, %d read", run.notes, run.reparsed)
 	}
 	c, _ := e.svc.st.nvdCursor(t.Context(), selectorRecord)
-	if c.URL != recordCursorURL(o.url("/repo"))+recordReparseMark || !c.Until.Equal(cur.Until) {
+	if c.URL != cur.URL || !c.Until.Equal(cur.Until) {
 		t.Fatalf("the cursor of a re-read begun: %+v", c)
+	}
+	// a re-read that read nothing wrote nothing: beginning one does not rewrite every copy (each holds its record) in one transaction
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_copy WHERE body IS NOT NULL AND reader = 'ranges-0'`); n != copies {
+		t.Fatalf("%d of %d copies left as the older reader read them", n, copies)
 	}
 	if owed, _ := e.svc.st.recordsOwed(t.Context(), o.url("/repo")); !owed {
 		t.Fatal("an unfinished re-read is not owed a pull")

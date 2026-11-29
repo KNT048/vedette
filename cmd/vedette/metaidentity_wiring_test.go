@@ -35,7 +35,7 @@ func TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched(t *testing.T)
 	t.Cleanup(srv.Close)
 	if err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, id := range []string{cve, other} {
-			raw, err := os.ReadFile("../../modules/feeds/testdata/identity/" + id + ".json")
+			raw, err := os.ReadFile("../../modules/feeds/testdata/identity/" + id + ".json") //nolint:gosec // one of the two fixed CVE ids above
 			if err != nil {
 				return err
 			}

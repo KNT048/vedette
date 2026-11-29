@@ -30,13 +30,13 @@ const (
 )
 
 // acmeVendor is the identity index's answer for a package whose maintainer address is at acme.example: the CNA "acme" of "Acme Corp",
-// whose own CVE records name the product "Widget Server" (key widgetserver) and the product "Widget" (key widget). fit and left are
-// the index's fit of each product to the package's name (feeds productFit).
-func acmeVendor(serverFit int, serverLeft []string, widgetFit int, widgetLeft []string) MakerVendor {
+// whose own CVE records name the product "Widget Server" (key widgetserver) and the product "Widget" (key widget, spelled with fit 1 by
+// every package here). The fit and the words left are the index's for the package's name (feeds productFit).
+func acmeVendor(serverFit int, serverLeft []string, widgetLeft []string) MakerVendor {
 	return MakerVendor{CNA: "acme", Organization: "Acme Corp", Signals: []MakerSignal{{"maintainer", "acme.example"}, {"repository", "acme.example"}},
 		Products: []MakerProduct{
 			{Vendor: "acme", Product: "widgetserver", Records: 2, Fit: serverFit, Left: serverLeft},
-			{Vendor: "acme", Product: "widget", Records: 1, Fit: widgetFit, Left: widgetLeft},
+			{Vendor: "acme", Product: "widget", Records: 1, Fit: 1, Left: widgetLeft},
 		}}
 }
 
@@ -66,8 +66,8 @@ func acmeWorld(t *testing.T) (*env, *fakeMakers) {
 		acmeDeb("sw-doc", "acme-widget-doc", "2.1.0", acmeMeta),
 	}}}
 	fm := &fakeMakers{by: map[string]MakerAnswer{
-		"acme-widget-server": {Vendors: []MakerVendor{acmeVendor(2, nil, 1, []string{"server"})}},
-		"acme-widget-doc":    {Vendors: []MakerVendor{acmeVendor(-1, []string{"widget", "doc"}, 1, []string{"doc"})}},
+		"acme-widget-server": {Vendors: []MakerVendor{acmeVendor(2, nil, []string{"server"})}},
+		"acme-widget-doc":    {Vendors: []MakerVendor{acmeVendor(-1, []string{"widget", "doc"}, []string{"doc"})}},
 	}}
 	e.svc.SetMakers(fm.answer)
 	return e, fm
@@ -159,10 +159,10 @@ func TestMetadataIdentity_NeverForTheDistributionsBuildNorATie(t *testing.T) {
 		{"two vendors", func(_ *env, fm *fakeMakers) {
 			other := MakerVendor{CNA: "beta", Organization: "Beta Inc", Signals: []MakerSignal{{"homepage", "beta.example"}},
 				Products: []MakerProduct{{Vendor: "beta", Product: "widgetserver", Records: 1, Fit: 2}}}
-			fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{acmeVendor(2, nil, 1, []string{"server"}), other}}
+			fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{acmeVendor(2, nil, []string{"server"}), other}}
 		}},
 		{"two products alike", func(_ *env, fm *fakeMakers) {
-			v := acmeVendor(2, nil, 1, []string{"server"})
+			v := acmeVendor(2, nil, []string{"server"})
 			v.Products = append(v.Products, MakerProduct{Vendor: "acmecorp", Product: "widgetserver", Records: 1, Fit: 2})
 			fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{v}}
 		}},
@@ -189,7 +189,7 @@ func TestMetadataIdentity_NeverForTheDistributionsBuildNorATie(t *testing.T) {
 func TestMetadataIdentity_ATieIsTheAIsWithTheVendorsProducts(t *testing.T) {
 	t.Parallel()
 	e, fm := acmeWorld(t)
-	v := acmeVendor(2, nil, 1, []string{"server"})
+	v := acmeVendor(2, nil, []string{"server"})
 	v.Products = append(v.Products, MakerProduct{Vendor: "acmecorp", Product: "widgetserver", Records: 1, Fit: 2})
 	fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{v}}
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {

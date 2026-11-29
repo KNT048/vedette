@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/domainfence/proofat"
@@ -24,7 +26,7 @@ import (
 // domain of its maintainer's address, the hosts of its homepage and of the repository it came from, and its archive or rpm vendor
 // label. It is derived from data the box already pulls and is never edited by hand:
 //
-//   - the CVE Program's CNA list: each CNA that may be a vendor, with the registrable domains of its contact and advisory addresses
+//   - the CVE Program's CNA list: each CNA it types a vendor or an open-source project, with the registrable domains of its contact and advisory addresses
 //     (contact rows);
 //   - the stored CVE records: the registrable domains a CNA's own records cite and other CNAs' records hardly ever do (reference
 //     rows), and the vendor and product of every record row the CNA wrote as the vendor's own CNA (product rows, ownCNA).
@@ -171,13 +173,15 @@ func entryDomains(c rawCNA) (mail, web []string) {
 	return mail, web
 }
 
-// cnaDomainsOf is the contact rows of a list: for each CNA kept (rows) that may be a vendor, the registrable domains of its e-mail
-// addresses, and those of its other addresses that are not a platform's (identityPlatformCNAs, counted over every entry of the
-// list), at most identityMaxDomains, e-mail domains first. The rows come sorted.
+// cnaDomainsOf is the contact rows of a list: for each CNA kept (rows) that the list types a vendor or an open-source project
+// (cnaMaker), the registrable domains of its e-mail addresses, and those of its other addresses that are not a platform's
+// (identityPlatformCNAs, counted over every entry of the list), at most identityMaxDomains, e-mail domains first. The rows come
+// sorted. A scope that also takes others' reports "unless covered by another CNA" (cnaCoordinator) does not matter here: it limits
+// which CVEs the CNA assigns, not who makes the products it ships, so its own domains stay its own.
 func cnaDomainsOf(raw []rawCNA, rows []cnaRow) []cnaDomain {
 	kept := map[string]bool{}
 	for _, r := range rows {
-		kept[r.Short] = r.Vendor
+		kept[r.Short] = true
 	}
 	type doms struct{ mail, web []string }
 	of := map[string]doms{}
@@ -194,7 +198,7 @@ func cnaDomainsOf(raw []rawCNA, rows []cnaRow) []cnaDomain {
 			}
 			named[d][short] = true
 		}
-		if kept[short] {
+		if kept[short] && cnaMaker(c.CNA.Type) {
 			of[short] = doms{mail, web}
 		}
 	}
@@ -268,7 +272,7 @@ const refAuthority = `lower(substr(substr(f.url, instr(f.url, '://') + 3), 1, in
 func rebuildIdentity(ctx context.Context, db *store.DB) (identityStats, error) {
 	var st identityStats
 	q := db.Reader()
-	orgs, err := identityOrgs(ctx, q)
+	orgs, err := identityOrgs(ctx, q, true)
 	if err != nil {
 		return st, err
 	}
@@ -356,9 +360,10 @@ ON CONFLICT (cna, kind, domain, vendor, product) DO UPDATE SET cpe = excluded.cp
 // identityCNA says a short name fits the table (lower case, 1 to 64 bytes).
 func identityCNA(s string) bool { return s != "" && len(s) <= cnaMaxShort && s == strings.ToLower(s) }
 
-// identityOrgs is the organization of each CNA of the stored list that may be a vendor (ownCNA's third rule).
-func identityOrgs(ctx context.Context, q *sql.DB) (map[string]string, error) {
-	rows, err := q.QueryContext(ctx, `SELECT short_name, organization FROM feeds_cna WHERE may_be_vendor = 1`)
+// identityOrgs is the organization of each CNA of the stored list; with vendorOnly, of each that may be a vendor (ownCNA's third
+// rule, which a coordinator's organization name never passes).
+func identityOrgs(ctx context.Context, q *sql.DB, vendorOnly bool) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT short_name, organization FROM feeds_cna WHERE may_be_vendor = 1 OR ?`, !vendorOnly)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read CNAs: %w", err)
 	}
@@ -431,9 +436,42 @@ WHERE f.source = 'cna' AND c.assigner <> '' GROUP BY 1, 2, 3`, func(cna, vendor,
 	return out, nil
 }
 
-// rebuildIdentityLogged runs rebuildIdentity after a pull that changed what it reads; a failure is logged and the index kept as it
-// was (nothing decides from it).
-func (s *Service) rebuildIdentityLogged(ctx context.Context, feed string) {
+// identityRebuildEvery is how often at most the CVE records' changes rebuild the index (the records feed changes rows nearly every
+// hour; a new product of a vendor waits at most this long). A change of the CNA list rebuilds it at once, and so does the first change
+// after the box starts.
+const identityRebuildEvery = 6 * time.Hour
+
+// identityGate holds the rebuild a pull asked for until the pull's events are out (identityAfterPull).
+type identityGate struct {
+	mu    sync.Mutex
+	feed  string    // the feed whose pull asked for a rebuild; "" when none waits
+	cna   bool      // the CNA list changed: rebuild whatever the time
+	built time.Time // when this process last rebuilt the index; zero before the first
+}
+
+// identityWanted notes that a good pull changed what the index reads: the CNA list (cna), or the CVE records' rows.
+func (s *Service) identityWanted(feed string, cna bool) {
+	s.identity.mu.Lock()
+	defer s.identity.mu.Unlock()
+	s.identity.feed, s.identity.cna = feed, s.identity.cna || cna
+}
+
+// identityAfterPull rebuilds the index, after a pull's events went out, when a pull asked for it: at once for a change of the CNA
+// list, at most every identityRebuildEvery for the records. A failure is logged and the index kept as it was (nothing decides from
+// it).
+func (s *Service) identityAfterPull(ctx context.Context) {
+	g := &s.identity
+	g.mu.Lock()
+	now := s.now()
+	due := g.feed != "" && (g.cna || g.built.IsZero() || now.Sub(g.built) >= identityRebuildEvery)
+	feed := g.feed
+	if due {
+		g.feed, g.cna, g.built = "", false, now
+	}
+	g.mu.Unlock()
+	if !due {
+		return
+	}
 	st, err := rebuildIdentity(ctx, s.DB)
 	if err != nil {
 		s.Log.ErrorContext(ctx, "rebuilding the identity index failed", "feed", feed, "error", err)
@@ -486,6 +524,10 @@ type IdentityProduct struct {
 	// with 0, and a product whose name the package name does not spell is -1. A larger fit is a more specific product; which one
 	// wins, and what a tie means, is the caller's.
 	Fit int
+	// Left is the words of the package's own name that neither the vendor's name, nor a number, nor the product's spelling there
+	// accounts for: "pgvector" of postgresql-16-pgvector for the product "postgresql", none of postgresql-16. A product of Fit 0
+	// with words left is not that package's identity (an extension or plug-in shipped beside the vendor's product).
+	Left []string
 }
 
 // IdentityVendor is one CNA a package's metadata points at, with the signals that point there and the products of its own records.
@@ -506,6 +548,11 @@ type IdentityAnswer struct {
 // IdentityCandidates proposes the vendors and products a package's metadata points at (see the top of this file: the answer is a
 // weak identity; a tie of vendors or products is the caller's to resolve). It reads only the index, by the package's registrable
 // domains and label; a package without metadata gets no candidate.
+//
+// A signal names a vendor, never a product. One repository or vendor domain ships the vendor's product beside add-ons of other
+// projects (apt.postgresql.org: postgresql-16 and postgresql-16-pgvector both point at PostgreSQL), so a caller takes a product only
+// when the package's name fits it (IdentityProduct.Fit >= 1, or Fit 0 with no word Left): the server's CVEs must never open on an
+// extension. A repository host that neither the maintainer nor the homepage agrees with is the weakest signal.
 func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (IdentityAnswer, error) {
 	var ans IdentityAnswer
 	q.Package, q.Source = identityName(q.Package), identityName(q.Source)
@@ -556,12 +603,23 @@ func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (Identi
 			return ans, err
 		}
 	}
-	orgs, err := identityOrgs(ctx, r)
+	orgs, err := identityOrgs(ctx, r, false)
 	if err != nil {
 		return ans, err
 	}
 	if label := identityLabel(q.Label); label != "" {
-		for _, cna := range slices.Sorted(maps.Keys(orgs)) {
+		makers := map[string]bool{} // the CNAs with contact rows: those the list types a vendor or an open-source project
+		if err := eachRow(ctx, r, `SELECT DISTINCT cna FROM feeds_identity WHERE kind = 'contact'`, nil, func(sc func(...any) error) error {
+			var cna string
+			if err := sc(&cna); err != nil {
+				return err
+			}
+			makers[cna] = true
+			return nil
+		}); err != nil {
+			return ans, err
+		}
+		for _, cna := range slices.Sorted(maps.Keys(makers)) {
 			if !distroCNA[cna] && slices.Contains(orgFormsOf(orgs[cna]), label) {
 				addSignal(cna, IdentitySignal{Field: IdentityLabel, Via: IdentityViaOrganization})
 			}
@@ -576,7 +634,7 @@ func (s *Store) IdentityCandidates(ctx context.Context, q IdentityQuery) (Identi
 				if err := sc(&p.Vendor, &p.Product, &p.CPE, &p.Records); err != nil {
 					return err
 				}
-				p.Fit = productFit(p.Vendor, p.Product, words)
+				p.Fit, p.Left = productFit(p.Vendor, p.Product, words)
 				v.Products = append(v.Products, p)
 				return nil
 			}); err != nil {
@@ -643,11 +701,13 @@ func nameWords(s string) []string {
 	return strings.FieldsFunc(s, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
 }
 
-// productFit is IdentityProduct.Fit of a product (vendor and product keys) for the words of the package's and the source's names:
-// the most words of a run of one name's words that spell the product, not counting a word that is the vendor's name.
-func productFit(vendor, product string, names [][]string) int {
+// productFit is IdentityProduct.Fit and Left of a product (vendor and product keys) for the words of the package's name and of its
+// source's (names[0], names[1]): the most words of a run of one name's words that spell the product, not counting a word that is the
+// vendor's name; and the package name's words that are neither the vendor's name, nor a number, nor in the product's run there.
+func productFit(vendor, product string, names [][]string) (int, []string) {
 	best := -1
-	for _, words := range names {
+	var runFrom, runTo int // the product's longest run in the package's own name; runTo 0: none
+	for k, words := range names {
 		for i := range words {
 			spelled := ""
 			for j := i; j < len(words) && len(spelled) < len(product); j++ {
@@ -662,8 +722,19 @@ func productFit(vendor, product string, names [][]string) int {
 					}
 				}
 				best = max(best, n)
+				if k == 0 && (runTo == 0 || j+1-i > runTo-runFrom) {
+					runFrom, runTo = i, j+1
+				}
 			}
 		}
 	}
-	return best
+	var left []string
+	if len(names) > 0 {
+		for i, w := range names[0] {
+			if (i < runFrom || i >= runTo) && w != vendor && strings.Trim(w, "0123456789") != "" {
+				left = append(left, w)
+			}
+		}
+	}
+	return best, left
 }

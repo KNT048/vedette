@@ -101,6 +101,10 @@ func acmeRecord(cve, assigner, vendor, product string, refs ...string) []byte {
 		`"references":[` + strings.Join(rs, ",") + `]}}}`)
 }
 
+func sameProduct(a, b IdentityProduct) bool {
+	return a.Vendor == b.Vendor && a.Product == b.Product && a.CPE == b.CPE && a.Records == b.Records && a.Fit == b.Fit && slices.Equal(a.Left, b.Left)
+}
+
 func rebuilt(t testing.TB, db *store.DB) identityStats {
 	t.Helper()
 	st, err := rebuildIdentity(t.Context(), db)
@@ -193,6 +197,38 @@ func TestCNADomains_KeepOrganizationsDomainsNotPlatforms(t *testing.T) {
 	}
 }
 
+// A vendor CNA whose scope also takes others' reports "unless covered by the scope of another CNA" is still the vendor of its own
+// products: the wording limits which CVEs it assigns, not who makes what it ships. Its domains stay its own, its organization name
+// still matches a label, and its own records' products are its candidates.
+func TestIdentityCandidates_AVendorWhoseScopeDefersToOtherCNAsKeepsItsDomains(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	list := strings.Replace(string(cnaListWith(t, cnaEntry{"hashicorp", "HashiCorp, Inc.", "Vendor", []string{"security@hashicorp.example"},
+		[]string{"https://discuss.hashicorp.example/c/security"}})), `"scope":"HashiCorp, Inc. products only."`,
+		`"scope":"HashiCorp products and vulnerabilities discovered by HashiCorp unless covered by the scope of another CNA."`, 1)
+	if !strings.Contains(list, "another CNA") {
+		t.Fatal("scope not set")
+	}
+	storeCNAList(t, db, []byte(list))
+	storeIdentityRecords(t, db, map[string][]byte{
+		"CVE-2026-7001": acmeRecord("CVE-2026-7001", "hashicorp", "HashiCorp", "Vault"),
+		"CVE-2026-7002": acmeRecord("CVE-2026-7002", "hashicorp", "HashiCorp", "Consul"),
+	})
+	rebuilt(t, db)
+	a := candidates(t, s, IdentityQuery{Package: "vault", Maint: "hashicorp.example", Label: "HashiCorp"})
+	if len(a.Vendors) != 1 || a.Vendors[0].CNA != "hashicorp" || a.Vendors[0].Organization != "HashiCorp, Inc." {
+		t.Fatalf("vendors %+v", a.Vendors)
+	}
+	v := a.Vendors[0]
+	want := []IdentitySignal{{IdentityMaintainer, "hashicorp.example", IdentityViaContact}, {IdentityLabel, "", IdentityViaOrganization}}
+	if !slices.Equal(v.Signals, want) {
+		t.Errorf("signals %+v", v.Signals)
+	}
+	if len(v.Products) != 2 || v.Products[0].Product != "vault" || v.Products[0].Fit != 1 {
+		t.Errorf("products %+v", v.Products)
+	}
+}
+
 // The synthetic vendor of a vendor repository: Acme's CNA lists acme.example and writes the records of "Widget Server"; a package
 // acme-widget-server whose maintainer is at acme.example gets Acme and Widget Server, the product its name spells. A maintainer at a
 // distribution's domain gets nothing, even with the distribution's own CNA in the list. Two CNAs sharing a domain are both returned
@@ -232,7 +268,7 @@ func TestIdentityCandidates_SyntheticVendorRepository(t *testing.T) {
 	if !slices.Equal(v.Signals, wantSig) {
 		t.Errorf("signals %+v", v.Signals)
 	}
-	if len(v.Products) != 2 || v.Products[0] != (IdentityProduct{Vendor: "acme", Product: "widgetserver", Records: 1, Fit: 2}) ||
+	if len(v.Products) != 2 || !sameProduct(v.Products[0], IdentityProduct{Vendor: "acme", Product: "widgetserver", Records: 1, Fit: 2}) ||
 		v.Products[1].Product != "widgetagent" || v.Products[1].Fit != -1 {
 		t.Errorf("products %+v", v.Products)
 	}
@@ -339,7 +375,7 @@ func TestIdentityCandidates_MongoDBServerFromItsVendorRepository(t *testing.T) {
 	if !slices.Equal(v.Signals, want) {
 		t.Errorf("signals %+v, want %+v", v.Signals, want)
 	}
-	if len(v.Products) != 1 || v.Products[0] != (IdentityProduct{Vendor: "mongodb", Product: "server", Records: 2, Fit: 1}) {
+	if len(v.Products) != 1 || !sameProduct(v.Products[0], IdentityProduct{Vendor: "mongodb", Product: "server", Records: 2, Fit: 1, Left: []string{"org"}}) {
 		t.Errorf("products %+v", v.Products)
 	}
 	// the repository host alone, without the records' citations, names no one: mongodb.org is not the CNA's address
@@ -428,23 +464,30 @@ func TestCNAList_PullFillsTheIdentityIndex(t *testing.T) {
 	}
 }
 
+// Fit says how specific a product is for a package name; Left says what of the package's own name the product and vendor do not
+// account for. A product named after the vendor fits an extension's package with 0, but leaves the extension's own word: the
+// PostgreSQL project's apt repository ships postgresql-16 and postgresql-16-pgvector, and only the first is "PostgreSQL".
 func TestProductFit(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		vendor, product, pkg, src string
 		want                      int
+		left                      []string
 	}{
-		{"acme", "widgetserver", "acme-widget-server", "", 2},
-		{"mongodb", "server", "mongodb-org-server", "mongodb-org", 1},
-		{"mongodb", "mongodb", "mongodb-org-server", "", 0},
-		{"mongodb", "compass", "mongodb-org-server", "", -1},
-		{"zabbix", "agent2", "zabbix-agent2", "zabbix", 1},
-		{"acme", "widgetserver", "acme-widget-doc", "acme-widget-server", 2},
-		{"acme", "widgetserver", "acme-widget-doc", "", -1},
-		{"acme", "server", "", "", -1},
+		{"acme", "widgetserver", "acme-widget-server", "", 2, nil},
+		{"mongodb", "server", "mongodb-org-server", "mongodb-org", 1, []string{"org"}},
+		{"mongodb", "mongodb", "mongodb-org-server", "", 0, []string{"org", "server"}},
+		{"mongodb", "compass", "mongodb-org-server", "", -1, []string{"org", "server"}},
+		{"zabbix", "agent2", "zabbix-agent2", "zabbix", 1, nil},
+		{"acme", "widgetserver", "acme-widget-doc", "acme-widget-server", 2, []string{"widget", "doc"}},
+		{"acme", "widgetserver", "acme-widget-doc", "", -1, []string{"widget", "doc"}},
+		{"acme", "server", "", "", -1, nil},
+		{"postgresql", "postgresql", "postgresql-16", "postgresql-16", 0, nil},
+		{"postgresql", "postgresql", "postgresql-16-pgvector", "pgvector", 0, []string{"pgvector"}},
 	} {
-		if got := productFit(c.vendor, c.product, [][]string{nameWords(c.pkg), nameWords(c.src)}); got != c.want {
-			t.Errorf("productFit(%q, %q, %q, %q) = %d, want %d", c.vendor, c.product, c.pkg, c.src, got, c.want)
+		got, left := productFit(c.vendor, c.product, [][]string{nameWords(c.pkg), nameWords(c.src)})
+		if got != c.want || !slices.Equal(left, c.left) {
+			t.Errorf("productFit(%q, %q, %q, %q) = %d %q, want %d %q", c.vendor, c.product, c.pkg, c.src, got, left, c.want, c.left)
 		}
 	}
 }
@@ -506,4 +549,40 @@ func BenchmarkIdentityIndex(b *testing.B) {
 		b.ReportMetric((float64(after.HeapAlloc)-float64(before.HeapAlloc))/1024, "retained-KiB")
 		b.ReportMetric(float64(st.Products+st.References+st.Contacts), "rows")
 	})
+}
+
+// The records feed changes rows nearly every hour: its changes rebuild the index at most every identityRebuildEvery (the first after
+// the box starts at once), after the pull's events; a change of the CNA list rebuilds it at once.
+func TestIdentityRebuild_RecordsAtMostEverySixHoursTheCNAListAtOnce(t *testing.T) {
+	t.Parallel()
+	e, _ := pullEnv(t)
+	storeCNAList(t, e.db, cnaListWith(t, cnaEntry{"acme", "Acme Corp", "Vendor", []string{"psirt@acme.example"}, nil}))
+	products := func() int {
+		return count(t, e.db, `SELECT count(*) FROM feeds_identity WHERE kind = 'product'`)
+	}
+	add := func(cve, product string) {
+		storeIdentityRecords(t, e.db, map[string][]byte{cve: acmeRecord(cve, "acme", "Acme", product)})
+		e.svc.identityWanted(cveOrgFeedID, false)
+		e.svc.identityAfterPull(t.Context())
+	}
+	add("CVE-2026-8001", "Widget")
+	if n := products(); n != 1 {
+		t.Fatalf("first change after start: %d products", n)
+	}
+	add("CVE-2026-8002", "Gadget")
+	if n := products(); n != 1 {
+		t.Errorf("a second records change within the hour rebuilt the index: %d products", n)
+	}
+	e.svc.identityAfterPull(t.Context()) // nothing asked: nothing done
+	e.setNow(e.clock().Add(identityRebuildEvery))
+	e.svc.identityAfterPull(t.Context())
+	if n := products(); n != 2 {
+		t.Errorf("the waiting records change after %v: %d products", identityRebuildEvery, n)
+	}
+	storeIdentityRecords(t, e.db, map[string][]byte{"CVE-2026-8003": acmeRecord("CVE-2026-8003", "acme", "Acme", "Gizmo")})
+	e.svc.identityWanted(cnaFeedID, true)
+	e.svc.identityAfterPull(t.Context())
+	if n := products(); n != 3 {
+		t.Errorf("a CNA list change: %d products", n)
+	}
 }

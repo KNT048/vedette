@@ -2,7 +2,7 @@
 -- feeds_identity: the identity index (identity_index.go), derived from what the box already pulls and never edited. It tells which
 -- organization a package's maintainer, homepage or repository domain may belong to, and which products that organization writes CVE
 -- records for. Rows by kind:
---   contact:   a CNA of the CVE Program's list that may be a vendor, and a registrable domain of its contact or advisory addresses
+--   contact:   a CNA the CVE Program's list types a vendor or an open-source project, and a registrable domain of its contact or advisory addresses
 --              (only the domain is kept, never an address); replaced whole by each good pull of cve-cna-list.
 --   reference: a CNA and a registrable domain its own records cite and other CNAs' records hardly ever do (identityRefShare); and
 --   product:   a CNA and a vendor and product (productid keys, as feeds_cve_range stores them) of the records it wrote as the vendor's

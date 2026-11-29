@@ -710,9 +710,10 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if p.lineMem != nil && p.out.OK && !stale {
 		s.keepOracle(p.lineMem)
 	}
-	// the identity index follows what it is derived from: the CNA list's domains and organizations, the CVE records' rows
+	// the identity index follows what it is derived from: the CNA list's domains and organizations, the CVE records' rows (rebuilt
+	// once the pull's events are out: identityAfterPull)
 	if p.out.OK && !stale && (p.hasCNAs || src.ID == cveOrgFeedID && (catalogue || len(rangesChanged) > 0)) {
-		s.rebuildIdentityLogged(ctx, src.ID)
+		s.identityWanted(src.ID, p.hasCNAs)
 	}
 	row, rerr := s.st.source(ctx, id)
 	if stale || rerr != nil {
@@ -788,6 +789,7 @@ func (s *Service) pull(ctx context.Context, id, actor string) (sourceRow, error)
 	for _, e := range evs {
 		s.publish(ctx, e.Name, e.Data)
 	}
+	s.identityAfterPull(ctx)
 	if err == nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}

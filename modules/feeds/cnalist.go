@@ -142,11 +142,15 @@ var cnaCoordinator = regexp.MustCompile(`(?i)\b(?:another|any\s+other|other|a\s+
 // cnaMayBeVendor says a CNA may be the vendor of what it assigns: the list types it as a vendor or an open-source project, and its
 // scope does not define itself against other CNAs' scopes (cnaCoordinator). A researcher, CERT, bug bounty or hosting CNA never is.
 func cnaMayBeVendor(types []string, scope string) bool {
-	maker := slices.ContainsFunc(types, func(t string) bool {
+	return cnaMaker(types) && !cnaCoordinator.MatchString(scope)
+}
+
+// cnaMaker says the list types a CNA as a vendor or an open-source project, whatever its scope.
+func cnaMaker(types []string) bool {
+	return slices.ContainsFunc(types, func(t string) bool {
 		t = strings.ToLower(strings.TrimSpace(t))
 		return t == "vendor" || t == "open source"
 	})
-	return maker && !cnaCoordinator.MatchString(scope)
 }
 
 // legalForms are the words a company's legal form adds at the end of its name, in the languages of the CNAs' organizations ("Inc.",

@@ -100,21 +100,29 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestCNAList_PullDecidesWhoseUnaffectedCounts`, `TestCNAList_ArrivingLaterDecidesOnlyTheVendorsOwnRecord` (cmd/vedette).
 
 - **INV-42** The identity index (`feeds_identity`, `identity_index.go`) is derived from what the box already pulls and never edited:
-  per CNA of the list that may be a vendor, the registrable domains (Public Suffix List, both sections) of its e-mail addresses and of
+  per CNA the list types a vendor or an open-source project (whatever its scope says of others' reports: that limits which CVEs it
+  assigns, not who makes its products), the registrable domains (Public Suffix List, both sections) of its e-mail addresses and of
   its other addresses, a domain more than two CNAs name counting only for a CNA with an e-mail address there (a platform); the domains
   a CNA's own records cite at least twice where they are at least 90% of the records of any CNA citing them; and the vendor and product
   of every record row the CNA wrote as the vendor's own CNA (`ownCNA`). The CNA list's pull replaces the domains of the list (read
-  whole, not conditionally, while none is stored); the rest is rebuilt after a pull of the list or of the CVE records that changed
-  what it reads, writing only the rows that changed. `IdentityCandidates` proposes, for one package's names and metadata
+  whole, not conditionally, while none is stored); the rest is rebuilt, after the pull's events are out and writing only the rows that
+  changed, after a pull of the list that changed it, and after a pull of the CVE records that changed rows at most every 6 hours (the
+  first after a start at once). `IdentityCandidates` proposes, for one package's names and metadata
   (maintainer domain, homepage and repository hosts, archive or rpm vendor label), the CNAs they point at with the signals and the
-  products of each, by how well the product's name fits the package's. A domain of a distribution project (`distributionDomains`) is
+  products of each, with how well the product's name fits the package's (`Fit`) and the package name's words it leaves
+  (`Left`). A vendor domain, repository host or label alone never identifies a product: one repository ships the vendor's product
+  and others' add-ons (apt.postgresql.org ships postgresql-16 and postgresql-16-pgvector, both pointing at PostgreSQL), so a consumer
+  must also require the package name to fit a candidate product, and a product of `Fit` 0 (named after the vendor) with words
+  `Left` is not that package's product: the server's CVEs never open on an extension. A repository host that no maintainer or
+  homepage agrees with is the weakest signal. A domain of a distribution project (`distributionDomains`) is
   never a signal, nor is a label naming a CNA with an address there, nor is a domain of a service many organizations use
   (`sharedDomains`: code hosts, mailing list services). The index proposes only: package metadata is self-declared, so
   an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it.
   `TestIdentityCandidates_SyntheticVendorRepository`, `TestIdentityCandidates_MongoDBServerFromItsVendorRepository`,
   `TestIdentityCandidates_SharedHostingDomainsPointAtNoOne`,
   `TestIdentityReferences_OnlyADomainTheCNAsOwnRecordsHold`, `TestCNADomains_KeepOrganizationsDomainsNotPlatforms`,
-  `TestCNAList_PullFillsTheIdentityIndex`.
+  `TestCNAList_PullFillsTheIdentityIndex`, `TestIdentityCandidates_AVendorWhoseScopeDefersToOtherCNAsKeepsItsDomains`,
+  `TestIdentityRebuild_RecordsAtMostEverySixHoursTheCNAListAtOnce`, `TestProductFit`.
 
 **Feeds and pulls**
 - **INV-4** A built-in feed cannot be deleted, only switched off or pointed at a mirror. Deleting a custom feed deletes what it

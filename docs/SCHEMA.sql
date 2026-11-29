@@ -652,6 +652,20 @@ CREATE TABLE feeds_distro_triage (
 
 CREATE INDEX feeds_distro_triage_cve_idx ON feeds_distro_triage (cve);
 
+CREATE TABLE feeds_identity (
+    cna     TEXT    NOT NULL CHECK (length(cna) BETWEEN 1 AND 64 AND cna = lower(cna)),
+    kind    TEXT    NOT NULL CHECK (kind IN ('contact', 'reference', 'product')),
+    domain  TEXT    NOT NULL DEFAULT '' CHECK (length(domain) <= 253 AND domain = lower(domain)),
+    vendor  TEXT    NOT NULL DEFAULT '' CHECK (length(vendor) <= 200),
+    product TEXT    NOT NULL DEFAULT '' CHECK (length(product) <= 200),
+    cpe     TEXT    NOT NULL DEFAULT '' CHECK (cpe = '' OR (cpe GLOB 'cpe:2.3:*' AND length(cpe) <= 500)),
+    records INTEGER NOT NULL DEFAULT 0 CHECK (records >= 0),
+    CHECK ((kind = 'product') = (domain = '') AND (kind = 'product') = (product <> '')),
+    PRIMARY KEY (cna, kind, domain, vendor, product)
+) WITHOUT ROWID;
+
+CREATE INDEX feeds_identity_domain_idx ON feeds_identity (domain) WHERE domain <> '';
+
 CREATE TABLE feeds_cve_copy (
     cve     TEXT NOT NULL PRIMARY KEY REFERENCES feeds_cve (cve) ON DELETE CASCADE,
     body    BLOB CHECK (body IS NULL OR length(body) BETWEEN 1 AND 4194304),

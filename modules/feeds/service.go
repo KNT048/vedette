@@ -140,6 +140,8 @@ type Service struct {
 
 	held heldCache // what each feed of heldNotes holds, counted when its row is read
 
+	identity identityGate // the identity index's rebuild a pull asked for (identityAfterPull)
+
 	advMu sync.Mutex
 	adv   map[string]*advisoryMemory // per vendor feed: what the box read of each advisory (readAdvisories)
 	// oracle is what the box read of each document of Oracle's CSAF feed (buildOracleLines), under advMu.

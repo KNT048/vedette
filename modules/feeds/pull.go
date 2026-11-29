@@ -176,8 +176,9 @@ type pullPlan struct {
 	support    []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
 	hasSupport bool
 
-	cnas    []cnaRow // cve-cna-list: the CVE Program's CNAs, replaced whole (applyCNAList)
-	hasCNAs bool
+	cnas       []cnaRow    // cve-cna-list: the CVE Program's CNAs, replaced whole (applyCNAList)
+	cnaDomains []cnaDomain // and the identity index's contact rows of those that may be a vendor (applyIdentityContacts)
+	hasCNAs    bool
 
 	signals    []publicSignal // metasploit, exploit-db, poc-in-github: the index's CVEs, replaced whole (applyPublicSignals)
 	hasSignals bool
@@ -670,6 +671,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if catalogue, err = applyCNAList(ctx, tx, src.ID, p.cnas); err != nil {
 					return err
 				}
+				if err := applyIdentityContacts(ctx, tx, p.cnaDomains); err != nil {
+					return err
+				}
 			case p.hasWinRel: // findings matches the Windows entries again when the releases changed
 				if rangesChanged, rangesFirst, err = applyWinRel(ctx, tx, p.winRel, p.winRelUpd); err != nil {
 					return err
@@ -705,6 +709,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	}
 	if p.lineMem != nil && p.out.OK && !stale {
 		s.keepOracle(p.lineMem)
+	}
+	// the identity index follows what it is derived from: the CNA list's domains and organizations, the CVE records' rows (rebuilt
+	// once the pull's events are out: identityAfterPull)
+	if p.out.OK && !stale && (p.hasCNAs || src.ID == cveOrgFeedID && (catalogue || len(rangesChanged) > 0)) {
+		s.identityWanted(src.ID, p.hasCNAs)
 	}
 	row, rerr := s.st.source(ctx, id)
 	if stale || rerr != nil {
@@ -780,6 +789,7 @@ func (s *Service) pull(ctx context.Context, id, actor string) (sourceRow, error)
 	for _, e := range evs {
 		s.publish(ctx, e.Name, e.Data)
 	}
+	s.identityAfterPull(ctx)
 	if err == nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}

@@ -290,3 +290,30 @@ func TestCommunity_TheRelayClientReachesOnlyPublicAddresses(t *testing.T) {
 		t.Errorf("a public address was refused: %v", err)
 	}
 }
+
+// Privacy: an administrator sets the relay (https on a public name only), turns sharing and receiving off; one audit row each, and GET
+// shows the shared research with its example.
+func TestCommunity_PrivacyPatchSetsTheRelayAndTheSwitches(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	admin := w.setupAdmin()
+	g := admin.get("/core/privacy")
+	c, _ := g.JSON["community"].(map[string]any)
+	if c["relay_url"] != "" || c["share"] != true || c["feed"] != true || c["last_submission"] != nil || c["example"] == nil {
+		t.Fatalf("default community = %s", g.Raw)
+	}
+	for _, bad := range []string{"http://relay.example.org", "https://10.0.0.5", "https://relay.local", "https://relay.example.org?k=v"} {
+		wantStatus(t, admin.patch("/core/privacy", map[string]any{"community_relay_url": bad}), 400, core.CodeRelayURL)
+	}
+	r := admin.patch("/core/privacy", map[string]any{"community_relay_url": "https://Relay.Example.org/", "community_share": false, "community_feed": false})
+	wantOK(t, r, 200)
+	c, _ = r.JSON["community"].(map[string]any)
+	if c["relay_url"] != "https://relay.example.org" || c["share"] != false || c["feed"] != false {
+		t.Fatalf("after PATCH = %s", r.Raw)
+	}
+	for _, a := range []string{"privacy.community_relay", "privacy.community_share", "privacy.community_feed"} {
+		if n := w.env.Count(t, "SELECT count(*) FROM core_audit WHERE action = '"+a+"'"); n != 1 {
+			t.Errorf("%d %s rows", n, a)
+		}
+	}
+}

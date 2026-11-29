@@ -42,6 +42,7 @@ What else to check when you change part of this module. Signatures and behaviour
 | The install-attribute table (`installattrs.go`: `installRules`, `mozillaESRMajors`, `installOf`, `judge`) | every match, fix and question of a line whose NVD rows pin an edition, system or architecture: `TestQueue_Count_InstallAttributes`, `TestQueue_Count_OfficeLines`, `TestMatchAsset_EditionOfTheBuildDecides`; add a new Mozilla ESR major to `mozillaESRMajors` when Mozilla names it. |
 | `content/catalog/platform-limits.json`, `network-os.json`, `content/catalog/products` | the matcher's platform, network OS and alias rules; their data tests (`TestPlatformLimits_DataIsValid`, `TestNetworkOS_*`). |
 | A table or column (`migrations/sqlite/`: `0001_findings.sql`, `0002_findings_fix_channel.sql`) | `make schema` (`docs/SCHEMA.sql`), the export policy (`modules/core/export_policy.go`), the schema allow-lists (`cmd/vedette/schema_rules_test.go`), mitigation's foreign keys to `fnd_finding(id)`. |
+| The shared research (`community.go`: `SharedReadings`, `shareItem`, `communityReading`, `ApplyCommunity`) or a reading's fields | core INV-44 (`modules/core/community.go`), the wire format `core/communityfeed` (relay and feed repository build from it), PRIVACY.md flow 17 and Settings → Privacy (what may leave the box), `TestCommunity_TheSharedPayloadCarriesNoBoxData`; the review label (`web/src/features/findings/research.ts` `isCommunity`). |
 
 ## Switching the module off
 

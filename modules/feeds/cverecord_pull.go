@@ -77,15 +77,17 @@ const (
 	recordLogMax     = 256 << 20
 	// recordRate bounds the archive download, in bytes a second (669 MB in about 3 minutes).
 	recordRate = 4 << 20
-	// recordBatch records are written per transaction.
-	recordBatch = 500
+	// recordBatch records are written per transaction, fewer when their bytes reach recordBatchBytes (each record is held with its
+	// bytes until written: its copy, feeds_cve_copy).
+	recordBatch      = 500
+	recordBatchBytes = 32 << 20
 	// recordReadReserve is the part of a pull's budget kept for reading the downloaded archive (about a minute measured).
 	recordReadReserve = 4 * time.Minute
 	// selectorRecord is the CVE records' row of feeds_nvd_cursor (where the paged pulls stand).
 	selectorRecord = "cve_record"
 	// recordReader is the revision of the reader that turns a record into ranges (recordRanges), stamped on the cursor's address
-	// (recordCursorURL). Records are not stored whole, so a box whose records an older reader read reads the whole list again, once,
-	// when this changes: "ranges-2" keeps the versions a vendor writes in its own notation (statedRows); "ranges-3" reads VMware's ESXi
+	// (recordCursorURL). When this changes, a box reads every stored record again once: from the copies it keeps (feeds_cve_copy,
+	// recordsReparse), or from the whole list when it stored records before copies were kept. "ranges-2" keeps the versions a vendor writes in its own notation (statedRows); "ranges-3" reads VMware's ESXi
 	// versions written as words ("8.0 prior to ESXi80a-20842819", esxiTextRows); "ranges-4" keeps Juniper's fix per maintenance branch
 	// ("22.3R2-S2, 22.3R3-S1") as one row per branch (branchFixes); "ranges-5" keeps, for a product with a version scheme, the ranges a
 	// vendor states unaffected (unaffectedRows) and the rows of an entry limited to some models, with the models (statedRows); "ranges-6"
@@ -179,6 +181,7 @@ type recordRun struct {
 	asked      int // records asked for by ID (read or not)
 	backlog    int // CVEs every box keeps still without a record after this pull (recordsBacklog)
 	fromBulk   int // records read from the archives
+	reparsed   int // stored records read again from their copies (recordsReparse)
 	stored     int
 	missing    int // records the source does not have (yet)
 	tooLarge   int
@@ -222,7 +225,7 @@ func (s *Service) buildCVERecords(ctx context.Context, src sourceRow, p pullPlan
 		}
 	}
 	failed := errors.Join(errID, errBulk)
-	if run.byID+run.fromBulk+run.missing+run.unreadable == 0 && run.bytes == 0 && failed != nil {
+	if run.byID+run.fromBulk+run.reparsed+run.missing+run.unreadable == 0 && run.bytes == 0 && failed != nil {
 		if ctx.Err() == nil && nvdRetryable(failed) {
 			return p, &Error{Err: failed, Detail: "The CVE Program's files (GitHub) were busy or did not answer, after every try. Vedette tries again later; the records read before are kept."}
 		}
@@ -234,7 +237,7 @@ func (s *Service) buildCVERecords(ctx context.Context, src sourceRow, p pullPlan
 	}
 	st := run.tl.stats()
 	p.out = outcome{OK: true, Bytes: int(min(run.bytes, int64(^uint(0)>>1))), Records: total}
-	p.out.Accepted, p.out.Rejected, p.out.Reasons = run.byID+run.fromBulk, st.Rejected, st.Reasons
+	p.out.Accepted, p.out.Rejected, p.out.Reasons = run.byID+run.fromBulk+run.reparsed, st.Rejected, st.Reasons
 	p.out.Note = run.note(failed)
 	p.kevRanges, p.kevRangesFirst, p.catalogueRanges = run.kevChanged, run.kevFirst && len(run.kevChanged) > 0, run.catalogue
 	return p, nil
@@ -248,6 +251,9 @@ func refused(err error) bool {
 // note is the pull's own sentence: what it read, and what it left for later.
 func (r *recordRun) note(failed error) string {
 	var parts []string
+	if r.reparsed > 0 {
+		parts = append(parts, fmt.Sprintf("re-read %s stored CVE records with the new reader, no download", grouped(r.reparsed)))
+	}
 	if r.fromBulk > 0 {
 		parts = append(parts, fmt.Sprintf("read %s records from the CVE Program's archives", grouped(r.fromBulk)))
 	}
@@ -462,6 +468,7 @@ func (s *Service) storeRecords(ctx context.Context, run *recordRun, recs []CVERe
 	if err != nil {
 		return err
 	}
+	packCopies(recs)
 	stale := false
 	err = s.DB.Write(ctx, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
@@ -486,6 +493,9 @@ func (s *Service) storeRecords(ctx context.Context, run *recordRun, recs []CVERe
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET record_at = ? WHERE cve = ?`, ts, cve); err != nil {
+				return fmt.Errorf("feeds: CVE record %s: %w", cve, err)
+			}
+			if _, err := tx.ExecContext(ctx, stampCopySQL, cve, recordReader, ts); err != nil {
 				return fmt.Errorf("feeds: CVE record %s: %w", cve, err)
 			}
 		}
@@ -523,8 +533,10 @@ func (s *Store) recordsOwed(ctx context.Context, feedURL string) (bool, error) {
 
 // recordsBulk loads the whole list when the box has none, its data is older than the change log reaches, its address changed, an older
 // reader read the stored records (recordReader), many listed CVEs have no record, or a CVE only this box's own lists keep has none
-// (recordsOwn); otherwise it reads the changes, at most every recordDeltaEvery. The read after a reader change replaces every stored record and goes back to the archive's midnight, so the
-// changes since are read again through the change log; it is resumable like any read of the whole list.
+// (recordsOwn); otherwise it reads the changes, at most every recordDeltaEvery. After a reader change the stored records are read again
+// from the copies the box keeps (recordsReparse, no download); only when some were read before copies were kept does the whole list
+// replace every stored record and go back to the archive's midnight, so the changes since are read again through the change log. Both
+// go on where they stopped.
 func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time) error {
 	cur, err := s.st.nvdCursor(ctx, selectorRecord)
 	if err != nil {
@@ -553,10 +565,8 @@ func (s *Service) recordsBulk(ctx context.Context, run *recordRun, now time.Time
 			c = recentCursor{URL: c.URL, Mode: modeFill, From: day, To: day, Until: day}
 		}
 		return s.recordsWhole(ctx, run, c, now)
-	case cur.URL != recordCursorURL(run.src.URL): // an older reader read the stored records
-		day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
-		run.notes = append(run.notes, "Vedette reads CVE records in a newer way: reading the whole list again.")
-		return s.recordsWhole(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL) + recordRereadMark, Mode: modeFill, From: day, To: day, Until: day}, now)
+	case cur.URL != recordCursorURL(run.src.URL): // an older reader read the stored records: read them again from their copies
+		return s.recordsReparse(ctx, run, *cur, now)
 	case waiting > 0 && now.Sub(cur.From) >= recordRescanAgain:
 		day := now.UTC().Truncate(24*time.Hour).AddDate(0, 0, -1)
 		run.notes = append(run.notes, fmt.Sprintf("%s changed records wait for a read of the whole list: reading it again.", grouped(waiting)))
@@ -695,7 +705,7 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 	if cur.Until.After(until) { // a re-read of the whole list does not move back what the changes brought
 		until = cur.Until
 	}
-	if err := s.stampNotInList(ctx, run, now); err != nil {
+	if err := s.stampNotInList(ctx, run, midnight, now); err != nil {
 		return err
 	}
 	return s.saveRecordCursor(ctx, run, recentCursor{URL: recordCursorURL(run.src.URL), Mode: modeDone, From: midnight, To: time.Time{}, Until: until})
@@ -703,8 +713,9 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 
 // stampNotInList stamps the kept CVEs a complete read of the whole list did not hold (an id the CVE Program never published, or one a
 // list names wrongly), as a by-ID ask that found no record does: they no longer count as unread, so they neither hold back the by-ID
-// asks nor start another read of the whole list a week later. Unless the feed was edited or turned off meanwhile.
-func (s *Service) stampNotInList(ctx context.Context, run *recordRun, now time.Time) error {
+// asks nor start another read of the whole list a week later; then it marks the CVEs read up to the list's midnight that have no copy
+// to keep (markNoCopies). Unless the feed was edited or turned off meanwhile.
+func (s *Service) stampNotInList(ctx context.Context, run *recordRun, midnight, now time.Time) error {
 	return s.DB.Write(ctx, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
 		if err != nil || row.Rev != run.src.Rev || !row.Enabled {
@@ -729,8 +740,11 @@ func (s *Service) stampNotInList(ctx context.Context, run *recordRun, now time.T
 			if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET record_at = ? WHERE cve = ?`, ts, cve); err != nil {
 				return fmt.Errorf("feeds: CVE record %s: %w", cve, err)
 			}
+			if _, err := tx.ExecContext(ctx, stampCopySQL, cve, recordReader, ts); err != nil {
+				return fmt.Errorf("feeds: CVE record %s: %w", cve, err)
+			}
 		}
-		return nil
+		return markNoCopies(ctx, tx, midnight)
 	})
 }
 
@@ -905,9 +919,10 @@ func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, 
 		}
 	}
 	var batch []CVERecord
+	size := 0 // the records' bytes the batch holds (their copies, packed when written)
 	flush := func() error {
 		err := s.storeRecords(ctx, run, batch, nil, now)
-		batch = batch[:0]
+		batch, size = batch[:0], 0
 		return err
 	}
 	n := 0
@@ -926,7 +941,8 @@ func (s *Service) readArchive(ctx context.Context, run *recordRun, path string, 
 		}
 		rec.asOf = midnight
 		run.fromBulk++
-		if batch = append(batch, rec); len(batch) >= recordBatch {
+		size += len(rec.raw)
+		if batch = append(batch, rec); len(batch) >= recordBatch || size >= recordBatchBytes {
 			return flush()
 		}
 		return nil

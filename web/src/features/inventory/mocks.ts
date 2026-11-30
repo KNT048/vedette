@@ -109,11 +109,11 @@ const MOCK_CA = '-----BEGIN CERTIFICATE-----\nMIIBmockVedetteBoxCA00000000000000
 /** The five packages the real box serves, with the sizes and SHA-256 of deploy/osquery/PINS; the mock has no file to send. */
 const V = OSQUERY_VERSION
 const MOCK_PACKAGES: OsqueryPackage[] = [
-  { file: `osquery_${V}-1.linux_amd64.deb`, platform: 'linux', format: 'deb', arch: 'x86_64', size: 30579058, sha256: '051c287741d71b09184cb6bc53065cda972e3c27592b1e558696aaec9f0eb013' },
-  { file: `osquery_${V}-1.linux_arm64.deb`, platform: 'linux', format: 'deb', arch: 'arm64', size: 28510972, sha256: 'f6ccad777beef51a86444cb917a5b2063b8477e32dbb4bd994bc5f4e9704c863' },
-  { file: `osquery-${V}-1.linux.x86_64.rpm`, platform: 'linux', format: 'rpm', arch: 'x86_64', size: 30439995, sha256: 'eb3dccd38dec8f92bfd8616fd24f1210486f5f02ffc9d6c016827ab668f67c08' },
-  { file: `osquery-${V}-1.linux.aarch64.rpm`, platform: 'linux', format: 'rpm', arch: 'arm64', size: 28457612, sha256: 'c77cd97b6039c24a2553a00eb8e87334c5a27072a73349412369674d69dd8111' },
-  { file: `osquery-${V}.msi`, platform: 'windows', format: 'msi', arch: 'x86_64', size: 18853888, sha256: 'e9b0acfee492bd375714dc3d92d477272623b301b31a459fcc989cc6aa7dd0c0' },
+  { file: `osquery_${V}-1.linux_amd64.deb`, platform: 'linux', format: 'deb', arch: 'x86_64', size: 29865994, sha256: 'c6a37aec1156712cce0fafeb01a3697a2b73a1863a2b39fc3473b07600aea68d' },
+  { file: `osquery_${V}-1.linux_arm64.deb`, platform: 'linux', format: 'deb', arch: 'arm64', size: 27773414, sha256: '6a14f55b8be802e1e9b10108295ce7df82437e02161f28030ce71711fbf27a64' },
+  { file: `osquery-${V}-1.linux.x86_64.rpm`, platform: 'linux', format: 'rpm', arch: 'x86_64', size: 29736325, sha256: 'e0ba6a45327a5abdfa42b4ae9f37637af5c4006d588061940668358f80d59244' },
+  { file: `osquery-${V}-1.linux.aarch64.rpm`, platform: 'linux', format: 'rpm', arch: 'arm64', size: 27723013, sha256: 'e6cb11f99fde4329edfaf0000aa57997fe52365251848f9f47780e4446b8eea9' },
+  { file: `osquery-${V}.msi`, platform: 'windows', format: 'msi', arch: 'x86_64', size: 20844544, sha256: '36cc35dea559270c48040d894adde22785150bd2fcfe8f2489b86ead4688b004' },
 ]
 const installers = async () => {
   const box = serverUrl()

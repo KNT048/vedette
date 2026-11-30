@@ -190,7 +190,9 @@ func TestGateShadow_NextStartReadsBuildTails(t *testing.T) {
 func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 	t.Parallel()
 	const cpe = "cpe:2.3:a:acme:search_server:*:*:*:*:*:*:*:*"
-	row := func(from, to string) Affected { return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}} }
+	row := func(from, to string) Affected {
+		return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}}
+	}
 	minor := []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8"), row("9.4.0", "9.4.4")}
 	major := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "115.42.0"}}, row("116.0", "140.17.0"), row("141.0.0", "153.4.0")}
 	gaps := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "11.0.0"}}, row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}

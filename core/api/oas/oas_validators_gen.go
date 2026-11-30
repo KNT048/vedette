@@ -56791,6 +56791,8 @@ func (s FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) Validate() error {
 		return nil
 	case "distro_no_data":
 		return nil
+	case "distro_native":
+		return nil
 	case "identity_pending":
 		return nil
 	case "identity_none":

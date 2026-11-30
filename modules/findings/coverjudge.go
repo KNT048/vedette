@@ -25,6 +25,10 @@ const (
 	// UnjudgedDistroNoData: a distribution's package whose distribution's security data the box does not hold (a distribution Vedette
 	// reads no data of, its feed off, or its first pull still to come).
 	UnjudgedDistroNoData = "distro_no_data"
+	// UnjudgedDistroNative: a package the distribution's own archive lists (Software.PkgOrigin) whose release carries no package
+	// revision (a native package, a metapackage): the matcher reads it as its upstream product, and nothing names that product. A
+	// package of a builder the device does not tell (no origin) stays UnjudgedIdentityNone.
+	UnjudgedDistroNative = "distro_native"
 	// UnjudgedIdentityPending: nothing names its product yet, and the customer's AI is set up and has not answered for its name.
 	UnjudgedIdentityPending = "identity_pending"
 	// UnjudgedIdentityNone: nothing names its product (no CPE, no catalogue alias, no CVE record that writes its name, no package
@@ -35,7 +39,7 @@ const (
 )
 
 // UnjudgedCauses lists the causes of Coverage.Unjudged.
-var UnjudgedCauses = []string{UnjudgedOriginUnknown, UnjudgedDistroNoData, UnjudgedIdentityPending, UnjudgedIdentityNone, UnjudgedVersionMissing}
+var UnjudgedCauses = []string{UnjudgedOriginUnknown, UnjudgedDistroNoData, UnjudgedDistroNative, UnjudgedIdentityPending, UnjudgedIdentityNone, UnjudgedVersionMissing}
 
 // CoverageUnjudged is how many installations the pass counted and, by cause, how many of them nothing on the box can judge.
 type CoverageUnjudged struct {
@@ -193,6 +197,8 @@ func judgeOf(s Software, in swInfo, related bool, probe Vuln, ji judgeInputs) st
 			return UnjudgedVersionMissing
 		}
 		return UnjudgedOriginUnknown
+	case in.upstreamBuild && s.PkgOrigin == PkgOriginDistribution:
+		return UnjudgedDistroNative
 	}
 	if ji.aiReady {
 		if ask, ok := unlinkedOf(s, in, IdentityNone); ok && !ji.aiAnswered[ask.key] {

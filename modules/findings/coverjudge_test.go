@@ -136,14 +136,17 @@ func TestCoverage_InstallationsNothingCanJudgeByCause(t *testing.T) {
 		s.Packaged, s.PkgVersion, s.PkgSource = true, full, name
 		return s
 	}
+	native := deb("d-native", "quillon-base", "13.8", "13.8")
+	native.PkgOrigin = PkgOriginDistribution
 	scan := deb("d-relay", "borealis-relay", "4.2.0", "")
 	scan.Source, scan.Packaged = "nmap", false
 	ubuntu := Asset{ID: "u-1", Name: "relay-01", OS: "Ubuntu 26.04.1 LTS", Software: []Software{
 		deb("d-relay", "borealis-relay", "4.2.0", "4.2.0-3ubuntu1"), // the distribution's own build: judged
 		scan, // the same installation read by a scan
-		deb("d-relay", "borealis-relay", "5.0.1", "5.0.1"),                                                                                     // a vendor's build beside it on the line: another installation, nothing names it
-		deb("d-zeph", "zephyrine-db-server", "7.0.14", "7.0.14"),                                                                               // a vendor's package
-		deb("d-mark", "quillon", "2.1.0", "2.1.0-1ubuntu26.04"),                                                                                // the distribution's mark outside its own form: builder unknown
+		deb("d-relay", "borealis-relay", "5.0.1", "5.0.1"),       // a vendor's build beside it on the line: another installation, nothing names it
+		deb("d-zeph", "zephyrine-db-server", "7.0.14", "7.0.14"), // a vendor's package
+		deb("d-mark", "quillon", "2.1.0", "2.1.0-1ubuntu26.04"),  // the distribution's mark outside its own form: builder unknown
+		native, // the distribution's own native package: no revision to compare
 		{ID: "d-cpe", Display: "Acme Widget", Vendor: "Acme", Product: "Widget", CPE: "cpe:2.3:a:acme:widget:*:*:*:*:*:*:*:*", Source: "scan"}, // product, no version
 	}}
 	rhel := Asset{ID: "r-1", Name: "db-01", OS: "Red Hat Enterprise Linux 9.4", Software: []Software{deb("r-tool", "quillon-tools", "3.0.7", "3.0.7-27.el9")}}
@@ -165,10 +168,11 @@ func TestCoverage_InstallationsNothingCanJudgeByCause(t *testing.T) {
 		t.Fatalf("no coverage: %v", err)
 	}
 	// both vendor builds carry an exploited-list entry's names (Borealis Relay, Zephyrine DB Server)
-	want := &CoverageUnjudged{Installations: 6, Causes: []CoverageUnjudgedCause{
+	want := &CoverageUnjudged{Installations: 7, Causes: []CoverageUnjudgedCause{
 		{Cause: UnjudgedIdentityNone, Installations: 2, Exploited: 2},
 		{Cause: UnjudgedOriginUnknown, Installations: 1},
 		{Cause: UnjudgedDistroNoData, Installations: 1},
+		{Cause: UnjudgedDistroNative, Installations: 1},
 		{Cause: UnjudgedVersionMissing, Installations: 1},
 	}}
 	if !reflect.DeepEqual(c.Unjudged, want) {

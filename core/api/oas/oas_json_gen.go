@@ -191522,6 +191522,8 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) Decode(d *jx.Deco
 		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData:
 		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending:
 		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone:

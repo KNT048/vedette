@@ -257,7 +257,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
   (`coverjudge.go`): `Coverage.unjudged`, the installations (a line's readings `sameInstallation` puts together, judged when any of
   them is) with no source of pairs whose word decides them (neither the distribution's own build, `ownPackage`, with that
-  distribution's data loaded, nor a product identity of any method with a version), by cause (`origin_unknown`, `distro_no_data`,
+  distribution's data loaded, nor a product identity of any method with a version), by cause (`origin_unknown`, `distro_no_data`, `distro_native` for a package the distribution's archive lists with no package revision,
   `identity_pending` while the customer's AI has not answered for the name, `identity_none`, `version_missing`), with how many carry an
   exploited-list entry's vendor and product names (a hint, never a match) and those causes first
   (`TestCoverage_InstallationsNothingCanJudgeByCause`); and `Coverage.distro_missed`, the (line, CVE) pairs a loaded Ubuntu or Debian

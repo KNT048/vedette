@@ -100643,10 +100643,12 @@ func (s *FindingsGetFindingsCoverageOKUnjudged) SetInstallations(val int) {
 type FindingsGetFindingsCoverageOKUnjudgedCausesItem struct {
 	// Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder
 	// the box cannot tell; distro_no_data = a distribution's package whose security data the box does not
-	// hold (a distribution Vedette reads no data of, its feed off or not pulled yet); identity_pending =
-	// nothing names its product yet and the AI assistant has not answered for its name; identity_none =
-	// nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice);
-	// version_missing = its product is known and no source states its version.
+	// hold (a distribution Vedette reads no data of, its feed off or not pulled yet); distro_native = a
+	// package the distribution's own archive lists whose release has no package revision (a native package
+	// or metapackage): read as its upstream product, which nothing names; identity_pending = nothing names
+	// its product yet and the AI assistant has not answered for its name; identity_none = nothing names
+	// its product (no CPE, catalogue alias, CVE record, package metadata or AI choice); version_missing =
+	// its product is known and no source states its version.
 	Cause FindingsGetFindingsCoverageOKUnjudgedCausesItemCause `json:"cause"`
 	// Of them, those whose name carries the vendor's and product's name of an exploited-list entry: a hint
 	// of exposure nothing ties to that product.
@@ -100686,15 +100688,18 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) SetInstallations(val i
 
 // Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder
 // the box cannot tell; distro_no_data = a distribution's package whose security data the box does not
-// hold (a distribution Vedette reads no data of, its feed off or not pulled yet); identity_pending =
-// nothing names its product yet and the AI assistant has not answered for its name; identity_none =
-// nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice);
-// version_missing = its product is known and no source states its version.
+// hold (a distribution Vedette reads no data of, its feed off or not pulled yet); distro_native = a
+// package the distribution's own archive lists whose release has no package revision (a native package
+// or metapackage): read as its upstream product, which nothing names; identity_pending = nothing names
+// its product yet and the AI assistant has not answered for its name; identity_none = nothing names
+// its product (no CPE, catalogue alias, CVE record, package metadata or AI choice); version_missing =
+// its product is known and no source states its version.
 type FindingsGetFindingsCoverageOKUnjudgedCausesItemCause string
 
 const (
 	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown   FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "origin_unknown"
 	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData    FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "distro_no_data"
+	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative    FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "distro_native"
 	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "identity_pending"
 	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone    FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "identity_none"
 	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing  FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "version_missing"
@@ -100705,6 +100710,7 @@ func (FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) AllValues() []Findin
 	return []FindingsGetFindingsCoverageOKUnjudgedCausesItemCause{
 		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown,
 		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData,
+		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative,
 		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending,
 		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone,
 		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing,
@@ -100717,6 +100723,8 @@ func (s FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) MarshalText() ([]b
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown:
 		return []byte(s), nil
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative:
 		return []byte(s), nil
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending:
 		return []byte(s), nil
@@ -100737,6 +100745,9 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) UnmarshalText(dat
 		return nil
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData:
 		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData
+		return nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNative
 		return nil
 	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending:
 		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending

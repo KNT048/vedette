@@ -59942,11 +59942,12 @@
                                     "enum": [
                                       "origin_unknown",
                                       "distro_no_data",
+                                      "distro_native",
                                       "identity_pending",
                                       "identity_none",
                                       "version_missing"
                                     ],
-                                    "description": "Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder the box cannot tell; distro_no_data = a distribution's package whose security data the box does not hold (a distribution Vedette reads no data of, its feed off or not pulled yet); identity_pending = nothing names its product yet and the AI assistant has not answered for its name; identity_none = nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice); version_missing = its product is known and no source states its version"
+                                    "description": "Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder the box cannot tell; distro_no_data = a distribution's package whose security data the box does not hold (a distribution Vedette reads no data of, its feed off or not pulled yet); distro_native = a package the distribution's own archive lists whose release has no package revision (a native package or metapackage): read as its upstream product, which nothing names; identity_pending = nothing names its product yet and the AI assistant has not answered for its name; identity_none = nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice); version_missing = its product is known and no source states its version"
                                   },
                                   "installations": {
                                     "type": "integer",

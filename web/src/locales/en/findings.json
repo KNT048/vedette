@@ -1143,6 +1143,7 @@
       "cause": {
         "origin_unknown": "Package of an unknown builder",
         "distro_no_data": "No security data for its distribution",
+        "distro_native": "Distribution native package (no package revision to compare)",
         "identity_pending": "Product not known yet: waiting for the AI assistant",
         "identity_none": "Product not known",
         "version_missing": "Product known, no version"

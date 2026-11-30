@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '@/test/server'
 import { renderApp } from '@/test/render'
 import { assetsStore, modulesStore } from '@/mocks/stores'
 import type { Asset } from '@/lib/types'
@@ -70,6 +72,21 @@ describe('removing a device', () => {
     await waitFor(() => expect(assetsStore.get().some((a) => a.id === 'a-fw01')).toBe(false), T)
     const removed = await (await fetch(`${location.origin}/api/v1/inventory/removed`)).json() as { items: { agent: string }[] }
     expect(removed.items).toEqual([expect.objectContaining({ agent: 'none' })])
+  })
+
+  it('a refused removal says why inside the dialog, which stays open; reopened, it starts clean', async () => {
+    const user = userEvent.setup()
+    server.use(http.delete('*/api/v1/inventory/devices/:id', () => HttpResponse.json({ error: { code: 'busy', message: 'The box is merging this device; try again in a minute.' } }, { status: 409 })))
+    renderApp('/devices/a-pc02', { role: 'admin' })
+    let dialog = await openRemove(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
+    expect(await within(dialog).findByRole('alert', undefined, T)).toHaveTextContent('The box is merging this device; try again in a minute.')
+    expect(screen.getByRole('dialog')).toBe(dialog)
+    expect(assetsStore.get().some((a) => a.id === 'a-pc02')).toBe(true)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    dialog = await openRemove(user)
+    expect(within(dialog).queryByRole('alert')).toBeNull()
   })
 
   it('a device with no agent asks nothing about one', async () => {

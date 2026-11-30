@@ -1686,7 +1686,7 @@ describe('core: updates (S-CORE-2)', () => {
 })
 
 describe('core: MCP (S-MCP-1)', () => {
-  it('turn on, create a token shown only once, revoke', async () => {
+  it('turn on, create a token shown only once, revoke (a refused revoke stays in its dialog)', async () => {
     const u = user()
     renderApp('/settings/mcp')
     expect(await screen.findByText(/^MCP server is off/)).toBeInTheDocument()
@@ -1707,8 +1707,19 @@ describe('core: MCP (S-MCP-1)', () => {
     const ask = await screen.findByRole('dialog', { name: 'Revoke token Claude Desktop?' })
     await u.click(within(ask).getByRole('button', { name: 'Cancel' }))
     expect(within(row).getByText('Claude Desktop')).toBeInTheDocument()
+    // a refused revoke says why inside the dialog, which stays open; asked again, the dialog starts clean
+    server.use(http.delete('*/api/v1/core/mcp/tokens/:id', () => HttpResponse.json({ error: { code: 'busy', message: 'The token list is being saved; try again.' } }, { status: 503 }), { once: true }))
     await u.click(within(row).getByRole('button', { name: 'Revoke token Claude Desktop' }))
-    await u.click(within(await screen.findByRole('dialog', { name: 'Revoke token Claude Desktop?' })).getByRole('button', { name: 'Revoke' }))
+    const refused = await screen.findByRole('dialog', { name: 'Revoke token Claude Desktop?' })
+    await u.click(within(refused).getByRole('button', { name: 'Revoke' }))
+    expect(await within(refused).findByRole('alert')).toHaveTextContent('The token list is being saved; try again.')
+    expect(screen.getByRole('dialog', { name: 'Revoke token Claude Desktop?' })).toBe(refused)
+    await u.click(within(refused).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await u.click(within(row).getByRole('button', { name: 'Revoke token Claude Desktop' }))
+    const again = await screen.findByRole('dialog', { name: 'Revoke token Claude Desktop?' })
+    expect(within(again).queryByRole('alert')).toBeNull()
+    await u.click(within(again).getByRole('button', { name: 'Revoke' }))
     expect(await screen.findByText('No tokens yet. Create one so an outside tool can connect.')).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Tools the MCP server offers' })).toBeInTheDocument()
     await expectNoA11yViolations()

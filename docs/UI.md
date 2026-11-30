@@ -277,6 +277,16 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   item that waits; a named exception needs a `busy-guard:` comment and an `ALLOWED` entry. Downloads use `DownloadButton`
   ("Downloading…"). With an `aria-label`, the busy name starts with the busy label (WCAG 2.5.3). A wait the person did not start
   (a timer's poll, a background refetch) shows no busy state.
+- **AI cost mark** (`components/common/AiCost.tsx`): every action that calls the customer's AI profile (Ask, Ask my AI, explain a
+  finding, check not-decided CVEs, research deeper, refresh the log digest, the AI summary of a report, Test of an AI profile) is a
+  `<Button ai>`: a sparkle before its label (the button's own colour), "Uses AI tokens from your AI profile" in its title, after
+  the button's own title (why it is locked): on hover and as its accessible description; its name and text stay its label. A
+  button with its own `aria-describedby` gets the same words from hidden elements beside it (so a `<Button ai>` is never the
+  direct child of an `asChild` parent). Tokens, never money: the provider bills the customer. Guard: `web/src/test/aiCostGuard.test.ts`
+  fails on a hook that posts to an AI endpoint and is not listed, on a `<Button>` that reads such a hook without `ai`, and on a
+  `<Button ai>` with its own sparkle or directly inside an `asChild` parent. Its limits: it knows the AI endpoints by a list
+  (a new one is added there), and it follows a hook's value only as `const x = useHook()` (not a destructured one) and one level
+  of local names built from it.
 - **Dialog** (`DialogContent`, `DialogFooter`: exist): 512 px, `wide` 768 px, full width minus 32 px on phones; title
   `text-base` 600, one-line description, ⓘ; footer right-aligned, primary last; Esc and the 40/32 px close; focus returns to
   the opener. A form of more than about 6 fields, or one the user may leave half done, is a page, not a dialog

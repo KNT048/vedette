@@ -62,8 +62,8 @@ export function AddressesSection({ deviceId, name, isBox, addresses, onMerge }: 
     <Section id={ADDRESSES_SECTION} title={t('addresses.title')} info={t('addresses.info')}
       actions={isBox ? <Button size="sm" disabled title={t('addresses.mergeBox')}><GitMerge />{t('addresses.mergeWith')}</Button>
         : onMerge ? <Button size="sm" disabled={!admin} title={needAdmin} onClick={onMerge}><GitMerge />{t('addresses.mergeWith')}</Button> : undefined}>
-      {addresses.length ? (
-        <DataTable urlKey="addresses" caption={t('addresses.title')} data={addresses} columns={columns} pageSize={100}
+      <DataTable urlKey="addresses" caption={t('addresses.title')} data={addresses} columns={columns} pageSize={100}
+          empty={<EmptyState title={t('addresses.none')}>{t('addresses.noneBody')}</EmptyState>}
           mobileRow={(a) => (
             <div className="grid gap-1.5">
               <span className="flex flex-wrap items-center gap-2 text-sm"><span className="font-medium tabular-nums">{addressText(a)}</span>{a.ip && a.mac ? <span className="text-meta tabular-nums text-muted">{a.mac}</span> : null}{marks(a)}</span>
@@ -71,7 +71,6 @@ export function AddressesSection({ deviceId, name, isBox, addresses, onMerge }: 
               {action(a)}
             </div>
           )} />
-      ) : <EmptyState title={t('addresses.none')}>{t('addresses.noneBody')}</EmptyState>}
       {splitting ? <SplitDialog key={addressText(splitting)} deviceId={deviceId} name={name} address={splitting} all={addresses} onClose={() => setSplitting(null)} /> : null}
     </Section>
   )

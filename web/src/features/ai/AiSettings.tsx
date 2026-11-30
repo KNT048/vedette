@@ -181,28 +181,26 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
           {t('profiles.lostBody')}
         </Notice>
       ))}
-      {profiles.length === 0 ? (
-        <EmptyState title={t('profiles.empty')} info={t('profiles.emptyBodyInfo')} action={<Button variant="primary" onClick={() => setEdit('new')} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>{t('profiles.emptyBody')}</EmptyState>
-      ) : (
-        <DataTable<AiProfile> urlKey="ai-profiles" caption={t('profiles.caption')} data={profiles}
-          mobileRow={(p) => (
-            <div className="grid gap-1.5 text-sm">
-              <p className="flex flex-wrap items-center gap-2 font-medium">{p.name} {loc(p)}</p>
-              <p className="text-muted">{t(`profiles.kind.${p.kind}`)}, {p.model}</p>
-              <p className="text-muted">{keyText(p)}. {t('profiles.col.usage')}: <BudgetUse used={p.used_month} budget={p.monthly_budget} /></p>
-              <p>{lastTest(p)}</p>
-              {Actions(p)}
-            </div>
-          )}
-          columns={[
-            { id: 'name', header: t('profiles.col.name'), accessorKey: 'name', cell: ({ row }: { row: { original: AiProfile } }) => <span className="grid justify-items-start gap-1"><span className="font-medium">{row.original.name}</span><span className="text-caption text-muted">{t(`profiles.kind.${row.original.kind}`)}</span>{loc(row.original)}</span> },
-            { id: 'model', header: t('profiles.col.model'), accessorKey: 'model', cell: ({ row }: { row: { original: AiProfile } }) => <span className="whitespace-nowrap">{row.original.model}</span> },
-            { id: 'key', header: t('profiles.col.key'), accessorFn: keyText },
-            { id: 'lastTest', header: t('profiles.col.lastTest'), enableSorting: false, cell: ({ row }: { row: { original: AiProfile } }) => lastTest(row.original) },
-            { id: 'cap', header: t('profiles.col.usage'), accessorKey: 'used_month', cell: ({ row }: { row: { original: AiProfile } }) => <BudgetUse used={row.original.used_month} budget={row.original.monthly_budget} /> },
-            { id: 'actions', header: t('profiles.col.actions'), enableSorting: false, cell: ({ row }: { row: { original: AiProfile } }) => Actions(row.original) },
-          ]} />
-      )}
+      {/* none yet: the empty state under the list's search; Add AI profile stays in the section's header */}
+      <DataTable<AiProfile> urlKey="ai-profiles" caption={t('profiles.caption')} data={profiles}
+        empty={<EmptyState title={t('profiles.empty')} info={t('profiles.emptyBodyInfo')}>{t('profiles.emptyBody')}</EmptyState>}
+        mobileRow={(p) => (
+          <div className="grid gap-1.5 text-sm">
+            <p className="flex flex-wrap items-center gap-2 font-medium">{p.name} {loc(p)}</p>
+            <p className="text-muted">{t(`profiles.kind.${p.kind}`)}, {p.model}</p>
+            <p className="text-muted">{keyText(p)}. {t('profiles.col.usage')}: <BudgetUse used={p.used_month} budget={p.monthly_budget} /></p>
+            <p>{lastTest(p)}</p>
+            {Actions(p)}
+          </div>
+        )}
+        columns={[
+          { id: 'name', header: t('profiles.col.name'), accessorKey: 'name', cell: ({ row }: { row: { original: AiProfile } }) => <span className="grid justify-items-start gap-1"><span className="font-medium">{row.original.name}</span><span className="text-caption text-muted">{t(`profiles.kind.${row.original.kind}`)}</span>{loc(row.original)}</span> },
+          { id: 'model', header: t('profiles.col.model'), accessorKey: 'model', cell: ({ row }: { row: { original: AiProfile } }) => <span className="whitespace-nowrap">{row.original.model}</span> },
+          { id: 'key', header: t('profiles.col.key'), accessorFn: keyText },
+          { id: 'lastTest', header: t('profiles.col.lastTest'), enableSorting: false, cell: ({ row }: { row: { original: AiProfile } }) => lastTest(row.original) },
+          { id: 'cap', header: t('profiles.col.usage'), accessorKey: 'used_month', cell: ({ row }: { row: { original: AiProfile } }) => <BudgetUse used={row.original.used_month} budget={row.original.monthly_budget} /> },
+          { id: 'actions', header: t('profiles.col.actions'), enableSorting: false, cell: ({ row }: { row: { original: AiProfile } }) => Actions(row.original) },
+        ]} />
       {/* A test asks the provider (up to 60 s, modules/ai probeTimeout); say so while it runs */}
       <BusyNote busy={test.isPending} className="mt-3">{t('profiles.testWaiting', { name: test.variables?.name ?? '' })}</BusyNote>
       {result ? (

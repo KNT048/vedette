@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/common/Card'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { Notice } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/States'
@@ -87,10 +86,10 @@ export function IgnoredPanel() {
         <InfoLine className="max-w-3xl text-meta text-muted" topic={t('ignored.listTitle')} info={t('ignored.descriptionInfo')}>{t('ignored.description')}</InfoLine>
       </div>
       <QueryState query={q}>
-        {(r) => r.items.length ? (
-          <DataTable urlKey="ignored-devices" caption={t('ignored.listTitle')} columns={searchCols} pageSize={25}
+        {(r) => (
+          <DataTable urlKey="ignored-devices" caption={t('ignored.listTitle')} columns={searchCols} pageSize={25} empty={t('ignored.none')}
             data={[...r.items].sort((a, b) => (b.ignored_at ?? '').localeCompare(a.ignored_at ?? ''))} list={(d) => <IgnoredItem d={d} />} />
-        ) : <Card className="py-6 text-center text-muted">{t('ignored.none')}</Card>}
+        )}
       </QueryState>
     </section>
   )

@@ -260,17 +260,16 @@ const Services = memo(function Services({ list, by, asset, info }: { list: Servi
   const scanning = useScanning().data
   // On the box its own ports (source agent, host INV-9b) are read by the box itself, as its software is: "This box", not "Agent".
   const source = (sv: Service) => (by === 'box' && sv.source === 'agent' ? <span className="text-caption text-muted">{t('box.source')}</span> : <SourceBadge source={sv.source} confidence={sv.confidence} />)
-  if (!list.length) {
-    const [body, info] = {
-      box: [t('services.emptyBox'), t('services.emptyBoxInfo')],
-      boxContainer: [t('services.emptyBoxContainer'), t('services.emptyBoxContainerInfo')],
-      agent: [t('services.emptyAgent'), t('services.emptyAgentInfo')],
-      fragile: [t('services.emptyFragile'), t('services.emptyFragileInfo')],
-      // "Check this device now" is named only when this page shows it (the button's rule, scanning/canScan.ts); otherwise why not
-      scan: [t('services.emptyBody'), ((r) => r === 'manual' ? t('scanning:selection.device.manualServices') : r ? t(`scanning:selection.device.${r}`) : t('services.emptyBodyInfo'))(scanRefusal(asset, scanning))],
-    }[by]
-    return <EmptyState title={t('services.empty')} info={info}>{body}</EmptyState>
-  }
+  // No port yet: the empty state stands under the list's search, as on every list
+  const [body, why] = {
+    box: [t('services.emptyBox'), t('services.emptyBoxInfo')],
+    boxContainer: [t('services.emptyBoxContainer'), t('services.emptyBoxContainerInfo')],
+    agent: [t('services.emptyAgent'), t('services.emptyAgentInfo')],
+    fragile: [t('services.emptyFragile'), t('services.emptyFragileInfo')],
+    // "Check this device now" is named only when this page shows it (the button's rule, scanning/canScan.ts); otherwise why not
+    scan: [t('services.emptyBody'), ((r) => r === 'manual' ? t('scanning:selection.device.manualServices') : r ? t(`scanning:selection.device.${r}`) : t('services.emptyBodyInfo'))(scanRefusal(asset, scanning))],
+  }[by]
+  const empty = <EmptyState title={t('services.empty')} info={why}>{body}</EmptyState>
   // A device with several addresses (a merge, two cards) lists one port open on two of them twice: the address column tells them apart.
   const where = list.some((sv) => sv.address) ? (sv: Service) => sv.address ?? asset.ip : null
   const columns: ColumnDef<Service>[] = [
@@ -283,7 +282,7 @@ const Services = memo(function Services({ list, by, asset, info }: { list: Servi
     { id: 'source', header: t('obs.source'), accessorFn: (s) => s.confidence, cell: ({ row }) => source(row.original) },
   ]
   return (
-    <DataTable urlKey="services" caption={t('services.caption')} data={list} columns={columns}
+    <DataTable urlKey="services" caption={t('services.caption')} data={list} columns={columns} empty={empty}
       summary={<>{t('services.summary', { count: list.length })}{info ? <InfoTip topic={t('services.title')}>{info}</InfoTip> : null}</>}
       mobileRow={(sv) => (
         <div className="grid gap-1">
@@ -335,7 +334,7 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
       <SoftwareNeeds assetId={d.asset.id} softwareId={`os:${d.asset.id}`} needs={needs} />
     </div>
   ) : null
-  if (!list.length) return <>{osBox}<EmptyState title={t('software.empty')} info={t('software.emptyBodyInfo')}>{t('software.emptyBody')}</EmptyState></>
+
   const needRole = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const version = (sw: SoftwareLine) => {
     const c = sw.correction
@@ -449,8 +448,9 @@ const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: D
   ]
   return (
     <>
-      {osBox ?? <OsNeeds assetId={d.asset.id} needs={needs} />}
+      {osBox ?? (list.length ? <OsNeeds assetId={d.asset.id} needs={needs} /> : null)}
       <DataTable urlKey="software" caption={t('software.caption')} data={list} columns={columns} actions={listActions}
+        empty={<EmptyState title={t('software.empty')} info={t('software.emptyBodyInfo')}>{t('software.emptyBody')}</EmptyState>}
         summary={list.length ? <>{t('software.summary', { count: list.length })}{info ? <InfoTip topic={t('software.title')}>{info}</InfoTip> : null}</> : null}
         mobileRow={(sw) => (
           <div className="flex items-start justify-between gap-3">

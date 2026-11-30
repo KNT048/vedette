@@ -673,13 +673,12 @@ export function PossibleSection({ device = '' }: { device?: string }) {
           <>
             <NoAiLine />
             <CheckRunLine />
-            {!show ? <EmptyState title={t('possible.empty')}>{t('possible.emptyBody')}</EmptyState> : null}
-            {!d.counts.possible ? (show ? <div className="flex justify-end"><CheckPossible counts={d.counts} device={device || undefined} /></div> : null) : (
-              <DataTable urlKey="possible" filterPlaceholder={t('possible.search')} caption={t('possible.caption')} data={devices} pageSize={20}
+            {/* the list keeps its search and Check button when it is empty; the sections below may still have rows */}
+            <DataTable urlKey="possible" filterPlaceholder={t('possible.search')} caption={t('possible.caption')} data={d.counts.possible ? devices : []} pageSize={20}
+              empty={show ? t('possible.empty') : <EmptyState title={t('possible.empty')}>{t('possible.emptyBody')}</EmptyState>}
                 columns={[{ id: 'text', header: t('byDevice.col'), accessorFn: (x: PossibleDevice) => searchText(x.rows) }] satisfies ColumnDef<PossibleDevice>[]}
                 list={(x) => <DeviceGroup d={x} />} resetPageOn={device}
-                summary={summary(d.counts, devices.length)} actions={<CheckPossible counts={d.counts} device={device || undefined} />} />
-            )}
+                summary={summary(d.counts, devices.length)} actions={show ? <CheckPossible counts={d.counts} device={device || undefined} /> : undefined} />
             <CoveredLines rows={covered} withDevice={!device} />
             <OlderBuilds rows={older} withDevice={!device} />
             <DistroPending rows={distro} exploited={d.counts.distro_pending_exploited} withDevice={!device} />

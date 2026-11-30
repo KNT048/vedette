@@ -53,9 +53,8 @@ function NotSentNotices({ rows, days }: { rows: UnsentNotice[]; days: number }) 
   )
   return (
     <Section id="not-sent" title={t('history.notSent.title')} description={rows.length === 0 ? undefined : t('history.notSent.description', { days })}>
-      {rows.length === 0 ? <p className="text-meta text-muted">{t('history.notSent.none', { days })}</p>
-        : <DataTable urlKey="notify-not-sent" caption={t('history.notSent.caption')} data={rows} columns={columns} mobileRow={mobileRow} initialSort={[{ id: 'time', desc: true }]}
-          summary={t('history.notSent.summary', { count: rows.length })} />}
+      <DataTable urlKey="notify-not-sent" caption={t('history.notSent.caption')} data={rows} columns={columns} mobileRow={mobileRow} initialSort={[{ id: 'time', desc: true }]}
+        summary={t('history.notSent.summary', { count: rows.length })} empty={t('history.notSent.none', { days })} />
     </Section>
   )
 }

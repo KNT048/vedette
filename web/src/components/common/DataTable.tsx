@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ListSummary, ListToolbar } from './ListParts'
+import { EmptyState } from './States'
 import { Pager, RangeText } from './Pager'
 import { decodeSort, encodeSort, listKey, useListParams, type ListParams } from './listParams'
 
@@ -38,8 +39,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   filterPlaceholder?: string
   onRowClick?: (row: T) => void
   rowTone?: (row: T) => 'danger' | 'warn' | undefined
-  /** "Nothing yet". Text is drawn in the table's body; an element (an EmptyState) takes the table's place, under the toolbar, which
-   *  stays: a list never trades its search, filters and actions for its empty state (docs/UI.md §5, §6). */
+  /** "Nothing yet". An <EmptyState> takes the table's place under the toolbar, which stays: a list never trades its search,
+   *  filters and actions for its empty state (docs/UI.md §5, §6). Anything else (a line of text, a span with an ⓘ) is drawn in
+   *  the table's body. */
   empty?: ReactNode
   /** docs/UI.md §6: shown instead of `empty` when filters hide every row, the table's own text filter or the page's (`filtered`).
    *  Default: "No rows match these filters." and a "Clear filters" button. */
@@ -148,7 +150,7 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const rowItem = listRow ?? mobileRow
   const asList = !!listRow || (!!mobileRow && narrow)
   // Nothing exists yet and the page gave an empty state of its own: it stands in the table's place, under the toolbar
-  const blank = rows.length === 0 && !noMatch && isValidElement(empty)
+  const blank = rows.length === 0 && !noMatch && isValidElement(empty) && empty.type === EmptyState
   const sortable = sortSelect ? table.getAllLeafColumns().filter((c) => c.getCanSort() && typeof c.columnDef.header === 'string') : []
 
   return (
@@ -175,7 +177,8 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
           {sortable.map((c) => <option key={c.id} value={c.id}>{t('table.sortOption', { column: c.columnDef.header as string })}</option>)}
         </Select>
       ) : null}
-      {blank ? empty : asList && rowItem ? (
+      {/* the empty list keeps the table's name, so the place it fills is still found by it */}
+      {blank ? <section aria-label={caption}>{empty}</section> : asList && rowItem ? (
         <ul aria-label={caption} className="grid divide-y divide-rule rounded-md border border-rule bg-surface">
           {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r) => {
             const tone = rowTone?.(r.original)

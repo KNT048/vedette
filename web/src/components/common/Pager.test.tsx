@@ -174,9 +174,11 @@ describe('DataTable: search and pages', () => {
     expect(screen.getByRole('button', { name: 'Only web' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add hit' })).toBeInTheDocument()
     expect(screen.getByText('No hits yet')).toBeInTheDocument()
-    // nothing yet: the empty state stands alone, without empty column headers or a "0 hits" line
+    // nothing yet: the empty state stands alone, without empty column headers or a "0 hits" line, in a region named as the table
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByText('0 hits')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Hits' })).toHaveTextContent('No hits yet')
+    await expectNoA11yViolations()
     // a filter that finds nothing is text in the table, with the way back
     await user.click(screen.getByRole('button', { name: 'Only web' }))
     expect(screen.queryByText('No hits yet')).toBeNull()
@@ -184,6 +186,12 @@ describe('DataTable: search and pages', () => {
     expect(screen.getByRole('searchbox', { name: 'Search Hits' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(screen.getByText('No hits yet')).toBeInTheDocument()
+  })
+
+  it('an empty value that is not an EmptyState (a line with an ⓘ) stays in the table body', () => {
+    inRouter('/list', <DataTable caption="Events" data={[]} columns={cols} empty={<span>No events in this window</span>} />)
+    expect(screen.getByRole('table', { name: 'Events' })).toHaveTextContent('No events in this window')
+    expect(screen.queryByRole('region', { name: 'Events' })).toBeNull()
   })
 
   it('a list of cards (list={…}) has the same search and pager as a table', async () => {

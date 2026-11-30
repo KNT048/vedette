@@ -34,6 +34,17 @@ func linuxProduct(names ...string) (productid.Product, bool) {
 	return productid.Product{}, false
 }
 
+// upstreamDisplay is the name a vendor's own package of catalogue product p is listed under: the product's, with the pre-release
+// channel the package name states ("google-chrome-beta" is "Chrome Beta", "microsoft-edge-dev" "Edge Dev"; productid.PreReleaseChannel).
+// The catalogue maps every channel's package to the one product, and a channel build's version may carry no pre-release word, so the
+// name keeps what findings reads to tell it from the line's stable release (findings swInfo.channel).
+func upstreamDisplay(p productid.Product, pkg string) string {
+	if ch := productid.PreReleaseChannel(pkg, p.Vendor+" "+p.Product); ch != "" {
+		return p.Product + " " + strings.ToUpper(ch[:1]) + ch[1:]
+	}
+	return p.Product
+}
+
 const maxKeyBytes = 400 // inventory: a match key is at most 400 bytes
 
 // softwareConfidence is the confidence of a package an agent listed (INV-7; the mock uses the same).
@@ -129,7 +140,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 		switch {
 		case ok && p.Upstream:
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence, meta)
+			add(upstreamDisplay(p, name), p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence, meta)
 		case ok:
 			add(p.Product, p.Vendor, p.Product, version, p.KEV, true, full, src, softwareConfidence, meta)
 		default:
@@ -140,7 +151,11 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
 		if ok {
-			add(p.Product, p.Vendor, p.Product, r["version"], p.KEV, !p.Upstream, "", "", softwareConfidence, meta)
+			display := p.Product
+			if p.Upstream {
+				display = upstreamDisplay(p, name)
+			}
+			add(display, p.Vendor, p.Product, r["version"], p.KEV, !p.Upstream, "", "", softwareConfidence, meta)
 		} else {
 			add(name, name, name, r["version"], nil, true, "", "", softwareConfidence, meta)
 		}
@@ -157,7 +172,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		p, ok := linuxProduct(name, origin)
 		switch {
 		case ok && p.Upstream:
-			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
+			add(upstreamDisplay(p, name), p.Vendor, p.Product, upstream, p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
 		case ok:
 			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, true, r["version"], origin, softwareConfidence, observe.PkgMeta{})
 		default:

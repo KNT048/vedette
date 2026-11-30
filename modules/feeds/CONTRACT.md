@@ -309,7 +309,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   asked for while the feed is on, and `FixBounds`, per CVE and product, every fix its sources state and the latest update time of those
   sources (each row counts with its own source's: NVD's `modified`, or the record's `record_at`, the time the box's copy of the record
   was current), an upper bound of when the last fix read was stated. A product has no bound when any of its rows (every source and
-  notation, a record row under a name the catalogue does not know that shares its vendor or product name too) states no fix, is not
+  notation, and every CNA or ADP row whose words or CPE share its vendor or product name, however spelled) states no fix, is not
   read by the generic comparison (vendor notation, lost, a scheme product, model-limited, an entry whose unlisted versions are
   affected), comes from a source other than NVD or the product's own CNA (an ADP, a third-party CNA), or has no time (no `modified`,
   no `record_at`, a record waiting for its next read). An NVD record without a last modification is rejected at the parse. The two are

@@ -326,3 +326,27 @@ func TestMapPackages_JDKDistributions(t *testing.T) {
 		}
 	}
 }
+
+// A vendor's package of a pre-release channel keeps its channel in the name it is listed under: the catalogue maps every channel's
+// package to the one product, and a channel build's version may carry no pre-release word, so the name is what tells it from the
+// line's stable release. A stable package, and a product whose own name holds the word, keep the product's name.
+func TestUpstreamDisplay_PreReleaseChannel(t *testing.T) {
+	t.Parallel()
+	browser := productid.Product{Vendor: "Example", Product: "Browser", Upstream: true}
+	for pkg, want := range map[string]string{
+		"example-browser-beta": "Browser Beta", "example-browser-unstable": "Browser Unstable", "example-browser-canary": "Browser Canary",
+		"example-browser-stable": "Browser", "example-browser": "Browser",
+	} {
+		if got := upstreamDisplay(browser, pkg); got != want {
+			t.Errorf("%s: %q, want %q", pkg, got, want)
+		}
+	}
+	if got := upstreamDisplay(productid.Product{Vendor: "Example", Product: "Dev Studio", Upstream: true}, "example-dev-studio"); got != "Dev Studio" {
+		t.Errorf("a product named after the word: %q", got)
+	}
+	// the catalogue's own channel packages, read from an agent's deb list
+	items, _ := mapPackages(map[string][]row{"deb_packages": {{"name": "microsoft-edge-dev", "version": "158.0.3700.5-1"}}}, 10)
+	if len(items) != 1 || items[0].Display != "Edge Dev" || items[0].Product != "Edge" || items[0].Packaged {
+		t.Errorf("items %+v", items)
+	}
+}

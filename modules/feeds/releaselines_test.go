@@ -168,7 +168,7 @@ func TestFixBounds_LatestSourceOfAnyFixRead(t *testing.T) {
 
 // When unsure, no bound: next to NVD's fixed row of the product, any row of it that states no fix, that the generic comparison does
 // not read, that a source other than the vendor's states, or whose source has no time leaves the product with none. A CVE record's
-// row under a name the catalogue does not know counts for the product it may spell another way (same vendor or same product name).
+// row counts for every product it may spell another way (same vendor or same product name), by its words or by a CPE of its own.
 func TestFixBounds_NoBoundWhenARowIsUnsure(t *testing.T) {
 	t.Parallel()
 	db := migratedDB(t)
@@ -183,6 +183,9 @@ func TestFixBounds_NoBoundWhenARowIsUnsure(t *testing.T) {
 		{"an ADP's row", "acme", "2026-10-13T08:00:00.000Z", row{"adp", "acme", "widget_server", widgetCPE, "157.0.0", "", "", ""}, false},
 		{"the vendor's open row under its own spelling", "acmecorp", "2026-10-13T08:00:00.000Z", row{"cna", "AcmeCorp", "Widget Server", "", "", "", "", "unaffected"}, false},
 		{"the vendor's fixed row under its own spelling", "acmecorp", "2026-10-13T08:00:00.000Z", row{"cna", "AcmeCorp", "Widget Server", "", "157.0.0", "", "", "unaffected"}, true},
+		{"the vendor's open row under a CPE of its own spelling", "acmecorp", "2026-10-13T08:00:00.000Z", row{"cna", "acmecorp", "widget_server", "cpe:2.3:a:acmecorp:widget_server:*:*:*:*:*:*:*:*", "", "", "", "unaffected"}, false},
+		{"the vendor's fixed row under a CPE of its own spelling", "acmecorp", "2026-10-13T08:00:00.000Z", row{"cna", "acmecorp", "widget_server", "cpe:2.3:a:acmecorp:widget_server:*:*:*:*:*:*:*:*", "157.0.0", "", "", "unaffected"}, true},
+		{"an ADP's row under a CPE of another vendor spelling", "acme", "2026-10-13T08:00:00.000Z", row{"adp", "acme_inc", "widget_server", "cpe:2.3:a:acme_inc:widget_server:*:*:*:*:*:*:*:*", "157.0.0", "", "", ""}, false},
 		{"a row kept in the vendor's notation", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", "vendor:custom", "unaffected"}, false},
 		{"a row the record reader lost", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", LostNotation, "unaffected"}, false},
 		{"an entry that calls every unlisted version affected", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", "", "affected"}, false},

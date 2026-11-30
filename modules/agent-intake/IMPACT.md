@@ -33,6 +33,10 @@
 - **inventory** stores it per reading (`pkg_meta`, `modules/inventory/pkgmeta.go`) after `PkgMeta.Clean`; nothing matches on it yet. A later reader (findings) must treat a missing origin as unknown, not as distribution.
 - **PRIVACY.md** "Who built each package stays on the box" and Settings → Privacy (`privacy.packageNote`, word for word, `privacyFlows.test.ts`): a field that could leave the box needs a flow row first.
 
+## Modifying: the display name of a vendor's channel package (`mapper.go` `upstreamDisplay`, `core/productid.PreReleaseChannel`)
+- **findings** reads the channel from the row's display name (`swInfo.channel`) and never proves a release line first released after the fix for such a build (`lineAfterFix`): a channel package listed under the plain product name again would let a beta built before the fix be proved by the stable line's release day. The key (vendor|product) does not change, so the row's findings stay the product's.
+- **inventory** shows the name on the device's software list ("Chrome Beta").
+
 ## Modifying: the osquery protocol (`/intake/osquery/{enroll,config,log}`) — 1 caller: `osqueryd` on the customer's server
 - **Install script and manual install** (`web/src/features/inventory/{scripts/*,agentConfig.ts}`): the `*_tls_endpoint` flags point to exactly these three paths; changing a path = the script's SHA-256 changes and every machine that already installed must install again.
 - **Query schedule** (`schedule.go` = `OSQUERY_SCHEDULE` in `agentConfig.ts`; `schedule_test.go` matches each query, interval and platform): adding/removing a query requires changing `schedule.go`, the `columns` table in `parse.go`, the GUI and the mapper; `interfaces` is the machine-identifying query (INV-12), and removing it = no machine can record anything.

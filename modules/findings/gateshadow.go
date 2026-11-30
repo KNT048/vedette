@@ -554,7 +554,8 @@ const releaseDayLead = 14 * time.Hour
 // lineAfterFix is, for each product the line's own rows name (as rangeProofs reads them: the line's own names, rows of the
 // installation's edition and system), a not-affected proof of kind ProofReleasedAfterFix about the installed version's release line,
 // when every fact holds:
-//   - the version is a release, not a pre-release build (notPlainRelease), and the product's release lines name its line: the longest line
+//   - the version is a release, not a pre-release build (notPlainRelease), nor a build of a pre-release channel its name states
+//     (swInfo.channel: "Chrome Beta" numbers its builds like the stable ones), and the product's release lines name its line: the longest line
 //     name that is the version or a dot-separated prefix of it ("160" of 160.0.1, "17.5" of 17.5.1), with its first release day, its
 //     name dotted numbers;
 //   - the product has a fix bound (FixBounds: every row of the product, in every source and notation, states a fix from NVD or the
@@ -568,7 +569,7 @@ const releaseDayLead = 14 * time.Hour
 // The proof speaks for the line ([line, next line)), the vendor's own builds, every platform. products are the products proved.
 func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 	ver := strings.TrimSpace(in.ver)
-	if len(v.FixBounds) == 0 || len(v.Releases) == 0 || ver == "" {
+	if len(v.FixBounds) == 0 || len(v.Releases) == 0 || ver == "" || in.channel != "" { // a channel build: before the line's release
 		return nil, nil
 	}
 	sib := siblingsOf(&v)

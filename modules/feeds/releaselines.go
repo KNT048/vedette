@@ -212,9 +212,9 @@ type FixBound struct {
 // FixBounds is, per CVE of cves, the FixBound of each product whose every row states a fix, from a source trusted to state the
 // vendor's fixes and with a known update time. The rows of a product are all of the CVE's rows that name it as the matcher reads them
 // (fixNames: its CPE's vendor and product, a record row without a CPE by the catalogue's name for it and its own), whatever source
-// and notation they come in, and a record row of a name the catalogue does not know (MatchName) that shares the product's vendor or
-// product name (fixAttributed: the record may spell the product its own way). A product has no bound, so the closing gate proves
-// nothing for it, when any of its rows:
+// and notation they come in, and every CVE record row (a CNA's or an ADP's, with a CPE or without) whose names share the product's
+// vendor or product name (fixAttributed: the record may spell the product its own way, in its CPE too). A product has no bound, so
+// the closing gate proves nothing for it, when any of its rows:
 //   - states no fix: an open end, a last affected release with no fix, an exact version, no version at all, a record entry that calls
 //     every version it does not list affected;
 //   - is one the generic comparison does not read: kept in the vendor's notation, lost by the record reader, a product with its own
@@ -284,7 +284,11 @@ func fixBoundsOf(rows []Range, times [2]string) []FixBound {
 			g.b.At, g.b.Origin = at, r.Origin
 		}
 	}
-	var unknown []Range // record rows of a name the catalogue does not know
+	type record struct {
+		r     Range
+		names [][2]string
+	}
+	var records []record // every CVE record row (a CNA's, an ADP's), whatever names it carries
 	for _, r := range rows {
 		names := fixNames(r)
 		if len(names) == 0 {
@@ -300,15 +304,19 @@ func fixBoundsOf(rows []Range, times [2]string) []FixBound {
 			}
 			add(g, r)
 		}
-		if r.Origin != OriginNVD && r.CPE == "" && len(names) == 1 {
-			unknown = append(unknown, r)
+		if r.Origin != OriginNVD {
+			records = append(records, record{r, append(names, [2]string{r.Vendor, r.Product})})
 		}
 	}
-	for _, r := range unknown {
-		own := productid.NormKey(r.Vendor, r.Product)
+	for _, rec := range records { // a record may spell the product its own way, in its CPE too: it counts for every product it may name
 		for _, g := range groups {
-			if productid.NormKey(g.b.Vendor, g.b.Product) != own && fixAttributed(r, g.b.Vendor, g.b.Product) {
-				add(g, r)
+			if slices.ContainsFunc(rec.names, func(n [2]string) bool {
+				return productid.NormKey(n[0], n[1]) == productid.NormKey(g.b.Vendor, g.b.Product)
+			}) {
+				continue // the row's own product: already read
+			}
+			if slices.ContainsFunc(rec.names, func(n [2]string) bool { return fixAttributed(n[0], n[1], g.b.Vendor, g.b.Product) }) {
+				add(g, rec.r)
 			}
 		}
 	}
@@ -348,11 +356,11 @@ func rowFix(r Range, times [2]string) (fix string, at time.Time, ok bool) {
 	return fix, t, true
 }
 
-// fixAttributed says record row r, of a name the catalogue does not know, may speak of the product vendor and product name: it shares
-// the vendor ("AcmeCorp" and "acmecorp") or the product without the vendor's name in front ("Widget Server" and "widget_server").
-func fixAttributed(r Range, vendor, product string) bool {
-	return productid.NormVendor(r.Vendor) == productid.NormVendor(vendor) ||
-		productid.NormProduct(r.Product, r.Vendor) == productid.NormProduct(product, vendor)
+// fixAttributed says a record row naming rv and rp may speak of the product vendor and product, spelled its own way: it shares the
+// vendor ("AcmeCorp" and "acmecorp") or the product without the vendor's name in front ("Widget Server" and "widget_server"),
+// whether it names them by a CPE of its own spelling or by the record's words.
+func fixAttributed(rv, rp, vendor, product string) bool {
+	return productid.NormVendor(rv) == productid.NormVendor(vendor) || productid.NormProduct(rp, rv) == productid.NormProduct(product, vendor)
 }
 
 // fixNames is the product a row names as the matcher reads it: its CPE's vendor and product, or for a record row without a CPE the

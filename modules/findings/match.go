@@ -2151,6 +2151,10 @@ type swInfo struct {
 	personPkg string
 	// install: the build attributes the box derives for the row (installOf: edition, platform, architecture); zero when not derived.
 	install installAttrs
+	// channel: the pre-release channel the row's name states beside its product's ("Chrome Beta", "Microsoft Edge Canary":
+	// productid.PreReleaseChannel; agent-intake names a vendor package's channel so), "" for none. Such a build ships before its
+	// line's first stable release, whatever its version says: no release day proves it (lineAfterFix).
+	channel string
 	// shadow: the closing steps record what the closing gate would read from them (Match.gate, Service.ShadowGate); off by default,
 	// and then they build nothing.
 	shadow bool
@@ -2180,6 +2184,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.ver, _ = in.cpe.Version.Literal()
 	}
 	in.given = versionGiven(in.ver)
+	in.channel = productid.PreReleaseChannel(s.Display, s.Vendor+" "+s.Product)
 	in.banner = s.Banner
 	if s.Source == "manual" {
 		in.personPkg = strings.TrimSpace(s.PkgVersion)

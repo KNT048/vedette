@@ -722,8 +722,12 @@ func identificationIncomplete(c Content) (bool, string) {
 // runnerCheck says what the scan module's surface scan checked (INV-12), for a runner that reports no check lines of its own.
 func runnerCheck(k Kind, c Content, at string) CheckRow {
 	if k == KindDomain {
-		return CheckRow{Kind: "names", At: at, Text: fmt.Sprintf("Names under the domain from certificate-transparency logs (crt.sh), the domain's MX and NS records and a list of common names, looked up through the box's DNS resolver: %s; each checked by name on ports 80 and 443 (one GET / and the certificate on 443). %s open in all.",
-			plural(len(c.Hosts), "name"), plural(len(c.Ports), "port"))}
+		from := "certificate-transparency logs (crt.sh)"
+		if notCheckedOf(c, "ct") != "" { // the search gave no answer: the names earlier scans listed stood in for it
+			from = "earlier scans (crt.sh did not answer)"
+		}
+		return CheckRow{Kind: "names", At: at, Text: fmt.Sprintf("Names under the domain from %s, the domain's MX and NS records and a list of common names, looked up through the box's DNS resolver: %s; each checked by name on ports 80 and 443 (one GET / and the certificate on 443). %s open in all.",
+			from, plural(len(c.Hosts), "name"), plural(len(c.Ports), "port"))}
 	}
 	return CheckRow{Kind: "ports", At: at, Text: fmt.Sprintf("TCP connect to the fixed list of commonly exposed ports, then one GET / on each open web port and a TLS handshake on each TLS port: %s open.",
 		plural(len(c.Ports), "port"))}

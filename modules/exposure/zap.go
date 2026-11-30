@@ -698,6 +698,20 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 		return c, nil
 	}
 	pages, skipped := webPages(st, c)
+	if c.wafWhy != "" { // INV-48: a page a firewall answers the box with its block page is not scanned; its place goes to the next page
+		all := slices.DeleteFunc(append(slices.Clone(pages), skipped...), func(p WebPage) bool { return pageBlocked(c, p) })
+		dropped := len(pages) + len(skipped) - len(all)
+		if dropped > 0 {
+			shortOn(ctx, stepKeyZAP, c.wafWhy)
+			if act.Mode.Full && act.Mode.WebActive && act.User != SystemUser { // the active pass would have attacked them
+				shortOn(ctx, stepKeyZAPActive, c.wafWhy)
+			}
+		}
+		pages, skipped = all[:min(len(all), MaxWebScans)], all[min(len(all), MaxWebScans):]
+		if len(all) == 0 && dropped > 0 {
+			return c, nil // the line says why: every page is the firewall's
+		}
+	}
 	// INV-31: no page goes to an address on the shared exclusion list; a list that cannot be read sends no page at all
 	sf, err := s.safety(ctx)
 	if err != nil {

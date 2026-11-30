@@ -58372,8 +58372,10 @@ type ExposureGetExposureTargetsIDSnapshotsDateOKNotCheckedItem struct {
 	// Udp, ports, non_exploited, services, templates, cve, web, greenbone; a domain's surface (INV-27):
 	// wordlist (common names not tried: wildcard DNS), by_name (names on other public addresses: checked
 	// by name only), address_family (IPv6 not scanned), lookup (names whose address lookup got no answer:
-	// left as the last scan found them); deep (the deep scan of the names' addresses: the cap, needs the
-	// domain fence, private addresses, a refused re-check).
+	// left as the last scan found them); names (only the chosen names were looked up: more than one scan
+	// lists); ct (the certificate-transparency search did not answer: the names earlier scans listed were
+	// scanned instead); deep (the deep scan of the names' addresses: the cap, needs the domain fence,
+	// private addresses, a refused re-check).
 	Kind string `json:"kind"`
 	Text string `json:"text"`
 }

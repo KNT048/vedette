@@ -236,7 +236,7 @@ func parseLine(raw []byte, templates, targets []string) (Result, error) {
 	// (review r1 M6), never a reason to throw the run away.
 	target := targetOf(l.Host, l.Port)
 	matched := l.MatcherStatus != nil && *l.MatcherStatus
-	if !matched && l.Type == "ssl" && !slices.Contains(targets, target) {
+	if !matched && l.Type == "ssl" { // the handshake's port wins even when the job also names port 80 of the address
 		if t := handshakeTarget(l.Host, l.Response); slices.Contains(targets, t) {
 			target = t
 		}

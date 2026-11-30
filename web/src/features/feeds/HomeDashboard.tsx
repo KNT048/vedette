@@ -144,7 +144,7 @@ function FixRow({ item, rank }: { item: FirstItem; rank: number }) {
         // the badge beside the block is its cause's status: its reasons and confirmation lines, as on the finding's page
         cause ? <FindingStatusLines key="status" badge={false} value={{ status: cause.status, urgency: cause.urgency, verification: cause.verification }} /> : null,
       ]}>
-      <CveList label={t('dash.cvesOf', { fix: what })}
+      <CveList first={0} label={t('dash.cvesOf', { fix: what })}
         items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, to: `/findings/${encodeURIComponent(f.id)}` }))} />
     </ListRow>
   )

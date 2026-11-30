@@ -25,11 +25,11 @@ import type { DeviceCard, DeviceRef, FixBlock } from './types'
 
 export type Handling = { device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean }
 
-/** One fix of a device, ranked in the order to do them: "1  Update OpenSSH 10.2p1 → 10.6  fixes 3 CVEs  [Exploited]", its CVEs under
- *  it. On the device's own page (`fold`) a fix opens on click. */
-function Block({ device, block, rank, narrowed, onHandle, fold = false }: { device: DeviceRef; block: FixBlock; rank: number; narrowed: boolean; onHandle: (h: Handling) => void; fold?: boolean }) {
+/** One fix of a device, ranked in the order to do them: "1  Update OpenSSH 10.2p1 → 10.6  fixes 3 CVEs  [Exploited]"; its CVEs open on
+ *  click, so a device reads as the software to update, not as hundreds of CVE rows. */
+function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef; block: FixBlock; rank: number; narrowed: boolean; onHandle: (h: Handling) => void }) {
   const { t } = useTranslation('findings')
-  const [open, setOpen] = useState(!fold) // on the device's own page a block opens on click
+  const [open, setOpen] = useState(false)
   const can = useCan('operator')
   const title = useFixTitle()
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
@@ -38,7 +38,7 @@ function Block({ device, block, rank, narrowed, onHandle, fold = false }: { devi
   const panel = `block-${`${device.id}-${block.fix.key}`.replace(/[^\w-]/g, '_')}`
   return (
     <ListRow label={what} rank={rank} title={what}
-      toggle={fold ? { open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggleFix', { fix: what }) } : undefined}
+      toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggleFix', { fix: what }) }}
       sub={block.fix.kind === 'none_yet' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: block.findings.length })}
       badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /></>}
       meta={[block.findings.length > 1 ? t('byDevice.cause', { cve: block.cause }) : null]}
@@ -69,7 +69,7 @@ export function DeviceCardView({ card, rank, narrowed, onHandle, own = false }: 
   const urgency = (['under_attack', 'exploited', 'public_exploit', 'critical_edge', 'update_recommended'] as const).filter((k) => card.counts[k] > 0).map((k) => t(`common:deviceStatus.${k}`, { count: card.counts[k] })).join(' · ')
   const top = card.blocks[0]
   const panel = `device-${card.device.id.replace(/[^\w-]/g, '_')}`
-  const blocks = card.blocks.map((b, i) => <Block key={b.fix.key} device={card.device} block={b} rank={i + 1} narrowed={narrowed} onHandle={onHandle} fold={own} />)
+  const blocks = card.blocks.map((b, i) => <Block key={b.fix.key} device={card.device} block={b} rank={i + 1} narrowed={narrowed} onHandle={onHandle} />)
   if (own) {
     return (
       <div className="grid gap-3">

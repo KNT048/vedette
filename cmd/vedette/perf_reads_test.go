@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime/pprof"
+	"strings"
 	"testing"
 	"time"
 
@@ -79,8 +80,14 @@ func TestPerfReads(t *testing.T) {
 			return d.Inventory.DevicesPage(ctx, f)
 		}},
 	}
+	for _, id := range strings.Fields(os.Getenv("VEDETTE_PERF_ASSETS")) { // the match after one device's report (OnMatchChanged)
+		routes = append(routes, struct {
+			name string
+			fn   func() (any, error)
+		}{"match-" + id, func() (any, error) { return svc.OnMatchChanged(ctx, id) }})
+	}
 	for _, r := range routes {
-		if f := os.Getenv("VEDETTE_PERF_ONLY"); f != "" && f != r.name {
+		if f := os.Getenv("VEDETTE_PERF_ONLY"); f != "" && !strings.HasPrefix(r.name, f) {
 			continue
 		}
 		var prof *os.File
@@ -92,7 +99,11 @@ func TestPerfReads(t *testing.T) {
 		}
 		var ms []int64
 		var size int
-		for i := range 3 {
+		runs := 3
+		if strings.HasPrefix(r.name, "match-") {
+			runs = 2
+		}
+		for i := range runs {
 			t0 := time.Now()
 			v, err := r.fn()
 			if err != nil {

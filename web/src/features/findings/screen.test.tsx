@@ -25,9 +25,13 @@ const summary = async (tab: 'device' | 'fix') => {
 }
 const devicesTable = () => screen.findByRole('list', { name: 'Devices with open findings' }, T)
 const fixesTable = () => screen.findByRole('list', { name: 'Fixes for open findings' }, T)
-/** Findings are collapsed until clicked: opens every closed toggle inside `root`. */
+/** Findings are collapsed until clicked (a device, then each of its fixes): opens every closed toggle inside `root`, level by level. */
 async function expandAll(root: HTMLElement = document.body) {
-  for (const b of within(root).queryAllByRole('button').filter((x) => x.getAttribute('aria-expanded') === 'false')) await userEvent.click(b)
+  for (let level = 0; level < 4; level++) {
+    const closed = within(root).queryAllByRole('button').filter((x) => x.getAttribute('aria-expanded') === 'false')
+    if (!closed.length) return
+    for (const b of closed) await userEvent.click(b)
+  }
 }
 const card = async (name: string) => { const c = await within(await devicesTable()).findByRole('article', { name }, T); await expandAll(c); return c }
 /** The rows of a list, not the rows opened inside them. */

@@ -482,7 +482,7 @@ func TestSettingsRestoreRecordsNoTermsAcceptance(t *testing.T) {
 	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
 	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
 	e.newHandlers(t, f, 0)
-	if got := e.admin.get("/core/data/restore/run"); got.str("status") != "done" {
+	if got := e.freshAdmin().get("/core/data/restore/run"); got.str("status") != "done" {
 		t.Fatalf("run = %s", got.Raw)
 	}
 	if n := e.env.Count(t, "SELECT count(*) FROM core_setting WHERE key = 'terms.accepted'"); n != 0 {

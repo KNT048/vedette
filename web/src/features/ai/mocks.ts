@@ -12,7 +12,7 @@ import { harnessHandlers } from './harness-mocks'
 import { activityHandlers, recordActivity } from './activity'
 import { askConnectionHandlers } from './askConnectionsMock'
 import type { ActivityInput } from './activity'
-import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, ConfigInput, DigestItem, ExplainResult, FetchedSource, LogDigest, NewsResult, ProfileInput, ToolCall, Usage } from './types'
+import type { AiConfigView, AiProfile, AskHookHit, HookHit, AiRun, AiTier, AskResult, Assignments, Conversation, ConfigInput, DigestItem, ExplainResult, FetchedSource, LogDigest, NewsResult, ProfileInput, ToolCall, Usage } from './types'
 import { fmtDate } from '@/lib/format'
 
 interface Kev { cve: string; vendor: string; product: string; name: string; description: string; required_action: string; links: string[]; date_added: string; ransomware: boolean; has_template: boolean }
@@ -30,14 +30,14 @@ const startOfMonth = () => { const d = new Date(); return new Date(d.getFullYear
 const renewsOn = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1) }
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const renewDay = () => renewsOn().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const budgetStop = () => `this month's AI budget of ${num(aiConfigStore.get().monthly_budget)} tokens is used up, so AI jobs are stopped until it renews on ${renewDay()}. An administrator can raise the budget in Settings, AI assistant.`
+const budgetStop = () => `this month's AI budget of ${num(aiConfigStore.get().monthly_budget ?? 0)} tokens is used up, so AI jobs are stopped until it renews on ${renewDay()}. An administrator can raise the budget in Settings, AI assistant.`
 
 /** The backend's pause of scheduled AI jobs (response plans, Actor "system"): from 80 % of the month's shared budget spent, and when it is
  *  used up, the job gets 429 budget_reached before anything is done (no run, no activity row). Null while it may go on. */
 export function scheduledPause(): Response | null {
   const budget = aiConfigStore.get().monthly_budget
   const used = monthTokens()
-  if (used < budget * 0.8) return null
+  if (budget == null || used < budget * 0.8) return null // unlimited: no pause
   const text = used >= budget ? budgetStop().replace(/^t/, 'T')
     : `Scheduled AI jobs such as response plans pause at 80 % of this month's AI budget, so questions and explanations keep the rest. They start again when the budget renews on ${renewDay()} or an administrator raises it in Settings, AI assistant.`
   return fail(429, 'budget_reached', text, { retry_after: Math.max(Math.ceil((renewsOn().getTime() - Date.now()) / 1000), 1) })
@@ -47,9 +47,14 @@ export function scheduledPause(): Response | null {
  *  Actor "system": no call, no activity row, 429 budget_reached naming the profile). The text, or null while a profile can take it. */
 export function scheduledProfileStop(job: AiJob): string | null {
   const cands = aiCandidates(job)
-  if (cands.length === 0 || cands.some((p) => profileUsed(p) < p.monthly_budget)) return null
-  return `The monthly budget of the AI profile ${cands[cands.length - 1]!.name} is used up and no other profile could take ${JOB_NAME[job]}, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on ${renewDay()}.`
+  if (cands.length === 0 || cands.some((p) => !ownLimitUsedUp(p))) return null
+  return profileStopText(cands[cands.length - 1]!, job)
 }
+
+/** A profile whose own monthly limit is used up (a profile without one is limited by the box's budget alone). */
+const ownLimitUsedUp = (p: StoredProfile) => p.monthly_budget != null && profileUsed(p) >= p.monthly_budget
+/** The backend's text (run.go profileBudgetStop): names the profile's own limit, which raising the box's budget does not lift. */
+const profileStopText = (p: StoredProfile, job: AiJob) => `The AI profile ${p.name} has used its own monthly limit of ${num(p.monthly_budget ?? 0)} tokens and no other profile could take ${JOB_NAME[job]}, so nothing was sent. This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit), or add a fallback profile. It renews on ${renewDay()}.`
 
 // Sample history so the gauge and the log have figures at once (sample data, not real calls). A clean install: empty.
 const sampleRuns = collection<AiRun[]>('ai_sample_runs', () => {
@@ -110,11 +115,17 @@ const research = collection<{ mode: 'economy' | 'balanced' | 'thorough'; share: 
 const RESEARCH_ESTIMATES = { economy: { tokens: 20_000, measured: false }, balanced: { tokens: 70_000, measured: false }, thorough: { tokens: 200_000, measured: false } }
 /** Today's automatic reads are used up (the possible findings' cause ai_budget). */
 export const autoReadReached = () => { const a = autoReads.get(); return a.on && a.today >= a.daily }
+/** The safety limits (modules/ai guards.go): null = off; the pause of background jobs by the hourly limit, null while they run. */
+export const aiLimitsStore = collection<{ run_limit: number | null; conversation_limit: number | null; repeat_limit: number | null; hourly_limit: number | null; paused: { at: string; tokens: number; limit: number } | null }>('ai_limits_v2',
+  () => ({ run_limit: 2_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000, paused: null }))
+const lastHourTokens = () => { const since = Date.now() - 3600_000; return allRuns().filter((r) => new Date(r.ts).getTime() >= since).reduce((n, r) => n + r.tokens_in + r.tokens_out, 0) }
+
 /** The automatic reading runs by itself (Settings, AI assistant). */
 export const autoReadOn = () => autoReads.get().on
 const view = (): AiConfigView => { const c = aiConfigStore.get(); const autoRead = autoReads.get(); return { configured: c.configured, tier: c.tier, monthly_budget: c.monthly_budget, month_used: monthTokens(), renews_on: isoDate(renewsOn()), redact_pii: c.redact_pii, tier_estimates: ESTIMATES, jobs_ready: jobsReady(),
   auto_read: autoRead.on, daily_reads: autoRead.daily, reads_today: Math.min(autoRead.today, autoRead.daily),
-  research_mode: research.get().mode, research_share: research.get().share, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES } }
+  research_mode: research.get().mode, research_share: research.get().share, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES,
+  run_limit: aiLimitsStore.get().run_limit, repeat_limit: aiLimitsStore.get().repeat_limit, hourly_limit: aiLimitsStore.get().hourly_limit, conversation_limit: aiLimitsStore.get().conversation_limit, last_hour_tokens: lastHourTokens(), paused: aiLimitsStore.get().paused } }
 
 /** `configured` (shared with other modules) = at least one usable profile; provider/model/key mirror the first usable profile. */
 function syncConfig() {
@@ -147,21 +158,21 @@ function runJob(job: AiJob, tin: number, tout: number, target?: string, act: Act
     recordActivity({ job, profile: '', model: cfg.model, hooks: act.hooks ?? [], tools: act.tools ?? [], input: act.input ?? `${job}:${target ?? ''}`, output: '', summary: `${status === 'capped' ? 'Not sent' : 'No profile answered'}: ${reason}`, tokens_in: 0, tokens_out: 0, result: 'error', trigger: act.trigger })
     return { error: refusal ?? fail(429, 'budget_reached', reason) }
   }
-  if (used >= cfg.monthly_budget) return capped(budgetStop().replace(/^t/, 'T'))
+  if (cfg.monthly_budget != null && used >= cfg.monthly_budget) return capped(budgetStop().replace(/^t/, 'T'))
   const cands = aiCandidates(job)
   let pick: StoredProfile | undefined
   let idx = -1
   const why: string[] = []
   for (const [i, p] of cands.entries()) {
     if (/unreachable|timeout/.test(p.base_url)) { why.push(`${p.name}: no answer`); continue }
-    if (profileUsed(p) >= p.monthly_budget) { why.push(`${p.name}: monthly budget reached`); continue }
+    if (ownLimitUsedUp(p)) { why.push(`${p.name}: monthly budget reached`); continue }
     pick = p; idx = i; break
   }
   if (!pick) {
     const reason = `No AI profile could answer ${JOB_NAME[job]} (${why.join('; ')}). Check the profiles in Settings, AI assistant, or add a fallback.`
     // Every profile out of its own monthly budget is the budget's stop (429 budget_reached), as on the box
-    const out = cands.find((p) => profileUsed(p) >= p.monthly_budget)
-    if (out && why.every((w) => w.endsWith('monthly budget reached'))) return capped(reason, 'capped', fail(429, 'budget_reached', `The monthly budget of the AI profile ${out.name} is used up and no other profile could take ${JOB_NAME[job]}, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on ${renewDay()}.`))
+    const out = cands.find(ownLimitUsedUp)
+    if (out && why.every((w) => w.endsWith('monthly budget reached'))) return capped(reason, 'capped', fail(429, 'budget_reached', profileStopText(out, job)))
     return capped(reason, 'failed', fail(409, 'ai_unavailable', reason))
   }
   recordAiRun(job, tin, tout, target, pick, idx > 0)
@@ -202,10 +213,10 @@ function checkProfile(b: Partial<ProfileInput>, existing?: StoredProfile): Respo
   return { name, url, key, keepOld, style }
 }
 function toStored(b: ProfileInput, ok: { name: string; url: URL; key: string | null; keepOld: boolean; style: ProfileInput['api_style'] }, id: string, existing?: StoredProfile): StoredProfile {
-  const cap = Number(b.monthly_budget)
+  const cap = b.monthly_budget == null ? null : Number(b.monthly_budget)
   return { id, name: ok.name, kind: b.kind, api_style: ok.style, base_url: ok.url.toString().replace(/\/$/, ''), model: b.model, key_last4: ok.key ? ok.key.slice(-4) : ok.keepOld ? existing!.key_last4 : null, location: b.location, monthly_budget: cap }
 }
-const capError = (b: Partial<ProfileInput>) => { const c = Number(b.monthly_budget); return !Number.isInteger(c) || c < 1000 || c > 150_000_000 ? fail(400, 'invalid_cap', 'The profile\'s monthly budget must be a whole number of tokens from 1000 to 150000000.') : null }
+const capError = (b: Partial<ProfileInput>) => { if (b.monthly_budget == null) return null; const c = Number(b.monthly_budget); return !Number.isSafeInteger(c) || c < 1 ? fail(400, 'invalid_cap', 'The profile\'s own monthly limit must be a whole number of tokens of at least 1, or none.') : null }
 
 // ---- Job assignments
 const allowed = (p: StoredProfile, job: AiJob, internalOnly: boolean) => aiProfileUsable(p) && !(internalOnly && AI_JOBS.find((j) => j.id === job)?.data === 'internal' && p.location !== 'internal')
@@ -248,7 +259,27 @@ function suggest(internalOnly: boolean): Assignments {
 // ---- Saved results (key: CVE or level)
 const explains = collection<Record<string, ExplainResult>>('ai_explains', () => ({}))
 const news = collection<Record<string, NewsResult>>('ai_news', () => ({}))
-const asks = collection<AskResult[]>('ai_asks', () => [])
+/** Each turn of "Ask your data" with who asked it, newest first; a conversation is the turns with its id (modules/ai ask.go: ai_result.key). */
+type StoredAsk = AskResult & { asked_by: string }
+const asks = collection<StoredAsk[]>('ai_asks_v2', () => [])
+const ASK_CONVERSATIONS = 50, ASK_TURNS = 30
+const turnsOf = (id: string) => asks.get().filter((a) => a.conversation_id === id && a.asked_by === me()).sort((a, b) => a.asked_at.localeCompare(b.asked_at))
+const strip = ({ asked_by: _by, ...a }: StoredAsk): AskResult => ({ ...a, memories_suggested: 0 })
+const titleOf = (q: string) => (q.length > 80 ? `${q.slice(0, 79).trim()}…` : q)
+function conversationsOf(user: string): Conversation[] {
+  const by = new Map<string, StoredAsk[]>()
+  for (const a of asks.get()) if (a.asked_by === user) by.set(a.conversation_id, [...(by.get(a.conversation_id) ?? []), a])
+  return [...by.entries()].map(([id, l]) => {
+    const s = [...l].sort((a, b) => a.asked_at.localeCompare(b.asked_at))
+    return { id, title: titleOf(s[0]!.question), started_at: s[0]!.asked_at, updated_at: s[s.length - 1]!.asked_at, turns: s.length }
+  }).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, ASK_CONVERSATIONS)
+}
+/** Keeps a turn and the person's 50 most recently used conversations, as the box does. */
+function keepAsk(a: AskResult) {
+  asks.update((l) => [{ ...a, asked_by: me() }, ...l])
+  const keep = new Set(conversationsOf(me()).map((c) => c.id))
+  asks.update((l) => l.filter((x) => x.asked_by !== me() || keep.has(x.conversation_id)))
+}
 const digests = collection<Record<string, LogDigest>>('ai_log_digests', () => ({}))
 
 const vulnOf = (id: string) => vulns.find((v) => v.cve === id.toUpperCase())
@@ -332,20 +363,33 @@ export const handlers = [
   ...activityHandlers,
   ...askConnectionHandlers,
   http.get(`${API}/ai/config`, () => guard('viewer') ?? HttpResponse.json(view())),
+  http.post(`${API}/ai/pause/resume`, () => {
+    const denied = guard('admin'); if (denied) return denied
+    if (!aiLimitsStore.get().paused) return fail(409, 'not_paused', 'Background AI jobs are not paused.')
+    aiLimitsStore.update((l) => ({ ...l, paused: null }))
+    audit('ai.resume', 'background', 'Background AI jobs resumed.')
+    return HttpResponse.json({ resumed: true })
+  }),
   http.put(`${API}/ai/config`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<ConfigInput>(request)
     if (!['min', 'med', 'max'].includes(String(b.tier))) return fail(400, 'invalid_tier', 'Pick a tier: minimum, medium or maximum.')
-    const cap = Number(b.monthly_budget)
-    if (!Number.isInteger(cap) || cap < 1000 || cap > 150_000_000) return fail(400, 'invalid_cap', 'The monthly AI budget must be a whole number of tokens from 1000 to 150000000.')
+    const cap = b.monthly_budget == null ? null : Number(b.monthly_budget) // null: unlimited
+    if (cap !== null && (!Number.isSafeInteger(cap) || cap < 1)) return fail(400, 'invalid_cap', 'The monthly AI budget must be a whole number of tokens of at least 1, or unlimited.')
     if (b.daily_reads !== undefined && (!Number.isInteger(b.daily_reads) || b.daily_reads < 1 || b.daily_reads > 5000)) return fail(400, 'invalid_daily_reads', 'The automatic reads a day must be a whole number from 1 to 5000.')
     if (b.research_mode !== undefined && !['economy', 'balanced', 'thorough'].includes(b.research_mode)) return fail(400, 'invalid_research_mode', 'Pick a research mode: economy, balanced or thorough.')
     if (b.research_share !== undefined && (!Number.isInteger(b.research_share) || b.research_share < 1 || b.research_share > 100)) return fail(400, 'invalid_research_share', 'The research share must be a whole percent from 1 to 100.')
     aiConfigStore.update((c) => ({ ...c, tier: b.tier as AiTier, monthly_budget: cap, redact_pii: b.redact_pii !== false }))
     research.update((r) => ({ ...r, mode: b.research_mode ?? r.mode, share: b.research_share ?? r.share }))
+    for (const k of ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const) {
+      const v = b[k]
+      if (v === undefined) continue
+      if (v !== null && (!Number.isSafeInteger(v) || v < 1 || (k === 'repeat_limit' && v > 1000))) return fail(400, 'invalid_limit', 'A safety limit must be a whole number of at least 1, or off.')
+      aiLimitsStore.update((l) => ({ ...l, [k]: v }))
+    }
     autoReads.update((a) => ({ ...a, on: b.auto_read ?? a.on, daily: b.daily_reads ?? a.daily }))
     const autoRead = autoReads.get()
-    audit('ai.config', 'tier', `tier=${b.tier}, monthly_budget=${cap}, redact_pii=${b.redact_pii !== false}, auto_read=${autoRead.on}, daily_reads=${autoRead.daily}`)
+    audit('ai.config', 'tier', `tier=${b.tier}, monthly_budget=${cap ?? 'unlimited'}, redact_pii=${b.redact_pii !== false}, auto_read=${autoRead.on}, daily_reads=${autoRead.daily}`)
     return HttpResponse.json(view())
   }),
 
@@ -447,14 +491,33 @@ export const handlers = [
 
   http.get(`${API}/ai/usage`, () => guard('viewer') ?? HttpResponse.json(usage())),
   http.get(`${API}/ai/runs`, () => guard('viewer') ?? HttpResponse.json({ items: allRuns().slice(0, 200) })),
-  http.get(`${API}/ai/asks`, () => guard('viewer') ?? HttpResponse.json({ items: asks.get() })),
+  http.get(`${API}/ai/conversations`, () => guard('viewer') ?? HttpResponse.json({ items: conversationsOf(me()) })),
+  http.get(`${API}/ai/conversations/:id`, ({ params }) => {
+    const denied = guard('viewer'); if (denied) return denied
+    const turns = turnsOf(String(params.id))
+    if (!turns.length) return fail(404, 'conversation_not_found', 'This conversation does not exist, or it was removed. Start a new one.')
+    return HttpResponse.json({ id: String(params.id), title: titleOf(turns[0]!.question), turns: turns.map(strip) })
+  }),
+  http.delete(`${API}/ai/conversations/:id`, ({ params }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const n = turnsOf(String(params.id)).length
+    if (!n) return fail(404, 'conversation_not_found', 'This conversation does not exist, or it was removed. Start a new one.')
+    asks.update((l) => l.filter((a) => !(a.conversation_id === String(params.id) && a.asked_by === me())))
+    return HttpResponse.json({ deleted: n })
+  }),
 
   http.post(`${API}/ai/ask`, async ({ request }) => {
     const denied = guard('operator'); if (denied) return denied
-    const b = await body<{ question: string }>(request)
+    const b = await body<{ question: string; conversation_id?: string }>(request)
     const q = String(b.question ?? '').trim()
     if (!aiAvailable('ask-my-data')) return notReady('ask-my-data')
     if (q.length < 3 || q.length > 500) return fail(400, 'invalid_question', 'The question must be 3 to 500 characters. For example: "Which machines still expose RDP?"')
+    const conversation_id = b.conversation_id ?? newId('chat')
+    if (b.conversation_id) {
+      const n = turnsOf(b.conversation_id).length
+      if (!n) return fail(404, 'conversation_not_found', 'This conversation does not exist, or it was removed. Start a new one.')
+      if (n >= ASK_TURNS) return fail(409, 'conversation_full', `This conversation has reached ${ASK_TURNS} questions. Start a new conversation; the earlier ones stay in the list.`)
+    }
     if (skillsView().find((k) => k.id === 'ask-my-data')?.enabled === false) return fail(409, 'skill_off', 'The "Ask your data" skill is turned off. Turn it on in Settings, AI assistant, Skills.')
     // A hook before sending to the AI (S-AI-7): block/hold means no AI call and no tokens spent; mask means the masked question goes on and is the one stored.
     const defs = activeDefs()
@@ -462,8 +525,8 @@ export const handlers = [
     const at = (step: AskHookHit['step'], hits: HookHit[], tool?: string): AskHookHit[] => hits.map((h) => ({ ...h, step, ...(tool ? { tool } : {}) }))
     const hooks: AskHookHit[] = at('question', pre.hits)
     if (pre.outcome === 'blocked' || pre.outcome === 'held') {
-      const refused: AskResult = { id: newId('ask'), question: pre.hits.some((h) => h.id === 'block-pii') ? '[question hidden: contains personal data]' : q, asked_at: nowIso(), answer: [pre.text], table: null, tool_calls: [], citations: [], model: '', profile: '', tokens: { input: 0, output: 0 }, hooks, memories_suggested: 0 }
-      asks.update((l) => [refused, ...l].slice(0, 10))
+      const refused: AskResult = { id: newId('ask'), conversation_id, question: pre.hits.some((h) => h.id === 'block-pii') ? '[question hidden: contains personal data]' : q, asked_at: nowIso(), answer: [pre.text], table: null, tool_calls: [], citations: [], model: '', profile: '', tokens: { input: 0, output: 0 }, hooks, memories_suggested: 0 }
+      keepAsk(refused)
       recordActivity({ job: 'ask-my-data', profile: '', model: '', hooks: pre.hits.map((h) => h.name), tools: [], input: q, output: pre.text, summary: `Question not sent: ${pre.text}`, tokens_in: 0, tokens_out: 0, result: 'blocked_by_hook' })
       return HttpResponse.json(refused)
     }
@@ -489,8 +552,8 @@ export const handlers = [
     const words = new Set(sent.toLowerCase().split(/[^a-z0-9-]+/).filter((w) => w.length >= 5))
     memoryStore.update((l) => l.map((m) => (m.enabled && m.text.toLowerCase().split(/[^a-z0-9-]+/).some((w) => words.has(w)) ? { ...m, last_used_at: nowIso() } : m)))
     const uniq = hooks.filter((h, i) => hooks.findIndex((x) => x.id === h.id && x.action === h.action && x.when === h.when && x.message === h.message && x.step === h.step && x.tool === h.tool) === i)
-    const res: AskResult = { id: newId('ask'), question: sent, asked_at: nowIso(), ...ans, model: c.profile!.model, profile: c.profile!.name, tokens: { input: tin, output: tout }, hooks: uniq, memories_suggested: 0 }
-    asks.update((l) => [res, ...l].slice(0, 10))
+    const res: AskResult = { id: newId('ask'), conversation_id, question: sent, asked_at: nowIso(), ...ans, model: c.profile!.model, profile: c.profile!.name, tokens: { input: tin, output: tout }, hooks: uniq, memories_suggested: 0 }
+    keepAsk(res)
     // memory suggestions (S-AI-7): at most one per answer that used a tool, only while allowed, never the same text twice; history reads back 0
     const fact = 'FW-HQ is the only firewall and the gateway of the office network.'
     const fresh = !stop && ans.tool_calls.length > 0 && memorySettings.get().suggest_enabled && !suggestionsStore.get().some((x) => x.text === fact) && !memoryStore.get().some((x) => x.text === fact) && !rejectedTexts.get().includes(fact)

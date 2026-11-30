@@ -15,6 +15,102 @@ import (
 )
 
 // Encode implements json.Marshaler.
+func (s *AiDeleteAiConversationsIDOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiDeleteAiConversationsIDOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("deleted")
+		e.Int(s.Deleted)
+	}
+}
+
+var jsonFieldsNameOfAiDeleteAiConversationsIDOK = [1]string{
+	0: "deleted",
+}
+
+// Decode decodes AiDeleteAiConversationsIDOK from json.
+func (s *AiDeleteAiConversationsIDOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiDeleteAiConversationsIDOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "deleted":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Deleted = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deleted\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiDeleteAiConversationsIDOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiDeleteAiConversationsIDOK) {
+					name = jsonFieldsNameOfAiDeleteAiConversationsIDOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiDeleteAiConversationsIDOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiDeleteAiConversationsIDOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AiDeleteAiProfilesIDOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -1609,1425 +1705,6 @@ func (s *AiGetAiAskConnectionsOKItemsItem) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *AiGetAiAsksOK) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOK) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("items")
-		e.ArrStart()
-		for _, elem := range s.Items {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOK = [1]string{
-	0: "items",
-}
-
-// Decode decodes AiGetAiAsksOK from json.
-func (s *AiGetAiAsksOK) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOK to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "items":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Items = make([]AiGetAiAsksOKItemsItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem AiGetAiAsksOKItemsItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Items = append(s.Items, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"items\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOK")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOK) {
-					name = jsonFieldsNameOfAiGetAiAsksOK[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOK) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOK) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("answer")
-		e.ArrStart()
-		for _, elem := range s.Answer {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-	{
-		e.FieldStart("asked_at")
-		json.EncodeDateTime(e, s.AskedAt)
-	}
-	{
-		e.FieldStart("citations")
-		e.ArrStart()
-		for _, elem := range s.Citations {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-	{
-		e.FieldStart("hooks")
-		e.ArrStart()
-		for _, elem := range s.Hooks {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-	{
-		e.FieldStart("id")
-		e.Str(s.ID)
-	}
-	{
-		e.FieldStart("memories_suggested")
-		e.Int(s.MemoriesSuggested)
-	}
-	{
-		e.FieldStart("model")
-		e.Str(s.Model)
-	}
-	{
-		e.FieldStart("profile")
-		e.Str(s.Profile)
-	}
-	{
-		e.FieldStart("question")
-		e.Str(s.Question)
-	}
-	{
-		e.FieldStart("table")
-		s.Table.Encode(e)
-	}
-	{
-		e.FieldStart("tokens")
-		s.Tokens.Encode(e)
-	}
-	{
-		e.FieldStart("tool_calls")
-		e.ArrStart()
-		for _, elem := range s.ToolCalls {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItem = [12]string{
-	0:  "answer",
-	1:  "asked_at",
-	2:  "citations",
-	3:  "hooks",
-	4:  "id",
-	5:  "memories_suggested",
-	6:  "model",
-	7:  "profile",
-	8:  "question",
-	9:  "table",
-	10: "tokens",
-	11: "tool_calls",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItem from json.
-func (s *AiGetAiAsksOKItemsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItem to nil")
-	}
-	var requiredBitSet [2]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "answer":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Answer = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Answer = append(s.Answer, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"answer\"")
-			}
-		case "asked_at":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := json.DecodeDateTime(d)
-				s.AskedAt = v
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"asked_at\"")
-			}
-		case "citations":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				s.Citations = make([]AiGetAiAsksOKItemsItemCitationsItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem AiGetAiAsksOKItemsItemCitationsItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Citations = append(s.Citations, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"citations\"")
-			}
-		case "hooks":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				s.Hooks = make([]AiGetAiAsksOKItemsItemHooksItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem AiGetAiAsksOKItemsItemHooksItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Hooks = append(s.Hooks, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"hooks\"")
-			}
-		case "id":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				v, err := d.Str()
-				s.ID = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"id\"")
-			}
-		case "memories_suggested":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				v, err := d.Int()
-				s.MemoriesSuggested = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"memories_suggested\"")
-			}
-		case "model":
-			requiredBitSet[0] |= 1 << 6
-			if err := func() error {
-				v, err := d.Str()
-				s.Model = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"model\"")
-			}
-		case "profile":
-			requiredBitSet[0] |= 1 << 7
-			if err := func() error {
-				v, err := d.Str()
-				s.Profile = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"profile\"")
-			}
-		case "question":
-			requiredBitSet[1] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Question = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"question\"")
-			}
-		case "table":
-			requiredBitSet[1] |= 1 << 1
-			if err := func() error {
-				if err := s.Table.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"table\"")
-			}
-		case "tokens":
-			requiredBitSet[1] |= 1 << 2
-			if err := func() error {
-				if err := s.Tokens.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"tokens\"")
-			}
-		case "tool_calls":
-			requiredBitSet[1] |= 1 << 3
-			if err := func() error {
-				s.ToolCalls = make([]AiGetAiAsksOKItemsItemToolCallsItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem AiGetAiAsksOKItemsItemToolCallsItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.ToolCalls = append(s.ToolCalls, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"tool_calls\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
-		0b11111111,
-		0b00001111,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItem) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("title")
-		e.Str(s.Title)
-	}
-	{
-		if s.URL.Set {
-			e.FieldStart("url")
-			s.URL.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItemCitationsItem = [2]string{
-	0: "title",
-	1: "url",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemCitationsItem from json.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemCitationsItem to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "title":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Title = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"title\"")
-			}
-		case "url":
-			if err := func() error {
-				s.URL.Reset()
-				if err := s.URL.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"url\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItemCitationsItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItemCitationsItem) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItemCitationsItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItemHooksItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("action")
-		s.Action.Encode(e)
-	}
-	{
-		e.FieldStart("id")
-		e.Str(s.ID)
-	}
-	{
-		e.FieldStart("kind")
-		s.Kind.Encode(e)
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		e.FieldStart("name")
-		e.Str(s.Name)
-	}
-	{
-		e.FieldStart("step")
-		s.Step.Encode(e)
-	}
-	{
-		if s.Tool.Set {
-			e.FieldStart("tool")
-			s.Tool.Encode(e)
-		}
-	}
-	{
-		e.FieldStart("when")
-		s.When.Encode(e)
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItemHooksItem = [8]string{
-	0: "action",
-	1: "id",
-	2: "kind",
-	3: "message",
-	4: "name",
-	5: "step",
-	6: "tool",
-	7: "when",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemHooksItem from json.
-func (s *AiGetAiAsksOKItemsItemHooksItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemHooksItem to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "action":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.Action.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"action\"")
-			}
-		case "id":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.ID = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"id\"")
-			}
-		case "kind":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Kind.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"kind\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "name":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				v, err := d.Str()
-				s.Name = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"name\"")
-			}
-		case "step":
-			requiredBitSet[0] |= 1 << 5
-			if err := func() error {
-				if err := s.Step.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"step\"")
-			}
-		case "tool":
-			if err := func() error {
-				s.Tool.Reset()
-				if err := s.Tool.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"tool\"")
-			}
-		case "when":
-			requiredBitSet[0] |= 1 << 7
-			if err := func() error {
-				if err := s.When.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"when\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItemHooksItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b10111111,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItemHooksItem) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItemHooksItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AiGetAiAsksOKItemsItemHooksItemAction as json.
-func (s AiGetAiAsksOKItemsItemHooksItemAction) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemHooksItemAction from json.
-func (s *AiGetAiAsksOKItemsItemHooksItemAction) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemHooksItemAction to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch AiGetAiAsksOKItemsItemHooksItemAction(v) {
-	case AiGetAiAsksOKItemsItemHooksItemActionBlock:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionBlock
-	case AiGetAiAsksOKItemsItemHooksItemActionMask:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionMask
-	case AiGetAiAsksOKItemsItemHooksItemActionApprove:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionApprove
-	default:
-		*s = AiGetAiAsksOKItemsItemHooksItemAction(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemAction) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemAction) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AiGetAiAsksOKItemsItemHooksItemKind as json.
-func (s AiGetAiAsksOKItemsItemHooksItemKind) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemHooksItemKind from json.
-func (s *AiGetAiAsksOKItemsItemHooksItemKind) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemHooksItemKind to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch AiGetAiAsksOKItemsItemHooksItemKind(v) {
-	case AiGetAiAsksOKItemsItemHooksItemKindBuiltin:
-		*s = AiGetAiAsksOKItemsItemHooksItemKindBuiltin
-	case AiGetAiAsksOKItemsItemHooksItemKindCustom:
-		*s = AiGetAiAsksOKItemsItemHooksItemKindCustom
-	default:
-		*s = AiGetAiAsksOKItemsItemHooksItemKind(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemKind) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemKind) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AiGetAiAsksOKItemsItemHooksItemStep as json.
-func (s AiGetAiAsksOKItemsItemHooksItemStep) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemHooksItemStep from json.
-func (s *AiGetAiAsksOKItemsItemHooksItemStep) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemHooksItemStep to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch AiGetAiAsksOKItemsItemHooksItemStep(v) {
-	case AiGetAiAsksOKItemsItemHooksItemStepQuestion:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepQuestion
-	case AiGetAiAsksOKItemsItemHooksItemStepToolCall:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepToolCall
-	case AiGetAiAsksOKItemsItemHooksItemStepToolResult:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepToolResult
-	case AiGetAiAsksOKItemsItemHooksItemStepAnswer:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepAnswer
-	default:
-		*s = AiGetAiAsksOKItemsItemHooksItemStep(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemStep) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemStep) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes AiGetAiAsksOKItemsItemHooksItemWhen as json.
-func (s AiGetAiAsksOKItemsItemHooksItemWhen) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemHooksItemWhen from json.
-func (s *AiGetAiAsksOKItemsItemHooksItemWhen) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemHooksItemWhen to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch AiGetAiAsksOKItemsItemHooksItemWhen(v) {
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi
-	case AiGetAiAsksOKItemsItemHooksItemWhenAfterAi:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenAfterAi
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool
-	default:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhen(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemWhen) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemWhen) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItemTable) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItemTable) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("columns")
-		e.ArrStart()
-		for _, elem := range s.Columns {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-	{
-		e.FieldStart("rows")
-		e.ArrStart()
-		for _, elem := range s.Rows {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItemTable = [2]string{
-	0: "columns",
-	1: "rows",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemTable from json.
-func (s *AiGetAiAsksOKItemsItemTable) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemTable to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "columns":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Columns = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Columns = append(s.Columns, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"columns\"")
-			}
-		case "rows":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				s.Rows = make([]AiGetAiAsksOKItemsItemTableRowsItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem AiGetAiAsksOKItemsItemTableRowsItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Rows = append(s.Rows, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"rows\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItemTable")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItemTable) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItemTable[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItemTable) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemTable) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("cells")
-		e.ArrStart()
-		for _, elem := range s.Cells {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-	{
-		if s.Href.Set {
-			e.FieldStart("href")
-			s.Href.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItemTableRowsItem = [2]string{
-	0: "cells",
-	1: "href",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemTableRowsItem from json.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemTableRowsItem to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "cells":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				s.Cells = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Cells = append(s.Cells, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"cells\"")
-			}
-		case "href":
-			if err := func() error {
-				s.Href.Reset()
-				if err := s.Href.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"href\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItemTableRowsItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000001,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItemTableRowsItem) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItemTableRowsItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItemTokens) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItemTokens) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("input")
-		e.Int(s.Input)
-	}
-	{
-		e.FieldStart("output")
-		e.Int(s.Output)
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItemTokens = [2]string{
-	0: "input",
-	1: "output",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemTokens from json.
-func (s *AiGetAiAsksOKItemsItemTokens) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemTokens to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "input":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Int()
-				s.Input = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"input\"")
-			}
-		case "output":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Int()
-				s.Output = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"output\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItemTokens")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItemTokens) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItemTokens[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItemTokens) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemTokens) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("args")
-		e.Str(s.Args)
-	}
-	{
-		e.FieldStart("result")
-		e.Str(s.Result)
-	}
-	{
-		e.FieldStart("tool")
-		e.Str(s.Tool)
-	}
-}
-
-var jsonFieldsNameOfAiGetAiAsksOKItemsItemToolCallsItem = [3]string{
-	0: "args",
-	1: "result",
-	2: "tool",
-}
-
-// Decode decodes AiGetAiAsksOKItemsItemToolCallsItem from json.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode AiGetAiAsksOKItemsItemToolCallsItem to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "args":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Args = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"args\"")
-			}
-		case "result":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Result = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"result\"")
-			}
-		case "tool":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				v, err := d.Str()
-				s.Tool = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"tool\"")
-			}
-		default:
-			return errors.Errorf("unexpected field %q", k)
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode AiGetAiAsksOKItemsItemToolCallsItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000111,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfAiGetAiAsksOKItemsItemToolCallsItem) {
-					name = jsonFieldsNameOfAiGetAiAsksOKItemsItemToolCallsItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
 func (s *AiGetAiAssignmentsOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -3593,12 +2270,24 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Configured)
 	}
 	{
+		e.FieldStart("conversation_limit")
+		s.ConversationLimit.Encode(e)
+	}
+	{
 		e.FieldStart("daily_reads")
 		e.Int(s.DailyReads)
 	}
 	{
+		e.FieldStart("hourly_limit")
+		s.HourlyLimit.Encode(e)
+	}
+	{
 		e.FieldStart("jobs_ready")
 		s.JobsReady.Encode(e)
+	}
+	{
+		e.FieldStart("last_hour_tokens")
+		e.Int(s.LastHourTokens)
 	}
 	{
 		e.FieldStart("month_used")
@@ -3606,7 +2295,11 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
+	}
+	{
+		e.FieldStart("paused")
+		s.Paused.Encode(e)
 	}
 	{
 		e.FieldStart("reads_today")
@@ -3619,6 +2312,10 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("renews_on")
 		e.Str(s.RenewsOn)
+	}
+	{
+		e.FieldStart("repeat_limit")
+		s.RepeatLimit.Encode(e)
 	}
 	{
 		e.FieldStart("research_estimates")
@@ -3637,6 +2334,10 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 		e.Int(s.ResearchUsedMonth)
 	}
 	{
+		e.FieldStart("run_limit")
+		s.RunLimit.Encode(e)
+	}
+	{
 		e.FieldStart("tier")
 		s.Tier.Encode(e)
 	}
@@ -3646,22 +2347,28 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAiGetAiConfigOK = [15]string{
+var jsonFieldsNameOfAiGetAiConfigOK = [21]string{
 	0:  "auto_read",
 	1:  "configured",
-	2:  "daily_reads",
-	3:  "jobs_ready",
-	4:  "month_used",
-	5:  "monthly_budget",
-	6:  "reads_today",
-	7:  "redact_pii",
-	8:  "renews_on",
-	9:  "research_estimates",
-	10: "research_mode",
-	11: "research_share",
-	12: "research_used_month",
-	13: "tier",
-	14: "tier_estimates",
+	2:  "conversation_limit",
+	3:  "daily_reads",
+	4:  "hourly_limit",
+	5:  "jobs_ready",
+	6:  "last_hour_tokens",
+	7:  "month_used",
+	8:  "monthly_budget",
+	9:  "paused",
+	10: "reads_today",
+	11: "redact_pii",
+	12: "renews_on",
+	13: "repeat_limit",
+	14: "research_estimates",
+	15: "research_mode",
+	16: "research_share",
+	17: "research_used_month",
+	18: "run_limit",
+	19: "tier",
+	20: "tier_estimates",
 }
 
 // Decode decodes AiGetAiConfigOK from json.
@@ -3669,7 +2376,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode AiGetAiConfigOK to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -3697,8 +2404,18 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"configured\"")
 			}
-		case "daily_reads":
+		case "conversation_limit":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.ConversationLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"conversation_limit\"")
+			}
+		case "daily_reads":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.DailyReads = int(v)
@@ -3709,8 +2426,18 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"daily_reads\"")
 			}
+		case "hourly_limit":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.HourlyLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hourly_limit\"")
+			}
 		case "jobs_ready":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.JobsReady.Decode(d); err != nil {
 					return err
@@ -3719,8 +2446,20 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"jobs_ready\"")
 			}
+		case "last_hour_tokens":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.LastHourTokens = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_hour_tokens\"")
+			}
 		case "month_used":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.MonthUsed = int(v)
@@ -3732,19 +2471,27 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"month_used\"")
 			}
 		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"monthly_budget\"")
 			}
+		case "paused":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.Paused.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paused\"")
+			}
 		case "reads_today":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.ReadsToday = int(v)
@@ -3756,7 +2503,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reads_today\"")
 			}
 		case "redact_pii":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.RedactPii = bool(v)
@@ -3768,7 +2515,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"redact_pii\"")
 			}
 		case "renews_on":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.RenewsOn = string(v)
@@ -3779,8 +2526,18 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"renews_on\"")
 			}
+		case "repeat_limit":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.RepeatLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"repeat_limit\"")
+			}
 		case "research_estimates":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.ResearchEstimates.Decode(d); err != nil {
 					return err
@@ -3790,7 +2547,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_estimates\"")
 			}
 		case "research_mode":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.ResearchMode.Decode(d); err != nil {
 					return err
@@ -3800,7 +2557,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_mode\"")
 			}
 		case "research_share":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchShare = int(v)
@@ -3812,7 +2569,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_share\"")
 			}
 		case "research_used_month":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchUsedMonth = int(v)
@@ -3823,8 +2580,18 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"research_used_month\"")
 			}
+		case "run_limit":
+			requiredBitSet[2] |= 1 << 2
+			if err := func() error {
+				if err := s.RunLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"run_limit\"")
+			}
 		case "tier":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.Tier.Decode(d); err != nil {
 					return err
@@ -3834,7 +2601,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tier\"")
 			}
 		case "tier_estimates":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.TierEstimates.Decode(d); err != nil {
 					return err
@@ -3852,9 +2619,10 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -3952,6 +2720,136 @@ func (s AiGetAiConfigOKJobsReady) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AiGetAiConfigOKJobsReady) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConfigOKPaused) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConfigOKPaused) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("limit")
+		e.Int(s.Limit)
+	}
+	{
+		e.FieldStart("tokens")
+		e.Int(s.Tokens)
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConfigOKPaused = [3]string{
+	0: "at",
+	1: "limit",
+	2: "tokens",
+}
+
+// Decode decodes AiGetAiConfigOKPaused from json.
+func (s *AiGetAiConfigOKPaused) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConfigOKPaused to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "limit":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Limit = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"limit\"")
+			}
+		case "tokens":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Tokens = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tokens\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConfigOKPaused")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConfigOKPaused) {
+					name = jsonFieldsNameOfAiGetAiConfigOKPaused[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConfigOKPaused) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConfigOKPaused) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -4257,6 +3155,1746 @@ func (s AiGetAiConfigOKTierEstimates) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AiGetAiConfigOKTierEstimates) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
+		e.FieldStart("turns")
+		e.ArrStart()
+		for _, elem := range s.Turns {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOK = [3]string{
+	0: "id",
+	1: "title",
+	2: "turns",
+}
+
+// Decode decodes AiGetAiConversationsIDOK from json.
+func (s *AiGetAiConversationsIDOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		case "turns":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Turns = make([]AiGetAiConversationsIDOKTurnsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AiGetAiConversationsIDOKTurnsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Turns = append(s.Turns, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"turns\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOK) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("answer")
+		e.ArrStart()
+		for _, elem := range s.Answer {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("asked_at")
+		json.EncodeDateTime(e, s.AskedAt)
+	}
+	{
+		e.FieldStart("citations")
+		e.ArrStart()
+		for _, elem := range s.Citations {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("conversation_id")
+		e.Str(s.ConversationID)
+	}
+	{
+		e.FieldStart("hooks")
+		e.ArrStart()
+		for _, elem := range s.Hooks {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("memories_suggested")
+		e.Int(s.MemoriesSuggested)
+	}
+	{
+		e.FieldStart("model")
+		e.Str(s.Model)
+	}
+	{
+		e.FieldStart("profile")
+		e.Str(s.Profile)
+	}
+	{
+		e.FieldStart("question")
+		e.Str(s.Question)
+	}
+	{
+		e.FieldStart("table")
+		s.Table.Encode(e)
+	}
+	{
+		e.FieldStart("tokens")
+		s.Tokens.Encode(e)
+	}
+	{
+		e.FieldStart("tool_calls")
+		e.ArrStart()
+		for _, elem := range s.ToolCalls {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItem = [13]string{
+	0:  "answer",
+	1:  "asked_at",
+	2:  "citations",
+	3:  "conversation_id",
+	4:  "hooks",
+	5:  "id",
+	6:  "memories_suggested",
+	7:  "model",
+	8:  "profile",
+	9:  "question",
+	10: "table",
+	11: "tokens",
+	12: "tool_calls",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItem from json.
+func (s *AiGetAiConversationsIDOKTurnsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItem to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "answer":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Answer = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Answer = append(s.Answer, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"answer\"")
+			}
+		case "asked_at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.AskedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"asked_at\"")
+			}
+		case "citations":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Citations = make([]AiGetAiConversationsIDOKTurnsItemCitationsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AiGetAiConversationsIDOKTurnsItemCitationsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Citations = append(s.Citations, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"citations\"")
+			}
+		case "conversation_id":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.ConversationID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"conversation_id\"")
+			}
+		case "hooks":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.Hooks = make([]AiGetAiConversationsIDOKTurnsItemHooksItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AiGetAiConversationsIDOKTurnsItemHooksItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Hooks = append(s.Hooks, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hooks\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "memories_suggested":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.MemoriesSuggested = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"memories_suggested\"")
+			}
+		case "model":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.Model = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"model\"")
+			}
+		case "profile":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Profile = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"profile\"")
+			}
+		case "question":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Question = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"question\"")
+			}
+		case "table":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Table.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"table\"")
+			}
+		case "tokens":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				if err := s.Tokens.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tokens\"")
+			}
+		case "tool_calls":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				s.ToolCalls = make([]AiGetAiConversationsIDOKTurnsItemToolCallsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AiGetAiConversationsIDOKTurnsItemToolCallsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.ToolCalls = append(s.ToolCalls, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tool_calls\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItem) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
+		if s.URL.Set {
+			e.FieldStart("url")
+			s.URL.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemCitationsItem = [2]string{
+	0: "title",
+	1: "url",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemCitationsItem from json.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemCitationsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "title":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		case "url":
+			if err := func() error {
+				s.URL.Reset()
+				if err := s.URL.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"url\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItemCitationsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemCitationsItem) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemCitationsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("action")
+		s.Action.Encode(e)
+	}
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("step")
+		s.Step.Encode(e)
+	}
+	{
+		if s.Tool.Set {
+			e.FieldStart("tool")
+			s.Tool.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("when")
+		s.When.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemHooksItem = [8]string{
+	0: "action",
+	1: "id",
+	2: "kind",
+	3: "message",
+	4: "name",
+	5: "step",
+	6: "tool",
+	7: "when",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemHooksItem from json.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemHooksItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "action":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Action.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"action\"")
+			}
+		case "id":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "step":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				if err := s.Step.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"step\"")
+			}
+		case "tool":
+			if err := func() error {
+				s.Tool.Reset()
+				if err := s.Tool.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tool\"")
+			}
+		case "when":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.When.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"when\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItemHooksItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b10111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemHooksItem) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemHooksItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AiGetAiConversationsIDOKTurnsItemHooksItemAction as json.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemAction) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemHooksItemAction from json.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemAction) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemHooksItemAction to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemAction(v) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionMask:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionMask
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove
+	default:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemAction(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemAction) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemAction) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AiGetAiConversationsIDOKTurnsItemHooksItemKind as json.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemHooksItemKind from json.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemHooksItemKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemKind(v) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom
+	default:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AiGetAiConversationsIDOKTurnsItemHooksItemStep as json.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemStep) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemHooksItemStep from json.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemStep) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemHooksItemStep to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemStep(v) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer
+	default:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStep(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemStep) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemStep) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AiGetAiConversationsIDOKTurnsItemHooksItemWhen as json.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemWhen) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemHooksItemWhen from json.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemWhen) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemHooksItemWhen to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemWhen(v) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool
+	default:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhen(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemWhen) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemWhen) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("columns")
+		e.ArrStart()
+		for _, elem := range s.Columns {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("rows")
+		e.ArrStart()
+		for _, elem := range s.Rows {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTable = [2]string{
+	0: "columns",
+	1: "rows",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemTable from json.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemTable to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "columns":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Columns = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Columns = append(s.Columns, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"columns\"")
+			}
+		case "rows":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Rows = make([]AiGetAiConversationsIDOKTurnsItemTableRowsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AiGetAiConversationsIDOKTurnsItemTableRowsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Rows = append(s.Rows, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"rows\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItemTable")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTable) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTable[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cells")
+		e.ArrStart()
+		for _, elem := range s.Cells {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.Href.Set {
+			e.FieldStart("href")
+			s.Href.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTableRowsItem = [2]string{
+	0: "cells",
+	1: "href",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemTableRowsItem from json.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemTableRowsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cells":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Cells = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Cells = append(s.Cells, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cells\"")
+			}
+		case "href":
+			if err := func() error {
+				s.Href.Reset()
+				if err := s.Href.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"href\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItemTableRowsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTableRowsItem) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTableRowsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("input")
+		e.Int(s.Input)
+	}
+	{
+		e.FieldStart("output")
+		e.Int(s.Output)
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTokens = [2]string{
+	0: "input",
+	1: "output",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemTokens from json.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemTokens to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "input":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Input = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"input\"")
+			}
+		case "output":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Output = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"output\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItemTokens")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTokens) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemTokens[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("args")
+		e.Str(s.Args)
+	}
+	{
+		e.FieldStart("result")
+		e.Str(s.Result)
+	}
+	{
+		e.FieldStart("tool")
+		e.Str(s.Tool)
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemToolCallsItem = [3]string{
+	0: "args",
+	1: "result",
+	2: "tool",
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemToolCallsItem from json.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsIDOKTurnsItemToolCallsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "args":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Args = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"args\"")
+			}
+		case "result":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Result = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"result\"")
+			}
+		case "tool":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Tool = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tool\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsIDOKTurnsItemToolCallsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemToolCallsItem) {
+					name = jsonFieldsNameOfAiGetAiConversationsIDOKTurnsItemToolCallsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsOK = [1]string{
+	0: "items",
+}
+
+// Decode decodes AiGetAiConversationsOK from json.
+func (s *AiGetAiConversationsOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]AiGetAiConversationsOKItemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AiGetAiConversationsOKItemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsOK) {
+					name = jsonFieldsNameOfAiGetAiConversationsOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiGetAiConversationsOKItemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiGetAiConversationsOKItemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		e.Str(s.ID)
+	}
+	{
+		e.FieldStart("started_at")
+		json.EncodeDateTime(e, s.StartedAt)
+	}
+	{
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
+		e.FieldStart("turns")
+		e.Int(s.Turns)
+	}
+	{
+		e.FieldStart("updated_at")
+		json.EncodeDateTime(e, s.UpdatedAt)
+	}
+}
+
+var jsonFieldsNameOfAiGetAiConversationsOKItemsItem = [5]string{
+	0: "id",
+	1: "started_at",
+	2: "title",
+	3: "turns",
+	4: "updated_at",
+}
+
+// Decode decodes AiGetAiConversationsOKItemsItem from json.
+func (s *AiGetAiConversationsOKItemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiGetAiConversationsOKItemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "started_at":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.StartedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"started_at\"")
+			}
+		case "title":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"title\"")
+			}
+		case "turns":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int()
+				s.Turns = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"turns\"")
+			}
+		case "updated_at":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.UpdatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"updated_at\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiGetAiConversationsOKItemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiGetAiConversationsOKItemsItem) {
+					name = jsonFieldsNameOfAiGetAiConversationsOKItemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiGetAiConversationsOKItemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiGetAiConversationsOKItemsItem) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -8589,7 +9227,7 @@ func (s *AiGetAiProfilesOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("name")
@@ -8731,9 +9369,7 @@ func (s *AiGetAiProfilesOKItemsItem) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -10319,7 +10955,7 @@ func (s *AiGetAiUsageOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Float64(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("tier")
@@ -10398,9 +11034,7 @@ func (s *AiGetAiUsageOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := d.Float64()
-				s.MonthlyBudget = float64(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -11189,6 +11823,10 @@ func (s *AiPostAiAskOK) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		e.FieldStart("conversation_id")
+		e.Str(s.ConversationID)
+	}
+	{
 		e.FieldStart("hooks")
 		e.ArrStart()
 		for _, elem := range s.Hooks {
@@ -11234,19 +11872,20 @@ func (s *AiPostAiAskOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAiPostAiAskOK = [12]string{
+var jsonFieldsNameOfAiPostAiAskOK = [13]string{
 	0:  "answer",
 	1:  "asked_at",
 	2:  "citations",
-	3:  "hooks",
-	4:  "id",
-	5:  "memories_suggested",
-	6:  "model",
-	7:  "profile",
-	8:  "question",
-	9:  "table",
-	10: "tokens",
-	11: "tool_calls",
+	3:  "conversation_id",
+	4:  "hooks",
+	5:  "id",
+	6:  "memories_suggested",
+	7:  "model",
+	8:  "profile",
+	9:  "question",
+	10: "table",
+	11: "tokens",
+	12: "tool_calls",
 }
 
 // Decode decodes AiPostAiAskOK from json.
@@ -11308,8 +11947,20 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"citations\"")
 			}
-		case "hooks":
+		case "conversation_id":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.ConversationID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"conversation_id\"")
+			}
+		case "hooks":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Hooks = make([]AiPostAiAskOKHooksItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -11327,7 +11978,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"hooks\"")
 			}
 		case "id":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.ID = string(v)
@@ -11339,7 +11990,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"id\"")
 			}
 		case "memories_suggested":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := d.Int()
 				s.MemoriesSuggested = int(v)
@@ -11351,7 +12002,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"memories_suggested\"")
 			}
 		case "model":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.Model = string(v)
@@ -11363,7 +12014,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"model\"")
 			}
 		case "profile":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Profile = string(v)
@@ -11375,7 +12026,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profile\"")
 			}
 		case "question":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Question = string(v)
@@ -11387,7 +12038,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"question\"")
 			}
 		case "table":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Table.Decode(d); err != nil {
 					return err
@@ -11397,7 +12048,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"table\"")
 			}
 		case "tokens":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Tokens.Decode(d); err != nil {
 					return err
@@ -11407,7 +12058,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tokens\"")
 			}
 		case "tool_calls":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				s.ToolCalls = make([]AiPostAiAskOKToolCallsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -11435,7 +12086,7 @@ func (s *AiPostAiAskOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -12482,13 +13133,20 @@ func (s *AiPostAiAskReq) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *AiPostAiAskReq) encodeFields(e *jx.Encoder) {
 	{
+		if s.ConversationID.Set {
+			e.FieldStart("conversation_id")
+			s.ConversationID.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("question")
 		e.Str(s.Question)
 	}
 }
 
-var jsonFieldsNameOfAiPostAiAskReq = [1]string{
-	0: "question",
+var jsonFieldsNameOfAiPostAiAskReq = [2]string{
+	0: "conversation_id",
+	1: "question",
 }
 
 // Decode decodes AiPostAiAskReq from json.
@@ -12500,8 +13158,18 @@ func (s *AiPostAiAskReq) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "conversation_id":
+			if err := func() error {
+				s.ConversationID.Reset()
+				if err := s.ConversationID.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"conversation_id\"")
+			}
 		case "question":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Question = string(v)
@@ -12522,7 +13190,7 @@ func (s *AiPostAiAskReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -17920,6 +18588,102 @@ func (s *AiPostAiMemorySuggestionsIDAcceptOKSource) UnmarshalJSON(data []byte) e
 }
 
 // Encode implements json.Marshaler.
+func (s *AiPostAiPauseResumeOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiPostAiPauseResumeOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("resumed")
+		e.Bool(s.Resumed)
+	}
+}
+
+var jsonFieldsNameOfAiPostAiPauseResumeOK = [1]string{
+	0: "resumed",
+}
+
+// Decode decodes AiPostAiPauseResumeOK from json.
+func (s *AiPostAiPauseResumeOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiPostAiPauseResumeOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "resumed":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Resumed = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resumed\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiPostAiPauseResumeOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiPostAiPauseResumeOK) {
+					name = jsonFieldsNameOfAiPostAiPauseResumeOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiPostAiPauseResumeOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiPostAiPauseResumeOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AiPostAiProfilesModelsOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -18377,7 +19141,7 @@ func (s *AiPostAiProfilesOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("name")
@@ -18519,9 +19283,7 @@ func (s *AiPostAiProfilesOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -18921,8 +19683,10 @@ func (s *AiPostAiProfilesReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.Model)
 	}
 	{
-		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		if s.MonthlyBudget.Set {
+			e.FieldStart("monthly_budget")
+			s.MonthlyBudget.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("name")
@@ -19026,11 +19790,9 @@ func (s *AiPostAiProfilesReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"model\"")
 			}
 		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				s.MonthlyBudget.Reset()
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -19059,7 +19821,7 @@ func (s *AiPostAiProfilesReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11110110,
+		0b01110110,
 		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -21295,12 +22057,24 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 		e.Bool(s.Configured)
 	}
 	{
+		e.FieldStart("conversation_limit")
+		s.ConversationLimit.Encode(e)
+	}
+	{
 		e.FieldStart("daily_reads")
 		e.Int(s.DailyReads)
 	}
 	{
+		e.FieldStart("hourly_limit")
+		s.HourlyLimit.Encode(e)
+	}
+	{
 		e.FieldStart("jobs_ready")
 		s.JobsReady.Encode(e)
+	}
+	{
+		e.FieldStart("last_hour_tokens")
+		e.Int(s.LastHourTokens)
 	}
 	{
 		e.FieldStart("month_used")
@@ -21308,7 +22082,11 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
+	}
+	{
+		e.FieldStart("paused")
+		s.Paused.Encode(e)
 	}
 	{
 		e.FieldStart("reads_today")
@@ -21321,6 +22099,10 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("renews_on")
 		e.Str(s.RenewsOn)
+	}
+	{
+		e.FieldStart("repeat_limit")
+		s.RepeatLimit.Encode(e)
 	}
 	{
 		e.FieldStart("research_estimates")
@@ -21339,6 +22121,10 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 		e.Int(s.ResearchUsedMonth)
 	}
 	{
+		e.FieldStart("run_limit")
+		s.RunLimit.Encode(e)
+	}
+	{
 		e.FieldStart("tier")
 		s.Tier.Encode(e)
 	}
@@ -21348,22 +22134,28 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAiPutAiConfigOK = [15]string{
+var jsonFieldsNameOfAiPutAiConfigOK = [21]string{
 	0:  "auto_read",
 	1:  "configured",
-	2:  "daily_reads",
-	3:  "jobs_ready",
-	4:  "month_used",
-	5:  "monthly_budget",
-	6:  "reads_today",
-	7:  "redact_pii",
-	8:  "renews_on",
-	9:  "research_estimates",
-	10: "research_mode",
-	11: "research_share",
-	12: "research_used_month",
-	13: "tier",
-	14: "tier_estimates",
+	2:  "conversation_limit",
+	3:  "daily_reads",
+	4:  "hourly_limit",
+	5:  "jobs_ready",
+	6:  "last_hour_tokens",
+	7:  "month_used",
+	8:  "monthly_budget",
+	9:  "paused",
+	10: "reads_today",
+	11: "redact_pii",
+	12: "renews_on",
+	13: "repeat_limit",
+	14: "research_estimates",
+	15: "research_mode",
+	16: "research_share",
+	17: "research_used_month",
+	18: "run_limit",
+	19: "tier",
+	20: "tier_estimates",
 }
 
 // Decode decodes AiPutAiConfigOK from json.
@@ -21371,7 +22163,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode AiPutAiConfigOK to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -21399,8 +22191,18 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"configured\"")
 			}
-		case "daily_reads":
+		case "conversation_limit":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.ConversationLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"conversation_limit\"")
+			}
+		case "daily_reads":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int()
 				s.DailyReads = int(v)
@@ -21411,8 +22213,18 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"daily_reads\"")
 			}
+		case "hourly_limit":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.HourlyLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hourly_limit\"")
+			}
 		case "jobs_ready":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.JobsReady.Decode(d); err != nil {
 					return err
@@ -21421,8 +22233,20 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"jobs_ready\"")
 			}
+		case "last_hour_tokens":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int()
+				s.LastHourTokens = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"last_hour_tokens\"")
+			}
 		case "month_used":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.MonthUsed = int(v)
@@ -21434,19 +22258,27 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"month_used\"")
 			}
 		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"monthly_budget\"")
 			}
+		case "paused":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.Paused.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paused\"")
+			}
 		case "reads_today":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.ReadsToday = int(v)
@@ -21458,7 +22290,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"reads_today\"")
 			}
 		case "redact_pii":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				v, err := d.Bool()
 				s.RedactPii = bool(v)
@@ -21470,7 +22302,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"redact_pii\"")
 			}
 		case "renews_on":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.RenewsOn = string(v)
@@ -21481,8 +22313,18 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"renews_on\"")
 			}
+		case "repeat_limit":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				if err := s.RepeatLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"repeat_limit\"")
+			}
 		case "research_estimates":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 6
 			if err := func() error {
 				if err := s.ResearchEstimates.Decode(d); err != nil {
 					return err
@@ -21492,7 +22334,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_estimates\"")
 			}
 		case "research_mode":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.ResearchMode.Decode(d); err != nil {
 					return err
@@ -21502,7 +22344,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_mode\"")
 			}
 		case "research_share":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[2] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchShare = int(v)
@@ -21514,7 +22356,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_share\"")
 			}
 		case "research_used_month":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchUsedMonth = int(v)
@@ -21525,8 +22367,18 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"research_used_month\"")
 			}
+		case "run_limit":
+			requiredBitSet[2] |= 1 << 2
+			if err := func() error {
+				if err := s.RunLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"run_limit\"")
+			}
 		case "tier":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.Tier.Decode(d); err != nil {
 					return err
@@ -21536,7 +22388,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tier\"")
 			}
 		case "tier_estimates":
-			requiredBitSet[1] |= 1 << 6
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.TierEstimates.Decode(d); err != nil {
 					return err
@@ -21554,9 +22406,10 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
-		0b01111111,
+		0b11111111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -21654,6 +22507,136 @@ func (s AiPutAiConfigOKJobsReady) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AiPutAiConfigOKJobsReady) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AiPutAiConfigOKPaused) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AiPutAiConfigOKPaused) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("at")
+		json.EncodeDateTime(e, s.At)
+	}
+	{
+		e.FieldStart("limit")
+		e.Int(s.Limit)
+	}
+	{
+		e.FieldStart("tokens")
+		e.Int(s.Tokens)
+	}
+}
+
+var jsonFieldsNameOfAiPutAiConfigOKPaused = [3]string{
+	0: "at",
+	1: "limit",
+	2: "tokens",
+}
+
+// Decode decodes AiPutAiConfigOKPaused from json.
+func (s *AiPutAiConfigOKPaused) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AiPutAiConfigOKPaused to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "at":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.At = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"at\"")
+			}
+		case "limit":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Limit = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"limit\"")
+			}
+		case "tokens":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Tokens = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tokens\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AiPutAiConfigOKPaused")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAiPutAiConfigOKPaused) {
+					name = jsonFieldsNameOfAiPutAiConfigOKPaused[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AiPutAiConfigOKPaused) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AiPutAiConfigOKPaused) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -21979,18 +22962,36 @@ func (s *AiPutAiConfigReq) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ConversationLimit.Set {
+			e.FieldStart("conversation_limit")
+			s.ConversationLimit.Encode(e)
+		}
+	}
+	{
 		if s.DailyReads.Set {
 			e.FieldStart("daily_reads")
 			s.DailyReads.Encode(e)
 		}
 	}
 	{
+		if s.HourlyLimit.Set {
+			e.FieldStart("hourly_limit")
+			s.HourlyLimit.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("redact_pii")
 		e.Bool(s.RedactPii)
+	}
+	{
+		if s.RepeatLimit.Set {
+			e.FieldStart("repeat_limit")
+			s.RepeatLimit.Encode(e)
+		}
 	}
 	{
 		if s.ResearchMode.Set {
@@ -22005,19 +23006,29 @@ func (s *AiPutAiConfigReq) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.RunLimit.Set {
+			e.FieldStart("run_limit")
+			s.RunLimit.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("tier")
 		s.Tier.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfAiPutAiConfigReq = [7]string{
-	0: "auto_read",
-	1: "daily_reads",
-	2: "monthly_budget",
-	3: "redact_pii",
-	4: "research_mode",
-	5: "research_share",
-	6: "tier",
+var jsonFieldsNameOfAiPutAiConfigReq = [11]string{
+	0:  "auto_read",
+	1:  "conversation_limit",
+	2:  "daily_reads",
+	3:  "hourly_limit",
+	4:  "monthly_budget",
+	5:  "redact_pii",
+	6:  "repeat_limit",
+	7:  "research_mode",
+	8:  "research_share",
+	9:  "run_limit",
+	10: "tier",
 }
 
 // Decode decodes AiPutAiConfigReq from json.
@@ -22025,7 +23036,7 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode AiPutAiConfigReq to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -22039,6 +23050,16 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"auto_read\"")
 			}
+		case "conversation_limit":
+			if err := func() error {
+				s.ConversationLimit.Reset()
+				if err := s.ConversationLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"conversation_limit\"")
+			}
 		case "daily_reads":
 			if err := func() error {
 				s.DailyReads.Reset()
@@ -22049,12 +23070,20 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"daily_reads\"")
 			}
-		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 2
+		case "hourly_limit":
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				s.HourlyLimit.Reset()
+				if err := s.HourlyLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hourly_limit\"")
+			}
+		case "monthly_budget":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -22062,7 +23091,7 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"monthly_budget\"")
 			}
 		case "redact_pii":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Bool()
 				s.RedactPii = bool(v)
@@ -22072,6 +23101,16 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"redact_pii\"")
+			}
+		case "repeat_limit":
+			if err := func() error {
+				s.RepeatLimit.Reset()
+				if err := s.RepeatLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"repeat_limit\"")
 			}
 		case "research_mode":
 			if err := func() error {
@@ -22093,8 +23132,18 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"research_share\"")
 			}
+		case "run_limit":
+			if err := func() error {
+				s.RunLimit.Reset()
+				if err := s.RunLimit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"run_limit\"")
+			}
 		case "tier":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Tier.Decode(d); err != nil {
 					return err
@@ -22112,8 +23161,9 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01001100,
+	for i, mask := range [2]uint8{
+		0b00110000,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -25281,7 +26331,7 @@ func (s *AiPutAiProfilesIDOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("name")
@@ -25423,9 +26473,7 @@ func (s *AiPutAiProfilesIDOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -25825,8 +26873,10 @@ func (s *AiPutAiProfilesIDReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.Model)
 	}
 	{
-		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		if s.MonthlyBudget.Set {
+			e.FieldStart("monthly_budget")
+			s.MonthlyBudget.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("name")
@@ -25930,11 +26980,9 @@ func (s *AiPutAiProfilesIDReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"model\"")
 			}
 		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				s.MonthlyBudget.Reset()
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -25963,7 +27011,7 @@ func (s *AiPutAiProfilesIDReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11110110,
+		0b01110110,
 		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -50368,12 +51416,19 @@ func (s *CorePostAuthLoginOK) Encode(e *jx.Encoder) {
 func (s *CorePostAuthLoginOK) encodeFields(e *jx.Encoder) {
 	{
 		e.FieldStart("ok")
-		e.Bool(true)
+		e.Bool(s.Ok)
+	}
+	{
+		if s.Twofa.Set {
+			e.FieldStart("twofa")
+			s.Twofa.Encode(e)
+		}
 	}
 }
 
-var jsonFieldsNameOfCorePostAuthLoginOK = [1]string{
+var jsonFieldsNameOfCorePostAuthLoginOK = [2]string{
 	0: "ok",
+	1: "twofa",
 }
 
 // Decode decodes CorePostAuthLoginOK from json.
@@ -50396,6 +51451,16 @@ func (s *CorePostAuthLoginOK) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ok\"")
+			}
+		case "twofa":
+			if err := func() error {
+				s.Twofa.Reset()
+				if err := s.Twofa.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"twofa\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -50449,6 +51514,174 @@ func (s *CorePostAuthLoginOK) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CorePostAuthLoginOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *CorePostAuthLoginOKTwofa) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CorePostAuthLoginOKTwofa) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("method")
+		s.Method.Encode(e)
+	}
+	{
+		if s.ResendAfter.Set {
+			e.FieldStart("resend_after")
+			s.ResendAfter.Encode(e)
+		}
+	}
+	{
+		if s.SentTo.Set {
+			e.FieldStart("sent_to")
+			s.SentTo.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfCorePostAuthLoginOKTwofa = [3]string{
+	0: "method",
+	1: "resend_after",
+	2: "sent_to",
+}
+
+// Decode decodes CorePostAuthLoginOKTwofa from json.
+func (s *CorePostAuthLoginOKTwofa) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostAuthLoginOKTwofa to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "method":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Method.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"method\"")
+			}
+		case "resend_after":
+			if err := func() error {
+				s.ResendAfter.Reset()
+				if err := s.ResendAfter.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resend_after\"")
+			}
+		case "sent_to":
+			if err := func() error {
+				s.SentTo.Reset()
+				if err := s.SentTo.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sent_to\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CorePostAuthLoginOKTwofa")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCorePostAuthLoginOKTwofa) {
+					name = jsonFieldsNameOfCorePostAuthLoginOKTwofa[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CorePostAuthLoginOKTwofa) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostAuthLoginOKTwofa) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CorePostAuthLoginOKTwofaMethod as json.
+func (s CorePostAuthLoginOKTwofaMethod) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CorePostAuthLoginOKTwofaMethod from json.
+func (s *CorePostAuthLoginOKTwofaMethod) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CorePostAuthLoginOKTwofaMethod to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CorePostAuthLoginOKTwofaMethod(v) {
+	case CorePostAuthLoginOKTwofaMethodApp:
+		*s = CorePostAuthLoginOKTwofaMethodApp
+	case CorePostAuthLoginOKTwofaMethodEmail:
+		*s = CorePostAuthLoginOKTwofaMethodEmail
+	default:
+		*s = CorePostAuthLoginOKTwofaMethod(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CorePostAuthLoginOKTwofaMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CorePostAuthLoginOKTwofaMethod) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -323128,8 +324361,8 @@ func (s *LogsPutLogsSourcesIDReqProto) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes AiGetAiAsksOKItemsItemTable as json.
-func (o NilAiGetAiAsksOKItemsItemTable) Encode(e *jx.Encoder) {
+// Encode encodes AiGetAiConfigOKPaused as json.
+func (o NilAiGetAiConfigOKPaused) Encode(e *jx.Encoder) {
 	if o.Null {
 		e.Null()
 		return
@@ -323137,17 +324370,17 @@ func (o NilAiGetAiAsksOKItemsItemTable) Encode(e *jx.Encoder) {
 	o.Value.Encode(e)
 }
 
-// Decode decodes AiGetAiAsksOKItemsItemTable from json.
-func (o *NilAiGetAiAsksOKItemsItemTable) Decode(d *jx.Decoder) error {
+// Decode decodes AiGetAiConfigOKPaused from json.
+func (o *NilAiGetAiConfigOKPaused) Decode(d *jx.Decoder) error {
 	if o == nil {
-		return errors.New("invalid: unable to decode NilAiGetAiAsksOKItemsItemTable to nil")
+		return errors.New("invalid: unable to decode NilAiGetAiConfigOKPaused to nil")
 	}
 	if d.Next() == jx.Null {
 		if err := d.Null(); err != nil {
 			return err
 		}
 
-		var v AiGetAiAsksOKItemsItemTable
+		var v AiGetAiConfigOKPaused
 		o.Value = v
 		o.Null = true
 		return nil
@@ -323160,14 +324393,58 @@ func (o *NilAiGetAiAsksOKItemsItemTable) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s NilAiGetAiAsksOKItemsItemTable) MarshalJSON() ([]byte, error) {
+func (s NilAiGetAiConfigOKPaused) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *NilAiGetAiAsksOKItemsItemTable) UnmarshalJSON(data []byte) error {
+func (s *NilAiGetAiConfigOKPaused) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AiGetAiConversationsIDOKTurnsItemTable as json.
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AiGetAiConversationsIDOKTurnsItemTable from json.
+func (o *NilAiGetAiConversationsIDOKTurnsItemTable) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilAiGetAiConversationsIDOKTurnsItemTable to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v AiGetAiConversationsIDOKTurnsItemTable
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilAiGetAiConversationsIDOKTurnsItemTable) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilAiGetAiConversationsIDOKTurnsItemTable) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -323432,6 +324709,50 @@ func (s NilAiPostAiProfilesOKLastTest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilAiPostAiProfilesOKLastTest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AiPutAiConfigOKPaused as json.
+func (o NilAiPutAiConfigOKPaused) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes AiPutAiConfigOKPaused from json.
+func (o *NilAiPutAiConfigOKPaused) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilAiPutAiConfigOKPaused to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v AiPutAiConfigOKPaused
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilAiPutAiConfigOKPaused) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilAiPutAiConfigOKPaused) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -368231,6 +369552,39 @@ func (s *OptCorePatchCoreUsersIDReqRole) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes CorePostAuthLoginOKTwofa as json.
+func (o OptCorePostAuthLoginOKTwofa) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes CorePostAuthLoginOKTwofa from json.
+func (o *OptCorePostAuthLoginOKTwofa) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCorePostAuthLoginOKTwofa to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCorePostAuthLoginOKTwofa) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCorePostAuthLoginOKTwofa) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes CorePostCoreConnectionsReqToolsItemAccess as json.
 func (o OptCorePostCoreConnectionsReqToolsItemAccess) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -371437,6 +372791,57 @@ func (s OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) Marsh
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes int as json.
+func (o OptNilInt) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Int(int(o.Value))
+}
+
+// Decode decodes int from json.
+func (o *OptNilInt) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInt to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v int
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	v, err := d.Int()
+	if err != nil {
+		return err
+	}
+	o.Value = int(v)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInt) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInt) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -410740,16 +412145,21 @@ func (s *ResponseGetResponseBlocklistOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.TokenLast4)
 	}
 	{
+		e.FieldStart("token_lost")
+		e.Bool(s.TokenLost)
+	}
+	{
 		e.FieldStart("url")
 		e.Str(s.URL)
 	}
 }
 
-var jsonFieldsNameOfResponseGetResponseBlocklistOK = [4]string{
+var jsonFieldsNameOfResponseGetResponseBlocklistOK = [5]string{
 	0: "entries",
 	1: "last_fetch",
 	2: "token_last4",
-	3: "url",
+	3: "token_lost",
+	4: "url",
 }
 
 // Decode decodes ResponseGetResponseBlocklistOK from json.
@@ -410801,8 +412211,20 @@ func (s *ResponseGetResponseBlocklistOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"token_last4\"")
 			}
-		case "url":
+		case "token_lost":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.TokenLost = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_lost\"")
+			}
+		case "url":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -410823,7 +412245,7 @@ func (s *ResponseGetResponseBlocklistOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -442299,16 +443721,21 @@ func (s *ResponsePostResponseBlocklistTokenOK) encodeFields(e *jx.Encoder) {
 		e.Str(s.TokenLast4)
 	}
 	{
+		e.FieldStart("token_lost")
+		e.Bool(s.TokenLost)
+	}
+	{
 		e.FieldStart("url")
 		e.Str(s.URL)
 	}
 }
 
-var jsonFieldsNameOfResponsePostResponseBlocklistTokenOK = [4]string{
+var jsonFieldsNameOfResponsePostResponseBlocklistTokenOK = [5]string{
 	0: "entries",
 	1: "last_fetch",
 	2: "token_last4",
-	3: "url",
+	3: "token_lost",
+	4: "url",
 }
 
 // Decode decodes ResponsePostResponseBlocklistTokenOK from json.
@@ -442360,8 +443787,20 @@ func (s *ResponsePostResponseBlocklistTokenOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"token_last4\"")
 			}
-		case "url":
+		case "token_lost":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.TokenLost = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"token_lost\"")
+			}
+		case "url":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.URL = string(v)
@@ -442382,7 +443821,7 @@ func (s *ResponsePostResponseBlocklistTokenOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

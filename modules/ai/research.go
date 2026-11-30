@@ -333,6 +333,9 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	if !cveRE.MatchString(req.CVE) || strings.TrimSpace(req.Product) == "" {
 		return ResearchAnswer{}, errors.New("ai: research: invalid request")
 	}
+	// one research of a CVE is one run for the run limit (guards.go): its layers share one meter, so a research that escalates cannot
+	// spend the limit once per layer; a person's "Research deeper" too
+	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit)
 	mode := s.ResearchMode()
 	if req.Deeper {
 		mode = "deeper"
@@ -1000,7 +1003,7 @@ func (c Settings) researchShare() int {
 func (s *Service) ResearchShareUsed(ctx context.Context) bool {
 	used, err := s.ResearchUsedMonth(ctx)
 	cfg := s.snap.Load().cfg
-	return err != nil || used >= cfg.MonthlyBudget*cfg.researchShare()/100
+	return err != nil || (!cfg.Unlimited() && used >= cfg.MonthlyBudget*cfg.researchShare()/100)
 }
 
 // ResearchUsedMonth is the tokens the research job spent this month (every layer, answered or not).
@@ -1029,7 +1032,8 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if share := cfg.MonthlyBudget * cfg.researchShare() / 100; used >= share {
+	// An unlimited box has no share to take: the automatic research is held by its daily number of calls (daily_reads) only.
+	if share := cfg.MonthlyBudget * cfg.researchShare() / 100; !cfg.Unlimited() && used >= share {
 		wait := max(int(s.meter.Renews().Sub(s.cfg.Clock()).Seconds()), 1)
 		return apierr.New(http.StatusTooManyRequests, "budget_reached", fmt.Sprintf("The research share of this month's AI budget (%s of %s tokens) is used up; the automatic research goes on when the budget renews on %s. An administrator can change the share in Settings, AI assistant.",
 			number(share), number(cfg.MonthlyBudget), s.renewDay())).With("retry_after", wait)

@@ -8,6 +8,12 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// AiDeleteAiConversationsID implements ai_delete_ai_conversations_id operation.
+	//
+	// Remove one of the signed-in person's conversations and its answers (the activity log keeps its rows).
+	//
+	// DELETE /ai/conversations/{id}
+	AiDeleteAiConversationsID(ctx context.Context, params AiDeleteAiConversationsIDParams) (*AiDeleteAiConversationsIDOK, error)
 	// AiDeleteAiHooksID implements ai_delete_ai_hooks_id operation.
 	//
 	// Delete a custom hook.
@@ -63,12 +69,6 @@ type Handler interface {
 	//
 	// GET /ai/ask/connections
 	AiGetAiAskConnections(ctx context.Context) (*AiGetAiAskConnectionsOK, error)
-	// AiGetAiAsks implements ai_get_ai_asks operation.
-	//
-	// Recent "Ask your data" questions.
-	//
-	// GET /ai/asks
-	AiGetAiAsks(ctx context.Context) (*AiGetAiAsksOK, error)
 	// AiGetAiAssignments implements ai_get_ai_assignments operation.
 	//
 	// Job assignments: each AI job has a primary and fallback profile; privacy rule.
@@ -87,6 +87,20 @@ type Handler interface {
 	//
 	// GET /ai/config
 	AiGetAiConfig(ctx context.Context) (*AiGetAiConfigOK, error)
+	// AiGetAiConversations implements ai_get_ai_conversations operation.
+	//
+	// The signed-in person's own "Ask your data" conversations, the most recently used first (the box
+	// keeps the last 50 of each person).
+	//
+	// GET /ai/conversations
+	AiGetAiConversations(ctx context.Context) (*AiGetAiConversationsOK, error)
+	// AiGetAiConversationsID implements ai_get_ai_conversations_id operation.
+	//
+	// One of the signed-in person's conversations with its questions and answers; another person's answers
+	// 404 conversation_not_found.
+	//
+	// GET /ai/conversations/{id}
+	AiGetAiConversationsID(ctx context.Context, params AiGetAiConversationsIDParams) (*AiGetAiConversationsIDOK, error)
 	// AiGetAiCveIDCached implements ai_get_ai_cve_id_cached operation.
 	//
 	// Previously generated explanation and news for a CVE.
@@ -149,7 +163,9 @@ type Handler interface {
 	AiGetAiUsage(ctx context.Context) (*AiGetAiUsageOK, error)
 	// AiPostAiAsk implements ai_post_ai_ask operation.
 	//
-	// Ask about my data; the AI uses read-only tools.
+	// Ask about my data; the AI uses read-only tools. With conversation_id the question follows that
+	// conversation of the same person: its earlier answered turns (newest first, up to 10 and about 3,000
+	// tokens) go with it as data. 409 conversation_full past 30 questions.
 	//
 	// POST /ai/ask
 	AiPostAiAsk(ctx context.Context, req *AiPostAiAskReq) (*AiPostAiAskOK, error)
@@ -208,6 +224,12 @@ type Handler interface {
 	//
 	// POST /ai/memory/suggestions/{id}/reject
 	AiPostAiMemorySuggestionsIDReject(ctx context.Context, params AiPostAiMemorySuggestionsIDRejectParams) error
+	// AiPostAiPauseResume implements ai_post_ai_pause_resume operation.
+	//
+	// Resume background AI jobs paused by the hourly safety limit (audited); 409 not_paused when they run.
+	//
+	// POST /ai/pause/resume
+	AiPostAiPauseResume(ctx context.Context) (*AiPostAiPauseResumeOK, error)
 	// AiPostAiProfiles implements ai_post_ai_profiles operation.
 	//
 	// Add an AI profile: Anthropic, OpenAI, Gemini, OpenAI-compatible or custom.
@@ -561,8 +583,9 @@ type Handler interface {
 	CorePatchModulesID(ctx context.Context, req *CorePatchModulesIDReq, params CorePatchModulesIDParams) (*CorePatchModulesIDOK, error)
 	// CorePostAuthLogin implements core_post_auth_login operation.
 	//
-	// Sign in with email and password (plus the two-step code when on; email-code users get a code sent
-	// and 401 twofa_required). An expired temporary password is 400 temp_password_expired.
+	// Sign in with email and password (plus the two-step code when on: without it the answer is 200 with
+	// ok false and twofa, and email-code users get a code sent). An expired temporary password is 400
+	// temp_password_expired.
 	//
 	// POST /auth/login
 	CorePostAuthLogin(ctx context.Context, req *CorePostAuthLoginReq) (*CorePostAuthLoginOK, error)

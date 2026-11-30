@@ -335,6 +335,16 @@ func (s *Sessions) RevokeAllForUser(ctx context.Context, tx *sql.Tx, userID stri
 	return int(n), nil
 }
 
+// RevokeEveryone ends, inside the caller's transaction, every live session of every user and returns how many ended. Core
+// calls it when it starts on restored data: the sessions that data brought back are the backup's. The caller writes the audit row.
+func (s *Sessions) RevokeEveryone(ctx context.Context, tx *sql.Tx) (int, error) {
+	n, err := coredb.New(tx).RevokeEverySession(ctx, ptr(store.FormatTS(s.now())))
+	if err != nil {
+		return 0, fmt.Errorf("auth: revoke every session: %w", err)
+	}
+	return int(n), nil
+}
+
 // Replace ends every live session of userID inside the caller's transaction and, when currentID is the
 // session the caller acts from, starts a new one for the same browser (same device text and address) and
 // returns its tokens; with an empty currentID nothing new is made and Issued is zero. It is how a password

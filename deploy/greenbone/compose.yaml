@@ -10,6 +10,10 @@
 # Pins: every image that runs Greenbone's code is pinned by the digest of its multi-architecture index: its GREENBONE_* key in
 # deploy/containers/pins.env with Greenbone's tag kept before the digest (the test keeps them equal). To bump: the Docker-Content-Digest of the tag's index from
 # registry.community.greenbone.net (a registry manifest request, no pull), here and in pins.env, then a run on a test box.
+# Greenbone publishes only moving tags and removes an artifact from its registry about two weeks after its tag moves on (bumped
+# 2026-11-30: four pins of 2026-11-14 were gone). A box that already has the pinned images keeps them; for a box that has not,
+# vedette-host starts every pinned service from the tag written before its digest here (":latest" where there is none) once compose
+# reports a pinned digest as not found, until this file changes (host/ops/greenbone_images.go). Bump the pins with every release.
 # The seven feed data images (vulnerability-tests, notus-data, scap-data, cert-bund-data, dfn-cert-data, data-objects, report-formats)
 # keep Greenbone's tag on purpose: the weekly feed update (greenbone.sync_feed) pulls their new versions, and a digest would freeze the
 # feed. They are trusted as upstream's own install trusts them: Greenbone's registry over TLS, nothing more. They run their own entry
@@ -77,7 +81,7 @@ services:
         condition: service_healthy
 
   gpg-data:
-    image: registry.community.greenbone.net/community/gpg-data@sha256:9495e444f1fc5ed48645239331390d45b37988bcc4f841c3b99324240194b2de
+    image: registry.community.greenbone.net/community/gpg-data@sha256:73d620578abdc405d35ca260cd10c547816ad02e84373c89e1581b49b0e24df6
     volumes:
       - gpg_data_vol:/mnt
 
@@ -166,7 +170,7 @@ services:
         condition: service_started
 
   gvm-config:
-    image: registry.community.greenbone.net/community/gvm-config:latest@sha256:4145869def040787ad478182c1d8b87a232f8e156c52bc74d9edfa16be84c1ab
+    image: registry.community.greenbone.net/community/gvm-config:latest@sha256:d9577090cc7b2b0f50a94134ecf0ce785f8136dd043e914f2d423adc6e67e554
     environment:
       ENABLE_NGINX_CONFIG: true
       ENABLE_TLS_GENERATION: true
@@ -175,7 +179,7 @@ services:
       - nginx_certificates_vol:/mnt/nginx/certs
 
   nginx:
-    image: registry.community.greenbone.net/community/nginx:latest@sha256:5cdfd1af0dcdf886559dc4a38ff323608bee54ecdb7a464d5d72c148d579fa08
+    image: registry.community.greenbone.net/community/nginx:latest@sha256:88b69af905a6ea9c8cf38cadad7ee7b4246663f30aef91e0851b5f38a63c5f94
     ports:
       - 127.0.0.1:443:443
       - 127.0.0.1:9392:9392
@@ -198,7 +202,7 @@ services:
   # and changes log output to /var/log/openvas instead /var/log/gvm
   # to reduce likelihood of unwanted log interferences
   configure-openvas:
-    image: registry.community.greenbone.net/community/openvas-scanner:stable@sha256:c9dd880d314ba078d2c1b3609af45c837a2481a60c93c079caf8c818f17ebf13
+    image: registry.community.greenbone.net/community/openvas-scanner:stable@sha256:4bdb0b37e720e9009cf3c09aa1064893357b045aa4c3effa8da5069b807f5ab6
     volumes:
       - openvas_data_vol:/mnt
       - openvas_log_data_vol:/var/log/openvas
@@ -215,7 +219,7 @@ services:
 
   # shows logs of openvas
   openvas:
-    image: registry.community.greenbone.net/community/openvas-scanner:stable@sha256:c9dd880d314ba078d2c1b3609af45c837a2481a60c93c079caf8c818f17ebf13
+    image: registry.community.greenbone.net/community/openvas-scanner:stable@sha256:4bdb0b37e720e9009cf3c09aa1064893357b045aa4c3effa8da5069b807f5ab6
     volumes:
       - openvas_data_vol:/etc/openvas
       - openvas_log_data_vol:/var/log/openvas
@@ -230,7 +234,7 @@ services:
         condition: service_completed_successfully
 
   openvasd:
-    image: registry.community.greenbone.net/community/openvas-scanner:stable@sha256:c9dd880d314ba078d2c1b3609af45c837a2481a60c93c079caf8c818f17ebf13
+    image: registry.community.greenbone.net/community/openvas-scanner:stable@sha256:4bdb0b37e720e9009cf3c09aa1064893357b045aa4c3effa8da5069b807f5ab6
     deploy:
       restart_policy:
         condition: any

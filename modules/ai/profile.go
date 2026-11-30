@@ -25,14 +25,15 @@ const (
 
 // Profile is one customer-configured AI connection (S-AI-1). APIKey comes from core/secrets.
 type Profile struct {
-	ID            string
-	Name          string
-	Kind          string // anthropic, openai, gemini, openai-compatible, custom
-	APIStyle      provider.APIStyle
-	BaseURL       string
-	Model         string
-	APIKey        provider.Secret
-	Location      Location
+	ID       string
+	Name     string
+	Kind     string // anthropic, openai, gemini, openai-compatible, custom
+	APIStyle provider.APIStyle
+	BaseURL  string
+	Model    string
+	APIKey   provider.Secret
+	Location Location
+	// MonthlyBudget is the profile's own monthly limit in tokens; 0 = none, the box's monthly budget alone limits it.
 	MonthlyBudget int
 	// KeyLost: a key is saved but this box cannot open it, so APIKey is empty: it was sealed under another master key (a backup restored
 	// without its decryption key, or a key file made again, #847). Such a profile is never called and never tested with its saved key;
@@ -116,8 +117,8 @@ func (p Profile) Validate() error {
 	if p.Location == LocationCloud && !p.APIKey.IsSet() && !p.KeyLost {
 		return perr("key_required", "Enter the API key. It stays on this box and is encrypted.")
 	}
-	if !ValidMonthlyBudget(p.MonthlyBudget) {
-		return perr("invalid_cap", "The profile's monthly budget must be a whole number of tokens from %d to %d.", MinMonthlyBudget, MaxMonthlyBudget)
+	if p.MonthlyBudget != 0 && !ValidMonthlyBudget(p.MonthlyBudget) {
+		return perr("invalid_cap", "The profile's own monthly limit must be a whole number of tokens of at least 1, or none.")
 	}
 	return nil
 }

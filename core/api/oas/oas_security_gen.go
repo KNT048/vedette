@@ -34,6 +34,7 @@ func findAuthorization(h http.Header, prefix string) (string, bool) {
 
 // operationRolesSession is a private map storing roles per operation.
 var operationRolesSession = map[string][]string{
+	AiDeleteAiConversationsIDOperation:                       []string{},
 	AiDeleteAiHooksIDOperation:                               []string{},
 	AiDeleteAiKnowledgeIDOperation:                           []string{},
 	AiDeleteAiMemoryIDOperation:                              []string{},
@@ -43,10 +44,11 @@ var operationRolesSession = map[string][]string{
 	AiGetAiActivitySettingsOperation:                         []string{},
 	AiGetAiActivityVerifyOperation:                           []string{},
 	AiGetAiAskConnectionsOperation:                           []string{},
-	AiGetAiAsksOperation:                                     []string{},
 	AiGetAiAssignmentsOperation:                              []string{},
 	AiGetAiAssignmentsSuggestionOperation:                    []string{},
 	AiGetAiConfigOperation:                                   []string{},
+	AiGetAiConversationsOperation:                            []string{},
+	AiGetAiConversationsIDOperation:                          []string{},
 	AiGetAiCveIDCachedOperation:                              []string{},
 	AiGetAiHooksOperation:                                    []string{},
 	AiGetAiKnowledgeOperation:                                []string{},
@@ -67,6 +69,7 @@ var operationRolesSession = map[string][]string{
 	AiPostAiMemoryOperation:                                  []string{},
 	AiPostAiMemorySuggestionsIDAcceptOperation:               []string{},
 	AiPostAiMemorySuggestionsIDRejectOperation:               []string{},
+	AiPostAiPauseResumeOperation:                             []string{},
 	AiPostAiProfilesOperation:                                []string{},
 	AiPostAiProfilesModelsOperation:                          []string{},
 	AiPostAiProfilesTestOperation:                            []string{},

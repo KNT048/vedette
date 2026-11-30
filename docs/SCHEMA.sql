@@ -2181,7 +2181,7 @@ CREATE TABLE ai_profile (
     key_last4  TEXT    CHECK (key_last4 IS NULL OR length(key_last4) = 4),
     location   TEXT    NOT NULL CHECK (location IN ('internal', 'cloud')),
     created_at TEXT    NOT NULL CHECK (created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_at TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), monthly_budget INTEGER NOT NULL DEFAULT 6000000 CHECK (monthly_budget BETWEEN 1000 AND 150000000),
+    updated_at TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), monthly_budget INTEGER NOT NULL DEFAULT 6000000 CHECK (monthly_budget BETWEEN 1000 AND 150000000), own_limit INTEGER,
     -- a cloud profile always has a key; an internal one may have none (INV-1)
     CHECK (location = 'internal' OR secret_id IS NOT NULL),
     CHECK ((secret_id IS NULL) = (key_last4 IS NULL))
@@ -2392,6 +2392,14 @@ CREATE TABLE "ai_assignment" (
     CHECK (fallback_profile_id IS NULL OR primary_profile_id IS NOT NULL),
     CHECK (fallback_profile_id IS NULL OR fallback_profile_id <> primary_profile_id)
 );
+
+CREATE TABLE ai_run_key (
+    day  TEXT    NOT NULL CHECK (length(day) = 10),             -- YYYY-MM-DD in the box time zone
+    job  TEXT    NOT NULL CHECK (length(job) BETWEEN 1 AND 40),
+    key  TEXT    NOT NULL CHECK (length(key) = 64),             -- sha256 of the job's instructions and data
+    runs INTEGER NOT NULL CHECK (runs >= 1),
+    PRIMARY KEY (day, job, key)
+) WITHOUT ROWID;
 
 -- module reports
 

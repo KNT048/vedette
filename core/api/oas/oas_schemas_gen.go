@@ -16,6 +16,20 @@ func (s *ErrorStatusCode) Error() string {
 	return fmt.Sprintf("code %d: %+v", s.StatusCode, s.Response)
 }
 
+type AiDeleteAiConversationsIDOK struct {
+	Deleted int `json:"deleted"`
+}
+
+// GetDeleted returns the value of Deleted.
+func (s *AiDeleteAiConversationsIDOK) GetDeleted() int {
+	return s.Deleted
+}
+
+// SetDeleted sets the value of Deleted.
+func (s *AiDeleteAiConversationsIDOK) SetDeleted(val int) {
+	s.Deleted = val
+}
+
 // AiDeleteAiHooksIDNoContent is response for AiDeleteAiHooksID operation.
 type AiDeleteAiHooksIDNoContent struct{}
 
@@ -785,588 +799,6 @@ func (s *AiGetAiAskConnectionsOKItemsItem) SetName(val string) {
 	s.Name = val
 }
 
-type AiGetAiAsksOK struct {
-	Items []AiGetAiAsksOKItemsItem `json:"items"`
-}
-
-// GetItems returns the value of Items.
-func (s *AiGetAiAsksOK) GetItems() []AiGetAiAsksOKItemsItem {
-	return s.Items
-}
-
-// SetItems sets the value of Items.
-func (s *AiGetAiAsksOK) SetItems(val []AiGetAiAsksOKItemsItem) {
-	s.Items = val
-}
-
-type AiGetAiAsksOKItemsItem struct {
-	Answer    []string                              `json:"answer"`
-	AskedAt   time.Time                             `json:"asked_at"`
-	Citations []AiGetAiAsksOKItemsItemCitationsItem `json:"citations"`
-	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
-	Hooks []AiGetAiAsksOKItemsItemHooksItem `json:"hooks"`
-	ID    string                            `json:"id"`
-	// Memories the AI suggested with this answer (0 when read back); they wait for an administrator
-	// (S-AI-7).
-	MemoriesSuggested int                                   `json:"memories_suggested"`
-	Model             string                                `json:"model"`
-	Profile           string                                `json:"profile"`
-	Question          string                                `json:"question"`
-	Table             NilAiGetAiAsksOKItemsItemTable        `json:"table"`
-	Tokens            AiGetAiAsksOKItemsItemTokens          `json:"tokens"`
-	ToolCalls         []AiGetAiAsksOKItemsItemToolCallsItem `json:"tool_calls"`
-}
-
-// GetAnswer returns the value of Answer.
-func (s *AiGetAiAsksOKItemsItem) GetAnswer() []string {
-	return s.Answer
-}
-
-// GetAskedAt returns the value of AskedAt.
-func (s *AiGetAiAsksOKItemsItem) GetAskedAt() time.Time {
-	return s.AskedAt
-}
-
-// GetCitations returns the value of Citations.
-func (s *AiGetAiAsksOKItemsItem) GetCitations() []AiGetAiAsksOKItemsItemCitationsItem {
-	return s.Citations
-}
-
-// GetHooks returns the value of Hooks.
-func (s *AiGetAiAsksOKItemsItem) GetHooks() []AiGetAiAsksOKItemsItemHooksItem {
-	return s.Hooks
-}
-
-// GetID returns the value of ID.
-func (s *AiGetAiAsksOKItemsItem) GetID() string {
-	return s.ID
-}
-
-// GetMemoriesSuggested returns the value of MemoriesSuggested.
-func (s *AiGetAiAsksOKItemsItem) GetMemoriesSuggested() int {
-	return s.MemoriesSuggested
-}
-
-// GetModel returns the value of Model.
-func (s *AiGetAiAsksOKItemsItem) GetModel() string {
-	return s.Model
-}
-
-// GetProfile returns the value of Profile.
-func (s *AiGetAiAsksOKItemsItem) GetProfile() string {
-	return s.Profile
-}
-
-// GetQuestion returns the value of Question.
-func (s *AiGetAiAsksOKItemsItem) GetQuestion() string {
-	return s.Question
-}
-
-// GetTable returns the value of Table.
-func (s *AiGetAiAsksOKItemsItem) GetTable() NilAiGetAiAsksOKItemsItemTable {
-	return s.Table
-}
-
-// GetTokens returns the value of Tokens.
-func (s *AiGetAiAsksOKItemsItem) GetTokens() AiGetAiAsksOKItemsItemTokens {
-	return s.Tokens
-}
-
-// GetToolCalls returns the value of ToolCalls.
-func (s *AiGetAiAsksOKItemsItem) GetToolCalls() []AiGetAiAsksOKItemsItemToolCallsItem {
-	return s.ToolCalls
-}
-
-// SetAnswer sets the value of Answer.
-func (s *AiGetAiAsksOKItemsItem) SetAnswer(val []string) {
-	s.Answer = val
-}
-
-// SetAskedAt sets the value of AskedAt.
-func (s *AiGetAiAsksOKItemsItem) SetAskedAt(val time.Time) {
-	s.AskedAt = val
-}
-
-// SetCitations sets the value of Citations.
-func (s *AiGetAiAsksOKItemsItem) SetCitations(val []AiGetAiAsksOKItemsItemCitationsItem) {
-	s.Citations = val
-}
-
-// SetHooks sets the value of Hooks.
-func (s *AiGetAiAsksOKItemsItem) SetHooks(val []AiGetAiAsksOKItemsItemHooksItem) {
-	s.Hooks = val
-}
-
-// SetID sets the value of ID.
-func (s *AiGetAiAsksOKItemsItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetMemoriesSuggested sets the value of MemoriesSuggested.
-func (s *AiGetAiAsksOKItemsItem) SetMemoriesSuggested(val int) {
-	s.MemoriesSuggested = val
-}
-
-// SetModel sets the value of Model.
-func (s *AiGetAiAsksOKItemsItem) SetModel(val string) {
-	s.Model = val
-}
-
-// SetProfile sets the value of Profile.
-func (s *AiGetAiAsksOKItemsItem) SetProfile(val string) {
-	s.Profile = val
-}
-
-// SetQuestion sets the value of Question.
-func (s *AiGetAiAsksOKItemsItem) SetQuestion(val string) {
-	s.Question = val
-}
-
-// SetTable sets the value of Table.
-func (s *AiGetAiAsksOKItemsItem) SetTable(val NilAiGetAiAsksOKItemsItemTable) {
-	s.Table = val
-}
-
-// SetTokens sets the value of Tokens.
-func (s *AiGetAiAsksOKItemsItem) SetTokens(val AiGetAiAsksOKItemsItemTokens) {
-	s.Tokens = val
-}
-
-// SetToolCalls sets the value of ToolCalls.
-func (s *AiGetAiAsksOKItemsItem) SetToolCalls(val []AiGetAiAsksOKItemsItemToolCallsItem) {
-	s.ToolCalls = val
-}
-
-type AiGetAiAsksOKItemsItemCitationsItem struct {
-	Title string    `json:"title"`
-	URL   OptString `json:"url"`
-}
-
-// GetTitle returns the value of Title.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) GetTitle() string {
-	return s.Title
-}
-
-// GetURL returns the value of URL.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) GetURL() OptString {
-	return s.URL
-}
-
-// SetTitle sets the value of Title.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetURL sets the value of URL.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) SetURL(val OptString) {
-	s.URL = val
-}
-
-type AiGetAiAsksOKItemsItemHooksItem struct {
-	// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
-	Action  AiGetAiAsksOKItemsItemHooksItemAction `json:"action"`
-	ID      string                                `json:"id"`
-	Kind    AiGetAiAsksOKItemsItemHooksItemKind   `json:"kind"`
-	Message string                                `json:"message"`
-	Name    string                                `json:"name"`
-	// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
-	// made, a tool result before it went to the AI, or the answer.
-	Step AiGetAiAsksOKItemsItemHooksItemStep `json:"step"`
-	// The tool of a tool_call or tool_result step.
-	Tool OptString `json:"tool"`
-	// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
-	// the AI wants to make.
-	When AiGetAiAsksOKItemsItemHooksItemWhen `json:"when"`
-}
-
-// GetAction returns the value of Action.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetAction() AiGetAiAsksOKItemsItemHooksItemAction {
-	return s.Action
-}
-
-// GetID returns the value of ID.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetID() string {
-	return s.ID
-}
-
-// GetKind returns the value of Kind.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetKind() AiGetAiAsksOKItemsItemHooksItemKind {
-	return s.Kind
-}
-
-// GetMessage returns the value of Message.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetMessage() string {
-	return s.Message
-}
-
-// GetName returns the value of Name.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetName() string {
-	return s.Name
-}
-
-// GetStep returns the value of Step.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetStep() AiGetAiAsksOKItemsItemHooksItemStep {
-	return s.Step
-}
-
-// GetTool returns the value of Tool.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetTool() OptString {
-	return s.Tool
-}
-
-// GetWhen returns the value of When.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetWhen() AiGetAiAsksOKItemsItemHooksItemWhen {
-	return s.When
-}
-
-// SetAction sets the value of Action.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetAction(val AiGetAiAsksOKItemsItemHooksItemAction) {
-	s.Action = val
-}
-
-// SetID sets the value of ID.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetKind(val AiGetAiAsksOKItemsItemHooksItemKind) {
-	s.Kind = val
-}
-
-// SetMessage sets the value of Message.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetName sets the value of Name.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetStep sets the value of Step.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetStep(val AiGetAiAsksOKItemsItemHooksItemStep) {
-	s.Step = val
-}
-
-// SetTool sets the value of Tool.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetTool(val OptString) {
-	s.Tool = val
-}
-
-// SetWhen sets the value of When.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetWhen(val AiGetAiAsksOKItemsItemHooksItemWhen) {
-	s.When = val
-}
-
-// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
-type AiGetAiAsksOKItemsItemHooksItemAction string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemActionBlock   AiGetAiAsksOKItemsItemHooksItemAction = "block"
-	AiGetAiAsksOKItemsItemHooksItemActionMask    AiGetAiAsksOKItemsItemHooksItemAction = "mask"
-	AiGetAiAsksOKItemsItemHooksItemActionApprove AiGetAiAsksOKItemsItemHooksItemAction = "approve"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemAction values.
-func (AiGetAiAsksOKItemsItemHooksItemAction) AllValues() []AiGetAiAsksOKItemsItemHooksItemAction {
-	return []AiGetAiAsksOKItemsItemHooksItemAction{
-		AiGetAiAsksOKItemsItemHooksItemActionBlock,
-		AiGetAiAsksOKItemsItemHooksItemActionMask,
-		AiGetAiAsksOKItemsItemHooksItemActionApprove,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemAction) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemActionBlock:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemActionMask:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemActionApprove:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemAction) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemAction(data) {
-	case AiGetAiAsksOKItemsItemHooksItemActionBlock:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionBlock
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemActionMask:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionMask
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemActionApprove:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionApprove
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiGetAiAsksOKItemsItemHooksItemKind string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemKindBuiltin AiGetAiAsksOKItemsItemHooksItemKind = "builtin"
-	AiGetAiAsksOKItemsItemHooksItemKindCustom  AiGetAiAsksOKItemsItemHooksItemKind = "custom"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemKind values.
-func (AiGetAiAsksOKItemsItemHooksItemKind) AllValues() []AiGetAiAsksOKItemsItemHooksItemKind {
-	return []AiGetAiAsksOKItemsItemHooksItemKind{
-		AiGetAiAsksOKItemsItemHooksItemKindBuiltin,
-		AiGetAiAsksOKItemsItemHooksItemKindCustom,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemKind) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemKindBuiltin:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemKindCustom:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemKind) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemKind(data) {
-	case AiGetAiAsksOKItemsItemHooksItemKindBuiltin:
-		*s = AiGetAiAsksOKItemsItemHooksItemKindBuiltin
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemKindCustom:
-		*s = AiGetAiAsksOKItemsItemHooksItemKindCustom
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
-// made, a tool result before it went to the AI, or the answer.
-type AiGetAiAsksOKItemsItemHooksItemStep string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemStepQuestion   AiGetAiAsksOKItemsItemHooksItemStep = "question"
-	AiGetAiAsksOKItemsItemHooksItemStepToolCall   AiGetAiAsksOKItemsItemHooksItemStep = "tool_call"
-	AiGetAiAsksOKItemsItemHooksItemStepToolResult AiGetAiAsksOKItemsItemHooksItemStep = "tool_result"
-	AiGetAiAsksOKItemsItemHooksItemStepAnswer     AiGetAiAsksOKItemsItemHooksItemStep = "answer"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemStep values.
-func (AiGetAiAsksOKItemsItemHooksItemStep) AllValues() []AiGetAiAsksOKItemsItemHooksItemStep {
-	return []AiGetAiAsksOKItemsItemHooksItemStep{
-		AiGetAiAsksOKItemsItemHooksItemStepQuestion,
-		AiGetAiAsksOKItemsItemHooksItemStepToolCall,
-		AiGetAiAsksOKItemsItemHooksItemStepToolResult,
-		AiGetAiAsksOKItemsItemHooksItemStepAnswer,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemStep) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemStepQuestion:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolCall:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolResult:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemStepAnswer:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemStep) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemStep(data) {
-	case AiGetAiAsksOKItemsItemHooksItemStepQuestion:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepQuestion
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolCall:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepToolCall
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolResult:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepToolResult
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemStepAnswer:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepAnswer
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
-// the AI wants to make.
-type AiGetAiAsksOKItemsItemHooksItemWhen string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi   AiGetAiAsksOKItemsItemHooksItemWhen = "before_ai"
-	AiGetAiAsksOKItemsItemHooksItemWhenAfterAi    AiGetAiAsksOKItemsItemHooksItemWhen = "after_ai"
-	AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool AiGetAiAsksOKItemsItemHooksItemWhen = "before_tool"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemWhen values.
-func (AiGetAiAsksOKItemsItemHooksItemWhen) AllValues() []AiGetAiAsksOKItemsItemHooksItemWhen {
-	return []AiGetAiAsksOKItemsItemHooksItemWhen{
-		AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi,
-		AiGetAiAsksOKItemsItemHooksItemWhenAfterAi,
-		AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemWhen) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenAfterAi:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemWhen) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemWhen(data) {
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenAfterAi:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenAfterAi
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiGetAiAsksOKItemsItemTable struct {
-	Columns []string                              `json:"columns"`
-	Rows    []AiGetAiAsksOKItemsItemTableRowsItem `json:"rows"`
-}
-
-// GetColumns returns the value of Columns.
-func (s *AiGetAiAsksOKItemsItemTable) GetColumns() []string {
-	return s.Columns
-}
-
-// GetRows returns the value of Rows.
-func (s *AiGetAiAsksOKItemsItemTable) GetRows() []AiGetAiAsksOKItemsItemTableRowsItem {
-	return s.Rows
-}
-
-// SetColumns sets the value of Columns.
-func (s *AiGetAiAsksOKItemsItemTable) SetColumns(val []string) {
-	s.Columns = val
-}
-
-// SetRows sets the value of Rows.
-func (s *AiGetAiAsksOKItemsItemTable) SetRows(val []AiGetAiAsksOKItemsItemTableRowsItem) {
-	s.Rows = val
-}
-
-type AiGetAiAsksOKItemsItemTableRowsItem struct {
-	Cells []string  `json:"cells"`
-	Href  OptString `json:"href"`
-}
-
-// GetCells returns the value of Cells.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) GetCells() []string {
-	return s.Cells
-}
-
-// GetHref returns the value of Href.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) GetHref() OptString {
-	return s.Href
-}
-
-// SetCells sets the value of Cells.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) SetCells(val []string) {
-	s.Cells = val
-}
-
-// SetHref sets the value of Href.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) SetHref(val OptString) {
-	s.Href = val
-}
-
-type AiGetAiAsksOKItemsItemTokens struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
-}
-
-// GetInput returns the value of Input.
-func (s *AiGetAiAsksOKItemsItemTokens) GetInput() int {
-	return s.Input
-}
-
-// GetOutput returns the value of Output.
-func (s *AiGetAiAsksOKItemsItemTokens) GetOutput() int {
-	return s.Output
-}
-
-// SetInput sets the value of Input.
-func (s *AiGetAiAsksOKItemsItemTokens) SetInput(val int) {
-	s.Input = val
-}
-
-// SetOutput sets the value of Output.
-func (s *AiGetAiAsksOKItemsItemTokens) SetOutput(val int) {
-	s.Output = val
-}
-
-type AiGetAiAsksOKItemsItemToolCallsItem struct {
-	Args   string `json:"args"`
-	Result string `json:"result"`
-	Tool   string `json:"tool"`
-}
-
-// GetArgs returns the value of Args.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) GetArgs() string {
-	return s.Args
-}
-
-// GetResult returns the value of Result.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) GetResult() string {
-	return s.Result
-}
-
-// GetTool returns the value of Tool.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) GetTool() string {
-	return s.Tool
-}
-
-// SetArgs sets the value of Args.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) SetArgs(val string) {
-	s.Args = val
-}
-
-// SetResult sets the value of Result.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) SetResult(val string) {
-	s.Result = val
-}
-
-// SetTool sets the value of Tool.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) SetTool(val string) {
-	s.Tool = val
-}
-
 type AiGetAiAssignmentsOK struct {
 	// On: jobs that send logs/device data may only be assigned internal profiles.
 	InternalOnly bool                     `json:"internal_only"`
@@ -1538,21 +970,38 @@ type AiGetAiConfigOK struct {
 	AutoRead bool `json:"auto_read"`
 	// At least one usable profile exists.
 	Configured bool `json:"configured"`
+	// Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409
+	// conversation_limit (start a new one). null = off. Default 3,000,000.
+	ConversationLimit NilInt `json:"conversation_limit"`
 	// The automatic reading's AI calls a day (default 300); it also stops with scheduled jobs at 80 % of
 	// the monthly budget.
 	DailyReads int `json:"daily_reads"`
+	// Safety limit: tokens of the whole box in the last hour past which background jobs pause (429
+	// ai_paused) until an administrator resumes them; questions a person asks still run. null = off.
+	// Default 5,000,000.
+	HourlyLimit NilInt `json:"hourly_limit"`
 	// Which jobs have a usable, permitted profile.
 	JobsReady AiGetAiConfigOKJobsReady `json:"jobs_ready"`
+	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
+	// counts.
+	LastHourTokens int `json:"last_hour_tokens"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
-	// % until it renews or is raised.
-	MonthlyBudget int `json:"monthly_budget"`
+	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
+	// providers' own limits apply; tokens are still counted.
+	MonthlyBudget NilInt `json:"monthly_budget"`
+	// Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null
+	// while they run.
+	Paused NilAiGetAiConfigOKPaused `json:"paused"`
 	// The automatic reading's AI calls so far today (box time zone).
 	ReadsToday int  `json:"reads_today"`
 	RedactPii  bool `json:"redact_pii"`
 	// Local date (YYYY-MM-DD) the monthly budgets start again.
 	RenewsOn string `json:"renews_on"`
+	// Safety limit: how many times a day a background job may run on exactly the same input; past it 429
+	// repeat_limit for the rest of the day. null = off. Default 5.
+	RepeatLimit NilInt `json:"repeat_limit"`
 	// Tokens one research takes in each mode, never money.
 	ResearchEstimates AiGetAiConfigOKResearchEstimates `json:"research_estimates"`
 	// How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only;
@@ -1561,11 +1010,15 @@ type AiGetAiConfigOK struct {
 	// strong profile only.
 	ResearchMode AiGetAiConfigOKResearchMode `json:"research_mode"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Research deeper" is held only by the budget itself.
+	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
+	// is no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
-	ResearchUsedMonth int                 `json:"research_used_month"`
-	Tier              AiGetAiConfigOKTier `json:"tier"`
+	ResearchUsedMonth int `json:"research_used_month"`
+	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
+	// past it the run stops with 409 run_limit. null = off. Default 2,000,000.
+	RunLimit NilInt              `json:"run_limit"`
+	Tier     AiGetAiConfigOKTier `json:"tier"`
 	// Estimated tokens/day per tier (no money). null = depends on alert count.
 	TierEstimates AiGetAiConfigOKTierEstimates `json:"tier_estimates"`
 }
@@ -1580,14 +1033,29 @@ func (s *AiGetAiConfigOK) GetConfigured() bool {
 	return s.Configured
 }
 
+// GetConversationLimit returns the value of ConversationLimit.
+func (s *AiGetAiConfigOK) GetConversationLimit() NilInt {
+	return s.ConversationLimit
+}
+
 // GetDailyReads returns the value of DailyReads.
 func (s *AiGetAiConfigOK) GetDailyReads() int {
 	return s.DailyReads
 }
 
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiGetAiConfigOK) GetHourlyLimit() NilInt {
+	return s.HourlyLimit
+}
+
 // GetJobsReady returns the value of JobsReady.
 func (s *AiGetAiConfigOK) GetJobsReady() AiGetAiConfigOKJobsReady {
 	return s.JobsReady
+}
+
+// GetLastHourTokens returns the value of LastHourTokens.
+func (s *AiGetAiConfigOK) GetLastHourTokens() int {
+	return s.LastHourTokens
 }
 
 // GetMonthUsed returns the value of MonthUsed.
@@ -1596,8 +1064,13 @@ func (s *AiGetAiConfigOK) GetMonthUsed() int {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiGetAiConfigOK) GetMonthlyBudget() int {
+func (s *AiGetAiConfigOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
+}
+
+// GetPaused returns the value of Paused.
+func (s *AiGetAiConfigOK) GetPaused() NilAiGetAiConfigOKPaused {
+	return s.Paused
 }
 
 // GetReadsToday returns the value of ReadsToday.
@@ -1613,6 +1086,11 @@ func (s *AiGetAiConfigOK) GetRedactPii() bool {
 // GetRenewsOn returns the value of RenewsOn.
 func (s *AiGetAiConfigOK) GetRenewsOn() string {
 	return s.RenewsOn
+}
+
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiGetAiConfigOK) GetRepeatLimit() NilInt {
+	return s.RepeatLimit
 }
 
 // GetResearchEstimates returns the value of ResearchEstimates.
@@ -1635,6 +1113,11 @@ func (s *AiGetAiConfigOK) GetResearchUsedMonth() int {
 	return s.ResearchUsedMonth
 }
 
+// GetRunLimit returns the value of RunLimit.
+func (s *AiGetAiConfigOK) GetRunLimit() NilInt {
+	return s.RunLimit
+}
+
 // GetTier returns the value of Tier.
 func (s *AiGetAiConfigOK) GetTier() AiGetAiConfigOKTier {
 	return s.Tier
@@ -1655,14 +1138,29 @@ func (s *AiGetAiConfigOK) SetConfigured(val bool) {
 	s.Configured = val
 }
 
+// SetConversationLimit sets the value of ConversationLimit.
+func (s *AiGetAiConfigOK) SetConversationLimit(val NilInt) {
+	s.ConversationLimit = val
+}
+
 // SetDailyReads sets the value of DailyReads.
 func (s *AiGetAiConfigOK) SetDailyReads(val int) {
 	s.DailyReads = val
 }
 
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiGetAiConfigOK) SetHourlyLimit(val NilInt) {
+	s.HourlyLimit = val
+}
+
 // SetJobsReady sets the value of JobsReady.
 func (s *AiGetAiConfigOK) SetJobsReady(val AiGetAiConfigOKJobsReady) {
 	s.JobsReady = val
+}
+
+// SetLastHourTokens sets the value of LastHourTokens.
+func (s *AiGetAiConfigOK) SetLastHourTokens(val int) {
+	s.LastHourTokens = val
 }
 
 // SetMonthUsed sets the value of MonthUsed.
@@ -1671,8 +1169,13 @@ func (s *AiGetAiConfigOK) SetMonthUsed(val int) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiGetAiConfigOK) SetMonthlyBudget(val int) {
+func (s *AiGetAiConfigOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *AiGetAiConfigOK) SetPaused(val NilAiGetAiConfigOKPaused) {
+	s.Paused = val
 }
 
 // SetReadsToday sets the value of ReadsToday.
@@ -1688,6 +1191,11 @@ func (s *AiGetAiConfigOK) SetRedactPii(val bool) {
 // SetRenewsOn sets the value of RenewsOn.
 func (s *AiGetAiConfigOK) SetRenewsOn(val string) {
 	s.RenewsOn = val
+}
+
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiGetAiConfigOK) SetRepeatLimit(val NilInt) {
+	s.RepeatLimit = val
 }
 
 // SetResearchEstimates sets the value of ResearchEstimates.
@@ -1710,6 +1218,11 @@ func (s *AiGetAiConfigOK) SetResearchUsedMonth(val int) {
 	s.ResearchUsedMonth = val
 }
 
+// SetRunLimit sets the value of RunLimit.
+func (s *AiGetAiConfigOK) SetRunLimit(val NilInt) {
+	s.RunLimit = val
+}
+
 // SetTier sets the value of Tier.
 func (s *AiGetAiConfigOK) SetTier(val AiGetAiConfigOKTier) {
 	s.Tier = val
@@ -1730,6 +1243,42 @@ func (s *AiGetAiConfigOKJobsReady) init() AiGetAiConfigOKJobsReady {
 		*s = m
 	}
 	return m
+}
+
+type AiGetAiConfigOKPaused struct {
+	At     time.Time `json:"at"`
+	Limit  int       `json:"limit"`
+	Tokens int       `json:"tokens"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiConfigOKPaused) GetAt() time.Time {
+	return s.At
+}
+
+// GetLimit returns the value of Limit.
+func (s *AiGetAiConfigOKPaused) GetLimit() int {
+	return s.Limit
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiGetAiConfigOKPaused) GetTokens() int {
+	return s.Tokens
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiConfigOKPaused) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *AiGetAiConfigOKPaused) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiGetAiConfigOKPaused) SetTokens(val int) {
+	s.Tokens = val
 }
 
 // Tokens one research takes in each mode, never money.
@@ -1882,6 +1431,697 @@ func (s *AiGetAiConfigOKTierEstimates) init() AiGetAiConfigOKTierEstimates {
 		*s = m
 	}
 	return m
+}
+
+type AiGetAiConversationsIDOK struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Oldest first.
+	Turns []AiGetAiConversationsIDOKTurnsItem `json:"turns"`
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOK) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsIDOK) GetTitle() string {
+	return s.Title
+}
+
+// GetTurns returns the value of Turns.
+func (s *AiGetAiConversationsIDOK) GetTurns() []AiGetAiConversationsIDOKTurnsItem {
+	return s.Turns
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOK) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsIDOK) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetTurns sets the value of Turns.
+func (s *AiGetAiConversationsIDOK) SetTurns(val []AiGetAiConversationsIDOKTurnsItem) {
+	s.Turns = val
+}
+
+type AiGetAiConversationsIDOKTurnsItem struct {
+	Answer    []string                                         `json:"answer"`
+	AskedAt   time.Time                                        `json:"asked_at"`
+	Citations []AiGetAiConversationsIDOKTurnsItemCitationsItem `json:"citations"`
+	// The conversation this question belongs to; a question asked before conversations is one of its own.
+	ConversationID string `json:"conversation_id"`
+	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
+	Hooks []AiGetAiConversationsIDOKTurnsItemHooksItem `json:"hooks"`
+	ID    string                                       `json:"id"`
+	// Memories the AI suggested with this answer (0 when read back); they wait for an administrator
+	// (S-AI-7).
+	MemoriesSuggested int                                              `json:"memories_suggested"`
+	Model             string                                           `json:"model"`
+	Profile           string                                           `json:"profile"`
+	Question          string                                           `json:"question"`
+	Table             NilAiGetAiConversationsIDOKTurnsItemTable        `json:"table"`
+	Tokens            AiGetAiConversationsIDOKTurnsItemTokens          `json:"tokens"`
+	ToolCalls         []AiGetAiConversationsIDOKTurnsItemToolCallsItem `json:"tool_calls"`
+}
+
+// GetAnswer returns the value of Answer.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetAnswer() []string {
+	return s.Answer
+}
+
+// GetAskedAt returns the value of AskedAt.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetAskedAt() time.Time {
+	return s.AskedAt
+}
+
+// GetCitations returns the value of Citations.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetCitations() []AiGetAiConversationsIDOKTurnsItemCitationsItem {
+	return s.Citations
+}
+
+// GetConversationID returns the value of ConversationID.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetConversationID() string {
+	return s.ConversationID
+}
+
+// GetHooks returns the value of Hooks.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetHooks() []AiGetAiConversationsIDOKTurnsItemHooksItem {
+	return s.Hooks
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetID() string {
+	return s.ID
+}
+
+// GetMemoriesSuggested returns the value of MemoriesSuggested.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetMemoriesSuggested() int {
+	return s.MemoriesSuggested
+}
+
+// GetModel returns the value of Model.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetModel() string {
+	return s.Model
+}
+
+// GetProfile returns the value of Profile.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetProfile() string {
+	return s.Profile
+}
+
+// GetQuestion returns the value of Question.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetQuestion() string {
+	return s.Question
+}
+
+// GetTable returns the value of Table.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetTable() NilAiGetAiConversationsIDOKTurnsItemTable {
+	return s.Table
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetTokens() AiGetAiConversationsIDOKTurnsItemTokens {
+	return s.Tokens
+}
+
+// GetToolCalls returns the value of ToolCalls.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetToolCalls() []AiGetAiConversationsIDOKTurnsItemToolCallsItem {
+	return s.ToolCalls
+}
+
+// SetAnswer sets the value of Answer.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetAnswer(val []string) {
+	s.Answer = val
+}
+
+// SetAskedAt sets the value of AskedAt.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetAskedAt(val time.Time) {
+	s.AskedAt = val
+}
+
+// SetCitations sets the value of Citations.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetCitations(val []AiGetAiConversationsIDOKTurnsItemCitationsItem) {
+	s.Citations = val
+}
+
+// SetConversationID sets the value of ConversationID.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetConversationID(val string) {
+	s.ConversationID = val
+}
+
+// SetHooks sets the value of Hooks.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetHooks(val []AiGetAiConversationsIDOKTurnsItemHooksItem) {
+	s.Hooks = val
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetMemoriesSuggested sets the value of MemoriesSuggested.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetMemoriesSuggested(val int) {
+	s.MemoriesSuggested = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetModel(val string) {
+	s.Model = val
+}
+
+// SetProfile sets the value of Profile.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetProfile(val string) {
+	s.Profile = val
+}
+
+// SetQuestion sets the value of Question.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetQuestion(val string) {
+	s.Question = val
+}
+
+// SetTable sets the value of Table.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetTable(val NilAiGetAiConversationsIDOKTurnsItemTable) {
+	s.Table = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetTokens(val AiGetAiConversationsIDOKTurnsItemTokens) {
+	s.Tokens = val
+}
+
+// SetToolCalls sets the value of ToolCalls.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetToolCalls(val []AiGetAiConversationsIDOKTurnsItemToolCallsItem) {
+	s.ToolCalls = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCitationsItem struct {
+	Title string    `json:"title"`
+	URL   OptString `json:"url"`
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetURL returns the value of URL.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) GetURL() OptString {
+	return s.URL
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetURL sets the value of URL.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) SetURL(val OptString) {
+	s.URL = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemHooksItem struct {
+	// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
+	Action  AiGetAiConversationsIDOKTurnsItemHooksItemAction `json:"action"`
+	ID      string                                           `json:"id"`
+	Kind    AiGetAiConversationsIDOKTurnsItemHooksItemKind   `json:"kind"`
+	Message string                                           `json:"message"`
+	Name    string                                           `json:"name"`
+	// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
+	// made, a tool result before it went to the AI, or the answer.
+	Step AiGetAiConversationsIDOKTurnsItemHooksItemStep `json:"step"`
+	// The tool of a tool_call or tool_result step.
+	Tool OptString `json:"tool"`
+	// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
+	// the AI wants to make.
+	When AiGetAiConversationsIDOKTurnsItemHooksItemWhen `json:"when"`
+}
+
+// GetAction returns the value of Action.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetAction() AiGetAiConversationsIDOKTurnsItemHooksItemAction {
+	return s.Action
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetKind() AiGetAiConversationsIDOKTurnsItemHooksItemKind {
+	return s.Kind
+}
+
+// GetMessage returns the value of Message.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetMessage() string {
+	return s.Message
+}
+
+// GetName returns the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetName() string {
+	return s.Name
+}
+
+// GetStep returns the value of Step.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetStep() AiGetAiConversationsIDOKTurnsItemHooksItemStep {
+	return s.Step
+}
+
+// GetTool returns the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetTool() OptString {
+	return s.Tool
+}
+
+// GetWhen returns the value of When.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetWhen() AiGetAiConversationsIDOKTurnsItemHooksItemWhen {
+	return s.When
+}
+
+// SetAction sets the value of Action.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetAction(val AiGetAiConversationsIDOKTurnsItemHooksItemAction) {
+	s.Action = val
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetKind(val AiGetAiConversationsIDOKTurnsItemHooksItemKind) {
+	s.Kind = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetName sets the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetStep sets the value of Step.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetStep(val AiGetAiConversationsIDOKTurnsItemHooksItemStep) {
+	s.Step = val
+}
+
+// SetTool sets the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetTool(val OptString) {
+	s.Tool = val
+}
+
+// SetWhen sets the value of When.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetWhen(val AiGetAiConversationsIDOKTurnsItemHooksItemWhen) {
+	s.When = val
+}
+
+// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
+type AiGetAiConversationsIDOKTurnsItemHooksItemAction string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock   AiGetAiConversationsIDOKTurnsItemHooksItemAction = "block"
+	AiGetAiConversationsIDOKTurnsItemHooksItemActionMask    AiGetAiConversationsIDOKTurnsItemHooksItemAction = "mask"
+	AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove AiGetAiConversationsIDOKTurnsItemHooksItemAction = "approve"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemAction values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemAction) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemAction {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemAction{
+		AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock,
+		AiGetAiConversationsIDOKTurnsItemHooksItemActionMask,
+		AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemAction) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionMask:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemAction) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemAction(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionMask:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionMask
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiConversationsIDOKTurnsItemHooksItemKind string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin AiGetAiConversationsIDOKTurnsItemHooksItemKind = "builtin"
+	AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom  AiGetAiConversationsIDOKTurnsItemHooksItemKind = "custom"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemKind values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemKind) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemKind {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemKind{
+		AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin,
+		AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemKind) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemKind(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
+// made, a tool result before it went to the AI, or the answer.
+type AiGetAiConversationsIDOKTurnsItemHooksItemStep string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion   AiGetAiConversationsIDOKTurnsItemHooksItemStep = "question"
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall   AiGetAiConversationsIDOKTurnsItemHooksItemStep = "tool_call"
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult AiGetAiConversationsIDOKTurnsItemHooksItemStep = "tool_result"
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer     AiGetAiConversationsIDOKTurnsItemHooksItemStep = "answer"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemStep values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemStep) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemStep {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemStep{
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion,
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall,
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult,
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemStep) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemStep) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemStep(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
+// the AI wants to make.
+type AiGetAiConversationsIDOKTurnsItemHooksItemWhen string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi   AiGetAiConversationsIDOKTurnsItemHooksItemWhen = "before_ai"
+	AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi    AiGetAiConversationsIDOKTurnsItemHooksItemWhen = "after_ai"
+	AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool AiGetAiConversationsIDOKTurnsItemHooksItemWhen = "before_tool"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemWhen values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemWhen) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemWhen {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemWhen{
+		AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi,
+		AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi,
+		AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemWhen) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemWhen) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemWhen(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiConversationsIDOKTurnsItemTable struct {
+	Columns []string                                         `json:"columns"`
+	Rows    []AiGetAiConversationsIDOKTurnsItemTableRowsItem `json:"rows"`
+}
+
+// GetColumns returns the value of Columns.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) GetColumns() []string {
+	return s.Columns
+}
+
+// GetRows returns the value of Rows.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) GetRows() []AiGetAiConversationsIDOKTurnsItemTableRowsItem {
+	return s.Rows
+}
+
+// SetColumns sets the value of Columns.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) SetColumns(val []string) {
+	s.Columns = val
+}
+
+// SetRows sets the value of Rows.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) SetRows(val []AiGetAiConversationsIDOKTurnsItemTableRowsItem) {
+	s.Rows = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemTableRowsItem struct {
+	Cells []string  `json:"cells"`
+	Href  OptString `json:"href"`
+}
+
+// GetCells returns the value of Cells.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) GetCells() []string {
+	return s.Cells
+}
+
+// GetHref returns the value of Href.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) GetHref() OptString {
+	return s.Href
+}
+
+// SetCells sets the value of Cells.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) SetCells(val []string) {
+	s.Cells = val
+}
+
+// SetHref sets the value of Href.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) SetHref(val OptString) {
+	s.Href = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemTokens struct {
+	Input  int `json:"input"`
+	Output int `json:"output"`
+}
+
+// GetInput returns the value of Input.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) GetInput() int {
+	return s.Input
+}
+
+// GetOutput returns the value of Output.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) GetOutput() int {
+	return s.Output
+}
+
+// SetInput sets the value of Input.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) SetInput(val int) {
+	s.Input = val
+}
+
+// SetOutput sets the value of Output.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) SetOutput(val int) {
+	s.Output = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemToolCallsItem struct {
+	Args   string `json:"args"`
+	Result string `json:"result"`
+	Tool   string `json:"tool"`
+}
+
+// GetArgs returns the value of Args.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) GetArgs() string {
+	return s.Args
+}
+
+// GetResult returns the value of Result.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) GetResult() string {
+	return s.Result
+}
+
+// GetTool returns the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) GetTool() string {
+	return s.Tool
+}
+
+// SetArgs sets the value of Args.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) SetArgs(val string) {
+	s.Args = val
+}
+
+// SetResult sets the value of Result.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) SetResult(val string) {
+	s.Result = val
+}
+
+// SetTool sets the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) SetTool(val string) {
+	s.Tool = val
+}
+
+type AiGetAiConversationsOK struct {
+	Items []AiGetAiConversationsOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *AiGetAiConversationsOK) GetItems() []AiGetAiConversationsOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *AiGetAiConversationsOK) SetItems(val []AiGetAiConversationsOKItemsItem) {
+	s.Items = val
+}
+
+type AiGetAiConversationsOKItemsItem struct {
+	ID        string    `json:"id"`
+	StartedAt time.Time `json:"started_at"`
+	// The first question as stored (hidden or masked by the hooks), cut to 80 characters.
+	Title string `json:"title"`
+	// Questions in the conversation; at most 30.
+	Turns     int       `json:"turns"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *AiGetAiConversationsOKItemsItem) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsOKItemsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetTurns returns the value of Turns.
+func (s *AiGetAiConversationsOKItemsItem) GetTurns() int {
+	return s.Turns
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AiGetAiConversationsOKItemsItem) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *AiGetAiConversationsOKItemsItem) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsOKItemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetTurns sets the value of Turns.
+func (s *AiGetAiConversationsOKItemsItem) SetTurns(val int) {
+	s.Turns = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AiGetAiConversationsOKItemsItem) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
 }
 
 type AiGetAiCveIDCachedOK struct {
@@ -3708,9 +3948,10 @@ type AiGetAiProfilesOKItemsItem struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiGetAiProfilesOKItemsItemLocation `json:"location"`
 	Model    string                             `json:"model"`
-	// Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or
-	// stop with 429 budget_reached.
-	MonthlyBudget int    `json:"monthly_budget"`
+	// The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop
+	// with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or
+	// only the provider's limits when the box is unlimited.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
 	// Tokens this profile used this calendar month (box time zone).
@@ -3763,7 +4004,7 @@ func (s *AiGetAiProfilesOKItemsItem) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiGetAiProfilesOKItemsItem) GetMonthlyBudget() int {
+func (s *AiGetAiProfilesOKItemsItem) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -3828,7 +4069,7 @@ func (s *AiGetAiProfilesOKItemsItem) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiGetAiProfilesOKItemsItem) SetMonthlyBudget(val int) {
+func (s *AiGetAiProfilesOKItemsItem) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -4605,8 +4846,9 @@ type AiGetAiUsageOK struct {
 	BySkill    []AiGetAiUsageOKBySkillItem    `json:"by_skill"`
 	Downgrades []AiGetAiUsageOKDowngradesItem `json:"downgrades"`
 	// This calendar month in the box time zone: what the budget counts.
-	Month         AiGetAiUsageOKMonth `json:"month"`
-	MonthlyBudget float64             `json:"monthly_budget"`
+	Month AiGetAiUsageOKMonth `json:"month"`
+	// Null = unlimited.
+	MonthlyBudget NilFloat64          `json:"monthly_budget"`
 	Tier          AiGetAiUsageOKTier  `json:"tier"`
 	Today         AiGetAiUsageOKToday `json:"today"`
 }
@@ -4627,7 +4869,7 @@ func (s *AiGetAiUsageOK) GetMonth() AiGetAiUsageOKMonth {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiGetAiUsageOK) GetMonthlyBudget() float64 {
+func (s *AiGetAiUsageOK) GetMonthlyBudget() NilFloat64 {
 	return s.MonthlyBudget
 }
 
@@ -4657,7 +4899,7 @@ func (s *AiGetAiUsageOK) SetMonth(val AiGetAiUsageOKMonth) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiGetAiUsageOK) SetMonthlyBudget(val float64) {
+func (s *AiGetAiUsageOK) SetMonthlyBudget(val NilFloat64) {
 	s.MonthlyBudget = val
 }
 
@@ -4986,6 +5228,8 @@ type AiPostAiAskOK struct {
 	Answer    []string                     `json:"answer"`
 	AskedAt   time.Time                    `json:"asked_at"`
 	Citations []AiPostAiAskOKCitationsItem `json:"citations"`
+	// The conversation this question belongs to; a question asked before conversations is one of its own.
+	ConversationID string `json:"conversation_id"`
 	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
 	Hooks []AiPostAiAskOKHooksItem `json:"hooks"`
 	ID    string                   `json:"id"`
@@ -5013,6 +5257,11 @@ func (s *AiPostAiAskOK) GetAskedAt() time.Time {
 // GetCitations returns the value of Citations.
 func (s *AiPostAiAskOK) GetCitations() []AiPostAiAskOKCitationsItem {
 	return s.Citations
+}
+
+// GetConversationID returns the value of ConversationID.
+func (s *AiPostAiAskOK) GetConversationID() string {
+	return s.ConversationID
 }
 
 // GetHooks returns the value of Hooks.
@@ -5073,6 +5322,11 @@ func (s *AiPostAiAskOK) SetAskedAt(val time.Time) {
 // SetCitations sets the value of Citations.
 func (s *AiPostAiAskOK) SetCitations(val []AiPostAiAskOKCitationsItem) {
 	s.Citations = val
+}
+
+// SetConversationID sets the value of ConversationID.
+func (s *AiPostAiAskOK) SetConversationID(val string) {
+	s.ConversationID = val
 }
 
 // SetHooks sets the value of Hooks.
@@ -5551,12 +5805,23 @@ func (s *AiPostAiAskOKToolCallsItem) SetTool(val string) {
 }
 
 type AiPostAiAskReq struct {
-	Question string `json:"question"`
+	ConversationID OptString `json:"conversation_id"`
+	Question       string    `json:"question"`
+}
+
+// GetConversationID returns the value of ConversationID.
+func (s *AiPostAiAskReq) GetConversationID() OptString {
+	return s.ConversationID
 }
 
 // GetQuestion returns the value of Question.
 func (s *AiPostAiAskReq) GetQuestion() string {
 	return s.Question
+}
+
+// SetConversationID sets the value of ConversationID.
+func (s *AiPostAiAskReq) SetConversationID(val OptString) {
+	s.ConversationID = val
 }
 
 // SetQuestion sets the value of Question.
@@ -8287,6 +8552,20 @@ func (s *AiPostAiMemorySuggestionsIDAcceptOKSource) UnmarshalText(data []byte) e
 // AiPostAiMemorySuggestionsIDRejectNoContent is response for AiPostAiMemorySuggestionsIDReject operation.
 type AiPostAiMemorySuggestionsIDRejectNoContent struct{}
 
+type AiPostAiPauseResumeOK struct {
+	Resumed bool `json:"resumed"`
+}
+
+// GetResumed returns the value of Resumed.
+func (s *AiPostAiPauseResumeOK) GetResumed() bool {
+	return s.Resumed
+}
+
+// SetResumed sets the value of Resumed.
+func (s *AiPostAiPauseResumeOK) SetResumed(val bool) {
+	s.Resumed = val
+}
+
 type AiPostAiProfilesModelsOK struct {
 	// Model ids the provider lists, clean, sorted, at most 300; the box asked the provider and kept only
 	// ids.
@@ -8550,9 +8829,10 @@ type AiPostAiProfilesOK struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPostAiProfilesOKLocation `json:"location"`
 	Model    string                     `json:"model"`
-	// Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or
-	// stop with 429 budget_reached.
-	MonthlyBudget int    `json:"monthly_budget"`
+	// The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop
+	// with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or
+	// only the provider's limits when the box is unlimited.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
 	// Tokens this profile used this calendar month (box time zone).
@@ -8605,7 +8885,7 @@ func (s *AiPostAiProfilesOK) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPostAiProfilesOK) GetMonthlyBudget() int {
+func (s *AiPostAiProfilesOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -8670,7 +8950,7 @@ func (s *AiPostAiProfilesOK) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPostAiProfilesOK) SetMonthlyBudget(val int) {
+func (s *AiPostAiProfilesOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -8891,10 +9171,11 @@ type AiPostAiProfilesReq struct {
 	ID   OptString               `json:"id"`
 	Kind AiPostAiProfilesReqKind `json:"kind"`
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
-	Location      AiPostAiProfilesReqLocation `json:"location"`
-	Model         string                      `json:"model"`
-	MonthlyBudget int                         `json:"monthly_budget"`
-	Name          string                      `json:"name"`
+	Location AiPostAiProfilesReqLocation `json:"location"`
+	Model    string                      `json:"model"`
+	// The profile's own monthly limit, any whole number of tokens; null or missing = none.
+	MonthlyBudget OptNilInt `json:"monthly_budget"`
+	Name          string    `json:"name"`
 }
 
 // GetAPIKey returns the value of APIKey.
@@ -8933,7 +9214,7 @@ func (s *AiPostAiProfilesReq) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPostAiProfilesReq) GetMonthlyBudget() int {
+func (s *AiPostAiProfilesReq) GetMonthlyBudget() OptNilInt {
 	return s.MonthlyBudget
 }
 
@@ -8978,7 +9259,7 @@ func (s *AiPostAiProfilesReq) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPostAiProfilesReq) SetMonthlyBudget(val int) {
+func (s *AiPostAiProfilesReq) SetMonthlyBudget(val OptNilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -10010,21 +10291,38 @@ type AiPutAiConfigOK struct {
 	AutoRead bool `json:"auto_read"`
 	// At least one usable profile exists.
 	Configured bool `json:"configured"`
+	// Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409
+	// conversation_limit (start a new one). null = off. Default 3,000,000.
+	ConversationLimit NilInt `json:"conversation_limit"`
 	// The automatic reading's AI calls a day (default 300); it also stops with scheduled jobs at 80 % of
 	// the monthly budget.
 	DailyReads int `json:"daily_reads"`
+	// Safety limit: tokens of the whole box in the last hour past which background jobs pause (429
+	// ai_paused) until an administrator resumes them; questions a person asks still run. null = off.
+	// Default 5,000,000.
+	HourlyLimit NilInt `json:"hourly_limit"`
 	// Which jobs have a usable, permitted profile.
 	JobsReady AiPutAiConfigOKJobsReady `json:"jobs_ready"`
+	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
+	// counts.
+	LastHourTokens int `json:"last_hour_tokens"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
-	// % until it renews or is raised.
-	MonthlyBudget int `json:"monthly_budget"`
+	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
+	// providers' own limits apply; tokens are still counted.
+	MonthlyBudget NilInt `json:"monthly_budget"`
+	// Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null
+	// while they run.
+	Paused NilAiPutAiConfigOKPaused `json:"paused"`
 	// The automatic reading's AI calls so far today (box time zone).
 	ReadsToday int  `json:"reads_today"`
 	RedactPii  bool `json:"redact_pii"`
 	// Local date (YYYY-MM-DD) the monthly budgets start again.
 	RenewsOn string `json:"renews_on"`
+	// Safety limit: how many times a day a background job may run on exactly the same input; past it 429
+	// repeat_limit for the rest of the day. null = off. Default 5.
+	RepeatLimit NilInt `json:"repeat_limit"`
 	// Tokens one research takes in each mode, never money.
 	ResearchEstimates AiPutAiConfigOKResearchEstimates `json:"research_estimates"`
 	// How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only;
@@ -10033,11 +10331,15 @@ type AiPutAiConfigOK struct {
 	// strong profile only.
 	ResearchMode AiPutAiConfigOKResearchMode `json:"research_mode"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Research deeper" is held only by the budget itself.
+	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
+	// is no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
-	ResearchUsedMonth int                 `json:"research_used_month"`
-	Tier              AiPutAiConfigOKTier `json:"tier"`
+	ResearchUsedMonth int `json:"research_used_month"`
+	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
+	// past it the run stops with 409 run_limit. null = off. Default 2,000,000.
+	RunLimit NilInt              `json:"run_limit"`
+	Tier     AiPutAiConfigOKTier `json:"tier"`
 	// Estimated tokens/day per tier (no money). null = depends on alert count.
 	TierEstimates AiPutAiConfigOKTierEstimates `json:"tier_estimates"`
 }
@@ -10052,14 +10354,29 @@ func (s *AiPutAiConfigOK) GetConfigured() bool {
 	return s.Configured
 }
 
+// GetConversationLimit returns the value of ConversationLimit.
+func (s *AiPutAiConfigOK) GetConversationLimit() NilInt {
+	return s.ConversationLimit
+}
+
 // GetDailyReads returns the value of DailyReads.
 func (s *AiPutAiConfigOK) GetDailyReads() int {
 	return s.DailyReads
 }
 
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiPutAiConfigOK) GetHourlyLimit() NilInt {
+	return s.HourlyLimit
+}
+
 // GetJobsReady returns the value of JobsReady.
 func (s *AiPutAiConfigOK) GetJobsReady() AiPutAiConfigOKJobsReady {
 	return s.JobsReady
+}
+
+// GetLastHourTokens returns the value of LastHourTokens.
+func (s *AiPutAiConfigOK) GetLastHourTokens() int {
+	return s.LastHourTokens
 }
 
 // GetMonthUsed returns the value of MonthUsed.
@@ -10068,8 +10385,13 @@ func (s *AiPutAiConfigOK) GetMonthUsed() int {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiConfigOK) GetMonthlyBudget() int {
+func (s *AiPutAiConfigOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
+}
+
+// GetPaused returns the value of Paused.
+func (s *AiPutAiConfigOK) GetPaused() NilAiPutAiConfigOKPaused {
+	return s.Paused
 }
 
 // GetReadsToday returns the value of ReadsToday.
@@ -10085,6 +10407,11 @@ func (s *AiPutAiConfigOK) GetRedactPii() bool {
 // GetRenewsOn returns the value of RenewsOn.
 func (s *AiPutAiConfigOK) GetRenewsOn() string {
 	return s.RenewsOn
+}
+
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiPutAiConfigOK) GetRepeatLimit() NilInt {
+	return s.RepeatLimit
 }
 
 // GetResearchEstimates returns the value of ResearchEstimates.
@@ -10107,6 +10434,11 @@ func (s *AiPutAiConfigOK) GetResearchUsedMonth() int {
 	return s.ResearchUsedMonth
 }
 
+// GetRunLimit returns the value of RunLimit.
+func (s *AiPutAiConfigOK) GetRunLimit() NilInt {
+	return s.RunLimit
+}
+
 // GetTier returns the value of Tier.
 func (s *AiPutAiConfigOK) GetTier() AiPutAiConfigOKTier {
 	return s.Tier
@@ -10127,14 +10459,29 @@ func (s *AiPutAiConfigOK) SetConfigured(val bool) {
 	s.Configured = val
 }
 
+// SetConversationLimit sets the value of ConversationLimit.
+func (s *AiPutAiConfigOK) SetConversationLimit(val NilInt) {
+	s.ConversationLimit = val
+}
+
 // SetDailyReads sets the value of DailyReads.
 func (s *AiPutAiConfigOK) SetDailyReads(val int) {
 	s.DailyReads = val
 }
 
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiPutAiConfigOK) SetHourlyLimit(val NilInt) {
+	s.HourlyLimit = val
+}
+
 // SetJobsReady sets the value of JobsReady.
 func (s *AiPutAiConfigOK) SetJobsReady(val AiPutAiConfigOKJobsReady) {
 	s.JobsReady = val
+}
+
+// SetLastHourTokens sets the value of LastHourTokens.
+func (s *AiPutAiConfigOK) SetLastHourTokens(val int) {
+	s.LastHourTokens = val
 }
 
 // SetMonthUsed sets the value of MonthUsed.
@@ -10143,8 +10490,13 @@ func (s *AiPutAiConfigOK) SetMonthUsed(val int) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiConfigOK) SetMonthlyBudget(val int) {
+func (s *AiPutAiConfigOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *AiPutAiConfigOK) SetPaused(val NilAiPutAiConfigOKPaused) {
+	s.Paused = val
 }
 
 // SetReadsToday sets the value of ReadsToday.
@@ -10160,6 +10512,11 @@ func (s *AiPutAiConfigOK) SetRedactPii(val bool) {
 // SetRenewsOn sets the value of RenewsOn.
 func (s *AiPutAiConfigOK) SetRenewsOn(val string) {
 	s.RenewsOn = val
+}
+
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiPutAiConfigOK) SetRepeatLimit(val NilInt) {
+	s.RepeatLimit = val
 }
 
 // SetResearchEstimates sets the value of ResearchEstimates.
@@ -10182,6 +10539,11 @@ func (s *AiPutAiConfigOK) SetResearchUsedMonth(val int) {
 	s.ResearchUsedMonth = val
 }
 
+// SetRunLimit sets the value of RunLimit.
+func (s *AiPutAiConfigOK) SetRunLimit(val NilInt) {
+	s.RunLimit = val
+}
+
 // SetTier sets the value of Tier.
 func (s *AiPutAiConfigOK) SetTier(val AiPutAiConfigOKTier) {
 	s.Tier = val
@@ -10202,6 +10564,42 @@ func (s *AiPutAiConfigOKJobsReady) init() AiPutAiConfigOKJobsReady {
 		*s = m
 	}
 	return m
+}
+
+type AiPutAiConfigOKPaused struct {
+	At     time.Time `json:"at"`
+	Limit  int       `json:"limit"`
+	Tokens int       `json:"tokens"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPutAiConfigOKPaused) GetAt() time.Time {
+	return s.At
+}
+
+// GetLimit returns the value of Limit.
+func (s *AiPutAiConfigOKPaused) GetLimit() int {
+	return s.Limit
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiPutAiConfigOKPaused) GetTokens() int {
+	return s.Tokens
+}
+
+// SetAt sets the value of At.
+func (s *AiPutAiConfigOKPaused) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *AiPutAiConfigOKPaused) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiPutAiConfigOKPaused) SetTokens(val int) {
+	s.Tokens = val
 }
 
 // Tokens one research takes in each mode, never money.
@@ -10359,15 +10757,24 @@ func (s *AiPutAiConfigOKTierEstimates) init() AiPutAiConfigOKTierEstimates {
 type AiPutAiConfigReq struct {
 	// Absent: unchanged.
 	AutoRead OptBool `json:"auto_read"`
+	// Absent: unchanged; null: off.
+	ConversationLimit OptNilInt `json:"conversation_limit"`
 	// Absent: unchanged.
-	DailyReads    OptInt `json:"daily_reads"`
-	MonthlyBudget int    `json:"monthly_budget"`
+	DailyReads OptInt `json:"daily_reads"`
+	// Absent: unchanged; null: off.
+	HourlyLimit OptNilInt `json:"hourly_limit"`
+	// Any whole number of tokens; null = unlimited.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	RedactPii     bool   `json:"redact_pii"`
+	// Absent: unchanged; null: off.
+	RepeatLimit OptNilInt `json:"repeat_limit"`
 	// Absent: unchanged.
 	ResearchMode OptAiPutAiConfigReqResearchMode `json:"research_mode"`
 	// Absent: unchanged.
-	ResearchShare OptInt               `json:"research_share"`
-	Tier          AiPutAiConfigReqTier `json:"tier"`
+	ResearchShare OptInt `json:"research_share"`
+	// Absent: unchanged; null: off.
+	RunLimit OptNilInt            `json:"run_limit"`
+	Tier     AiPutAiConfigReqTier `json:"tier"`
 }
 
 // GetAutoRead returns the value of AutoRead.
@@ -10375,19 +10782,34 @@ func (s *AiPutAiConfigReq) GetAutoRead() OptBool {
 	return s.AutoRead
 }
 
+// GetConversationLimit returns the value of ConversationLimit.
+func (s *AiPutAiConfigReq) GetConversationLimit() OptNilInt {
+	return s.ConversationLimit
+}
+
 // GetDailyReads returns the value of DailyReads.
 func (s *AiPutAiConfigReq) GetDailyReads() OptInt {
 	return s.DailyReads
 }
 
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiPutAiConfigReq) GetHourlyLimit() OptNilInt {
+	return s.HourlyLimit
+}
+
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiConfigReq) GetMonthlyBudget() int {
+func (s *AiPutAiConfigReq) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
 // GetRedactPii returns the value of RedactPii.
 func (s *AiPutAiConfigReq) GetRedactPii() bool {
 	return s.RedactPii
+}
+
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiPutAiConfigReq) GetRepeatLimit() OptNilInt {
+	return s.RepeatLimit
 }
 
 // GetResearchMode returns the value of ResearchMode.
@@ -10400,6 +10822,11 @@ func (s *AiPutAiConfigReq) GetResearchShare() OptInt {
 	return s.ResearchShare
 }
 
+// GetRunLimit returns the value of RunLimit.
+func (s *AiPutAiConfigReq) GetRunLimit() OptNilInt {
+	return s.RunLimit
+}
+
 // GetTier returns the value of Tier.
 func (s *AiPutAiConfigReq) GetTier() AiPutAiConfigReqTier {
 	return s.Tier
@@ -10410,19 +10837,34 @@ func (s *AiPutAiConfigReq) SetAutoRead(val OptBool) {
 	s.AutoRead = val
 }
 
+// SetConversationLimit sets the value of ConversationLimit.
+func (s *AiPutAiConfigReq) SetConversationLimit(val OptNilInt) {
+	s.ConversationLimit = val
+}
+
 // SetDailyReads sets the value of DailyReads.
 func (s *AiPutAiConfigReq) SetDailyReads(val OptInt) {
 	s.DailyReads = val
 }
 
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiPutAiConfigReq) SetHourlyLimit(val OptNilInt) {
+	s.HourlyLimit = val
+}
+
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiConfigReq) SetMonthlyBudget(val int) {
+func (s *AiPutAiConfigReq) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
 // SetRedactPii sets the value of RedactPii.
 func (s *AiPutAiConfigReq) SetRedactPii(val bool) {
 	s.RedactPii = val
+}
+
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiPutAiConfigReq) SetRepeatLimit(val OptNilInt) {
+	s.RepeatLimit = val
 }
 
 // SetResearchMode sets the value of ResearchMode.
@@ -10433,6 +10875,11 @@ func (s *AiPutAiConfigReq) SetResearchMode(val OptAiPutAiConfigReqResearchMode) 
 // SetResearchShare sets the value of ResearchShare.
 func (s *AiPutAiConfigReq) SetResearchShare(val OptInt) {
 	s.ResearchShare = val
+}
+
+// SetRunLimit sets the value of RunLimit.
+func (s *AiPutAiConfigReq) SetRunLimit(val OptNilInt) {
+	s.RunLimit = val
 }
 
 // SetTier sets the value of Tier.
@@ -12087,9 +12534,10 @@ type AiPutAiProfilesIDOK struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPutAiProfilesIDOKLocation `json:"location"`
 	Model    string                      `json:"model"`
-	// Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or
-	// stop with 429 budget_reached.
-	MonthlyBudget int    `json:"monthly_budget"`
+	// The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop
+	// with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or
+	// only the provider's limits when the box is unlimited.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
 	// Tokens this profile used this calendar month (box time zone).
@@ -12142,7 +12590,7 @@ func (s *AiPutAiProfilesIDOK) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDOK) GetMonthlyBudget() int {
+func (s *AiPutAiProfilesIDOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -12207,7 +12655,7 @@ func (s *AiPutAiProfilesIDOK) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDOK) SetMonthlyBudget(val int) {
+func (s *AiPutAiProfilesIDOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -12428,10 +12876,11 @@ type AiPutAiProfilesIDReq struct {
 	ID   OptString                `json:"id"`
 	Kind AiPutAiProfilesIDReqKind `json:"kind"`
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
-	Location      AiPutAiProfilesIDReqLocation `json:"location"`
-	Model         string                       `json:"model"`
-	MonthlyBudget int                          `json:"monthly_budget"`
-	Name          string                       `json:"name"`
+	Location AiPutAiProfilesIDReqLocation `json:"location"`
+	Model    string                       `json:"model"`
+	// The profile's own monthly limit, any whole number of tokens; null or missing = none.
+	MonthlyBudget OptNilInt `json:"monthly_budget"`
+	Name          string    `json:"name"`
 }
 
 // GetAPIKey returns the value of APIKey.
@@ -12470,7 +12919,7 @@ func (s *AiPutAiProfilesIDReq) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDReq) GetMonthlyBudget() int {
+func (s *AiPutAiProfilesIDReq) GetMonthlyBudget() OptNilInt {
 	return s.MonthlyBudget
 }
 
@@ -12515,7 +12964,7 @@ func (s *AiPutAiProfilesIDReq) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDReq) SetMonthlyBudget(val int) {
+func (s *AiPutAiProfilesIDReq) SetMonthlyBudget(val OptNilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -25836,7 +26285,11 @@ func (s *CorePatchModulesIDReq) SetWithDependencies(val OptBool) {
 }
 
 type CorePostAuthLoginOK struct {
+	// True: signed in, the session cookies are set. false: the password was right and the account has
+	// two-step sign-in; send the same body again with code.
 	Ok bool `json:"ok"`
+	// Present when ok is false: the code the sign-in needs.
+	Twofa OptCorePostAuthLoginOKTwofa `json:"twofa"`
 }
 
 // GetOk returns the value of Ok.
@@ -25844,16 +26297,107 @@ func (s *CorePostAuthLoginOK) GetOk() bool {
 	return s.Ok
 }
 
+// GetTwofa returns the value of Twofa.
+func (s *CorePostAuthLoginOK) GetTwofa() OptCorePostAuthLoginOKTwofa {
+	return s.Twofa
+}
+
 // SetOk sets the value of Ok.
 func (s *CorePostAuthLoginOK) SetOk(val bool) {
 	s.Ok = val
 }
 
+// SetTwofa sets the value of Twofa.
+func (s *CorePostAuthLoginOK) SetTwofa(val OptCorePostAuthLoginOKTwofa) {
+	s.Twofa = val
+}
+
+// Present when ok is false: the code the sign-in needs.
+type CorePostAuthLoginOKTwofa struct {
+	// App = authenticator app (TOTP), email = 6-digit code sent to the sign-in email.
+	Method CorePostAuthLoginOKTwofaMethod `json:"method"`
+	// Email method: seconds before another code can be sent (60).
+	ResendAfter OptInt `json:"resend_after"`
+	// Email method: the masked sign-in email the code was just sent to, like a•••@acme.example.
+	SentTo OptString `json:"sent_to"`
+}
+
+// GetMethod returns the value of Method.
+func (s *CorePostAuthLoginOKTwofa) GetMethod() CorePostAuthLoginOKTwofaMethod {
+	return s.Method
+}
+
+// GetResendAfter returns the value of ResendAfter.
+func (s *CorePostAuthLoginOKTwofa) GetResendAfter() OptInt {
+	return s.ResendAfter
+}
+
+// GetSentTo returns the value of SentTo.
+func (s *CorePostAuthLoginOKTwofa) GetSentTo() OptString {
+	return s.SentTo
+}
+
+// SetMethod sets the value of Method.
+func (s *CorePostAuthLoginOKTwofa) SetMethod(val CorePostAuthLoginOKTwofaMethod) {
+	s.Method = val
+}
+
+// SetResendAfter sets the value of ResendAfter.
+func (s *CorePostAuthLoginOKTwofa) SetResendAfter(val OptInt) {
+	s.ResendAfter = val
+}
+
+// SetSentTo sets the value of SentTo.
+func (s *CorePostAuthLoginOKTwofa) SetSentTo(val OptString) {
+	s.SentTo = val
+}
+
+// App = authenticator app (TOTP), email = 6-digit code sent to the sign-in email.
+type CorePostAuthLoginOKTwofaMethod string
+
+const (
+	CorePostAuthLoginOKTwofaMethodApp   CorePostAuthLoginOKTwofaMethod = "app"
+	CorePostAuthLoginOKTwofaMethodEmail CorePostAuthLoginOKTwofaMethod = "email"
+)
+
+// AllValues returns all CorePostAuthLoginOKTwofaMethod values.
+func (CorePostAuthLoginOKTwofaMethod) AllValues() []CorePostAuthLoginOKTwofaMethod {
+	return []CorePostAuthLoginOKTwofaMethod{
+		CorePostAuthLoginOKTwofaMethodApp,
+		CorePostAuthLoginOKTwofaMethodEmail,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostAuthLoginOKTwofaMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostAuthLoginOKTwofaMethodApp:
+		return []byte(s), nil
+	case CorePostAuthLoginOKTwofaMethodEmail:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostAuthLoginOKTwofaMethod) UnmarshalText(data []byte) error {
+	switch CorePostAuthLoginOKTwofaMethod(data) {
+	case CorePostAuthLoginOKTwofaMethodApp:
+		*s = CorePostAuthLoginOKTwofaMethodApp
+		return nil
+	case CorePostAuthLoginOKTwofaMethodEmail:
+		*s = CorePostAuthLoginOKTwofaMethodEmail
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type CorePostAuthLoginReq struct {
-	// 6-digit code when the account has two-step sign-in; a missing code gives 401 twofa_required with
-	// method (app|email) and, for email, sent_to (masked address) and resend_after (seconds). The email
-	// code is sent by that same call. Email channel off or unconfigured: 503 twofa_email_unavailable,
-	// never password-only.
+	// 6-digit code when the account has two-step sign-in; a right password without it is 200 with ok false
+	// and twofa (method; for email also sent_to and resend_after). The email code is sent by that same
+	// call. Email channel off or unconfigured: 503 twofa_email_unavailable, never password-only.
 	Code     OptString `json:"code"`
 	Email    string    `json:"email"`
 	Password string    `json:"password"`
@@ -195210,37 +195754,37 @@ func (s *LogsPutLogsSourcesIDReqProto) UnmarshalText(data []byte) error {
 	}
 }
 
-// NewNilAiGetAiAsksOKItemsItemTable returns new NilAiGetAiAsksOKItemsItemTable with value set to v.
-func NewNilAiGetAiAsksOKItemsItemTable(v AiGetAiAsksOKItemsItemTable) NilAiGetAiAsksOKItemsItemTable {
-	return NilAiGetAiAsksOKItemsItemTable{
+// NewNilAiGetAiConfigOKPaused returns new NilAiGetAiConfigOKPaused with value set to v.
+func NewNilAiGetAiConfigOKPaused(v AiGetAiConfigOKPaused) NilAiGetAiConfigOKPaused {
+	return NilAiGetAiConfigOKPaused{
 		Value: v,
 	}
 }
 
-// NilAiGetAiAsksOKItemsItemTable is nullable AiGetAiAsksOKItemsItemTable.
-type NilAiGetAiAsksOKItemsItemTable struct {
-	Value AiGetAiAsksOKItemsItemTable
+// NilAiGetAiConfigOKPaused is nullable AiGetAiConfigOKPaused.
+type NilAiGetAiConfigOKPaused struct {
+	Value AiGetAiConfigOKPaused
 	Null  bool
 }
 
 // SetTo sets value to v.
-func (o *NilAiGetAiAsksOKItemsItemTable) SetTo(v AiGetAiAsksOKItemsItemTable) {
+func (o *NilAiGetAiConfigOKPaused) SetTo(v AiGetAiConfigOKPaused) {
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o NilAiGetAiAsksOKItemsItemTable) IsNull() bool { return o.Null }
+func (o NilAiGetAiConfigOKPaused) IsNull() bool { return o.Null }
 
 // SetToNull sets value to null.
-func (o *NilAiGetAiAsksOKItemsItemTable) SetToNull() {
+func (o *NilAiGetAiConfigOKPaused) SetToNull() {
 	o.Null = true
-	var v AiGetAiAsksOKItemsItemTable
+	var v AiGetAiConfigOKPaused
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o NilAiGetAiAsksOKItemsItemTable) Get() (v AiGetAiAsksOKItemsItemTable, ok bool) {
+func (o NilAiGetAiConfigOKPaused) Get() (v AiGetAiConfigOKPaused, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -195248,7 +195792,52 @@ func (o NilAiGetAiAsksOKItemsItemTable) Get() (v AiGetAiAsksOKItemsItemTable, ok
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o NilAiGetAiAsksOKItemsItemTable) Or(d AiGetAiAsksOKItemsItemTable) AiGetAiAsksOKItemsItemTable {
+func (o NilAiGetAiConfigOKPaused) Or(d AiGetAiConfigOKPaused) AiGetAiConfigOKPaused {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiGetAiConversationsIDOKTurnsItemTable returns new NilAiGetAiConversationsIDOKTurnsItemTable with value set to v.
+func NewNilAiGetAiConversationsIDOKTurnsItemTable(v AiGetAiConversationsIDOKTurnsItemTable) NilAiGetAiConversationsIDOKTurnsItemTable {
+	return NilAiGetAiConversationsIDOKTurnsItemTable{
+		Value: v,
+	}
+}
+
+// NilAiGetAiConversationsIDOKTurnsItemTable is nullable AiGetAiConversationsIDOKTurnsItemTable.
+type NilAiGetAiConversationsIDOKTurnsItemTable struct {
+	Value AiGetAiConversationsIDOKTurnsItemTable
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiConversationsIDOKTurnsItemTable) SetTo(v AiGetAiConversationsIDOKTurnsItemTable) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiConversationsIDOKTurnsItemTable) SetToNull() {
+	o.Null = true
+	var v AiGetAiConversationsIDOKTurnsItemTable
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) Get() (v AiGetAiConversationsIDOKTurnsItemTable, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) Or(d AiGetAiConversationsIDOKTurnsItemTable) AiGetAiConversationsIDOKTurnsItemTable {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -195519,6 +196108,51 @@ func (o NilAiPostAiProfilesOKLastTest) Get() (v AiPostAiProfilesOKLastTest, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiPostAiProfilesOKLastTest) Or(d AiPostAiProfilesOKLastTest) AiPostAiProfilesOKLastTest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPutAiConfigOKPaused returns new NilAiPutAiConfigOKPaused with value set to v.
+func NewNilAiPutAiConfigOKPaused(v AiPutAiConfigOKPaused) NilAiPutAiConfigOKPaused {
+	return NilAiPutAiConfigOKPaused{
+		Value: v,
+	}
+}
+
+// NilAiPutAiConfigOKPaused is nullable AiPutAiConfigOKPaused.
+type NilAiPutAiConfigOKPaused struct {
+	Value AiPutAiConfigOKPaused
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPutAiConfigOKPaused) SetTo(v AiPutAiConfigOKPaused) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPutAiConfigOKPaused) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPutAiConfigOKPaused) SetToNull() {
+	o.Null = true
+	var v AiPutAiConfigOKPaused
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPutAiConfigOKPaused) Get() (v AiPutAiConfigOKPaused, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPutAiConfigOKPaused) Or(d AiPutAiConfigOKPaused) AiPutAiConfigOKPaused {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -234553,6 +235187,52 @@ func (o OptCorePatchCoreUsersIDReqRole) Or(d CorePatchCoreUsersIDReqRole) CorePa
 	return d
 }
 
+// NewOptCorePostAuthLoginOKTwofa returns new OptCorePostAuthLoginOKTwofa with value set to v.
+func NewOptCorePostAuthLoginOKTwofa(v CorePostAuthLoginOKTwofa) OptCorePostAuthLoginOKTwofa {
+	return OptCorePostAuthLoginOKTwofa{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCorePostAuthLoginOKTwofa is optional CorePostAuthLoginOKTwofa.
+type OptCorePostAuthLoginOKTwofa struct {
+	Value CorePostAuthLoginOKTwofa
+	Set   bool
+}
+
+// IsSet returns true if OptCorePostAuthLoginOKTwofa was set.
+func (o OptCorePostAuthLoginOKTwofa) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCorePostAuthLoginOKTwofa) Reset() {
+	var v CorePostAuthLoginOKTwofa
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCorePostAuthLoginOKTwofa) SetTo(v CorePostAuthLoginOKTwofa) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCorePostAuthLoginOKTwofa) Get() (v CorePostAuthLoginOKTwofa, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCorePostAuthLoginOKTwofa) Or(d CorePostAuthLoginOKTwofa) CorePostAuthLoginOKTwofa {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCorePostCoreConnectionsReqToolsItemAccess returns new OptCorePostCoreConnectionsReqToolsItemAccess with value set to v.
 func NewOptCorePostCoreConnectionsReqToolsItemAccess(v CorePostCoreConnectionsReqToolsItemAccess) OptCorePostCoreConnectionsReqToolsItemAccess {
 	return OptCorePostCoreConnectionsReqToolsItemAccess{
@@ -239877,6 +240557,74 @@ func (o OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) Get()
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) Or(d ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInt returns new OptNilInt with value set to v.
+func NewOptNilInt(v int) OptNilInt {
+	return OptNilInt{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInt is optional nullable int.
+type OptNilInt struct {
+	Value int
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInt was set.
+func (o OptNilInt) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInt) Reset() {
+	var v int
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInt) SetTo(v int) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInt) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInt) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v int
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInt) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInt) Get() (v int, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInt) Or(d int) int {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -262468,7 +263216,10 @@ type ResponseGetResponseBlocklistOK struct {
 	Entries    []ResponseGetResponseBlocklistOKEntriesItem `json:"entries"`
 	LastFetch  NilResponseGetResponseBlocklistOKLastFetch  `json:"last_fetch"`
 	TokenLast4 string                                      `json:"token_last4"`
-	// Tokenised LAN address your firewall pulls.
+	// The token was sealed under another master key (a backup restored without its decryption key): no
+	// url, the firewall keeps pulling the address that ends in token_last4 until Regenerate.
+	TokenLost bool `json:"token_lost"`
+	// Tokenised LAN address your firewall pulls; empty when token_lost.
 	URL string `json:"url"`
 }
 
@@ -262485,6 +263236,11 @@ func (s *ResponseGetResponseBlocklistOK) GetLastFetch() NilResponseGetResponseBl
 // GetTokenLast4 returns the value of TokenLast4.
 func (s *ResponseGetResponseBlocklistOK) GetTokenLast4() string {
 	return s.TokenLast4
+}
+
+// GetTokenLost returns the value of TokenLost.
+func (s *ResponseGetResponseBlocklistOK) GetTokenLost() bool {
+	return s.TokenLost
 }
 
 // GetURL returns the value of URL.
@@ -262505,6 +263261,11 @@ func (s *ResponseGetResponseBlocklistOK) SetLastFetch(val NilResponseGetResponse
 // SetTokenLast4 sets the value of TokenLast4.
 func (s *ResponseGetResponseBlocklistOK) SetTokenLast4(val string) {
 	s.TokenLast4 = val
+}
+
+// SetTokenLost sets the value of TokenLost.
+func (s *ResponseGetResponseBlocklistOK) SetTokenLost(val bool) {
+	s.TokenLost = val
 }
 
 // SetURL sets the value of URL.
@@ -279604,7 +280365,10 @@ type ResponsePostResponseBlocklistTokenOK struct {
 	Entries    []ResponsePostResponseBlocklistTokenOKEntriesItem `json:"entries"`
 	LastFetch  NilResponsePostResponseBlocklistTokenOKLastFetch  `json:"last_fetch"`
 	TokenLast4 string                                            `json:"token_last4"`
-	// Tokenised LAN address your firewall pulls.
+	// The token was sealed under another master key (a backup restored without its decryption key): no
+	// url, the firewall keeps pulling the address that ends in token_last4 until Regenerate.
+	TokenLost bool `json:"token_lost"`
+	// Tokenised LAN address your firewall pulls; empty when token_lost.
 	URL string `json:"url"`
 }
 
@@ -279621,6 +280385,11 @@ func (s *ResponsePostResponseBlocklistTokenOK) GetLastFetch() NilResponsePostRes
 // GetTokenLast4 returns the value of TokenLast4.
 func (s *ResponsePostResponseBlocklistTokenOK) GetTokenLast4() string {
 	return s.TokenLast4
+}
+
+// GetTokenLost returns the value of TokenLost.
+func (s *ResponsePostResponseBlocklistTokenOK) GetTokenLost() bool {
+	return s.TokenLost
 }
 
 // GetURL returns the value of URL.
@@ -279641,6 +280410,11 @@ func (s *ResponsePostResponseBlocklistTokenOK) SetLastFetch(val NilResponsePostR
 // SetTokenLast4 sets the value of TokenLast4.
 func (s *ResponsePostResponseBlocklistTokenOK) SetTokenLast4(val string) {
 	s.TokenLast4 = val
+}
+
+// SetTokenLost sets the value of TokenLost.
+func (s *ResponsePostResponseBlocklistTokenOK) SetTokenLost(val bool) {
+	s.TokenLost = val
 }
 
 // SetURL sets the value of URL.

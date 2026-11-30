@@ -24,6 +24,7 @@ type Operation struct {
 
 // Operations is keyed by operationId (the OperationID of ogen's Route and middleware.Request).
 var Operations = map[string]Operation{
+	"ai_delete_ai_conversations_id":                          {Method: "DELETE", Path: "/ai/conversations/{id}", MinRole: Operator, Tag: "ai"},
 	"ai_delete_ai_hooks_id":                                  {Method: "DELETE", Path: "/ai/hooks/{id}", MinRole: Admin, Tag: "ai"},
 	"ai_delete_ai_knowledge_id":                              {Method: "DELETE", Path: "/ai/knowledge/{id}", MinRole: Admin, Tag: "ai"},
 	"ai_delete_ai_memory_id":                                 {Method: "DELETE", Path: "/ai/memory/{id}", MinRole: Admin, Tag: "ai"},
@@ -33,10 +34,11 @@ var Operations = map[string]Operation{
 	"ai_get_ai_activity_settings":                            {Method: "GET", Path: "/ai/activity/settings", MinRole: Admin, Tag: "ai"},
 	"ai_get_ai_activity_verify":                              {Method: "GET", Path: "/ai/activity/verify", MinRole: Operator, Tag: "ai"},
 	"ai_get_ai_ask_connections":                              {Method: "GET", Path: "/ai/ask/connections", MinRole: Admin, Tag: "ai"},
-	"ai_get_ai_asks":                                         {Method: "GET", Path: "/ai/asks", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_assignments":                                  {Method: "GET", Path: "/ai/assignments", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_assignments_suggestion":                       {Method: "GET", Path: "/ai/assignments/suggestion", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_config":                                       {Method: "GET", Path: "/ai/config", MinRole: Viewer, Tag: "ai"},
+	"ai_get_ai_conversations":                                {Method: "GET", Path: "/ai/conversations", MinRole: Viewer, Tag: "ai"},
+	"ai_get_ai_conversations_id":                             {Method: "GET", Path: "/ai/conversations/{id}", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_cve_id_cached":                                {Method: "GET", Path: "/ai/cve/{id}/cached", MinRole: Viewer, Tag: "ai"},
 	"ai_get_ai_hooks":                                        {Method: "GET", Path: "/ai/hooks", MinRole: Admin, Tag: "ai"},
 	"ai_get_ai_knowledge":                                    {Method: "GET", Path: "/ai/knowledge", MinRole: Admin, Tag: "ai"},
@@ -57,6 +59,7 @@ var Operations = map[string]Operation{
 	"ai_post_ai_memory":                                      {Method: "POST", Path: "/ai/memory", MinRole: Admin, Tag: "ai"},
 	"ai_post_ai_memory_suggestions_id_accept":                {Method: "POST", Path: "/ai/memory/suggestions/{id}/accept", MinRole: Admin, Tag: "ai"},
 	"ai_post_ai_memory_suggestions_id_reject":                {Method: "POST", Path: "/ai/memory/suggestions/{id}/reject", MinRole: Admin, Tag: "ai"},
+	"ai_post_ai_pause_resume":                                {Method: "POST", Path: "/ai/pause/resume", MinRole: Admin, Tag: "ai"},
 	"ai_post_ai_profiles":                                    {Method: "POST", Path: "/ai/profiles", MinRole: Admin, Tag: "ai"},
 	"ai_post_ai_profiles_models":                             {Method: "POST", Path: "/ai/profiles/models", MinRole: Admin, Tag: "ai"},
 	"ai_post_ai_profiles_test":                               {Method: "POST", Path: "/ai/profiles/test", MinRole: Admin, Tag: "ai"},

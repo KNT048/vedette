@@ -11,6 +11,19 @@ import (
 	ht "github.com/ogen-go/ogen/http"
 )
 
+func encodeAiDeleteAiConversationsIDResponse(response *AiDeleteAiConversationsIDOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeAiDeleteAiHooksIDResponse(response *AiDeleteAiHooksIDNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
 
@@ -100,19 +113,6 @@ func encodeAiGetAiAskConnectionsResponse(response *AiGetAiAskConnectionsOK, w ht
 	return nil
 }
 
-func encodeAiGetAiAsksResponse(response *AiGetAiAsksOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
 func encodeAiGetAiAssignmentsResponse(response *AiGetAiAssignmentsOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -140,6 +140,32 @@ func encodeAiGetAiAssignmentsSuggestionResponse(response *AiGetAiAssignmentsSugg
 }
 
 func encodeAiGetAiConfigResponse(response *AiGetAiConfigOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeAiGetAiConversationsResponse(response *AiGetAiConversationsOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeAiGetAiConversationsIDResponse(response *AiGetAiConversationsIDOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -401,6 +427,19 @@ func encodeAiPostAiMemorySuggestionsIDAcceptResponse(response *AiPostAiMemorySug
 
 func encodeAiPostAiMemorySuggestionsIDRejectResponse(response *AiPostAiMemorySuggestionsIDRejectNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
+
+	return nil
+}
+
+func encodeAiPostAiPauseResumeResponse(response *AiPostAiPauseResumeOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
 
 	return nil
 }

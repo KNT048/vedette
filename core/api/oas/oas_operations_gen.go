@@ -6,6 +6,7 @@ package oas
 type OperationName = string
 
 const (
+	AiDeleteAiConversationsIDOperation                       OperationName = "AiDeleteAiConversationsID"
 	AiDeleteAiHooksIDOperation                               OperationName = "AiDeleteAiHooksID"
 	AiDeleteAiKnowledgeIDOperation                           OperationName = "AiDeleteAiKnowledgeID"
 	AiDeleteAiMemoryIDOperation                              OperationName = "AiDeleteAiMemoryID"
@@ -15,10 +16,11 @@ const (
 	AiGetAiActivitySettingsOperation                         OperationName = "AiGetAiActivitySettings"
 	AiGetAiActivityVerifyOperation                           OperationName = "AiGetAiActivityVerify"
 	AiGetAiAskConnectionsOperation                           OperationName = "AiGetAiAskConnections"
-	AiGetAiAsksOperation                                     OperationName = "AiGetAiAsks"
 	AiGetAiAssignmentsOperation                              OperationName = "AiGetAiAssignments"
 	AiGetAiAssignmentsSuggestionOperation                    OperationName = "AiGetAiAssignmentsSuggestion"
 	AiGetAiConfigOperation                                   OperationName = "AiGetAiConfig"
+	AiGetAiConversationsOperation                            OperationName = "AiGetAiConversations"
+	AiGetAiConversationsIDOperation                          OperationName = "AiGetAiConversationsID"
 	AiGetAiCveIDCachedOperation                              OperationName = "AiGetAiCveIDCached"
 	AiGetAiHooksOperation                                    OperationName = "AiGetAiHooks"
 	AiGetAiKnowledgeOperation                                OperationName = "AiGetAiKnowledge"
@@ -39,6 +41,7 @@ const (
 	AiPostAiMemoryOperation                                  OperationName = "AiPostAiMemory"
 	AiPostAiMemorySuggestionsIDAcceptOperation               OperationName = "AiPostAiMemorySuggestionsIDAccept"
 	AiPostAiMemorySuggestionsIDRejectOperation               OperationName = "AiPostAiMemorySuggestionsIDReject"
+	AiPostAiPauseResumeOperation                             OperationName = "AiPostAiPauseResume"
 	AiPostAiProfilesOperation                                OperationName = "AiPostAiProfiles"
 	AiPostAiProfilesModelsOperation                          OperationName = "AiPostAiProfilesModels"
 	AiPostAiProfilesTestOperation                            OperationName = "AiPostAiProfilesTest"

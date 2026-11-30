@@ -80,7 +80,7 @@ function blockEntries(): BlockEntry[] {
   })).sort((x, y) => y.added_at.localeCompare(x.added_at))
 }
 const blockUrl = (token: string) => `https://${boxAddress() ?? '<box ip>'}:8443/api/v1/response/blocklist/${token}.txt`
-const blockView = () => ({ url: blockUrl(blockMeta.get().token), token_last4: blockMeta.get().token.slice(-4), entries: blockEntries(), last_fetch: blockMeta.get().last_fetch })
+const blockView = () => ({ url: blockUrl(blockMeta.get().token), token_last4: blockMeta.get().token.slice(-4), entries: blockEntries(), last_fetch: blockMeta.get().last_fetch, token_lost: false })
 
 // ---- Respond from an incident: the server reads the source from the incident, never from the browser ----
 interface PeekIncident { id: string; kind: string; title: string; action: string; link: string; status: string }

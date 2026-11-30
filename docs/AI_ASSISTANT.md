@@ -44,7 +44,7 @@ offered. Customers cannot add skills in v1. The `skills/` folder of the reposito
 | `cve-news` | Summarises the advisories, public exploit code and blog posts the box fetched for a CVE | text the box fetched (NVD, one vendor advisory, a GitHub search, six security blogs), cleaned and capped; the provider never browses the web |
 | `log-digest` | Turns grouped log events into a short list of what to look at | kinds of log line with counts, spikes and connections to listed bad addresses; never a log line |
 | `log-investigate` | Checks points of the digest with read-only tools (maximum level only) | as above, plus read-only lookups |
-| `ask-my-data` | Answers questions about devices and findings | the question, then the results of read-only tools the model asks for |
+| `ask-my-data` | Answers questions about devices and findings, as conversations: a follow-up can refer to earlier answers | the question (for a follow-up, the earlier questions and answers of the conversation as fenced data), then the results of read-only tools the model asks for |
 | `weekly-report` | Writes the one-page weekly summary | the week's figures |
 | `pdpl-assessment` | Fills the data protection self-assessment | inventory and scan figures |
 | `translate-advisory` | Translates a vendor advisory, keeping numbers and versions exact | the advisory text |
@@ -68,9 +68,12 @@ is always shown as confirmed; an AI answer never is.
 
 - The administrator picks a level, which is never changed automatically: **minimum** (about 10,000 tokens a day; a short log digest),
   **medium** (the default, about 60,000; a full digest), **maximum** (depends on the alerts; the digest can call `log-investigate`).
-- A **monthly token budget** is shared by all profiles (default 6,000,000 tokens, from 1,000 to 150,000,000), and each profile can have
-  its own. Below the budget every call goes through; at 100 % calls are refused until the month renews, or move to the fallback when
-  only a profile's own budget is spent. No money is shown; set a spending limit in the provider's console as well.
+- A **monthly token budget** is shared by all profiles (default 6,000,000 tokens; any number you choose, or unlimited, and then only your
+  AI provider's own limits apply while Vedette still counts the tokens). A profile may also have
+  its own, lower limit (off by default), for example to keep a paid provider below the box's budget. Below the budgets every call goes
+  through; at 100 % of the box's budget calls are refused until the month renews; when only a profile's own limit is spent, its jobs move
+  to the fallback profile, or stop. Home names the limit that stops the AI and links to it: raising the box's budget does not lift a
+  profile's own limit. No money is shown; set a spending limit in the provider's console as well.
 
 ## 5. Guardrails
 

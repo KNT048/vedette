@@ -8,10 +8,10 @@ import (
 	"github.com/knt048/vedette/core/productid"
 )
 
-// desktop55 is a test box's DESKTOP-55UKKFV (2026-11-17): Windows 11 Pro 26H2 (build 26300, out 2026-09-29) on a box that has not
+// desktopWin11 is DESKTOP-0A1B2C3: Windows 11 Pro 26H2 (build 26300, out 2026-09-29) on a box that has not
 // learned it from Microsoft's list (core/winrel's table alone does not list it), as agent-intake's windowsRow writes it (no release CPE, the product names the build), with a Photo Station row whose version compares.
-func desktop55() Asset {
-	return Asset{ID: "a-desk", Name: "DESKTOP-55UKKFV", OS: "Microsoft Windows 11 Pro 10.0.26300.9974", Software: []Software{
+func desktopWin11() Asset {
+	return Asset{ID: "a-desk", Name: "DESKTOP-0A1B2C3", OS: "Microsoft Windows 11 Pro 10.0.26300.9974", Software: []Software{
 		{ID: "s-win", Display: "Windows 11 Pro", Vendor: "microsoft", Product: "Windows (build 26300)", Version: "10.0.26300.9974", Source: "agent",
 			KevKeys: []string{"microsoft|windows"}},
 		{ID: "s-1", Display: "Photo Station", Vendor: "QNAP", Product: "Photo Station", Version: "6.1.1", Source: "agent", KevKeys: []string{"qnap|photo station"}},
@@ -27,7 +27,7 @@ func TestMatchAsset_UnknownWindowsBuildIsUnchecked(t *testing.T) {
 	for i := range vulns {
 		vulns[i].NVDAnswered = true
 	}
-	res := MatchAsset(desktop55(), vulns, nil, winNow)
+	res := MatchAsset(desktopWin11(), vulns, nil, winNow)
 	if len(res.New) != 1 || res.New[0].CVE != inRange.CVE || res.New[0].Basis != BasisVersion {
 		t.Fatalf("findings: %+v", res.New)
 	}
@@ -53,7 +53,7 @@ func TestMatchAsset_UnknownWindowsBuildIsUnchecked(t *testing.T) {
 		}
 	}
 	// the same device on a build the table knows (26100, 24H2) is read as before: CVE-2025-62215 is a version finding
-	known := desktop55()
+	known := desktopWin11()
 	known.Software[0].Product, known.Software[0].Version = "Windows 11 24H2", "10.0.26100.6899"
 	known.Software[0].CPE = "cpe:2.3:o:microsoft:windows_11_24h2:10.0.26100.6899:*:*:*:*:*:x64:*"
 	if r := MatchAsset(known, []Vuln{cve62215}, nil, winNow); len(r.New) != 1 || r.New[0].Basis != BasisVersion {

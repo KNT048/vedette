@@ -738,7 +738,7 @@ func randomLike(a string) bool {
 }
 
 // machineName says whether a is a name that Windows and phones give themselves: upper-case letters, a hyphen and 5 or more upper-case
-// letters and digits with a digit among them (DESKTOP-4K8R2QP, LAPTOP-7XJ3L9A).
+// letters and digits with a digit among them (DESKTOP-8G9H0J1, LAPTOP-2K3M4N5).
 func machineName(a string) bool {
 	i := strings.IndexByte(a, '-')
 	if i < 2 || i > 10 || len(a)-i-1 < 5 || len(a)-i-1 > 15 {

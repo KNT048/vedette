@@ -109,7 +109,7 @@ func TestContract_APrivateWiFiAddressIsOneDevice(t *testing.T) {
 // What a host name alone must not join (review #831 H1, M2): the newcomer stays a device of its own and is announced.
 // Two burned-in MACs (a re-imaged PC next to the old one); a private address next to a burned-in MAC (an intruder naming itself after
 // a server); a private address next to a row known only by address, approved (a server on a routed subnet); a generic or
-// system-made name ("iPhone", "MacBook-Pro-2", "Galaxy-A52", "DESKTOP-7GH2K1L", "localhost"); a name made of an address; three
+// system-made name ("iPhone", "MacBook-Pro-2", "Galaxy-A52", "DESKTOP-4D5E6F7", "localhost"); a name made of an address; three
 // rows of one name (which two?). The old row was last seen an hour before, so only the rule under test keeps them apart.
 func TestContract_WhatANameAloneDoesNotJoin(t *testing.T) {
 	cases := []struct {
@@ -124,7 +124,7 @@ func TestContract_WhatANameAloneDoesNotJoin(t *testing.T) {
 		{"generic name", dhcp(privMac1, "10.0.18.10", "iPhone"), dhcp(privMac2, "10.0.18.11", "iPhone"), nil},
 		{"generic name with a Bonjour number", dhcp(privMac1, "10.0.18.10", "MacBook-Pro-2"), dhcp(privMac2, "10.0.18.11", "MacBook-Pro-2"), nil},
 		{"model name", dhcp(privMac1, "10.0.18.10", "Galaxy-A52"), dhcp(privMac2, "10.0.18.11", "Galaxy-A52"), nil},
-		{"Windows default name", dhcp(privMac1, "10.0.18.10", "DESKTOP-7GH2K1L"), dhcp(privMac2, "10.0.18.11", "DESKTOP-7GH2K1L"), nil},
+		{"Windows default name", dhcp(privMac1, "10.0.18.10", "DESKTOP-4D5E6F7"), dhcp(privMac2, "10.0.18.11", "DESKTOP-4D5E6F7"), nil},
 		{"localhost", dhcp(privMac1, "10.0.18.10", "localhost"), dhcp(privMac2, "10.0.18.11", "localhost.localdomain"), nil},
 		{"name from the address", dhcp(privMac1, "10.0.18.10", "dhcp-192-168-142-10"), dhcp(privMac2, "10.0.18.11", "dhcp-192-168-142-10"), nil},
 		{"two rows known only by address", byAddress("10.20.0.5", "erp01"), byAddress("10.20.0.6", "erp01"), nil},

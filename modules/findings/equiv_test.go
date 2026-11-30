@@ -41,7 +41,7 @@ func equivAssets(t *testing.T) []Asset {
 		with(winPC(19045, false, "6456", "x64"), "eq-win10-esu"),        // esu
 		with(winPC(19044, false, "6000", "x64"), "eq-win10-21h2"),
 		with(winPC(22631, false, "4460", "x64"), "eq-win11-23h2"),
-		with(desktop55(), "eq-desktop55"),
+		with(desktopWin11(), "eq-desktop55"),
 		with(tools, "eq-tools"),
 		with(labEX4200(), "eq-ex4200"),
 		with(fortigate(), "eq-fortigate"),

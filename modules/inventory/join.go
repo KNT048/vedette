@@ -631,7 +631,7 @@ var genericNames = regexp.MustCompile(`^(iphone|ipad|ipod|imac|mac|macbook|macbo
 	`switch|router|ap|gateway|mikrotik|amnesiac|k8s-worker|k8s-master|node|worker|vm)(-\d+)?$`)
 
 // defaultPrefixes are names a system makes from its model or a random suffix (Samsung "Galaxy-A52", Google "Pixel-7", Windows
-// "DESKTOP-7GH2K1L", "LAPTOP-…", "WIN-…", Android "android-<hex>"): the model is shared by many devices, the suffix is not chosen
+// "DESKTOP-4D5E6F7", "LAPTOP-…", "WIN-…", Android "android-<hex>"): the model is shared by many devices, the suffix is not chosen
 // by a person, so such a name says nothing about one machine.
 var defaultPrefixes = regexp.MustCompile(`^(galaxy|pixel|redmi|oneplus|xiaomi|huawei|oppo|vivo|desktop|laptop|win|android)-`)
 

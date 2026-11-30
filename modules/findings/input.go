@@ -310,7 +310,7 @@ func (s *Service) inputItems(ctx context.Context, device string, search bool) ([
 		}
 		if (x.Kind == QuestionPlatform || x.Kind == QuestionPackageRelease) && x.CVE != "" {
 			if distro == nil {
-				if distro, err = s.distroWords(ctx); err != nil {
+				if distro, err = s.distroWordsOf(ctx, platformCVEs(qs)); err != nil {
 					return nil, err
 				}
 			}
@@ -535,19 +535,47 @@ func (s *Service) openQuestions(ctx context.Context, device string) ([]Question,
 	return out, rows.Err()
 }
 
-// distroWords is the distributions' word on the exploited-list CVEs, for the answers of a platform question.
-func (s *Service) distroWords(ctx context.Context) (map[string][]DistroFix, error) {
-	vs, err := s.cfg.Feeds.Vulns(ctx)
+// distroWordsOf is the distributions' word on these CVEs of the exploited lists, for the answers of a platform question: the list's
+// entries of those alone (Feeds.MatchSet of them), never the whole list. A CVE not on the lists has none, as before.
+func (s *Service) distroWordsOf(ctx context.Context, cves []string) (map[string][]DistroFix, error) {
+	out := map[string][]DistroFix{}
+	if len(cves) == 0 {
+		return out, nil
+	}
+	listed, err := s.cfg.Feeds.Listed(ctx, cves)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the exploited list: %w", err)
 	}
-	out := map[string][]DistroFix{}
+	var keep []string
+	for _, c := range cves {
+		if listed[c] {
+			keep = append(keep, c)
+		}
+	}
+	if len(keep) == 0 {
+		return out, nil
+	}
+	vs, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(nil, keep))
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the exploited list: %w", err)
+	}
 	for _, v := range vs {
-		if len(v.Distro) > 0 {
+		if listed[v.CVE] && len(v.Distro) > 0 {
 			out[v.CVE] = v.Distro
 		}
 	}
 	return out, nil
+}
+
+// platformCVEs is the CVE of every platform or package-release question, once.
+func platformCVEs(qs []Question) []string {
+	var out []string
+	for _, x := range qs {
+		if (x.Kind == QuestionPlatform || x.Kind == QuestionPackageRelease) && x.CVE != "" && !slices.Contains(out, x.CVE) {
+			out = append(out, x.CVE)
+		}
+	}
+	return out
 }
 
 // ---- Handled ----

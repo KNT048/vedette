@@ -186,6 +186,20 @@ func (f *fakeFeeds) CVSS(_ context.Context, cves []string) (map[string]CVSS, err
 	return out, nil
 }
 
+func (f *fakeFeeds) Listed(ctx context.Context, cves []string) (map[string]bool, error) {
+	vs, err := f.Vulns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, v := range vs {
+		if slices.Contains(cves, v.CVE) {
+			out[v.CVE] = true
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeFeeds) Vulns(context.Context) ([]Vuln, error) {
 	if f.vulnsErr != nil {
 		if err := f.vulnsErr(); err != nil {

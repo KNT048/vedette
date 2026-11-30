@@ -39,27 +39,47 @@ var olderBuildCauses = []string{CauseVendorSilent, CauseAIUnsure, CauseNeedsRead
 // vendorRefTags are the reference tags that name the vendor's own word (refTagOrder before the third party's advisory).
 var vendorRefTags = refTagOrder[:4]
 
-// markOlderBuilds sets OlderBuild on every item of the group, reading the CVE record of each candidate once.
+// RecordsReader is a Checker that reads the records of many CVEs at once (cmd/vedette's): markOlderBuilds reads those of a list's
+// older-build candidates together instead of one at a time.
+type RecordsReader interface {
+	Records(ctx context.Context, cves []string) (map[string]CVERecordText, error)
+}
+
+// markOlderBuilds sets OlderBuild on every item of the group, reading the CVE record of each candidate once (all of them together when
+// the checker can).
 func (s *Service) markOlderBuilds(ctx context.Context, items []PossibleItem, rs ReadState) {
 	if s.cfg.Checker == nil {
 		return
 	}
-	silent := map[string]bool{} // by CVE: the record gives no word from the vendor
+	obs := make([]*OlderBuild, len(items))
+	var cands []string
 	for i := range items {
-		it := &items[i]
-		ob := olderBuildOf(*it, rs)
-		if ob == nil {
+		if obs[i] = olderBuildOf(items[i], rs); obs[i] != nil && !slices.Contains(cands, items[i].CVE) {
+			cands = append(cands, items[i].CVE)
+		}
+	}
+	if len(cands) == 0 {
+		return
+	}
+	recs := map[string]CVERecordText{} // a CVE absent: its record could not be read, never quiet
+	if rr, ok := s.cfg.Checker.(RecordsReader); ok {
+		if got, err := rr.Records(ctx, cands); err == nil {
+			recs = got
+		}
+	} else {
+		for _, cve := range cands {
+			if rec, err := s.cfg.Checker.Record(ctx, cve); err == nil {
+				recs[cve] = rec
+			}
+		}
+	}
+	for i := range items {
+		if obs[i] == nil {
 			continue
 		}
-		quiet, seen := silent[it.CVE]
-		if !seen {
-			rec, err := s.cfg.Checker.Record(ctx, it.CVE)
-			// an exploitation signal the reporting window keeps the CVE for is never quiet, as an exploited list is not
-			quiet = err == nil && recordSilent(rec) && !rec.Kept
-			silent[it.CVE] = quiet
-		}
-		if quiet {
-			it.OlderBuild = ob
+		// an exploitation signal the reporting window keeps the CVE for is never quiet, as an exploited list is not
+		if rec, ok := recs[items[i].CVE]; ok && recordSilent(rec) && !rec.Kept {
+			items[i].OlderBuild = obs[i]
 		}
 	}
 }

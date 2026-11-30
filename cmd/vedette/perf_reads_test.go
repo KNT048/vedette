@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"log/slog"
@@ -38,6 +39,9 @@ func TestPerfReads(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	db, err := store.Open(ctx, path, log)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrateAll(ctx, db, wiredModules()); err != nil { // a copy taken before a newer build's migrations is brought up to it
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
@@ -166,6 +170,14 @@ func TestPerfReads(t *testing.T) {
 		for i := range runs {
 			if gap, _ := time.ParseDuration(os.Getenv("VEDETTE_PERF_GAP")); gap > 0 && i > 0 { // calls as far apart as a person's clicks
 				time.Sleep(gap)
+			}
+			if os.Getenv("VEDETTE_PERF_PULL") != "" && i > 0 { // a pull of the exploited list between the calls: every stamp moves
+				if err := db.Write(ctx, func(tx *sql.Tx) error {
+					_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_fetch = ? WHERE id = 'cisa-kev'`, store.FormatTS(time.Now().Add(time.Duration(i)*time.Second)))
+					return err
+				}); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if prof != nil && i == 1 { // the first call alone: the cold one, in a process that has not read anything yet
 				pprof.StopCPUProfile()

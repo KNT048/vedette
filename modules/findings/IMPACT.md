@@ -56,3 +56,4 @@ What else to check when you change part of this module. Signatures and behaviour
 Routes and jobs stop; tables stay. Mitigation depends on findings and is reported affected. Notify sends no vulnerability alerts;
 inventory shows no badges; reports lose the vulnerability section. When it is switched on again, the `reconcile` job matches
 every device again.
+| The `Feeds` port (`ports.go`: `Vulns`, `Listed`, `MatchSet`) or the `Checker`'s records (`RecordsReader`) | `cmd/vedette/wiring.go` `findingsFeeds` (a pinned read reads the listed CVEs alone, `readVulnsOf`) and `aipossible.go` `possibleChecker.Records`; the fakes in `service_test.go` and `modules/mitigation/mitigation_test.go`; `TestWiringTheEntriesOfAFewListedCVEsAreTheWholeListsEntries`. |

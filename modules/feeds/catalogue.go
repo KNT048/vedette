@@ -1184,8 +1184,18 @@ func (s *Store) CVSSOf(ctx context.Context, cves []string) (map[string]CVSS, err
 // product the list's entry names beside them (matchRows' rule), else the record's alone (kevRecordView; RangesFromCVEOrg names those). A CVE NVD has not answered for and the record gave nothing for is absent; one NVD
 // answered for without a vulnerable entry is present with an empty list.
 func (s *Store) KevAffected(ctx context.Context) (map[string][]AffectedRow, error) {
+	return s.kevAffected(ctx)
+}
+
+// KevAffectedOf is KevAffected for these CVEs alone (a reader of a few CVEs: their entries are those of the whole list's read).
+func (s *Store) KevAffectedOf(ctx context.Context, cves []string) (map[string][]AffectedRow, error) {
+	return s.kevAffected(ctx, nonNil(cves)...)
+}
+
+func (s *Store) kevAffected(ctx context.Context, only ...string) (map[string][]AffectedRow, error) {
 	db := s.db.Reader()
-	rows, err := readRanges(ctx, db, `WHERE r.origin = 'nvd' AND r.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`)
+	filter, args := onlyCVEs("r.cve", only)
+	rows, err := readRanges(ctx, db, `WHERE r.origin = 'nvd' AND r.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`+filter, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1193,7 +1203,7 @@ func (s *Store) KevAffected(ctx context.Context) (map[string][]AffectedRow, erro
 	for _, r := range rows {
 		out[r.CVE] = append(out[r.CVE], r.AffectedRow())
 	}
-	fromRecord, _, nvd, err := kevRecordView(ctx, db)
+	fromRecord, _, nvd, err := kevRecordView(ctx, db, only...)
 	if err != nil {
 		return nil, err
 	}
@@ -1207,8 +1217,9 @@ func (s *Store) KevAffected(ctx context.Context) (map[string][]AffectedRow, erro
 			out[cve] = append(out[cve], r)
 		}
 	}
+	cf, cargs := onlyCVEs("c.cve", only)
 	answered, err := stringSet(ctx, db, `SELECT c.cve FROM feeds_cve c WHERE c.nvd_at IS NOT NULL AND c.nvd_status <> 'Rejected'
-AND c.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`)
+AND c.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`+cf, cargs...)
 	if err != nil {
 		return nil, err
 	}
@@ -1218,6 +1229,24 @@ AND c.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulnche
 		}
 	}
 	return out, nil
+}
+
+// onlyCVEs is the condition and argument that limit a read to these CVEs ("AND col IN (...)", one JSON array parameter); nil: every
+// CVE, no condition.
+func onlyCVEs(col string, only []string) (string, []any) {
+	if only == nil {
+		return "", nil
+	}
+	b, _ := json.Marshal(only) // a []string always encodes
+	return ` AND ` + col + ` IN (SELECT value FROM json_each(?))`, []any{string(b)}
+}
+
+// nonNil turns no CVEs into an empty list: a read of these CVEs alone with none reads none, never every CVE.
+func nonNil(cves []string) []string {
+	if cves == nil {
+		return []string{}
+	}
+	return cves
 }
 
 // The sources RangesFromCVEOrg names, as findings reads them.
@@ -1230,7 +1259,16 @@ const (
 // with their source as findings names it: "cve.org" (a complete list: every row says affected or unaffected) or "cve.org-partial"
 // (findings may raise a match on it, never close one). kevRecordView decides both.
 func (s *Store) RangesFromCVEOrg(ctx context.Context) (map[string]string, error) {
-	_, src, nvd, err := kevRecordView(ctx, s.db.Reader())
+	return s.rangesFromCVEOrg(ctx)
+}
+
+// RangesFromCVEOrgOf is RangesFromCVEOrg for these CVEs alone.
+func (s *Store) RangesFromCVEOrgOf(ctx context.Context, cves []string) (map[string]string, error) {
+	return s.rangesFromCVEOrg(ctx, nonNil(cves)...)
+}
+
+func (s *Store) rangesFromCVEOrg(ctx context.Context, only ...string) (map[string]string, error) {
+	_, src, nvd, err := kevRecordView(ctx, s.db.Reader(), only...)
 	for cve := range nvd {
 		delete(src, cve) // NVD's rows lead: the record's are read beside them
 	}
@@ -1296,7 +1334,17 @@ const kevNVDCountSQL = `SELECT count(*) FROM feeds_cve WHERE nvd_at IS NOT NULL 
 // KevPublished returns the day each CVE of the exploited lists was published (NVD's, else the CVE record's). A CVE that is absent has
 // no known day: findings then treats it as recent and never closes a finding on it for its age.
 func (s *Store) KevPublished(ctx context.Context) (map[string]time.Time, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT cve, published FROM feeds_cve WHERE published IS NOT NULL AND cve IN (SELECT cve FROM feeds_kev)`)
+	return s.kevPublished(ctx)
+}
+
+// KevPublishedOf is KevPublished for these CVEs alone.
+func (s *Store) KevPublishedOf(ctx context.Context, cves []string) (map[string]time.Time, error) {
+	return s.kevPublished(ctx, nonNil(cves)...)
+}
+
+func (s *Store) kevPublished(ctx context.Context, only ...string) (map[string]time.Time, error) {
+	filter, args := onlyCVEs("cve", only)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT cve, published FROM feeds_cve WHERE published IS NOT NULL AND cve IN (SELECT cve FROM feeds_kev)`+filter, args...)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read published: %w", err)
 	}

@@ -143,23 +143,83 @@ func (c possibleChecker) Record(ctx context.Context, cve string) (findings.CVERe
 	return r, nil
 }
 
+// Records is Record of each of these CVEs (findings.RecordsReader): the kept ones, the others read together, the window's reading and
+// the record stamps once for all of them (a list's older-build group reads several hundred records at a time).
+func (c possibleChecker) Records(ctx context.Context, cves []string) (map[string]findings.CVERecordText, error) {
+	out := make(map[string]findings.CVERecordText, len(cves))
+	stamp := ""
+	if c.records != nil {
+		var err error
+		if stamp, err = feedsStamps(ctx, c.feeds); err != nil {
+			return nil, err
+		}
+	}
+	var miss []string
+	for _, cve := range cves {
+		if _, done := out[cve]; done || slices.Contains(miss, cve) {
+			continue
+		}
+		if c.records != nil {
+			if r, ok := c.records.get(ctx, stamp, time.Now(), cve); ok {
+				out[cve] = cloneRecord(r)
+				continue
+			}
+		}
+		miss = append(miss, cve)
+	}
+	read, err := c.readRecords(ctx, miss)
+	if err != nil {
+		return nil, err
+	}
+	for cve, r := range read {
+		if c.records != nil {
+			c.records.put(stamp, cve, cloneRecord(r))
+		}
+		out[cve] = r
+	}
+	return out, nil
+}
+
 // readRecord is Record read from the catalogue.
 func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.CVERecordText, error) {
-	b, ok, err := c.feeds.Brief(ctx, cve)
-	if err != nil || !ok {
-		return findings.CVERecordText{}, err
+	got, err := c.readRecords(ctx, []string{cve})
+	return got[cve], err
+}
+
+// readRecords is readRecord of each of these CVEs, with one reading of the window and of the record stamps for all of them; a CVE
+// the catalogue does not hold has the zero record, as readRecord gives.
+func (c possibleChecker) readRecords(ctx context.Context, cves []string) (map[string]findings.CVERecordText, error) {
+	out := make(map[string]findings.CVERecordText, len(cves))
+	if len(cves) == 0 {
+		return out, nil
 	}
 	now := time.Now()
-	kept, err := c.feeds.Kept(ctx, []string{cve}, now)
+	kept, err := c.feeds.Kept(ctx, cves, now)
 	if err != nil {
-		return findings.CVERecordText{}, err
+		return nil, err
 	}
-	stamps, err := c.feeds.RecordStamps(ctx, []string{cve})
+	stamps, err := c.feeds.RecordStamps(ctx, cves)
 	if err != nil {
-		return findings.CVERecordText{}, err
+		return nil, err
 	}
+	for _, cve := range cves {
+		b, ok, err := c.feeds.Brief(ctx, cve)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out[cve] = findings.CVERecordText{}
+			continue
+		}
+		out[cve] = recordText(b, kept[cve], stamps[cve], now)
+	}
+	return out, nil
+}
+
+// recordText is the record findings reads from a CVE's brief, whether the window keeps it and its record stamp.
+func recordText(b feeds.Brief, kept bool, stamp string, now time.Time) findings.CVERecordText {
 	out := findings.CVERecordText{Description: b.Description, Solution: b.Solution, Workaround: b.Workaround, Read: b.RecordAt != nil,
-		Kept: kept[cve], Rows: recordRows(b.Ranges), Stamp: stamps[cve]}
+		Kept: kept, Rows: recordRows(b.Ranges), Stamp: stamp}
 	// The CVE record's last change: a shared research item older than it is not used. A date more than a day ahead of the clock is
 	// read as unknown, so a record dated in the future neither travels in shared research nor makes every shared item look stale.
 	if b.RecordUpdated != nil && !b.RecordUpdated.After(now.Add(24*time.Hour)) {
@@ -171,7 +231,7 @@ func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.C
 	for _, r := range b.References {
 		out.Refs = append(out.Refs, findings.RefLink{URL: r.URL, Tags: r.Tags})
 	}
-	return out, nil
+	return out
 }
 
 // rowPins are the CPE 2.3 attributes a record row's text names (sw_edition, target_sw, target_hw), with the words for a value and for

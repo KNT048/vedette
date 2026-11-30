@@ -258,7 +258,7 @@ func TestScheduledBackupWaitsForAnUpdateThatStartsDuringIt(t *testing.T) {
 	var first atomic.Bool
 	hh.onBackupCreate = func(ctx context.Context, args api.BackupCreateArgs, requestID, actor string) (api.Run, error) {
 		if first.CompareAndSwap(false, true) { // the update took the helper a moment before this backup asked
-			e.setting("core_update_run", running)
+			e.setting("core_update_run", running) //nolint:contextcheck // a test helper that writes with the test's own context
 			return api.Run{}, &hostclient.Error{Status: 409, Code: api.CodeBusy, Message: "busy", RunID: "upd-run"}
 		}
 		return hh.h().BackupCreate(ctx, args, requestID, actor)

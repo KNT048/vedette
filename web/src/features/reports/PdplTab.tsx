@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { FileText, Printer, Sparkles } from 'lucide-react'
+import { FileText, Printer } from 'lucide-react'
 import { Notice, Section } from '@/components/common/PageHeader'
 import { Card } from '@/components/common/Card'
 import { EmptyState, QueryState } from '@/components/common/States'
@@ -157,7 +157,7 @@ function ReportSection({ s }: { s: PdplState }) {
             <ReportFilterSwitches idPrefix="pdpl-include" notRelevant={false} />
             <Card><PdplDocument report={r} aiAction={(
               <>
-                <div><Button ai onClick={() => ai.mutate(undefined, { onSuccess: () => toast.success(t('ai.done')) })} disabled={!operator || !s.ai_available} busy={ai.isPending} busyLabel={t('ai.working')} title={!operator ? reason : s.ai_available ? undefined : t('ai.unavailable')} aria-describedby="pdpl-ai-wait"><Sparkles aria-hidden />{t('ai.button')}</Button></div>
+                <div><Button ai onClick={() => ai.mutate(undefined, { onSuccess: () => toast.success(t('ai.done')) })} disabled={!operator || !s.ai_available} busy={ai.isPending} busyLabel={t('ai.working')} title={!operator ? reason : s.ai_available ? undefined : t('ai.unavailable')} aria-describedby="pdpl-ai-wait">{t('ai.button')}</Button></div>
                 <BusyNote id="pdpl-ai-wait" busy={ai.isPending}>{t('ai.waiting')}</BusyNote>
                 <ActionError error={ai.error} />
               </>

@@ -35,24 +35,36 @@ export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonV
   busy?: boolean
   /** What the button is doing while busy, a verb in -ing with an ellipsis: "Saving…", "Asking…" (common:busy.* or the feature's). */
   busyLabel?: string
-  /** The action spends the customer's AI tokens: the shared AI mark (a sparkle, "Uses AI tokens") goes with its label. */
+  /**
+   * The action spends the customer's AI tokens: the shared AI mark (a sparkle, "Uses AI tokens") goes before its label, and the same
+   * words are its description from a hidden element rendered beside the button (so it is never the only child of an `asChild` parent).
+   */
   ai?: boolean
 }
 
-export function Button({ className, variant, size, asChild = false, type, busy, busyLabel, disabled, ai, children: label, 'aria-describedby': describedBy, ...props }: ButtonProps) {
+export function Button({ ai, 'aria-describedby': describedBy, children, ...props }: ButtonProps) {
   const { t } = useTranslation()
   const noteId = useId()
-  // The mark's words are the button's description (read after its name), from a hidden element: the name stays the label
-  const children = ai ? <><AiCost />{label}<span id={noteId} hidden>{t('ai.cost')}</span></> : label
-  const described = ai ? [describedBy, noteId].filter(Boolean).join(' ') : describedBy
+  if (!ai) return <ButtonBase aria-describedby={describedBy} {...props}>{children}</ButtonBase>
+  // The mark's words are the button's description (read after its name), from a hidden element beside it, not inside: the name and
+  // the text of the button stay its label
+  return (
+    <>
+      <ButtonBase aria-describedby={[describedBy, noteId].filter(Boolean).join(' ')} {...props}><AiCost />{children}</ButtonBase>
+      <span id={noteId} hidden>{t('ai.cost')}</span>
+    </>
+  )
+}
+
+function ButtonBase({ className, variant, size, asChild = false, type, busy, busyLabel, disabled, children, ...props }: Omit<ButtonProps, 'ai'>) {
   // a link or a child element styled as a button: it does not wait, but it keeps `disabled` (#930 review r1 L1)
-  if (asChild) return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} aria-describedby={described} {...{ ...props, disabled }}>{children}</Slot.Root>
+  if (asChild) return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} {...{ ...props, disabled }}>{children}</Slot.Root>
   // A button that never waits on the server renders its children as they are
-  if (busy === undefined) return <button className={cn(buttonVariants({ variant, size }), className)} type={type ?? 'button'} disabled={disabled} aria-describedby={described} {...props}>{children}</button>
+  if (busy === undefined) return <button className={cn(buttonVariants({ variant, size }), className)} type={type ?? 'button'} disabled={disabled} {...props}>{children}</button>
   return (
     // busy-guard: the Button itself: its native button is the one that draws the busy state
     <button className={cn(buttonVariants({ variant, size }), className)} type={type ?? 'button'} disabled={disabled || busy}
-      aria-busy={busy || undefined} aria-describedby={described} {...props}
+      aria-busy={busy || undefined} {...props}
       // WCAG 2.5.3 (#930 review r1 L2): while busy, a name given by aria-label starts with the visible busy label
       aria-label={busy && busyLabel && props['aria-label'] ? `${busyLabel} ${props['aria-label']}` : props['aria-label']}>
       {/* One grid cell holds the label, the busy content and (as ::after) the busy label's width, so the button never jumps */}

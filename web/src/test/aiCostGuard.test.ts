@@ -4,7 +4,9 @@
 //      and every name in AI_HOOKS is still such a hook;
 //   2. the buttons: in every non-test .tsx under features/ and components/, a <Button> whose props read a value taken from one of
 //      those hooks (`const ask = useAsk()`, then `ask.mutate`, `ask.isPending`), or a local name built from one (`const busy =
-//      explain.isPending || …`, `const run = async () => { await explain.mutateAsync() }`), has the `ai` prop.
+//      explain.isPending || …`, `const run = async () => { await explain.mutateAsync() }`), has the `ai` prop;
+//   3. the mark stays one: a <Button ai> draws no sparkle of its own, and is never the direct child of an `asChild` parent (it renders
+//      its description element beside the button, and a Slot takes one element).
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -66,6 +68,20 @@ export function unmarkedAiButtons(text: string, hooks = AI_HOOKS): number[] {
   return out
 }
 
+/** The lines of each <Button ai> that draws its own sparkle or sits directly in an `asChild` parent. */
+export function misusedAiButtons(text: string): number[] {
+  const out: number[] = []
+  for (const m of text.matchAll(/<Button(?=[\s>])/g)) {
+    const end = openEnd(text, m.index)
+    if (!/\sai(?=[\s=>/])/.test(text.slice(m.index, end))) continue
+    const close = text.indexOf('</Button>', end)
+    const inner = close < 0 ? '' : text.slice(end, close)
+    const before = text.slice(0, m.index)
+    if (/<Sparkles\b/.test(inner) || /\sasChild(?:=\{true\})?\s*>\s*$/.test(before)) out.push(before.split('\n').length)
+  }
+  return out
+}
+
 describe('AI cost guard', () => {
   it('reads the hooks and the buttons in each shape', () => {
     expect(aiHooksOf("export const useAsk = () => useMutation({ mutationFn: (b) => api.post('/ai/ask', b) })\nexport const useRuns = () => useQuery({ queryFn: () => api.get('/ai/runs') })")).toEqual(['useAsk'])
@@ -73,6 +89,9 @@ describe('AI cost guard', () => {
     expect(unmarkedAiButtons('const ask = useAsk()\nreturn <Button busy={ask.isPending} onClick={() => ask.mutate(q)}>Ask</Button>')).toEqual([2])
     expect(unmarkedAiButtons('const ask = useAsk()\nreturn <Button ai busy={ask.isPending} onClick={() => ask.mutate(q)}>Ask</Button>')).toEqual([])
     expect(unmarkedAiButtons('  const explain = useExplain(id)\n  const busy = explain.isPending\n  return <Button busy={busy}>Ask</Button>')).toEqual([3])
+    expect(misusedAiButtons('<Button ai onClick={go}><Sparkles aria-hidden />Summary</Button>')).toEqual([1])
+    expect(misusedAiButtons('<TooltipTrigger asChild>\n  <Button ai onClick={go}>Ask</Button>')).toEqual([2])
+    expect(misusedAiButtons('<Button ai onClick={go}>Ask</Button><Button><Sparkles />Other</Button>')).toEqual([])
     // the same name from a hook that is not an AI call
     expect(unmarkedAiButtons('const ask = useAskReport(id)\nreturn <Button busy={ask.isPending}>Ask the agent</Button>')).toEqual([])
   })
@@ -85,5 +104,10 @@ describe('AI cost guard', () => {
   it('every button that spends AI tokens carries the AI mark (Button ai)', () => {
     const bad = files(['features', 'components', 'app'], /\.tsx$/).flatMap(({ file, text }) => unmarkedAiButtons(text).map((l) => `${file}:${l}`))
     expect(bad, 'add the `ai` prop to these buttons').toEqual([])
+  })
+
+  it('the mark stays one: no own sparkle in a Button ai, and no Button ai as the direct child of an asChild parent', () => {
+    const bad = files(['features', 'components', 'app'], /\.tsx$/).flatMap(({ file, text }) => misusedAiButtons(text).map((l) => `${file}:${l}`))
+    expect(bad, 'drop the extra sparkle, or wrap the Button ai in an element').toEqual([])
   })
 })

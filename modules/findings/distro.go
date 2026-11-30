@@ -307,15 +307,17 @@ var debianArch = map[string]bool{"amd64": true, "arm64": true, "i386": true, "ar
 // "2.4.58-1ubuntu8.8") while being another build, so the word applies only to a revision the distribution itself builds,
 // and anything else is left to NVD:
 //   - Ubuntu: a revision with Ubuntu's own mark ("3ubuntu13.14", "0ubuntu0.24.04.1", "1ubuntu0.1~22.04.1", "2build1",
-//     "+esm6", "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), or a plain Debian revision ("43.43" of a
-//     kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
+//     "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), followed by any of Ubuntu's later marks in any order: an
+//     Ubuntu Pro (ESM) upload ("4ubuntu0.13+esm3" after the release's last update, "1ubuntu0.1~esm1" of a package with no update of
+//     its own, written to sort below a public "1ubuntu0.1") and a release backport ("~22.04.1", "0~16.04.18+esm1"); or a plain
+//     Debian revision ("43.43" of a kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
 //   - Debian: a plain revision, optionally a stable update ("+deb12u3", "~deb12u1") and a binNMU ("+b1").
 //
 // A PPA (~ppa, ondrej's +deb.sury.org), a backport (~bpo12+1), a vendor suffix (~noble, ~ubuntu.24.04, ~bookworm) or a
 // native version with no revision does not match. "Not affected" has no version to compare, so on Ubuntu it needs
 // Ubuntu's own mark (a plain revision may be a vendor's own .deb).
 var (
-	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*(~exp[0-9]+)?((build|ubuntu)[0-9][0-9.]*)+(\+esm[0-9]+)?(~[0-9][0-9.]*)*$`)
+	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*(~exp[0-9]+)?((build|ubuntu)[0-9][0-9.]*)+([+~]esm[0-9]+|~[0-9][0-9.]*)*$`)
 	debianOwnRE = regexp.MustCompile(`^[0-9][0-9.]*([+~]deb[0-9]+u[0-9]+)?(\+b[0-9]+)?$`)
 	// ubuntuCountRE is the counter of Ubuntu's mark ("7.21" of "2ubuntu7.21", "5.24.04.1" of "3ubuntu5.24.04.1").
 	ubuntuCountRE = regexp.MustCompile(`(?:build|ubuntu)([0-9][0-9.]*)`)
@@ -368,11 +370,11 @@ const (
 	buildUpstream                 // none of the distribution's marks: a release in its upstream's own numbering
 )
 
-// The distribution's packaging marks anywhere in a version: Ubuntu's upload mark ("2ubuntu7", "3build1"), its ESM mark ("+esm3") and
-// the release suffix of its backports ("~24.04.1", "~ubuntu24.04.3", "~ubuntu0.22.04.2"); Debian's stable updates ("+deb13u1",
-// "~deb12u1"), binary rebuilds ("+b1") and backports ("~bpo12+1").
+// The distribution's packaging marks anywhere in a version: Ubuntu's upload mark ("2ubuntu7", "3build1"), its ESM mark ("+esm3",
+// "~esm1") and the release suffix of its backports ("~24.04.1", "~ubuntu24.04.3", "~ubuntu0.22.04.2"); Debian's stable updates
+// ("+deb13u1", "~deb12u1"), binary rebuilds ("+b1") and backports ("~bpo12+1").
 var (
-	ubuntuMarkRE = regexp.MustCompile(`[0-9](?:ubuntu|build)[0-9]|\+esm[0-9]|~(?:ubuntu)?(?:0\.)?[0-9]{2}\.[0-9]{2}`)
+	ubuntuMarkRE = regexp.MustCompile(`[0-9](?:ubuntu|build)[0-9]|[+~]esm[0-9]|~(?:ubuntu)?(?:0\.)?[0-9]{2}\.[0-9]{2}`)
 	debianMarkRE = regexp.MustCompile(`[+~]deb[0-9]+u[0-9]+|\+b[0-9]+$|~bpo[0-9]`)
 )
 
@@ -457,12 +459,17 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		if !ok {
 			return distroAnswer{}, false // a version Vedette cannot compare: NVD decides
 		}
+		if c >= 0 && otherReleaseBuild(d.id, in.pkgRel, ver) {
+			// a build marked for another release (left from the release the device was upgraded from): the device release's fix is a
+			// statement about that release's own builds, so it never proves this one fixed (its own release's word may differ)
+			return distroAnswer{}, false
+		}
 		a.fixed, a.pro, a.kind = f.Fixed, f.Pro, distroNeeded
 		if c >= 0 {
 			a.kind = distroFixedHere
 		}
-	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself
-		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) {
+	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself; never another release's build
+		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || otherReleaseBuild(d.id, in.pkgRel, ver) {
 			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
 			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
 			// cautious word stands
@@ -473,7 +480,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 			}
 			return distroAnswer{}, false
 		}
-		a.kind = distroNotAffected
+		a.kind, a.pro = distroNotAffected, f.Pro
 	case "open": // affected, no fix yet: the device has the flaw until the distribution publishes a fixed package
 		// A word on every CVE: the pair is decided affected. Only a CVE some exploitation signal names becomes a finding (judge); any
 		// other would ask for an update that does not exist, so it is decided with no finding (DistroNoFixYet) until the fix comes.

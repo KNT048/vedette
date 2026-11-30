@@ -4,10 +4,13 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/knt048/vedette/core/debver"
 )
 
 // What the closing gate reads from the matcher. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or
@@ -124,31 +127,100 @@ func distroScheme(distro string) string {
 	return SchemeDeb
 }
 
-// shadowDistro is the distribution's answer d (fixed release or not affected) as a proof: the package of the distribution's own build
-// of the release (and pocket) it speaks for.
+// shadowDistro is the distribution's answer d (fixed release, not affected, or a release published after every fix) as a proof, scoped
+// to exactly what the distribution's data states: its source package (as the data names it), the distribution's own build of the
+// release the row is about in the pockets the row speaks for (rowBuilds), and the versions (from the fixed release on, or every one).
+// The rows of the same release and package that state otherwise about the installation's build are blockers: a triage (the
+// distribution is still assessing it), and an "affected, no fix yet" beside a fixed release (the distribution's files disagree).
 func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
 	distro, _ := distroID(in)
-	b := Origin{Kind: OriginDistro, Distro: distro, Release: cmp.Or(d.from, d.release)}
-	if d.pro {
-		b.Pocket = "esm"
+	// the row that decided, as a statement of the release it is about (a release published after every fix: the device's release, of
+	// which the data states nothing)
+	status := "fixed"
+	if d.kind == distroNotAffected {
+		status = "not_affected"
 	}
+	decided := DistroFix{Distro: distro, Release: cmp.Or(d.from, d.release), Package: d.pkg, Status: status, Pro: d.pro}
 	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatDistroTracker, Publisher: d.name, Ref: DistroSource(d.name)},
-		Scope: Scope{Product: ProductRef{Vendor: distro, Product: d.pkg}, Origin: OriginSet{Builds: []Origin{b}}, Platform: PlatformSet{Any: true}}}
+		Scope: Scope{Product: ProductRef{Vendor: distro, Product: d.pkg}, Origin: OriginSet{Builds: rowBuilds(decided, v.Distro)}, Platform: PlatformSet{Any: true}}}
 	switch d.kind {
 	case distroNotAffected:
 		p.Kind, p.Producer, p.Scope.Versions = ProofStatedUnaffected, prodDistroNot, VersionSet{Every: true}
 	case distroReleasedAfter: // the release's own build, main archive or Ubuntu Pro's, at or above every fix the data names
 		p.Kind, p.Producer, p.Note = ProofReleasedAfterFix, prodDistroAfterFix, ReasonReleasedAfterFix
-		p.Scope.Origin = OriginSet{Builds: []Origin{b, {Kind: OriginDistro, Distro: distro, Release: d.release, Pocket: "esm"}}}
 		p.Scope.Versions = VersionSet{Scheme: distroScheme(distro), Ranges: []Span{{From: d.fixed}}}
 	default:
 		p.Kind, p.Producer = ProofFixedAt, prodDistroFixed
 		p.Scope.Versions = VersionSet{Scheme: distroScheme(distro), Ranges: []Span{{From: d.fixed}}}
 	}
-	return &gateShadow{producer: p.Producer, proofs: []Proof{p}}
+	g := &gateShadow{producer: p.Producer, proofs: []Proof{p}}
+	build := packageBuild(in.build(), cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg)))
+	for _, f := range v.Distro {
+		// a stated "not affected" outranks Ubuntu's OSV record without a fixed event (which mixes "needed", "deferred" and "needs
+		// triage": chooseInRelease), so only a fixed release has an "affected, no fix yet" beside it that disagrees
+		if f.Distro != distro || f.Package != d.pkg || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) {
+			continue
+		}
+		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes {
+			continue // about a pocket the installation is not of
+		}
+		c := CauseRecordClash
+		if f.Status == distroTriage {
+			c = CauseDistroTriage
+		}
+		g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: c, Producer: p.Producer})
+	}
+	return g
+}
+
+// pocketESM is the Ubuntu Pro (Expanded Security Maintenance) pocket of a release.
+const pocketESM = "esm"
+
+// rowBuilds are the builds a distribution's row f (one of rows, the distribution's rows of one CVE) speaks for: the distribution's own
+// build of f's release, and on Ubuntu the pockets of it the row is about. A fixed release or a "not affected" of the release itself is
+// about its Pro pocket's builds too: an ESM upload is a later upload of the release's package (Ubuntu's version order places it after
+// the release's update it was built on, and its tracker states one status per release, with the Pro pocket as where a fix is
+// published), so a fix or a "not affected" of the release holds there; an "affected" or a triage of the release is about its main
+// archive (a fix may come in the Pro pocket only). A row of Ubuntu Pro (esm-apps, esm-infra) is about the Pro pocket, and about the
+// main archive's build too when the release states nothing of its own about the package: Canonical tracks a universe package of an LTS
+// release only in its Pro pocket, so that row is the release's only word on it. Debian and Alpine have no such pocket.
+func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
+	b := Origin{Kind: OriginDistro, Distro: f.Distro, Release: f.Release}
+	if f.Distro != "ubuntu" {
+		return []Origin{b}
+	}
+	esm := b
+	esm.Pocket = pocketESM
+	switch {
+	case f.Pro && slices.ContainsFunc(rows, func(r DistroFix) bool {
+		return !r.Pro && r.Distro == f.Distro && r.Release == f.Release && r.Package == f.Package
+	}):
+		return []Origin{esm}
+	case f.Pro, f.Status == "fixed", f.Status == "not_affected":
+		return []Origin{b, esm}
+	}
+	return []Origin{b}
+}
+
+// ubuntuESMRE is the mark of an Ubuntu Pro (ESM) upload in a revision: "+esm3" after the release's last update, "~esm1" for a package
+// with no update of its own.
+var ubuntuESMRE = regexp.MustCompile(`[+~]esm[0-9]+`)
+
+// packageBuild is the build of distribution origin o that package release ver is: of the release its revision is marked for
+// (markedRelease: a build left from the release the device was upgraded from is that release's), and on Ubuntu of the release's Pro
+// pocket when its revision carries the ESM mark. Any other origin is o.
+func packageBuild(o Origin, ver string) Origin {
+	if o.Kind != OriginDistro {
+		return o
+	}
+	o.Release = markedRelease(o.Distro, o.Release, ver)
+	if o.Distro == "ubuntu" && ubuntuESMRE.MatchString(debver.Revision(ver)) {
+		o.Pocket = pocketESM
+	}
+	return o
 }
 
 // ownProduct is the first name the line is identified by (never one an AI chose); zero when none.
@@ -183,17 +255,19 @@ func rowsFormat(origin string) Format {
 	return FormatCVE5
 }
 
-// shadowPlatformFixed is the platform list's distribution step: the fix of the distribution's branch that proved it (ps), taken as
-// read, for that branch's own build.
+// shadowPlatformFixed is the platform list's distribution step: the distribution's fix of its branch that proved it (ps), as the
+// distribution's data states it: its package (the platform list names which one the product is: an identity step, recorded as a name
+// of the line), that branch's own build, from the fixed release on.
 func shadowPlatformFixed(v Vuln, in swInfo, ps platformState) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
-	ver := cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))
-	p := asRead(prodPlatformFixed, ProofFixedAt, FormatDistroTracker, v, in, ver)
-	p.Scope.Versions.Scheme = distroScheme(ps.distro)
-	p.Scope.Origin = OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: ps.distro, Release: ps.branch}}}
-	return &gateShadow{producer: prodPlatformFixed, proofs: []Proof{p}}
+	pkg := ProductRef{Vendor: ps.distro, Product: ps.pkg}
+	p := Proof{Kind: ProofFixedAt, CVE: v.CVE, Says: SaysNotAffected, Producer: prodPlatformFixed,
+		Src: ProofSource{Format: FormatDistroTracker, Publisher: platformName(ps.distro)},
+		Scope: Scope{Product: pkg, Origin: OriginSet{Builds: rowBuilds(DistroFix{Distro: ps.distro, Release: ps.branch, Status: "fixed"}, nil)}, Platform: PlatformSet{Any: true},
+			Versions: VersionSet{Scheme: distroScheme(ps.distro), Ranges: []Span{{From: ps.fix}}}}}
+	return &gateShadow{producer: prodPlatformFixed, proofs: []Proof{p}, products: []ProductRef{pkg}}
 }
 
 // shadowSchemed is the vendor's own verdict: a release-line statement (lr, when it decides) or the vendor's rows read in its scheme.
@@ -738,10 +812,12 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	}
 	if out.Origin.Kind != OriginUpstream {
 		distro := out.Origin.Distro
-		if distro != "" && strings.Contains(in.pkgVer, "esm") {
-			out.Origin.Pocket = "esm"
+		raw := cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))
+		if _, t := apkRelease(raw); distro == DistroAlpine && t != "" {
+			raw = t // the release of a line `apk info -e -v` prints ("openssh-server-10.2_p1-r1")
 		}
-		out.Version = VersionValue{Scheme: distroScheme(distro), Raw: cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))}
+		out.Origin = packageBuild(out.Origin, raw)
+		out.Version = VersionValue{Scheme: distroScheme(distro), Raw: raw}
 		if in.pkgSrc != "" {
 			out.Product = append(out.Product, ProductRef{Vendor: distro, Product: securitySource(distro, in.pkgSrc)})
 		}

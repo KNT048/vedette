@@ -247,9 +247,8 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 			mxWant{open: yes(), fix: FixDistroUpdate, fixVer: "3.9.2-1ubuntu0.1~esm1", words: "Ubuntu Pro"}},
 		{"package/pro/plain Debian revision below an esm fix, NVD names the upstream product", "", cvePkg, nltk.ID, []mxStep{mxRead(nltkProNVD, nltk)},
 			mxWant{open: yes(), fix: FixDistroUpdate, fixVer: "3.9.2-1ubuntu0.1~esm1"}},
-		// held until the distribution reader knows the "~esmN" form
 		{"package/pro/plain Debian revision, then the esm release", "", cvePkg, nltk.ID, []mxStep{mxRead(nltkPro, nltk), mxRead(nil, nltkESM)},
-			mxWant{open: yes(), held: true}},
+			mxWant{open: no(), via: ViaVersionMoved}},
 
 		// the running kernel, fix installed and not running yet, then a restart
 		{"kernel/restart/fixed image installed, not running", "", cveKernel, k43.ID, []mxStep{mxRead(kern, k43, img44)},

@@ -1,6 +1,9 @@
 package findings
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // The ranges producer scopes each row's fix to its own line: a fix holds up to the next row's start, and past the last row only when
 // the rows are one line of releases. The gate then closes only a version a fix's span contains; the matcher's own outcome is
@@ -341,5 +344,57 @@ func TestGateShadow_ARowIsTheBuildTheMatchReadItAs(t *testing.T) {
 		if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{c.g}); would != c.would || cause != c.cause {
 			t.Errorf("%s: gate %s (%s), want %s (%s)", c.name, would, cause, c.would, c.cause)
 		}
+	}
+}
+
+// A distribution's package is the build of the release its revision is marked for, in the pocket its revision names: a build left from
+// the release the device was upgraded from is that release's (no statement of the device's release speaks for it), and an Ubuntu Pro
+// (ESM) upload, "+esmN" or "~esmN", is of the release's Pro pocket.
+func TestGateShadow_APackageIsTheBuildItsRevisionNames(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		os, ver string
+		want    Origin
+	}{
+		{"Ubuntu 24.04.1 LTS", "2.4.1-1ubuntu0.2", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "24.04"}},
+		{"Ubuntu 24.04.1 LTS", "2.4.1-0ubuntu0.24.04.2", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "24.04"}},
+		{"Ubuntu 24.04.1 LTS", "2.4.1-1ubuntu0.2+esm1", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "24.04", Pocket: pocketESM}},
+		{"Ubuntu 24.04.1 LTS", "3.9.2-1ubuntu0.1~esm1", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "24.04", Pocket: pocketESM}},
+		{"Ubuntu 24.04.1 LTS", "2.4.1-0ubuntu0.22.04.3", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "22.04"}},
+		{"Ubuntu 24.04.1 LTS", "2.4.1-1ubuntu0.3~22.04.1", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "22.04"}},
+		{"Ubuntu 24.04.1 LTS", "1.0-1esmtp2ubuntu1", Origin{Kind: OriginDistro, Distro: "ubuntu", Release: "24.04"}}, // "esm" in a name is no mark
+		{"Debian GNU/Linux 13 (trixie)", "2.4.1-1+deb13u2", Origin{Kind: OriginDistro, Distro: "debian", Release: "13"}},
+		{"Debian GNU/Linux 13 (trixie)", "2.4.1-1~deb12u5", Origin{Kind: OriginDistro, Distro: "debian", Release: "12"}},
+	} {
+		s := Software{ID: "s-1", Display: "widget", Vendor: "Acme", Product: "Widget", Version: "2.4.1", Source: "agent", Packaged: true,
+			PkgVersion: c.ver, PkgSource: "widget"}
+		a := Asset{ID: "a-1", Name: "host-a", OS: c.os, AgentOS: c.os, Software: []Software{s}}
+		if got := installationOf(a, s, rowInfo(s, a), nil).Origin; got != c.want {
+			t.Errorf("%s on %s: build %+v, want %+v", c.ver, c.os, got, c.want)
+		}
+	}
+}
+
+// The platform list's distribution step proves what the distribution's data states: its fixed release of its own source package for
+// the device's branch, from that release on (no longer the version as the step read it).
+func TestGateShadow_PlatformFixIsTheBranchsStatedFix(t *testing.T) {
+	t.Parallel()
+	row := sshRow("10.2", "", "manual")
+	row.ID, row.PkgVersion, row.ReportedSource = "s-mine", "10.2_p1-r1", "nmap"
+	a := Asset{ID: "a", Name: "gw-alpine", ManualOS: "Alpine Linux 3.23", Software: []Software{row}}
+	v := sshhole()
+	gs := gateStepsOf(a, v, nil, row.ID, t0)
+	if len(gs) != 1 || gs[0].producer != prodPlatformFixed || len(gs[0].proofs) != 1 {
+		t.Fatalf("steps %+v, want the platform list's distribution step", gs)
+	}
+	p := gs[0].proofs[0]
+	want := Scope{Product: ProductRef{Vendor: DistroAlpine, Product: "openssh"}, Platform: PlatformSet{Any: true},
+		Origin:   OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: DistroAlpine, Release: "3.23"}}},
+		Versions: VersionSet{Scheme: SchemeAPK, Ranges: []Span{{From: "10.2_p1-r1"}}}}
+	if p.Kind != ProofFixedAt || p.Src.Format != FormatDistroTracker || !reflect.DeepEqual(p.Scope, want) {
+		t.Errorf("proof %+v, want Alpine 3.23's fix of openssh %+v", p, want)
+	}
+	if would, cause, _ := gateWould(a, row, rowInfo(row, a), v, gs); would != GateNotAffected.String() {
+		t.Errorf("gate %s (%s), want not affected", would, cause)
 	}
 }

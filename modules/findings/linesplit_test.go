@@ -43,9 +43,11 @@ func TestLineSplit_FindingsFollowTheBuildTheyWereFoundOn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	split(lifecycle.LineSplit{Device: "a-1", From: "s-db", Into: "s-db"})                                          // nothing moves:
-	split(lifecycle.LineSplit{Device: "a-1", From: "s-db", Into: "s-new"})                                         // no release
-	split(lifecycle.LineSplit{Device: "a-1", From: "s-db", Into: "s-new", Versions: []string{"2.0.1", "2.0.1-1"}}) // the build's
+	moved := []lifecycle.LineBuild{{Source: "agent", Version: "2.0.1", Pkg: "2.0.1-1", Distro: true}}
+	left := []lifecycle.LineBuild{{Source: "agent", Version: "2.1.0", Pkg: "2.1.0-1acme1"}}
+	split(lifecycle.LineSplit{Device: "a-1", From: "s-db", Into: "s-db", Moved: moved, Left: left}) // nothing moves: the same line
+	split(lifecycle.LineSplit{Device: "a-1", From: "s-db", Into: "s-new", Left: left})              // no reading moved
+	split(lifecycle.LineSplit{Device: "a-1", From: "s-db", Into: "s-new", Moved: moved, Left: left})
 	lineOf := func(id string) (Finding, bool) {
 		f, err := e.svc.Finding(t.Context(), id)
 		return f, err == nil
@@ -73,5 +75,38 @@ func TestLineSplit_FindingsFollowTheBuildTheyWereFoundOn(t *testing.T) {
 	acts := e.auditActions()
 	if n := len(slices.DeleteFunc(slices.Clone(acts), func(a string) bool { return a != "findings.moved_with_line" })); n != 1 {
 		t.Errorf("audit %v: want one findings.moved_with_line", acts)
+	}
+}
+
+// When the build that stays reads the same release as the one that moved (the distribution's Node 18.19.1 package and a copy of
+// upstream 18.19.1 outside any package), the finding's own evidence tells which it was found on: the copy's (compared without a package
+// release) moves with it, the package's (compared with its package release) stays, and one without that evidence stays.
+func TestLineSplit_TheEvidenceTellsBuildsOfOneReleaseApart(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	read := func(pkg string) *Evidence {
+		return &Evidence{Read: &Reading{Software: "Node.js", Source: "agent", Version: "18.19.1", Pkg: pkg}}
+	}
+	seed := []Finding{
+		{ID: "f-copy", AssetID: "a-1", CVE: "CVE-2026-2101", SoftwareID: "s-node", MatchedVersion: "18.19.1", FirstSeen: t0, Evidence: read("")},
+		{ID: "f-pkg", AssetID: "a-1", CVE: "CVE-2026-2102", SoftwareID: "s-node", MatchedVersion: "18.19.1", FirstSeen: t0, Evidence: read("18.19.1+dfsg-6")},
+		{ID: "f-bare", AssetID: "a-1", CVE: "CVE-2026-2103", SoftwareID: "s-node", MatchedVersion: "18.19.1", FirstSeen: t0},
+	}
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		for _, f := range seed {
+			if err := writeTestFinding(t.Context(), tx, f); err != nil {
+				return err
+			}
+		}
+		return e.svc.LineSplit(t.Context(), tx, lifecycle.LineSplit{Device: "a-1", From: "s-node", Into: "s-copy",
+			Moved: []lifecycle.LineBuild{{Source: "agent", Version: "18.19.1"}},
+			Left:  []lifecycle.LineBuild{{Source: "agent", Version: "18.19.1", Pkg: "18.19.1+dfsg-6", Distro: true}}})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]string{"f-copy": "s-copy", "f-pkg": "s-node", "f-bare": "s-node"} {
+		if f, err := e.svc.Finding(t.Context(), id); err != nil || f.SoftwareID != want {
+			t.Errorf("%s is on %q (%v), want %s", id, f.SoftwareID, err, want)
+		}
 	}
 }

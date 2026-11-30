@@ -28,7 +28,8 @@ describe('Settings → Diagnostics', () => {
     const unjudged = await screen.findByRole('table', { name: 'Installations nothing can judge' }, T)
     expect(screen.getByText('207 of 2,207 installations (9.4%) have no source that can decide their CVEs.')).toBeInTheDocument()
     expect(within(unjudged).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['Product not known1883', 'Product known, no version140', 'Package of an unknown builder50'])
-    expect(screen.getByText('Every CVE a loaded distribution row states for an installed own-build package is judged.')).toBeInTheDocument()
+    expect(screen.getByText('Named like an exploited product (a word-match hint, never a match): GrafanaOSS (Grafana Labs Grafana) 2, PHP 8.4 - Non-thread safe (PHP Group PHP) 1.')).toBeInTheDocument()
+    expect(screen.getByText('Every CVE a loaded distribution row states for an installed own-build package is a pair of the match pass.')).toBeInTheDocument()
   })
 
   it('names the distribution pairs a pass missed, and says when a pass counted before these measures', async () => {
@@ -36,7 +37,7 @@ describe('Settings → Diagnostics', () => {
       possible: [], identity: [], no_fix: [], unjudged: null,
       distro_missed: { pairs: 4, exploited: 1, packages: [{ distro: 'debian', release: '13', package: 'openssl', pairs: 3 }, { distro: 'ubuntu', release: '26.04', package: 'curl', pairs: 1 }] } })))
     renderApp('/settings/diagnostics')
-    expect(await screen.findByText("4 CVE pairs a distribution's data states for an installed package were not judged (1 on an exploited list): openssl (debian 13) 3, curl (ubuntu 26.04) 1.", {}, T)).toBeInTheDocument()
+    expect(await screen.findByText("4 CVE pairs a distribution's data states for an installed package were never paired (1 on an exploited list): openssl (debian 13) 3, curl (ubuntu 26.04) 1.", {}, T)).toBeInTheDocument()
     const section = screen.getByRole('region', { name: 'Installations nothing can judge' })
     expect(within(section).getAllByText('Counted from the next full match pass.').length).toBeGreaterThan(0)
   })

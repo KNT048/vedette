@@ -59969,11 +59969,42 @@
                                 "additionalProperties": false
                               },
                               "description": "By cause, those with an exploited product's name first, then the most; a cause with none is left out"
+                            },
+                            "named": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "software": {
+                                    "type": "string",
+                                    "maxLength": 200,
+                                    "description": "The installation's software name (no device)"
+                                  },
+                                  "exploited": {
+                                    "type": "string",
+                                    "maxLength": 400,
+                                    "description": "The exploited-list entry it is named like: its vendor and product as the list writes them"
+                                  },
+                                  "installations": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "software",
+                                  "exploited",
+                                  "installations"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "The installations counted under exploited, by software name and entry, the most first, at most 20: a word-match hint for ordering, never a match"
                             }
                           },
                           "required": [
                             "installations",
-                            "causes"
+                            "causes",
+                            "named"
                           ],
                           "additionalProperties": false
                         },
@@ -59981,7 +60012,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Installations nothing on the box can judge: no distribution's own build with that distribution's data loaded, and no product identity of any method with a version. Their CVEs are never paired, so the pair counts do not show them. null in a pass counted before this was kept"
+                      "description": "Installations nothing on the box can judge: no Ubuntu or Debian own build with that distribution's data loaded (Alpine's data lists fixed CVEs only, so its packages need a product too), and no product identity of any method with a version. Their CVEs are never paired, so the pair counts do not show them. null in a pass counted before this was kept"
                     },
                     "distro_missed": {
                       "anyOf": [
@@ -59992,7 +60023,7 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 9007199254740991,
-                              "description": "(software line, CVE) pairs a loaded row of a distribution's data states anything about (any status) for the line's own-build package (release, source package), within the reporting window, that the pass did not relate. 0 by construction: more means a source of pairs skips the distribution's rows"
+                              "description": "(software line, CVE) pairs a loaded row of a distribution's data states anything about (any status) for the line's own-build package (release, source package), within the reporting window, that the pass never paired. 0 by construction: more means a source of pairs skips the distribution's rows"
                             },
                             "exploited": {
                               "type": "integer",

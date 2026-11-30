@@ -719,9 +719,14 @@ export const Coverage = z.object({
       installations: coverageCount,
       exploited: coverageCount.describe('Of them, those whose name carries the vendor\'s and product\'s name of an exploited-list entry: a hint of exposure nothing ties to that product'),
     })).describe('By cause, those with an exploited product\'s name first, then the most; a cause with none is left out'),
-  }).nullable().describe('Installations nothing on the box can judge: no distribution\'s own build with that distribution\'s data loaded, and no product identity of any method with a version. Their CVEs are never paired, so the pair counts do not show them. null in a pass counted before this was kept'),
+    named: z.array(z.object({
+      software: z.string().max(200).describe('The installation\'s software name (no device)'),
+      exploited: z.string().max(400).describe('The exploited-list entry it is named like: its vendor and product as the list writes them'),
+      installations: coverageCount,
+    })).describe('The installations counted under exploited, by software name and entry, the most first, at most 20: a word-match hint for ordering, never a match'),
+  }).nullable().describe('Installations nothing on the box can judge: no Ubuntu or Debian own build with that distribution\'s data loaded (Alpine\'s data lists fixed CVEs only, so its packages need a product too), and no product identity of any method with a version. Their CVEs are never paired, so the pair counts do not show them. null in a pass counted before this was kept'),
   distro_missed: z.object({
-    pairs: coverageCount.describe('(software line, CVE) pairs a loaded row of a distribution\'s data states anything about (any status) for the line\'s own-build package (release, source package), within the reporting window, that the pass did not relate. 0 by construction: more means a source of pairs skips the distribution\'s rows'),
+    pairs: coverageCount.describe('(software line, CVE) pairs a loaded row of a distribution\'s data states anything about (any status) for the line\'s own-build package (release, source package), within the reporting window, that the pass never paired. 0 by construction: more means a source of pairs skips the distribution\'s rows'),
     exploited: coverageCount.describe('Of pairs, those of a CVE on an exploited list'),
     packages: z.array(z.object({ distro: z.string().max(32), release: z.string().max(32), package: z.string().max(200), pairs: coverageCount }))
       .describe('By source package of one distribution release, the most first, at most 20'),

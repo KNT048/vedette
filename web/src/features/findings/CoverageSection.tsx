@@ -86,6 +86,10 @@ function Unjudged({ c }: { c: Coverage }) {
         ? <DataTable urlKey="unjudged" data={u.causes} columns={columns} caption={t('coverage.unjudged.title')} pageSize={10}
           empty={<EmptyState title={t('coverage.unjudged.title')}>{t('coverage.unjudged.none')}</EmptyState>} />
         : <p className="p-4 text-meta text-muted">{t('coverage.next')}</p>}
+      {u && u.named.length > 0
+        ? <p className="px-4 pb-4 text-meta text-muted">{t('coverage.unjudged.named', {
+          list: u.named.map((h) => `${h.software} (${h.exploited}) ${fmtNumber(h.installations)}`).join(', ') })}</p>
+        : null}
     </Section>
   )
 }

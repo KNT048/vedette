@@ -100048,9 +100048,10 @@ type FindingsGetFindingsCoverageOK struct {
 	Pairs int `json:"pairs"`
 	// Undecided pairs by cause, the most first.
 	Possible []FindingsGetFindingsCoverageOKPossibleItem `json:"possible"`
-	// Installations nothing on the box can judge: no distribution's own build with that distribution's
-	// data loaded, and no product identity of any method with a version. Their CVEs are never paired, so
-	// the pair counts do not show them. null in a pass counted before this was kept.
+	// Installations nothing on the box can judge: no Ubuntu or Debian own build with that distribution's
+	// data loaded (Alpine's data lists fixed CVEs only, so its packages need a product too), and no
+	// product identity of any method with a version. Their CVEs are never paired, so the pair counts do
+	// not show them. null in a pass counted before this was kept.
 	Unjudged NilFindingsGetFindingsCoverageOKUnjudged `json:"unjudged"`
 }
 
@@ -100214,7 +100215,7 @@ type FindingsGetFindingsCoverageOKDistroMissed struct {
 	Packages []FindingsGetFindingsCoverageOKDistroMissedPackagesItem `json:"packages"`
 	// (software line, CVE) pairs a loaded row of a distribution's data states anything about (any status)
 	// for the line's own-build package (release, source package), within the reporting window, that the
-	// pass did not relate. 0 by construction: more means a source of pairs skips the distribution's rows.
+	// pass never paired. 0 by construction: more means a source of pairs skips the distribution's rows.
 	Pairs int `json:"pairs"`
 }
 
@@ -100618,6 +100619,9 @@ type FindingsGetFindingsCoverageOKUnjudged struct {
 	// Installations the pass counted: the readings of a software line that are one installation (the same
 	// version and package) count once.
 	Installations int `json:"installations"`
+	// The installations counted under exploited, by software name and entry, the most first, at most 20: a
+	// word-match hint for ordering, never a match.
+	Named []FindingsGetFindingsCoverageOKUnjudgedNamedItem `json:"named"`
 }
 
 // GetCauses returns the value of Causes.
@@ -100630,6 +100634,11 @@ func (s *FindingsGetFindingsCoverageOKUnjudged) GetInstallations() int {
 	return s.Installations
 }
 
+// GetNamed returns the value of Named.
+func (s *FindingsGetFindingsCoverageOKUnjudged) GetNamed() []FindingsGetFindingsCoverageOKUnjudgedNamedItem {
+	return s.Named
+}
+
 // SetCauses sets the value of Causes.
 func (s *FindingsGetFindingsCoverageOKUnjudged) SetCauses(val []FindingsGetFindingsCoverageOKUnjudgedCausesItem) {
 	s.Causes = val
@@ -100638,6 +100647,11 @@ func (s *FindingsGetFindingsCoverageOKUnjudged) SetCauses(val []FindingsGetFindi
 // SetInstallations sets the value of Installations.
 func (s *FindingsGetFindingsCoverageOKUnjudged) SetInstallations(val int) {
 	s.Installations = val
+}
+
+// SetNamed sets the value of Named.
+func (s *FindingsGetFindingsCoverageOKUnjudged) SetNamed(val []FindingsGetFindingsCoverageOKUnjudgedNamedItem) {
+	s.Named = val
 }
 
 type FindingsGetFindingsCoverageOKUnjudgedCausesItem struct {
@@ -100761,6 +100775,44 @@ func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) UnmarshalText(dat
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FindingsGetFindingsCoverageOKUnjudgedNamedItem struct {
+	// The exploited-list entry it is named like: its vendor and product as the list writes them.
+	Exploited     string `json:"exploited"`
+	Installations int    `json:"installations"`
+	// The installation's software name (no device).
+	Software string `json:"software"`
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) GetExploited() string {
+	return s.Exploited
+}
+
+// GetInstallations returns the value of Installations.
+func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) GetInstallations() int {
+	return s.Installations
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) GetSoftware() string {
+	return s.Software
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) SetExploited(val string) {
+	s.Exploited = val
+}
+
+// SetInstallations sets the value of Installations.
+func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) SetInstallations(val int) {
+	s.Installations = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsCoverageOKUnjudgedNamedItem) SetSoftware(val string) {
+	s.Software = val
 }
 
 // True: only ignored devices (the Ignored devices tab); default false: none of them.

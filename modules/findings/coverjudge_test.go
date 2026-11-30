@@ -174,7 +174,8 @@ func TestCoverage_InstallationsNothingCanJudgeByCause(t *testing.T) {
 		{Cause: UnjudgedDistroNoData, Installations: 1},
 		{Cause: UnjudgedDistroNative, Installations: 1},
 		{Cause: UnjudgedVersionMissing, Installations: 1},
-	}}
+	}, Named: []CoverageNamed{{Software: "borealis-relay", Exploited: "Borealis Relay", Installations: 1},
+		{Software: "zephyrine-db-server", Exploited: "Zephyrine DB Server", Installations: 1}}}
 	if !reflect.DeepEqual(c.Unjudged, want) {
 		t.Errorf("unjudged %+v, want %+v", c.Unjudged, want)
 	}
@@ -197,6 +198,43 @@ func TestCoverage_JudgeOfWaitsForDataAndTheAI(t *testing.T) {
 	}
 	if got := judgeOf(dm.sws[0], dm.infos[0], false, loaded, judgeInputs{}); got != "" {
 		t.Errorf("own build with its data loaded: %q, want judged", got)
+	}
+	// Alpine's data lists fixed CVEs only: its own build needs a product identity for the rest
+	alpine := newDevMatch(Asset{ID: "a-1", OS: "Alpine Linux 3.23.8", Software: []Software{{ID: "a-zz", Display: "zz-unknown-daemon",
+		Vendor: "zz-unknown-daemon", Product: "zz-unknown-daemon", Version: "1.2.3", Source: "agent", Packaged: true, PkgVersion: "1.2.3-r0",
+		PkgSource: "zz-unknown-daemon"}}}, nil, t0)
+	if got := judgeOf(alpine.sws[0], alpine.infos[0], false, loaded, judgeInputs{}); got != UnjudgedIdentityNone {
+		t.Errorf("Alpine's own build with no identity: %q, want %q", got, UnjudgedIdentityNone)
+	}
+	if got := judgeOf(alpine.sws[0], alpine.infos[0], true, loaded, judgeInputs{}); got != "" {
+		t.Errorf("Alpine's own build a record names: %q, want judged", got)
+	}
+	// a Debian native package: by the archive that lists it, or by the distribution's data naming its source for the release
+	native := func(origin string) (Software, swInfo) {
+		d := newDevMatch(Asset{ID: "d-2", OS: "Debian GNU/Linux 13 (trixie)", Software: []Software{{ID: "d-native", Display: "quillon-base",
+			Vendor: "quillon-base", Product: "quillon-base", Version: "13.8", Source: "agent", Packaged: true, PkgVersion: "13.8", PkgSource: "quillon-base",
+			PkgOrigin: origin}}}, nil, t0)
+		return d.sws[0], d.infos[0]
+	}
+	data := func(release, fixed string) *matchSet {
+		return newMatchSet([]Vuln{{CVE: "CVE-2026-93101", Distro: []DistroFix{{Distro: "debian", Release: release, Package: "quillon-base", Status: "fixed", Fixed: fixed}}}})
+	}
+	rows, other, revised := data("13", "13.9"), data("12", "13.9"), data("13", "13.9-1")
+	for _, c := range []struct {
+		name, origin string
+		set          *matchSet
+		want         string
+	}{
+		{"listed by the distribution's archive", PkgOriginDistribution, nil, UnjudgedDistroNative},
+		{"its source in the distribution's data for the release", "", rows, UnjudgedDistroNative},
+		{"its source only in another release's data", "", other, UnjudgedIdentityNone},
+		{"the distribution's fixes of its source carry a revision", "", revised, UnjudgedIdentityNone},
+		{"a vendor's build", "vendor", rows, UnjudgedIdentityNone},
+	} {
+		s, in := native(c.origin)
+		if got := judgeOf(s, in, false, loaded, judgeInputs{set: c.set}); got != c.want {
+			t.Errorf("native package, %s: %q, want %q", c.name, got, c.want)
+		}
 	}
 	ask, ok := unlinkedOf(dm.sws[1], dm.infos[1], IdentityNone)
 	if !ok {
@@ -224,7 +262,7 @@ func TestCoverage_ExploitedNamesAreAHint(t *testing.T) {
 	entry := func(cve, vendor, product string) Vuln {
 		return Vuln{CVE: cve, Vendor: vendor, Product: product}
 	}
-	set := newMatchSet([]Vuln{entry("CVE-2026-93001", "Zephyrine", "DB Server"), entry("CVE-2026-93002", "Quillon", "Quillon"),
+	set := newMatchSet([]Vuln{entry("CVE-2026-93001", "Zephyrine", "DB Server"), entry("CVE-2026-93002", "Quillon", "Quillon"), entry("CVE-2026-93005", "Git", "Git"),
 		entry("CVE-2026-93003", "Borealis", "Borealis"), entry("CVE-2026-93004", "Borealis", "Relay")})
 	names := set.exploitedNames()
 	for _, c := range []struct {
@@ -236,8 +274,11 @@ func TestCoverage_ExploitedNamesAreAHint(t *testing.T) {
 		{"Quillon Notes 3", "Quillon", true},               // a vendor of one product, named as that product
 		{"Borealis Relay Agent", "Borealis Systems", true}, // the vendor's named product
 		{"Borealis Viewer", "Borealis Systems", false},     // only the vendor's name, a vendor of several products
+		{"Viewer", "Borealis Relay Inc.", false},           // the product's words only in the vendor's name
+		{"Git 2.45.1", "The Git Project", true},            // a one-word vendor's product, first in the name
+		{"git-swap", "Git Tools", false},                   // not first as a word of its own
 	} {
-		if got := names.name(Software{Display: c.display, Vendor: c.vendor, Product: c.display}); got != c.want {
+		if got := names.name(Software{Display: c.display, Vendor: c.vendor, Product: c.display}) != ""; got != c.want {
 			t.Errorf("%s (%s): %v, want %v", c.display, c.vendor, got, c.want)
 		}
 	}

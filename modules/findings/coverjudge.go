@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 )
 
@@ -25,9 +27,8 @@ const (
 	// UnjudgedDistroNoData: a distribution's package whose distribution's security data the box does not hold (a distribution Vedette
 	// reads no data of, its feed off, or its first pull still to come).
 	UnjudgedDistroNoData = "distro_no_data"
-	// UnjudgedDistroNative: a package the distribution's own archive lists (Software.PkgOrigin) whose release carries no package
-	// revision (a native package, a metapackage): the matcher reads it as its upstream product, and nothing names that product. A
-	// package of a builder the device does not tell (no origin) stays UnjudgedIdentityNone.
+	// UnjudgedDistroNative: a native package of the device's Ubuntu or Debian (no package revision: a native package, a metapackage),
+	// which the matcher reads as its upstream product, so the distribution's data is never read for it (distroNative).
 	UnjudgedDistroNative = "distro_native"
 	// UnjudgedIdentityPending: nothing names its product yet, and the customer's AI is set up and has not answered for its name.
 	UnjudgedIdentityPending = "identity_pending"
@@ -45,7 +46,20 @@ var UnjudgedCauses = []string{UnjudgedOriginUnknown, UnjudgedDistroNoData, Unjud
 type CoverageUnjudged struct {
 	Installations int                     `json:"installations"`
 	Causes        []CoverageUnjudgedCause `json:"causes"` // those with an exploited product's name first, then the most
+	// Named is the installations named like an exploited product, by software name and entry, the most first, at most
+	// unjudgedNamedTop (names only, no device).
+	Named []CoverageNamed `json:"named"`
 }
+
+// CoverageNamed is how many installations nothing can judge of one software name carry the names of one exploited-list entry.
+type CoverageNamed struct {
+	Software      string `json:"software"`
+	Exploited     string `json:"exploited"` // the entry's vendor and product, as the list writes them
+	Installations int    `json:"installations"`
+}
+
+// unjudgedNamedTop bounds CoverageUnjudged.Named.
+const unjudgedNamedTop = 20
 
 // CoverageUnjudgedCause is the installations of one cause, and how many of them carry the vendor's and the product's name of an
 // exploited-list entry (a hint of exploited exposure the box cannot check: nothing ties the installation to that product).
@@ -106,7 +120,7 @@ func (s *Service) judgeInputsOf(ctx context.Context, set *matchSet, rs ReadState
 // unjudgedOf counts the installations of device dm.a (the rows of a line sameInstallation puts together; a line's readings of one
 // installation are judged when any of them is) and, by cause, those nothing can judge, after pairStates marked the rows that reached a
 // related pair (dm.relatedRow: a record or NVD row names the product, so the row has a source of pairs).
-func unjudgedOf(dm *devMatch, ji judgeInputs) (installs int, out map[string][2]int) {
+func unjudgedOf(dm *devMatch, ji judgeInputs) (installs int, out map[string][2]int, hints map[namedHint]int) {
 	var probe Vuln
 	if ji.set != nil && len(ji.set.vulns) > 0 {
 		probe = ji.set.vulns[0]
@@ -133,12 +147,25 @@ func unjudgedOf(dm *devMatch, ji judgeInputs) (installs int, out map[string][2]i
 		}
 		n := out[cause]
 		n[0]++
-		if names.name(dm.sws[group[0]]) {
+		if e := names.name(dm.sws[group[0]]); e != "" {
 			n[1]++
+			if hints == nil {
+				hints = map[namedHint]int{}
+			}
+			hints[namedHint{hintName(dm.sws[group[0]]), e}]++
 		}
 		out[cause] = n
 	}
-	return installs, out
+	return installs, out, hints
+}
+
+// hintName is the name a hint shows for software s: its display name, at most 200 characters, with no version of a device.
+func hintName(s Software) string {
+	name := strings.TrimSpace(cmp.Or(s.Display, s.Product))
+	if r := []rune(name); len(r) > 200 {
+		name = string(r[:200])
+	}
+	return name
 }
 
 // installations is the rows of dm grouped by installation: per line, in row order, the rows sameInstallation puts with the first row of
@@ -168,15 +195,23 @@ func (dm *devMatch) installations() [][]int {
 }
 
 // judgeOf is why reading s (read as in) gives the box no source of pairs whose word decides it, one of UnjudgedCauses; "" when one
-// does: the distribution's own build with its data loaded (probe: an entry of the pass, which carries the feeds' state), or a product
-// identity of any method (a CPE, the catalogue, a CVE record or NVD row its name reaches (related), its package metadata or the
-// customer's AI) with a version.
+// does: the own build of a distribution whose data states every status (Ubuntu, Debian) with that data loaded (probe: an entry of the
+// pass, which carries the feeds' state), or a product identity of any method (a CPE, the catalogue, a CVE record or NVD row its name
+// reaches (related), its package metadata or the customer's AI) with a version. Alpine's data lists fixed CVEs only and leaves every
+// other CVE of its package to the upstream ranges, so its own build needs a product identity too.
 func judgeOf(s Software, in swInfo, related bool, probe Vuln, ji judgeInputs) string {
+	own := false
 	if d, _, ok := ownPackage(in); ok {
-		if distroLoaded(d, probe) {
+		switch {
+		case !distroLoaded(d, probe):
+			return UnjudgedDistroNoData
+		case !d.fixedOnly:
 			return ""
 		}
-		return UnjudgedDistroNoData
+		own = true
+	}
+	if distroNative(s, in, ji.set) { // the distribution's own software read as an upstream product: checked before any identity
+		return UnjudgedDistroNative
 	}
 	identified := in.hasCPE || s.AIProduct != nil || related ||
 		len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) > 0
@@ -187,7 +222,7 @@ func judgeOf(s Software, in swInfo, related bool, probe Vuln, ji judgeInputs) st
 		return UnjudgedVersionMissing
 	case identified:
 		return ""
-	case in.packaged: // the distribution's marks (a build with none is its upstream product), not its own build the box can read
+	case in.packaged && !own: // the distribution's marks (a build with none is its upstream product), not its own build the box can read
 		switch {
 		case in.pkgDistro == nil && linuxDistro(in.osName) != "":
 			return UnjudgedDistroNoData
@@ -197,8 +232,6 @@ func judgeOf(s Software, in swInfo, related bool, probe Vuln, ji judgeInputs) st
 			return UnjudgedVersionMissing
 		}
 		return UnjudgedOriginUnknown
-	case in.upstreamBuild && s.PkgOrigin == PkgOriginDistribution:
-		return UnjudgedDistroNative
 	}
 	if ji.aiReady {
 		if ask, ok := unlinkedOf(s, in, IdentityNone); ok && !ji.aiAnswered[ask.key] {
@@ -206,6 +239,28 @@ func judgeOf(s Software, in swInfo, related bool, probe Vuln, ji judgeInputs) st
 		}
 	}
 	return UnjudgedIdentityNone
+}
+
+// distroNative says row s (read as in) is a native package of the device's Ubuntu or Debian: a package with no package revision that
+// the matcher reads as its upstream product (swInfo.upstreamBuild), not a vendor's (Software.PkgOrigin), that the distribution's own
+// archive lists (PkgOrigin), or whose source package the distribution fixed for the device's release in a native release, with no
+// revision either (set). A vendor's .deb without a revision stays a product nothing names, also when the distribution ships the same
+// source (its fixes then carry the distribution's revisions).
+func distroNative(s Software, in swInfo, set *matchSet) bool {
+	if !in.upstreamBuild || debver.Revision(strings.TrimSpace(s.PkgVersion)) != "" || s.PkgOrigin == observe.OriginVendor {
+		return false
+	}
+	if s.PkgOrigin == PkgOriginDistribution {
+		return true
+	}
+	d := distroOfOS(in.osName)
+	if d == nil || d.fixedOnly || set == nil || strings.TrimSpace(s.PkgSource) == "" {
+		return false
+	}
+	rel := d.rel(in.osName)
+	return rel != "" && slices.ContainsFunc(set.distroRows()[d.id+"|"+d.source(strings.TrimSpace(s.PkgSource))], func(r distroRow) bool {
+		return r.release == rel && r.fixed != "" && debver.Revision(r.fixed) == ""
+	})
 }
 
 // distroMissedOf is the (line, CVE) pairs of device dm.a that a loaded row of a distribution's data states anything about for an own
@@ -250,8 +305,8 @@ func distroMissedOf(dm *devMatch, state map[string]pairState, ji judgeInputs) (o
 
 // distroRow is one entry of the set a distribution's row of one release names a source package in (matchSet.distroRows).
 type distroRow struct {
-	v       int
-	release string
+	v              int
+	release, fixed string
 }
 
 // distroRows is, per "distribution|source package", the entries of the set with a row of the distribution's data about it (any status),
@@ -268,7 +323,7 @@ func (m *matchSet) distroRows() map[string][]distroRow {
 				k := f.Distro + "|" + f.Package
 				if id := k + "|" + f.Release + "|" + v.CVE; !seen[id] {
 					seen[id] = true
-					m.distroIdx[k] = append(m.distroIdx[k], distroRow{v: i, release: f.Release})
+					m.distroIdx[k] = append(m.distroIdx[k], distroRow{v: i, release: f.Release, fixed: f.Fixed})
 				}
 			}
 		}
@@ -284,12 +339,11 @@ func (m *matchSet) exploitedNames() exploitedNames {
 		return nil
 	}
 	m.namesOnce.Do(func() {
-		type name struct{ vendor, product []string }
-		var all []name
+		var all []exploitedName
 		products := map[string]map[string]bool{} // vendor -> its products on the list
 		for _, i := range m.listed {
 			v := m.vulns[i]
-			n := name{nameWords(v.Vendor), nameWords(v.Product)}
+			n := exploitedName{vendor: nameWords(v.Vendor), product: nameWords(v.Product), label: strings.TrimSpace(v.Vendor + " " + v.Product)}
 			if len(n.vendor) == 0 || len(n.product) == 0 || !v.exploited() {
 				continue
 			}
@@ -308,42 +362,78 @@ func (m *matchSet) exploitedNames() exploitedNames {
 				continue
 			}
 			seen[vendor+"|"+product] = true
-			m.names[n.vendor[0]] = append(m.names[n.vendor[0]], [2][]string{n.vendor, n.product})
+			m.names[n.vendor[0]] = append(m.names[n.vendor[0]], n)
 		}
 	})
 	return m.names
 }
 
-// exploitedNames is matchSet.exploitedNames: per first word of a vendor's name, the words of each of its names and products.
-type exploitedNames map[string][][2][]string
+// exploitedName is one exploited-list entry's vendor and product, as words and as the list writes them (label).
+type exploitedName struct {
+	vendor, product []string
+	label           string
+}
 
-// name says software s carries every word of the vendor's and the product's name of some exploited-list entry (its name, vendor,
-// product and source package together): a hint that it may be that product, never a match.
-func (n exploitedNames) name(s Software) bool {
+// exploitedNames is matchSet.exploitedNames: per first word of a vendor's name, its entries.
+type exploitedNames map[string][]exploitedName
+
+// name is the exploited-list entry (its label) whose vendor's words software s carries (in its name, vendor, product or source
+// package) and whose product's words its name or product carries; a product that is only a one-word vendor's name ("Git", "Git") must
+// be the first word of its name as written ("Git 2.45", not "git-swap"). "" when none. A hint that it may be that product, never a match.
+func (n exploitedNames) name(s Software) string {
 	if len(n) == 0 {
-		return false
+		return ""
 	}
-	words := map[string]bool{}
-	for _, t := range []string{s.Display, s.Vendor, s.Product, s.PkgSource} {
+	words, named := map[string]bool{}, map[string]bool{}
+	for i, t := range []string{s.Display, s.Product, s.Vendor, s.PkgSource} {
 		for _, w := range nameWords(t) {
 			words[w] = true
-		}
-	}
-	all := func(ws []string) bool { return !slices.ContainsFunc(ws, func(w string) bool { return !words[w] }) }
-	for w := range words {
-		for _, e := range n[w] {
-			if all(e[0]) && all(e[1]) {
-				return true
+			if i < 2 {
+				named[w] = true
 			}
 		}
 	}
-	return false
+	first := "" // the first word of its name as written ("git-swap" is not "git")
+	if ws := strings.Fields(strings.ToLower(s.Display)); len(ws) > 0 {
+		first = strings.Trim(ws[0], ".,:;()[]")
+	}
+	in := func(ws []string, set map[string]bool) bool {
+		return !slices.ContainsFunc(ws, func(w string) bool { return !set[w] })
+	}
+	var out []string
+	for w := range words {
+		for _, e := range n[w] {
+			if !in(e.vendor, words) || !in(e.product, named) {
+				continue
+			}
+			if len(e.vendor) == 1 && slices.Equal(e.vendor, e.product) && first != e.vendor[0] {
+				continue
+			}
+			out = append(out, e.label)
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return slices.Min(out) // one, whatever the map's order
 }
+
+// namedHint is one installation's name and the exploited-list entry it is named like (Coverage.Unjudged.Named).
+type namedHint struct{ software, entry string }
 
 // unjudgedSum is the installations of the devices' counts and their causes, those with an exploited product's name first, then the
 // most, then in UnjudgedCauses order.
-func unjudgedSum(installs int, causes map[string][2]int) *CoverageUnjudged {
-	out := &CoverageUnjudged{Installations: installs, Causes: []CoverageUnjudgedCause{}}
+func unjudgedSum(installs int, causes map[string][2]int, hints map[namedHint]int) *CoverageUnjudged {
+	out := &CoverageUnjudged{Installations: installs, Causes: []CoverageUnjudgedCause{}, Named: []CoverageNamed{}}
+	for k, n := range hints {
+		out.Named = append(out.Named, CoverageNamed{Software: k.software, Exploited: k.entry, Installations: n})
+	}
+	slices.SortFunc(out.Named, func(a, b CoverageNamed) int {
+		return cmp.Or(b.Installations-a.Installations, strings.Compare(a.Software, b.Software), strings.Compare(a.Exploited, b.Exploited))
+	})
+	if len(out.Named) > unjudgedNamedTop {
+		out.Named = out.Named[:unjudgedNamedTop]
+	}
 	for _, c := range UnjudgedCauses {
 		if n := causes[c]; n[0] > 0 {
 			out.Causes = append(out.Causes, CoverageUnjudgedCause{Cause: c, Installations: n[0], Exploited: n[1]})

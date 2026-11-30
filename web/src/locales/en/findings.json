@@ -1132,8 +1132,9 @@
     "next": "Counted from the next full match pass.",
     "unjudged": {
       "title": "Installations nothing can judge",
-      "info": "An installation is one copy of a software line on a device (two builds of the same product on one device are two). It can be judged when the box has a source that decides its CVEs: the distribution's own build of a package with that distribution's security data loaded, or a known product (a CPE, the product catalogue, a CVE record that names it, its package metadata or the AI assistant's choice) with a version. Without one, none of its CVEs is ever paired, so the coverage table does not count them. The exploited column counts the installations whose name carries the vendor and product name of a CVE on an exploited list: a hint to check them first, not a match.",
+      "info": "An installation is one copy of a software line on a device (two builds of the same product on one device are two). It can be judged when the box has a source that decides its CVEs: an Ubuntu or Debian package of the distribution's own build with its security data loaded (Alpine's data lists fixed CVEs only, so its packages need a known product too), or a known product (a CPE, the product catalogue, a CVE record that names it, its package metadata or the AI assistant's choice) with a version. Without one, none of its CVEs is ever paired, so the coverage table does not count them. The exploited column counts the installations whose name carries the vendor and product name of a CVE on an exploited list: a hint to check them first, not a match.",
       "summary": "{{n}} of {{total}} installations ({{share}}) have no source that can decide their CVEs.",
+      "named": "Named like an exploited product (a word-match hint, never a match): {{list}}.",
       "none": "Every installation has a source that can decide its CVEs.",
       "col": {
         "cause": "Why",
@@ -1151,9 +1152,9 @@
     },
     "missed": {
       "title": "Distribution data completeness",
-      "info": "For every package of a distribution's own build, each CVE that distribution's loaded security data states anything about for the device's release (fixed, not affected, affected with no fix, or being triaged), within the reporting window, must be a pair of the match pass. The count should always be 0; anything else means a CVE the distribution lists was never judged.",
-      "none": "Every CVE a loaded distribution row states for an installed own-build package is judged.",
-      "some": "{{n}} CVE pairs a distribution's data states for an installed package were not judged ({{exploited}} on an exploited list): {{list}}."
+      "info": "For every package of a distribution's own build, each CVE that distribution's loaded security data states anything about for the device's release (fixed, not affected, affected with no fix, or being triaged), within the reporting window, must be a pair of the match pass. The count should always be 0; anything else means a CVE the distribution lists was never paired.",
+      "none": "Every CVE a loaded distribution row states for an installed own-build package is a pair of the match pass.",
+      "some": "{{n}} CVE pairs a distribution's data states for an installed package were never paired ({{exploited}} on an exploited list): {{list}}."
     }
   },
   "foundByAi": {

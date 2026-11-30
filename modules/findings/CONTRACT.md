@@ -256,13 +256,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   that it is affected, `vendor_advisory` for a check the box settled from an advisory's text); a person's answer stays decided
   (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
   (`coverjudge.go`): `Coverage.unjudged`, the installations (a line's readings `sameInstallation` puts together, judged when any of
-  them is) with no source of pairs whose word decides them (neither the distribution's own build, `ownPackage`, with that
-  distribution's data loaded, nor a product identity of any method with a version), by cause (`origin_unknown`, `distro_no_data`, `distro_native` for a package the distribution's archive lists with no package revision,
-  `identity_pending` while the customer's AI has not answered for the name, `identity_none`, `version_missing`), with how many carry an
-  exploited-list entry's vendor and product names (a hint, never a match) and those causes first
-  (`TestCoverage_InstallationsNothingCanJudgeByCause`); and `Coverage.distro_missed`, the (line, CVE) pairs a loaded Ubuntu or Debian
+  them is) with no source of pairs whose word decides them (neither an Ubuntu or Debian own build, `ownPackage`, with that
+  distribution's data loaded, nor a product identity of any method with a version; Alpine's data lists fixed CVEs only and leaves the
+  rest to the upstream ranges, so an Alpine own build needs a product identity too, and an entry only a distribution's data brings
+  ties no row to a product), by cause (`origin_unknown`, `distro_no_data`, `distro_native` for a Debian or Ubuntu package with no
+  package revision that the distribution's archive lists or whose source the distribution fixed in a native release, read as an
+  upstream product, `identity_pending` while the customer's AI has not answered for the name, `identity_none`, `version_missing`),
+  with how many carry an exploited-list entry's vendor and product names (a word-match hint for ordering, never a match; a product
+  that is only a one-word vendor's name must be the first word of the name) and those causes first, and up to 20 of those names with
+  the entry (`TestCoverage_InstallationsNothingCanJudgeByCause`, `TestCoverage_JudgeOfWaitsForDataAndTheAI`,
+  `TestCoverage_ExploitedNamesAreAHint`); and `Coverage.distro_missed`, the (line, CVE) pairs a loaded Ubuntu or Debian
   row of any status states for an own build's release and source package, read from the pass's whole set (not the device's part),
-  that the pass did not relate, by package: zero by construction, so a source of pairs that skips the distribution's rows makes it more
+  that the pass never paired, by package: zero by construction, so a source of pairs that skips the distribution's rows makes it more
   (`TestCoverage_EveryLoadedDistributionRowIsAPair`, on a synthetic source package). Both are null in a row stored before they were
   kept. A device the
   pass finds unchanged keeps the counts of its last full match (a device is stamped unchanged only once its match was counted); the sum

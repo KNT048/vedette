@@ -182,6 +182,7 @@ type deviceCover struct {
 	// missed: the distribution's pairs the pass did not relate, by package, missedExploited of them on an exploited list (coverjudge.go)
 	installs        int
 	unjudged        map[string][2]int
+	named           map[namedHint]int
 	missed          map[missedPackage]int
 	missedExploited int
 }
@@ -259,6 +260,7 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 	out := Coverage{At: at, OutsideWindow: outside, Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
 	decided, possible, identity, noFix := map[string][2]int{}, map[causeDetail]int{}, map[string]int{}, map[string][2]int{}
 	unjudged, missed, installs, missedExploited := map[string][2]int{}, map[missedPackage]int{}, 0, 0
+	named := map[namedHint]int{}
 	var gate map[gateCount]int // nil when the shadow is off
 	for _, d := range c.m {
 		installs += d.installs
@@ -270,6 +272,9 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 			missed[k] += n
 		}
 		missedExploited += d.missedExploited
+		for k, n := range d.named {
+			named[k] += n
+		}
 		for k, n := range d.gate {
 			if !shadow {
 				break
@@ -330,7 +335,7 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 	for _, m := range IdentityMethods {
 		out.Identity = append(out.Identity, CoverageMethod{Method: m, Lines: identity[m]})
 	}
-	out.Unjudged, out.DistroMissed = unjudgedSum(installs, unjudged), distroMissedSum(missed, missedExploited)
+	out.Unjudged, out.DistroMissed = unjudgedSum(installs, unjudged, named), distroMissedSum(missed, missedExploited)
 	c.gate = gateReport{}
 	if shadow && (gate != nil || c.gone != nil) {
 		c.gate = gateReport{would: sortedGateCounts(gate), gone: c.takeGone()}
@@ -465,7 +470,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 			d.possible[causeDetail{st.cause, st.detail}]++
 		}
 	}
-	d.installs, d.unjudged = unjudgedOf(dm, in.judge)
+	d.installs, d.unjudged, d.named = unjudgedOf(dm, in.judge)
 	d.missed, d.missedExploited = distroMissedOf(dm, state, in.judge)
 	counted := map[string]bool{}
 	for i, s := range dm.sws { // the first row of a line is its effective reading
@@ -515,7 +520,8 @@ func unproved(st pairState) string {
 }
 
 // pairStates is the state of every pair of device dm.a, by lineKey, and the lines (stored id) with a related pair. It marks the rows
-// that reached a related pair (dm.relatedRow): a line's other installation is not tied to a product by them.
+// that reached a related pair of an entry a record or NVD row states (dm.relatedRow): a line's other installation is not tied to a
+// product by them.
 func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool) {
 	dm.relatedRow = make([]bool, len(dm.sws))
 	related := map[string]string{}     // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
@@ -530,6 +536,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			continue
 		}
 		seen[v.CVE] = true
+		// a record or NVD row (or an exploited list's entry) states the entry: a row it reaches is tied to a product by it; an entry only
+		// a distribution's data brings ties nothing (Alpine's data, which lists fixed CVEs only, is no identity of its package)
+		byRecord := len(v.Affected) > 0 || v.Vendor != "" || v.Product != ""
 		e := dm.read(vi)
 		k := 0 // the next proof of e.provedEach: they come in the order of the outNotAffected rows
 		for _, o := range e.outs {
@@ -539,7 +548,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			if related[key] == "" {
 				related[key] = CoverageOtherDropped
 			}
-			linked[line], dm.relatedRow[o.row] = true, true
+			linked[line], dm.relatedRow[o.row] = true, dm.relatedRow[o.row] || byRecord
 			if o.gate != nil && (o.out == outNotAffected || o.out == outRuledOut) {
 				if shadows == nil {
 					shadows = map[string]*pairShadow{}
@@ -572,7 +581,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			if key := lineKey(v.CVE, line); related[key] == "" {
 				related[key] = CauseIdentityUnproven
 			}
-			linked[line], dm.relatedRow[i] = true, true
+			linked[line], dm.relatedRow[i] = true, dm.relatedRow[i] || byRecord
 		}
 		// A row the entry's key or its rows name, that the matcher read and left with nothing (a record row it cannot read, a
 		// distribution's package its data has no word on): the catalogue relates it all the same, undecided.
@@ -607,7 +616,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					noFix[key] = noFixOf(s, dm.infos[i], v)
 				}
 			}
-			linked[line], dm.relatedRow[i] = true, true
+			linked[line], dm.relatedRow[i] = true, dm.relatedRow[i] || byRecord
 		}
 	}
 	state := map[string]pairState{}

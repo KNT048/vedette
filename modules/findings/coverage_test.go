@@ -122,7 +122,7 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		Possible: []CoverageCause{{Cause: CauseNeedsReading, Count: 2, Details: []CoverageDetail{{Detail: UndecidedNoRanges, Count: 1},
 			{Detail: UndecidedThirdPartyBuild, Count: 1}}}, unproved},
 		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 7}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 1}}, NoFix: []CoverageNoFix{},
-		Unjudged:     &CoverageUnjudged{Installations: len(cases), Causes: []CoverageUnjudgedCause{{Cause: UnjudgedIdentityNone, Installations: 1}}},
+		Unjudged:     &CoverageUnjudged{Installations: len(cases), Causes: []CoverageUnjudgedCause{{Cause: UnjudgedIdentityNone, Installations: 1}}, Named: []CoverageNamed{}},
 		DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}}
 	checkCoverage(t, e.svc, want)
 	// A person's answer decides its pair; a pass that finds the device unchanged keeps its counts
@@ -162,7 +162,7 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 	}
 	checkCoverage(t, e.svc, Coverage{Decided: []CoverageSource{}, Possible: []CoverageCause{},
 		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 0}}, NoFix: []CoverageNoFix{},
-		Unjudged: &CoverageUnjudged{Causes: []CoverageUnjudgedCause{}}, DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}})
+		Unjudged: &CoverageUnjudged{Causes: []CoverageUnjudgedCause{}, Named: []CoverageNamed{}}, DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}})
 }
 
 // checkCoverage compares the last pass's coverage with want, its time aside.

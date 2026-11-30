@@ -138,10 +138,9 @@ type omWire struct {
 	// ctDown: the certificate search gives no answer; the runner (as the real one does) finds the name only among the names earlier
 	// scans listed (ScanTarget.Known) and says the search was silent.
 	ctDown bool
-	// waf are the ports whose GET / by the runner got a web application firewall's challenge page (an IP target's own pages); web
-	// is set when the row wires ZAP, and webAsked are the pages it was asked for.
+	// waf are the ports whose GET / by the runner got a web application firewall's challenge page (an IP target's own pages);
+	// webAsked are the pages ZAP was asked for.
 	waf      []int
-	web      bool
 	webAsked []string
 	// distinct are the ports on which the target's answer (certificate, banner, HTTP response) differs from what a never-routed
 	// address gets through the same middlebox. The current ports cannot carry it: the network-path check sees only a connect.

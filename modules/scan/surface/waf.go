@@ -74,7 +74,9 @@ func wafOf(status int, h http.Header, title, body string) string {
 	text := title + "\n" + body
 	blocking := slices.Contains(wafBlockStatus, status)
 	page := slices.Contains(wafPageStatus, status)
-	holds := func(set []string) bool { return !slices.ContainsFunc(set, func(t string) bool { return !strings.Contains(text, t) }) }
+	holds := func(set []string) bool {
+		return !slices.ContainsFunc(set, func(t string) bool { return !strings.Contains(text, t) })
+	}
 	server := strings.ToLower(h.Get("Server"))
 	var cookies []string
 	for _, c := range h.Values("Set-Cookie") {

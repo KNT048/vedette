@@ -1085,7 +1085,7 @@
   },
   "privacy": {
     "title": "The box connects out only for the flows listed below",
-    "meta": "Assets, logs, findings and AI keys never leave the machine.",
+    "meta": "Assets, logs and findings leave the machine only through the flows below; an AI key goes only to the provider you chose.",
     "metaInfo": "Below is every data flow that goes out to the Internet.",
     "flows": "Data flows that leave the box",
     "flowsDesc": "There is no other flow. Flows that need set-up say so.",
@@ -1136,7 +1136,7 @@
       },
       "2": {
         "name": "Anonymous signal",
-        "what": "Not sent. The box sends no anonymous signal: no usage counts, no device or finding data. The only thing that may go to a server of the Vedette project is the shared research of flow 17, once an administrator sets a relay address.",
+        "what": "Not sent. The box sends no anonymous signal: no usage counts, no device or finding data. Only two things may reach a server of the Vedette project: the update check of flow 6 (the running version) and the shared research of flow 17, once an administrator sets a relay address.",
         "to": "Nowhere",
         "control": "Not sent"
       },
@@ -1303,7 +1303,7 @@
     },
     "telemetry": {
       "title": "Anonymous signal",
-      "statement": "Anonymous signal: not sent. The box sends no usage counts and no device or finding data to the Vedette project.",
+      "statement": "Anonymous signal: not sent. The box sends no usage counts and no device or finding data to the Vedette project. The update check (flow 6) sends only the running version.",
       "statementInfo": "This version has no code that sends it. Shared research (flow 17) is a separate switch below and sends nothing until a relay address is set."
     },
     "cookie": {

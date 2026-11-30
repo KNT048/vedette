@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -444,6 +445,9 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				}
 				continue
 			}
+			if sameQuestion(was, detail, q) {
+				continue // still holds as stored: no write (a pass rewrote every question of every device it matched)
+			}
 			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
 				return fmt.Errorf("findings: updating a question: %w", err)
 			}
@@ -464,6 +468,17 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		}
 	}
 	return nil
+}
+
+// sameQuestion says the stored question (was) already holds what the UPDATE would write: q's detail (encoded), count and check key.
+// The stored detail is compared as it reads back (decoded and encoded again): every reader decodes it, so a row that reads the same
+// is left as it is; any difference writes.
+func sameQuestion(was Question, detail []byte, q Question) bool {
+	if was.Cves != q.Cves || was.CheckKey != q.CheckKey {
+		return false
+	}
+	stored, err := json.Marshal(was.Detail)
+	return err == nil && bytes.Equal(stored, detail)
 }
 
 // answeredFor is the person's answer to CVE cve on software line sw that still applies to the line at version: the latest answered

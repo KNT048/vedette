@@ -563,13 +563,20 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 // the data does not name, a fix and a version on two lines, a line the data names lines inside of (17 beside 17.5: its releases are
 // not one sequence), or a pre-release build proves nothing here.
 //
-// A line named by its major is one sequence only where the vendor does not maintain its minors in parallel, and the rows are what
-// says so. Two rows starting inside the line on different minors (16.0.0 to 16.4.5 beside 16.6.0 to 16.6.2) are minors patched in
-// parallel: a minor between or after them may have shipped before the fix, so nothing is proved on that line. A fix that is a patch
-// of its minor (11.2.9, 11.0.9: a third number above 0) is a fix on that minor's maintenance branch; a later minor of the line
-// (11.3.2) may have shipped before it, so only a version on the fix's own minor is proved. A fix that is a release of the line
-// itself (Firefox ESR 153.3.0: its minors count the line's releases) holds for every later release of the line, as the release-line
-// rule (fixEnd) reads the same rows.
+// The proof never reaches a version the release-line rule (fixEnd) holds undecided on the same rows for a reason the line's name does
+// not answer. A line named by its major is one sequence only where the vendor does not maintain its minors in parallel, and the rows
+// are what says so:
+//   - two rows starting inside the line on different minors (16.0.0 to 16.4.5 beside 16.6.0 to 16.6.2) are minors patched in
+//     parallel: a minor between or after them may have shipped before the fix, so nothing is proved on that line;
+//   - a row starting at the fix states the fix's own release affected: the fix proves nothing.
+//
+// A version on a later minor of the line than the fix's (two numbers) is proved only where the fix is a release of the line itself,
+// as Firefox ESR 153.3.0 is (its minors count the line's releases), and the rows bound the line from above:
+//   - a fix that is a patch of its minor (11.2.9, 11.0.9: a third number above 0) is a fix on that minor's maintenance branch, and a
+//     two-number fix (15.19) may be a minor line of its own: a later minor (11.3.2, 15.20) may have shipped before it;
+//   - a fix row that starts inside the line (16.0.0 to 16.1.0) speaks for the minors it spans, not for the later ones (16.4.2);
+//   - past every row (no row starts above the fix: 157.3.1 past rows up to 157.0.0), the release-line rule holds a fix to its own
+//     two-number line whatever the lines are named, so this proof does too.
 func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSource, starts []string) (Proof, bool) {
 	ver, fix := strings.TrimSpace(in.ver), r.EndExcl
 	if fix == "" || ver == "" || notPlainRelease(ver) {
@@ -585,19 +592,21 @@ func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSou
 	if c, ok := compareBound(ver, fix); !ok || c < 0 {
 		return Proof{}, false
 	}
-	if parallelMinors(v.Releases, ref, line, starts) {
+	if parallelMinors(v.Releases, ref, line, starts) || slices.ContainsFunc(starts, func(st string) bool { return sameBound(st, fix) }) {
 		return Proof{}, false
 	}
-	if lineOfVersion(ver) != lineOfVersion(fix) {
-		if n := leadingNumbers(fix, 3); len(n) == 3 && n[2] > 0 {
-			return Proof{}, false // a patch of an earlier minor: a later minor may have shipped before it
+	next := nextStart(fix, starts)
+	if lineOfVersion(ver) != lineOfVersion(fix) { // a later minor of the line than the fix's
+		n := leadingNumbers(fix, 3)
+		if len(n) < 3 || n[2] > 0 || next == "" || startsOnLine(v.Releases, ref, line, rangeStarts(r)) {
+			return Proof{}, false
 		}
 	}
 	to, ok := nextReleaseLine(line)
 	if !ok {
 		return Proof{}, false
 	}
-	if next := nextStart(fix, starts); next != "" {
+	if next != "" {
 		if c, ok := compareBound(next, to); !ok || c < 0 {
 			to = next
 		}
@@ -618,6 +627,20 @@ func parallelMinors(rs []ProductReleases, p ProductRef, line string, starts []st
 		}
 	}
 	return len(minors) >= 2
+}
+
+// startsOnLine says one of starts is a release of p's named line line.
+func startsOnLine(rs []ProductReleases, p ProductRef, line string, starts []string) bool {
+	return slices.ContainsFunc(starts, func(st string) bool {
+		l, ok := namedLineOf(rs, p, st)
+		return ok && l == line
+	})
+}
+
+// sameBound says a and b order as one bound.
+func sameBound(a, b string) bool {
+	c, ok := compareBound(a, b)
+	return ok && c == 0
 }
 
 // hasInnerLine says p's release-line data names a line inside line ("17.5" inside "17").

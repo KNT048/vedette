@@ -50,6 +50,15 @@ func TestSameLineFix_ProvedOnTheLineTheReleaseDataNames(t *testing.T) {
 			VersionRange{StartIncl: "11.0.0", EndExcl: "11.2.9"}), ""},
 		{"a later minor after a patch fix with no start", "11.1.2", vuln(lines("10", "11", "12"), VersionRange{EndExcl: "11.0.9"},
 			VersionRange{StartIncl: "12.0.0", EndExcl: "12.1.4"}), ""},
+		// a later minor than the fix's, where the release-line rule holds the fix to its own minor: the line's name changes nothing
+		{"a later release past a two-number fix", "15.20", vuln(lines("14", "15", "16"), VersionRange{StartIncl: "14.0", EndExcl: "14.24"},
+			VersionRange{StartIncl: "15.0", EndExcl: "15.19"}, VersionRange{StartIncl: "16.2", EndExcl: "16.15"}), ""},
+		{"a later minor past a row that spans the line's first minor", "16.4.2", vuln(lines("16", "17"), VersionRange{StartIncl: "16.0.0", EndExcl: "16.1.0"},
+			VersionRange{StartIncl: "17.0.0", EndExcl: "17.1.0"}), ""},
+		{"a later minor past every row", "157.3.1", vuln(lines("116", "141", "153", "154", "157"), VersionRange{StartIncl: "116.0", EndExcl: "140.17.0"},
+			VersionRange{StartIncl: "141.0", EndExcl: "153.4.0"}, VersionRange{StartIncl: "154.0.0", EndExcl: "157.0.0"}), ""},
+		{"a row that starts at the fix", "11.3.2", vuln(lines("11", "12"), VersionRange{EndExcl: "11.0.0"},
+			VersionRange{StartIncl: "11.0.0", EndExcl: "11.2.9"}), ""},
 		// a later minor past a fix that is a minor release of the line itself (the line's releases are its minors)
 		{"a later minor past a minor-release fix", "20.18.0", vuln(lines("18", "20", "22"), VersionRange{EndExcl: "20.12.0"},
 			VersionRange{StartIncl: "22.0.0", EndExcl: "22.4.0"}), prodSameLineFix},
@@ -75,10 +84,15 @@ func TestSameLineFix_ProvedOnTheLineTheReleaseDataNames(t *testing.T) {
 	if d.By == nil || d.By.Scope.Versions.Ranges[0] != (Span{From: "153.3.0", To: "154"}) {
 		t.Errorf("span of the proof: %+v", d.By)
 	}
-	// a row that starts inside the line above a fix ends that fix's span there: the later row's own fix is what holds
-	out, d := gateOf(t, widgetAsset("153.8.0"), vuln(lines("153", "154"), VersionRange{EndExcl: "153.3.0"}, VersionRange{StartIncl: "153.5.0", EndExcl: "153.6.0"}))
-	if d.By == nil || d.By.Scope.Versions.Ranges[0] != (Span{From: "153.6.0", To: "154"}) {
+	// a row that starts inside the line above a fix ends that fix's span there
+	regressed := vuln(lines("153", "154"), VersionRange{EndExcl: "153.3.0"}, VersionRange{StartIncl: "153.5.0", EndExcl: "153.6.0"})
+	out, d := gateOf(t, widgetAsset("153.4.2"), regressed)
+	if d.By == nil || d.By.Producer != prodSameLineFix || d.By.Scope.Versions.Ranges[0] != (Span{From: "153.3.0", To: "153.5.0"}) {
 		t.Errorf("span below a later row of the line: matcher %v, gate %s (%s), %+v", out, d.State, d.Cause, d.By)
+	}
+	// past that later row, which starts inside the line, a later minor is the release-line rule's: its own minor (153.6) only
+	if out, d := gateOf(t, widgetAsset("153.8.0"), regressed); d.State == GateNotAffected {
+		t.Errorf("a later minor past a row inside the line: matcher %v, gate closes by %+v", out, d.By)
 	}
 }
 

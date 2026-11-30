@@ -14,9 +14,8 @@ import (
 // boxAgentShFns are install.sh's functions of the box agent's removal.
 var boxAgentShFns = []string{"names_this_machine", "osq_flags_owned", "osq_unit_parse", "remove_box_agent"}
 
-// pkgUnitShow and pkgDefaults are the official osquery package as `systemctl show -p ExecStart -p Environment -p
-// EnvironmentFiles osqueryd.service` gives its unit, and its /etc/default/osqueryd (taken from 5.12.1; the ExecStart and EnvironmentFile
-// lines of the unit and /etc/default/osqueryd are the same in the 5.24.1 package the box ships).
+// pkgUnitShow and pkgDefaults are the official osquery 5.12.1 package as `systemctl show -p ExecStart -p Environment -p
+// EnvironmentFiles osqueryd.service` gives its unit, and its /etc/default/osqueryd.
 const (
 	pkgUnitShow = "ExecStart={ path=/opt/osquery/bin/osqueryd ; argv[]=/opt/osquery/bin/osqueryd --flagfile $FLAG_FILE --config_path $CONFIG_FILE ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n" +
 		"Environment=\nEnvironmentFiles=/etc/default/osqueryd (ignore_errors=no)\n"

@@ -301,7 +301,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   stored in part; a CVE several entries list is read from all of them, and dropped whole when one of them is not read or two state
   one line differently. Only catalogue CVEs are kept (INV-34; the catalogue's pruning drops the rest), and a statement that did not change keeps
   its day, so an unchanged index changes nothing for findings. endoflife.date (`endoflife-date`) fills `feeds_line_support` (release day,
-  end of security support, latest release) of the products the file names, and is never a CVE verdict. `LineData` gives findings the
+  end of security support, latest release) of the products the file names, and is never a CVE verdict on its own. From the same file
+  (no request of its own) it fills `feeds_release_line`: for every product the file names by a CPE of an application or an operating
+  system (2.3 name or 2.2 URI), under that CPE's vendor and product, each release line with a name and a release day, the earlier day
+  when two products name one CPE and line; replaced whole with the support by each successful pull, kept while the feed is off.
+  `ReleaseLines` gives findings the lines of the products asked for while the feed is on, and `FixBounds` the latest day each CVE's
+  stated fix of a product can have existed: the earliest last update of a source whose rows of the product state a fix (an excluded
+  end or a fixed release; NVD's `modified`, or the record's `record_at`, the time the box's copy of the record was current, never a
+  record waiting for its next read). The two are the facts of findings' release line first released after the fix
+  (`TestReleaseLinesPull`, `TestParseEOL_ReleaseLinesOfProductsNamedByCPE`, `TestFixBounds_EarliestSourceThatStatesAFix`). `LineData` gives findings the
   rows, covers and support of the sources that are on; a cover is `Stale` when its source is more than a day past its interval.
   Oracle's CSAF feed (`oracle-cpu-csaf`, every 6 hours) is its RSS and each document it lists, asked of the feed's own host with the
   validators the document last gave (a 304 is not read again while the box runs): of the catalogue's products (a CPE line-sources.json

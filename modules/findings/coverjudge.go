@@ -358,10 +358,11 @@ func (m *matchSet) exploitedNames() exploitedNames {
 		seen := map[string]bool{}
 		for _, n := range all {
 			vendor, product := strings.Join(n.vendor, " "), strings.Join(n.product, " ")
-			if product == vendor && len(products[vendor]) > 1 || seen[vendor+"|"+product] {
+			key := productid.Key(vendor, product)
+			if product == vendor && len(products[vendor]) > 1 || seen[key] {
 				continue
 			}
-			seen[vendor+"|"+product] = true
+			seen[key] = true
 			m.names[n.vendor[0]] = append(m.names[n.vendor[0]], n)
 		}
 	})

@@ -59,6 +59,10 @@ export const SourcesResponse = z.object({
   disk_floor_bytes: z.number().int().nullable().describe('Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be read'),
   oldest_line_at: iso.nullable().describe('Receive time of the oldest line kept; null when none is kept'),
   space_cut: z.object({ by: z.enum(['limit', 'disk']).describe('limit = the storage limit; disk = the disk floor'), at: iso }).nullable().describe('The last time the oldest lines were deleted for space rather than age; null when never'),
+  paused: z.object({
+    since: iso.describe('When storing paused'),
+    lines_dropped: z.number().int().describe('Lines of declared sources not stored since then (counted in memory: from 0 after a restart)'),
+  }).nullable().describe('Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by itself). null = lines are stored'),
 })
 
 /** Storage limit in bytes: 1 GB to 100,000 GB (decimal), or null for no limit. */

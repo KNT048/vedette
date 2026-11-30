@@ -62,7 +62,7 @@ func logsService(d deps) *logs.Service {
 	cfg.Hostname = d.BoxName.Name             // the HOSTNAME of SIEM records: the machine's name, not the container's (#471)
 	cfg.Received = idsReceived(d)             // the stored lines go to the ids module, which reads the IPS events among them (while it is on)
 	cfg.Incidents = incidentResolvedSince(&d) // a repeat inside a dedupe time after its incident was resolved is a new one
-	cfg.Alert = systemAlert(d)                // one notice when the disk floor, not the storage limit, deleted logs
+	cfg.Alert = systemNotice(d)               // one notice when the disk floor, not the storage limit, deleted logs, and one when storing pauses
 	svc, err := logs.NewService(cfg)
 	if err != nil { // a missing dependency: a programming error in serve
 		panic("vedette: " + err.Error())

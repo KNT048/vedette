@@ -83276,6 +83276,36 @@
                         }
                       ],
                       "description": "The last time the oldest lines were deleted for space rather than age; null when never"
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "since": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When storing paused"
+                            },
+                            "lines_dropped": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Lines of declared sources not stored since then (counted in memory: from 0 after a restart)"
+                            }
+                          },
+                          "required": [
+                            "since",
+                            "lines_dropped"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by itself). null = lines are stored"
                     }
                   },
                   "required": [
@@ -83289,7 +83319,8 @@
                     "disk_total_bytes",
                     "disk_floor_bytes",
                     "oldest_line_at",
-                    "space_cut"
+                    "space_cut",
+                    "paused"
                   ],
                   "additionalProperties": false
                 }

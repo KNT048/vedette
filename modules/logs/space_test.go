@@ -40,16 +40,19 @@ func (d *fakeDisk) read(string) (free, total int64, err error) {
 	return floorMin + d.room - p.file, 50_000_000_000, nil
 }
 
+// noFile is the size of an empty logs.db, for limitsFor.
+func noFile() (int64, error) { return 0, nil }
+
 // alerts counts the notices a service sends.
 type alerts struct {
 	mu    sync.Mutex
 	texts []string
 }
 
-func (a *alerts) send(_ context.Context, id, title, text string) error {
+func (a *alerts) send(_ context.Context, id, title, text, link string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.texts = append(a.texts, id+"|"+title+"|"+text)
+	a.texts = append(a.texts, id+"|"+title+"|"+text+"|"+link)
 	return nil
 }
 
@@ -105,7 +108,8 @@ func TestNoLimitPurgesToTheDiskFloorAndAlertsOnce(t *testing.T) {
 	}
 	disk := &fakeDisk{vol: e.vol}
 	sent := &alerts{}
-	e.svc.disk, e.svc.cfg.Alert = disk.read, sent.send
+	e.svc.disk, e.svc.cfg.Alert, e.svc.keepMin = disk.read, sent.send, 1 // the disk room here is kilobytes
+	disk.set(1 << 40)
 	fill := func(svc *Service) {
 		t.Helper()
 		for range 3 {
@@ -124,8 +128,8 @@ func TestNoLimitPurgesToTheDiskFloorAndAlertsOnce(t *testing.T) {
 	if used := e.used(); used > room-room/10 {
 		t.Fatalf("%d bytes used, want at most %d (90%% of the room)", used, room-room/10)
 	}
-	if sent.n() != 1 || !strings.Contains(sent.texts[0], "to keep 5 GB free") || !strings.Contains(sent.texts[0], "Logs, Retention") {
-		t.Fatalf("alerts %q, want one that says the floor and where to change the limit", sent.texts)
+	if sent.n() != 1 || !strings.Contains(sent.texts[0], "to keep 5 GB free") || !strings.Contains(sent.texts[0], "Logs, Retention") || !strings.HasSuffix(sent.texts[0], "|/logs?tab=retention") {
+		t.Fatalf("alerts %q, want one that says the floor and where to change the limit, linking the Retention tab", sent.texts)
 	}
 	v, _ := e.svc.Sources(t.Context())
 	if v.SpaceCut == nil || v.SpaceCut.By != "disk" {
@@ -141,7 +145,7 @@ func TestNoLimitPurgesToTheDiskFloorAndAlertsOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	again.disk = disk.read
+	again.disk, again.keepMin = disk.read, 1
 	fill(again)
 	if res, err := again.Purge(t.Context()); err != nil || res.Over == 0 || sent.n() != 1 {
 		t.Fatalf("after a restart: %+v %v; %d alerts, want still 1", res, err, sent.n())
@@ -170,8 +174,9 @@ func TestTheDiskFloorBoundsALimitTheDiskCannotHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	disk := &fakeDisk{vol: e.vol}
-	e.svc.disk = disk.read
-	disk.set(e.used() / 2) // the default limit, 4 GB, is far above
+	e.svc.disk, e.svc.keepMin = disk.read, 1 // the disk room here is kilobytes
+	// The default limit, 4 GB, is far above.
+	disk.set(e.used() / 2)
 	if res, err := e.svc.Purge(t.Context()); err != nil || res.Over == 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
@@ -189,7 +194,7 @@ func TestIngestKicksOnTheDiskRoomAndReadsTheDiskSparingly(t *testing.T) {
 	s := e.add("FW", "192.168.10.1")
 	e.limit(0)
 	disk := &fakeDisk{vol: e.vol}
-	e.svc.disk = disk.read
+	e.svc.disk, e.svc.keepMin = disk.read, 1 // the disk room here is kilobytes
 	disk.set(e.used() + 1_000_000)
 	for range 3 {
 		if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 10)); err != nil {
@@ -199,7 +204,7 @@ func TestIngestKicksOnTheDiskRoomAndReadsTheDiskSparingly(t *testing.T) {
 	if len(e.svc.kick) != 0 || disk.reads != 1 {
 		t.Fatalf("%d kicks, %d disk reads; want none and one", len(e.svc.kick), disk.reads)
 	}
-	disk.set(0) // the disk filled up: seen at the next reading, 30 seconds on
+	disk.set(e.used() / 2) // the disk filled up: seen at the next reading, 30 seconds on
 	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 10)); err != nil {
 		t.Fatal(err)
 	}
@@ -404,7 +409,7 @@ func TestSourcesCarryTheStorageFields(t *testing.T) {
 		t.Fatal("no data directory: the disk fields must be null")
 	}
 	body, _ := json.Marshal(v)
-	for _, f := range []string{`"max_bytes":4000000000`, `"logs_used_bytes":`, `"disk_total_bytes":null`, `"disk_floor_bytes":null`, `"oldest_line_at":null`, `"space_cut":null`} {
+	for _, f := range []string{`"max_bytes":4000000000`, `"logs_used_bytes":`, `"disk_total_bytes":null`, `"disk_floor_bytes":null`, `"oldest_line_at":null`, `"space_cut":null`, `"paused":null`} {
 		if !strings.Contains(string(body), f) {
 			t.Fatalf("%s is not in %s", f, body)
 		}
@@ -446,10 +451,10 @@ func TestAStaleReadNeverOverwritesANewerLimit(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if l, err := e.svc.limitsFor(t.Context(), 0, true); err != nil || l.max != eight {
+	if l, _, err := e.svc.limitsFor(t.Context(), noFile, true); err != nil || l.max != eight {
 		t.Fatalf("the read that started first: %+v %v, want the limit saved during it, not the 4 GB it read", l, err)
 	}
-	l, err := e.svc.limitsFor(t.Context(), 0, false)
+	l, _, err := e.svc.limitsFor(t.Context(), noFile, false)
 	if err != nil || l.max != eight {
 		t.Fatalf("after the save: max %d %v, want %d (a stale read overwrote the new limit)", l.max, err, eight)
 	}
@@ -466,7 +471,7 @@ func TestAnUnreadableDiskStillBoundsTheLogs(t *testing.T) {
 	e.svc.cfg.Log = slog.New(slog.NewTextHandler(logs, nil))
 	broken := func(string) (int64, int64, error) { return 0, 0, errors.New("statfs: input/output error") }
 	e.svc.disk = broken
-	if l, err := e.svc.limitsFor(t.Context(), 0, true); err != nil || l.effective() != DefaultMaxBytes {
+	if l, _, err := e.svc.limitsFor(t.Context(), noFile, true); err != nil || l.effective() != DefaultMaxBytes {
 		t.Fatalf("never read and no limit: bound %d %v, want the default %d", l.effective(), err, DefaultMaxBytes)
 	}
 	ingest := func(n int) {
@@ -478,7 +483,7 @@ func TestAnUnreadableDiskStillBoundsTheLogs(t *testing.T) {
 	ingest(200)
 	disk := &fakeDisk{vol: e.vol}
 	disk.set(e.used() * 2)
-	e.svc.disk = disk.read
+	e.svc.disk, e.svc.keepMin = disk.read, 1 // the disk room here is kilobytes
 	e.advance(diskReadEvery)
 	ingest(10)
 	if len(e.svc.kick) != 0 {
@@ -508,5 +513,125 @@ func TestAnUnreadableDiskStillBoundsTheLogs(t *testing.T) {
 	}
 	if n := strings.Count(logs.String(), "free disk space cannot be read"); n != 3 {
 		t.Fatalf("%d warnings after a third run of failed readings, want 3", n)
+	}
+}
+
+// The disk is short for reasons other than the logs (the room the disk leaves them is under the minimum they keep): the purge keeps at
+// least that minimum of the newest lines instead of deleting them all, and storing new lines pauses. A batch during the pause is dropped
+// and counted, never written and never a reason to wake the purge, and the passes while paused write no audit pair. One alert and one
+// audit row when the pause starts, also across a restart (the mark is in logs.db); space coming back resumes storing (past the minimum
+// and 10% more), with one audit row, and a new shortage is told again.
+func TestADiskShortForOtherReasonsKeepsTheNewestAndPauses(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.add("FW", "192.168.10.1")
+	e.limit(0)
+	disk := &fakeDisk{vol: e.vol}
+	disk.set(1 << 40)
+	sent := &alerts{}
+	e.svc.disk, e.svc.cfg.Alert = disk.read, sent.send
+	ingest := func(svc *Service, n int) IngestResult {
+		t.Helper()
+		res, err := svc.Ingest(t.Context(), kb(s.ID, *e.clock, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	for range 3 {
+		ingest(e.svc, 200)
+	}
+	newest := count(t, e.vol, `SELECT max(id) FROM logs_events`)
+	keep := e.used() / 3
+	e.svc.keepMin = keep
+	disk.set(-1_000_000_000) // the disk is a GB past its floor, whatever the logs take
+	res, err := e.svc.Purge(t.Context())
+	if err != nil || res.Over == 0 {
+		t.Fatalf("%+v %v, want the oldest lines deleted down to the minimum", res, err)
+	}
+	lines := count(t, e.vol, `SELECT count(*) FROM logs_events`)
+	page := int64(count(t, e.vol, `PRAGMA page_size`))
+	if used := e.used(); used+2*page <= keep || lines == 0 || count(t, e.vol, `SELECT max(id) FROM logs_events`) != newest {
+		t.Fatalf("%d bytes and %d lines left, want %d bytes of the newest lines (to within the last pages a chunk frees)", used, lines, keep)
+	}
+	v, err := e.svc.Sources(t.Context())
+	if err != nil || v.Paused == nil || !v.Paused.Since.Equal(e.clock.UTC()) || v.Paused.LinesDropped != 0 {
+		t.Fatalf("paused = %+v %v, want paused since now with no line dropped yet", v.Paused, err)
+	}
+	if sent.n() != 2 || !strings.Contains(sent.texts[1], "stopped storing new log lines") || !strings.Contains(sent.texts[1], "keeps the newest "+roundGB(keep)+" of logs") || roundGB(diskKeepMin) != "0.5 GB" || !strings.HasSuffix(sent.texts[1], "|/logs?tab=retention") {
+		t.Fatalf("alerts %q, want the deletion alert and one pause alert linking the Retention tab", sent.texts)
+	}
+	audits := func(action string) int {
+		t.Helper()
+		return count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = ?`, action)
+	}
+	if audits("logs.store_paused") != 1 || audits("logs.purge_started") != 1 {
+		t.Fatalf("%d pause rows, %d purge rows, want 1 each", audits("logs.store_paused"), audits("logs.purge_started"))
+	}
+
+	for range 5 { // a minute of batches and passes while paused
+		e.advance(diskReadEvery)
+		if got := ingest(e.svc, 100); got.Stored != 0 || got.Dropped != 100 {
+			t.Fatalf("a batch while paused: %+v, want 100 dropped", got)
+		}
+		if len(e.svc.kick) != 0 {
+			t.Fatal("a dropped batch woke the purge")
+		}
+		if _, err := e.svc.Purge(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != lines || audits("logs.purge_started") != 1 || audits("logs.store_paused") != 1 || sent.n() != 2 {
+		t.Fatalf("while paused: %d lines (was %d), %d purge rows, %d pause rows, %d alerts", count(t, e.vol, `SELECT count(*) FROM logs_events`), lines, audits("logs.purge_started"), audits("logs.store_paused"), sent.n())
+	}
+	if v, _ := e.svc.Sources(t.Context()); v.Paused == nil || v.Paused.LinesDropped != 500 {
+		t.Fatalf("paused = %+v, want 500 lines dropped", v.Paused)
+	}
+
+	// A restart: a new service on the same databases pauses again from its own disk reading, and does not tell or audit it again.
+	again, err := NewService(Config{Config: e.cfg, Volume: e.vol, Audit: audit.New(func() time.Time { return *e.clock }), Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return *e.clock }, Alert: sent.send})
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.disk, again.keepMin = disk.read, keep
+	if got := ingest(again, 10); got.Dropped != 10 {
+		t.Fatalf("after a restart: %+v, want the batch dropped", got)
+	}
+	if _, err := again.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if audits("logs.store_paused") != 1 || sent.n() != 2 {
+		t.Fatalf("after a restart: %d pause rows, %d alerts, want still 1 and 2", audits("logs.store_paused"), sent.n())
+	}
+
+	disk.set(keep + keep/20) // some space back, not 10% past the minimum: still paused
+	e.advance(diskReadEvery)
+	if got := ingest(again, 10); got.Dropped != 10 {
+		t.Fatalf("under the minimum and 10%%: %+v, want still dropped", got)
+	}
+	disk.set(keep * 2)
+	e.advance(diskReadEvery)
+	if got := ingest(again, 10); got.Stored != 10 {
+		t.Fatalf("space back: %+v, want the batch stored", got)
+	}
+	if _, err := again.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if audits("logs.store_resumed") != 1 || count(t, e.vol, `SELECT count(*) FROM logs_volume WHERE disk_paused_at IS NULL`) != 1 {
+		t.Fatal("the end of the pause was not audited once, or its mark not cleared")
+	}
+	if v, _ := again.Sources(t.Context()); v.Paused != nil {
+		t.Fatalf("paused = %+v after space came back", v.Paused)
+	}
+	disk.set(-1)
+	e.advance(diskReadEvery)
+	if got := ingest(again, 10); got.Dropped != 10 {
+		t.Fatalf("a new shortage: %+v, want dropped", got)
+	}
+	if _, err := again.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if audits("logs.store_paused") != 2 || sent.n() < 3 {
+		t.Fatalf("a new shortage: %d pause rows, %d alerts, want it told again", audits("logs.store_paused"), sent.n())
 	}
 }

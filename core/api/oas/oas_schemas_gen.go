@@ -192953,7 +192953,11 @@ type LogsGetLogsSourcesOK struct {
 	// no limit (the disk floor still applies).
 	MaxBytes NilInt `json:"max_bytes"`
 	// Receive time of the oldest line kept; null when none is kept.
-	OldestLineAt  NilDateTime                       `json:"oldest_line_at"`
+	OldestLineAt NilDateTime `json:"oldest_line_at"`
+	// Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box
+	// keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by
+	// itself). null = lines are stored.
+	Paused        NilLogsGetLogsSourcesOKPaused     `json:"paused"`
 	RetentionDays int                               `json:"retention_days"`
 	Sources       []LogsGetLogsSourcesOKSourcesItem `json:"sources"`
 	// The last time the oldest lines were deleted for space rather than age; null when never.
@@ -192998,6 +193002,11 @@ func (s *LogsGetLogsSourcesOK) GetMaxBytes() NilInt {
 // GetOldestLineAt returns the value of OldestLineAt.
 func (s *LogsGetLogsSourcesOK) GetOldestLineAt() NilDateTime {
 	return s.OldestLineAt
+}
+
+// GetPaused returns the value of Paused.
+func (s *LogsGetLogsSourcesOK) GetPaused() NilLogsGetLogsSourcesOKPaused {
+	return s.Paused
 }
 
 // GetRetentionDays returns the value of RetentionDays.
@@ -193053,6 +193062,11 @@ func (s *LogsGetLogsSourcesOK) SetMaxBytes(val NilInt) {
 // SetOldestLineAt sets the value of OldestLineAt.
 func (s *LogsGetLogsSourcesOK) SetOldestLineAt(val NilDateTime) {
 	s.OldestLineAt = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *LogsGetLogsSourcesOK) SetPaused(val NilLogsGetLogsSourcesOKPaused) {
+	s.Paused = val
 }
 
 // SetRetentionDays sets the value of RetentionDays.
@@ -193271,6 +193285,33 @@ func (s *LogsGetLogsSourcesOKBoxTLSKind) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type LogsGetLogsSourcesOKPaused struct {
+	// Lines of declared sources not stored since then (counted in memory: from 0 after a restart).
+	LinesDropped int `json:"lines_dropped"`
+	// When storing paused.
+	Since time.Time `json:"since"`
+}
+
+// GetLinesDropped returns the value of LinesDropped.
+func (s *LogsGetLogsSourcesOKPaused) GetLinesDropped() int {
+	return s.LinesDropped
+}
+
+// GetSince returns the value of Since.
+func (s *LogsGetLogsSourcesOKPaused) GetSince() time.Time {
+	return s.Since
+}
+
+// SetLinesDropped sets the value of LinesDropped.
+func (s *LogsGetLogsSourcesOKPaused) SetLinesDropped(val int) {
+	s.LinesDropped = val
+}
+
+// SetSince sets the value of Since.
+func (s *LogsGetLogsSourcesOKPaused) SetSince(val time.Time) {
+	s.Since = val
 }
 
 type LogsGetLogsSourcesOKSourcesItem struct {
@@ -221415,6 +221456,51 @@ func (o NilLogsGetLogsSiemOKLastTest) Get() (v LogsGetLogsSiemOKLastTest, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsGetLogsSiemOKLastTest) Or(d LogsGetLogsSiemOKLastTest) LogsGetLogsSiemOKLastTest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesOKPaused returns new NilLogsGetLogsSourcesOKPaused with value set to v.
+func NewNilLogsGetLogsSourcesOKPaused(v LogsGetLogsSourcesOKPaused) NilLogsGetLogsSourcesOKPaused {
+	return NilLogsGetLogsSourcesOKPaused{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesOKPaused is nullable LogsGetLogsSourcesOKPaused.
+type NilLogsGetLogsSourcesOKPaused struct {
+	Value LogsGetLogsSourcesOKPaused
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesOKPaused) SetTo(v LogsGetLogsSourcesOKPaused) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesOKPaused) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesOKPaused) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesOKPaused
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesOKPaused) Get() (v LogsGetLogsSourcesOKPaused, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesOKPaused) Or(d LogsGetLogsSourcesOKPaused) LogsGetLogsSourcesOKPaused {
 	if v, ok := o.Get(); ok {
 		return v
 	}

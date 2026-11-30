@@ -105,7 +105,7 @@ function kept() {
   const cut = natural > cap ? { by: max_bytes === null || room < max_bytes ? 'disk' as const : 'limit' as const, at: new Date(Date.now() - 40 * 60e3).toISOString() } : null
   return {
     max_bytes, logs_used_bytes: Math.round(used), logs_bytes: Math.round(used * 1.02), disk_free_bytes: DISK.free, disk_total_bytes: DISK.total, disk_floor_bytes: DISK.floor,
-    oldest_line_at: new Date(Date.now() - (used / RATE_PER_DAY) * 86400e3).toISOString(), space_cut: cut,
+    oldest_line_at: new Date(Date.now() - (used / RATE_PER_DAY) * 86400e3).toISOString(), space_cut: cut, paused: null,
   }
 }
 const siem = collection<Omit<SiemConfig, 'secret_last4' | 'secret_lost'> & { secret: string }>('logs_siem', () => ({

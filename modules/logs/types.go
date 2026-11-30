@@ -122,6 +122,15 @@ type SourcesView struct {
 	DiskFloorBytes *int64     `json:"disk_floor_bytes"`
 	OldestLineAt   *time.Time `json:"oldest_line_at"`
 	SpaceCut       *SpaceCut  `json:"space_cut"`
+	// Paused says storing new lines is paused because the disk is nearly full for reasons other than the logs: since when and how many
+	// lines were dropped since (counted in memory). Null: lines are stored.
+	Paused *Paused `json:"paused"`
+}
+
+// Paused is a pause of storing (SourcesView.Paused).
+type Paused struct {
+	Since        time.Time `json:"since"`
+	LinesDropped int64     `json:"lines_dropped"`
 }
 
 // UnknownSender is a sender whose syslog was dropped because no source declares it with the protocol it used (UnknownSender of contract.ts).
@@ -257,6 +266,7 @@ type StoredLine struct {
 type IngestResult struct {
 	Stored  int // lines stored
 	Unknown int // lines of a source that is not declared (dropped)
+	Dropped int // lines of a declared source not stored: storing is paused, the disk is nearly full (Paused)
 }
 
 // Device is an inventory device as the sources list names it.

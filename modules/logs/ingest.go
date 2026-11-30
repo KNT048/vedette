@@ -66,7 +66,8 @@ func isControl(r rune) bool {
 // receive time, and one outside [now - retention, now] (zero, in the future, older than the retention) is now: a line
 // dated on the retention boundary would be deleted by the next purge. When the pages logs.db uses pass the bound (the
 // storage limit, or the disk room: limits, read from a cache) the purge job is woken (at most one purge at a time, in the job); Ingest
-// never waits for it.
+// never waits for it. While storing is paused (the disk is nearly full for reasons other than the logs: settlePause) the lines of
+// declared sources are dropped and counted (IngestResult.Dropped), nothing is written and the purge is not woken.
 func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error) {
 	var res IngestResult
 	if len(lines) > MaxBatch {
@@ -109,6 +110,15 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		}
 	}
 	if len(keep) == 0 {
+		return res, nil
+	}
+	// The bounds from the cache (no write, nothing from core's writer). A limit that cannot be read is not a reason to fail a batch: the
+	// hourly purge still runs. While storing is paused (the disk is nearly full for reasons other than the logs) the lines are counted
+	// and dropped, and the purge is not woken for them.
+	space, spaceErr := s.spaceNow(ctx)
+	if spaceErr == nil && space.paused {
+		s.drop(len(keep))
+		res.Dropped = len(keep)
 		return res, nil
 	}
 	sigs := s.tally(known, senders, keep, s.neverCounted(ctx))
@@ -165,7 +175,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		s.cfg.Received(ctx, out)
 	}
 	res.Stored = len(keep)
-	if s.overBound(ctx, size) {
+	if spaceErr == nil && size.used > space.effective() {
 		s.startPurge()
 	}
 	return res, nil

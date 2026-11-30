@@ -30,9 +30,14 @@ const (
 	diskReadEvery = 30 * time.Second
 	// vacuumPages is how many free pages one incremental_vacuum transaction hands back: the writer is free between two steps.
 	vacuumPages = 4096
+	// diskKeepMin is the newest logs kept whatever the disk room (pages in use): under it storing new lines pauses.
+	diskKeepMin = 500_000_000
 	// shrinkShare: the file is shrunk once its free pages are at least 1/shrinkShare of it.
 	shrinkShare = 10
 )
+
+// RetentionLink is where the alerts about the space of the logs send the administrators: the Retention tab of the Logs page.
+const RetentionLink = "/logs?tab=retention"
 
 // diskFloor is how much of a filesystem of total bytes the logs always leave free.
 func diskFloor(total int64) int64 { return min(max(total/floorShare, floorMin), floorMax) }
@@ -55,37 +60,53 @@ func measure(ctx context.Context, q rowQuerier) (pages, error) {
 // limits is what bounds the logs at one moment. max is the storage limit (0: none). disk is true when the filesystem was read in this
 // process, this time or before (a reading that fails keeps the last good one): room is what logs.db may take before the disk has only
 // floor bytes left, its own file counted as room (deleting lines frees pages of the file, not of the filesystem, so leaving them out
-// would make every purge delete more).
+// would make every purge delete more). keepMin is the newest logs kept whatever the room (diskKeepMin); paused is the pause of storing
+// new lines (settlePause).
 type limits struct {
-	max   int64
-	disk  bool
-	room  int64
-	floor int64
-	total int64
+	max     int64
+	disk    bool
+	room    int64
+	floor   int64
+	total   int64
+	keepMin int64
+	paused  bool
 }
 
-// effective is the bound the purge holds the pages in use under: the storage limit or the disk room, whichever is lower. With no limit
-// and no disk reading yet in this process (statfs failing since the start), the default limit bounds the logs: never no bound at all.
+// effective is the bound the purge holds the pages in use under: the storage limit or the disk room, whichever is lower, the disk room
+// never under keepMin (a disk short for reasons other than the logs pauses storing instead of deleting every line). With no limit and no
+// disk reading yet in this process (statfs failing since the start), the default limit bounds the logs: never no bound at all.
 func (l limits) effective() int64 {
 	e := int64(math.MaxInt64)
 	if l.max > 0 {
 		e = l.max
 	}
 	switch {
-	case l.disk && l.room < e:
-		e = max(l.room, 0)
-	case !l.disk && l.max == 0:
+	case l.disk:
+		e = min(e, max(l.room, l.keepMin))
+	case l.max == 0:
 		e = DefaultMaxBytes
 	}
 	return e
 }
 
 // byDisk says the disk, not the storage limit, is the bound: the disk floor, or the default limit that stands in for an unreadable disk.
-func (l limits) byDisk() bool { return l.max == 0 || (l.disk && l.room < l.max) }
+func (l limits) byDisk() bool { return l.max == 0 || (l.disk && max(l.room, l.keepMin) < l.max) }
+
+// cutTo is what a purge over the bound deletes down to: 90% of the bound, so that not every batch wakes it, but never under keepMin
+// when the disk is the bound.
+func (l limits) cutTo() int64 {
+	b := l.effective()
+	t := b - b/10
+	if l.byDisk() {
+		t = max(t, min(b, l.keepMin))
+	}
+	return t
+}
 
 // spaceCache keeps the storage limit and the last disk reading, so that Ingest checks the bound without a write and with at most one
 // statfs every diskReadEvery. room stays right while the file grows: what the file takes, the filesystem loses. gen counts the saves
-// of the limit: a read of the limit that started before a save does not replace what the save put here.
+// of the limit: a read of the limit that started before a save does not replace what the save put here. paused, pausedAt and dropped
+// are the pause of storing (settlePause) and the lines Ingest dropped since it started.
 type spaceCache struct {
 	gen      uint64
 	maxKnown bool
@@ -97,6 +118,25 @@ type spaceCache struct {
 	total    int64
 	// diskFailing is true from a failed disk reading to the next good one: one warning per run of failures.
 	diskFailing bool
+	paused      bool
+	pausedAt    time.Time
+	dropped     int64
+}
+
+// settlePause is the one place that decides the pause of storing, from the disk reading: storing new lines pauses when the room the disk
+// leaves the logs is under keepMin (the disk is nearly full for reasons other than the logs: deleting more would not help), and resumes
+// once the room is keepMin and 10% more (so that it does not flap at the edge). With no disk reading there is no pause. It reports a
+// change.
+func (c *spaceCache) settlePause(keepMin int64, now time.Time) bool {
+	switch {
+	case !c.paused && c.disk && c.room < keepMin:
+		c.paused, c.pausedAt, c.dropped = true, now, 0
+		return true
+	case c.paused && c.room >= keepMin+keepMin/10:
+		c.paused = false
+		return true
+	}
+	return false
 }
 
 // readMax reads the storage limit from the main database (0: none).
@@ -111,10 +151,11 @@ func (s *Service) readMax(ctx context.Context) (int64, error) {
 	return v.Int64, nil
 }
 
-// limitsFor returns the bounds for a logs.db of file bytes. fresh reads the limit and the disk now (a purge pass); otherwise the cached
-// ones are used, the limit read once and the disk at most every diskReadEvery (Ingest: no write, never the main database's writer).
-// Only what was read is put back in the cache, under the lock, and a limit read before a save of the limit is not kept.
-func (s *Service) limitsFor(ctx context.Context, file int64, fresh bool) (limits, error) {
+// limitsFor returns the bounds, file being the size of logs.db (asked only when the disk is read). fresh reads the limit and the disk
+// now (a purge pass); otherwise the cached ones are used, the limit read once and the disk at most every diskReadEvery (Ingest: no
+// write, never the main database's writer). Only what was read is put back in the cache, under the lock, and a limit read before a save
+// of the limit is not kept. changed reports that the pause of storing started or ended (settlePause).
+func (s *Service) limitsFor(ctx context.Context, file func() (int64, error), fresh bool) (l limits, changed bool, err error) {
 	now := s.now()
 	s.spaceMu.Lock()
 	gen, readLimit := s.space.gen, fresh || !s.space.maxKnown
@@ -122,18 +163,19 @@ func (s *Service) limitsFor(ctx context.Context, file int64, fresh bool) (limits
 	s.spaceMu.Unlock()
 	var m int64
 	if readLimit {
-		var err error
 		if m, err = s.readMax(ctx); err != nil {
-			return limits{}, err
+			return limits{}, false, err
 		}
 		if s.afterMaxRead != nil {
 			s.afterMaxRead()
 		}
 	}
-	var free, total int64
+	var size, free, total int64
 	var diskErr error
 	if readDisk {
-		free, total, diskErr = s.disk(s.cfg.DataDir)
+		if size, diskErr = file(); diskErr == nil {
+			free, total, diskErr = s.disk(s.cfg.DataDir)
+		}
 	}
 	s.spaceMu.Lock()
 	defer s.spaceMu.Unlock()
@@ -147,7 +189,7 @@ func (s *Service) limitsFor(ctx context.Context, file int64, fresh bool) (limits
 		case ok:
 			c.disk, c.diskFailing = true, false
 			c.floor = diskFloor(total)
-			c.room, c.total = file+free-c.floor, total
+			c.room, c.total = size+free-c.floor, total
 		case !c.diskFailing:
 			c.diskFailing = true
 			if diskErr == nil {
@@ -160,14 +202,28 @@ func (s *Service) limitsFor(ctx context.Context, file int64, fresh bool) (limits
 			}
 		}
 	}
-	return limits{max: c.max, disk: c.disk, room: c.room, floor: c.floor, total: c.total}, nil
+	changed = c.settlePause(s.keepMin, now)
+	return limits{max: c.max, disk: c.disk, room: c.room, floor: c.floor, total: c.total, keepMin: s.keepMin, paused: c.paused}, changed, nil
 }
 
-// overBound is Ingest's check after a batch: the pages in use are over the bound, so the purge job is woken. A limit that cannot be
-// read is not a reason to fail a batch: the hourly purge still runs.
-func (s *Service) overBound(ctx context.Context, p pages) bool {
-	l, err := s.limitsFor(ctx, p.file, false)
-	return err == nil && p.used > l.effective()
+// spaceNow is the bounds as Ingest and the sources page see them: from the cache, the size of logs.db read (two PRAGMAs on a reader)
+// only when the disk is. A pause that starts or ends wakes the purge job once, which records it (tellPause): no write here.
+func (s *Service) spaceNow(ctx context.Context) (limits, error) {
+	l, changed, err := s.limitsFor(ctx, func() (int64, error) {
+		p, err := measure(ctx, s.cfg.Volume.Reader())
+		return p.file, err
+	}, false)
+	if changed {
+		s.startPurge()
+	}
+	return l, err
+}
+
+// drop counts the lines of a batch Ingest did not store because storing is paused.
+func (s *Service) drop(n int) {
+	s.spaceMu.Lock()
+	s.space.dropped += int64(n)
+	s.spaceMu.Unlock()
 }
 
 // StorageLimit is the storage limit in bytes; nil is no limit.
@@ -247,9 +303,18 @@ func (s *Service) storageView(ctx context.Context, out *SourcesView) error {
 		floor := diskFloor(total)
 		out.DiskFreeBytes, out.DiskTotalBytes, out.DiskFloorBytes = &free, &total, &floor
 	}
-	var oldest, by, at sql.NullString
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT (SELECT min(ts) FROM logs_events), space_cut_by, space_cut_at FROM logs_volume WHERE id = 1`).Scan(&oldest, &by, &at); err != nil {
+	var oldest, by, at, pausedAt sql.NullString
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT (SELECT min(ts) FROM logs_events), space_cut_by, space_cut_at, disk_paused_at FROM logs_volume WHERE id = 1`).Scan(&oldest, &by, &at, &pausedAt); err != nil {
 		return fmt.Errorf("logs: reading what is kept: %w", err)
+	}
+	if l, err := s.spaceNow(ctx); err == nil && l.paused {
+		s.spaceMu.Lock()
+		p := Paused{Since: s.space.pausedAt.UTC(), LinesDropped: s.space.dropped}
+		s.spaceMu.Unlock()
+		if t, err := time.Parse("2006-01-02T15:04:05.000Z", pausedAt.String); pausedAt.Valid && err == nil && t.Before(p.Since) {
+			p.Since = t // paused before a restart: the mark says since when
+		}
+		out.Paused = &p
 	}
 	if oldest.Valid {
 		if t, err := time.Parse("2006-01-02T15:04:05.000Z", oldest.String); err == nil {
@@ -304,7 +369,7 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk 
 		}
 		text := "The disk of the box was nearly full, so Vedette deleted the oldest logs to keep " + roundGB(l.floor) + " free. " +
 			"Free some disk space, or set a lower storage limit for logs (Logs, Retention)."
-		if err := s.cfg.Alert(context.WithoutCancel(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text); err != nil {
+		if err := s.cfg.Alert(context.WithoutCancel(ctx), "logs-disk-floor-"+strconv.FormatInt(s.now().Unix(), 10), "Old logs were deleted: the disk is nearly full", text, RetentionLink); err != nil {
 			s.cfg.Log.WarnContext(ctx, "logs: the alert about the full disk was not sent", "error", err)
 		}
 	case marked && !cutByDisk && ((l.max > 0 && l.max <= l.room) || used <= l.room/10*8):
@@ -314,6 +379,57 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk 
 		}); err != nil {
 			return fmt.Errorf("logs: clearing the disk alert: %w", err)
 		}
+	}
+	return nil
+}
+
+// tellPause records the pause of storing that settlePause decided, once per pause: when it starts, an audit row (main database), the mark
+// disk_paused_at in logs.db and one alert to the administrators; when it ends, an audit row and the mark cleared. The mark is in logs.db,
+// so a restart that pauses again tells nobody again. The audit row comes first: a mark that cannot be written leaves the next pass to
+// try again (the row twice at worst, never an alert with no row); the alert only once the mark is written (at most one).
+func (s *Service) tellPause(ctx context.Context, l limits) error {
+	var mark sql.NullString
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT disk_paused_at FROM logs_volume WHERE id = 1`).Scan(&mark); err != nil {
+		return fmt.Errorf("logs: reading the pause mark: %w", err)
+	}
+	var detail, action string
+	var value any
+	switch {
+	case l.paused && !mark.Valid:
+		action, value = "logs.store_paused", store.FormatTS(s.ts())
+		detail = fmt.Sprintf("the disk is nearly full for reasons other than the logs (%d bytes of room for them before the disk floor of %d bytes); the newest %d bytes of logs are kept and new lines are not stored", l.room, l.floor, l.keepMin)
+	case !l.paused && mark.Valid:
+		s.spaceMu.Lock()
+		dropped := s.space.dropped
+		s.spaceMu.Unlock()
+		action = "logs.store_resumed"
+		detail = fmt.Sprintf("disk space is back (%d bytes of room for the logs); new lines are stored again; %d lines were not stored during the pause", l.room, dropped)
+	default:
+		return nil
+	}
+	if err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
+		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: "system", Action: action, Target: "logs", Detail: detail})
+	}); err != nil {
+		return err
+	}
+	if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_paused_at = ? WHERE id = 1`, value)
+		return err
+	}); err != nil {
+		return fmt.Errorf("logs: writing the pause mark: %w", err)
+	}
+	if value == nil {
+		s.cfg.Log.InfoContext(ctx, "logs: disk space is back; new log lines are stored again", "room", l.room)
+		return nil
+	}
+	s.cfg.Log.WarnContext(ctx, "logs: the disk is nearly full for reasons other than the logs; new log lines are not stored until disk space is freed", "room", l.room, "floor", l.floor, "kept", l.keepMin)
+	if s.cfg.Alert == nil {
+		return nil
+	}
+	text := "The disk of the box is nearly full for reasons other than logs. Vedette keeps the newest " + roundGB(l.keepMin) + " of logs and stopped storing new log lines until disk space is freed. " +
+		"Free some disk space on the box: storing starts again by itself."
+	if err := s.cfg.Alert(context.WithoutCancel(ctx), "logs-store-paused-"+strconv.FormatInt(s.now().Unix(), 10), "New logs are not stored: the disk is nearly full", text, RetentionLink); err != nil {
+		s.cfg.Log.WarnContext(ctx, "logs: the alert about the paused logs was not sent", "error", err)
 	}
 	return nil
 }

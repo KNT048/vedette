@@ -212,7 +212,7 @@ var exportPolicy = map[string]tablePolicy{
 	// and the counters below are rebuilt from new lines. Listed so that every table of the schema has a policy.
 	"logs_events":            {skipAll: true, skip: "id ts source_id line"},
 	"logs_ioc_hits":          {skipAll: true, skip: "id ts src_ip dest dest_kind seen_via feeds confidence source_id blocked listed_as"},
-	"logs_volume":            {skipAll: true, skip: "id line_bytes space_cut_by space_cut_at disk_alerted_at"},
+	"logs_volume":            {skipAll: true, skip: "id line_bytes space_cut_by space_cut_at disk_alerted_at disk_paused_at"},
 	"logs_source_buckets":    {skipAll: true, skip: "source_id bucket lines"},
 	"logs_source_seen":       {skipAll: true, skip: "source_id last_received"},
 	"logs_signature_daily":   {skipAll: true, skip: "day source_id signature dest count first_seen sample mined"},

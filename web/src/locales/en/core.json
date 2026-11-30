@@ -448,6 +448,8 @@
       "logs.retention": "Change log retention",
       "logs.siem_dropped": "SIEM queue full, records dropped",
       "logs.storage_limit": "Change log storage limit",
+      "logs.store_paused": "Stop storing new log lines (disk nearly full)",
+      "logs.store_resumed": "Store new log lines again",
       "logs.siem_save": "Save SIEM forwarding",
       "logs.siem_test": "Send a SIEM test record",
       "logs.source_add": "Add log source",

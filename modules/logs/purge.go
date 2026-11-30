@@ -25,11 +25,11 @@ type PurgeResult struct {
 
 // Purge deletes the lines older than the retention (INV-4) and, whatever the retention, the oldest ones while the pages logs.db uses
 // are over the bound (the storage limit, or the disk room that leaves the disk floor free, whichever is lower: limits), down to 90% of
-// it. It deletes in chunks of s.chunk rows, one transaction each, so the writer of logs.db is free between two chunks and ctx is
+// it and never under the newest keepMin bytes when the disk is the bound (limits.cutTo). It deletes in chunks of s.chunk rows, one transaction each, so the writer of logs.db is free between two chunks and ctx is
 // honoured between them; after deleting, it hands the free pages back to the filesystem (shrink). It also drops counters older than two
 // days and the "last received" of sources that no longer exist. With nothing expired and nothing over, it runs no delete of lines and
 // writes no audit row. A cut for space is recorded in logs_volume (the page says what limits the days kept), and a cut by the disk
-// floor tells the administrators once (tellDisk).
+// floor tells the administrators once (tellDisk); a pause of storing that started or ended is recorded and told once (tellPause).
 //
 // Audit (SYS-3): the two databases cannot share a transaction, so a purge that has something to delete first writes
 // "logs.purge_started" (cutoff and bound) to the main database, and nothing is deleted if that fails; whatever the purge
@@ -50,7 +50,7 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 	if err != nil {
 		return res, err
 	}
-	lim, err := s.limitsFor(ctx, p.file, true)
+	lim, _, err := s.limitsFor(ctx, func() (int64, error) { return p.file, nil }, true)
 	if err != nil {
 		return res, err
 	}
@@ -85,7 +85,7 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 			}
 		}
 		if over {
-			if res.Over, err = s.deleteChunks(ctx, `DELETE FROM logs_events WHERE id IN (SELECT id FROM logs_events ORDER BY id LIMIT ?) RETURNING length(CAST(line AS BLOB))`, nil, bound-bound/10); err != nil {
+			if res.Over, err = s.deleteChunks(ctx, `DELETE FROM logs_events WHERE id IN (SELECT id FROM logs_events ORDER BY id LIMIT ?) RETURNING length(CAST(line AS BLOB))`, nil, lim.cutTo()); err != nil {
 				return res, err
 			}
 			if res.Over > 0 {
@@ -104,7 +104,10 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 	if p, err = measure(ctx, s.cfg.Volume.Reader()); err != nil {
 		return res, err
 	}
-	return res, s.tellDisk(ctx, lim, p.used, res.Over > 0 && byDisk)
+	if err := s.tellDisk(ctx, lim, p.used, res.Over > 0 && byDisk); err != nil {
+		return res, err
+	}
+	return res, s.tellPause(ctx, lim)
 }
 
 // boundText says, for the audit, what bounds the space of the logs at this purge.
@@ -119,21 +122,22 @@ func boundText(l limits) string {
 	}
 }
 
-// deleteChunks runs a "delete up to s.chunk rows, returning the bytes of each" statement until it deletes fewer rows, or, when keep > 0,
-// until the pages logs.db uses are at most keep (measured inside each chunk's transaction, before and after it deletes; the statement
-// then takes only the chunk size). arg is the statement's first argument when it is not nil; the chunk size is the last. It subtracts
-// the deleted line bytes from logs_volume.line_bytes in the same transaction (an older binary reads that counter) and returns the rows
-// deleted.
+// rowBytesMax is more than the pages one row of logs_events and its index entries take (a line is at most MaxLineBytes): a chunk of
+// (bytes over the target / rowBytesMax) rows frees no more than those bytes.
+const rowBytesMax = 2 * MaxLineBytes
+
+// deleteChunks runs a "delete up to N rows, returning the bytes of each" statement until it deletes fewer rows than asked, or, when
+// keep > 0, until the pages logs.db uses are at most keep (measured inside each chunk's transaction, before and after it deletes; the
+// statement then takes only the chunk size). N is s.chunk, and when keep > 0 no more than the rows that the bytes over keep could hold
+// (rowBytesMax each), so that the last chunks do not cut far under keep. arg is the statement's first argument when it is not nil; the
+// chunk size is the last. It subtracts the deleted line bytes from logs_volume.line_bytes in the same transaction (an older binary reads
+// that counter) and returns the rows deleted.
 func (s *Service) deleteChunks(ctx context.Context, stmt string, arg any, keep int64) (total int, err error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			return total, err
 		}
-		args := []any{s.chunk}
-		if arg != nil {
-			args = []any{arg, s.chunk}
-		}
-		n := 0
+		n, want := 0, s.chunk
 		var left pages
 		skip := false
 		err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
@@ -145,6 +149,11 @@ func (s *Service) deleteChunks(ctx context.Context, stmt string, arg any, keep i
 				if skip = p.used <= keep; skip {
 					return nil
 				}
+				want = int(min(int64(s.chunk), max(1, (p.used-keep+rowBytesMax-1)/rowBytesMax)))
+			}
+			args := []any{want}
+			if arg != nil {
+				args = []any{arg, want}
 			}
 			rows, err := tx.QueryContext(ctx, stmt, args...)
 			if err != nil {
@@ -182,7 +191,7 @@ func (s *Service) deleteChunks(ctx context.Context, stmt string, arg any, keep i
 		if s.afterChunk != nil {
 			s.afterChunk()
 		}
-		if n < s.chunk || (keep > 0 && left.used <= keep) {
+		if n < want || (keep > 0 && left.used <= keep) {
 			return total, nil
 		}
 	}

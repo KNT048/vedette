@@ -88,7 +88,7 @@ type Config struct {
 	Received func(ctx context.Context, lines []StoredLine)
 	// Alert sends a system notice to the administrators (id, a title, a plain text): the purge tells them once when the disk floor, not
 	// their storage limit, deleted logs (space.go). Wiring passes notify's system notice path; an error is only logged. Nil: none is sent.
-	Alert func(ctx context.Context, id, title, text string) error
+	Alert func(ctx context.Context, id, title, text, link string) error
 }
 
 // Service owns logs_sources and logs_retention (main database) and logs_events and the counters (logs.db). Every
@@ -100,6 +100,8 @@ type Service struct {
 	sigs *signature.Set
 	// exportBytes is ExportMaxBytes; a variable so that a test can lower it.
 	exportBytes int64
+	// keepMin is diskKeepMin; a variable so that a test can lower it.
+	keepMin int64
 	// disk reads the free and total space of the filesystem of a directory (store.DiskSpace; a test fakes it). space caches the storage
 	// limit and the last disk reading for Ingest's check (space.go); spaceMu guards it.
 	disk    func(dir string) (free, total int64, err error)
@@ -182,7 +184,7 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil { // fail closed: a box with a broken profile must not run its digest on half a rule
 		return nil, fmt.Errorf("logs: creating service: %w", err)
 	}
-	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
+	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
 }
 
 func (s *Service) ts() time.Time { return s.now().UTC().Truncate(time.Millisecond) }

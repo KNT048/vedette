@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/api/oas"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/modreg"
@@ -47,7 +48,13 @@ func TestPerfReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log)}
+	d.HostSocket = os.Getenv("VEDETTE_PERF_HOST") // on a box: the host helper's socket, so the box-only adapters are wired too
 	d.Inventory = newInventory(&d)
+	if d.HostSocket != "" {
+		if d.Honeypot, err = newHoneypot(&d); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fs, err := feedsService(d)
 	if err != nil {
 		t.Fatal(err)
@@ -59,6 +66,11 @@ func TestPerfReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Findings = svc
+	checker := possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}} // as the binary wires it (no AI: the records are read all the same)
+	if os.Getenv("VEDETTE_PERF_NORECORDS") != "" {
+		checker.records = nil
+	}
+	svc.SetChecker(checker)
 	h := findings.NewFindingHandlers(svc, inv, feed, reg)
 	routes := []struct {
 		name string
@@ -70,6 +82,9 @@ func TestPerfReads(t *testing.T) {
 		}},
 		{"devices", func() (any, error) {
 			return svc.ByDevice(ctx, findings.ListFilter{}, findings.ParsePage("", "20"))
+		}},
+		{"devices-api", func() (any, error) { // the whole handler: the list, then its conversion to the API types
+			return h.FindingsGetFindingsDevices(ctx, oas.FindingsGetFindingsDevicesParams{})
 		}},
 		{"fixes", func() (any, error) { return svc.ByFix(ctx, findings.ListFilter{}, findings.ParsePage("", "20")) }},
 		{"inventory", func() (any, error) {
@@ -104,6 +119,9 @@ func TestPerfReads(t *testing.T) {
 			runs = 2
 		}
 		for i := range runs {
+			if gap, _ := time.ParseDuration(os.Getenv("VEDETTE_PERF_GAP")); gap > 0 && i > 0 { // calls as far apart as a person's clicks
+				time.Sleep(gap)
+			}
 			t0 := time.Now()
 			v, err := r.fn()
 			if err != nil {

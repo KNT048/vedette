@@ -1126,7 +1126,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		return fmt.Errorf("ai: %w", err)
 	}
 	// a check of possible findings reads a CVE's references and asks the AI through this door (findings imports neither)
-	d.Findings.SetChecker(possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg})
+	d.Findings.SetChecker(possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg, records: &recordCache{}})
 	d.AI.OnSettingsChanged(d.Findings.ResumeResearch) // a raised budget or the research turned on goes on at once
 	// software no standard data names is identified by the AI among the catalogue's products through this door (aiidentity.go)
 	ident := softwareIdentifier{feeds: fs.Store(), ai: d.AI, inv: inv}

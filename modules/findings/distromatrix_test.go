@@ -91,6 +91,7 @@ type mxWant struct {
 	words    string     // the stored fix said in words (FixWords: report, mail, AI context) contains this
 	known    string     // the version the finding page says the device has (knownVersion of the matched line)
 	detected bool       // the invariant: an open finding is one the latest match of the device detects
+	held     bool       // held open: no longer detected by the data, not proved gone (open, detected, the gate's cause recorded)
 	verified Verified   // the stored verification (VerifiedNo: not confirmed, only suspected)
 	evidence string     // the stored evidence sentence contains this
 	fixText  string     // the fix in one sentence (View.FixText: notices, AI context) contains this
@@ -246,8 +247,9 @@ func TestDistroPackageFindingScenarios(t *testing.T) {
 			mxWant{open: yes(), fix: FixDistroUpdate, fixVer: "3.9.2-1ubuntu0.1~esm1", words: "Ubuntu Pro"}},
 		{"package/pro/plain Debian revision below an esm fix, NVD names the upstream product", "", cvePkg, nltk.ID, []mxStep{mxRead(nltkProNVD, nltk)},
 			mxWant{open: yes(), fix: FixDistroUpdate, fixVer: "3.9.2-1ubuntu0.1~esm1"}},
+		// held until the distribution reader knows the "~esmN" form
 		{"package/pro/plain Debian revision, then the esm release", "", cvePkg, nltk.ID, []mxStep{mxRead(nltkPro, nltk), mxRead(nil, nltkESM)},
-			mxWant{open: no(), via: ViaVersionMoved}},
+			mxWant{open: yes(), held: true}},
 
 		// the running kernel, fix installed and not running yet, then a restart
 		{"kernel/restart/fixed image installed, not running", "", cveKernel, k43.ID, []mxStep{mxRead(kern, k43, img44)},
@@ -403,6 +405,9 @@ func mxGaps(w mxWant, f Finding, ok bool, a Asset) []string {
 	if w.detected && f.State == StateOpen && !f.Detected {
 		gaps = append(gaps, "an open finding the latest match no longer detects (the device runs the fix; the advice is stale)")
 	}
+	if w.held && (f.State != StateOpen || !f.Detected || f.held() == "") {
+		gaps = append(gaps, "want held open: detected, with the closing gate's cause")
+	}
 	if w.via != "" && f.Via != w.via {
 		gaps = append(gaps, fmt.Sprintf("want handled via %s", w.via))
 	}
@@ -488,7 +493,8 @@ func TestDistroOpenUndetectedClosesAtTheNextMatch(t *testing.T) {
 	if !ok || f.State != StateHandled || f.Via != ViaVersionMoved || f.FromVersion != "7.0.0-43.43" || f.ToVersion != "7.0.0-44.44" {
 		t.Fatalf("after the next match: %s", mxDescribe(f, ok))
 	}
-	// such a row whose CVE the pass no longer reads (it left the catalogue) closes too: open means detected, whatever the pass judges
+	// such a row whose CVE the pass no longer reads (it left the catalogue) is listed again but held, not closed: open means detected,
+	// and with no data for the CVE nothing proves the newer kernel fixed (one held event)
 	read(mxKernel("7.0.0-43.43"), mxImage("7.0.0-44", "7.0.0-44.44"))
 	if f, ok = mxFinding(t, e, cve, "s-kernel"); !ok || f.State != StateOpen {
 		t.Fatalf("reopened by the older kernel: %s", mxDescribe(f, ok))
@@ -501,7 +507,7 @@ func TestDistroOpenUndetectedClosesAtTheNextMatch(t *testing.T) {
 	}
 	kern = nil
 	read(mxKernel("7.0.0-44.44"), mxImage("7.0.0-43", "7.0.0-43.43"))
-	if f, ok = mxFinding(t, e, cve, "s-kernel"); !ok || f.State != StateHandled {
-		t.Fatalf("a row of a CVE the pass no longer reads: %s", mxDescribe(f, ok))
+	if f, ok = mxFinding(t, e, cve, "s-kernel"); !ok || f.State != StateOpen || !f.Detected || f.held() == "" || e.heldEvents(t, f.ID) != 1 {
+		t.Fatalf("a row of a CVE the pass no longer reads: %s held %q, want held open with one held event", mxDescribe(f, ok), f.held())
 	}
 }

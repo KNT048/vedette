@@ -1,7 +1,7 @@
 // 3 sample findings tied to real KEV CVEs. Fixed ids: f-1 (NAS, confirmed), f-2 (WordPress, suspected), f-3 (Windows Server 2016, suspected).
 // The findings module owns this file (it may add findings); other modules only read through findingsStore.
 import type { Finding } from '@/lib/types'
-import type { AiIdentity, Basis, CveSeverity, EventKind, FindingEvent, FixKind, PossibleCheck, PossibleDeferred, Reason, Resolution, UndecidedReason, Verified, Via, QuestionKind } from '@/features/findings/types'
+import type { AiIdentity, Basis, CveSeverity, EventKind, FindingEvent, FixKind, Held, PossibleCheck, PossibleDeferred, Reason, Resolution, UndecidedReason, Verified, Via, QuestionKind } from '@/features/findings/types'
 
 const D = (days: number, h = 0) => new Date(Date.now() - days * 864e5 - h * 36e5).toISOString()
 
@@ -65,6 +65,8 @@ export interface FindingRecord {
   first_seen: string
   last_seen: string
   reopened: { why: 'still_detected' | 'detected_again' | 'acceptance_expired'; at: string; by?: string | null } | null
+  /** Open, and the data no longer detects it while nothing proves it gone: why it is held open. */
+  held?: Held | null
   events: FindingEvent[]
   /** A finding a person confirmed from an AI proposal: the AI's check it rests on. */
   ai_check?: PossibleCheck

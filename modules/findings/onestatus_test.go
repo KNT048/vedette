@@ -211,23 +211,38 @@ func TestModelAPI_ANotAffectedAnswerCanBeTakenBack(t *testing.T) {
 }
 
 // A finding Vedette closes because the distribution's fixed package already carries the fix says so: the proof's reason is the
-// closing note, so the handled line reads "the match was corrected: Ubuntu 26.04 fixed … in linux 7.0.0-43.43, and this device has
-// 7.0.0-43.43" instead of a bare "the match was corrected". A closure no proof explains keeps no note.
+// closing note, so the handled line reads "Ubuntu 26.04 fixed … in linux 7.0.0-43.43, and this device has 7.0.0-43.43" instead of a
+// bare "the match was corrected". The distribution's data proves it: Ubuntu first named a later kernel as the fix, then corrected its
+// word to the release the device runs. A closure no proof explains keeps no note.
 func TestReconcile_ADistroProofSaysWhyItClosed(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	sw := Software{ID: "s-1", Display: "App", Vendor: "Acme", Product: "App", Version: "1.0", Source: "nmap", SeenAt: t0}
-	a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
-	m := versionMatch(sw)
-	e.matchPass(t, a, MatchResult{New: []Match{m}})
-	proof := Match{CVE: m.CVE, SoftwareID: sw.ID, Evidence: Evidence{CheckedAt: t0, Summary: "Not affected: Ubuntu 26.04 fixed " + m.CVE +
-		" in linux 7.0.0-43.43, and this device has 7.0.0-43.43 (Ubuntu security notices). Vedette closed this by itself and reopens it if a later match says the device is affected."}}
-	e.matchPass(t, a, MatchResult{NotAffected: []Match{proof}})
-	f := e.only(t)
-	want := "Ubuntu 26.04 fixed " + m.CVE + " in linux 7.0.0-43.43, and this device has 7.0.0-43.43 (Ubuntu security notices)."
-	if f.State != StateHandled || f.ResolvedBy != SystemUser || f.Note != want {
-		t.Fatalf("closed %+v, want Vedette's close with the note %q", f, want)
+	const cve = "CVE-2026-1001"
+	read := func(vulns []Vuln) {
+		t.Helper()
+		e.advance(time.Hour)
+		k := mxKernel("7.0.0-43.43")
+		k.SeenAt = *e.clock
+		a := Asset{ID: "a-1", Name: "host-1", OS: matrixOS, AgentOS: matrixOS, Software: []Software{k}}
+		e.inv.mu.Lock()
+		e.inv.match[a.ID] = a
+		e.inv.mu.Unlock()
+		if _, err := e.svc.UpsertFromMatch(t.Context(), a, vulns); err != nil {
+			t.Fatal(err)
+		}
 	}
+	read([]Vuln{mxVuln(cve, mxUbuntu("linux", "7.0.0-44.44", false))})
+	if f := e.only(t); f.State != StateOpen {
+		t.Fatalf("setup: %+v", f)
+	}
+	read([]Vuln{mxVuln(cve, mxUbuntu("linux", "7.0.0-43.43", false))})
+	f := e.only(t)
+	want := "Ubuntu 26.04 fixed " + cve + " in linux 7.0.0-43.43, and this device has 7.0.0-43.43 ("
+	if f.State != StateHandled || f.ResolvedBy != SystemUser || !strings.HasPrefix(f.Note, want) {
+		t.Fatalf("closed %+v, want Vedette's close with the note %q…", f, want)
+	}
+	proof := Match{CVE: cve, SoftwareID: "s-kernel", Evidence: Evidence{CheckedAt: t0, Summary: "Not affected: " + f.Note +
+		" Vedette closed this by itself and reopens it if a later match says the device is affected."}}
 	if got := proofReason(ViaVersionMoved, proof); got != "" {
 		t.Errorf("a version move took a proof's note: %q", got)
 	}
@@ -257,19 +272,19 @@ func TestReconcile_EachLineClosesWithItsOwnProof(t *testing.T) {
 		}
 	}
 
+	// through the stored lifecycle: Ubuntu first fixed it in a later release than either line has, then corrected its word to the
+	// release of the first line (so both lines now carry the fix), and each line closes with its own sentence
 	e := newEnv(t)
-	swA := Software{ID: "s-a", Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6p1", Source: "agent", SeenAt: t0}
-	swB := Software{ID: "s-b", Display: "OpenSSH", Vendor: "OpenBSD", Product: "OpenSSH", Version: "9.6p1", Source: "agent", SeenAt: t0}
-	a := Asset{ID: "a-1", Name: "host-1", Software: []Software{swA, swB}}
-	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(swA), versionMatch(swB)}})
-	proof := func(id, has string) Match {
-		return Match{CVE: "CVE-2026-1001", SoftwareID: id, Evidence: Evidence{CheckedAt: t0, Summary: "Not affected: Ubuntu 24.04 fixed CVE-2026-1001 in openssh 1:9.6p1-3ubuntu13.5, and this device has " +
-			has + " (Ubuntu security data). Vedette closed this by itself and reopens it if a later match says the device is affected."}}
+	dev := Asset{ID: "a-1", Name: "web-01", OS: "Ubuntu 24.04.1 LTS", Software: []Software{pkg("s-a", "1:9.6p1-3ubuntu13.5"), pkg("s-b", "1:9.6p1-3ubuntu13.14")}}
+	later := v
+	later.Distro = []DistroFix{{Distro: "ubuntu", Release: "24.04", Package: "openssh", Status: "fixed", Fixed: "1:9.6p1-3ubuntu13.15"}}
+	if res, err := e.svc.UpsertFromMatch(t.Context(), dev, []Vuln{later}); err != nil || len(res.Created) != 2 {
+		t.Fatalf("setup: %+v %v", res, err)
 	}
-	pa, pb := proof("s-a", "1:9.6p1-3ubuntu13.5"), proof("s-b", "1:9.6p1-3ubuntu13.14")
-	carried := pa
-	carried.each = []Match{pa, pb}
-	e.matchPass(t, a, MatchResult{NotAffected: []Match{carried}})
+	e.advance(time.Hour)
+	if _, err := e.svc.UpsertFromMatch(t.Context(), dev, []Vuln{v}); err != nil {
+		t.Fatal(err)
+	}
 	fs, err := e.svc.Findings(t.Context(), "a-1")
 	if err != nil || len(fs) != 2 {
 		t.Fatalf("findings %+v %v", fs, err)

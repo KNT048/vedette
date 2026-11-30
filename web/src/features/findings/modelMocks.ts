@@ -18,7 +18,7 @@ import { checkOfQuestion, possibleCounts } from './possibleMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { FIRST_TOP, MAX_HANDLE, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import type {
-  Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow,
+  Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow, HeldCause,
   AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputList, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
 } from './types'
 
@@ -79,7 +79,9 @@ const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' &&
 
 const cveRow = (r: FindingRecord): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
-  verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, ai: aiFound(r) })
+  verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, held: heldOf(r), ai: aiFound(r) })
+/** The held line of an open finding the data no longer detects (the backend's Evidence.Held). */
+const heldOf = (r: FindingRecord) => (r.state === 'open' ? r.held ?? null : null)
 /** The finding rests on the AI's reading (the backend's range origin ai_read or ai_confirmed): the sample data seeds its check. */
 const aiFound = (r: FindingRecord) => !!r.ai_check?.reading && !r.ai_check.rejected
 const aiCount = (l: FindingRecord[]) => l.filter(aiFound).length
@@ -88,6 +90,12 @@ function severityCounts(l: FindingRecord[]): SeverityCounts {
   const c: SeverityCounts = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }
   for (const r of l) c[severityOf(r.cve)?.band ?? 'unscored'] += 1
   return c
+}
+/** Home's held findings by cause, the most first. */
+function heldCounts(l: FindingRecord[]): Overview['held'] {
+  const by = new Map<HeldCause, number>()
+  for (const r of l) if (r.held) by.set(r.held.cause, (by.get(r.held.cause) ?? 0) + 1)
+  return [...by].map(([cause, count]) => ({ cause, count })).sort((a, b) => b.count - a.count || a.cause.localeCompare(b.cause))
 }
 function statusCounts(l: FindingRecord[]): StatusCounts {
   const c = Object.fromEntries(OPEN_STATUSES.map((s) => [s, 0])) as StatusCounts
@@ -190,6 +198,7 @@ function view(r: FindingRecord & { asset: Asset }): View {
     verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at },
     handled: r.state === 'handled' ? { resolution: r.resolution!, via: r.via!, by: r.resolved_by!, at: r.resolved_at!, note: r.note, accepted_until: r.accepted_until, from_version: r.from_version, to_version: r.to_version } : null,
     reopened: r.state === 'open' && r.reopened ? { by: null, ...r.reopened } : null,
+    held: heldOf(r),
     fix: { channel: 'public' as const, ...r.fix },
     same_cve: same.map((x) => ({ id: x.id, software: x.software, status: statusOf(x) })),
     first_seen: r.first_seen, last_seen: r.last_seen, events: r.events, ai_check: r.ai_check ?? null, identity: r.identity ?? null,
@@ -296,6 +305,7 @@ export function overview(): Overview {
     devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
     input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
     possible: possibleCounts(),
+    held: heldCounts(open),
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
     alerts: notifyOn ? { ...sentSince(new Date(Date.now() - 7 * 864e5).toISOString()), days: 7 } : null,
     incidents: notifyOn ? openIncidents() : null,

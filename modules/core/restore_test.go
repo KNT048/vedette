@@ -397,3 +397,48 @@ func TestRestoreEndsTheSessionsTheBackupBroughtBack(t *testing.T) {
 	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
 	eventuallyOS(t, "the restore run done", func() bool { return again.get("/core/data/restore/run").str("status") == "done" })
 }
+
+// The guard that lets core end the backup's sessions is written next to the database before the host is asked: when it
+// cannot be written the restore is refused and the host is never asked (fail closed), and the box keeps its sessions.
+func TestRestoreIsRefusedWhenItsGuardCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	e, f := newRestoreEnv(t)
+	if err := os.Mkdir(filepath.Join(e.m.CoreData, "restore-guard.json"), 0o700); err != nil { // a directory: no file can be written there
+		t.Fatal(err)
+	}
+	r := e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password})
+	if r.Code < 500 {
+		t.Fatalf("restore with no guard = %d %s, want refused", r.Code, r.Raw)
+	}
+	f.mu.Lock()
+	calls := f.calls
+	f.mu.Unlock()
+	if calls != 0 {
+		t.Fatalf("the host was asked %d times", calls)
+	}
+	wantOK(t, e.admin.get("/me"), 200)
+	// A guard file that cannot be read at the next start (here still the directory) is not trusted: every session ends once
+	// and the file is removed; the start after that keeps the new sessions.
+	e.newHandlers(t, f, 0)
+	wantStatus(t, e.admin.get("/me"), 401, "unauthenticated")
+	again := e.freshAdmin()
+	e.newHandlers(t, f, 0)
+	wantOK(t, again.get("/me"), 200)
+}
+
+// The sessions of restored data end however late core first starts on it: the decision is the guard, never the age of the
+// run's marker (that one is dropped after 2 hours), and it is taken once.
+func TestRestoredSessionsEndEvenAfterTheRunMarkerIsGone(t *testing.T) {
+	t.Parallel()
+	e, f := newRestoreEnv(t)
+	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
+	if err := os.Remove(filepath.Join(e.m.CoreData, "restore-pending.json")); err != nil {
+		t.Fatal(err)
+	}
+	e.swapIn()
+	e.newHandlers(t, f, 0)
+	wantStatus(t, e.admin.get("/me"), 401, "unauthenticated")
+	again := e.freshAdmin()
+	e.newHandlers(t, f, 0)
+	wantOK(t, again.get("/me"), 200)
+}

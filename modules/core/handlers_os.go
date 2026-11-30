@@ -56,9 +56,11 @@ type OSHandlers struct {
 	// pendingMarker is <core_data>/restore-pending.json: the restore run core started, outside the database the restore
 	// replaces, so the process that starts on the restored data records its end there (restore.go).
 	pendingMarker string
-	zone          func(context.Context) (string, error)
-	log           *slog.Logger
-	now           func() time.Time
+	// guardFile is <core_data>/restore-guard.json: the guard of the latest restore (endRestoredSessions).
+	guardFile string
+	zone      func(context.Context) (string, error)
+	log       *slog.Logger
+	now       func() time.Time
 	// loadTimeout bounds one shared read of the host (loadTimeout, shorter in tests).
 	loadTimeout time.Duration
 
@@ -181,6 +183,7 @@ func NewOSHandlers(c OSConfig) (*OSHandlers, error) {
 		h.pkgDir = filepath.Join(c.DataDir, hostPackagesDir)
 		h.termsMarker = filepath.Join(c.DataDir, termsMarkerFile)
 		h.pendingMarker = filepath.Join(c.DataDir, pendingRestoreFile)
+		h.guardFile = filepath.Join(c.DataDir, restoreGuardFile)
 		h.sweepHostPackages()
 	}
 	if c.Host != nil {

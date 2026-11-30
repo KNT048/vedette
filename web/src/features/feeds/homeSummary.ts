@@ -16,7 +16,7 @@ export const KEY = ['findings', 'model', 'overview'] as const
 export function useHome(enabled: boolean) {
   // A kept answer while the box counts a newer one (stale): asked again every few seconds until the new one is there.
   return useQuery({ queryKey: KEY, queryFn: () => api.get<Overview>('/findings/overview'), enabled, staleTime: 60_000, retry: false,
-    refetchInterval: (q) => (q.state.data?.stale ? 3_000 : false) })
+    refetchInterval: (q) => (q.state.status === 'error' ? false : q.state.data?.stale ? 3_000 : false) }) // an error stops the asking, as in the nav
 }
 
 /** Devices the box knows besides those it keeps quiet: the added ones (the Devices list) and those waiting in To review. */

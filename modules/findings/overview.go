@@ -24,7 +24,8 @@ import (
 // fnd_overview_kept, across a restart) and served at once.
 //   - After a change of the findings (Service.gen) or of notify, the kept answer is served with Stale set and a new one is computed in
 //     the background, once the service's writes are quiet; Home and the nav ask again until it is there.
-//   - An answer older than overviewTTL (counts other modules feed in) is served as it is and renewed in the background, silently.
+//   - An answer older than overviewTTL (counts other modules feed in) is served as it is and renewed in the background, silently,
+//     while Home is watched; one older than overviewWatched (nobody looked for a while) is served with Stale set, like a change.
 //   - The service's writes start a computation only while Home was asked for in the last overviewWatched: nobody looking, nothing
 //     computed (the next request finds the answer stale and starts one).
 //   - A failed computation is tried again after a growing wait; after overviewFailures in a row a request gets the error, as Home did
@@ -134,10 +135,10 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		o = *c.val
 	case c.fresh(gen, notifyOn, now):
 		o = *c.val
-	case c.current(gen, notifyOn): // only older than overviewTTL: renewed in the background, silently
+	case c.current(gen, notifyOn) && now.Sub(c.at) < overviewWatched: // only older than overviewTTL while Home is watched: renewed silently
 		o = *c.val
 		h.wakeRefresher(ctx, false)
-	default:
+	default: // the findings or notify changed, or nobody looked for a while (other modules' counts may have moved)
 		o = *c.val
 		o.Stale = true
 		h.wakeRefresher(ctx, false)
@@ -166,7 +167,10 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 	h.mu.RLock()
 	c := h.ov
 	h.mu.RUnlock()
-	if c.fresh(gen, notifyOn, now) {
+	if c.fresh(gen, notifyOn, now) { // another call computed it meanwhile: a success like any
+		h.mu.Lock()
+		h.failures, h.lastErr, h.retryAt = 0, nil, time.Time{}
+		h.mu.Unlock()
 		return c, nil
 	}
 	o, err := h.computeOverview(ctx, src, notifyOn, now)
@@ -174,7 +178,8 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 	if err != nil {
 		h.failures++
 		h.lastErr = err
-		h.retryAt = now.Add(min(overviewBackoff<<min(h.failures-1, 16), overviewBackoffMax))
+		// the wait counts from the failure: a computation that hung until its timeout is not tried again at once
+		h.retryAt = h.svc.now().Add(min(overviewBackoff<<min(h.failures-1, 16), overviewBackoffMax))
 		h.mu.Unlock()
 		return c, err
 	}

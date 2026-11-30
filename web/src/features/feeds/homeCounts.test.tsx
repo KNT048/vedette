@@ -48,4 +48,26 @@ describe('home while the box counts newer findings', () => {
       vi.useRealTimers()
     }
   })
+
+  it('stops asking once the box answers with an error after a stale answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let calls = 0
+      server.use(http.get('*/api/v1/findings/overview', async ({ request }) => {
+        calls++
+        if (calls > 1) return HttpResponse.json({ code: 'internal', message: 'Counting the overview failed.' }, { status: 500 })
+        const kept = await getResponse(handlers, request.clone()).then((r) => r!.json() as Promise<Overview>)
+        return HttpResponse.json({ ...kept, stale: true })
+      }))
+      renderApp('/')
+      expect(await screen.findByText(/newer counts are on the way$/)).toBeInTheDocument()
+      await vi.advanceTimersByTimeAsync(3_000)
+      await waitFor(() => expect(calls).toBeGreaterThanOrEqual(2))
+      const asked = calls
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(calls - asked).toBeLessThanOrEqual(1) // the nav's minute poll is off too once the read failed
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

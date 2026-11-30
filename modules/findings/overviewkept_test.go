@@ -192,6 +192,24 @@ func TestOverview_FailuresWaitLongerThenSaySo(t *testing.T) {
 	})
 }
 
+// After nobody looked for longer than overviewWatched, the kept answer may miss counts other modules feed in (devices, alerts) though
+// the findings did not change: it is served as stale, so Home asks again until the renewed one is there.
+func TestOverview_AnAnswerNobodyLookedAtForLongIsStale(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		openOnHome(t, e.fh)
+		e.advance(overviewWatched + time.Minute)
+		if _, stale := openOnHome(t, e.fh); !stale {
+			t.Fatalf("an answer nobody looked at for %v is not marked stale", overviewWatched+time.Minute)
+		}
+		synctest.Wait()
+		if _, stale := openOnHome(t, e.fh); stale {
+			t.Fatal("the renewed answer is still stale")
+		}
+	})
+}
+
 // Notify switched off: a kept answer counted while it was on shows none of its data (INV-23), before the renewal too.
 func TestOverview_NotifyOffHidesTheKeptNotifyData(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

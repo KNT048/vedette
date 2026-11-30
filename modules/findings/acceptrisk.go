@@ -44,6 +44,7 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 		if err := validUntil(until, now); err != nil {
 			return err
 		}
+		//nolint:gosec // G202: eqOrAll adds a fixed condition; the values stay bound parameters
 		rows, err := tx.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question
 			WHERE answer IS NULL AND kind <> ?1 AND asset_id = ?2 AND `+eqOrAll("software_id", "?3", software)+` AND `+eqOrAll("id", "?4", question)+` ORDER BY asked_at, id`,
 			string(QuestionNothingToCheck), device, software, question)

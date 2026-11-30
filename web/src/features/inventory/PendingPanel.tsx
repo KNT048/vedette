@@ -18,6 +18,7 @@ import type { DeviceRow, RemovedDevice } from './types'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { kindLabel } from '@/lib/deviceTypes'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { ListRow, ListSummary, RowList } from '@/components/common/ListParts'
 import { SameHint } from './SameDevice'
 import { RiskMarker } from './RiskMarker'
@@ -64,7 +65,7 @@ function SeenBriefly({ items, sameAs }: { items: DeviceRow[]; sameAs?: ReadonlyM
   return (
     <details data-testid="seen-briefly" className="rounded-md border border-rule p-3">
       <summary className="cursor-pointer text-sm font-medium">{t('pending.seenTitle', { count: rows.length })}</summary>
-      <p className="mt-2 text-meta text-muted">{t('pending.seenBody')}</p>
+      <InfoLine className="mt-2 text-meta text-muted" topic={t('pending.seenTitle', { count: rows.length })} info={t('pending.seenBody')}>{t('pending.seenLine')}</InfoLine>
       <div className="mt-3">
         <RowList boxed label={t('pending.seenTitle', { count: rows.length })}>
           {rows.map((d) => <PendingItem key={d.id} d={d} sameAs={sameAs?.get(d.id) ?? []} />)}

@@ -16,6 +16,7 @@ import { Bot, CircleHelp, ExternalLink, MoreHorizontal, ShieldCheck, type Lucide
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { SeverityBadge, StatusBadge } from '@/components/common/status'
@@ -398,7 +399,7 @@ export function ResearchDeeper({ r }: { r: PossibleRow }) {
   const estimate = measuredTokens(c, runs.data?.items) // measured on this box; nothing is shown when nothing is measured
   const words = { cve: r.cve, device: r.device.name }
   return (
-    <Button size="sm" disabled={!roles.operator} title={roles.needOperator ?? t(estimate ? 'possible.research.howMeasured' : 'possible.research.how')} busy={go.isPending} busyLabel={t('common:busy.working')}
+    <Button ai size="sm" disabled={!roles.operator} title={roles.needOperator ?? t(estimate ? 'possible.research.howMeasured' : 'possible.research.how')} busy={go.isPending} busyLabel={t('common:busy.working')}
       aria-label={t('possible.research.of', words)}
       onClick={() => go.mutate({ id: r.id }, { onSuccess: () => toast.success(t('possible.research.started', words)), onError: (e) => toast.error(errMsg(e)) })}>
       {estimate ? t('possible.research.buttonTokens', { tokens: tokens(estimate) }) : t('possible.research.button')}
@@ -515,7 +516,7 @@ function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; lin
   const ignore = useIgnoreQuestions()
   const words = { device: device.name, software: line?.name ?? '', count }
   return (
-    <AskDialog title={line ? t('possible.bulk.lineTitle', words) : t('possible.bulk.deviceTitle', words)} description={t('possible.bulk.body', words)} submit={t('possible.bulk.submit')}
+    <AskDialog title={line ? t('possible.bulk.lineTitle', words) : t('possible.bulk.deviceTitle', words)} description={t('possible.bulk.body', words)} info={t('possible.bulk.bodyInfo', words)} submit={t('possible.bulk.submit')}
       done={line ? t('possible.bulk.lineDone', words) : t('possible.bulk.deviceDone', words)} onClose={onClose}
       fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), min: 3, max: 500, long: true }]}
       onSend={(v) => ignore.mutateAsync({ device: device.id, software: line?.id, note: v.note! })} />
@@ -751,7 +752,7 @@ export function CheckPossible({ counts, device }: { counts: PossibleCounts; devi
   const n = counts.unchecked
   const label = n > CHECK_MAX ? t('possible.check.someOf', { count: CHECK_MAX, total: n }) : t('possible.check.button', { count: n })
   return (
-    <Button size="sm" variant="primary" disabled={!n || !roles.operator} title={!n ? t('possible.check.nothing') : roles.needOperator ?? t('possible.check.how')}
+    <Button ai size="sm" variant="primary" disabled={!n || !roles.operator} title={!n ? t('possible.check.nothing') : roles.needOperator ?? t('possible.check.how')}
       busy={start.isPending} busyLabel={t('common:busy.starting')}
       onClick={() => start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (e) => toast.error(errMsg(e)) })}>
       {label}
@@ -881,7 +882,7 @@ function DistroPending({ rows, exploited, withDevice = false }: { rows: Possible
       </ExpandToggle>
       {open ? (
         <div id="possible-distro-pending" className="grid gap-1 sm:pl-6">
-          <p className="text-meta text-muted">{t('possible.distroPending.body')}</p>
+          <InfoLine className="text-meta text-muted" topic={t('possible.distroPending.caption')} info={t('possible.distroPending.body')}>{t('possible.distroPending.line')}</InfoLine>
           <RowList label={t('possible.distroPending.caption')}>
             {lines.map((l) => {
               const name = nameOf(l.software, t('possible.theSoftware'))
@@ -913,7 +914,7 @@ function OlderBuilds({ rows, withDevice = false }: { rows: PossibleRow[]; withDe
       </ExpandToggle>
       {open ? (
         <div id="possible-older-builds" className="grid gap-1 sm:pl-6">
-          <p className="text-meta text-muted">{t('possible.olderBuild.body')}</p>
+          <InfoLine className="text-meta text-muted" topic={t('possible.olderBuild.caption')} info={t('possible.olderBuild.body')}>{t('possible.olderBuild.line')}</InfoLine>
           <RowList label={t('possible.olderBuild.caption')}>
             {lines.map((l) => {
               const name = nameOf(l.software, t('possible.theSoftware'))

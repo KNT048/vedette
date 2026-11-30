@@ -193,6 +193,7 @@
     "askConn": {
       "title": "Connections outside your network in Ask",
       "intro": "Ask uses the read tools of a connection inside your network (a private IPv4 or unique-local IPv6 address) as before. A connection outside it (a public address, the provider's shared range 100.64.0.0/10, a link-local address or a name) is used only after you allow it here, and again after its address changes.",
+      "line": "Ask uses connections outside your network only after you allow them here.",
       "info": "When Ask calls a read tool of a connection, the AI writes the arguments itself, and they can contain data you ask about (device names, addresses, findings, after the personal-data hook masks what it masks). The AI also reads text it did not write, such as device names, log summaries and the output of other tools. So a connection at a public address or a name only gets those arguments when you allow it. The privacy rule, when on, still keeps every connection outside your network away from the AI.",
       "notice": "Ask no longer uses a connection outside your network until you allow it here.",
       "switch": "Allow {{name}} in Ask (data you ask about may be sent to it)"
@@ -213,6 +214,7 @@
     "research": {
       "title": "Research CVEs Vedette cannot decide",
       "intro": "When Vedette cannot decide a CVE from its own data, your AI reads the vendor's pages and says whether your software is affected. Vedette keeps the answer only when it finds the quoted sentence on the page.",
+      "line": "Your AI reads vendor pages for CVEs that Vedette cannot decide from its own data.",
       "info": "The box fetches the public advisory pages itself and sends the AI only the CVE, its public record, the product's vendor, name, version, release line and edition, and the page text (the record alone when no page can be read): never device names, addresses or users. The AI answers what the vendor states for the release line with the sentence it relied on; Vedette uses the answer only when it finds that sentence on the page. Affected opens a finding labelled \"Read by AI\" that you can reject; not affected is only a proposal you confirm or reject. To identify software, the AI receives the program's publisher, display name (with the names of your devices and accounts removed) and version, and up to 20 candidate products; a choice only opens findings, labelled \"Identified by AI\", and Not this product undoes it on every device.",
       "switch": "Research by itself after each match",
       "switchHint": "Off: only Research deeper or Check with AI on a possible finding researches it, and software no standard data names stays unidentified.",

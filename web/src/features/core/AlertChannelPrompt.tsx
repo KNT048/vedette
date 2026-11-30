@@ -7,8 +7,8 @@ import { useMe } from '@/lib/session'
 import { useChannels } from '@/features/notify/api'
 
 /**
- * S-NOT-1: the setup wizard has no alert channel step, so Home tells an administrator that no alert channel
- * is set up and switched on, with a link to Settings → Alert channels, until one is. Only administrators (they alone read and
+ * S-NOT-1: the alert channel is optional in setup (its last step can be skipped), so Home tells an administrator that no alert
+ * channel is set up and switched on, with a link to Settings → Alert channels, until one is. Only administrators (they alone read and
  * change channels) and only while the Notifications module is on (switched off, nobody wants alerts).
  */
 export function AlertChannelPrompt() {

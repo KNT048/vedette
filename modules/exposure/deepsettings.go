@@ -48,6 +48,9 @@ type DeepSettings struct {
 	Speed      string   `json:"speed"`
 	SkipPorts  []int    `json:"skip_ports"`
 	SkipPaths  []string `json:"skip_paths"`
+	// ReportEmail: after each scan the box emails its report to the recipients of the email alert channel (scanreport.go). It is not a
+	// scan group: it changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// UpdatedAt and UpdatedBy are who saved the row and when; nil while the target has the defaults (no row).
 	UpdatedAt *string `json:"updated_at"`
 	UpdatedBy *string `json:"updated_by"`
@@ -81,16 +84,18 @@ func (d DeepSettings) Gentle() bool { return d.Speed != SpeedNormal }
 // deepColumns are the columns of exp_deep_setting d as scanDeep reads them, each in a form that cannot fail to scan: a toggle is
 // 1 only when the stored value is exactly 1; the lists and the speed as text.
 const deepColumns = `d.target_id IS NOT NULL, d.dos IS 1, d.logins IS 1, d.web_active IS 1, d.data_change IS 1, d.openvas IS 1,
-	CAST(d.speed AS TEXT), CAST(d.skip_ports AS TEXT), CAST(d.skip_paths AS TEXT), CAST(d.updated_at AS TEXT), CAST(d.updated_by AS TEXT)`
+	CAST(d.speed AS TEXT), CAST(d.skip_ports AS TEXT), CAST(d.skip_paths AS TEXT), CAST(d.updated_at AS TEXT), CAST(d.updated_by AS TEXT),
+	d.report_email IS 1`
 
 // deepRow is one read of deepColumns.
 type deepRow struct {
 	has, dos, logins, web, change, openvas bool
 	speed, ports, paths, at, by            sql.NullString
+	report                                 bool
 }
 
 func (r *deepRow) dest() []any {
-	return []any{&r.has, &r.dos, &r.logins, &r.web, &r.change, &r.openvas, &r.speed, &r.ports, &r.paths, &r.at, &r.by}
+	return []any{&r.has, &r.dos, &r.logins, &r.web, &r.change, &r.openvas, &r.speed, &r.ports, &r.paths, &r.at, &r.by, &r.report}
 }
 
 // settings is the row as settings, failing closed on what it cannot read (narrower, never wider).
@@ -99,7 +104,7 @@ func (r deepRow) settings() DeepSettings {
 		return DefaultDeepSettings()
 	}
 	d := DeepSettings{DoS: r.dos, Logins: r.logins, WebActive: r.web, DataChange: r.change, OpenVAS: r.openvas, Speed: SpeedGentle,
-		SkipPorts: []int{}, SkipPaths: []string{}}
+		SkipPorts: []int{}, SkipPaths: []string{}, ReportEmail: r.report}
 	if r.speed.Valid && r.speed.String == SpeedNormal {
 		d.Speed = SpeedNormal
 	}
@@ -261,7 +266,7 @@ func narrow(m ScanMode, s DeepSettings) ScanMode {
 // of the two, like their terms). The exclusions add up; gentle wins; a problem of either stays.
 func intersect(a, b DeepSettings) DeepSettings {
 	out := DeepSettings{DoS: a.DoS && b.DoS, Logins: a.Logins && b.Logins, WebActive: a.WebActive && b.WebActive, DataChange: a.DataChange && b.DataChange,
-		OpenVAS: a.OpenVAS && b.OpenVAS, Speed: SpeedNormal, Problem: a.Problem}
+		OpenVAS: a.OpenVAS && b.OpenVAS, Speed: SpeedNormal, Problem: a.Problem, ReportEmail: a.ReportEmail}
 	if a.Gentle() || b.Gentle() {
 		out.Speed = SpeedGentle
 	}
@@ -355,6 +360,7 @@ type DeepSettingsEdit struct {
 	Speed                                       string
 	SkipPorts                                   []int
 	SkipPaths                                   []string
+	ReportEmail                                 bool
 }
 
 // errDoSTwoStep refuses turning the denial-of-service checks on without two-step sign-in.
@@ -419,15 +425,16 @@ func (s *Service) PutDeepSettings(ctx context.Context, who Actor, id string, e D
 			return errDoSTwoStep()
 		}
 		now := store.FormatTS(s.clock())
-		if _, err := tx.ExecContext(ctx, `INSERT INTO exp_deep_setting (target_id, dos, logins, web_active, data_change, openvas, speed, skip_ports, skip_paths, updated_at, updated_by)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO exp_deep_setting (target_id, dos, logins, web_active, data_change, openvas, speed, skip_ports, skip_paths, updated_at, updated_by, report_email)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (target_id) DO UPDATE SET dos = excluded.dos, logins = excluded.logins, web_active = excluded.web_active, data_change = excluded.data_change,
 			openvas = excluded.openvas, speed = excluded.speed, skip_ports = excluded.skip_ports, skip_paths = excluded.skip_paths, updated_at = excluded.updated_at,
-			updated_by = excluded.updated_by`,
-			id, boolInt(e.DoS), boolInt(e.Logins), boolInt(e.WebActive), boolInt(e.DataChange), boolInt(e.OpenVAS), e.Speed, string(pj), string(hj), now, who.Email); err != nil {
+			updated_by = excluded.updated_by, report_email = excluded.report_email`,
+			id, boolInt(e.DoS), boolInt(e.Logins), boolInt(e.WebActive), boolInt(e.DataChange), boolInt(e.OpenVAS), e.Speed, string(pj), string(hj), now, who.Email, boolInt(e.ReportEmail)); err != nil {
 			return fmt.Errorf("storing the deep-scan settings of %s: %w", t.Value, err)
 		}
-		after := DeepSettings{DoS: e.DoS, Logins: e.Logins, WebActive: e.WebActive, DataChange: e.DataChange, OpenVAS: e.OpenVAS, Speed: e.Speed, SkipPorts: ports, SkipPaths: paths}
+		after := DeepSettings{DoS: e.DoS, Logins: e.Logins, WebActive: e.WebActive, DataChange: e.DataChange, OpenVAS: e.OpenVAS, Speed: e.Speed, SkipPorts: ports, SkipPaths: paths,
+			ReportEmail: e.ReportEmail}
 		detail := "before: " + settingsWords(t.Deep) + "; after: " + settingsWords(after)
 		if method != "" {
 			detail += " (denial-of-service checks turned on with two-step sign-in: " + method + ", user " + who.ID + ")"
@@ -443,8 +450,8 @@ func settingsWords(d DeepSettings) string {
 	for i, p := range d.SkipPorts {
 		ports[i] = strconv.Itoa(p)
 	}
-	w := fmt.Sprintf("denial of service %s, logins %s, active web scan %s, data change %s, OpenVAS %s, speed %s, ports skipped [%s], web paths skipped [%s]",
-		onOff(d.DoS), onOff(d.Logins), onOff(d.WebActive), onOff(d.DataChange), onOff(d.OpenVAS), d.Speed, strings.Join(ports, " "), strings.Join(d.SkipPaths, " "))
+	w := fmt.Sprintf("denial of service %s, logins %s, active web scan %s, data change %s, OpenVAS %s, speed %s, ports skipped [%s], web paths skipped [%s], report by email %s",
+		onOff(d.DoS), onOff(d.Logins), onOff(d.WebActive), onOff(d.DataChange), onOff(d.OpenVAS), d.Speed, strings.Join(ports, " "), strings.Join(d.SkipPaths, " "), onOff(d.ReportEmail))
 	if d.Problem != nil {
 		w += " (unreadable: " + *d.Problem + ")"
 	}

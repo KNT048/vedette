@@ -400,7 +400,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
           </DialogFooter>
         </form>
         <Dialog open={warn !== null} onOpenChange={(o) => { if (!o) setWarn(null) }}>
-          <DialogContent title={t('channels.turnOffTitle')} description={t('channels.emailCodes', { count: codeUsers })}>
+          <DialogContent title={t('channels.turnOffTitle')} description={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')}>
             <DialogFooter>
               <Button onClick={() => setWarn(null)}>{t('channels.keepEditing')}</Button>
               <Button variant="danger" busy={busy} busyLabel={t('common:busy.saving')} onClick={(e) => { const test = warn === true; setWarn(null); submit(e, test, true) }}>{t('channels.turnOffConfirm')}</Button>
@@ -488,7 +488,7 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
       <Dialog open={removing !== null} onOpenChange={(o) => { if (!o) setRemoving(null) }}>
         {removing ? (
           <DialogContent title={t('channels.removeTitle', { name: t(`ch.${removing.type}`) })} description={t('channels.removeBody')}>
-            {removing.type === 'email' && codeUsers > 0 ? <Notice tone="danger" role="alert" className="mb-0" title={t('channels.emailCodes', { count: codeUsers })} /> : null}
+            {removing.type === 'email' && codeUsers > 0 ? <Notice tone="danger" role="alert" className="mb-0" title={t('channels.emailCodes', { count: codeUsers })} info={t('channels.emailCodesInfo')} /> : null}
             <DialogFooter>
               <Button onClick={() => setRemoving(null)}>{t('common:cancel')}</Button>
               <Button variant="danger" busy={remove.isPending} busyLabel={t('common:busy.deleting')} onClick={() => remove.mutate(removing.type, { onSuccess: () => { toast.success(t('channels.removed', { name: t(`ch.${removing.type}`) })); setRemoving(null) }, onError: (e) => toast.error(errMsg(e)) })}>{t('common:delete')}</Button>

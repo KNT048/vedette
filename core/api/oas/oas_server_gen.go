@@ -1061,6 +1061,15 @@ type Handler interface {
 	//
 	// GET /exposure/scan
 	ExposureGetExposureScan(ctx context.Context) (NilExposureGetExposureScanOK, error)
+	// ExposureGetExposureScansRunIDReport implements exposure_get_exposure_scans_run_id_report operation.
+	//
+	// The report of one external scan, kept with it when it ended: what opened and closed since the
+	// previous scan, the new issues, the risky services open to the Internet and the open issues. 404
+	// not_found for an id that is not an external scan, 404 no_report while it runs, when it saved nothing
+	// or ran before reports were kept.
+	//
+	// GET /exposure/scans/{run_id}/report
+	ExposureGetExposureScansRunIDReport(ctx context.Context, params ExposureGetExposureScansRunIDReportParams) (*ExposureGetExposureScansRunIDReportOK, error)
 	// ExposureGetExposureTargets implements exposure_get_exposure_targets operation.
 	//
 	// Domains and verified public IPs with ownership status, expiry, commitment and latest result, plus

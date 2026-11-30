@@ -84,7 +84,8 @@ function DnsSteps({ node, dns }: { node: TargetNode; dns: DnsProof }) {
   if (p.state === 'proven') {
     return <>
       <InfoLine className="max-w-3xl text-sm" topic={t('verify.dnsTopic')} info={t('verify.doneDomainInfo')}>{t('verify.doneDomain', { time: fmtDateTime(p.verified_at) })}</InfoLine>
-      <p className="max-w-3xl text-meta text-muted">{t('proof.coversNames', { value: node.value })} {t('verify.keepRecord')}</p>
+      <p className="max-w-3xl text-meta text-muted">{t('proof.coversNames', { value: node.value })}</p>
+      <InfoLine className="max-w-3xl text-meta text-muted" topic={t('verify.dnsTopic')} info={t('verify.keepRecord')}>{t('verify.keepRecordLine')}</InfoLine>
     </>
   }
   const apex = dns.zone === node.value
@@ -130,7 +131,7 @@ function FileSteps({ node, file }: { node: TargetNode; file: FileProof }) {
         { label: t('verify.typed.urls'), value: <span className="grid break-all">{file.urls.map((u) => <span key={u}>{u}</span>)}</span> },
       ]} />
       <CodeBlock code={file.content} label={t('verify.typed.contentLabel')} />
-      <p className="max-w-3xl text-meta text-muted">{t('verify.typed.fileHint')}</p>
+      <InfoLine className="max-w-3xl text-meta text-muted" topic={t('verify.typed.fileTitle')} info={t('verify.typed.fileHintInfo')}>{t('verify.typed.fileHint')}</InfoLine>
       <h2 className="text-sm font-medium">{t('verify.typed.ptrTitle')}</h2>
       <p className="max-w-3xl text-sm" data-testid="proof-ptr">{file.ptr_domains.length > 0 ? t('verify.typed.ptr', { value: node.value, domains: file.ptr_domains.join(', ') }) : t('verify.typed.ptrNone', { value: node.value })}</p>
       <p className="max-w-3xl text-meta text-muted">{t('verify.typed.aRecord')}</p>

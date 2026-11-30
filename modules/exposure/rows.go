@@ -215,6 +215,8 @@ type scanSummary struct {
 	NotChecked []NotCheckedRow `json:"not_checked,omitempty"`
 	// Settings are the target's deep-scan settings this run used (written at its check step); nil on a run before them.
 	Settings *settingsSummary `json:"settings,omitempty"`
+	// Report is what the scan left, read when it ended (scanreport.go); nil while it runs, when it wrote nothing, or before reports.
+	Report *ScanReport `json:"report,omitempty"`
 }
 
 // ScanView is one scan of a target: its shared run, with the exposure facts (contract.ts Scan).

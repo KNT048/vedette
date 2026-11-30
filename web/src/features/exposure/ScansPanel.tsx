@@ -1,11 +1,8 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Card } from '@/components/common/Card'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { fmtDateTime, fmtEnd } from '@/lib/format'
-import { useRun } from '@/features/scanning/api'
-import { RunSteps, useStepsLine } from '@/features/scanning/RunSteps'
 import { isLive, useRows } from './api'
 import { runHref } from './node'
 import { RunState } from './NodeParts'
@@ -13,38 +10,18 @@ import type { Scan, TargetNode } from './types'
 
 const link = 'text-accent underline-offset-4 hover:underline'
 
-/** The runs of this target, newest first: who or what started each, how deep, how it ended and what it changed. The newest one's steps
- *  come first, the same list as its run page, so what a scan is doing (or why a step did not run) is seen here too. */
+/** The runs of this target, newest first: who or what started each, how deep, how it ended and what it changed. A scan's report, steps
+ *  and log are on its run page: a click on its row opens it (#1516). */
 export function ScansPanel({ node }: { node: TargetNode }) {
   const q = useRows(node.id, 'scans', { poll: isLive(node.last_scan) })
-  return <QueryState query={q}>{(d) => <>{newest(d.items) ? <LatestSteps scan={newest(d.items)!} /> : null}<ScansTable node={node} scans={d.items} /></>}</QueryState>
+  return <QueryState query={q}>{(d) => <ScansTable node={node} scans={d.items} />}</QueryState>
 }
 
 const when = (s: Scan) => s.started_at ?? s.queued_at
-const newest = (scans: Scan[]): Scan | undefined => scans.reduce<Scan | undefined>((a, s) => (!a || when(s) > when(a) ? s : a), undefined)
-
-/** The steps of the newest scan (the run page's list, compact) and where it stands. Its run page is opened from its row in the list
- *  below (and the scan line above the tabs), so the panel has no link of its own. A queued scan has no steps yet: nothing is shown
- *  until it starts. */
-function LatestSteps({ scan }: { scan: Scan }) {
-  const { t } = useTranslation('exposure')
-  const q = useRun(scan.run_id)
-  const stepsLine = useStepsLine()
-  const steps = q.data?.steps ?? []
-  if (!steps.length) return null
-  return (
-    <Card flush className="my-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-rule px-3 py-2">
-        <h3 className="text-sm font-medium">{t(isLive(scan) ? 'scans.stepsNow' : 'scans.stepsLatest', { when: fmtDateTime(when(scan)) })}</h3>
-        <span className="text-meta text-muted">{stepsLine(steps)}</span>
-      </div>
-      <RunSteps steps={steps} compact label={t('scans.stepsOf', { when: fmtDateTime(when(scan)) })} />
-    </Card>
-  )
-}
 
 function ScansTable({ node, scans }: { node: TargetNode; scans: Scan[] }) {
   const { t } = useTranslation('exposure')
+  const navigate = useNavigate()
   const columns: ColumnDef<Scan>[] = [
     { id: 'when', header: t('scans.col.when'), accessorFn: when, cell: ({ row }) => {
       const s = row.original
@@ -57,6 +34,7 @@ function ScansTable({ node, scans }: { node: TargetNode; scans: Scan[] }) {
   ]
   return (
     <DataTable urlKey="exposure-scans" caption={t('scans.caption', { value: node.value })} data={scans} columns={columns} pageSize={25} initialSort={[{ id: 'when', desc: true }]}
+      onRowClick={(s) => navigate(runHref(s.run_id))}
       mobileRow={(s) => (
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center gap-2"><Link className={link} to={runHref(s.run_id)}>{fmtDateTime(when(s))}</Link><RunState scan={s} /></div>

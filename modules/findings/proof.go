@@ -25,8 +25,10 @@ const (
 	ProofOtherPlatform                          // the source states the flaw only on other platforms (OS, architecture)
 	ProofOtherHardware                          // the source states the flaw only on other hardware models
 	ProofPersonNotAffected                      // a person answered not affected for this line and CVE
-	// ProofReleasedAfterFix: a distribution's release published after the distribution fixed the CVE in every release its data
-	// lists for the package (releasedafter.go), read from the dated release table and the data's stated rows, never from silence alone
+	// ProofReleasedAfterFix: a release published after the fix. A distribution's release published after the distribution fixed the
+	// CVE in every release its data lists for the package (releasedafter.go), read from the dated release table and the data's stated
+	// rows; or an upstream release line first released after the fix every row of the product states (gateshadow.go lineAfterFix), read
+	// from the line's release day and the rows. Never from silence alone.
 	ProofReleasedAfterFix
 )
 

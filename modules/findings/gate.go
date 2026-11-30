@@ -103,8 +103,9 @@ var kindFormats = map[ProofKind][]Format{
 	ProofOtherPlatform:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofOtherHardware:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatLineSource},
 	ProofPersonNotAffected: {FormatPerson},
-	// only a distribution's tracker lists every release it tracks a CVE for, with each release's word
-	ProofReleasedAfterFix: {FormatDistroTracker},
+	// a distribution's tracker lists every release it tracks a CVE for, with each release's word; NVD's configurations and a CVE
+	// record state the fixes a release line first released after them contains (the line's release day is the other fact)
+	ProofReleasedAfterFix: {FormatCVE5, FormatNVDCPE, FormatDistroTracker},
 }
 
 // allowedProof says whether not-affected proof p may close a pair: its format is a declared one that can state its kind, its version
@@ -131,6 +132,11 @@ func allowedProof(p Proof, exploited bool) (bool, GateCause) {
 			if r.From == "" || f == FormatNVDCPE && r.FromExcl { // NVD: only a range's excluded end is a fixed release
 				return false, CauseKindNotAllowed
 			}
+		}
+		// a release line first released after the fix NVD's configurations or a CVE record state is the vendor's own build: a
+		// distribution's build of it is the distribution tracker's word
+		if o := p.Scope.Origin; p.Kind == ProofReleasedAfterFix && f != FormatDistroTracker && (o.Any || !o.Upstream || len(o.Builds) > 0) {
+			return false, CauseKindNotAllowed
 		}
 	case ProofBeforeIntroduced: // versions below the first affected release, stated by the format's own semantics
 		if f == FormatCVE5 && !p.Src.DefaultUnaffected || vs.Every || vs.AllExceptListed || len(vs.Exact) > 0 || len(vs.Ranges) == 0 {

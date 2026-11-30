@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // The closing gate in shadow. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or "ruled out"
@@ -38,6 +39,7 @@ const (
 	prodOtherSeries      = "other_series"              // the exploited list names other Juniper series
 	prodOthersOnly       = "others_only"               // NVD lists other products only
 	prodRuledOutNoProof  = "ruled_out_no_proof"        // outside every row with nothing that proves it
+	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
 	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
 	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
 	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
@@ -262,9 +264,33 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 	case via:
 		return shadowStop(in, prodWindowsSibling)
 	case v.RangesFrom == RangesCVEOrgPartial:
-		return &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
+		g := &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
+		after, products := lineAfterFix(in, v, key)
+		g.proofs, g.products = append(g.proofs, after...), products
+		return g
 	}
 	return rangeProofs(in, v, key)
+}
+
+// shadowRuledOut is a pair the generic rows rule out with nothing in them that proves it (a partial record outside its list, a line the
+// rows do not list): the gate reads only a release line first released after the rows' fix (lineAfterFix), with a row the reader lost
+// as a blocker. Windows rows are read by the Windows steps alone: their pairs state nothing here.
+func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
+	if !in.shadow {
+		return nil
+	}
+	if isWin {
+		return shadowStop(in, prodRuledOutNoProof)
+	}
+	after, products := lineAfterFix(in, v, key)
+	if len(after) == 0 {
+		return shadowStop(in, prodRuledOutNoProof)
+	}
+	g := &gateShadow{producer: prodLineAfterFix, proofs: after, products: products}
+	if lostRow(in, v, key) {
+		g.blockers = []Blocker{{CVE: v.CVE, Cause: CauseLostRow, Producer: prodLineAfterFix}}
+	}
+	return g
 }
 
 // rangeProofs reads v's rows that name the line (its own names, or the exploited list's key) one by one. Each row's affected span is
@@ -372,6 +398,8 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			Src:   ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), DefaultUnaffected: true},
 			Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: *l, Platform: PlatformSet{Any: true}}})
 	}
+	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
+	g.proofs = append(g.proofs, after...)
 	return g
 }
 
@@ -439,6 +467,160 @@ func leadingNumbers(ver string, n int) []uint64 {
 		}
 	}
 	return out
+}
+
+// A release line first released after the fix. Once a vendor has shipped a fix for a CVE, every release it ships after that fix
+// contains it; with no fix shipped, no release is fixed. No dataset gives the day a fix itself shipped, so the bound is a safe upper
+// one: a fix a source states existed by that source's last update (FixBound: NVD's last modification of the CVE, or the time the
+// box's copy of the CVE record was current). A release line whose first release (the release-date source, by the product's CPE) is
+// after that bound came with the fix. A line first released before it (an older line, a parallel branch the rows do not list) proves
+// nothing, nor does a CVE any row of which states no fix.
+
+// releaseDateSource names where the release days come from, in a proof's reference and note.
+const releaseDateSource = "endoflife.date"
+
+// releaseDayLead: a release day is a calendar day in the vendor's own time zone; its earliest instant anywhere is 14 hours before
+// its midnight in UTC (UTC+14), which is what is compared with the bound.
+const releaseDayLead = 14 * time.Hour
+
+// lineAfterFix is, for each product the line's own rows name (as rangeProofs reads them: the line's own names, rows of the
+// installation's edition and system), a not-affected proof of kind ProofReleasedAfterFix about the installed version's release line,
+// when every fact holds:
+//   - the product's release lines name the version's line: the longest line name that is the version or a dot-separated prefix of
+//     it ("160" of 160.0.1, "17.5" of 17.5.1), with its first release day, its name dotted numbers;
+//   - a source of the CVE's rows states a fix for the product (FixBounds), and the line was first released after the earliest such
+//     bound on any time zone's reading of its release day;
+//   - every row of the product states a fix (an excluded end, or a fixed release a CVE record names past the row's end) at or below
+//     the line's first release: an open-ended row, an exact version, a last affected release with no fix stated, or a row the reader
+//     lost means no stated fix covers the CVE, and a fix past the line's first release is a statement about the line itself (the
+//     ranges proofs read it).
+//
+// The proof speaks for the line ([line, next line)), the vendor's own builds, every platform. products are the products proved.
+func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
+	ver := strings.TrimSpace(in.ver)
+	if len(v.FixBounds) == 0 || len(v.Releases) == 0 || ver == "" {
+		return nil, nil
+	}
+	sib := siblingsOf(&v)
+	var own []ProductRef
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		if mine, _, _ := entryFor(c, in, key); !mine {
+			continue
+		}
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok {
+			continue
+		}
+		if ref := cpeProduct(c); !slices.ContainsFunc(own, ref.same) {
+			own = append(own, ref)
+		}
+	}
+	var out []Proof
+	var proved []ProductRef
+	for _, p := range own {
+		if pr, ok := afterFixProof(v, p, ver); ok {
+			out, proved = append(out, pr), append(proved, p)
+		}
+	}
+	return out, proved
+}
+
+// afterFixProof is lineAfterFix's proof for product p and version ver; false when a fact does not hold.
+func afterFixProof(v Vuln, p ProductRef, ver string) (Proof, bool) {
+	line, ok := releaseLineOf(v.Releases, p, ver)
+	if !ok {
+		return Proof{}, false
+	}
+	next, ok := nextReleaseLine(line.Line)
+	if !ok {
+		return Proof{}, false
+	}
+	var bound FixBound
+	for _, b := range v.FixBounds {
+		if b.Product.same(p) && !b.At.IsZero() && (bound.At.IsZero() || b.At.Before(bound.At)) {
+			bound = b
+		}
+	}
+	if bound.At.IsZero() || !line.Released.Add(-releaseDayLead).After(bound.At) {
+		return Proof{}, false
+	}
+	fixes := 0
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || !cpeProduct(c).same(p) {
+			continue
+		}
+		fix := cmp.Or(af.LineFix, af.Range.EndExcl)
+		if af.Lost || fix == "" {
+			return Proof{}, false
+		}
+		if o, ok := compareBound(fix, line.Line); !ok || o > 0 {
+			return Proof{}, false
+		}
+		fixes++
+	}
+	if fixes == 0 {
+		return Proof{}, false
+	}
+	f, pub := FormatNVDCPE, cmp.Or(bound.Origin, RangeNVD)
+	if pub != RangeNVD {
+		f = FormatCVE5
+	}
+	return Proof{Kind: ProofReleasedAfterFix, CVE: v.CVE, Says: SaysNotAffected, Producer: prodLineAfterFix,
+		Src: ProofSource{Format: f, Publisher: pub, Ref: releaseDateSource},
+		Scope: Scope{Product: p, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
+			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: line.Line, To: next}}}},
+		Note: fmt.Sprintf("Release line %s was first released on %s (%s), after the fix %s states existed (by %s).", line.Line,
+			line.Released.Format(time.DateOnly), releaseDateSource, pub, bound.At.UTC().Format(time.DateOnly))}, true
+}
+
+// releaseLineOf is the release line of version ver among p's lines: the longest line name that is ver or a dot-separated prefix of
+// it, the earliest dated when two give the same name; false when none does or it has no release day.
+func releaseLineOf(rs []ProductReleases, p ProductRef, ver string) (ReleaseLine, bool) {
+	var best ReleaseLine
+	found := false
+	for _, r := range rs {
+		if !r.Product.same(p) {
+			continue
+		}
+		for _, l := range r.Lines {
+			n := l.Line
+			if n == "" || !strings.HasPrefix(ver, n) || len(ver) > len(n) && ver[len(n)] != '.' {
+				continue
+			}
+			if !found || len(n) > len(best.Line) || len(n) == len(best.Line) && l.Released.Before(best.Released) {
+				best, found = l, true
+			}
+		}
+	}
+	return best, found && !best.Released.IsZero()
+}
+
+// nextReleaseLine is the first release of the line after line, its last number one up ("161" after "160", "17.6" after "17.5"); false
+// when line is not dot-separated numbers.
+func nextReleaseLine(line string) (string, bool) {
+	parts := strings.Split(line, ".")
+	for _, p := range parts {
+		if p == "" || len(p) > 9 || strings.TrimLeft(p, "0123456789") != "" {
+			return "", false
+		}
+	}
+	n, err := strconv.Atoi(parts[len(parts)-1])
+	if err != nil {
+		return "", false
+	}
+	parts[len(parts)-1] = strconv.Itoa(n + 1)
+	return strings.Join(parts, "."), true
+}
+
+// cpeProduct is the vendor and product c names.
+func cpeProduct(c CPE) ProductRef {
+	vn, _ := c.Vendor.Literal()
+	pn, _ := c.Product.Literal()
+	return ProductRef{Vendor: vn, Product: pn}
 }
 
 // installationOf is the line of row s (read as in) as the gate reads it, with what the steps in gs established about it.

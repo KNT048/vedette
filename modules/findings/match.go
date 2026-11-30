@@ -252,6 +252,33 @@ type Vuln struct {
 	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
 	// finding; of any other it is a decided pair with no finding (exploited).
 	Signalled bool
+	// FixBounds are, per product whose rows state a fix (an excluded end, or a fixed release a CVE record names), the latest day that
+	// fix can have been stated (feeds FixBounds); empty when no source states one. Releases are the release lines of the products the
+	// rows name, with the day each was first released (feeds ReleaseLines); their Lines slices are shared between entries: read only.
+	// The closing gate's shadow reads both (lineAfterFix): a release line first released after the fix is not affected.
+	FixBounds []FixBound
+	Releases  []ProductReleases
+}
+
+// FixBound is an upper bound on when a fix for a CVE existed: the last update of a source whose rows of Product state a fix (NVD's last
+// modification of the CVE, or the time the box's copy of the CVE record was current), the earliest of them. Origin is that source's
+// (RangeNVD, RangeCNA or RangeADP).
+type FixBound struct {
+	Product ProductRef
+	At      time.Time
+	Origin  string
+}
+
+// ReleaseLine is one release line of a product ("160", "17.5") and the day it was first released.
+type ReleaseLine struct {
+	Line     string
+	Released time.Time
+}
+
+// ProductReleases is the release lines of one product, as the release-date source names it by CPE (endoflife.date).
+type ProductReleases struct {
+	Product ProductRef
+	Lines   []ReleaseLine
 }
 
 // exploited says some exploitation signal names the CVE: it is an exploited list's entry, or Signalled.
@@ -1866,7 +1893,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note := fmt.Sprintf("NVD lists %s for %s, not %s; check the vendor advisory and close it if it does not apply.", nvdProducts(v.Vendor, v.Affected), v.CVE, clean(s.Display))
 			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOthersOnly)}, outRuledOut
 		}
-		return Match{lineUnlisted: unlisted, gate: shadowStop(in, prodRuledOutNoProof)}, outRuledOut
+		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin)}, outRuledOut
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {

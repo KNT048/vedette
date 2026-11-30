@@ -325,9 +325,6 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 				lines[ref][lineOfVersion(st)] = true
 			}
 		}
-		if st := cmp.Or(r.StartIncl, r.StartExcl); (st == "" || st == "0") && cmp.Or(r.EndExcl, r.EndIncl) != "" {
-			lines[ref][lineOfVersion(cmp.Or(r.EndExcl, r.EndIncl))] = true // a range with no start is on its end's line
-		}
 		if ver, ok := c.Version.Literal(); ok && r.IsZero() && ver != "" && ver != "*" && ver != "-" {
 			starts[ref] = append(starts[ref], ver)
 		}
@@ -409,18 +406,20 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	return g
 }
 
-// fixEnd is where a fix at end stops holding. On rows of one line of releases: at the lowest start or listed version above it
-// (nextStart), past every row nowhere. On branched rows at the end of the fix's own release line, its first two numbers: a fix on one
-// line says nothing about another line, which may have shipped before the fix (8.19.19 does not cover 9.1.5 below a row from 9.3.0,
-// nor 11.3.2 past a row ending at 11.2.9). The one exception is a product whose rows name its lines by major (majors) where the next
-// row starts the next major: the fix then holds up to it, on its own major (153.4.0 up to 154.0.0). When the fix's line and the next
-// start cannot be ordered, the fix holds nowhere: an empty span.
+// fixEnd is where a fix at end stops holding. Below the next row's start (nextStart) it holds only on its own release line, its first
+// two numbers: a fix on one line says nothing about a line between it and the next row, which may have shipped before the fix (8.19.19
+// does not cover 9.1.5 below a row from 9.3.0, a fix at 11.0.9 not 11.1.2 below a row from 12.0.0). Past every row it holds on when
+// the rows are one line of releases (no two starts on different lines), else only on its own line (11.3.2 past a row ending at 11.2.9
+// may have shipped before the fix). Rows do not tell a product whose lines are majors from one that keeps minors of a major in
+// parallel, so the narrower line is read, except where the rows name the lines by their major (majors) and the next row starts the next
+// major: the fix holds up to it (153.4.0 up to 154.0.0). When the fix's line and the next start cannot be ordered, the fix holds
+// nowhere: an empty span.
 func fixEnd(end string, starts []string, branched, majors bool) string {
 	next := nextStart(end, starts)
-	if !branched {
-		return next
-	}
-	if majors && startsNextMajor(next, end) {
+	switch {
+	case next == "" && !branched:
+		return ""
+	case majors && startsNextMajor(next, end):
 		return next
 	}
 	own := nextLineAt(end, 2)

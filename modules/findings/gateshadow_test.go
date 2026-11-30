@@ -216,6 +216,9 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		{"lines by major: a range with no start up to the next major", "115.50.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0")}, "not_affected", ""},
 		{"lines by major: past the last row, its own minor", "157.0.5", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
 		{"lines by major: past the last row, a later minor", "157.3.1", []Affected{row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "undecided", CauseLineNotStated},
+		// ranges with no start only (a main line and a long-term line): one line of releases, the highest fix holds on past every row
+		{"ranges with no start: past every row", "2.479.1", []Affected{upTo("2.138.3"), upTo("2.153")}, "not_affected", ""},
+		{"ranges with no start: inside the main line's range", "2.140.1", []Affected{upTo("2.138.3"), upTo("2.153")}, "affected", ""},
 		{"one range inside a major: no lines by major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.0.0", "16.4.5"), row("17.0.0", "17.0.2")}, "undecided", CauseLineNotStated},
 		{"lines by major, a gap below a next start inside the major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
 	} {

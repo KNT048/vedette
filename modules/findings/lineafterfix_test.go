@@ -329,3 +329,42 @@ func TestNextReleaseLine(t *testing.T) {
 		}
 	}
 }
+
+// The bound feeds gives once it read NVD's change history is the day NVD first stated the fixes (30 Apr 2021 here), not NVD's last
+// modification of the record (6 Aug 2026, a later touch of an old record). Line 14.0, first released between the two, is proved
+// with the first and not with the second (a CVE whose history was not read); line 13.11, first released before NVD stated the
+// fixes, is proved with neither: it may predate the fix.
+func TestLineAfterFix_BoundByTheDayNVDFirstStatedTheFix(t *testing.T) {
+	t.Parallel()
+	vuln := func(bound time.Time) Vuln {
+		return Vuln{CVE: "CVE-2021-100758", NVDAnswered: true,
+			Affected: []Affected{
+				{CPE: widgetCPE, Range: VersionRange{StartIncl: "11.9.0", EndExcl: "13.8.8"}},
+				{CPE: widgetCPE, Range: VersionRange{StartIncl: "13.9.0", EndExcl: "13.9.6"}},
+				{CPE: widgetCPE, Range: VersionRange{StartIncl: "13.10.0", EndExcl: "13.10.3"}},
+			},
+			FixBounds: []FixBound{{Product: widgetRef, At: bound, Origin: RangeNVD, Fixes: []string{"13.10.3", "13.8.8", "13.9.6"}}},
+			Releases: []ProductReleases{{Product: widgetRef, Lines: []ReleaseLine{
+				{Line: "13.11", Released: day("2021-04-22")}, {Line: "14.0", Released: day("2021-06-22")},
+			}}}}
+	}
+	stated, modified := time.Date(2021, 4, 30, 19, 37, 16, 0, time.UTC), time.Date(2026, 8, 6, 5, 16, 35, 0, time.UTC)
+	for _, c := range []struct {
+		version string
+		bound   time.Time
+		proved  bool
+	}{
+		{"14.0.5", stated, true},
+		{"14.0.5", modified, false},
+		{"13.11.2", stated, false},
+		{"13.11.2", modified, false},
+	} {
+		out, d := gateOf(t, widgetAsset(c.version), vuln(c.bound))
+		if out != outNotAffected {
+			t.Fatalf("%s: matcher %v, want not affected", c.version, out)
+		}
+		if got := d.State == GateNotAffected && d.By != nil && d.By.Kind == ProofReleasedAfterFix; got != c.proved {
+			t.Errorf("%s with the bound %s: gate %s (%s), proved %v, want %v", c.version, c.bound.Format(time.DateOnly), d.State, d.Cause, got, c.proved)
+		}
+	}
+}

@@ -33,6 +33,7 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 	nodeLineFeedID:      func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, nodeLineFeedID) },
 	oracleLineFeedID:    func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, oracleLineFeedID) },
 	eolFeedID:           func(ctx context.Context, tx *sql.Tx) (string, error) { return supportHeld(ctx, tx, eolFeedID) },
+	fixHistoryFeedID:    heldFixHistory,
 }
 
 // heldFrom names, for each feed of heldNotes, the feeds whose data its sentence counts. That data is written only by a pull of one
@@ -50,6 +51,7 @@ var heldFrom = map[string][]string{
 	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps
 	oracleLineFeedID:    {oracleLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	eolFeedID:           {eolFeedID},
+	fixHistoryFeedID:    {fixHistoryFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops the rows of CVEs it no longer keeps
 }
 
 // heldCache keeps each feed's sentence with the key it was counted under: a distribution feed's count reads every row of the feed

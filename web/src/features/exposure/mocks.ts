@@ -200,6 +200,8 @@ function settledRun(): ScanRun | null {
 export const exposureMockRun = () => settledRun()
 /** An administrator's choice, for tests that start from OpenVAS turned off (the default is on, waiting for accepted terms). */
 export const greenboneChoiceStore = greenbone
+/** The testing terms each target was given, for tests that start from none. */
+export const exposureTermsStore = termsStore
 export const greenboneMock = {
   view: () => greenboneView(),
   /** The same as PUT /exposure/greenbone: null when done, else the refusal's code and text. */

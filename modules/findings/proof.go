@@ -25,8 +25,10 @@ const (
 	ProofOtherPlatform                          // the source states the flaw only on other platforms (OS, architecture)
 	ProofOtherHardware                          // the source states the flaw only on other hardware models
 	ProofPersonNotAffected                      // a person answered not affected for this line and CVE
-	// ProofReleasedAfterFix: a distribution's release published after the distribution fixed the CVE in every release its data
-	// lists for the package (releasedafter.go), read from the dated release table and the data's stated rows, never from silence alone
+	// ProofReleasedAfterFix: a release published after the fix. A distribution's release published after the distribution fixed the
+	// CVE in every release its data lists for the package (releasedafter.go), read from the dated release table and the data's stated
+	// rows; or an upstream release line first released after the fix every row of the product states (gateshadow.go lineAfterFix), read
+	// from the line's release day and the rows. Never from silence alone.
 	ProofReleasedAfterFix
 )
 
@@ -207,6 +209,10 @@ type Installation struct {
 	Version                  VersionValue
 	ReleaseLine              string // the release line of Version in the product's numbering; "" when not known
 	Platform                 Platform
+	// Channel is the pre-release channel the line's name states ("beta" of "Chrome Beta", "canary" of "Microsoft Edge Canary":
+	// core/productid.PreReleaseChannel), "" for none. Such a build numbers its versions like the product's releases and may be built
+	// before a fix they carry: no statement read from versions proves it (Gate, versionProof).
+	Channel string
 }
 
 // GateCause is why a pair stays undecided (or the cause of a Blocker).
@@ -214,17 +220,18 @@ type GateCause string
 
 // The causes of an undecided gate decision, in the order one is chosen when several apply (gateCauseRank).
 const (
-	CauseOtherInstallation GateCause = "other_installation" // the proof is about another installation of the product
-	CauseConflict          GateCause = "conflict_may_cover" // an affected statement may cover the installation
-	CauseProductUnproved   GateCause = "product_unproved"   // the proof names a product the line is not identified as
-	CauseOriginOtherBuild  GateCause = "origin_other_build" // the proof speaks for another build (upstream, distribution, pocket)
-	CauseLineNotStated     GateCause = "line_not_stated"    // the proof does not state the installation's version or release line
-	CauseSchemeMismatch    GateCause = "scheme_mismatch"    // the proof's versions are in another scheme than the installation's
-	CausePlatformUnknown   GateCause = "platform_unknown"   // the proof is limited to platforms the installation does not state
-	CauseVersionUnreadable GateCause = "version_unreadable" // the installation's version cannot be compared
-	CauseKindNotAllowed    GateCause = "kind_not_allowed"   // the source's format cannot state this kind of proof
-	CauseExploitedKind     GateCause = "exploited_kind"     // the kind is an inference not allowed for an exploited CVE
-	CauseNoProof           GateCause = "no_proof"           // no statement says not affected
+	CauseOtherInstallation GateCause = "other_installation"  // the proof is about another installation of the product
+	CauseConflict          GateCause = "conflict_may_cover"  // an affected statement may cover the installation
+	CauseProductUnproved   GateCause = "product_unproved"    // the proof names a product the line is not identified as
+	CauseOriginOtherBuild  GateCause = "origin_other_build"  // the proof speaks for another build (upstream, distribution, pocket)
+	CausePreReleaseChannel GateCause = "pre_release_channel" // a pre-release channel's build: its version places it in no release
+	CauseLineNotStated     GateCause = "line_not_stated"     // the proof does not state the installation's version or release line
+	CauseSchemeMismatch    GateCause = "scheme_mismatch"     // the proof's versions are in another scheme than the installation's
+	CausePlatformUnknown   GateCause = "platform_unknown"    // the proof is limited to platforms the installation does not state
+	CauseVersionUnreadable GateCause = "version_unreadable"  // the installation's version cannot be compared
+	CauseKindNotAllowed    GateCause = "kind_not_allowed"    // the source's format cannot state this kind of proof
+	CauseExploitedKind     GateCause = "exploited_kind"      // the kind is an inference not allowed for an exploited CVE
+	CauseNoProof           GateCause = "no_proof"            // no statement says not affected
 	// Blocker causes.
 	CauseLostRow      GateCause = "lost_row"        // the record reader dropped a statement about the product
 	CauseRowUnread    GateCause = "row_unread"      // a row about the product cannot be read
@@ -235,8 +242,8 @@ const (
 
 var gateCauseRank = map[GateCause]int{
 	CauseOtherInstallation: 1, CauseConflict: 2, CauseLostRow: 3, CauseRowUnread: 4, CauseDistroTriage: 5, CauseRecordClash: 6,
-	CauseProductUnproved: 7, CauseOriginOtherBuild: 8, CauseLineNotStated: 9, CauseSchemeMismatch: 10, CausePlatformUnknown: 11,
-	CauseVersionUnreadable: 12, CauseKindNotAllowed: 13, CauseExploitedKind: 14, CauseNoProof: 15,
+	CauseProductUnproved: 7, CauseOriginOtherBuild: 8, CausePreReleaseChannel: 9, CauseLineNotStated: 10, CauseSchemeMismatch: 11,
+	CausePlatformUnknown: 12, CauseVersionUnreadable: 13, CauseKindNotAllowed: 14, CauseExploitedKind: 15, CauseNoProof: 16,
 }
 
 // firstCause is the cause of cs that gateCauseRank puts first (unknown causes last, then by name): independent of their order.

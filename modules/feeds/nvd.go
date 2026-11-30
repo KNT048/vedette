@@ -297,7 +297,7 @@ func ParseNVD(data []byte) (NVDPage, error) {
 		case !cveRE.MatchString(id) || len(id) > 32:
 			tl.reject(row, "id: %s is not a CVE ID", quoteVal(v.CVE.ID))
 			continue
-		case !okP || !okM:
+		case !okP || !okM || mod.IsZero(): // no last modification: nothing would date the ranges (FixBounds), nor keep an older copy out
 			tl.reject(row, "%s: the dates are not NVD timestamps", id)
 			continue
 		case status == "" || len(status) > nvdMaxStatus || !printableASCII(status):

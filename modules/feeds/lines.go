@@ -20,7 +20,8 @@ import (
 // vulnerable, "^22.23.4" patched) is read into feeds_line_cve (the source speaks about the CVE for the product) and feeds_line_status
 // (one row per line it lists). How the vendor's data reads, and what a line it does not list means, is data
 // (content/catalog/line-sources.json), never code. A source of line support only (endoflife.date) fills feeds_line_support: when a
-// line was released and until when its vendor assesses it; it never decides a CVE. Findings reads all three through LineData.
+// line was released and until when its vendor assesses it; it never decides a CVE. Findings reads all three through LineData. From
+// the same file it fills feeds_release_line (releaselines.go): the first release day of every line of the products it names by CPE.
 
 const (
 	nodeLineFeedID = "nodejs-security-wg" // Node.js security working group, vuln/core/index.json
@@ -32,7 +33,7 @@ const (
 	DecoderEOL Decoder = "endoflife-date"
 
 	nodeLineNotice = "MIT, Node.js security working group (nodejs/security-wg). Facts only: CVE ids and the affected and patched release lines."
-	eolNotice      = "MIT, endoflife.date. Facts only: release lines and their support dates; never a CVE verdict."
+	eolNotice      = "MIT, endoflife.date. Facts only: release lines, their first release and support dates; never a CVE verdict on its own."
 
 	// lineStaleAfter is how far past its interval a line source may be before its conventions say nothing (LineCover.Stale): an
 	// explicit row stays valid, "not listed means not affected" needs a fresh statement.
@@ -354,7 +355,12 @@ func cmpOrStr(a, b string) string {
 // eolFile is endoflife.date's API v1 products/full answer, the fields read.
 type eolFile struct {
 	Result []struct {
-		Name     string `json:"name"`
+		Name string `json:"name"`
+		// Identifiers name the product in other schemes: {"type": "cpe", "id": "cpe:2.3:a:mozilla:firefox"} (also "purl", "repology").
+		Identifiers []struct {
+			Type string `json:"type"`
+			ID   string `json:"id"`
+		} `json:"identifiers"`
 		Releases []struct {
 			Name        string  `json:"name"`
 			ReleaseDate string  `json:"releaseDate"`
@@ -370,11 +376,12 @@ type eolFile struct {
 // parseEOL reads endoflife.date's products/full for the catalogue products names maps (the name at endoflife.date -> catalogue key):
 // per release line its release day and end of security support (assessed_until and eol: the day the vendor stops assessing the line),
 // and the day of its latest release. A line that is past its end with no day given, or has no release day, is not stored: its
-// support is unknown.
-func parseEOL(body []byte, names map[string]string) ([]lineSupport, Stats, error) {
+// support is unknown. From the same file, releases is the first release day of every release line of every product it names by a
+// CPE (eolReleaseLines), whatever the catalogue names; the stats count the support lines only.
+func parseEOL(body []byte, names map[string]string) (support []lineSupport, releases []releaseLine, st Stats, err error) {
 	var f eolFile
 	if err := json.Unmarshal(body, &f); err != nil || len(f.Result) == 0 {
-		return nil, Stats{}, fail(ErrBadSample, "The endoflife.date answer is not the product list Vedette reads.")
+		return nil, nil, Stats{}, fail(ErrBadSample, "The endoflife.date answer is not the product list Vedette reads.")
 	}
 	t := newTally()
 	var out []lineSupport
@@ -402,7 +409,7 @@ func parseEOL(body []byte, names map[string]string) ([]lineSupport, Stats, error
 			}
 		}
 	}
-	return out, t.stats(), nil
+	return out, eolReleaseLines(f), t.stats(), nil
 }
 
 // isDay says s is a calendar day written YYYY-MM-DD: a day findings could not read would count as "no end".
@@ -428,7 +435,7 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 	p.out = outcome{OK: true, Bytes: len(resp.Body), ETag: resp.ETag, LastModif: resp.LastModified}
 	var st Stats
 	if dec == DecoderEOL {
-		p.support, st, err = parseEOL(resp.Body, cat.support[src.ID])
+		p.support, p.releases, st, err = parseEOL(resp.Body, cat.support[src.ID])
 		if err == nil && len(p.support) == 0 {
 			err = fail(ErrBadSample, "endoflife.date lists none of the products Vedette reads its support for; the stored support was kept.")
 		}
@@ -758,13 +765,15 @@ func lineHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
 	return fmt.Sprintf("Per release line, %s catalogue CVEs (%s line statements).", grouped(n), grouped(lines)), nil
 }
 
-// supportHeld is the held note of a support source: how many release lines it gives the support of.
+// supportHeld is the held note of a support source: how many release lines it gives the support of, and how many it dates the first
+// release of for products named by CPE (feeds_release_line).
 func supportHeld(ctx context.Context, tx *sql.Tx, id string) (string, error) {
-	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM feeds_line_support WHERE source_id = ?`, id).Scan(&n); err != nil {
+	var n, dated int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*), (SELECT count(*) FROM feeds_release_line WHERE source_id = ?) FROM feeds_line_support WHERE source_id = ?`, id, id).Scan(&n, &dated); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Support dates of %s release lines; used only to tell which lines a vendor still assesses, never as a CVE verdict.", grouped(n)), nil
+	return fmt.Sprintf("Support dates of %s release lines, to tell which lines a vendor still assesses; first release days of %s release lines named by CPE, "+
+		"one fact of a not-affected proof. Never a CVE verdict on its own.", grouped(n), grouped(dated)), nil
 }
 
 // pruneLines drops the line statements of CVEs the catalogue no longer keeps (INV-34).

@@ -256,6 +256,35 @@ type Vuln struct {
 	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
 	// finding; of any other it is a decided pair with no finding (exploited).
 	Signalled bool
+	// FixBounds are, per product every row of which states a fix from the vendor's own source (NVD, or the product's own CNA), those
+	// fixes and the latest time any of them can have been stated (feeds FixBounds); a product with any other row (open, unreadable,
+	// a third party's, undated) has none. Releases are the release lines of the products the rows name, with the day each was first
+	// released (feeds ReleaseLines); their Lines slices are shared between entries: read only. The closing gate's shadow reads both
+	// (lineAfterFix): a release line first released after the fix is not affected.
+	FixBounds []FixBound
+	Releases  []ProductReleases
+}
+
+// FixBound is, for Product, every fix the CVE's sources state (Fixes) and an upper bound on when the last of those statements was made
+// (At: the latest update time of the sources whose rows of the product state them: NVD's last modification of the CVE, or the time
+// the box's copy of the CVE record was current). Origin is the source of that time (RangeNVD or RangeCNA).
+type FixBound struct {
+	Product ProductRef
+	At      time.Time
+	Origin  string
+	Fixes   []string
+}
+
+// ReleaseLine is one release line of a product ("160", "17.5") and the day it was first released.
+type ReleaseLine struct {
+	Line     string
+	Released time.Time
+}
+
+// ProductReleases is the release lines of one product, as the release-date source names it by CPE (endoflife.date).
+type ProductReleases struct {
+	Product ProductRef
+	Lines   []ReleaseLine
 }
 
 // exploited says some exploitation signal names the CVE: it is an exploited list's entry, or Signalled.
@@ -1870,7 +1899,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note := fmt.Sprintf("NVD lists %s for %s, not %s; check the vendor advisory and close it if it does not apply.", nvdProducts(v.Vendor, v.Affected), v.CVE, clean(s.Display))
 			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOthersOnly)}, outRuledOut
 		}
-		return Match{lineUnlisted: unlisted, gate: shadowStop(in, prodRuledOutNoProof)}, outRuledOut
+		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin)}, outRuledOut
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {
@@ -2122,6 +2151,11 @@ type swInfo struct {
 	personPkg string
 	// install: the build attributes the box derives for the row (installOf: edition, platform, architecture); zero when not derived.
 	install installAttrs
+	// channel: the pre-release channel the row's name states beside its product's ("Chrome Beta", "Microsoft Edge Canary":
+	// productid.PreReleaseChannel; agent-intake names a vendor package's channel so), "" for none. Such a build ships before its
+	// line's first stable release, whatever its version says: the gate refuses every proof read from versions for it
+	// (Installation.Channel).
+	channel string
 	// shadow: the closing steps record what the closing gate would read from them (Match.gate, Service.ShadowGate); off by default,
 	// and then they build nothing.
 	shadow bool
@@ -2151,6 +2185,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.ver, _ = in.cpe.Version.Literal()
 	}
 	in.given = versionGiven(in.ver)
+	in.channel = productid.PreReleaseChannel(s.Display, s.Vendor+" "+s.Product)
 	in.banner = s.Banner
 	if s.Source == "manual" {
 		in.personPkg = strings.TrimSpace(s.PkgVersion)

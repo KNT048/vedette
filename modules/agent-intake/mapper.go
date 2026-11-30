@@ -34,6 +34,23 @@ func linuxProduct(names ...string) (productid.Product, bool) {
 	return productid.Product{}, false
 }
 
+// upstreamDisplay is the name a package pkg of catalogue product p is listed under, whatever package manager lists it (every branch of
+// mapPackages that matched the catalogue calls it): the product's, and for a vendor's own package (p.Upstream: the catalogue's
+// linux_upstream names, as the deb, rpm, apk and pacman lists give them) with the pre-release channel the package name states
+// ("google-chrome-beta" is "Chrome Beta", "microsoft-edge-dev" "Edge Dev"; productid.PreReleaseChannel). The catalogue maps every
+// channel's package to the one product, and a channel build's version may carry no pre-release word, so the name keeps what findings
+// reads to tell it from a release (findings Installation.Channel). A distribution's own package names no channel: its "-dev" is the
+// headers of the library, not a development build.
+func upstreamDisplay(p productid.Product, pkg string) string {
+	if !p.Upstream {
+		return p.Product
+	}
+	if ch := productid.PreReleaseChannel(pkg, p.Vendor+" "+p.Product); ch != "" {
+		return p.Product + " " + strings.ToUpper(ch[:1]) + ch[1:]
+	}
+	return p.Product
+}
+
 const maxKeyBytes = 400 // inventory: a match key is at most 400 bytes
 
 // softwareConfidence is the confidence of a package an agent listed (INV-7; the mock uses the same).
@@ -108,6 +125,11 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 		items = append(items, s)
 	}
+	// addPackage is the row of a package pkg that matched catalogue product p, from any package manager's list: every such branch
+	// goes through it, so each lists the package under the name upstreamDisplay gives (a vendor package's pre-release channel kept).
+	addPackage := func(p productid.Product, pkg, version string, packaged bool, pkgVersion, pkgSource string, meta observe.PkgMeta) {
+		add(upstreamDisplay(p, pkg), p.Vendor, p.Product, version, p.KEV, packaged, pkgVersion, pkgSource, softwareConfidence, meta)
+	}
 	for _, r := range snaps["windows_os"] {
 		if s, ok := windowsRow(winOS{name: r["name"], version: r["version"], target: r["target"]}); ok && len(items) < limit {
 			items = append(items, s)
@@ -129,9 +151,9 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		}
 		switch {
 		case ok && p.Upstream:
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence, meta)
+			addPackage(p, name, version, false, "", "", meta)
 		case ok:
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, true, full, src, softwareConfidence, meta)
+			addPackage(p, name, version, true, full, src, meta)
 		default:
 			add(name, name, name, version, nil, true, full, src, softwareConfidence, meta)
 		}
@@ -140,7 +162,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		name, meta := r["name"], rpmMeta(r, distro)
 		p, ok := linuxProduct(name)
 		if ok {
-			add(p.Product, p.Vendor, p.Product, r["version"], p.KEV, !p.Upstream, "", "", softwareConfidence, meta)
+			addPackage(p, name, r["version"], !p.Upstream, "", "", meta)
 		} else {
 			add(name, name, name, r["version"], nil, true, "", "", softwareConfidence, meta)
 		}
@@ -157,9 +179,9 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		p, ok := linuxProduct(name, origin)
 		switch {
 		case ok && p.Upstream:
-			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
+			addPackage(p, name, upstream, false, "", "", observe.PkgMeta{})
 		case ok:
-			add(p.Product, p.Vendor, p.Product, upstream, p.KEV, true, r["version"], origin, softwareConfidence, observe.PkgMeta{})
+			addPackage(p, name, upstream, true, r["version"], origin, observe.PkgMeta{})
 		default:
 			add(name, name, name, upstream, nil, true, r["version"], origin, softwareConfidence, observe.PkgMeta{})
 		}
@@ -173,7 +195,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			continue
 		}
 		if p, ok := linuxProduct(name); ok {
-			add(p.Product, p.Vendor, p.Product, version, p.KEV, false, "", "", softwareConfidence, observe.PkgMeta{})
+			addPackage(p, name, version, false, "", "", observe.PkgMeta{})
 		} else {
 			add(name, name, name, version, nil, false, "", "", softwareConfidence, observe.PkgMeta{})
 		}

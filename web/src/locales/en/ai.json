@@ -158,7 +158,7 @@
       "title": "What data leaves this box",
       "remote": "Data for tasks on cloud profiles goes to {{hosts}} with your key.",
       "remoteInfo": "It is covered by your own agreement with that provider.",
-      "rules": "Data does not pass through any Vedette server and keys never leave this box. With no profile saved, nothing is sent. Email addresses and phone numbers are masked before sending unless you turn that hook off.",
+      "rules": "Data does not pass through any Vedette server, and a key goes only to the provider you chose. With no profile saved, nothing is sent. Email addresses and phone numbers are masked before sending unless you turn that hook off.",
       "abroad": "Personal data sent to servers outside Vietnam may be a cross-border transfer.",
       "abroadInfo": "If a cloud provider hosts its servers outside Vietnam and the data sent contains personal data (user names or emails in logs), this may count as a cross-border transfer of personal data under Vietnam's Law on Personal Data Protection No. 91/2025/QH15 (Article 20). Keep personal data masking on below, use a profile inside your network for internal data, and see the assessment on the Reports page.",
       "abroadTopic": "Cross-border transfer",

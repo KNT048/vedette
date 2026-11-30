@@ -304,7 +304,7 @@ const keyPrivacy = "core_privacy"
 type privacySetting struct {
 	// UpdateCheck is the switch of update checks (PRIVACY.md flow 6); nil, an absent row included, means on.
 	UpdateCheck *bool `json:"update_check,omitempty"`
-	// Telemetry is the switch of the anonymous signal (PRIVACY.md flow 2); nil means on. Nothing is sent whatever it says.
+	// Telemetry is the switch of the anonymous signal (PRIVACY.md flow 2); it is never read: nothing is sent whatever it says, and telemetry() answers off for any stored value.
 	Telemetry *bool `json:"telemetry,omitempty"`
 	// CommunityShare is the switch of sharing research results with other boxes (flow 17, community.go); nil means on, the default
 	// shown ticked at first-run setup. Nothing is sent while CommunityRelay is empty.

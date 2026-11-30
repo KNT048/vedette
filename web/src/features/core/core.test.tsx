@@ -6,7 +6,7 @@ import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { eachOption } from '@/test/formMatrix'
 import { toast } from 'sonner'
 import { server } from '@/test/server'
-import { assetsStore, auditStore, modulesStore, orgStore, sessionStore, usersStore } from '@/mocks/stores'
+import { assetsStore, auditStore, installStore, modulesStore, orgStore, sessionStore, usersStore } from '@/mocks/stores'
 import { encode } from 'uqr'
 import { newSecret, totpAt } from './totp'
 import { collection } from '@/mocks/db'
@@ -1846,6 +1846,15 @@ describe('core: account', () => {
     renderApp('/settings/account?tab=sign-in', { role: 'operator' })
     expect(await screen.findByText(/Ask an administrator to reset it in Settings → Users/)).toBeInTheDocument()
     expect(screen.queryByText(/reset-admin/)).not.toBeInTheDocument()
+  })
+
+  it('two-step on, container install: the console reset uses docker exec and says what to write for Podman', async () => {
+    usersStore.update((l) => l.map((x) => (x.id === 'u-admin' ? { ...x, twofa: true, twofa_method: 'app' } : x)))
+    installStore.set({ kind: 'container' })
+    renderApp('/settings/account?tab=sign-in')
+    expect(await screen.findByText("docker exec vedette-core /vedette reset-admin 'admin@acme.example'")).toBeInTheDocument()
+    expect(screen.getByText('If you run Vedette with Podman, write podman exec instead of docker exec.')).toBeInTheDocument()
+    expect(screen.queryByText(/sudo podman/)).not.toBeInTheDocument()
   })
 })
 

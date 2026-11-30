@@ -11,6 +11,7 @@ import (
 	"context"
 	"net"
 	"net/netip"
+	"regexp"
 	"slices"
 	"sync"
 	"time"
@@ -210,3 +211,19 @@ var nat64Prefixes = (&nat64Cache{
 	},
 	now: time.Now,
 }).get
+
+// numericHost matches a host written only with numbers: decimal, hexadecimal or dotted forms of either.
+var numericHost = regexp.MustCompile(`(?i)^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*$`)
+
+// NumericHost reports whether the host is written with numbers only, whatever the form (192.168.10.1, 2130706433, 0x7f.1, 0177.0.0.1, 127.1).
+func NumericHost(h string) bool { return numericHost.MatchString(h) }
+
+// NonStandardNumericHost reports whether the host is a numeric host name that is not the usual dotted IPv4 form
+// (2130706433, 0x7f.1, 0177.0.0.1, 127.1): some resolvers read these as an IPv4 address, so a guard refuses them and asks for the usual form.
+func NonStandardNumericHost(h string) bool {
+	if !numericHost.MatchString(h) {
+		return false
+	}
+	a, err := netip.ParseAddr(h)
+	return err != nil || !a.Is4()
+}

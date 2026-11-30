@@ -477,6 +477,35 @@ func (a findingsFeeds) CVSS(ctx context.Context, cves []string) (map[string]find
 	return out, nil
 }
 
+// Listed says which of these CVEs are on the exploited lists (findings.Feeds.Listed): their owner entries alone.
+func (a findingsFeeds) Listed(ctx context.Context, cves []string) (map[string]bool, error) {
+	rows, err := a.st.KevVulnsByCVE(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(rows))
+	for _, v := range rows {
+		out[v.CVE] = true
+	}
+	return out, nil
+}
+
+// ListedDistro is the distributions' word on these CVEs of the exploited lists (findings.Feeds.ListedDistro), read for those alone;
+// a CVE not listed, or with no word, is absent. It reads the catalogue whether the feeds module is on or not, as Vulns does.
+func (a findingsFeeds) ListedDistro(ctx context.Context, cves []string) (map[string][]findings.DistroFix, error) {
+	got, err := a.st.KevDistroFixesOf(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]findings.DistroFix, len(got))
+	for cve, ds := range got {
+		for _, d := range ds {
+			out[cve] = append(out[cve], findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
+		}
+	}
+	return out, nil
+}
+
 // Vulns returns the CISA list for matching, each CVE with the NVD affected versions feeds pulled (nvd-kev), or
 // those of the CNA's CVE.org record when NVD has none (cve-org). A CVE with neither has none, and findings then
 // cannot decide by version.
@@ -570,31 +599,66 @@ func (c *vulnCache) noteAsk(ctx context.Context) {
 }
 
 func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
-	rows, err := a.st.KevVulns(ctx)
-	if err != nil {
-		return nil, err
+	return a.readVulnsOf(ctx, nil)
+}
+
+// readVulnsOf is the list's entries of these CVEs alone (nil: of every one), each the same entry the whole list's read gives: a
+// reader of a few CVEs (the fix blocks' releases, a CVE's page) reads those, not the whole list (2,800 entries for the 20 listed ones
+// a box's findings name).
+func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findings.Vuln, error) {
+	type reads struct {
+		rows       []feeds.VulnRow
+		affected   map[string][]feeds.AffectedRow
+		fromCVEOrg map[string]string
+		distro     map[string][]feeds.DistroFix
+		published  map[string]time.Time
 	}
-	affected, err := a.st.KevAffected(ctx)
-	if err != nil {
-		return nil, err
+	var r reads
+	var err error
+	if only == nil {
+		if r.rows, err = a.st.KevVulns(ctx); err != nil {
+			return nil, err
+		}
+		if r.affected, err = a.st.KevAffected(ctx); err != nil {
+			return nil, err
+		}
+		if r.fromCVEOrg, err = a.st.RangesFromCVEOrg(ctx); err != nil { // ranges of the CNA's CVE.org record where NVD has none
+			return nil, err
+		}
+		if r.distro, err = a.st.DistroFixes(ctx); err != nil { // Ubuntu's and Debian's word on their own packages
+			return nil, err
+		}
+		if r.published, err = a.st.KevPublished(ctx); err != nil { // An old KEV CVE is a finding only on confirmed evidence
+			return nil, err
+		}
+	} else {
+		only = slices.Compact(slices.Sorted(slices.Values(only))) // each CVE once: one entry each, whatever the caller repeats
+		if r.rows, err = a.st.KevVulnsByCVE(ctx, only); err != nil {
+			return nil, err
+		}
+		listed := make([]string, len(r.rows))
+		for i, v := range r.rows {
+			listed[i] = v.CVE
+		}
+		if r.affected, err = a.st.KevAffectedOf(ctx, listed); err != nil {
+			return nil, err
+		}
+		if r.fromCVEOrg, err = a.st.RangesFromCVEOrgOf(ctx, listed); err != nil {
+			return nil, err
+		}
+		if r.distro, err = a.st.KevDistroFixesOf(ctx, listed); err != nil {
+			return nil, err
+		}
+		if r.published, err = a.st.KevPublishedOf(ctx, listed); err != nil {
+			return nil, err
+		}
 	}
-	fromCVEOrg, err := a.st.RangesFromCVEOrg(ctx) // ranges of the CNA's CVE.org record where NVD has none
-	if err != nil {
-		return nil, err
-	}
-	distro, err := a.st.DistroFixes(ctx) // Ubuntu's and Debian's word on their own packages
-	if err != nil {
-		return nil, err
-	}
+	rows, affected, fromCVEOrg, distro, published := r.rows, r.affected, r.fromCVEOrg, r.distro, r.published
 	loading, err := a.st.DistroLoading(ctx) // a feed on but not loaded keeps Alpine's questions (NVD would raise a false finding)
 	if err != nil {
 		return nil, err
 	}
 	on, err := a.st.DistroOn(ctx) // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
-	if err != nil {
-		return nil, err
-	}
-	published, err := a.st.KevPublished(ctx) // An old KEV CVE is a finding only on confirmed evidence
 	if err != nil {
 		return nil, err
 	}
@@ -779,18 +843,17 @@ func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
 
 // matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries).
 func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
-	kev, err := a.Vulns(ctx)
+	var kev []findings.Vuln
+	var err error
+	if scope.PinnedOnly() { // a reader of a few CVEs (findings.Feeds.MatchSet): the list's entries of those alone, read alone
+		kev, err = a.readVulnsOf(ctx, scope.Pinned)
+	} else {
+		kev, err = a.Vulns(ctx)
+	}
 	if err != nil {
 		return nil, err
 	}
 	out := slices.Clone(kev) // the cached list is never written: Schemed is added to the copy
-	if scope.PinnedOnly() {  // a reader of a few CVEs (findings.Feeds.MatchSet): their entries alone, the vendor rows of those alone
-		pinned := make(map[string]bool, len(scope.Pinned))
-		for _, c := range scope.Pinned {
-			pinned[c] = true
-		}
-		out = slices.DeleteFunc(out, func(v findings.Vuln) bool { return !pinned[v.CVE] })
-	}
 	listed := make(map[string]bool, len(kev))
 	for _, v := range kev {
 		listed[v.CVE] = true

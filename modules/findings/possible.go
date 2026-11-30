@@ -108,7 +108,7 @@ func (s *Service) possibleItemsOf(ctx context.Context, device string, review boo
 	if err != nil {
 		return nil, err
 	}
-	exploited, err := s.exploitedSet(ctx)
+	exploited, err := s.exploitedOf(ctx, questionCVEs(qs))
 	if err != nil {
 		return nil, err
 	}
@@ -233,6 +233,41 @@ func (s *Service) exploitedSet(ctx context.Context) (map[string]bool, error) {
 		out[v.CVE] = true
 	}
 	return out, nil
+}
+
+// exploitedOf is which of these CVEs are on the exploited lists (Feeds.Listed: those alone), not the whole list with its ranges
+// (Feeds.Vulns), which a read of the possible CVEs does not need.
+func (s *Service) exploitedOf(ctx context.Context, cves []string) (map[string]bool, error) {
+	if len(cves) == 0 {
+		return map[string]bool{}, nil
+	}
+	out, err := s.cfg.Feeds.Listed(ctx, cves)
+	if err != nil {
+		return nil, fmt.Errorf("findings: reading the exploited list: %w", err)
+	}
+	if out == nil {
+		out = map[string]bool{}
+	}
+	return out, nil
+}
+
+// questionCVEs is every CVE these questions ask about (a question's own, or each of a group's), once.
+func questionCVEs(qs []Question) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(c string) {
+		if c != "" && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	for _, q := range qs {
+		add(q.CVE)
+		for _, c := range q.Detail.CVEList {
+			add(c)
+		}
+	}
+	return out
 }
 
 // PossibleCounts is contract.ts PossibleCounts: the possible CVEs (open and proposals) but those reported only for an older build,

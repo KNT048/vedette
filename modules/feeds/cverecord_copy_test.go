@@ -139,6 +139,10 @@ func TestCVERecords_ReaderChangeReadsTheStoredCopiesWithoutDownload(t *testing.T
 		_, err := tx.ExecContext(t.Context(), `DELETE FROM feeds_cve_range WHERE cve = ? AND version_type LIKE 'vendor:%'`, briefCVE) // as the older reader stored it
 		return err
 	})
+	write(t, e.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_cve SET record_updated = NULL`) // an older reader stored none
+		return err
+	})
 	if owed, _ := e.svc.st.recordsOwed(t.Context(), o.url("/repo")); !owed {
 		t.Fatal("a cursor of an older reader is not owed a pull")
 	}
@@ -151,6 +155,9 @@ func TestCVERecords_ReaderChangeReadsTheStoredCopiesWithoutDownload(t *testing.T
 	}
 	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve_range WHERE cve = ? AND version_type = 'vendor:custom' AND product = 'esxi'`, briefCVE); n != 3 {
 		t.Fatalf("VMware's rows after the re-read: %d", n)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM feeds_cve WHERE cve = 'CVE-2026-7000' AND record_updated = '2026-10-01T12:00:00.000Z'`); n != 1 {
+		t.Fatal("the re-read from the copies did not store the record's dateUpdated")
 	}
 	cur, _ := e.svc.st.nvdCursor(t.Context(), selectorRecord)
 	if cur.URL != recordCursorURL(o.url("/repo")) || cur.Mode != modeDone || !cur.Until.Equal(before.Until) || !cur.From.Equal(before.From) {

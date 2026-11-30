@@ -544,7 +544,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(auditStore.get().some((e) => e.action === 'inventory.ignore')).toBe(false) // nothing before confirming
     const dialog = await screen.findByRole('dialog', undefined, T)
     expect(dialog).toHaveTextContent('when it touches a trap or the intrusion detection reports it')
-    expect(dialog).toHaveTextContent('It uses a private Wi-Fi address (da:a1:19:5c:77:01): when that changes, it comes back in To review as a new device.')
+    expect(dialog).toHaveTextContent('It uses a private Wi-Fi address (da:a1:19:5c:77:01): when that changes, it comes back in To review as a new device you can ignore again.')
     await user.click(within(dialog).getByRole('button', { name: 'Ignore device' }))
     expect(await screen.findByRole('list', { name: '1 new device not added yet' }, T)).toBeInTheDocument()
     expect(auditStore.get().some((e) => e.action === 'inventory.ignore')).toBe(true)

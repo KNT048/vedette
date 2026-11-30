@@ -225,8 +225,10 @@ func names(defs []provider.ToolDef) []string {
 
 func list(v any) []any { l, _ := v.([]any); return l }
 
-// history is every stored turn of the person's conversations, newest first, as GET /ai/conversations and /ai/conversations/{id} give them.
-func (a *api) history(user string) []any {
+// history is every stored turn of the operator's conversations, newest first, as GET /ai/conversations and /ai/conversations/{id} give
+// them (the questions of these tests are the operator's).
+func (a *api) history() []any {
+	const user = "operator"
 	a.t.Helper()
 	var out []any
 	for _, c := range list(a.want("GET", "/ai/conversations", user, "", 200, "")["items"]) {
@@ -328,7 +330,7 @@ func TestAskToolLoopAnswerTableAndLabels(t *testing.T) {
 		t.Fatal("device data reached the system prompt")
 	}
 	// the history, for the person who asked
-	items := a.history("operator")
+	items := a.history()
 	if len(items) != 1 || items[0].(map[string]any)["id"] != got["id"] || items[0].(map[string]any)["table"] == nil || len(list(items[0].(map[string]any)["answer"])) != 2 {
 		t.Fatalf("history = %v", items)
 	}
@@ -669,7 +671,7 @@ func TestAskDeadline(t *testing.T) {
 	if len(rows) != 1 || rows[0].Result != ai.ResultError || len(rows[0].Tools) != 1 || rows[0].Profile != "Claude" || !strings.Contains(rows[0].Summary, "used up its time") || rows[0].TokensIn != 14 {
 		t.Fatalf("row = %+v", rows)
 	}
-	if h := b.history("operator"); len(h) != 0 {
+	if h := b.history(); len(h) != 0 {
 		t.Fatalf("a question that did not finish was kept: %v", h)
 	}
 }
@@ -686,7 +688,7 @@ func TestAskProviderWithoutTools(t *testing.T) {
 	if len(rows) != 1 || rows[0].Result != ai.ResultError || !strings.Contains(rows[0].Summary, "accepted tool calls") {
 		t.Fatalf("row = %+v", rows)
 	}
-	if h := a.history("operator"); len(h) != 0 {
+	if h := a.history(); len(h) != 0 {
 		t.Fatalf("history = %v", h)
 	}
 }
@@ -775,7 +777,7 @@ func TestAskBlockedQuestionIsStoredHiddenAndCostsNothing(t *testing.T) {
 	if a.fake.total() != 0 || a.data.readCount() != 0 {
 		t.Fatal("a blocked question reached the provider or the data")
 	}
-	items := a.history("operator")
+	items := a.history()
 	if len(items) != 1 || items[0].(map[string]any)["question"] != ai.HiddenQuestion {
 		t.Fatalf("history = %v", items)
 	}
@@ -906,7 +908,7 @@ func TestAskAnswerStoppedByAnAfterHook(t *testing.T) {
 	if rows := a.activity(); len(rows) != 1 || rows[0].Result != ai.ResultBlockedByHook || rows[0].TokensIn == 0 || len(rows[0].Tools) != 1 {
 		t.Fatalf("row = %+v", rows)
 	}
-	if strings.Contains(fmt.Sprint(a.history("operator")), "ransomware activity") {
+	if strings.Contains(fmt.Sprint(a.history()), "ransomware activity") {
 		t.Fatal("the stopped answer was stored")
 	}
 }
@@ -974,7 +976,7 @@ func TestAskOverTheBudgetLowersNoLevel(t *testing.T) {
 // storedEverywhere returns every place the arguments of a call are kept: the answer, the history and the activity row.
 func (a *api) storedEverywhere(got map[string]any) string {
 	a.t.Helper()
-	return fmt.Sprint(got["tool_calls"]) + fmt.Sprint(a.history("operator")) + fmt.Sprintf("%+v", a.activity())
+	return fmt.Sprint(got["tool_calls"]) + fmt.Sprint(a.history()) + fmt.Sprintf("%+v", a.activity())
 }
 
 func TestAskMaskedToolArgumentsAreStoredMasked(t *testing.T) {
@@ -1138,7 +1140,7 @@ func TestAskNamesTheDocumentsItSent(t *testing.T) {
 	if len(sg) != 1 || sg[0].(map[string]any)["evidence"] != `From the question "When do the backups run?"; tools read: search_assets; documents: "backups.md"` {
 		t.Fatalf("suggestions = %v", sg)
 	}
-	if h := a.history("operator"); fmt.Sprint(h[0].(map[string]any)["citations"]) != fmt.Sprint(cites) {
+	if h := a.history(); fmt.Sprint(h[0].(map[string]any)["citations"]) != fmt.Sprint(cites) {
 		t.Fatalf("history citations = %v", h[0])
 	}
 	a.fake.play(turn{calls: []provider.ToolCall{call("search_assets", `{"port":3389}`)}}, turn{text: "None."})
@@ -1175,7 +1177,7 @@ func TestAskSuggestsOneMemoryOnlyWhenAllowed(t *testing.T) {
 	if len(sg) != 1 || sg[0].(map[string]any)["text"] != "SRV-AD is the only domain controller." || sg[0].(map[string]any)["evidence"] != `From the question "Which machines still expose RDP?"; tools read: search_assets` {
 		t.Fatalf("suggestions = %v", sg)
 	}
-	if h := a.history("operator"); len(h) == 0 || h[0].(map[string]any)["memories_suggested"] != float64(0) {
+	if h := a.history(); len(h) == 0 || h[0].(map[string]any)["memories_suggested"] != float64(0) {
 		t.Fatalf("history = %v", h)
 	}
 	// no tool was read: the fact would be the model's or the asker's word, so nothing is suggested; an answer that is only the line keeps it as text

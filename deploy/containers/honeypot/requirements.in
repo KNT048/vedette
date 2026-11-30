@@ -3,7 +3,10 @@ opencanary==0.9.10
 # with a fix (twisted CVE-2026-115775/6/8 and GHSA-vpp8-g58w-m8mp, pyasn1 CVE-2026-119194..7, urllib3 CVE-2026-97687/97689). The image
 # installs with --no-deps, so the pins do not bind at runtime. Lines marked "# override" are not given to pip (it would refuse them); lock.py
 # replaces the version of that name in the resolved set. zope.interface follows twisted (26.10 needs >=8). make honeypot-check proves OpenCanary runs.
+# setuptools (OpenCanary does not pin it) is held at 84.2.1, past the fix for GHSA-xmj3-9gf7-h52w (84.1.0), so a re-lock never goes
+# below it. The override also keeps a re-lock from raising it: raise it here by hand.
 twisted==26.10.0  # override
 zope.interface==8.7  # override
 pyasn1==0.6.5  # override
 urllib3==2.8.0  # override
+setuptools==84.2.1  # override

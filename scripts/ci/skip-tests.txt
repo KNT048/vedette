@@ -5,7 +5,7 @@
 #             (an expired flaky line is no longer skipped, and scripts/ci's guard test fails).
 # `go run ./scripts/ci skip` prints the -skip pattern. go test -skip matches names in every package: a name here must be unique.
 slow	TestResponseDirectoryKeepsTheOldestGatewayPastTheListCap	cmd/vedette	slow: 83 s wall time (2000 devices through the observation path); daily run	2026-11-12
-slow	TestSuiteThroughTheDispatcher modules/sensor-active	slow: 20 s wall time; daily run	2026-11-12
+slow	TestSuiteThroughTheDispatcher	modules/sensor-active	slow: reruns the package's env tests with the remote prober in a child process (160 s under -race); daily run	2026-11-30
 slow	TestSuiteThroughTheLink	modules/sensor-passive	slow: 19 s wall time; daily run	2026-11-12
 slow	TestE2EBoxHarnessHost	cmd/vedette	slow: 17 s wall time; daily run	2026-11-12
 slow	TestContract_Container_AnInvalidJournalIsMovedAsideAtStartKeepingTheLastThree	modules/host	slow: 14 s wall time; daily run	2026-11-12
@@ -30,9 +30,3 @@ slow	TestContract_Update_ARunWhosePutBackIsUnrecoverableMarksItAtOnceAndAuditsOn
 slow	TestReview_M2_RunsViewSaysEngineBusyAfterStop	modules/scan	slow: 4 s wall time; daily run	2026-11-12
 slow	TestReview_M2_NoNewRunWhileTheEngineIsBusy	modules/scan	slow: 4 s wall time; daily run	2026-11-12
 slow	TestContract_Bootstrap_CoreAndHoneypotMoveToTheLogVolumeTogether	modules/host	slow: 4 s wall time; daily run	2026-11-12
-flaky	TestRunsScanTheLANNowGoesOnWithTheWaitingPass modules/sensor-active	https://github.com/KNT048/vedette/issues/1342		2026-11-25
-flaky	TestContract_SelfUpdate_AnOrphanJournalAfterDispatchGatesWritesUntilItsPhaseEnds modules/host	https://github.com/KNT048/vedette/issues/1342		2026-11-25
-flaky	TestImportDoesNotBurnCPUOnHostileCells modules/inventory	https://github.com/KNT048/vedette/issues/1342		2026-11-25
-flaky	TestRestoreReadDuringTheHealthCheckShowsTheNewRun modules/core	https://github.com/KNT048/vedette/issues/1342		2026-11-25
-flaky	TestBoxZone_WithoutAHelperThatCanSetItGeneralSaysSo	modules/core	https://github.com/KNT048/vedette/issues/1342	2026-11-25
-flaky	TestScanningRunNow cmd/vedette	https://github.com/KNT048/vedette/issues/1534		2026-11-30

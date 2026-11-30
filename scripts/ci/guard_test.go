@@ -324,16 +324,27 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 		t.Error("ci.yml sets GOFLAGS: flags there reach go test unseen by this guard")
 	}
 	if got := len(regexp.MustCompile(`-count=|-shuffle`).FindAllString(code, -1)); got != 2 ||
-		!strings.Contains(code, "GOTESTFLAGS: ${{ github.event_name == 'schedule' && '-count=2 -shuffle=on -timeout=40m' || '' }}") {
-		t.Errorf("-count and -shuffle (they turn the test cache off) must be set by the daily schedule only (%d settings)", got)
+		!strings.Contains(code, "GOTESTFLAGS: ${{ (github.event_name == 'schedule' || inputs.daily) && '-count=2 -shuffle=on -timeout=40m' || '' }}") {
+		t.Errorf("-count and -shuffle (they turn the test cache off) must be set by the daily run only, scheduled or a manual daily one (%d settings)", got)
 	}
-	// Only the daily run uses -race (main's no-race test cache then serves pull requests). Only the daily run
-	// sets SKIPTESTS empty, so it alone runs the tests of skip-tests.txt.
+	// Only the daily run (the schedule, or a manual run with daily) uses -race; it never saves a cache on a push, so main's
+	// no-race test cache serves pull requests. Only the daily run sets SKIPTESTS empty, so it alone runs the tests of skip-tests.txt.
 	if got := len(regexp.MustCompile(`\b(RACE|SKIPTESTS)\b`).FindAllString(code, -1)); got != 6 ||
-		!strings.Contains(code, "RACE: ${{ github.event_name == 'schedule' && '-race' || '' }}") ||
-		!strings.Contains(code, "SKIPTESTS: ${{ github.event_name != 'schedule' && '1' || '' }}") ||
+		!strings.Contains(code, "RACE: ${{ (github.event_name == 'schedule' || inputs.daily) && '-race' || '' }}") ||
+		!strings.Contains(code, "SKIPTESTS: ${{ github.event_name != 'schedule' && !inputs.daily && '1' || '' }}") ||
 		!strings.Contains(code, `make test-go-shard SHARD=${{ matrix.shard }} RACE="$RACE" SKIPTESTS="$SKIPTESTS"`) {
 		t.Errorf("go-test must use -race and run the skip list in the daily run only (%d RACE/SKIPTESTS settings)", got)
+	}
+	// Only the schedule files the flaky issue: a manual daily run (any branch) tests the same way but never writes an issue, and no
+	// other job may write issues.
+	flaky := code[strings.Index(code, "\n  flaky:\n")+1:]
+	flaky = flaky[:regexp.MustCompile(`\n  [a-z]`).FindStringIndex(flaky)[0]]
+	if cond := regexp.MustCompile(`(?m)^    if: (.*)$`).FindStringSubmatch(flaky); cond == nil ||
+		!strings.HasPrefix(cond[1], "always() && github.event_name == 'schedule' && ") || strings.Contains(cond[1], "inputs.") {
+		t.Errorf("the flaky job must run only in the schedule: if = %v", cond)
+	}
+	if n := strings.Count(code, "issues: write"); n != 1 || !strings.Contains(flaky, "issues: write") {
+		t.Errorf("only the flaky job may write issues (%d jobs ask for it)", n)
 	}
 	if !regexp.MustCompile(`(?m)^SKIPTESTS \?= 1$`).MatchString(mk) ||
 		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) .*-skip "\$\$skip"`).FindAllString(mk, -1)) != 2 {

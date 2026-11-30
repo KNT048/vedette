@@ -41,6 +41,7 @@ func TestBoxZone_TheStartAlignsTheOperatingSystemOnceAndOnlyWhenItDiffers(t *tes
 	if e.handler.ZoneAlignedForTest() || e.timedatectlCalls() != 0 {
 		t.Fatal("aligned before setup was done")
 	}
+	e.handler.Close()        // the box restarts below: a second loop would align the zone too, and run timedatectl twice
 	e.setZone("Asia/Saigon") // an older version stored the alias; the operating system has only the current name
 	h := e.newHandlers(t, e.gate, 0)
 	eventuallyOS(t, "the start aligns the zone", func() bool { return h.ZoneAlignedForTest() })
@@ -59,6 +60,7 @@ func TestBoxZone_TheStartAlignsTheOperatingSystemOnceAndOnlyWhenItDiffers(t *tes
 		t.Fatalf("general = %s", g.Raw)
 	}
 	// A restart with the two equal: nothing runs, nothing is audited.
+	h.Close()
 	h2 := e.newHandlers(t, e.gate, 0)
 	eventuallyOS(t, "the second start looks", func() bool { return h2.ZoneAlignedForTest() })
 	if n := e.timedatectlCalls(); n != 1 {
@@ -74,6 +76,7 @@ func TestBoxZone_TheStartAlignsTheOperatingSystemOnceAndOnlyWhenItDiffers(t *tes
 func TestBoxZone_SavingTheZoneSetsTheOperatingSystemAndSaysHowItWent(t *testing.T) {
 	t.Parallel()
 	e := newOSEnv(t, osOpts{})
+	e.handler.Close() // only the handlers started below look at the zone
 	e.setZone("Asia/Ho_Chi_Minh")
 	e.handler = e.newHandlers(t, e.gate, 0)
 	eventuallyOS(t, "the start aligns the zone", func() bool { return e.handler.ZoneAlignedForTest() })
@@ -154,6 +157,9 @@ func TestBoxZone_WithoutAHelperThatCanSetItGeneralSaysSo(t *testing.T) {
 	t.Run("older helper and busy helper", func(t *testing.T) {
 		t.Parallel()
 		e := newOSEnv(t, osOpts{})
+		// Only the handlers started below, behind the older helper, look at the zone: the first loop would otherwise set it once
+		// setup reads as done.
+		e.handler.Close()
 		e.setZone("Asia/Ho_Chi_Minh")
 		zh := &zoneHost{Host: e.hh.Client}
 		older := error(&hostclient.Error{Status: http.StatusNotFound, Code: api.CodeUnknownCommand, Message: "unknown"})

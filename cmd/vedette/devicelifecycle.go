@@ -24,7 +24,7 @@ func registerLifecycle(d *deps, notifySvc *notify.Service, fs *feeds.Service) {
 	}
 	if d.Findings != nil {
 		h.Register(lifecycle.Participant{Name: "findings", DeviceMerged: d.Findings.DeviceMerged, DeviceSplit: d.Findings.DeviceSplit,
-			DeviceDeleted: d.Findings.DeviceDeleted, LinesDeleted: d.Findings.LinesDeleted, MergeCommitted: d.Findings.MergeCommitted,
+			DeviceDeleted: d.Findings.DeviceDeleted, LinesDeleted: d.Findings.LinesDeleted, LineSplit: d.Findings.LineSplit, MergeCommitted: d.Findings.MergeCommitted,
 			DeleteCommitted: d.Findings.DeleteCommitted})
 	}
 	h.Register(lifecycle.Participant{Name: "mitigation", FindingFolded: mitigation.FindingFolded})

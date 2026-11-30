@@ -425,34 +425,36 @@ func (s *Service) MergePreview(ctx context.Context, into string, from []string) 
 		args[1:]...).Scan(&out.Moves.Readings); err != nil {
 		return MergePreview{}, fmt.Errorf("inventory: read software: %w", err)
 	}
-	// a line of a device taken is shared when the kept device, or a device taken before it, has the same product and train
-	lines, err := tx.QueryContext(ctx, `SELECT asset_id, product_key, line FROM inv_software WHERE state = 'present' AND asset_id IN `+in, args...) //nolint:gosec // in is only placeholders
+	// a line of a device taken is shared when the kept device, or a device taken before it, has the same product and train on a line of
+	// the same installation, or where one of the two is not known (foldSoftware)
+	lines, err := tx.QueryContext(ctx, `SELECT asset_id, product_key, line, install FROM inv_software WHERE state = 'present' AND asset_id IN `+in, args...) //nolint:gosec // in is only placeholders
 	if err != nil {
 		return MergePreview{}, fmt.Errorf("inventory: read software: %w", err)
 	}
-	byDevice := map[string][][2]string{}
+	byDevice := map[string][][3]string{}
 	for lines.Next() {
-		var a, k, l string
-		if err := lines.Scan(&a, &k, &l); err != nil {
+		var a, k, l, inst string
+		if err := lines.Scan(&a, &k, &l, &inst); err != nil {
 			_ = lines.Close()
 			return MergePreview{}, fmt.Errorf("inventory: read software: %w", err)
 		}
-		byDevice[a] = append(byDevice[a], [2]string{k, l})
+		byDevice[a] = append(byDevice[a], [3]string{k, l, inst})
 	}
 	if err := errors.Join(lines.Err(), lines.Close()); err != nil {
 		return MergePreview{}, fmt.Errorf("inventory: read software: %w", err)
 	}
-	have := map[[2]string]bool{}
+	have := map[[2]string][]string{} // product and train -> the installations of the lines held
 	for _, kl := range byDevice[into] {
-		have[kl] = true
+		have[[2]string{kl[0], kl[1]}] = append(have[[2]string{kl[0], kl[1]}], kl[2])
 	}
 	for _, f := range from {
 		for _, kl := range byDevice[f] {
-			if have[kl] {
+			k := [2]string{kl[0], kl[1]}
+			if slices.ContainsFunc(have[k], func(inst string) bool { return inst == kl[2] || inst == "" || kl[2] == "" }) {
 				out.Moves.SoftwareShared++
 			} else {
 				out.Moves.SoftwareNew++
-				have[kl] = true
+				have[k] = append(have[k], kl[2])
 			}
 		}
 	}
@@ -849,7 +851,7 @@ func (s *Service) moveInterface(ctx context.Context, tx *sql.Tx, from, to, addr 
 	for _, m := range list {
 		r := m.r
 		r.Addr = ""
-		target, err := s.lineOf(ctx, tx, to, lineIdentity{productKey: m.key, line: m.train, vendor: m.vendor, product: m.product}, r)
+		target, err := s.lineOf(ctx, tx, to, lineIdentity{productKey: m.key, line: m.train, vendor: m.vendor, product: m.product}, r, nil) // a scan's reading: by its release
 		if err != nil {
 			return err
 		}

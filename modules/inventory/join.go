@@ -631,7 +631,7 @@ var genericNames = regexp.MustCompile(`^(iphone|ipad|ipod|imac|mac|macbook|macbo
 	`switch|router|ap|gateway|mikrotik|amnesiac|k8s-worker|k8s-master|node|worker|vm)(-\d+)?$`)
 
 // defaultPrefixes are names a system makes from its model or a random suffix (Samsung "Galaxy-A52", Google "Pixel-7", Windows
-// "DESKTOP-7GH2K1L", "LAPTOP-…", "WIN-…", Android "android-<hex>"): the model is shared by many devices, the suffix is not chosen
+// "DESKTOP-4D5E6F7", "LAPTOP-…", "WIN-…", Android "android-<hex>"): the model is shared by many devices, the suffix is not chosen
 // by a person, so such a name says nothing about one machine.
 var defaultPrefixes = regexp.MustCompile(`^(galaxy|pixel|redmi|oneplus|xiaomi|huawei|oppo|vivo|desktop|laptop|win|android)-`)
 
@@ -973,30 +973,52 @@ func agentOrphan(ctx context.Context, tx *sql.Tx, id string) (string, string, er
 	return ids[0], "the agent bound to this device reports the card " + card.String + " and its address went to this device", nil
 }
 
-// foldSoftware folds each software line device from holds that device into holds too (the same product and train) into into's line,
-// before from's lines move: every reading of from's line moves to into's line, and of two readings of the same source and instance
+// foldSoftware folds each software line device from holds that device into holds too (the same product, train and installation) into
+// into's line, before from's lines move. A line pairs with into's line of the same installation, else a line whose installation is not
+// known pairs with one line of the other (the one at the same release first); each line folds at most once, so two installations of one
+// device never fold together (INV-54), and a kept line of no known installation takes the folded line's: every reading of from's line moves to into's line, and of two readings of the same source and instance
 // the newer one stays (a person's entry included). into's line is settled again. It returns the id of every line it removed mapped
 // to the line that stays (lifecycle.Merge.Software), so the modules that point at a software line follow it; the folded lines are
 // deleted after the participants ran (dropFoldedLines). Nothing else is removed: the lines left on from move with their ids.
 func foldSoftware(ctx context.Context, tx *sql.Tx, s *Service, from, into string) (map[string]string, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT f.id, i.id, f.state, i.state, ifnull(f.not_installed_at, ''), ifnull(f.not_installed_by, '')
-		FROM inv_software f JOIN inv_software i ON i.asset_id = ?2 AND i.product_key = f.product_key AND i.line = f.line WHERE f.asset_id = ?1 ORDER BY f.id`, from, into)
+	rows, err := tx.QueryContext(ctx, `SELECT f.id, i.id, f.state, i.state, ifnull(f.not_installed_at, ''), ifnull(f.not_installed_by, ''), f.install, i.install,
+		(ifnull(f.version, '') <> '' AND f.version = i.version) OR (ifnull(f.pkg_version, '') <> '' AND f.pkg_version = i.pkg_version)
+		FROM inv_software f JOIN inv_software i ON i.asset_id = ?2 AND i.product_key = f.product_key AND i.line = f.line WHERE f.asset_id = ?1
+		ORDER BY f.id, i.first_seen, i.id`, from, into)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read the software both devices hold: %w", err)
 	}
-	type fold struct{ gone, kept, goneState, keptState, markedAt, markedBy string }
-	var folds []fold
+	type fold struct {
+		gone, kept, goneState, keptState, markedAt, markedBy, goneInstall, keptInstall string
+		sameRelease                                                                    bool
+	}
+	var pairs []fold
 	for rows.Next() {
 		var f fold
-		if err := rows.Scan(&f.gone, &f.kept, &f.goneState, &f.keptState, &f.markedAt, &f.markedBy); err != nil {
+		if err := rows.Scan(&f.gone, &f.kept, &f.goneState, &f.keptState, &f.markedAt, &f.markedBy, &f.goneInstall, &f.keptInstall, &f.sameRelease); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read the software both devices hold: %w", err)
 		}
-		folds = append(folds, f)
+		pairs = append(pairs, f)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, fmt.Errorf("inventory: read the software both devices hold: %w", err)
 	}
+	var folds []fold
+	used := map[string]bool{} // line ids are unique across devices
+	take := func(ok func(f fold) bool) {
+		for _, f := range pairs {
+			if !used[f.gone] && !used[f.kept] && ok(f) {
+				used[f.gone], used[f.kept] = true, true
+				folds = append(folds, f)
+			}
+		}
+	}
+	unknown := func(f fold) bool { return f.goneInstall == "" || f.keptInstall == "" }
+	take(func(f fold) bool { return f.goneInstall == f.keptInstall })
+	take(func(f fold) bool { return unknown(f) && f.sameRelease })
+	take(unknown)
+	slices.SortFunc(folds, func(a, b fold) int { return strings.Compare(a.gone, b.gone) })
 	var out map[string]string
 	now := s.now()
 	for _, f := range folds {
@@ -1029,6 +1051,11 @@ func foldSoftware(ctx context.Context, tx *sql.Tx, s *Service, from, into string
 		if f.markedAt != "" && f.keptState != stateNotInstalled {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET state = CASE WHEN state = 'removed' THEN 'removed' ELSE 'not_installed' END,
 				not_installed_at = ?, not_installed_by = ? WHERE id = ? AND not_installed_at IS NULL`, f.markedAt, nullStr(f.markedBy), f.kept); err != nil {
+				return nil, fmt.Errorf("inventory: fold software: %w", err)
+			}
+		}
+		if f.keptInstall == "" && f.goneInstall != "" {
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, f.goneInstall, f.kept); err != nil {
 				return nil, fmt.Errorf("inventory: fold software: %w", err)
 			}
 		}

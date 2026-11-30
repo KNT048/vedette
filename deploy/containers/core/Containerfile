@@ -67,7 +67,7 @@ RUN set -eu; \
 # The licence texts of osquery (Apache-2.0 section 4(a): a copy of the licence goes with every redistribution; the files are offered under Apache-2.0,
 # the GPL-2.0 text goes with them because the project is dual-licensed). They are the files of the osquery 5.24.1 source tree (LICENSE,
 # LICENSE-Apache-2.0, LICENSE-GPL-2.0), kept in the repository next to PINS; the build checks each against its pinned SHA-256, so an edited text fails it.
-# The packages are not opened at build time (they are not extracted or read; ~80 MB), the texts come from the tag the packages are built from.
+# The packages are not opened at build time (they are not extracted or read; about 130 MB for the five files), the texts come from the tag the packages are built from.
 COPY deploy/osquery/LICENSE deploy/osquery/LICENSE-Apache-2.0 deploy/osquery/LICENSE-GPL-2.0 /lic/
 RUN set -eu; \
     . /pins/osquery.pins; \

@@ -5,7 +5,7 @@
 //   - inside a <DialogContent> element, or in the opening tag of a dialog component (a name that ends in Dialog or starts with
 //     Confirm, such as <DeleteDialog onConfirm={…}>, which runs its action from inside);
 //   - or in a local function (`const go = (…) => {…}`, `function go(…) {…}`) or a hook value (`const m = useX({ onError: … })`)
-//     that such a place names.
+//     that such a place names (`go`, `flow.go`; `m.go.isPending` and `error={m.go}` read a mutation, not a local `go`).
 // A named exception carries `dialog-toast: <reason>` on the toast's line or one of the two lines above it, and is listed in ALLOWED
 // with the same file and the number of toasts it covers.
 import { readdirSync, readFileSync } from 'node:fs'
@@ -15,7 +15,17 @@ import { describe, expect, it } from 'vitest'
 const SRC = resolve(process.cwd(), 'src') // vitest runs from web/
 
 /** The named exceptions: a toast that is not the failure of the dialog's own action. */
-const ALLOWED: { file: string; count: number; why: string }[] = []
+const ALLOWED: { file: string; count: number; why: string }[] = [
+  { file: 'features/core/CommunitySection.tsx', count: 1, why: 'the two switches toast; the relay address dialog says its failure under the field' },
+  { file: 'features/core/DataSection.tsx', count: 1, why: 'the page download buttons; the backup dialog has its own mutation of the same name' },
+  { file: 'features/exposure/IssuesPanel.tsx', count: 1, why: 'Reopen from a row or the selection bar; from the issue dialog it shows in the footer' },
+  { file: 'features/exposure/ScanBar.tsx', count: 1, why: 'Scan now without a confirmation dialog; the confirmation shows a refusal in its footer' },
+  { file: 'features/findings/AskDialog.tsx', count: 1, why: 'Undo, in the success toast, runs after the dialog has closed' },
+  { file: 'features/inventory/SnmpCard.tsx', count: 1, why: 'the result of Check now (the device did not answer), not a failed request' },
+  { file: 'features/notify/ChannelsSettings.tsx', count: 2, why: 'a test send reports its result as a toast and in the row, after the dialog has closed' },
+  { file: 'features/notify/NewChannel.tsx', count: 2, why: 'Save and test: the test result after the dialog has closed' },
+  { file: 'features/scanning/EnginesTab.tsx', count: 1, why: 'the engine switch without a dialog, or its retry after the scope dialog has saved and closed' },
+]
 
 function sources() {
   return ['features', 'components', 'app'].flatMap((root) => readdirSync(join(SRC, root), { recursive: true, encoding: 'utf8' })
@@ -76,9 +86,11 @@ export function dialogToasts(text: string): number[] {
   }
   const hits = new Set<number>()
   for (const [from, to] of dialogSpans(text)) {
-    const span = text.slice(from, to)
+    // what a footer's or a confirm's error= names is the mutation it reads, not a function the dialog runs
+    const span = text.slice(from, to).replace(/\berror=\{[\w$.]*\}/g, (m) => ' '.repeat(m.length)) // same length: offsets stay
     for (const t of span.matchAll(/toast\.error\(/g)) hits.add(from + t.index)
-    for (const [name, at] of named) if (new RegExp(`\\b${name}\\b`).test(span)) at.forEach((a) => hits.add(a))
+    // the name, or a property of that name passed on (`flow.run`); not an object read through (`m.install.isPending` is a mutation)
+    for (const [name, at] of named) if (new RegExp(`(?<![\\w$.])${name}\\b|(?<![\\w$])${name}\\b(?!\\.)`).test(span)) at.forEach((a) => hits.add(a))
   }
   return [...hits].map((i) => text.slice(0, i).split('\n').length).sort((a, b) => a - b)
 }
@@ -108,6 +120,9 @@ describe('dialog error guard', () => {
     expect(dialogToasts(`const go = () => m.mutate(1, {\n  onError: (e) => toast.error(errMsg(e)),\n})\nreturn <DialogContent title="x"><Button onClick={go} /></DialogContent>`)).toEqual([2])
     expect(dialogToasts(`const del = useDelete({ onError: (e) => toast.error(errMsg(e)) })\nreturn <Dialog><DialogContent title="x"><Button onClick={() => del.mutate(id)} /></DialogContent></Dialog>`)).toEqual([1])
     expect(dialogToasts(`<DeleteDialog open name={n} onConfirm={() => act.remove.mutate(undefined, {\n  onError: (e) => toast.error(errMsg(e)) })} />`)).toEqual([2])
+    // a local function a dialog does not name is not read, even when the dialog reads a property of the same name
+    expect(dialogToasts(`const install = (s) => m.install.mutate(s, { onError: (e) => toast.error(errMsg(e)) })\n<Button onClick={() => install('x')} />\n<DialogContent title="x"><Button busy={m.install.isPending} onClick={() => m.install.mutate('all')} /><DialogFooter error={m.install} /></DialogContent>`)).toEqual([])
+    expect(dialogToasts(`function run() {\n  m.mutate(1, { onError: (e) => toast.error(errMsg(e)) })\n}\nreturn <DialogContent title="x"><Button onClick={flow.run} /></DialogContent>`)).toEqual([2])
     // a toast outside any dialog (a row button, a switch) is not read
     expect(dialogToasts(`<Button onClick={() => m.mutate(1, { onError: (e) => toast.error(errMsg(e)) })} />\n<DialogContent title="x"><DialogFooter error={m} /></DialogContent>`)).toEqual([])
   })

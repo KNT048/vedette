@@ -198,7 +198,7 @@ func (w *omWire) Scan(_ context.Context, st ScanTarget) (Content, error) {
 
 // ScanServices is nmap's deep sweep of every TCP port, with service identification of the open ones.
 func (w *omWire) ScanServices(_ context.Context, st ScanTarget, ip netip.Addr) (ServiceScan, error) {
-	if ip.String() != st.Value {
+	if (st.Kind == KindDomain && ip.String() != w.ip) || (st.Kind != KindDomain && ip.String() != st.Value) {
 		return ServiceScan{}, errors.New("asked for another address than the target")
 	}
 	if w.nmapErr != nil {
@@ -206,9 +206,9 @@ func (w *omWire) ScanServices(_ context.Context, st ScanTarget, ip netip.Addr) (
 	}
 	s := ServiceScan{Ports: 65535}
 	for _, port := range omPorts() {
-		switch w.answer(omSweep, st.Value, port) {
+		switch w.answer(omSweep, ip.String(), port) {
 		case omSynAck:
-			s.Services = append(s.Services, ServiceRow{IP: st.Value, Port: port, Name: "http", Product: "nginx", Version: "1.27.0", Method: "probed"})
+			s.Services = append(s.Services, ServiceRow{IP: ip.String(), Port: port, Name: "http", Product: "nginx", Version: "1.27.0", Method: "probed"})
 		case omReset:
 			s.Refused = true
 		}
@@ -277,6 +277,7 @@ const (
 	omTyped                     // a public IP the customer typed and proved (a VPS, a host elsewhere): reached over the Internet
 	omDomain                    // a proved domain whose name points at a hosting address, checked by name (no testing terms)
 	omDomainOnBox               // a proved domain whose name points at the box's own IP (port-scanned there; no testing terms)
+	omDomainDeep                // a proved domain with its testing terms whose name points at a hosting address: deep-scanned there
 )
 
 // omStep is the outcome a row wants of one step of the run.
@@ -455,6 +456,14 @@ var omRows = []omRow{
 		now:    omOnly(omPath(omHost(omReset, 22), omSilence, 80, 443), omSweep, omHost(omReset, 22, 80, 443)),
 		want: omWant{open: []int{22, 80, 443}, run: corerun.Partial,
 			steps: []omStep{{stepNamePortsDeep, corerun.Partial}}},
+	},
+
+	{
+		// The same failure inside a domain's deep scan: nmap fails on the name's hosting address, so that address's step ends partly
+		// done (its ports are not known this run). The run follows its steps: partly done, never "done" with every step counted.
+		name: "domain_deep/open_before/sweep_failed_on_the_names_address", kind: omDomainDeep,
+		before: []omNet{omHost(omReset, 80, 443)}, now: omHost(omReset, 80, 443), nmapErr: errors.New("nmap exited 1"),
+		want: omWant{open: []int{80, 443}, run: corerun.Partial, line: []string{ipB, "service identification did not finish"}},
 	},
 
 	// ---- a middlebox that answers some ports for every destination ----
@@ -685,6 +694,12 @@ func newOMEnv(t *testing.T, kind omKind) *omEnv {
 	case omDomain:
 		v := e.addVerifiedDomain()
 		o.id, o.ip = v.ID, ipB
+	case omDomainDeep:
+		v := e.addVerifiedDomain()
+		dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{}}
+		dns.point("www."+v.Value, ipB)
+		e.svc.cfg.Resolver, e.svc.cfg.DomainFence = dns, &fakeFence{} // the re-check of the name, and the host's fence: its deep steps run
+		o.id, o.ip = v.ID, ipB
 	case omDomainOnBox:
 		ips := e.detect(ipA)
 		if _, err := e.commit(ips[0].ID); err != nil {
@@ -905,6 +920,26 @@ func TestObservationMatrix_EveryDoneStepSaysWhatItDid(t *testing.T) {
 			for _, st := range d.Steps {
 				if st.Status == corerun.Done && strings.TrimSpace(noteOf(st)) == "" {
 					t.Errorf("step %q is done with no note", st.Name)
+				}
+			}
+		})
+	}
+}
+
+// TestObservationMatrix_ARunIsNeverDoneWithAStepThatIsNot: in every row, a run with a step that ended partly done or failed ends
+// partly done (or failed) itself, never done: a step short of what it should have done is a problem of the run.
+func TestObservationMatrix_ARunIsNeverDoneWithAStepThatIsNot(t *testing.T) {
+	t.Parallel()
+	for _, row := range omRows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			_, d, _ := runRow(t, row)
+			if d.Status != corerun.Done {
+				return
+			}
+			for _, st := range d.Steps {
+				if st.Status == corerun.Partial || st.Status == corerun.Failed {
+					t.Errorf("the run is done, but step %q is %s (%q)", st.Name, st.Status, noteOf(st))
 				}
 			}
 		})

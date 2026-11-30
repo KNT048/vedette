@@ -155,9 +155,30 @@ func (rs *runSteps) problem(why string) {
 	}
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
+	rs.problemLocked(why)
+}
+
+func (rs *runSteps) problemLocked(why string) {
 	if !slices.Contains(rs.problems, why) {
 		rs.problems = append(rs.problems, why)
 	}
+}
+
+// stepProblemLocked makes a step that ended partly done or failed a problem of the run, "<step>: <note>", unless a problem recorded
+// before already says it (the note holds it): the run's outcome follows every step, so no step can end short of what it should
+// have done while the run says done.
+func (rs *runSteps) stepProblemLocked(name, note string) {
+	note = strings.TrimSpace(note)
+	for _, p := range rs.problems {
+		if note != "" && strings.Contains(note, p) {
+			return
+		}
+	}
+	why := name + ": did not finish."
+	if note != "" {
+		why = name + ": " + note
+	}
+	rs.problemLocked(clipText(why, 500))
 }
 
 // result is res with the run's problems: a run that would end done with one ends partly done, its first problem (and how many more)
@@ -175,7 +196,7 @@ func (rs *runSteps) result(res corerun.Result) corerun.Result {
 	if n := len(rs.problems) - 1; n > 0 {
 		why = fmt.Sprintf("%s (and %s)", strings.TrimSuffix(why, "."), plural(n, "more problem"))
 	}
-	if res.Error != "" {
+	if res.Error != "" && !strings.Contains(why, res.Error) {
 		why = res.Error + "; " + why
 	}
 	return corerun.Result{Status: corerun.Partial, Error: clipText(why, 1000)}
@@ -334,9 +355,14 @@ func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Statu
 	if st.state != corerun.Running {
 		return
 	}
+	// own: the step ended short by itself (partly done or failed), not only by the incomplete reasons below, which record their own
+	// problem where they are said
+	own, ownNote := how == corerun.Partial || how == corerun.Failed, note
 	if why := rs.incomplete[key]; why != "" && (how == corerun.Done || how == corerun.Partial) { // a port stopped answering: never "done"
 		how = corerun.Partial
-		note = strings.TrimSpace(note + " " + why)
+		if !strings.Contains(note, why) {
+			note = strings.TrimSpace(note + " " + why)
+		}
 	}
 	c, cancel := wctx(ctx)
 	defer cancel()
@@ -349,6 +375,9 @@ func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Statu
 		return
 	}
 	st.state, st.noted = how, note != ""
+	if own {
+		rs.stepProblemLocked(st.name, ownNote)
+	}
 	rs.dropPending(key)
 	word := map[corerun.Status]string{corerun.Done: "Done", corerun.Partial: "Partly done", corerun.Failed: "Failed", corerun.Stopped: "Stopped"}[how]
 	level := map[corerun.Status]corerun.Level{corerun.Done: corerun.Info, corerun.Partial: corerun.Warn, corerun.Failed: corerun.Error, corerun.Stopped: corerun.Warn}[how]

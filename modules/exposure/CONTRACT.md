@@ -184,11 +184,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   target. Every consumer reads the verdict only: the rows (INV-22), the engines (the open ports; a lost port gets no engine), the
   run's outcome (partly done when a port open before is `filtered`, or any port is `lost`, `unreached` or `unknown`, or a step
   failed or was cut, such as a deep sweep that missed ports the runner saw moments before; failed `unreachable` when the box is
-  offline, INV-41) and the customer's words: one function (`vantageLines`) writes one line per address and fact from the reason,
+  offline, INV-41; every step of the run that ends partly done or failed, a domain's address step included, is a problem of the
+  run, "<step>: <note>" unless a problem said before already covers it (`runsteps.go` `stepProblemLocked`), so a run is never done
+  with a step that is not; the deep scan's cap, "Addresses left for the next scans", is a skip by design, said in its own lines,
+  and makes no run partly done: `TestRunOutcome_ADomainAddressStepPartlyDoneMakesTheRunPartlyDone`,
+  `TestRunOutcome_AddressesLeftForTheNextScansKeepTheRunDone`) and the customer's words: one function (`vantageLines`) writes one line per address and fact from the reason,
   the NAT-loopback hint only for the loopback vantage, "allow this box's public IP <ip> during [deep] scans" otherwise, and the
   run's log and its reason use the same text. The verdicts are the run's items of kind `verdict` (subject `ip:port`, outcome the
-  verdict, `open_unchecked` for an open port whose path was not checked). The 26 rows of `TestObservationMatrix` (and its guard,
-  every done step has a note) are the cases: a new vantage case is a new row first. `TestVerdicts_OneVerdictPerAddressAndPort`,
+  verdict, `open_unchecked` for an open port whose path was not checked). The rows of `TestObservationMatrix` (and its guards:
+  every done step has a note, `TestObservationMatrix_ARunIsNeverDoneWithAStepThatIsNot`) are the cases: a new vantage case is a new row first. `TestVerdicts_OneVerdictPerAddressAndPort`,
   `TestVerdicts_ProbesThatMissedAClosedPort`, `TestVerdicts_TheLinesSayTheReason`.
 - **INV-41** A scan to which nothing of the target answered while the box could not reach the public IP services either (INV-2,
   one round asked only then) is incomplete: it ends failed with 502 `unreachable` saying the box could not reach the target, and

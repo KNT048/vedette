@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -51,6 +52,35 @@ func (c *recordCache) put(stamp, cve string, r findings.CVERecordText) {
 	if c.stamp == stamp { // a newer stamp replaced the map meanwhile: what was read under the old one is not kept
 		c.m[cve] = r
 	}
+}
+
+// refreshRecords reads again the records kept now and puts them in at once under stamp (the stamps read before), as refreshPinned
+// does for the entries: a list never finds them missing while they are read. Nothing is put in when a stamp moved during the read.
+func (c possibleChecker) refreshRecords(ctx context.Context, stamp string, now time.Time) error {
+	if c.records == nil {
+		return nil
+	}
+	c.records.mu.Lock()
+	cves := slices.Collect(maps.Keys(c.records.m))
+	c.records.mu.Unlock()
+	if len(cves) == 0 {
+		return nil
+	}
+	fresh := make(map[string]findings.CVERecordText, len(cves))
+	for _, cve := range cves {
+		r, err := c.readRecord(ctx, cve)
+		if err != nil {
+			return err
+		}
+		fresh[cve] = cloneRecord(r)
+	}
+	if moved, err := feedsStamps(ctx, c.feeds); err != nil || moved != stamp {
+		return err
+	}
+	c.records.mu.Lock()
+	c.records.m, c.records.stamp, c.records.at = fresh, stamp, now
+	c.records.mu.Unlock()
+	return nil
 }
 
 // clone gives each caller its own slices of a kept answer.

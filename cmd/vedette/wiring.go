@@ -387,9 +387,16 @@ type vulnCache struct {
 	stamp string
 	vulns []findings.Vuln // read only once built: the matcher never changes it
 	// reading: closed when the read of readingStamp's list ends. Every list, list page and match of a box asks for the same list
-	// at once after a start or a pull (about 5 s on a small box, several times that while each read its own copy).
+	// at once after a start or a pull (about 5 s on a small box, several times that while each read its own copy). Each read has a
+	// number (reads); the list kept is the one of the latest read that ended well (vulnsRead), never one that began before it.
 	reading      chan struct{}
 	readingStamp string
+	reads        uint64
+	vulnsRead    uint64
+	// askedAt: when a person's read (not the warm-reads job's) last asked for the list or pinned entries (warmreads.go)
+	askedAt time.Time
+	// testRead and testWait, in tests only: called when a read of the list starts and when a reader starts waiting for one
+	testRead, testWait func()
 	// productsStamp and products: feeds' RangeProducts as read under that stamp
 	productsStamp string
 	products      []feeds.RangeProduct
@@ -472,41 +479,81 @@ func (a findingsFeeds) Vulns(ctx context.Context) ([]findings.Vuln, error) {
 	if a.cache == nil {
 		return a.readVulns(ctx)
 	}
-	stamp, err := a.st.MatchStamp(ctx)
-	if err != nil {
-		return nil, err
-	}
 	c := a.cache
+	c.noteAsk(ctx)
 	for {
+		stamp, err := a.st.MatchStamp(ctx) // read again after a wait: a reader joins the newest read
+		if err != nil {
+			return nil, err
+		}
 		c.mu.Lock()
 		if c.vulns != nil && c.stamp == stamp {
 			v := c.vulns
 			c.mu.Unlock()
 			return v, nil
 		}
-		if c.reading != nil && c.readingStamp == stamp { // one read at a time: the callers of the same stamp wait for it
-			ch := c.reading
+		if c.reading != nil && c.readingStamp == stamp { // one read at a time per stamp: its callers wait for it
+			ch, wait := c.reading, c.testWait
 			c.mu.Unlock()
+			if wait != nil {
+				wait()
+			}
 			select {
 			case <-ch:
-				continue // its list, or the next caller reads when it failed
+				continue // its list, or a new read when it failed
 			case <-ctx.Done():
 				return nil, ctx.Err()
 			}
 		}
 		ch := make(chan struct{})
+		c.reads++
 		c.reading, c.readingStamp = ch, stamp
+		n, hook := c.reads, c.testRead
 		c.mu.Unlock()
-		out, err := a.readVulns(ctx)
+		return a.readShared(context.WithoutCancel(ctx), stamp, n, ch, hook) // the others wait for it: the first caller leaving ends nothing
+	}
+}
+
+// readShared is the read number n of stamp's list that the others wait for on ch.
+func (a findingsFeeds) readShared(ctx context.Context, stamp string, n uint64, ch chan struct{}, hook func()) ([]findings.Vuln, error) {
+	c := a.cache
+	defer func() { // also on a panic: nobody waits forever
 		c.mu.Lock()
-		if err == nil { // the stamp was read first: the list is at least as new as it
-			c.stamp, c.vulns = stamp, out
+		if c.reading == ch { // a read of a newer stamp may have taken the mark
+			c.reading = nil
 		}
-		c.reading = nil
 		c.mu.Unlock()
 		close(ch)
-		return out, err
+	}()
+	if hook != nil {
+		hook()
 	}
+	out, err := a.readVulns(ctx)
+	if err == nil {
+		c.mu.Lock()
+		if n > c.vulnsRead { // the stamp was read first: the list is at least as new as it; a later read's list stays
+			c.stamp, c.vulns, c.vulnsRead = stamp, out, n
+		}
+		c.mu.Unlock()
+	}
+	return out, err
+}
+
+// warmKey marks the warm-reads job's reads: they are not a person's (noteAsk).
+type warmKey struct{}
+
+// noteAsk records a person's read of the kept data: the warm-reads job keeps it warm while someone uses findings.
+func (c *vulnCache) noteAsk(ctx context.Context) {
+	if ctx.Value(warmKey{}) != nil {
+		return
+	}
+	now := time.Now()
+	if c.now != nil {
+		now = c.now()
+	}
+	c.mu.Lock()
+	c.askedAt = now
+	c.mu.Unlock()
 }
 
 func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
@@ -596,6 +643,7 @@ func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) 
 // now (one MatchSet of them) and kept. Each entry is the one MatchSet gives for the same CVEs: a pinned read's entry never depends on the
 // other CVEs asked with it.
 func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings.Vuln, error) {
+	a.cache.noteAsk(ctx)
 	ms, err := a.st.MatchStamp(ctx)
 	if err != nil {
 		return nil, err
@@ -654,6 +702,53 @@ func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings
 	}
 	slices.SortFunc(out, func(x, y findings.Vuln) int { return strings.Compare(x.CVE, y.CVE) })
 	return out, nil
+}
+
+// refreshPinned reads again the entries of the CVEs kept now (whatever stamp they were read under) and puts them in at once under
+// stamp, the stamps read before: a reader never finds them missing while they are read (the warm-reads job, before they expire or
+// once a stamp moved). Nothing is put in when a stamp moved during the read.
+func (a findingsFeeds) refreshPinned(ctx context.Context, stamp string, now time.Time) error {
+	c := a.cache
+	c.mu.Lock()
+	cves := slices.Collect(maps.Keys(c.pinned))
+	c.mu.Unlock()
+	if len(cves) == 0 {
+		return nil
+	}
+	read, err := a.matchSet(ctx, findings.MatchScope{Pinned: cves})
+	if err != nil {
+		return err
+	}
+	fresh := make(map[string]*findings.Vuln, len(cves))
+	for _, cve := range cves {
+		fresh[cve] = nil // kept as absent unless read
+	}
+	for i := range read {
+		if _, asked := fresh[read[i].CVE]; asked {
+			v := clipVuln(read[i])
+			fresh[read[i].CVE] = &v
+		}
+	}
+	if now, err := feedsStamps(ctx, a.st); err != nil || now != stamp {
+		return err
+	}
+	c.mu.Lock()
+	c.pinned, c.pinnedStamp, c.pinnedAt = fresh, stamp, now
+	c.mu.Unlock()
+	return nil
+}
+
+// feedsStamps is MatchStamp and PullStamp as the kept entries and records key on them.
+func feedsStamps(ctx context.Context, st *feeds.Store) (string, error) {
+	ms, err := st.MatchStamp(ctx)
+	if err != nil {
+		return "", err
+	}
+	ps, err := st.PullStamp(ctx)
+	if err != nil {
+		return "", err
+	}
+	return ms + "\x00" + ps, nil
 }
 
 // matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries).
@@ -1257,7 +1352,9 @@ func buildServices(ctx context.Context, d *deps) error {
 		return fmt.Errorf("ai: %w", err)
 	}
 	// a check of possible findings reads a CVE's references and asks the AI through this door (findings imports neither)
-	d.Findings.SetChecker(possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg, records: &recordCache{}})
+	checker := possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg, records: &recordCache{}}
+	d.FindingsChecker = &checker // the warm-reads job renews its kept records (warmreads.go)
+	d.Findings.SetChecker(checker)
 	d.AI.OnSettingsChanged(d.Findings.ResumeResearch) // a raised budget or the research turned on goes on at once
 	// software no standard data names is identified by the AI among the catalogue's products through this door (aiidentity.go)
 	ident := softwareIdentifier{feeds: fs.Store(), ai: d.AI, inv: inv}

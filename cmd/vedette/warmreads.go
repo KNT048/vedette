@@ -9,59 +9,84 @@ import (
 	"github.com/knt048/vedette/modules/findings"
 )
 
-// The findings reads (By device, By fix, Review, Home, a CVE's page) rest on kept data of the catalogue port (findingsFeeds): the
-// exploited list read under feeds' MatchStamp, the entries of the CVEs the fix blocks name under MatchStamp and PullStamp for at most
-// pinnedTTL, and the records of the possible CVEs. Reading them is the cost of a cold read: a person's first click after a start, a
-// pull or pinnedTTL waited 5 to 20 s on a small box while the warm one answers in under a second. The warm-reads job reads them
-// before anyone asks: at the start and whenever a stamp moved or the kept entries expired, checked every warmEvery.
+// The findings reads (By device, By fix, Review, Home, a CVE's page) rest on kept data of the catalogue port (findingsFeeds) and the
+// possible checker: the exploited list read under feeds' MatchStamp, the entries of the CVEs the fix blocks name and the records of
+// the possible CVEs, both under MatchStamp and PullStamp for at most pinnedTTL. Reading them is the cost of a cold read: a person's
+// first click after a start, a pull or pinnedTTL waited 5 to 20 s on a small box while the warm one answers in under a second. The
+// warm-reads job reads them before anyone asks, checked every warmEvery:
+//   - at the start, always;
+//   - while someone used findings in the last warmWatched: once the stamps moved and then stood still for one check (a pull moves
+//     PullStamp with every page it writes), and warmAhead before the kept entries or records expire. The entries and records kept
+//     are read again and put in at once, so a reader never finds them missing.
+// Nobody using findings, nothing read: the next person's first read reads what it misses.
 
-const warmEvery = time.Minute
+const (
+	warmEvery   = time.Minute
+	warmWatched = 15 * time.Minute
+	warmAhead   = 2 * warmEvery
+)
 
-// warmReadsJob reads what the findings lists rest on when it is due (warmReads.due), with one page of By device.
+// warmReadsJob runs readWarmer on the service's port and checker.
 func warmReadsJob(d deps) jobs.Job {
 	w := &readWarmer{}
 	return jobs.Job{Module: "findings", Name: "warm-reads", Every: warmEvery, Run: func(ctx context.Context) error {
 		if d.Findings == nil || d.FindingsFeeds == nil || d.FindingsFeeds.cache == nil {
 			return nil
 		}
-		return w.run(ctx, *d.FindingsFeeds, d.Findings)
+		return w.run(ctx, *d.FindingsFeeds, d.FindingsChecker, d.Findings)
 	}}
 }
 
-// readWarmer remembers the stamps and the time of its last reading.
+// readWarmer remembers the stamps of its last reading, the stamps of its last check, and whether it ran at all.
 type readWarmer struct {
-	stamp string
-	at    time.Time
+	stamp, seen string
+	started     bool
 }
 
-func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, svc *findings.Service) error {
+func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possibleChecker, svc *findings.Service) error {
 	if feed.on != nil && !feed.on() {
 		return nil
 	}
-	ms, err := feed.st.MatchStamp(ctx)
+	ctx = context.WithValue(ctx, warmKey{}, true) // not a person's read
+	stamp, err := feedsStamps(ctx, feed.st)
 	if err != nil {
 		return err
 	}
-	ps, err := feed.st.PullStamp(ctx)
-	if err != nil {
-		return err
-	}
-	stamp := ms + "\x00" + ps
+	seen := w.seen
+	w.seen = stamp
+	c := feed.cache
 	now := time.Now()
-	if feed.cache.now != nil {
-		now = feed.cache.now()
+	if c.now != nil {
+		now = c.now()
 	}
-	// the kept entries go pinnedTTL after they were read: read again once that passed since this job's last reading
-	if stamp == w.stamp && now.Sub(w.at) < pinnedTTL && !now.Before(w.at) {
+	c.mu.Lock()
+	asked, aging := c.askedAt, len(c.pinned) > 0 && now.Sub(c.pinnedAt) >= pinnedTTL-warmAhead
+	c.mu.Unlock()
+	if checker != nil && checker.records != nil {
+		checker.records.mu.Lock()
+		aging = aging || len(checker.records.m) > 0 && now.Sub(checker.records.at) >= pinnedTTL-warmAhead
+		checker.records.mu.Unlock()
+	}
+	watched := !asked.IsZero() && now.Sub(asked) <= warmWatched
+	settled := stamp != w.stamp && stamp == seen // moved since the last reading, the same at the last check
+	if due := !w.started || watched && (settled || aging); !due {
 		return nil
 	}
 	if _, err := feed.Vulns(ctx); err != nil { // the exploited list, once (its readers wait for this read)
 		return err
 	}
-	// one page of By device reads what the lists add: the entries of the CVEs every fix block names and the possible CVEs' records
+	if err := feed.refreshPinned(ctx, stamp, now); err != nil {
+		return err
+	}
+	if checker != nil {
+		if err := checker.refreshRecords(ctx, stamp, now); err != nil {
+			return err
+		}
+	}
+	// one page of By device reads what is still missing: the entries and records of CVEs not kept yet (all of them at the start)
 	if _, err := svc.ByDevice(ctx, findings.ListFilter{}, findings.ParsePage("", strconv.Itoa(findings.PageDefault))); err != nil {
 		return err
 	}
-	w.stamp, w.at = stamp, now
+	w.stamp, w.started = stamp, true
 	return nil
 }

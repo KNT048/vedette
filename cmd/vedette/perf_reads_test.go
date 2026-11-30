@@ -77,7 +77,7 @@ func TestPerfReads(t *testing.T) {
 	h := findings.NewFindingHandlers(svc, inv, feed, reg)
 	if os.Getenv("VEDETTE_PERF_WARM") != "" { // the warm-reads job's first run, as at a start, before any route is asked
 		t0 := time.Now()
-		if err := (&readWarmer{}).run(ctx, feed, svc); err != nil {
+		if err := (&readWarmer{}).run(ctx, feed, &checker, svc); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("warm-reads run: %d ms", time.Since(t0).Milliseconds())

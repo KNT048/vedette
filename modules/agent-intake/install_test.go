@@ -30,6 +30,7 @@ const (
 	guiSh     = "../../web/src/features/inventory/scripts/osquery.sh"
 	guiPs1    = "../../web/src/features/inventory/scripts/osquery.ps1"
 	pinsFile  = "../../deploy/osquery/PINS"
+	guiMocks  = "../../web/src/features/inventory/mocks.ts"
 	guiFill   = "const fill = (t: string, box: string, ca: string) => t.replaceAll('@@BOX@@', box).replaceAll('@@VERSION@@', OSQUERY_VERSION).replaceAll('@@CA@@', ca.trim())"
 	boxAtPort = "box.corp.example:8443"
 )
@@ -155,6 +156,15 @@ func TestInstall_VersionsAgree(t *testing.T) {
 	}
 	if len(pins) != 9 {
 		t.Errorf("PINS has %d keys, want the version, five package hashes and three licence hashes", len(pins))
+	}
+	// The mock's package list (the agent dialog of `make dev`) shows the hashes the box serves: each file's equals its PINS value.
+	mocks := readFile(t, guiMocks)
+	for file, k := range map[string]string{"osquery_${V}-1.linux_amd64.deb": "OSQUERY_DEB_AMD64_SHA256", "osquery-${V}-1.linux.x86_64.rpm": "OSQUERY_RPM_X86_64_SHA256",
+		"osquery_${V}-1.linux_arm64.deb": "OSQUERY_DEB_ARM64_SHA256", "osquery-${V}-1.linux.aarch64.rpm": "OSQUERY_RPM_AARCH64_SHA256", "osquery-${V}.msi": "OSQUERY_MSI_SHA256"} {
+		m := regexp.MustCompile("file: `" + regexp.QuoteMeta(file) + "`[^}]*sha256: '([0-9a-f]{64})'").FindStringSubmatch(mocks)
+		if m == nil || m[1] != pins[k] {
+			t.Errorf("mocks.ts %s: sha256 %v, want PINS %s %s", file, m, k, pins[k])
+		}
 	}
 	sh := readFile(t, "scripts/osquery.sh")
 	for _, want := range []string{`FILE="osquery_${OSQ_VERSION}-1.linux_${DEB_ARCH}.deb"`, `FILE="osquery-${OSQ_VERSION}-1.linux.${RPM_ARCH}.rpm"`,

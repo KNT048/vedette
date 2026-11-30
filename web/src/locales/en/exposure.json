@@ -889,12 +889,7 @@
     "openIssues": "Open issues",
     "bySeverity": "{{critical}} critical, {{high}} high, {{medium}} medium, {{low}} low",
     "riskyTitle": "Risky services open to the Internet",
-    "risk": {
-      "high": "High risk",
-      "medium": "Medium risk"
-    },
     "on": "on {{where}}, port {{port}}",
-    "exploited": "Exploited in the wild",
     "newIssues_one": "{{count}} new issue",
     "newIssues_other": "{{count}} new issues",
     "newServices_one": "{{count}} newly open service",

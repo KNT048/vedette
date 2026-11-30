@@ -3,8 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
 import { Notice, Section } from '@/components/common/PageHeader'
-import { Chip } from '@/components/common/StatusChip'
-import { SeverityBadge } from '@/components/common/status'
+import { SeverityBadge, StatusBadge } from '@/components/common/status'
 import { Loading } from '@/components/common/States'
 import { ApiError } from '@/lib/api'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
@@ -32,7 +31,7 @@ function ServiceLine({ v }: { v: ReportService }) {
   return (
     <li className="grid gap-0.5 px-3 py-2 text-meta">
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {v.risk ? <Chip tone={v.risk === 'high' ? 'danger' : 'warn'}>{t(`report.risk.${v.risk}`)}</Chip> : null}
+        {v.risk ? <SeverityBadge severity={v.risk} compact /> : null}
         <span className="font-medium">{v.service}</span>
         <span className="text-muted">{t('report.on', { where: v.where, port: v.port })}</span>
       </span>
@@ -42,13 +41,12 @@ function ServiceLine({ v }: { v: ReportService }) {
 }
 
 function IssueLine({ i }: { i: ReportIssue }) {
-  const { t } = useTranslation('exposure')
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-meta">
       <SeverityBadge severity={i.severity} compact />
       <span className="font-medium [overflow-wrap:anywhere]">{i.title}</span>
       <span className="text-muted">{i.where}</span>
-      {i.exploited ? <Chip tone="danger" shape="solid">{t('report.exploited')}</Chip> : null}
+      {i.exploited ? <StatusBadge code="exploited" /> : null}
     </li>
   )
 }

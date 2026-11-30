@@ -10,6 +10,7 @@ import { DownloadButton } from '@/components/common/DownloadButton'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
 import { api, ApiError } from '@/lib/api'
@@ -84,7 +85,7 @@ export default function DataSection() {
       <PageHeader title={t('settings.data')} meta={install === 'container' ? t('container.data.meta') : t('data.meta')} info={install === 'container' ? t('container.data.metaInfo') : t('data.metaInfo')} stories={['S-CORE-1']} />
       {install === 'container' ? <ContainerBackup /> : install === 'appliance' ? (
         <>
-          <Section id="backup" title={t('data.backup.title')} description={t('data.backup.desc')} info={t('data.backup.info')}>
+          <Section id="backup" title={t('data.backup.title')} description={t('data.backup.line')} info={<><p>{t('data.backup.desc')}</p><p>{t('data.backup.info')}</p></>}>
             <Card className="max-w-3xl">
               <p className="mb-3 text-meta text-muted">{t('data.backup.keepsCopy')}</p>
               <BackupDownload disabled={gate.disabled} title={gate.title} />
@@ -214,7 +215,7 @@ function BackupDownload({ disabled, title }: { disabled: boolean; title?: string
               </Field>
               <p className="text-meta">{t('data.backup.ask.carriesKey')}</p>
               <Notice tone="warn" role="note" className="mb-0" title={t('data.backup.ask.lostTitle')}>{t('data.backup.ask.lost')}</Notice>
-              <p className="text-meta text-muted">{t('data.backup.ask.how')}</p>
+              <InfoLine className="text-meta text-muted" topic={t('data.backup.ask.password')} info={t('data.backup.ask.howInfo')}>{t('data.backup.ask.how')}</InfoLine>
             </>
           ) : (
             <Notice tone="warn" role="note" className="mb-0" title={t('data.backup.plainTitle')}>{t('data.backup.plain')}</Notice>

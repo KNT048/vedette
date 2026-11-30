@@ -57,7 +57,7 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
   const title = t('settings.research.title')
   return (
     <form onSubmit={submit} noValidate aria-label={title}>
-      <Section title={title} description={t('settings.research.intro')} stories={['S-MIT-1', 'S-AI-6']}>
+      <Section title={title} description={t('settings.research.line')} info={t('settings.research.intro')} stories={['S-MIT-1', 'S-AI-6']}>
         <div className="flex items-start gap-3">
           <Switch id="ai-auto-read" checked={on} onCheckedChange={setOn} disabled={!admin} />
           <div className="grid gap-0.5">

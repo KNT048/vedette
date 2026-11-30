@@ -29,7 +29,7 @@ export function GreenboneSetting({ embedded = false }: { embedded?: boolean }) {
   if (embedded) return <QueryState query={q}>{(g) => <GreenboneBody g={g} embedded />}</QueryState>
   return (
     <Section id="greenbone" title={t('greenbone.title')} description={t('greenbone.description')} info={<>
-      <p>{t('greenbone.descriptionInfo')}</p><p>{t('greenbone.what')}</p><p>{t('greenbone.apart')}</p><p>{t('greenbone.weekly')}</p><p>{t('greenbone.offKeeps')}</p>
+      <p>{t('greenbone.onByDefault')}</p><p>{t('greenbone.descriptionInfo')}</p><p>{t('greenbone.what')}</p><p>{t('greenbone.apart')}</p><p>{t('greenbone.weekly')}</p><p>{t('greenbone.offKeeps')}</p>
     </>}>
       <QueryState query={q}>{(g) => <GreenboneBody g={g} />}</QueryState>
     </Section>

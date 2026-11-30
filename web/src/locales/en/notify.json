@@ -346,8 +346,9 @@
         }
       }
     },
-    "emailCodes_one": "{{count}} user signs in with email codes. They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.",
-    "emailCodes_other": "{{count}} users sign in with email codes. They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.",
+    "emailCodes_one": "{{count}} user signs in with email codes and will be locked out.",
+    "emailCodes_other": "{{count}} users sign in with email codes and will be locked out.",
+    "emailCodesInfo": "They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.",
     "turnOffTitle": "Turn off the email channel?",
     "turnOffConfirm": "Turn off anyway",
     "keepEditing": "Keep editing",

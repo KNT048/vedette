@@ -132,7 +132,7 @@ export function SnmpDialogs({ d, src }: { d: DeviceDetail; src: SnmpSource }) {
       </Dialog>
       {src.editing && s ? <SnmpDialog d={d} s={s} others={(list.data?.devices ?? []).filter((x) => x.device_id !== id)} onClose={() => src.setEditing(false)} /> : null}
       <Dialog open={src.removing} onOpenChange={(o) => { if (!o) src.setRemoving(false) }}>
-        <DialogContent title={t('deviceSnmp.removeTitle', { name })} description={t('deviceSnmp.removeBody')}>
+        <DialogContent title={t('deviceSnmp.removeTitle', { name })} description={t('deviceSnmp.removeLine')} info={t('deviceSnmp.removeBody')}>
           <DialogFooter error={act.remove}>
             <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
             <Button variant="danger" busy={act.remove.isPending} busyLabel={t('common:busy.removing')}

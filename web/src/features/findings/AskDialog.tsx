@@ -13,8 +13,8 @@ export type Ask = { name: string; label: string; hint?: string; placeholder?: st
 
 /** `undo`: the toast after sending offers to take it back (an answer that leaves the list and no finding records). `notice`: what
  *  the person should read before sending, above the fields (the evidence an answer contradicts). */
-export function AskDialog({ title, description, notice, fields, submit, busyLabel, done, undo, onSend, onClose }: {
-  title: string; description?: string; notice?: ReactNode; fields: Ask[]; submit: string; busyLabel?: string; done: string
+export function AskDialog({ title, description, info, notice, fields, submit, busyLabel, done, undo, onSend, onClose }: {
+  title: string; description?: string; info?: ReactNode; notice?: ReactNode; fields: Ask[]; submit: string; busyLabel?: string; done: string
   undo?: { label: string; run: () => Promise<unknown>; done: string }
   onSend: (values: Record<string, string>) => Promise<unknown>; onClose: () => void
 }) {
@@ -45,7 +45,7 @@ export function AskDialog({ title, description, notice, fields, submit, busyLabe
   }
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent title={title} description={description}>
+      <DialogContent title={title} description={description} info={info}>
         <form onSubmit={send} noValidate className="grid gap-4">
           {notice}
           {fields.map((f) => (

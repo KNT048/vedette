@@ -1303,7 +1303,8 @@
       "feedError": "Feed checked {{at}}: {{error}}",
       "feedOk": "Feed {{version}} checked {{at}}: {{items}} items, {{matched}} about CVEs this box is checking.",
       "example": "Example of what is sent",
-      "exampleInfo": "One submission with every field a real one has. The contributor ID is random, made on the box from nothing on it, and changes every month."
+      "exampleInfo": "The contributor ID is random, made on the box from nothing on it, and changes every month.",
+      "exampleLine": "One submission with every field a real one has."
     },
     "telemetry": {
       "title": "Anonymous signal",
@@ -1424,6 +1425,7 @@
     "backup": {
       "title": "Backup",
       "desc": "Give the file a password: it then also carries the decryption key, so a new box gets the saved secrets back, and a copy left on a laptop or a share gives nothing away.",
+      "line": "Give the file a password so a new box also gets the saved secrets back.",
       "info": "Settings, users (with their password hashes, never the passwords themselves), modules, devices, findings and the log. The hashes could be attacked offline.",
       "button": "Download backup",
       "plainTitle": "Without a password the file is not encrypted",
@@ -1443,7 +1445,8 @@
         "lostTitle": "A lost password cannot be recovered",
         "lost": "Nobody can open the file without it, not Vedette and not this box. Keep the password in a password manager, apart from the file.",
         "carriesKey": "The password also protects the decryption key, which the file carries: on a new box every saved secret (AI and feed keys, alert channel passwords, tokens) and two-step sign-in come back, with no separate key file.",
-        "how": "Restoring the file on a new box asks for this password. The file uses the open age format, so the age tool (age -d) also opens it on any computer.",
+        "how": "Restoring the file on a new box asks for this password.",
+        "howInfo": "The file uses the open age format, so the age tool (age -d) also opens it on any computer.",
         "confirm": "Download",
         "busy": "Preparing…"
       }

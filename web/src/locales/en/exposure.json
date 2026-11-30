@@ -173,7 +173,7 @@
     "checkAgain": "Check again",
     "recheckHint": "Select it after you have saved the record at your DNS provider.",
     "dnsIntroZone": "Add a TXT record at @ of the DNS zone {{zone}}.",
-    "dnsIntroSub": "Add a TXT record at @ of the DNS zone {{zone}}, where you manage {{value}}: a record there proves {{value}}, and {{value}} itself needs no record.",
+    "dnsIntroSub": "Add a TXT record at @ of the DNS zone {{zone}}; {{value}} itself needs no record.",
     "cnameHint": "No record possible at @ of {{zone}}? Use the Name {{alt}} instead.",
     "cnameHintInfo": "The Name {{alt}} proves {{value}} just the same. Not on {{value}} itself if it is a CNAME: DNS allows no other record beside a CNAME, so your provider answers \"Record could not be added\".",
     "dnsIntroInfo": "Do it where you manage the domain (your registrar, Cloudflare, or whoever hosts your DNS).",
@@ -191,6 +191,7 @@
     "doneDomain": "The DNS TXT record was last found on {{time}}.",
     "doneDomainInfo": "Vedette checks the record again right before every scan, and by itself before the proof runs out. Each time it is found, the proof holds for 90 days more.",
     "keepRecord": "Keep the TXT record in DNS: if it is not found, the proof still holds for 90 days from the last time it was, then scanning stops until you add it back.",
+    "keepRecordLine": "Keep the TXT record in DNS: without it, scanning stops 90 days after it was last found.",
     "paused": "The box does not go out through this IP now (last seen {{time}}). It stays scannable until its proof expires.",
     "pausedInfo": "The proof of this IP holds for 90 days from the last time the box saw it, so an office with two Internet lines keeps scanning both. An IP last seen before the box's current address was first seen was replaced (a dynamic address the provider took back): it is scanned only while the box goes out through it again. Select Verify again to check now.",
     "replaced": "Replaced by {{ip}} on {{date}}: no longer scanned unless the box goes out through it again.",
@@ -220,7 +221,8 @@
       "path": "File path",
       "urls": "Vedette asks",
       "contentLabel": "The whole content of the file",
-      "fileHint": "Serve it at that path on the address, over http or https. A redirect is followed only to the same address. Nothing else is needed in the file.",
+      "fileHint": "Serve it at that path on the address, over http or https.",
+      "fileHintInfo": "A redirect is followed only to the same address. Nothing else is needed in the file.",
       "ptrTitle": "Option 2: a reverse DNS name",
       "ptr": "Ask whoever owns the address (your provider) to set the reverse DNS (PTR) of {{value}} to a name under {{domains}}, and make that name's A record point to {{value}}.",
       "ptrNone": "Prove a domain of yours first (add it as a target and prove it): the reverse DNS name of {{value}} must be a name under a domain proved on this box, and point back to {{value}}.",
@@ -381,7 +383,8 @@
   },
   "greenbone": {
     "title": "Optional deep scan: OpenVAS",
-    "description": "Adds an OpenVAS scan to each deep scan of this box's public IP. On by default: it starts once you accept the testing terms of a target.",
+    "description": "Adds an OpenVAS scan to each deep scan of this box's public IP.",
+    "onByDefault": "On by default: it starts once you accept the testing terms of a target.",
     "descriptionInfo": "OpenVAS (Greenbone Community Edition, free, with the Greenbone Community Feed; not the paid Greenbone Enterprise) is an open-source vulnerability scanner that runs as its own containers next to Vedette. When it is on, each scan of the box's own verified public IP whose testing terms are accepted ends with an OpenVAS scan of that IP.",
     "state": {
       "unavailable": "Not available",
@@ -793,9 +796,10 @@
   "deepSettings": {
     "button": "Deep scan settings",
     "title": "Deep scan settings: {{value}}",
-    "description": "How hard a deep scan may hit this target. These settings only narrow the scan: a check you leave on still runs only where the testing terms allow it.",
-    "descriptionInfo": "Use them for a production router, a fragile device or a site with a delete link. They apply to every deep scan of this target, including scheduled ones. Scheduled scans never run the disruptive checks, whatever is set here.",
-    "needTerms": "Deep scans need the testing terms of this target to be accepted (Ownership tab). Until then these settings are kept but nothing deep runs, and the disruptive checks cannot be turned on.",
+    "description": "How hard a deep scan may hit this target. These settings only narrow the scan.",
+    "descriptionInfo": "A check you leave on still runs only where the testing terms allow it. Use these settings for a production router, a fragile device or a site with a delete link. They apply to every deep scan of this target, including scheduled ones. Scheduled scans never run the disruptive checks, whatever is set here.",
+    "needTerms": "Nothing deep runs until the testing terms of this target are accepted (Ownership tab).",
+    "needTermsInfo": "Until then these settings are kept, and the disruptive checks cannot be turned on.",
     "problem": "The stored settings cannot be read ({{problem}}). Scans of this target are refused until you save them again.",
     "group": {
       "dos": {

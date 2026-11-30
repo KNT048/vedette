@@ -9,7 +9,7 @@ import { BugReportDialog } from '@/features/core/BugReportDialog'
 import { RunningVersion } from '@/features/core/UpdateSignals'
 import { useUpdatesBanner } from '@/features/core/api'
 import { navItems, type NavItem } from './feature'
-import { GROUPS, badgeOf, navItemOf, placeOf, useNavSummary, type NavBadge, type NavState, type NavSummary, type ShellGroup } from './nav'
+import { GROUPS, badgeOf, navItemOf, useNavSummary, type NavBadge, type NavState, type NavSummary, type ShellGroup } from './nav'
 import { useModules } from '@/lib/modules'
 import { useCurrentNavPlace } from '@/lib/navPlace'
 import { scopeOf, type Scope } from '@/lib/v1'
@@ -34,8 +34,8 @@ function useEntries(): { pinned: Entry[]; groups: { id: ShellGroup; entries: Ent
   // A module left out of v1 has no entry unless this box has it on (#819); while loading, it is not shown either.
   const scope = (n: NavItem) => scopeOf(n.module, data ? enabled.has(n.module) : undefined)
   const all = navItems.filter((n) => (!data || enabled.has(n.module)) && scope(n) !== 'hidden').map((item) => ({ item, scope: scope(item), badge: badgeOf(item.to, summary) }))
-  const pinned = all.filter((e) => placeOf(e.item) === 'pinned')
-  return { pinned, ready: !!data, groups: GROUPS.map((id) => ({ id, entries: all.filter((e) => placeOf(e.item) === id) })) }
+  const pinned = all.filter((e) => e.item.group === 'pinned')
+  return { pinned, ready: !!data, groups: GROUPS.map((id) => ({ id, entries: all.filter((e) => e.item.group === id) })) }
 }
 
 const itemClass = (rail: boolean, drawer: boolean) => ({ isActive }: { isActive: boolean }) => cn(
@@ -129,7 +129,7 @@ export function NavList({ nav, rail = false, drawer = false, onNavigate }: { nav
   const { pinned, groups, ready } = useEntries()
   const place = useCurrentNavPlace() // a page whose path is not under its entry (a run's page) says where it belongs
   const here = navItemOf(place ?? pathname)
-  const hereGroup = here ? placeOf(here) : null
+  const hereGroup = here ? here.group : null
   const placed = place ? here?.to : undefined
   const inSettings = !!place?.startsWith('/settings')
   const list = (entries: Entry[], label?: string) => (

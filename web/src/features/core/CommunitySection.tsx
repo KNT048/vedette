@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Section } from '@/components/common/PageHeader'
+import { InfoLine } from '@/components/common/InfoLine'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
@@ -19,7 +20,7 @@ export function CommunityExample({ example }: { example: Record<string, unknown>
   return (
     <details className="rounded-md border border-rule p-2">
       <summary className="cursor-pointer text-meta font-medium">{t('privacy.community.example')}</summary>
-      <p className="mt-2 text-meta text-muted">{t('privacy.community.exampleInfo')}</p>
+      <InfoLine className="mt-2 text-meta text-muted" topic={t('privacy.community.example')} info={t('privacy.community.exampleInfo')}>{t('privacy.community.exampleLine')}</InfoLine>
       <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-caption leading-snug" data-testid="community-example">{JSON.stringify(example, null, 2)}</pre>
     </details>
   )

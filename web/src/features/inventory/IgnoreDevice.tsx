@@ -27,7 +27,7 @@ export function IgnoreDialog({ open, onOpenChange, name, mac, findings, pending,
   const { t } = useTranslation('inventory')
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={t('ignore.title', { name })} description={t('ignore.body')}>
+      <DialogContent title={t('ignore.title', { name })} description={t('ignore.body')} info={t('ignore.bodyInfo')}>
         <ul className="grid list-disc gap-1 pl-5 text-sm">
           <li>{t('ignore.review')}</li>
           <li>{t('ignore.scans')}</li>

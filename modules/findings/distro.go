@@ -707,22 +707,41 @@ var DistroSilences = []string{DistroOtherPackages, DistroOtherReleases, DistroOt
 // related to the line even when no CVE record or NVD row names the product (a CVE only the distribution lists for its package): its
 // statement decides it, or names why it does not (distroSilence). A build the distribution did not make is never spoken for.
 func distroSpeaks(in swInfo, v Vuln) bool {
-	d := in.pkgDistro
-	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" || in.pkgRel == "" && !d.anyRelease || len(v.Distro) == 0 {
+	d, pkg, ok := ownPackage(in)
+	if !ok || len(v.Distro) == 0 {
 		return false
 	}
 	if d.fixedOnly { // data of fixed releases only (Alpine): a row that decides nothing leaves the package to the upstream ranges
 		_, ok := distroVerdict(in, v)
 		return ok
 	}
-	pkg := d.source(in.pkgSrc)
-	ver := d.release(in.pkgVer)
-	if ver == "" || !d.own(pkg, ver, false) {
-		return false
-	}
 	return slices.ContainsFunc(v.Distro, func(f DistroFix) bool {
 		return f.Distro == d.id && f.Package == pkg && (d.anyRelease || f.Release == in.pkgRel)
 	})
+}
+
+// ownPackage is the distribution whose data speaks for row in and the row's source package as that data names it: an agent's package
+// row of the distribution's own build (a PPA, a backport or a vendor's build is not), with its package release, its source package
+// and, unless the data reads every release, the device's release known. A distribution whose data lists fixed releases only (Alpine)
+// built every release of its packages. ok is false for any other row.
+func ownPackage(in swInfo) (d *distroData, pkg string, ok bool) {
+	d = in.pkgDistro
+	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" || in.pkgRel == "" && !d.anyRelease {
+		return nil, "", false
+	}
+	pkg = d.source(in.pkgSrc)
+	if d.fixedOnly {
+		return d, pkg, true
+	}
+	ver := d.release(in.pkgVer)
+	return d, pkg, ver != "" && d.own(pkg, ver, false)
+}
+
+// distroLoaded says distribution d's data decides its own packages on the box, as the pass's entry v carries the feeds' state (every
+// entry of a pass carries the same): its feed is on and not waiting for its first pull (Vuln.DistroOn, Vuln.DistroLoading). A
+// distribution whose data lists fixed releases only (Alpine) has no DistroOn: its data is loaded unless its first pull is to come.
+func distroLoaded(d *distroData, v Vuln) bool {
+	return !v.DistroLoading[d.id] && (d.fixedOnly || v.DistroOn[d.id])
 }
 
 // distroSilence is why the distribution's data decides nothing (or DistroNoFixYet: it decided "affected, no fix yet" and no finding is

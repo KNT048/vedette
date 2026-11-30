@@ -856,9 +856,8 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 	// The device's rows are read once and each entry once: the whole match (its questions: which findings exist does not change them)
 	// and each write's match of its part are assembled from the same readings (devMatch).
 	dm := newDevMatch(a, dev, now)
-	if in.shadow {
-		dm.shadowGate()
-	}
+	dm.shadowGate() // the coverage counts only the closing gate's decisions (coverOf)
+	dm.report = in.shadow
 	whole := dm.result(nil, nil)
 	allBacklog, allRecent := s.judgedParts(set)
 	// Split at the time the parts' judged CVEs were split (judgedParts), not at the device's own time.
@@ -896,6 +895,7 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum U
 		how = countMoved
 	case last != nil: // counted from the readings the writes were made of (coverage.go)
 		if ci, err := s.causeInputsOf(ctx, last.rows.questions, in.set.cveSetOnce()); err == nil {
+			ci.judge = s.judgeInputsOf(ctx, in.set, ci.rs)
 			s.covers.set(a.ID, coverOf(dm, last.rows, ci))
 			how = countDone
 		} else { // the device keeps its last counts: they change nothing

@@ -113,12 +113,17 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		})
 	}
 	// The pass's sum: what decided each pair, why the rest is undecided, and how each line is identified. The line nothing links
-	// is no pair: it counts under the identity "none".
+	// is no pair: it counts under the identity "none", and as the one installation nothing can judge. The matcher's "not affected"
+	// beside NVD's row of the product with no version is no proof to the closing gate (that row states the product affected): it
+	// counts undecided, with what the gate read.
+	unproved := CoverageCause{Cause: CoverageUnproved, Count: 1, Details: []CoverageDetail{{Detail: UnprovedAffectedStated, Count: 1}}}
 	want := Coverage{Devices: 1, Lines: len(cases), Pairs: 7,
-		Decided: []CoverageSource{{By: RangeNVD, Affected: 1, NotAffected: 2}, {By: RangeCNA, Affected: 1, NotAffected: 1}},
+		Decided: []CoverageSource{{By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangeNVD, Affected: 1, NotAffected: 1}},
 		Possible: []CoverageCause{{Cause: CauseNeedsReading, Count: 2, Details: []CoverageDetail{{Detail: UndecidedNoRanges, Count: 1},
-			{Detail: UndecidedThirdPartyBuild, Count: 1}}}},
-		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 7}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 1}}, NoFix: []CoverageNoFix{}}
+			{Detail: UndecidedThirdPartyBuild, Count: 1}}}, unproved},
+		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 7}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 1}}, NoFix: []CoverageNoFix{},
+		Unjudged:     &CoverageUnjudged{Installations: len(cases), Causes: []CoverageUnjudgedCause{{Cause: UnjudgedIdentityNone, Installations: 1}}, Named: []CoverageNamed{}},
+		DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}}
 	checkCoverage(t, e.svc, want)
 	// A person's answer decides its pair; a pass that finds the device unchanged keeps its counts
 	var qid string
@@ -133,8 +138,8 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		if _, err := e.svc.Reconcile(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		want.Decided = []CoverageSource{{By: RangeNVD, Affected: 1, NotAffected: 2}, {By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangePerson, NotAffected: 1}}
-		want.Possible = []CoverageCause{{Cause: CauseNeedsReading, Count: 1, Details: []CoverageDetail{{Detail: UndecidedThirdPartyBuild, Count: 1}}}}
+		want.Decided = []CoverageSource{{By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangeNVD, Affected: 1, NotAffected: 1}, {By: RangePerson, NotAffected: 1}}
+		want.Possible = []CoverageCause{{Cause: CauseNeedsReading, Count: 1, Details: []CoverageDetail{{Detail: UndecidedThirdPartyBuild, Count: 1}}}, unproved}
 		checkCoverage(t, e.svc, want)
 	}
 	// Each pass is a row; a service started again on the same database serves the newest until its own first pass
@@ -156,7 +161,8 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		t.Fatal(err)
 	}
 	checkCoverage(t, e.svc, Coverage{Decided: []CoverageSource{}, Possible: []CoverageCause{},
-		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 0}}, NoFix: []CoverageNoFix{}})
+		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 0}}, NoFix: []CoverageNoFix{},
+		Unjudged: &CoverageUnjudged{Causes: []CoverageUnjudgedCause{}, Named: []CoverageNamed{}}, DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}})
 }
 
 // checkCoverage compares the last pass's coverage with want, its time aside.

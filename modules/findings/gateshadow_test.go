@@ -95,9 +95,10 @@ func TestGateShadow_PassRecordsTheGateBesideItsCounts(t *testing.T) {
 	}
 }
 
-// Off by default: a pass with a not-affected pair and a finding closed as gone records no shadow anywhere (no step's shadow, no
-// gate answer, no gone record), and its counts and closures are the same.
-func TestGateShadow_OffByDefaultDoesNoShadowWork(t *testing.T) {
+// Off by default: a pass with a not-affected pair and a finding closed as gone keeps no report (no gate answers summed, no gone
+// record), and its closures are the same. The pass's own match records the steps' shadows either way: the coverage counts a pair "not
+// affected" only on the gate's proof. A match that only lists (newDevMatch alone) records none.
+func TestGateShadow_OffByDefaultReportsNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.inv.assets = map[string]AssetView{"a-1": {ID: "a-1", Hostname: ptr("nas01"), IP: "192.0.2.10", Kind: "nas", Approved: true}}
@@ -126,21 +127,25 @@ func TestGateShadow_OffByDefaultDoesNoShadowWork(t *testing.T) {
 		t.Errorf("shadow off: gone record = %+v, want none", gone)
 	}
 	for id, d := range devs {
-		if d.gate != nil {
-			t.Errorf("shadow off: device %s counts gate answers %+v", id, d.gate)
+		if len(d.gate) == 0 {
+			t.Errorf("device %s: the pass's match recorded no gate answer for its not-affected pair", id)
 		}
 	}
-	dm := newDevMatch(nas("6.1.4"), e.feeds.vulns, t0) // as the pass reads the device with the shadow off
+	if c, _, _ := e.svc.Coverage(t.Context()); len(c.Decided) != 1 || c.Decided[0].NotAffected != 1 {
+		t.Errorf("the gate proves the pair not affected: decided %+v, want one not affected", c.Decided)
+	}
+	dm := newDevMatch(nas("6.1.4"), e.feeds.vulns, t0) // a match that only lists
 	for vi := range dm.vulns {
 		for _, o := range dm.read(vi).outs {
 			if o.gate != nil {
-				t.Errorf("shadow off: row %d of %s carries a shadow", o.row, dm.vulns[vi].CVE)
+				t.Errorf("a listing match: row %d of %s carries a shadow", o.row, dm.vulns[vi].CVE)
 			}
 		}
 	}
 }
 
-// The same match with the closing gate's shadow on (BenchmarkMatchAsset_NotAffectedHeavy is the default, off).
+// The same match with the closing gate's shadow recorded, as a pass's match records it (BenchmarkMatchAsset_NotAffectedHeavy: a
+// match that only lists).
 func BenchmarkMatchAsset_NotAffectedHeavyShadowOn(b *testing.B) {
 	a, vulns := notAffectedHeavy()
 	b.ReportAllocs()

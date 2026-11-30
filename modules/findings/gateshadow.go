@@ -7,12 +7,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
-// The closing gate in shadow. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or "ruled out"
-// (outRuledOut) also says what the gate would read from it (gateShadow): the proofs the step's data states, with their scope, and the
-// blockers. The coverage of a pass and the closing of a finding that went away ask Gate with them and record its answer beside their
-// own (pairState.gate, covers.gate: in memory only). Nothing here changes a finding, a question or a count of the coverage.
+// What the closing gate reads from the matcher. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or
+// "ruled out" (outRuledOut) can also say what the gate reads from it (gateShadow): the proofs the step's data states, with their scope,
+// and the blockers. A finding the match no longer detects closes only when Gate, asked with what its pair's steps state, proves it
+// not affected, or for a reason that is not data (gateGoneOf); else it is held open with the gate's cause. Those steps are read again
+// for that one pair (gateStepsOf), so a match records nothing by default. With the report on (ShadowGate), every step records, and the
+// coverage of a pass keeps the gate's answer beside its own counts (pairState.gate, covers.gate: in memory only).
 
 // The producers: the matcher step a shadow comes from.
 const (
@@ -58,9 +61,10 @@ type gateShadow struct {
 	ver      string
 }
 
-// ShadowGate switches the closing gate's shadow on or off for the next passes: with it on, each closing step records what the gate
-// would read from it, and the pass keeps the gate's answers in memory beside its counts (for measurement runs; nothing reads them to
-// decide). Off by default, and then no shadow work is done. A pass reads the setting once, when it starts, and the device match stamp
+// ShadowGate switches the closing gate's report on or off for the next passes: with it on, each closing step records what the gate
+// would read from it, and the pass keeps the gate's answers in memory beside its counts, and for every finding that went away (for
+// measurement runs). Off by default, and then a match records nothing: the gate's decision on a finding that went away reads its pair
+// again (gateStepsOf). A pass reads the setting once, when it starts, and the device match stamp
 // holds it: the first pass after a switch matches every device again, so its report never mixes the two settings.
 func (s *Service) ShadowGate(on bool) { s.gateShadow.Store(on) }
 
@@ -492,7 +496,7 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 		ev = append(ev, g.proofs...)
 		bl = append(bl, g.blockers...)
 	}
-	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.listed())
+	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.exploited())
 	return d.State.String(), d.Cause, gs[0].producer
 }
 
@@ -504,10 +508,10 @@ type gateCount struct {
 	n                          int
 }
 
-// gateGone is the closing gate's answer in shadow for a finding a pass closed because the match no longer detects it: via is how it
-// closed today; would is exit (a change on the device or a person's word: removed, not installed, identity rejected, or a version
-// moved to one the gate proves not affected), not_affected (the gate closes it too), held (the gate would keep it listed, with
-// cause) or identity (an identity rule decided).
+// gateGone is the closing gate's answer for a finding the match no longer detects: via is how it went away (goneVia); would is exit
+// (a change on the device or a person's word: removed, not installed, a person's correction, the AI's reading a person rejected, or a
+// version moved to one the gate proves not affected), not_affected (the gate proves the pair not affected) or held (nothing proves it
+// gone: the finding stays open, with cause).
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
 	exploited                                      bool
@@ -547,46 +551,58 @@ func exploitedRank(b bool) int {
 	return 0
 }
 
-// gateGoneMax bounds the closures a pass keeps in memory for the shadow.
+// gateGoneMax bounds the findings that went away a pass keeps in memory for the report.
 const gateGoneMax = 500
 
-// gateGoneOf is the gate's answer for finding f of device a that closed as gone through via (rejected: a person rejected its
-// identity), from the proof of its pair the match made (p, when ok).
-func gateGoneOf(a Asset, lines map[string]line, vulns []Vuln, f Finding, via Via, rejected bool, p Match, ok bool) gateGone {
-	v := Vuln{CVE: f.CVE}
-	for _, x := range vulns {
-		if x.CVE == f.CVE {
-			v = x
-			break
-		}
+// gateGoneOf is the gate's answer for finding f of device a that the match no longer detects and goneVia says went away through via
+// (corrected: a person's correction of the line or of its product), from what the steps of its pair state (gateStepsOf; winList: the
+// device's whole list of entries, from which a Windows build's month is read). An identity rule is not a proof about this product: held.
+func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, corrected bool, now time.Time) gateGone {
+	v, ok := vulns[f.CVE]
+	if !ok {
+		v = Vuln{CVE: f.CVE}
 	}
 	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || rejected {
+	// a reading the AI opened went because a person rejected it (the AI never closes its own: lineReading.held): the person's word
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || corrected || f.RangeOrigin == RangeAIRead {
 		g.would = gateWouldExit
 		return g
 	}
 	l, found := lines[f.SoftwareID]
-	if !found {
+	if !found || !ok {
 		g.would, g.cause, g.producer = gateWouldHeld, string(CauseNoProof), prodGoneNoLine
 		return g
 	}
-	var steps []*gateShadow
-	if ok && p.gate != nil {
-		steps = []*gateShadow{p.gate}
-	}
-	would, cause, producer := gateWould(a, l.sw, swInfoOn(l.sw, a), v, steps)
+	would, cause, producer := gateWould(a, l.sw, swInfoOn(l.sw, a), v, gateStepsOf(a, v, winList, f.SoftwareID, now))
 	g.producer, g.cause = producer, string(cause)
 	switch {
 	case would == GateNotAffected.String() && via == ViaVersionMoved:
 		g.would = gateWouldExit
 	case would == GateNotAffected.String():
 		g.would = gateWouldNotAffected
-	case would == gateWouldIdentity:
-		g.would = gateWouldIdentity
 	default:
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(cause, CauseNoProof))
 	}
 	return g
+}
+
+// gateStepsOf is what the steps that proved CVE v not affected on line of device a state, every reading of the line's: the device's
+// entry read again for v alone, with every step recording (an entry's reading depends on the device, its Windows list and the entry
+// alone, so it is the pass's own decision). Read from the entry's proof of each row, so a line the CVE left is judged also while another
+// line of the device still has it (the match's NotAffected then says nothing). None when nothing proves the line not affected.
+func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []*gateShadow {
+	if a.winList == nil {
+		a.winList = winList
+	}
+	dm := newDevMatch(a, []Vuln{v}, now)
+	dm.shadowGate()
+	var gs []*gateShadow
+	for _, x := range dm.read(0).provedEach {
+		if storedLine(x.SoftwareID) == line && x.gate != nil {
+			gs = append(gs, x.gate)
+		}
+	}
+	return gs
 }
 
 // recordGone keeps g for the pass's coverage (one per device, line and CVE; at most gateGoneMax).

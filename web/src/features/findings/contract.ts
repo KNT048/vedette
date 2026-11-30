@@ -215,7 +215,8 @@ export const SeverityBand = z.enum(['critical', 'high', 'medium', 'low', 'none']
 export const DeviceStatusCode = z.enum(DEVICE_STATUSES)
 export const QuestionKind = z.enum(['version_needed', 'platform', 'package_release', 'not_comparable', 'no_range_data', 'older_line'])
   .describe('version_needed = the software has no version Vedette can read; platform = the CVE affects only some platforms and nothing says which this is; package_release = the distribution\'s package release decides; not_comparable = the version cannot be compared with the affected ranges; no_range_data = the CVE names the product but gives no versions that decide this one ("Possibly affected: check the version"; versions_listed says whether it lists any); older_line = the vendor names fixes for these CVEs only on newer release lines (fixes) and says nothing about the device\'s line (line): one question for all of them (cve_list)')
-export const EventKind = z.enum(['created', 'confirmed', 'unconfirmed', 'handled', 'reopened', 'urgency_changed', 'fix_changed', 'redetected', 'no_longer_detected', 'acceptance_expired'])
+export const EventKind = z.enum(['created', 'confirmed', 'unconfirmed', 'handled', 'reopened', 'urgency_changed', 'fix_changed', 'redetected', 'no_longer_detected', 'acceptance_expired', 'held'])
+  .describe('held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)')
 /** Most findings one handle request may touch. */
 export const MAX_HANDLE = 500
 /** Cards (By device, By fix) or rows (Needs your input, Handled) of one page: the default and the largest. */

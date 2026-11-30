@@ -181,3 +181,36 @@ func sortedBlockers(bl []Blocker) []Blocker {
 	})
 	return out
 }
+
+// HeldWords says why a finding the match no longer detects is held open (TrHeld): nothing in the data proves it gone, and what the
+// closing gate found instead, as the finding's history says it.
+func HeldWords(c GateCause) string {
+	why := "no source states that this installation is not affected"
+	switch c {
+	case CauseOtherInstallation:
+		why = "the only statement is about another installation of the product"
+	case CauseConflict:
+		why = "a statement still says this version may be affected"
+	case CauseProductUnproved:
+		why = "the statement names a product this software is not identified as"
+	case CauseOriginOtherBuild:
+		why = "the statement is about another build of the software (the vendor's or a distribution's)"
+	case CauseLineNotStated:
+		why = "the statement does not name this release line"
+	case CauseSchemeMismatch:
+		why = "the statement numbers versions differently from this software"
+	case CausePlatformUnknown:
+		why = "the statement is limited to platforms this device does not state"
+	case CauseVersionUnreadable:
+		why = "the installed version cannot be compared with the statement"
+	case CauseKindNotAllowed, CauseExploitedKind:
+		why = "the source cannot state this kind of proof for this CVE"
+	case CauseLostRow, CauseRowUnread, CauseRecordClash:
+		why = "a statement about the product could not be read, or two records disagree"
+	case CauseDistroTriage:
+		why = "the distribution is still assessing the CVE for this package"
+	case CauseIdentityRule:
+		why = "only a naming rule says the CVE is about another product"
+	}
+	return "The data no longer confirms this, and nothing proves it gone: " + why + ". It stays open until the data decides or you handle it."
+}

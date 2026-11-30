@@ -170,17 +170,23 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			continue
 		}
 		via, from, to, by, corrected := goneVia(a, lines, f, proofs) // a safe check's proof or a person's confirmation holds against data alone (Transition)
-		_, evs, err := s.step(ctx, tx, f, false, Trigger{Kind: TrGone, At: now, Via: via, FromVersion: from, ToVersion: to, Actor: by, Corrected: corrected,
-			Note: proofReason(via, proofs[lineKey(f.CVE, f.SoftwareID)])}, emit)
+		// only the closing gate closes on data: a finding that went away for no reason on the device or a person's word closes only
+		// when the gate proves the pair not affected; else it is held open with the gate's cause
+		g := gateGoneOf(a, lines, byCVE, vulns, f, via, corrected, now)
+		tr := Trigger{Kind: TrGone, At: now, Via: via, FromVersion: from, ToVersion: to, Actor: by, Corrected: corrected,
+			Note: proofReason(via, proofs[lineKey(f.CVE, f.SoftwareID)])}
+		if g.would == gateWouldHeld {
+			tr = Trigger{Kind: TrHeld, At: now, Cause: GateCause(g.cause)}
+		}
+		_, evs, err := s.step(ctx, tx, f, false, tr, emit)
 		if err != nil {
 			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 		}
 		if slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHandled }) {
 			res.Closed++
-			if shadow { // the closing gate's answer in shadow: recorded, never read here
-				p, hasProof := proofs[lineKey(f.CVE, f.SoftwareID)]
-				s.covers.recordGone(gateGoneOf(a, lines, vulns, f, via, via == ViaDataCorrected && corrected && by != "", p, hasProof))
-			}
+		}
+		if shadow { // the pass's report: what the gate decided for every finding that went away
+			s.covers.recordGone(g)
 		}
 	}
 	if err := replaceQuestions(ctx, tx, a.ID, qs, now); err != nil {

@@ -27,10 +27,13 @@ const (
 	TrTick TriggerKind = "tick"
 	// TrUrgency: the urgency pass sets the layer (Trigger.Layer).
 	TrUrgency TriggerKind = "urgency"
+	// TrHeld: the data no longer detects it, and the closing gate does not prove it gone (Trigger.Cause, the gate's cause): it is
+	// held open (Evidence.Held), never closed on data that proves nothing.
+	TrHeld TriggerKind = "held"
 )
 
 // TriggerKinds lists every trigger.
-var TriggerKinds = []TriggerKind{TrDetected, TrGone, TrHandle, TrReopen, TrVerify, TrUnverify, TrTick, TrUrgency}
+var TriggerKinds = []TriggerKind{TrDetected, TrGone, TrHandle, TrReopen, TrVerify, TrUnverify, TrTick, TrUrgency, TrHeld}
 
 // Trigger is one input of Transition.
 type Trigger struct {
@@ -56,6 +59,8 @@ type Trigger struct {
 	Until      time.Time  // TrHandle accepted: the last day
 
 	Layer int // TrUrgency
+
+	Cause GateCause // TrHeld: why the closing gate does not close it
 }
 
 // Detection is what the match pass, or a safe check, found for one (device, CVE, software line).
@@ -103,6 +108,9 @@ type Detection struct {
 //     detected (one reopened before this rule).
 //   - tick: an accepted risk whose last day is over opens again while detected, else Vedette closes it as corrected.
 //   - urgency: the layer, with an event when it changes.
+//   - held: an open finding the data no longer detects while the closing gate proves nothing stays open and detected, with the gate's
+//     cause (Evidence.Held) and an event when the cause first shows or changes; a detection clears the cause (redetected). A safe
+//     check's or a person's confirmation already holds it (no cause recorded), and a handled finding is unchanged.
 func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 	if t.At.IsZero() {
 		return f, nil, fmt.Errorf("findings: transition %s without a time", t.Kind)
@@ -130,6 +138,8 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 		tr.tick()
 	case TrUrgency:
 		err = tr.urgency(t.Layer)
+	case TrHeld:
+		err = tr.held(t.Cause)
 	default:
 		err = fmt.Errorf("findings: unknown trigger %q", t.Kind)
 	}
@@ -256,7 +266,7 @@ func (t *transition) detected(d Detection) error {
 	}
 	switch {
 	case was.State == StateOpen:
-		if !was.Detected {
+		if !was.Detected || was.held() != "" { // detected again, or the data confirms a held finding again
 			t.emit(SystemUser, EvRedetected, EventDetail{})
 		}
 	case was.Via == ViaPerson && was.Resolution == ResolutionPatched:
@@ -279,6 +289,27 @@ func (t *transition) detected(d Detection) error {
 		t.open()
 		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, By: by})
 	}
+	return nil
+}
+
+func (t *transition) held(cause GateCause) error {
+	if cause == "" {
+		return fmt.Errorf("findings: held without a cause")
+	}
+	f := &t.f
+	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
+		return nil
+	}
+	if f.Detected && f.held() == cause {
+		return nil
+	}
+	ev := Evidence{}
+	if f.Evidence != nil {
+		ev = *f.Evidence
+	}
+	ev.Held = cause
+	f.Evidence, f.Detected = &ev, true // open means detected: an open row an older build left not detected is listed again
+	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause)})
 	return nil
 }
 

@@ -368,6 +368,9 @@ type Evidence struct {
 	// package metadata), that choice: the finding page says "Identified by AI as <title>" or "Identified from package metadata as
 	// <title>" and offers "Not this product". nil for any other finding.
 	Identity *IdentityNote `json:",omitempty"`
+	// Held is, on an open finding the match no longer detects that nothing proves gone, the closing gate's cause (GateCause): the
+	// finding stays open and listed until the data detects it again (cleared then), proves it gone, or a person handles it (TrHeld).
+	Held GateCause `json:",omitempty"`
 }
 
 // IdentityNote is the identification a finding rests on when the line's own names do not reach the CVE (Evidence.Identity).

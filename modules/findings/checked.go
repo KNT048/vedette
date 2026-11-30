@@ -277,7 +277,8 @@ func lineDetection(a Asset, lines map[string]line, sw string, v Vuln, origin str
 // AI's reading of the vendor's statement for the line places inside the affected releases (range origin ai_read); a finding a
 // person confirmed from an AI proposal stays detected while the person's answer applies (range origin ai_confirmed). A check that says
 // "not affected" leaves the question in place: the lists show it settled, with the reason, and a person can still answer it.
-// personSaid holds, by lineKey, the lines whose question detects nothing because of a person's word, with that person: they answered it,
+// personSaid holds, by lineKey, the lines whose question detects nothing because of a person's word, with that person: they answered it
+// not affected,
 // or they rejected the AI's reading of the line (its newest reading is the rejected one). A finding the AI's reading opened goes away for that reason
 // without the closing gate; for any other reason it goes through the gate like every finding (gateGoneOf).
 func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, qs []Question,
@@ -315,7 +316,7 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 					dets[k] = d
 				}
 			}
-			if _, ok := dets[k]; !ok {
+			if _, ok := dets[k]; !ok && was.Answer == AnswerNotAffected { // an "affected" answer never ends a finding
 				personSaid[k] = cmp.Or(was.AnsweredBy, SystemUser)
 			}
 			keep = append(keep, q) // the person's answer holds (replaceQuestions keeps their row)

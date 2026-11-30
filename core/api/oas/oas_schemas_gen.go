@@ -113352,8 +113352,9 @@ func (s *FindingsGetFindingsIDViewOKDeviceKind) UnmarshalText(data []byte) error
 
 type FindingsGetFindingsIDViewOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                    `json:"actor"`
-	Kind  FindingsGetFindingsIDViewOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsGetFindingsIDViewOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -113434,6 +113435,7 @@ func (s *FindingsGetFindingsIDViewOKEventsItem) SetVia(val NilFindingsGetFinding
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsGetFindingsIDViewOKEventsItemKind string
 
 const (
@@ -113447,6 +113449,7 @@ const (
 	FindingsGetFindingsIDViewOKEventsItemKindRedetected        FindingsGetFindingsIDViewOKEventsItemKind = "redetected"
 	FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected  FindingsGetFindingsIDViewOKEventsItemKind = "no_longer_detected"
 	FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired FindingsGetFindingsIDViewOKEventsItemKind = "acceptance_expired"
+	FindingsGetFindingsIDViewOKEventsItemKindHeld              FindingsGetFindingsIDViewOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKEventsItemKind values.
@@ -113462,6 +113465,7 @@ func (FindingsGetFindingsIDViewOKEventsItemKind) AllValues() []FindingsGetFindin
 		FindingsGetFindingsIDViewOKEventsItemKindRedetected,
 		FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected,
 		FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired,
+		FindingsGetFindingsIDViewOKEventsItemKindHeld,
 	}
 }
 
@@ -113487,6 +113491,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemKind) MarshalText() ([]byte, error)
 	case FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -113525,6 +113531,9 @@ func (s *FindingsGetFindingsIDViewOKEventsItemKind) UnmarshalText(data []byte) e
 		return nil
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
 		*s = FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -145862,8 +145871,9 @@ func (s *FindingsPostFindingsIDReopenOKDeviceKind) UnmarshalText(data []byte) er
 
 type FindingsPostFindingsIDReopenOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                       `json:"actor"`
-	Kind  FindingsPostFindingsIDReopenOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsPostFindingsIDReopenOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -145944,6 +145954,7 @@ func (s *FindingsPostFindingsIDReopenOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsPostFindingsIDReopenOKEventsItemKind string
 
 const (
@@ -145957,6 +145968,7 @@ const (
 	FindingsPostFindingsIDReopenOKEventsItemKindRedetected        FindingsPostFindingsIDReopenOKEventsItemKind = "redetected"
 	FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDReopenOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDReopenOKEventsItemKind = "acceptance_expired"
+	FindingsPostFindingsIDReopenOKEventsItemKindHeld              FindingsPostFindingsIDReopenOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKEventsItemKind values.
@@ -145972,6 +145984,7 @@ func (FindingsPostFindingsIDReopenOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDReopenOKEventsItemKindRedetected,
 		FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired,
+		FindingsPostFindingsIDReopenOKEventsItemKindHeld,
 	}
 }
 
@@ -145997,6 +146010,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -146035,6 +146050,9 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -150168,8 +150186,9 @@ func (s *FindingsPostFindingsIDUnverifyOKDeviceKind) UnmarshalText(data []byte) 
 
 type FindingsPostFindingsIDUnverifyOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                         `json:"actor"`
-	Kind  FindingsPostFindingsIDUnverifyOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsPostFindingsIDUnverifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -150250,6 +150269,7 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItem) SetVia(val NilFindingsPostF
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsPostFindingsIDUnverifyOKEventsItemKind string
 
 const (
@@ -150263,6 +150283,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKEventsItemKindRedetected        FindingsPostFindingsIDUnverifyOKEventsItemKind = "redetected"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDUnverifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDUnverifyOKEventsItemKind = "acceptance_expired"
+	FindingsPostFindingsIDUnverifyOKEventsItemKindHeld              FindingsPostFindingsIDUnverifyOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKEventsItemKind values.
@@ -150278,6 +150299,7 @@ func (FindingsPostFindingsIDUnverifyOKEventsItemKind) AllValues() []FindingsPost
 		FindingsPostFindingsIDUnverifyOKEventsItemKindRedetected,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired,
+		FindingsPostFindingsIDUnverifyOKEventsItemKindHeld,
 	}
 }
 
@@ -150303,6 +150325,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemKind) MarshalText() ([]byte, e
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -150341,6 +150365,9 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemKind) UnmarshalText(data []by
 		return nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -154460,8 +154487,9 @@ func (s *FindingsPostFindingsIDVerifyOKDeviceKind) UnmarshalText(data []byte) er
 
 type FindingsPostFindingsIDVerifyOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                       `json:"actor"`
-	Kind  FindingsPostFindingsIDVerifyOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsPostFindingsIDVerifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -154542,6 +154570,7 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsPostFindingsIDVerifyOKEventsItemKind string
 
 const (
@@ -154555,6 +154584,7 @@ const (
 	FindingsPostFindingsIDVerifyOKEventsItemKindRedetected        FindingsPostFindingsIDVerifyOKEventsItemKind = "redetected"
 	FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDVerifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDVerifyOKEventsItemKind = "acceptance_expired"
+	FindingsPostFindingsIDVerifyOKEventsItemKindHeld              FindingsPostFindingsIDVerifyOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKEventsItemKind values.
@@ -154570,6 +154600,7 @@ func (FindingsPostFindingsIDVerifyOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDVerifyOKEventsItemKindRedetected,
 		FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired,
+		FindingsPostFindingsIDVerifyOKEventsItemKindHeld,
 	}
 }
 
@@ -154595,6 +154626,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -154633,6 +154666,9 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

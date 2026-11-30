@@ -63602,6 +63602,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -80775,6 +80777,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -82801,6 +82805,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -84791,6 +84797,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemKind) Validate() error {
 	case "no_longer_detected":
 		return nil
 	case "acceptance_expired":
+		return nil
+	case "held":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

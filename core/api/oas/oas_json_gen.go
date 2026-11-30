@@ -210373,6 +210373,8 @@ func (s *FindingsGetFindingsIDViewOKEventsItemKind) Decode(d *jx.Decoder) error 
 		*s = FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
 		*s = FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired
+	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindHeld
 	default:
 		*s = FindingsGetFindingsIDViewOKEventsItemKind(v)
 	}
@@ -258112,6 +258114,8 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemKind) Decode(d *jx.Decoder) err
 		*s = FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired
+	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindHeld
 	default:
 		*s = FindingsPostFindingsIDReopenOKEventsItemKind(v)
 	}
@@ -263961,6 +263965,8 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemKind) Decode(d *jx.Decoder) e
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindHeld
 	default:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKind(v)
 	}
@@ -269714,6 +269720,8 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemKind) Decode(d *jx.Decoder) err
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired
+	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindHeld
 	default:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKind(v)
 	}

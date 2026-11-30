@@ -53636,8 +53636,10 @@
                               "fix_changed",
                               "redetected",
                               "no_longer_detected",
-                              "acceptance_expired"
-                            ]
+                              "acceptance_expired",
+                              "held"
+                            ],
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
                           },
                           "layer": {
                             "anyOf": [
@@ -55078,8 +55080,10 @@
                               "fix_changed",
                               "redetected",
                               "no_longer_detected",
-                              "acceptance_expired"
-                            ]
+                              "acceptance_expired",
+                              "held"
+                            ],
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
                           },
                           "layer": {
                             "anyOf": [
@@ -56541,8 +56545,10 @@
                               "fix_changed",
                               "redetected",
                               "no_longer_detected",
-                              "acceptance_expired"
-                            ]
+                              "acceptance_expired",
+                              "held"
+                            ],
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
                           },
                           "layer": {
                             "anyOf": [
@@ -57984,8 +57990,10 @@
                               "fix_changed",
                               "redetected",
                               "no_longer_detected",
-                              "acceptance_expired"
-                            ]
+                              "acceptance_expired",
+                              "held"
+                            ],
+                            "description": "held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why)"
                           },
                           "layer": {
                             "anyOf": [

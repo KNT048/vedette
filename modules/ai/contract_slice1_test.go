@@ -258,14 +258,14 @@ func TestContract_INV4_ConfigAndEstimates(t *testing.T) {
 	if put["tier"] != "max" || put["monthly_budget"] != float64(250000) || put["redact_pii"] != false {
 		t.Fatalf("saved config = %v", put)
 	}
-	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":999,"redact_pii":false}`, 400, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":0,"redact_pii":false}`, 400, "") // unlimited is null, not 0
 	a.want("PUT", "/ai/config", "admin", `{"tier":"huge","monthly_budget":5000,"redact_pii":false}`, 400, "")
-	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":150000001,"redact_pii":false}`, 400, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":9007199254740992,"redact_pii":false}`, 400, "") // not exact in a browser
 	back := newAPIOver(a.env).want("GET", "/ai/config", "viewer", "", 200, "")
 	if back["tier"] != "max" || back["monthly_budget"] != float64(250000) || back["redact_pii"] != false {
 		t.Fatalf("after restart = %v", back)
 	}
-	a.want("POST", "/ai/profiles", "admin", strings.Replace(cloudBody("N", keyA), `"monthly_budget":60000`, `"monthly_budget":999`, 1), 400, "")
+	a.want("POST", "/ai/profiles", "admin", strings.Replace(cloudBody("N", keyA), `"monthly_budget":60000`, `"monthly_budget":-1`, 1), 400, "")
 }
 
 func TestContract_PRE3_ProfileTest(t *testing.T) {

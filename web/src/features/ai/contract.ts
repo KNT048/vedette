@@ -15,7 +15,7 @@ export const AiProfile = z.object({
   id: z.string(), name: z.string(), kind: ProfileKind, api_style: ApiStyle, base_url: z.string(), model: z.string(),
   key_last4: z.string().nullable().describe('Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for internal profiles)'),
   key_lost: z.boolean().describe('A key is saved but this box cannot open it (a backup restored without its decryption key, or the box key changed, #847). The profile is not usable and is never called; Test and Edit without a new key answer 409 secret_lost. Enter the key again in Edit, or delete the profile'),
-  location: Location, monthly_budget: z.number().int().describe('Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached'),
+  location: Location, monthly_budget: z.number().int().nullable().describe("The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or only the provider's limits when the box is unlimited"),
   usable: z.boolean(), used_month: z.number().int().describe('Tokens this profile used this calendar month (box time zone)'),
   last_test: z.object({ at: iso, ok: z.boolean(), detail: z.string().describe("On failure the box's own sentence, which may name the server's host but never the key or the provider's raw text; empty on success") }).nullable()
     .describe('Last connection test of the profile as saved (S-AI-1). null = not tested since it was added or its address, model, key or place changed. A test the same admin ran in the Add or Edit dialog of exactly the settings saved (within 15 minutes) counts; the request cannot carry one'),
@@ -23,7 +23,7 @@ export const AiProfile = z.object({
 export const ProfileInput = z.object({
   id: z.string().optional().describe('Present when editing or testing a saved profile: leave the key blank to keep the old key, only while the provider type and the server address (scheme, host and port) stay the same; another address needs the key entered again'),
   name: z.string().min(1).max(40), kind: ProfileKind, api_style: ApiStyle, base_url: z.string(), model: z.string(),
-  api_key: z.string().optional(), location: Location, monthly_budget: z.number().int().min(1000).max(150_000_000),
+  api_key: z.string().optional(), location: Location, monthly_budget: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe("The profile's own monthly limit, any whole number of tokens; null or missing = none"),
 })
 export const TestInput = ProfileInput.omit({ monthly_budget: true, name: true }).extend({ name: z.string().optional(), monthly_budget: z.number().int().optional() })
 export const ModelsInput = ProfileInput.pick({ id: true, kind: true, api_style: true, base_url: true, api_key: true, location: true })
@@ -37,7 +37,7 @@ export const ResearchEstimate = z.object({
   measured: z.boolean().describe('true: the average of this box\'s own researches; false: the figure of a trial on real office software, until the box has researched enough'),
 })
 export const AiConfigView = z.object({
-  configured: z.boolean().describe('At least one usable profile exists'), tier: AiTier, monthly_budget: z.number().int().describe('Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised'),
+  configured: z.boolean().describe('At least one usable profile exists'), tier: AiTier, monthly_budget: z.number().int().nullable().describe('Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the providers\' own limits apply; tokens are still counted'),
   month_used: z.number().int().describe('Tokens used this calendar month by all profiles'), renews_on: z.string().describe('Local date (YYYY-MM-DD) the monthly budgets start again'), redact_pii: z.boolean(),
   tier_estimates: z.record(AiTier, z.number().nullable()).describe('Estimated tokens/day per tier (no money). null = depends on alert count'),
   jobs_ready: z.record(AiJob, z.boolean()).describe('Which jobs have a usable, permitted profile'),
@@ -45,16 +45,16 @@ export const AiConfigView = z.object({
   daily_reads: z.number().int().min(1).max(5000).describe('The automatic reading\'s AI calls a day (default 300); it also stops with scheduled jobs at 80 % of the monthly budget'),
   reads_today: z.number().int().min(0).describe('The automatic reading\'s AI calls so far today (box time zone)'),
   research_mode: ResearchMode,
-  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Research deeper" is held only by the budget itself'),
+  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Research deeper" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
   research_used_month: z.number().int().min(0).describe('Tokens the research of CVEs spent this calendar month (every layer, answered or not)'),
   research_estimates: z.record(ResearchMode, ResearchEstimate).describe('Tokens one research takes in each mode, never money'),
 })
-export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1000).max(150_000_000), redact_pii: z.boolean(),
+export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().describe('Any whole number of tokens; null = unlimited'), redact_pii: z.boolean(),
   auto_read: z.boolean().optional().describe('Absent: unchanged'), daily_reads: z.number().int().min(1).max(5000).optional().describe('Absent: unchanged'),
   research_mode: ResearchMode.optional().describe('Absent: unchanged'), research_share: z.number().int().min(1).max(100).optional().describe('Absent: unchanged') })
 
 export const Usage = z.object({
-  tier: AiTier, monthly_budget: z.number(),
+  tier: AiTier, monthly_budget: z.number().nullable().describe('null = unlimited'),
   today: z.object({ input: z.number(), output: z.number(), total: z.number() }),
   month: z.object({ input: z.number(), output: z.number(), total: z.number() }).describe('This calendar month in the box time zone: what the budget counts'),
   by_skill: z.array(z.object({ skill: z.string(), runs: z.number(), tokens: z.number() })),

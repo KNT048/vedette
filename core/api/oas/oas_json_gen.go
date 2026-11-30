@@ -2283,7 +2283,7 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("reads_today")
@@ -2411,9 +2411,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -9006,7 +9004,7 @@ func (s *AiGetAiProfilesOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("name")
@@ -9148,9 +9146,7 @@ func (s *AiGetAiProfilesOKItemsItem) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -10736,7 +10732,7 @@ func (s *AiGetAiUsageOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Float64(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("tier")
@@ -10815,9 +10811,7 @@ func (s *AiGetAiUsageOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := d.Float64()
-				s.MonthlyBudget = float64(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -18828,7 +18822,7 @@ func (s *AiPostAiProfilesOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("name")
@@ -18970,9 +18964,7 @@ func (s *AiPostAiProfilesOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -19372,8 +19364,10 @@ func (s *AiPostAiProfilesReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.Model)
 	}
 	{
-		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		if s.MonthlyBudget.Set {
+			e.FieldStart("monthly_budget")
+			s.MonthlyBudget.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("name")
@@ -19477,11 +19471,9 @@ func (s *AiPostAiProfilesReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"model\"")
 			}
 		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				s.MonthlyBudget.Reset()
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -19510,7 +19502,7 @@ func (s *AiPostAiProfilesReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11110110,
+		0b01110110,
 		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -21759,7 +21751,7 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("reads_today")
@@ -21887,9 +21879,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -22437,7 +22427,7 @@ func (s *AiPutAiConfigReq) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("redact_pii")
@@ -22503,9 +22493,7 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -25732,7 +25720,7 @@ func (s *AiPutAiProfilesIDOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("name")
@@ -25874,9 +25862,7 @@ func (s *AiPutAiProfilesIDOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -26276,8 +26262,10 @@ func (s *AiPutAiProfilesIDReq) encodeFields(e *jx.Encoder) {
 		e.Str(s.Model)
 	}
 	{
-		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		if s.MonthlyBudget.Set {
+			e.FieldStart("monthly_budget")
+			s.MonthlyBudget.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("name")
@@ -26381,11 +26369,9 @@ func (s *AiPutAiProfilesIDReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"model\"")
 			}
 		case "monthly_budget":
-			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				s.MonthlyBudget.Reset()
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -26414,7 +26400,7 @@ func (s *AiPutAiProfilesIDReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b11110110,
+		0b01110110,
 		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -372102,6 +372088,57 @@ func (s OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) Marsh
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes int as json.
+func (o OptNilInt) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Int(int(o.Value))
+}
+
+// Decode decodes int from json.
+func (o *OptNilInt) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptNilInt to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v int
+		o.Value = v
+		o.Set = true
+		o.Null = true
+		return nil
+	}
+	o.Set = true
+	o.Null = false
+	v, err := d.Int()
+	if err != nil {
+		return err
+	}
+	o.Value = int(v)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptNilInt) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptNilInt) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

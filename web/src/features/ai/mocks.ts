@@ -30,14 +30,14 @@ const startOfMonth = () => { const d = new Date(); return new Date(d.getFullYear
 const renewsOn = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 1) }
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const renewDay = () => renewsOn().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const budgetStop = () => `this month's AI budget of ${num(aiConfigStore.get().monthly_budget)} tokens is used up, so AI jobs are stopped until it renews on ${renewDay()}. An administrator can raise the budget in Settings, AI assistant.`
+const budgetStop = () => `this month's AI budget of ${num(aiConfigStore.get().monthly_budget ?? 0)} tokens is used up, so AI jobs are stopped until it renews on ${renewDay()}. An administrator can raise the budget in Settings, AI assistant.`
 
 /** The backend's pause of scheduled AI jobs (response plans, Actor "system"): from 80 % of the month's shared budget spent, and when it is
  *  used up, the job gets 429 budget_reached before anything is done (no run, no activity row). Null while it may go on. */
 export function scheduledPause(): Response | null {
   const budget = aiConfigStore.get().monthly_budget
   const used = monthTokens()
-  if (used < budget * 0.8) return null
+  if (budget == null || used < budget * 0.8) return null // unlimited: no pause
   const text = used >= budget ? budgetStop().replace(/^t/, 'T')
     : `Scheduled AI jobs such as response plans pause at 80 % of this month's AI budget, so questions and explanations keep the rest. They start again when the budget renews on ${renewDay()} or an administrator raises it in Settings, AI assistant.`
   return fail(429, 'budget_reached', text, { retry_after: Math.max(Math.ceil((renewsOn().getTime() - Date.now()) / 1000), 1) })
@@ -47,9 +47,14 @@ export function scheduledPause(): Response | null {
  *  Actor "system": no call, no activity row, 429 budget_reached naming the profile). The text, or null while a profile can take it. */
 export function scheduledProfileStop(job: AiJob): string | null {
   const cands = aiCandidates(job)
-  if (cands.length === 0 || cands.some((p) => profileUsed(p) < p.monthly_budget)) return null
-  return `The monthly budget of the AI profile ${cands[cands.length - 1]!.name} is used up and no other profile could take ${JOB_NAME[job]}, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on ${renewDay()}.`
+  if (cands.length === 0 || cands.some((p) => !ownLimitUsedUp(p))) return null
+  return profileStopText(cands[cands.length - 1]!, job)
 }
+
+/** A profile whose own monthly limit is used up (a profile without one is limited by the box's budget alone). */
+const ownLimitUsedUp = (p: StoredProfile) => p.monthly_budget != null && profileUsed(p) >= p.monthly_budget
+/** The backend's text (run.go profileBudgetStop): names the profile's own limit, which raising the box's budget does not lift. */
+const profileStopText = (p: StoredProfile, job: AiJob) => `The AI profile ${p.name} has used its own monthly limit of ${num(p.monthly_budget ?? 0)} tokens and no other profile could take ${JOB_NAME[job]}, so nothing was sent. This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit), or add a fallback profile. It renews on ${renewDay()}.`
 
 // Sample history so the gauge and the log have figures at once (sample data, not real calls). A clean install: empty.
 const sampleRuns = collection<AiRun[]>('ai_sample_runs', () => {
@@ -147,21 +152,21 @@ function runJob(job: AiJob, tin: number, tout: number, target?: string, act: Act
     recordActivity({ job, profile: '', model: cfg.model, hooks: act.hooks ?? [], tools: act.tools ?? [], input: act.input ?? `${job}:${target ?? ''}`, output: '', summary: `${status === 'capped' ? 'Not sent' : 'No profile answered'}: ${reason}`, tokens_in: 0, tokens_out: 0, result: 'error', trigger: act.trigger })
     return { error: refusal ?? fail(429, 'budget_reached', reason) }
   }
-  if (used >= cfg.monthly_budget) return capped(budgetStop().replace(/^t/, 'T'))
+  if (cfg.monthly_budget != null && used >= cfg.monthly_budget) return capped(budgetStop().replace(/^t/, 'T'))
   const cands = aiCandidates(job)
   let pick: StoredProfile | undefined
   let idx = -1
   const why: string[] = []
   for (const [i, p] of cands.entries()) {
     if (/unreachable|timeout/.test(p.base_url)) { why.push(`${p.name}: no answer`); continue }
-    if (profileUsed(p) >= p.monthly_budget) { why.push(`${p.name}: monthly budget reached`); continue }
+    if (ownLimitUsedUp(p)) { why.push(`${p.name}: monthly budget reached`); continue }
     pick = p; idx = i; break
   }
   if (!pick) {
     const reason = `No AI profile could answer ${JOB_NAME[job]} (${why.join('; ')}). Check the profiles in Settings, AI assistant, or add a fallback.`
     // Every profile out of its own monthly budget is the budget's stop (429 budget_reached), as on the box
-    const out = cands.find((p) => profileUsed(p) >= p.monthly_budget)
-    if (out && why.every((w) => w.endsWith('monthly budget reached'))) return capped(reason, 'capped', fail(429, 'budget_reached', `The monthly budget of the AI profile ${out.name} is used up and no other profile could take ${JOB_NAME[job]}, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on ${renewDay()}.`))
+    const out = cands.find(ownLimitUsedUp)
+    if (out && why.every((w) => w.endsWith('monthly budget reached'))) return capped(reason, 'capped', fail(429, 'budget_reached', profileStopText(out, job)))
     return capped(reason, 'failed', fail(409, 'ai_unavailable', reason))
   }
   recordAiRun(job, tin, tout, target, pick, idx > 0)
@@ -202,10 +207,10 @@ function checkProfile(b: Partial<ProfileInput>, existing?: StoredProfile): Respo
   return { name, url, key, keepOld, style }
 }
 function toStored(b: ProfileInput, ok: { name: string; url: URL; key: string | null; keepOld: boolean; style: ProfileInput['api_style'] }, id: string, existing?: StoredProfile): StoredProfile {
-  const cap = Number(b.monthly_budget)
+  const cap = b.monthly_budget == null ? null : Number(b.monthly_budget)
   return { id, name: ok.name, kind: b.kind, api_style: ok.style, base_url: ok.url.toString().replace(/\/$/, ''), model: b.model, key_last4: ok.key ? ok.key.slice(-4) : ok.keepOld ? existing!.key_last4 : null, location: b.location, monthly_budget: cap }
 }
-const capError = (b: Partial<ProfileInput>) => { const c = Number(b.monthly_budget); return !Number.isInteger(c) || c < 1000 || c > 150_000_000 ? fail(400, 'invalid_cap', 'The profile\'s monthly budget must be a whole number of tokens from 1000 to 150000000.') : null }
+const capError = (b: Partial<ProfileInput>) => { if (b.monthly_budget == null) return null; const c = Number(b.monthly_budget); return !Number.isSafeInteger(c) || c < 1 ? fail(400, 'invalid_cap', 'The profile\'s own monthly limit must be a whole number of tokens of at least 1, or none.') : null }
 
 // ---- Job assignments
 const allowed = (p: StoredProfile, job: AiJob, internalOnly: boolean) => aiProfileUsable(p) && !(internalOnly && AI_JOBS.find((j) => j.id === job)?.data === 'internal' && p.location !== 'internal')
@@ -356,8 +361,8 @@ export const handlers = [
     const denied = guard('admin'); if (denied) return denied
     const b = await body<ConfigInput>(request)
     if (!['min', 'med', 'max'].includes(String(b.tier))) return fail(400, 'invalid_tier', 'Pick a tier: minimum, medium or maximum.')
-    const cap = Number(b.monthly_budget)
-    if (!Number.isInteger(cap) || cap < 1000 || cap > 150_000_000) return fail(400, 'invalid_cap', 'The monthly AI budget must be a whole number of tokens from 1000 to 150000000.')
+    const cap = b.monthly_budget == null ? null : Number(b.monthly_budget) // null: unlimited
+    if (cap !== null && (!Number.isSafeInteger(cap) || cap < 1)) return fail(400, 'invalid_cap', 'The monthly AI budget must be a whole number of tokens of at least 1, or unlimited.')
     if (b.daily_reads !== undefined && (!Number.isInteger(b.daily_reads) || b.daily_reads < 1 || b.daily_reads > 5000)) return fail(400, 'invalid_daily_reads', 'The automatic reads a day must be a whole number from 1 to 5000.')
     if (b.research_mode !== undefined && !['economy', 'balanced', 'thorough'].includes(b.research_mode)) return fail(400, 'invalid_research_mode', 'Pick a research mode: economy, balanced or thorough.')
     if (b.research_share !== undefined && (!Number.isInteger(b.research_share) || b.research_share < 1 || b.research_share > 100)) return fail(400, 'invalid_research_share', 'The research share must be a whole percent from 1 to 100.')
@@ -365,7 +370,7 @@ export const handlers = [
     research.update((r) => ({ ...r, mode: b.research_mode ?? r.mode, share: b.research_share ?? r.share }))
     autoReads.update((a) => ({ ...a, on: b.auto_read ?? a.on, daily: b.daily_reads ?? a.daily }))
     const autoRead = autoReads.get()
-    audit('ai.config', 'tier', `tier=${b.tier}, monthly_budget=${cap}, redact_pii=${b.redact_pii !== false}, auto_read=${autoRead.on}, daily_reads=${autoRead.daily}`)
+    audit('ai.config', 'tier', `tier=${b.tier}, monthly_budget=${cap ?? 'unlimited'}, redact_pii=${b.redact_pii !== false}, auto_read=${autoRead.on}, daily_reads=${autoRead.daily}`)
     return HttpResponse.json(view())
   }),
 

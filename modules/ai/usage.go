@@ -71,7 +71,7 @@ type DowngradeView struct {
 // of earlier days (the monthly budget lowers no level).
 type UsageView struct {
 	Tier          Tier            `json:"tier"`
-	MonthlyBudget int             `json:"monthly_budget"`
+	MonthlyBudget *int            `json:"monthly_budget"` // null = unlimited
 	Today         TokenSum        `json:"today"`
 	Month         TokenSum        `json:"month"`
 	BySkill       []SkillUsage    `json:"by_skill"`
@@ -88,7 +88,7 @@ func (s *Service) sumSince(ctx context.Context, since string) (TokenSum, error) 
 // Usage returns the token meter. The tier is the configured level.
 func (s *Service) Usage(ctx context.Context) (UsageView, error) {
 	now := s.cfg.Clock()
-	v := UsageView{Tier: s.meter.Tier(), MonthlyBudget: s.snap.Load().cfg.MonthlyBudget, BySkill: []SkillUsage{}, Downgrades: []DowngradeView{}}
+	v := UsageView{Tier: s.meter.Tier(), MonthlyBudget: budgetOrNil(s.snap.Load().cfg.MonthlyBudget), BySkill: []SkillUsage{}, Downgrades: []DowngradeView{}}
 	var err error
 	if v.Today, err = s.sumSince(ctx, s.dayStart(now)); err != nil {
 		return UsageView{}, fmt.Errorf("ai: usage: %w", err)

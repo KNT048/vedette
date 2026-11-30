@@ -127,17 +127,17 @@ func TestFixBounds_LatestSourceOfAnyFixRead(t *testing.T) {
 			`INSERT INTO feeds_cve (cve, modified, record_at, assigner, updated_at) VALUES ('CVE-2026-100760', '2026-10-13T08:00:00.000Z', '` + recordWaiting + `', 'acme', '2026-11-01T00:00:00.000Z')`,
 			`INSERT INTO feeds_cve (cve, modified, updated_at) VALUES ('CVE-2026-100761', '2026-10-13T08:00:00.000Z', '2026-11-01T00:00:00.000Z')`,
 			// 100758: NVD states fixes of acme widget_server, and one row of another product with no end (that product has no bound)
-			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", widgetCPE, "", "157.0.0", ""),
-			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", widgetCPE, "", "153.4.0", ""),
-			rangeSQL("CVE-2026-100758", "nvd", "example", "mail_gateway", "cpe:2.3:a:example:mail_gateway:*:*:*:*:*:*:*:*", "", "", ""),
+			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", widgetCPE, "", "157.0.0"),
+			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", widgetCPE, "", "153.4.0"),
+			rangeSQL("CVE-2026-100758", "nvd", "example", "mail_gateway", "cpe:2.3:a:example:mail_gateway:*:*:*:*:*:*:*:*", "", ""),
 			// 100759: NVD's fix below 150.0 (last changed 1 Sep); the vendor's record raised the fix of 150 to 158.0.2 (read 20 Nov)
-			rangeSQL("CVE-2026-100759", "nvd", "acme", "widget_server", widgetCPE, "", "150.0", ""),
-			rangeSQL("CVE-2026-100759", "cna", "acme", "widget_server", widgetCPE, "150.0", "158.0.2", ""),
+			rangeSQL("CVE-2026-100759", "nvd", "acme", "widget_server", widgetCPE, "", "150.0"),
+			rangeSQL("CVE-2026-100759", "cna", "acme", "widget_server", widgetCPE, "150.0", "158.0.2"),
 			// 100760: a record waiting for its next read dates nothing, so NVD's fix alone is no bound for the product either
-			rangeSQL("CVE-2026-100760", "nvd", "acme", "widget_server", widgetCPE, "", "157.0.0", ""),
-			rangeSQL("CVE-2026-100760", "cna", "acme", "widget_server", widgetCPE, "", "157.0.0", ""),
+			rangeSQL("CVE-2026-100760", "nvd", "acme", "widget_server", widgetCPE, "", "157.0.0"),
+			rangeSQL("CVE-2026-100760", "cna", "acme", "widget_server", widgetCPE, "", "157.0.0"),
 			// 100761: no fix stated
-			rangeSQL("CVE-2026-100761", "nvd", "acme", "widget_server", widgetCPE, "150", "", ""),
+			rangeSQL("CVE-2026-100761", "nvd", "acme", "widget_server", widgetCPE, "150", ""),
 		} {
 			if _, err := tx.ExecContext(t.Context(), q); err != nil {
 				return err
@@ -200,7 +200,7 @@ func TestFixBounds_NoBoundWhenARowIsUnsure(t *testing.T) {
 				cve, c.modified, c.assigner); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(t.Context(), rangeSQL(cve, "nvd", "acme", "widget_server", widgetCPE, "150.0", "157.0.0", "")); err != nil {
+			if _, err := tx.ExecContext(t.Context(), rangeSQL(cve, "nvd", "acme", "widget_server", widgetCPE, "150.0", "157.0.0")); err != nil {
 				return err
 			}
 			if r := c.extra; r.origin != "" {
@@ -234,8 +234,8 @@ VALUES (?, ?, 'a', ?, ?, ?, '150.0', '', '', ?, ?, ?, ?)`, cve, r.origin, r.vend
 
 const widgetCPE = "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*"
 
-// rangeSQL is an insert of one affected row: a start, an excluded end and a fixed release ("" for none).
-func rangeSQL(cve, origin, vendor, product, cpe, start, endExcl, fixed string) string {
+// rangeSQL is an insert of one affected row: a start and an excluded end, no fixed release.
+func rangeSQL(cve, origin, vendor, product, cpe, start, endExcl string) string {
 	return `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, fixed) VALUES ('` +
-		cve + `', '` + origin + `', 'a', '` + vendor + `', '` + product + `', '` + cpe + `', '` + start + `', '', '', '` + endExcl + `', '` + fixed + `')`
+		cve + `', '` + origin + `', 'a', '` + vendor + `', '` + product + `', '` + cpe + `', '` + start + `', '', '', '` + endExcl + `', '')`
 }

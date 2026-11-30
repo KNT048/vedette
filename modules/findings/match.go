@@ -1883,10 +1883,11 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !pastRecordFix(in, v, key) {
 		tri, proof = Unknown, proofNone // the CNA's list may skip branches: outside it proves nothing, unless past a fix of a train it covers
 	}
-	agreed := "" // the readings every one of which gave the verdict (everyReading)
+	agreed := ""        // the readings every one of which gave the verdict (everyReading)
+	var agreedBy *Proof // the statement those readings rest on, for the closing gate; nil when none is stated
 	if tri == Unknown && !schemed && !isWin && in.given && ps.ask == askNone && !ps.below {
 		if ag, ok := everyReading(in, v, key, s.Display); ok {
-			tri, within, agreed = ag.t, ag.within, ag.says
+			tri, within, agreed, agreedBy = ag.t, ag.within, ag.says, ag.proof
 			if tri == No {
 				proof = proofRange
 			}
@@ -1929,7 +1930,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
-			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != "")}
+			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != "", agreedBy)}
 		if proof != proofOS { // the operating system's release, not the row's version, ruled it out
 			m.provedOn = strings.TrimSpace(in.ver)
 		}

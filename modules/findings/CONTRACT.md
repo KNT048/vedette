@@ -864,6 +864,16 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `released_after_fix` come from a distribution tracker, NVD's configurations and a CVE record, from the latter two only scoped to the
   vendor's own builds (a distribution's build is its tracker's word); the matrix's oracle states the same independently
   (`gate_matrix_test.go`, `oFormatKind`, `oAfterFixOrigin`). `TestLineAfterFix_*`, `TestGateMatrix_LayerA`.
+  The same release lines also place a fix and the version on one line (`sameLineFix`): when the longest line name of a row's fix (its
+  excluded end) and of the version is the same line, the data names no line inside it ("17.5" inside "17": its releases are not one
+  sequence) and the version is a plain release at or past the fix, the gate reads a `fixed_at` proof of the row's format for that line,
+  from the fix to the next line or to the next row's start inside it (Firefox ESR 153.8.0 past a fix at 153.3.0 on line 153). Never
+  across lines, never on a line the data does not name: no hand table names a line. `TestSameLineFix_*`.
+  A pair every reading of the record decides not affected (`everyReading`) is read by the gate only from the statement its readings
+  rest on (`agreement.proof`): the record's fix on the version's own release train (`fixed_at`, `cve5`, from the fix to the train's
+  next line), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, scoped to every system but those,
+  against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
+  the gate reads. `TestEveryReading_ProvedOnlyByAStatedProof`.
 - **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
   states a pre-release channel beside its product's (`Installation.Channel`, `core/productid.PreReleaseChannel` of the display name:
   "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds

@@ -167,11 +167,11 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 	}
 	gbOn := false
 	if s.cfg.Greenbone != nil && stD.Mode.OpenVAS {
-		on, _, _, err := loadGreenbone(ctx, q)
+		want, _, _, err := s.gbWanted(ctx)
 		if err != nil {
 			return nil, "OpenVAS's settings could not be read"
 		}
-		gbOn = on
+		gbOn = want
 	}
 	src.openVAS = gbOn && steps[stepNameOpenVAS] == corerun.Done
 	if gbOn && open && !src.openVAS {

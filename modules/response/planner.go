@@ -185,7 +185,12 @@ func (s *Service) PlanOpen(ctx context.Context) (int, error) {
 		if err != nil {
 			s.cfg.Log.WarnContext(ctx, "response: the AI could not make a plan", "finding", t.FindingID, "error", err)
 			s.planFailed(t.FindingID)
-			status.add(t, OutcomeAIFailed, "The AI call failed or its answer could not be read (see AI activity); it is asked again after 1 hour.")
+			why := "The AI call failed or its answer could not be read (see AI activity); it is asked again after 1 hour."
+			var refused interface{ PlanReason() string } // a safety limit of the ai module: its own sentence (cmd/vedette planRefused)
+			if errors.As(err, &refused) {
+				why = refused.PlanReason() + " It is asked again after 1 hour."
+			}
+			status.add(t, OutcomeAIFailed, why)
 			continue
 		}
 		steps, why, err := s.savePlan(ctx, t, d)

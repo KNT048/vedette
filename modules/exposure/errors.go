@@ -54,10 +54,8 @@ var (
 	// ErrScanOff: the runner found the External exposure module off when the scan began or was switched off while it ran
 	// (the runner is the scan module's code behind exposure's switch, so the Vulnerability scans module may be off).
 	ErrScanOff = apiErr(409, "module_off", "The External exposure module is off, so the box cannot scan. An admin can turn it on in Settings, Modules.")
-	// ErrCTDown: the certificate-transparency search gave no answer; a snapshot without the subdomains would say they are gone.
-	ErrCTDown = apiErr(502, "unreachable", "The certificate-transparency search (crt.sh) did not answer, so the scan stopped and nothing was saved. Try again in a few minutes.")
-	// ErrDNSDown: the box's DNS resolver gave no clear answer for the domain itself (INV-27); like ErrCTDown, a snapshot without
-	// the names would say they are gone.
+	// ErrDNSDown: the box's DNS resolver gave no clear answer for the domain itself (INV-27): without the resolver no name can be
+	// looked up again, and a snapshot without the names would say they are gone.
 	ErrDNSDown = apiErr(502, "unreachable", "The box's DNS resolver gave no answer for this domain, so the scan stopped and nothing was saved. Check the box's DNS settings, then try again in a few minutes.")
 	// ErrScanTooLong: the scan hit its time cap.
 	ErrScanTooLong = apiErr(502, "unreachable", "The scan did not finish within 5 minutes, so nothing was saved. Try again later.")
@@ -74,6 +72,22 @@ var (
 // day to day.
 func TooManyNames(domain string) *APIError {
 	return apiErr(400, "too_many", "The certificate-transparency logs list more than 300 names under %s that this target would scan, more than one scan reads, so nothing was scanned. Set its scope to only this name or to the names you choose, or add its largest subdomain (for example shop.%s) as its own target: the names a subdomain target scans do not count here.", domain, domain)
+}
+
+// NotCTDown is the "Not checked" line (kind "ct") of a domain scan whose certificate-transparency search gave no answer (INV-27):
+// known is how many names earlier scans of the target listed, which were looked up and scanned in place of the search's names. The
+// names step and the run end partly done with it.
+func NotCTDown(known int) string {
+	if known == 0 {
+		return "crt.sh (certificate-transparency logs) did not answer and no earlier scan listed names under this domain, so only the domain, " +
+			"its MX and NS hosts and the common names were scanned. A name that has a certificate may be missing; the next scan asks crt.sh again."
+	}
+	which := fmt.Sprintf("the %d names earlier scans listed were", known)
+	if known == 1 {
+		which = "the name earlier scans listed was"
+	}
+	return "crt.sh (certificate-transparency logs) did not answer, so " + which + " looked up and scanned again, with the MX and NS hosts and the " +
+		"common names. A name that got its first certificate since the last scan may be missing; the next scan asks crt.sh again."
 }
 
 // NotNamesCut is the "Not checked" line of a scan whose scope is the names chosen, on a domain with more names than one scan lists.

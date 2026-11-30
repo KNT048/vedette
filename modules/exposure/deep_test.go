@@ -956,3 +956,59 @@ func TestLiveness_ADomainAddressThatStopsAnsweringMakesItsStepIncomplete(t *test
 		t.Fatalf("run = %s %q", run.Status, run.Summary)
 	}
 }
+
+// The run follows its steps: inside a domain's deep scan, service identification of one address fails, so that address's step ends
+// partly done ("its ports are not known this run"). The run must then end partly done with that step's reason first, never
+// "done" with every step counted.
+func TestRunOutcome_ADomainAddressStepPartlyDoneMakesTheRunPartlyDone(t *testing.T) {
+	t.Parallel()
+	d := newDeepEnv(t)
+	d.svc.cfg.DomainFence = &fakeFence{}
+	d.acceptTerms(d.dom.ID, false)
+	d.seams.errFor = map[string]error{ipB: errors.New("nmap exited 1")}
+	s := d.scan()
+	run := d.runDetail(d.ctx(), s.RunID)
+	var step *corerun.Step
+	for i, st := range run.Steps {
+		if strings.HasPrefix(st.Name, "Deep scan of "+ipB+" ") {
+			step = &run.Steps[i]
+		}
+	}
+	if step == nil || step.Status != corerun.Partial || !strings.Contains(noteOf(*step), deepNoNmap) {
+		t.Fatalf("the step of %s = %+v, want partly done saying %q", ipB, step, deepNoNmap)
+	}
+	if run.Status != corerun.Partial || run.Error == nil || !strings.HasPrefix(*run.Error, step.Name+": ") || !strings.Contains(*run.Error, deepNoNmap) {
+		why := ""
+		if run.Error != nil {
+			why = *run.Error
+		}
+		t.Fatalf("run = %s %q, want partly done with %q first", run.Status, why, step.Name+": "+deepNoNmap)
+	}
+}
+
+// The cap of the deep scan is by design and already said: addresses that wait for the next scans make no run partly done.
+func TestRunOutcome_AddressesLeftForTheNextScansKeepTheRunDone(t *testing.T) {
+	t.Parallel()
+	d := newDeepEnv(t)
+	d.svc.cfg.DomainFence = &fakeFence{}
+	d.acceptTerms(d.dom.ID, false)
+	var hosts []HostRow
+	for i, ip := range []string{"9.9.9.1", "9.9.9.2", "9.9.9.3", "9.9.9.4", "9.9.9.5"} {
+		name := fmt.Sprintf("h%d.acme.example", i+1)
+		hosts = append(hosts, HostRow{Name: name, IP: ip, Source: "ct", IPs: []HostIP{{IP: ip, Family: "ipv4", Class: ClassPublic, Contacted: true}}})
+		d.dns.point(name, ip)
+	}
+	d.run.content = Content{Hosts: hosts}
+	s := d.scan()
+	run := d.runDetail(d.ctx(), s.RunID)
+	if st := stepOf(t, run, stepNameWaiting); st.Status != corerun.Skipped {
+		t.Fatalf("the waiting step = %s %q", st.Status, noteOf(st))
+	}
+	if run.Status != corerun.Done {
+		why := ""
+		if run.Error != nil {
+			why = *run.Error
+		}
+		t.Fatalf("run = %s %q, want done: the cap is not a problem of the run", run.Status, why)
+	}
+}

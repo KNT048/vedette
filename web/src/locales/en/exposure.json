@@ -381,11 +381,12 @@
   },
   "greenbone": {
     "title": "Optional deep scan: OpenVAS",
-    "description": "Adds an OpenVAS scan to each deep scan of this box's public IP. Off by default.",
+    "description": "Adds an OpenVAS scan to each deep scan of this box's public IP. On by default: it starts once you accept the testing terms of a target.",
     "descriptionInfo": "OpenVAS (Greenbone Community Edition, free, with the Greenbone Community Feed; not the paid Greenbone Enterprise) is an open-source vulnerability scanner that runs as its own containers next to Vedette. When it is on, each scan of the box's own verified public IP whose testing terms are accepted ends with an OpenVAS scan of that IP.",
     "state": {
       "unavailable": "Not available",
       "off": "Off",
+      "waiting": "On, not started yet",
       "starting": "Starting",
       "loading": "Loading its feed",
       "ready": "Ready",

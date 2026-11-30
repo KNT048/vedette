@@ -69,6 +69,7 @@ var operationRolesSession = map[string][]string{
 	AiPostAiMemoryOperation:                                  []string{},
 	AiPostAiMemorySuggestionsIDAcceptOperation:               []string{},
 	AiPostAiMemorySuggestionsIDRejectOperation:               []string{},
+	AiPostAiPauseResumeOperation:                             []string{},
 	AiPostAiProfilesOperation:                                []string{},
 	AiPostAiProfilesModelsOperation:                          []string{},
 	AiPostAiProfilesTestOperation:                            []string{},

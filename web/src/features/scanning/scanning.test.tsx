@@ -7,6 +7,7 @@ import { makeQueryClient } from '@/app/App'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { assetsStore, auditStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
+import { exposureTermsStore, greenboneChoiceStore } from '@/features/exposure/mocks'
 import { scanningPoll } from './api'
 import { ScanNowButton, ScansRunningIndicator } from './ScanNow'
 
@@ -40,6 +41,7 @@ function renderHere(node: React.ReactNode, role: 'admin' | 'operator' | 'viewer'
 
 describe('Settings › Scanning: every engine on one page', () => {
   it('groups the engines by what they do; each card has its state, memory, runs; Preview engines say so; no a11y errors', async () => {
+    greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // OpenVAS turned off: the box's line fits
     renderApp('/settings/scanning')
     for (const g of ['Discover', 'Identify', 'Check vulnerabilities', 'Traps']) expect(await screen.findByRole('heading', { level: 2, name: g }, { timeout: 4000 })).toBeInTheDocument()
     const nuclei = await card(/Vulnerability checks \(Nuclei\)/)
@@ -76,6 +78,7 @@ describe('Settings › Scanning: every engine on one page', () => {
   })
 
   it('OpenVAS: the card switch is the OpenVAS flag of External exposure (PUT /exposure/greenbone behind PATCH openvas)', async () => {
+    greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // an administrator turned it off
     renderApp('/settings/scanning#openvas')
     const row = await card(/OpenVAS deep scan/)
     await userEvent.click(within(row).getByRole('switch'))
@@ -472,4 +475,14 @@ describe('#877', () => {
     await waitFor(() => expect(inventorySettingsStore.get().active).toMatchObject({ from: '21:00', exclusions: ['192.168.10.250'] }))
   })
 
+
+  it('OpenVAS on by default and waiting for testing terms holds no memory: its switch is on, its card says why it has not started', async () => {
+    greenboneChoiceStore.set({ enabled: false, changed_by: null, changed_at: null }) // nobody chose: on by default
+    exposureTermsStore.set({}) // no target with accepted terms
+    renderApp('/settings/scanning#openvas')
+    const row = await card(/OpenVAS deep scan/)
+    expect(within(row).getByRole('switch')).toBeChecked()
+    expect(await within(row).findByText(/starts once an administrator accepts the testing terms of a target/)).toBeInTheDocument()
+    expect(screen.getByText(/^Engines that are on: up to [0-9.]+ GB of this box's 8.1 GB of memory\.$/)).toBeInTheDocument()
+  })
 })

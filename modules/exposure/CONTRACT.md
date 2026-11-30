@@ -184,11 +184,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   target. Every consumer reads the verdict only: the rows (INV-22), the engines (the open ports; a lost port gets no engine), the
   run's outcome (partly done when a port open before is `filtered`, or any port is `lost`, `unreached` or `unknown`, or a step
   failed or was cut, such as a deep sweep that missed ports the runner saw moments before; failed `unreachable` when the box is
-  offline, INV-41) and the customer's words: one function (`vantageLines`) writes one line per address and fact from the reason,
+  offline, INV-41; every step of the run that ends partly done or failed, a domain's address step included, is a problem of the
+  run, "<step>: <note>" unless a problem said before already covers it (`runsteps.go` `stepProblemLocked`), so a run is never done
+  with a step that is not; the deep scan's cap, "Addresses left for the next scans", is a skip by design, said in its own lines,
+  and makes no run partly done: `TestRunOutcome_ADomainAddressStepPartlyDoneMakesTheRunPartlyDone`,
+  `TestRunOutcome_AddressesLeftForTheNextScansKeepTheRunDone`) and the customer's words: one function (`vantageLines`) writes one line per address and fact from the reason,
   the NAT-loopback hint only for the loopback vantage, "allow this box's public IP <ip> during [deep] scans" otherwise, and the
   run's log and its reason use the same text. The verdicts are the run's items of kind `verdict` (subject `ip:port`, outcome the
-  verdict, `open_unchecked` for an open port whose path was not checked). The 26 rows of `TestObservationMatrix` (and its guard,
-  every done step has a note) are the cases: a new vantage case is a new row first. `TestVerdicts_OneVerdictPerAddressAndPort`,
+  verdict, `open_unchecked` for an open port whose path was not checked). The rows of `TestObservationMatrix` (and its guards:
+  every done step has a note, `TestObservationMatrix_ARunIsNeverDoneWithAStepThatIsNot`) are the cases: a new vantage case is a new row first. `TestVerdicts_OneVerdictPerAddressAndPort`,
   `TestVerdicts_ProbesThatMissedAClosedPort`, `TestVerdicts_TheLinesSayTheReason`.
 - **INV-41** A scan to which nothing of the target answered while the box could not reach the public IP services either (INV-2,
   one round asked only then) is incomplete: it ends failed with 502 `unreachable` saying the box could not reach the target, and
@@ -311,9 +315,26 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   it for that address, and a run item (subject `run`, outcome `reused`) links the source run's page; the address counts as
   deep-scanned, with its last deep scan the source's start. Only an IP target's run is a source (another domain's run of the same address
   is not). `TestDomainReuse_*`.
+- **INV-48** A web application firewall or bot protection can answer the box itself with a block or challenge page (HTTP 403, 406,
+  429, 503, F5's even 200) instead of dropping it; a web engine would then test that page, not the site. The runner's check by name
+  already read GET / of each page: `modules/scan/surface` (`wafOf`) tells such a page by what only the firewall writes, from
+  wafw00f's plugins and nuclei's waf-detect template (the text of its block or challenge page; a header it sets only on what it
+  blocks, such as Cloudflare's `cf-mitigated: challenge` or AWS WAF's `x-amzn-waf-action`; the Server header or cookies of its
+  own edge only with 403, 406 or 429), and names the firewall (`Content.Blocked`); a plain 403 is never claimed, and nothing more
+  is sent to find out. The scan then says it once (`noteBlocked`, a "Not checked" line of kind `web`: which pages, which firewall,
+  the status, "Allow this box's public IP <ip> in <firewall> during [deep] scans."); ZAP is not sent to those pages (their place
+  in the four goes to the next page) and the passive and active web steps end partly done with the line, skipped or not
+  (`shortOn`); templates that ran on such a port count as having looked at nothing there (`TemplatesRan` without it), so no
+  template issue there is closed, and their step (a domain's address step) ends partly done; the run ends partly done with the
+  line. A block page served only to some paths, or only after the attacks began, is not seen by this check.
+  `TestObservationMatrix` `external_waf_l7/*`, `TestWAF_*`, `modules/scan/surface` `TestWAFBlockPages`,
+  `TestDomainScanSaysWhichPagesAFirewallBlocked`, `cmd/vedette` `TestExposureRunnerPassesTheBlockedPages`.
 - **INV-19** Service identification runs before results are stored.
 - **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`).
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.
+  A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
+  name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
+  (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate. Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's
   `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`Unavailable.Pending`)
@@ -363,7 +384,12 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   be read is not taken by the active pass and says so (`notActiveNotRead`); nothing of it closes. The passive check line says
   which pages were read by the active scan's spider (which sends forms) instead of "no form sent". `TestWebCombined_*`,
   `TestExposureWeb_Combined*`.
-- **INV-25** Greenbone (OpenVAS) is optional and off by default; it runs as its own unmodified project beside Vedette and is
+- **INV-25** Greenbone (OpenVAS) is optional and on by default: until an administrator turns it on or off (`exp_setting.greenbone_by`
+  stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a target's testing terms accepted and
+  the box at or above the preflight floors (memory, swap, disk). Before that the setting reads `waiting` (or `off` with the preflight's
+  reason on a box below a floor), nothing is downloaded and no memory is taken; reading the setting never starts it; an acceptance of
+  testing terms starts it; an administrator's choice wins either way (turning it on starts it at once, turning it off keeps it off)
+  (`TestGreenboneIsOnByDefaultAndWaitsForTerms`, `TestGreenboneOnByDefaultStaysOffOnASmallBox`). It runs as its own unmodified project beside Vedette and is
   driven over GMP. Each address has a time cap (INV-25a). Its probe log row, written before the task starts, is completed once the
   scan ended: `matched` (results), `not_matched` (it scanned, no result), `not_run` (it never started scanning); a failure, a stop
   or results the domain fence discarded keep `no_response` (`TestGreenboneProbeRowSaysHowTheScanEnded`). An OpenVAS issue's
@@ -388,7 +414,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   terms, the own IP, the domain fence or its re-check) is an expected decision: a plain skip with the reason, the run not partly done
   for it (`TestContract_INV28_Deep_OpenVASOnTheDeepAddresses`, `TestContract_INV25_OpenVASNeverScansAReplacedAddress`).
 - **INV-27** A proved domain's surface: names from the CT log, the domain itself, its MX and NS hosts under it, and a short common
-  wordlist.
+  wordlist. A CT search that gives no answer (asked twice) never stops the scan: the names earlier scans of the target listed
+  (`ScanTarget.Known`, its stored names newest first; the runner keeps at most 299 it may scan) stand in for the CT names and are
+  looked up and checked like them, so a known name is never taken as gone because the search was silent; the scan says so once,
+  a "Not checked" line of kind `ct` (`NotCTDown`: crt.sh did not answer, which names were scanned instead, a name that got its first
+  certificate since may be missing, the next scan asks again), and its names step and the run end partly done with it.
+  `TestObservationMatrix` `ct_down/*`, `modules/scan/surface` `TestCTFailuresKeepScanningTheKnownNames`, `cmd/vedette`
+  `TestExposureRunnerScansTheKnownNamesWhenCTIsDown`. More names than one scan reads stays a refusal (`TooManyNames`); a resolver
+  that gives no answer for the domain itself stops the scan (`ErrDNSDown`).
 - **INV-28** Deep scanning of addresses of names under a domain happens only in a full scan with the domain's terms accepted.
 - **INV-29**, **INV-30**, **INV-34** A running scan shows its step's progress; each engine step keeps its outcome and one sentence;
   a scan is named by its start and shows its end. Its run lists every step of its plan (`runsteps.go` `scanPlan`: the check, the

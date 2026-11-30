@@ -98,8 +98,6 @@ function Inner({ data, hits, smbName }: { data: TrapIPsResponse; hits: Hit[]; sm
         </Card>
       ) : null}
 
-      {/* the add action sits in the list's toolbar; with no Trap IP yet there is no list, so it stands alone */}
-      {data.items.length ? null : <div>{addButton}</div>}
       {/* 17 services and four fields: a wide dialog over the list, which stays as it was underneath */}
       <Dialog open={!!editing} onOpenChange={(o) => { if (!o) setEditing(null) }}>
         {editing ? (
@@ -109,25 +107,25 @@ function Inner({ data, hits, smbName }: { data: TrapIPsResponse; hits: Hit[]; sm
         ) : null}
       </Dialog>
 
-      {data.items.length ? (
-        <DataTable urlKey="trap-ips" caption={t('trapIp.listLabel')} data={data.items} columns={searchCols} pageSize={25} actions={addButton}
-          list={(d) => (
-            <ListRow title={d.name} sub={<span className="tabular-nums">{d.ip}</span>} badges={<TrapStateChip state={d.state} />}
-              meta={[
-                firstSmb?.id === d.id ? t('trapIp.smbName') : null,
-                d.reason ? <span key="reason" className={d.state === 'failed' || d.state === 'conflict' ? 'text-danger' : undefined}>{d.reason}</span> : null,
-              ]}
-              actions={<>
-                  <Switch checked={d.enabled} disabled={!admin || toggle.isPending} title={needAdmin} aria-label={t('trapIp.switchLabel', { name: d.name })}
-                    onCheckedChange={(v) => toggle.mutate({ id: d.id, enabled: v }, { onError: (e) => toast.error(errMsg(e)) })} />
-                  <Button size="sm" disabled={!admin} title={needAdmin} aria-label={t('trapIp.editLabel', { name: d.name })} onClick={() => open({ mode: 'edit', item: d })}>{t('common:edit')}</Button>
-                  <Button size="sm" disabled={!admin || del.isPending} busy={del.isPending && del.variables === d.id} busyLabel={t('common:busy.deleting')} aria-label={t('trapIp.deleteLabel', { name: d.name })} title={needAdmin}
-                    onClick={() => del.mutate(d.id, { onSuccess: () => { toast.success(t('trapIp.deleted', { name: d.name })); if (editing?.mode === 'edit' && editing.item.id === d.id) setEditing(null) }, onError: (e) => toast.error(errMsg(e)) })}>{t('common:delete')}</Button>
-              </>}>
-              <TrapIpDetails d={d} />
-            </ListRow>
-          )} />
-      ) : <div className="flex items-center gap-1 text-sm text-muted"><p>{t('trapIp.none')}</p><InfoTip topic={t('trapIp.title')}>{t('trapIp.noneInfo')}</InfoTip></div>}
+      {/* the add action sits in the list's toolbar, also before the first Trap IP */}
+      <DataTable urlKey="trap-ips" caption={t('trapIp.listLabel')} data={data.items} columns={searchCols} pageSize={25} actions={addButton}
+        empty={<span className="inline-flex items-center gap-1">{t('trapIp.none')}<InfoTip topic={t('trapIp.title')}>{t('trapIp.noneInfo')}</InfoTip></span>}
+        list={(d) => (
+          <ListRow title={d.name} sub={<span className="tabular-nums">{d.ip}</span>} badges={<TrapStateChip state={d.state} />}
+            meta={[
+              firstSmb?.id === d.id ? t('trapIp.smbName') : null,
+              d.reason ? <span key="reason" className={d.state === 'failed' || d.state === 'conflict' ? 'text-danger' : undefined}>{d.reason}</span> : null,
+            ]}
+            actions={<>
+                <Switch checked={d.enabled} disabled={!admin || toggle.isPending} title={needAdmin} aria-label={t('trapIp.switchLabel', { name: d.name })}
+                  onCheckedChange={(v) => toggle.mutate({ id: d.id, enabled: v }, { onError: (e) => toast.error(errMsg(e)) })} />
+                <Button size="sm" disabled={!admin} title={needAdmin} aria-label={t('trapIp.editLabel', { name: d.name })} onClick={() => open({ mode: 'edit', item: d })}>{t('common:edit')}</Button>
+                <Button size="sm" disabled={!admin || del.isPending} busy={del.isPending && del.variables === d.id} busyLabel={t('common:busy.deleting')} aria-label={t('trapIp.deleteLabel', { name: d.name })} title={needAdmin}
+                  onClick={() => del.mutate(d.id, { onSuccess: () => { toast.success(t('trapIp.deleted', { name: d.name })); if (editing?.mode === 'edit' && editing.item.id === d.id) setEditing(null) }, onError: (e) => toast.error(errMsg(e)) })}>{t('common:delete')}</Button>
+            </>}>
+            <TrapIpDetails d={d} />
+          </ListRow>
+        )} />
       {!admin ? <p className="text-meta text-muted">{t('needAdmin')}</p> : null}
 
       <Card>

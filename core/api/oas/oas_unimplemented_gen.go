@@ -334,6 +334,15 @@ func (UnimplementedHandler) AiPostAiMemorySuggestionsIDReject(ctx context.Contex
 	return ht.ErrNotImplemented
 }
 
+// AiPostAiPauseResume implements ai_post_ai_pause_resume operation.
+//
+// Resume background AI jobs paused by the hourly safety limit (audited); 409 not_paused when they run.
+//
+// POST /ai/pause/resume
+func (UnimplementedHandler) AiPostAiPauseResume(ctx context.Context) (r *AiPostAiPauseResumeOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AiPostAiProfiles implements ai_post_ai_profiles operation.
 //
 // Add an AI profile: Anthropic, OpenAI, Gemini, OpenAI-compatible or custom.

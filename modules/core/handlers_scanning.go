@@ -158,6 +158,8 @@ type EngineCost struct {
 // EngineStatus is the live part of a card.
 type EngineStatus struct {
 	Enabled bool
+	// Idle: switched on but holding no memory yet (OpenVAS on by default before any target may use it); not counted in reserved_mb.
+	Idle    bool
 	State   string
 	Reason  string // "" = none
 	Last    *LastRun
@@ -421,7 +423,7 @@ func (h *ScanningHandlers) view(ctx context.Context) (scanningView, error) {
 		for _, r := range s.Running {
 			v.Running = append(v.Running, runningView{Engine: r.Engine, ID: r.ID, Label: r.Label, TargetID: strOrNil(r.TargetID), StartedAt: store.FormatTS(r.StartedAt), Progress: r.Progress, Queued: r.Queued})
 		}
-		holds = append(holds, held{cost: e.Cost, holding: s.Enabled && (e.Cost.While == CostWhileOn || len(s.Running) > 0 || s.State == EngineRunning)})
+		holds = append(holds, held{cost: e.Cost, holding: s.Enabled && !s.Idle && (e.Cost.While == CostWhileOn || len(s.Running) > 0 || s.State == EngineRunning)})
 	}
 	// reserved_mb: core, plus every engine that holds memory now, a shared container counted once.
 	v.Box.ReservedMB = CoreMemoryMB

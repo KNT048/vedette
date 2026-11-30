@@ -306,7 +306,13 @@ func (r *Router) call(ctx context.Context, job Job, req provider.Request, slot i
 			skip("cannot connect: profile settings are not valid")
 			continue
 		}
+		if err := runMeterOf(ctx).allow(est); err != nil {
+			return res, err // the run used its limit: no fallback either, the run stops
+		}
 		hold, err := r.meter.Reserve(p.ID, p.MonthlyBudget, est)
+		if err == nil {
+			hold.run = runMeterOf(ctx)
+		}
 		if errors.Is(err, ErrCapped) {
 			return res, fmt.Errorf("%w: raise the monthly budget in Settings, AI assistant, or wait for next month", ErrCapped)
 		}
@@ -368,6 +374,14 @@ func (r *Router) retryCut(ctx context.Context, res *CallResult, cl provider.Prov
 	}
 	attempt := Attempt{ProfileID: p.ID, Profile: p.Name, Model: p.Model, Retry: true}
 	hold, err := r.meter.Reserve(p.ID, p.MonthlyBudget, estimateTokens(more))
+	if err == nil {
+		if err = runMeterOf(ctx).allow(estimateTokens(more)); err != nil {
+			hold.Cancel()
+			hold = nil
+		} else {
+			hold.run = runMeterOf(ctx)
+		}
+	}
 	if err != nil {
 		if errors.Is(err, ErrCapped) {
 			err = fmt.Errorf("%w: raise the monthly budget in Settings, AI assistant, or wait for next month", ErrCapped)

@@ -154,10 +154,8 @@ function SourcesSection() {
               {/* /devices/setup is the administrator's: anyone else is told who can add it, not sent to a forbidden page (#875 r1) */}
               {!d.box.ip && !d.box.lan ? (isAdmin ? <DependencyLink className="mb-3" reason={t('sources.noIpReason')} to={LAN_RANGE} label={t('sources.noIpLink')} />
                 : <p className="mb-3 text-meta text-muted">{t('sources.noIpReason')} {t('sources.noIpAskAdmin')}</p>) : null}
-              {d.sources.length === 0 ? (
-                <EmptyState title={t('sources.emptyTitle')} info={t('sources.emptyBodyInfo')} action={addButton}>{t('sources.emptyBody')}</EmptyState>
-              ) : (
                 <DataTable urlKey="log-sources" caption={t('sources.caption')} data={d.sources} columns={columns} rowTone={(r) => (r.state === 'silent' ? 'warn' : undefined)}
+                  empty={<EmptyState title={t('sources.emptyTitle')} info={t('sources.emptyBodyInfo')}>{t('sources.emptyBody')}</EmptyState>}
                   mobileRow={(r) => (
                     <div className="grid gap-1.5">
                       <div className="flex items-start justify-between gap-3">
@@ -175,7 +173,6 @@ function SourcesSection() {
                       </div>
                     </div>
                   )} />
-              )}
               {hints.length ? (
                 <ul className="mt-3 grid gap-1 text-meta text-muted">
                   {hints.map((s) => <li key={s.id}><span className="font-medium text-ink">{s.name}:</span> {s.state === 'silent' ? t('sources.silentHint', { port: s.port }) : t('sources.neverHint')}</li>)}
@@ -319,10 +316,10 @@ function DigestSections() {
               <BadConnections feedsOn={feedsOn} />
             </Section>
             <Section id="new" title={learning ? t('digest.new.titleLearning') : t('digest.new.title', { days })} description={t('digest.new.description')} info={t('digest.new.descriptionInfo')} stories={['S-LOG-1']}>
-              {d.new.length ? <DataTable urlKey="digest-new" caption={t('digest.new.caption')} data={d.new} columns={fresh} /> : <EmptyState title={learning ? t('digest.new.emptyLearning', { n: d.history_days, days }) : t('digest.new.empty', { days })} />}
+              <DataTable urlKey="digest-new" caption={t('digest.new.caption')} data={d.new} columns={fresh} empty={<EmptyState title={learning ? t('digest.new.emptyLearning', { n: d.history_days, days }) : t('digest.new.empty', { days })} />} />
             </Section>
             <Section id="spikes" title={t('digest.spikes.title')} description={t('digest.spikes.description', { days })}>
-              {d.spikes.length ? <DataTable urlKey="digest-spikes" caption={t('digest.spikes.caption')} data={d.spikes} columns={spikes} /> : <EmptyState title={t('digest.spikes.empty')} />}
+              <DataTable urlKey="digest-spikes" caption={t('digest.spikes.caption')} data={d.spikes} columns={spikes} empty={<EmptyState title={t('digest.spikes.empty')} />} />
             </Section>
           </>
         )

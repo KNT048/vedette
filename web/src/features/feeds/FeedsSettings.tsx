@@ -151,19 +151,15 @@ function Tables({ items }: { items: Feed[] }) {
           ]} />
       </Section>
       <Section id="feeds-custom" title={t('custom.title')} description={t('custom.description')} info={t('custom.descriptionInfo')} actions={customs.length ? addBtn : undefined} stories={['S-FEED-4', 'S-FEED-5']}>
-        {customs.length === 0 ? (
-          <EmptyState title={t('custom.empty')} info={t('custom.emptyBodyInfo')} action={addBtn}>{t('custom.emptyBody')}</EmptyState>
-        ) : (
-          <>
           {customs.some((f) => f.kind === 'vulnerabilities') ? <div className="mb-2 flex items-center gap-1 text-meta text-muted"><p>{t('custom.vulnNote')}</p><InfoTip topic={t('custom.title')}>{t('custom.vulnNoteInfo')}</InfoTip></div> : null}
+          {/* no custom feed yet: its Add button sits in the empty state, under the list's search */}
           <DataTable<Feed> urlKey="feeds-custom" caption={t('custom.caption')} data={customs} mobileRow={(f) => mobile(f, customActions(f))}
+            empty={<EmptyState title={t('custom.empty')} info={t('custom.emptyBodyInfo')} action={addBtn}>{t('custom.emptyBody')}</EmptyState>}
             columns={[
               { id: 'name', header: t('col.feed'), accessorKey: 'name', cell: ({ row }: R) => name(row.original) },
               common.on, common.schedule, common.last, common.records, common.status,
               { id: 'actions', header: t('col.actions'), enableSorting: false, cell: ({ row }: R) => <span className="flex flex-wrap gap-2">{customActions(row.original)}</span> },
             ]} />
-          </>
-        )}
       </Section>
       <Hosts items={items} />
       {builtin ? <BuiltinDialog key={builtin.id} feed={builtin} onClose={() => setBuiltin(null)} /> : null}

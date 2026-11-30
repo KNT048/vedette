@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { sessionStore, usersStore } from '@/mocks/stores'
-import { exposureTreeRowsStore, exposureTreeStore } from './mocks'
+import { exposureTreeRowsStore, exposureTreeStore, greenboneChoiceStore } from './mocks'
 import { TERMS_VERSION } from './contract'
 
 const tree = () => screen.findByRole('table', { name: 'Targets' })
@@ -333,6 +333,7 @@ describe('exposure screens: deep scan settings', () => {
 
   it('groups the target cannot run at all are off-limits with the scan bar\'s own reason; OpenVAS says the box switch is off', async () => {
     exposureTreeStore.update((l) => l.map((n) => (n.id === 'xt-14' ? { ...n, origin: 'person' as const } : n))) // a typed-in IP
+    greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // an administrator turned it off
     renderApp('/exposure/xt-14')
     const dialog = await openSettings()
     for (const name of ['Denial-of-service checks', 'Password guessing and default logins', 'Exploit checks that may change data']) expect(within(dialog).getByRole('switch', { name })).toBeDisabled()

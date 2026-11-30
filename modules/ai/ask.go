@@ -270,6 +270,7 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 		return AskResult{}, apierr.New(http.StatusBadRequest, "invalid_question", "The question must be 3 to 500 characters. For example: \"Which machines still expose RDP?\"")
 	}
 	var earlier []AskResult
+	var convStop func(used int) error // set when the conversation's limit, not the run limit, bounds this question
 	if conversation == "" {
 		conversation = store.NewID("chat")
 	} else {
@@ -280,7 +281,28 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 		if len(earlier) >= AskTurns {
 			return AskResult{}, apierr.New(http.StatusConflict, "conversation_full", fmt.Sprintf("This conversation has reached %d questions. Start a new conversation; the earlier ones stay in the list.", AskTurns))
 		}
+		// the conversation's own safety limit (guards.go): refused past it; the question's run may use at most what is left
+		if limit := s.snap.Load().cfg.ConversationLimit; limit > 0 {
+			spent := 0
+			for _, t := range earlier {
+				spent = satAdd(spent, t.Tokens.Input+t.Tokens.Output)
+			}
+			if spent >= limit {
+				return AskResult{}, apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("This conversation used %s tokens, and one conversation may use at most %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI assistant, Safety limits.", number(spent), number(limit)))
+			}
+			left := limit - spent
+			if run := s.snap.Load().cfg.RunLimit; run > 0 && run < left {
+				left = run
+			} else {
+				convStop = func(used int) error { // what is left of the conversation is what stops the question: say that, not the run limit
+					return apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("The AI did not finish: this conversation reached its limit of %s tokens partway through this question, which used %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI assistant, Safety limits.",
+						number(limit), number(used)))
+				}
+			}
+			ctx = withRunMeter(ctx, left)
+		}
 	}
+	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit) // a first question, or no conversation limit: the run limit alone (kept if set above)
 	id, now := store.NewID("ask"), s.cfg.Clock()
 	hooks := s.harness.Load().runner
 	hctx, cancel := context.WithTimeout(ctx, s.hookTimeout())
@@ -344,7 +366,13 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 			return insertAsk(ctx, tx, out, actor, r.ActivityID)
 		},
 	})
+	if e, ok := apierr.As(err); ok && e.Code == "run_limit" && convStop != nil {
+		if m := runMeterOf(ctx); m != nil {
+			err = convStop(m.spent)
+		}
+	}
 	if err != nil {
+		s.keepStoppedTurn(ctx, err, AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), ToolCalls: nonNilCalls(ts.calls), Citations: []Citation{}, Hooks: []AskHook{}}, actor)
 		return AskResult{}, err
 	}
 	sctx, cancel := detached(ctx) // the tokens are spent: the suggestion is kept even if the person has gone
@@ -577,4 +605,27 @@ func askContext(earlier []AskResult) (DataBlock, string, bool) {
 	}
 	slices.Reverse(parts)
 	return Untrusted(SourceTool, "Earlier turns of this conversation, oldest first: the person's questions and the AI's answers from tool results", strings.Join(parts, "\n")), last, true
+}
+
+// keepStoppedTurn stores a question that a safety limit stopped partway through as a turn of its conversation (no model: no answer,
+// and it never goes with a follow-up), with the limit's sentence and the tokens it spent, so the conversation counts them toward its
+// own limit and the person sees why there is no answer. Other failures store nothing, as before.
+func (s *Service) keepStoppedTurn(ctx context.Context, err error, turn AskResult, actor string) {
+	m := runMeterOf(ctx)
+	e, ok := apierr.As(err)
+	if !ok || (e.Code != "run_limit" && e.Code != "conversation_limit") || m == nil {
+		return
+	}
+	m.mu.Lock()
+	turn.Tokens = askTokens{m.spentIn, m.spentOut}
+	m.mu.Unlock()
+	if turn.Tokens.Input+turn.Tokens.Output == 0 {
+		return
+	}
+	turn.Answer = []string{e.Message}
+	wctx, cancel := detached(ctx)
+	defer cancel()
+	if werr := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error { return insertAsk(wctx, tx, turn, actor, "") }); werr != nil {
+		s.cfg.Log.WarnContext(ctx, "ai: could not keep a stopped question in its conversation", "error", werr)
+	}
 }

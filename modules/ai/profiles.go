@@ -25,7 +25,7 @@ type ProfileInput struct {
 	Model         string            `json:"model"`
 	APIKey        string            `json:"api_key"`
 	Location      Location          `json:"location"`
-	MonthlyBudget int               `json:"monthly_budget"`
+	MonthlyBudget int               `json:"monthly_budget"` // the profile's own monthly limit; 0 or null = none (the box's budget alone)
 }
 
 // ProfileView is a profile as the API shows it: never the key, only its last four characters (INV-1).
@@ -39,7 +39,7 @@ type ProfileView struct {
 	KeyLast4      *string   `json:"key_last4"`
 	KeyLost       bool      `json:"key_lost"` // the saved key cannot be opened on this box (#847): enter it again in Edit
 	Location      string    `json:"location"`
-	MonthlyBudget int       `json:"monthly_budget"`
+	MonthlyBudget *int      `json:"monthly_budget"` // the profile's own monthly limit; null = none, the box's budget alone limits it
 	Usable        bool      `json:"usable"`
 	UsedMonth     int       `json:"used_month"`
 	LastTest      *LastTest `json:"last_test"`
@@ -69,9 +69,13 @@ type Capabilities struct {
 	Structured bool `json:"structured"`
 }
 
+// ownLimit is a profile's own monthly limit as own_limit stores it: NULL when it has none.
+func ownLimit(n int) sql.NullInt64 { return sql.NullInt64{Int64: int64(n), Valid: n > 0} }
+
 func (s *Service) view(p stored) ProfileView {
 	v := ProfileView{ID: p.ID, Name: p.Name, Kind: p.Kind, APIStyle: string(p.APIStyle), BaseURL: p.BaseURL, Model: p.Model,
-		Location: string(p.Location), MonthlyBudget: p.MonthlyBudget, Usable: p.Usable(), UsedMonth: s.meter.ProfileUsed(p.ID), LastTest: p.lastTest}
+		Location: string(p.Location), Usable: p.Usable(), UsedMonth: s.meter.ProfileUsed(p.ID), LastTest: p.lastTest}
+	v.MonthlyBudget = budgetOrNil(p.MonthlyBudget)
 	if p.APIKey.IsSet() {
 		l := p.APIKey.Last4()
 		v.KeyLast4 = &l
@@ -263,9 +267,9 @@ func (s *Service) AddProfile(ctx context.Context, who string, in ProfileInput) (
 			secretID, last4 = sql.NullString{String: id, Valid: true}, sql.NullString{String: l4, Valid: true}
 			st.secretID = id
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO ai_profile (id, name, name_key, kind, api_style, base_url, model, secret_id, key_last4, location, monthly_budget, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			p.ID, p.Name, nameKey(p.Name), p.Kind, string(p.APIStyle), p.BaseURL, p.Model, secretID, last4, string(p.Location), p.MonthlyBudget, store.FormatTS(now), store.FormatTS(now))
+		_, err := tx.ExecContext(ctx, `INSERT INTO ai_profile (id, name, name_key, kind, api_style, base_url, model, secret_id, key_last4, location, monthly_budget, own_limit, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			p.ID, p.Name, nameKey(p.Name), p.Kind, string(p.APIStyle), p.BaseURL, p.Model, secretID, last4, string(p.Location), legacyBudget(p.MonthlyBudget), ownLimit(p.MonthlyBudget), store.FormatTS(now), store.FormatTS(now))
 		if err != nil {
 			return fmt.Errorf("ai: add profile: %w", err)
 		}
@@ -374,8 +378,8 @@ func (s *Service) EditProfile(ctx context.Context, who, id string, in ProfileInp
 		case keepSecret:
 			sec, last4 = sql.NullString{String: secretID, Valid: true}, sql.NullString{String: key.Last4(), Valid: true}
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE ai_profile SET name = ?, name_key = ?, kind = ?, api_style = ?, base_url = ?, model = ?, secret_id = ?, key_last4 = ?, location = ?, monthly_budget = ?, updated_at = ? WHERE id = ?`,
-			p.Name, nameKey(p.Name), p.Kind, string(p.APIStyle), p.BaseURL, p.Model, sec, last4, string(p.Location), p.MonthlyBudget, store.FormatTS(now), id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_profile SET name = ?, name_key = ?, kind = ?, api_style = ?, base_url = ?, model = ?, secret_id = ?, key_last4 = ?, location = ?, monthly_budget = ?, own_limit = ?, updated_at = ? WHERE id = ?`,
+			p.Name, nameKey(p.Name), p.Kind, string(p.APIStyle), p.BaseURL, p.Model, sec, last4, string(p.Location), legacyBudget(p.MonthlyBudget), ownLimit(p.MonthlyBudget), store.FormatTS(now), id); err != nil {
 			return fmt.Errorf("ai: edit profile: %w", err)
 		}
 		if secretID != "" && !sec.Valid { // the key was dropped (provider type changed on an internal profile)
@@ -498,7 +502,7 @@ func (s *Service) TestProfile(ctx context.Context, who string, in ProfileInput) 
 	cur := s.snap.Load()
 	id, key := "draft", keyOf(in)
 	name := strings.TrimSpace(in.Name)
-	profileCap := MaxMonthlyBudget // a draft is limited by the shared cap only; a saved profile also by its own
+	profileCap := 0 // a draft is limited by the shared budget only; a saved profile also by its own limit, if it has one
 	exceptID := ""
 	var saved *Profile // the saved profile when this test is of its connection as saved
 	if in.ID != "" {
@@ -617,7 +621,7 @@ func (s *Service) ListModels(ctx context.Context, who string, in ProfileInput) (
 			return nil, kerr
 		}
 	}
-	in.Name, in.MonthlyBudget = "Models", MaxMonthlyBudget
+	in.Name, in.MonthlyBudget = "Models", 0
 	if in.Model == "" {
 		in.Model = "list"
 	}
@@ -728,7 +732,7 @@ func clipRunes(s string, n int) string {
 // capError is the 429 of a test that the caps stopped.
 func (s *Service) capError(err error) error {
 	if errors.Is(err, ErrProfileCapped) {
-		return s.budgetReached("This profile has used its own monthly budget. An administrator can raise it in Settings, AI assistant; it renews on " + s.renewDay() + ".")
+		return s.budgetReached("This profile has used its own monthly limit. " + s.ownLimitWayOut(false))
 	}
 	return s.budgetReached(capitalize(s.budgetStop()))
 }

@@ -1018,7 +1018,7 @@
   },
   "coverage": {
     "meta": "How much of what the catalogue relates to your software the last match pass decided, and why the rest is undecided.",
-    "info": "Each pair is one software line of one device and one CVE whose record or NVD analysis names that product. Decided pairs are counted by the source whose data decided them; undecided pairs by their cause (the step of deciding that is missing), with the matcher's own reason for them beside it. The unnamed rows are pairs the matcher reached and neither decided nor asked about: the box should name every one. Counts only: nothing here leaves the box.",
+    "info": "Each pair is one software line of one device and one CVE whose record or NVD analysis names that product. Decided pairs are counted by the source whose data decided them; undecided pairs by their cause (the step of deciding that is missing), with the matcher's own reason for them beside it. A pair counts as not affected only when a statement proves it (or a person said so); one the matcher ruled out without such a proof is undecided, under \"Not affected per the matcher, not proved\", with what is missing. The unnamed rows are pairs the matcher reached and neither decided nor asked about: the box should name every one. Counts only: nothing here leaves the box.",
     "none": "No match pass has been counted yet. The pass runs a minute after the box starts and then every hour.",
     "at": "Last match pass {{at}}: {{devices}} devices, {{lines}} software lines, {{pairs}} pairs.",
     "detailsNext": "Reasons come with the next full match pass",
@@ -1109,7 +1109,52 @@
       "distro_no_data": "No security data for this distribution",
       "other_distro_silent": "Unnamed: the distribution's data has no word",
       "other_record_unread": "Unnamed: the record's rows were not read",
-      "other_dropped": "Unnamed: matched on the name alone, not listed"
+      "other_dropped": "Unnamed: matched on the name alone, not listed",
+      "unproved": "Not affected per the matcher, not proved",
+      "no_proof": "No statement says not affected",
+      "line_not_stated": "Release line not stated",
+      "origin_other_build": "Statement about another build",
+      "pre_release_channel": "Pre-release channel build",
+      "kind_not_allowed": "Source cannot state this proof",
+      "exploited_kind": "Inference not allowed for an exploited CVE",
+      "product_unproved": "Product not proven",
+      "identity_rule": "Only a naming rule",
+      "other_installation": "Statement about another installation",
+      "conflict_may_cover": "A statement may still cover it",
+      "record_conflict": "Records disagree",
+      "lost_row": "A row could not be read",
+      "row_unread": "A row could not be read",
+      "scheme_mismatch": "Version notation differs",
+      "version_unreadable": "Version not comparable",
+      "affected_stated": "A statement says affected",
+      "vendor_advisory": "Settled from advisory text only"
+    },
+    "next": "Counted from the next full match pass.",
+    "unjudged": {
+      "title": "Installations nothing can judge",
+      "info": "An installation is one copy of a software line on a device (two builds of the same product on one device are two). It can be judged when the box has a source that decides its CVEs: an Ubuntu or Debian package of the distribution's own build with its security data loaded (Alpine's data lists fixed CVEs only, so its packages need a known product too), or a known product (a CPE, the product catalogue, a CVE record that names it, its package metadata or the AI assistant's choice) with a version. Without one, none of its CVEs is ever paired, so the coverage table does not count them. The exploited column counts the installations whose name carries the vendor and product name of a CVE on an exploited list: a hint to check them first, not a match.",
+      "summary": "{{n}} of {{total}} installations ({{share}}) have no source that can decide their CVEs.",
+      "named": "Named like an exploited product (a word-match hint, never a match): {{list}}.",
+      "none": "Every installation has a source that can decide its CVEs.",
+      "col": {
+        "cause": "Why",
+        "installations": "Installations",
+        "exploited": "Named like an exploited product"
+      },
+      "cause": {
+        "origin_unknown": "Package of an unknown builder",
+        "distro_no_data": "No security data for its distribution",
+        "distro_native": "Distribution native package (no package revision to compare)",
+        "identity_pending": "Product not known yet: waiting for the AI assistant",
+        "identity_none": "Product not known",
+        "version_missing": "Product known, no version"
+      }
+    },
+    "missed": {
+      "title": "Distribution data completeness",
+      "info": "For every package of a distribution's own build, each CVE that distribution's loaded security data states anything about for the device's release (fixed, not affected, affected with no fix, or being triaged), within the reporting window, must be a pair of the match pass. The count should always be 0; anything else means a CVE the distribution lists was never paired.",
+      "none": "Every CVE a loaded distribution row states for an installed own-build package is a pair of the match pass.",
+      "some": "{{n}} CVE pairs a distribution's data states for an installed package were never paired ({{exploited}} on an exploited list): {{list}}."
     }
   },
   "foundByAi": {

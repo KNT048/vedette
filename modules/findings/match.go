@@ -771,8 +771,11 @@ type devMatch struct {
 	reads     []*entryRead  // per entry, its reading of the rows; nil until asked
 	// own is, per row the AI identified (Software.AIProduct), the row read by its own names alone; nil for every other row.
 	own []*ownRow
-	// shadow: its rows record the closing gate's shadow (shadowGate).
-	shadow bool
+	// relatedRow: per row, it reached a pair the coverage relates (pairStates sets it); nil until counted.
+	relatedRow []bool
+	// report: the pass's report of the closing gate is on (Service.ShadowGate): each finding the match closes as gone records the
+	// gate's answer too. Its rows record what the gate reads from every closing step whatever it says (shadowGate).
+	report bool
 }
 
 // ownRow is a row the AI identified as its own names alone read it: its reading, its KEV keys and the entries NVD's list may name it in.
@@ -2157,8 +2160,9 @@ type swInfo struct {
 	// line's first stable release, whatever its version says: the gate refuses every proof read from versions for it
 	// (Installation.Channel).
 	channel string
-	// shadow: the closing steps record what the closing gate would read from them (Match.gate, Service.ShadowGate); off by default,
-	// and then they build nothing.
+	// shadow: the closing steps record what the closing gate would read from them (Match.gate): on in every pass's match, for the
+	// coverage (which counts only the gate's decisions) and the report (Service.ShadowGate); off in a match that only lists, and then
+	// they build nothing.
 	shadow bool
 }
 

@@ -249,7 +249,27 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   unnamed class (`other_distro_silent`, `other_record_unread`, `other_dropped`: the matcher reached the pair and neither decided nor
   asked, so nobody is told why; the target is none), or `identity_unproven` for a pair only a chosen product reached (P-9, P-9m) whose
   reading the guard set aside. Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `metadata`, `ai`,
-  `ai_family`, `none`). A device the
+  `ai_family`, `none`). Only the closing gate's decisions count as "not affected": a pair the matcher decided not affected or ruled
+  out that the gate, asked with what the pass's steps state (every pass's match records them, `shadowGate`; `ShadowGate` only turns the
+  in-memory report on), does not prove not affected is undecided under `unproved`, its detail the gate's cause (`no_proof`,
+  `line_not_stated`, `origin_other_build`, ..., `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
+  that it is affected, `vendor_advisory` for a check the box settled from an advisory's text); a person's answer stays decided
+  (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
+  (`coverjudge.go`): `Coverage.unjudged`, the installations (a line's readings `sameInstallation` puts together, judged when any of
+  them is) with no source of pairs whose word decides them (neither an Ubuntu or Debian own build, `ownPackage`, with that
+  distribution's data loaded, nor a product identity of any method with a version; Alpine's data lists fixed CVEs only and leaves the
+  rest to the upstream ranges, so an Alpine own build needs a product identity too, and an entry only a distribution's data brings
+  ties no row to a product), by cause (`origin_unknown`, `distro_no_data`, `distro_native` for a Debian or Ubuntu package with no
+  package revision that the distribution's archive lists or whose source the distribution fixed in a native release, read as an
+  upstream product, `identity_pending` while the customer's AI has not answered for the name, `identity_none`, `version_missing`),
+  with how many carry an exploited-list entry's vendor and product names (a word-match hint for ordering, never a match; a product
+  that is only a one-word vendor's name must be the first word of the name) and those causes first, and up to 20 of those names with
+  the entry (`TestCoverage_InstallationsNothingCanJudgeByCause`, `TestCoverage_JudgeOfWaitsForDataAndTheAI`,
+  `TestCoverage_ExploitedNamesAreAHint`); and `Coverage.distro_missed`, the (line, CVE) pairs a loaded Ubuntu or Debian
+  row of any status states for an own build's release and source package, read from the pass's whole set (not the device's part),
+  that the pass never paired, by package: zero by construction, so a source of pairs that skips the distribution's rows makes it more
+  (`TestCoverage_EveryLoadedDistributionRowIsAPair`, on a synthetic source package). Both are null in a row stored before they were
+  kept. A device the
   pass finds unchanged keeps the counts of its last full match (a device is stamped unchanged only once its match was counted); the sum
   of each pass is one row of `fnd_coverage_run` (the newest 30 kept, in the data export) and `GET /findings/coverage` (admin, counts
   only, Settings → Diagnostics and Home) serves the last one. The sum is recorded only when it is of the whole

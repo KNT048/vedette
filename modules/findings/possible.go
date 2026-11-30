@@ -153,6 +153,7 @@ type causeInputs struct {
 	held      map[string]Held // the check keys the automatic reading leaves for now (possible.go only; the coverage does not read it)
 	rs        ReadState
 	now       time.Time
+	judge     judgeInputs // the coverage only (coverjudge.go): the pass's set and the AI's answers; the lists do not read it
 }
 
 // possibleItemOf is the possible CVE cve of question q as the lists show it: its check (the box's own reading of the vendor's advisory

@@ -64,16 +64,16 @@ type gateShadow struct {
 	ver      string
 }
 
-// ShadowGate switches the closing gate's report on or off for the next passes: with it on, each closing step records what the gate
-// would read from it, and the pass keeps the gate's answers in memory beside its counts, and for every finding that went away (for
-// measurement runs). Off by default, and then a match records nothing: the gate's decision on a finding that went away reads its pair
-// again (gateStepsOf). A pass reads the setting once, when it starts, and the device match stamp
-// holds it: the first pass after a switch matches every device again, so its report never mixes the two settings.
+// ShadowGate switches the closing gate's report on or off for the next passes: with it on, the pass keeps the gate's answers in memory
+// beside its counts, and for every finding that went away (for measurement runs). Off by default. Each closing step of a pass's match
+// records what the gate would read from it either way: the coverage counts a pair "not affected" only when the gate proves it
+// (coverOf). The gate's decision on a finding that went away reads its pair again (gateStepsOf). A pass reads the setting once, when it
+// starts, and the device match stamp holds it: the first pass after a switch matches every device again, so its report never mixes the
+// two settings.
 func (s *Service) ShadowGate(on bool) { s.gateShadow.Store(on) }
 
 // shadowGate makes every row of the device match record the gate's shadow.
 func (d *devMatch) shadowGate() {
-	d.shadow = true
 	for i := range d.infos {
 		d.infos[i].shadow = true
 	}

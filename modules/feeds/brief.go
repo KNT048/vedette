@@ -27,13 +27,15 @@ type Brief struct {
 	// Products is the vendor and product of the ranges that count, "vmware esxi", distinct, sorted, at most briefMaxProducts.
 	Products            []string
 	Published, Modified *time.Time
-	NVDStatus           string     // NVD's vulnStatus ("Analyzed", "Deferred" …); "" until NVD answered
-	NVDAt, RecordAt     *time.Time // when NVD answered and when the CVE record was read; nil: never
-	CWE                 []Weakness
-	CVSS                *BriefCVSS // PickCVSS of Scores; nil when the CVE has no score
-	Scores              []Metric   // every stored score, newest CVSS version first, then NVD, the CNA, CISA's ADP
-	Lists               []ListEntry
-	Signals             []BriefSignal
+	// RecordUpdated is the CVE record's own dateUpdated (not NVD's lastModified, which Modified holds); nil until a record was read.
+	RecordUpdated   *time.Time
+	NVDStatus       string     // NVD's vulnStatus ("Analyzed", "Deferred" …); "" until NVD answered
+	NVDAt, RecordAt *time.Time // when NVD answered and when the CVE record was read; nil: never
+	CWE             []Weakness
+	CVSS            *BriefCVSS // PickCVSS of Scores; nil when the CVE has no score
+	Scores          []Metric   // every stored score, newest CVSS version first, then NVD, the CNA, CISA's ADP
+	Lists           []ListEntry
+	Signals         []BriefSignal
 	// Ranges is every affected-versions row, with Counts set on the rows the matcher reads (rangeOrigin: NVD's when NVD gives any,
 	// else the CVE record's); the other origin's rows stay for what they say (a CNA's fixed release beside NVD's exact versions).
 	Ranges []BriefRange
@@ -163,11 +165,11 @@ func (s *Store) Brief(ctx context.Context, cve string) (Brief, bool, error) {
 	db := s.db.Reader()
 	b := Brief{CVE: cve, NVDURL: "https://nvd.nist.gov/vuln/detail/" + cve, RecordURL: "https://www.cve.org/CVERecord?id=" + cve}
 	var (
-		pub, mod, status, nvdAt, recordAt, ssvcE, ssvcA, ssvcI sql.NullString
-		cwe                                                    string
+		pub, mod, status, nvdAt, recordAt, recUpd, ssvcE, ssvcA, ssvcI sql.NullString
+		cwe                                                            string
 	)
-	err := db.QueryRowContext(ctx, `SELECT published, modified, nvd_status, nvd_at, record_at, title, description, cwe, solution, workaround,
-ssvc_exploitation, ssvc_automatable, ssvc_impact FROM feeds_cve WHERE cve = ?`, cve).Scan(&pub, &mod, &status, &nvdAt, &recordAt, &b.Title,
+	err := db.QueryRowContext(ctx, `SELECT published, modified, nvd_status, nvd_at, record_at, record_updated, title, description, cwe, solution, workaround,
+ssvc_exploitation, ssvc_automatable, ssvc_impact FROM feeds_cve WHERE cve = ?`, cve).Scan(&pub, &mod, &status, &nvdAt, &recordAt, &recUpd, &b.Title,
 		&b.Description, &cwe, &b.Solution, &b.Workaround, &ssvcE, &ssvcA, &ssvcI)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -177,6 +179,7 @@ ssvc_exploitation, ssvc_automatable, ssvc_impact FROM feeds_cve WHERE cve = ?`, 
 	}
 	b.Workaround = statedWorkaround(b.Workaround)
 	b.Published, b.Modified, b.NVDAt, b.RecordAt = optTime(pub), optTime(mod), optTime(nvdAt), optTime(recordAt)
+	b.RecordUpdated = optTime(recUpd)
 	b.NVDStatus, b.SSVC = status.String, SSVC{Exploitation: ssvcE.String, Automatable: ssvcA.String, Impact: ssvcI.String}
 	var ids []string
 	if json.Unmarshal([]byte(cwe), &ids) != nil {

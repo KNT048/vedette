@@ -342,18 +342,38 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		}
 		rows = append(rows, row{af, ref, src})
 		r := af.Range
+		if lines[ref] == nil {
+			lines[ref] = map[string]bool{}
+		}
 		for _, st := range []string{r.StartIncl, r.StartExcl} {
 			if st != "" && st != "0" {
 				starts[ref] = append(starts[ref], st)
-				if lines[ref] == nil {
-					lines[ref] = map[string]bool{}
-				}
 				lines[ref][lineOfVersion(st)] = true
 			}
 		}
 		if ver, ok := c.Version.Literal(); ok && r.IsZero() && ver != "" && ver != "*" && ver != "-" {
 			starts[ref] = append(starts[ref], ver)
 		}
+	}
+	// majors: the rows name the product's lines by their major: at least two of its ranges have a start and an end, and each such range
+	// starts at the first release of a major (15.0 to 15.19 beside 16.0 to 16.15; 116.0 to 140.17.0 beside 141.0 to 153.4.0). A range
+	// from inside a major (16.6.0 to 16.6.2) leaves the product's lines at two numbers.
+	bounded := map[ProductRef]int{} // the ranges with a start and an end, per product
+	inside := map[ProductRef]bool{} // a product with such a range that starts inside a major
+	for _, x := range rows {
+		r := x.af.Range
+		from, to := cmp.Or(r.StartIncl, r.StartExcl), cmp.Or(r.EndExcl, r.EndIncl)
+		if from == "" || from == "0" || to == "" {
+			continue
+		}
+		bounded[x.ref]++
+		if !firstOfAMajor(from) {
+			inside[x.ref] = true
+		}
+	}
+	majors := map[ProductRef]bool{}
+	for ref, n := range bounded {
+		majors[ref] = n >= 2 && !inside[ref]
 	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
 	listedBy := map[ProductRef]ProofSource{}
@@ -398,7 +418,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
-		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: nextStart(span.To, starts[ref], len(lines[ref]) > 1)}}}
+		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], len(lines[ref]) > 1, majors[ref])}}}
 		g.proofs = append(g.proofs, fix)
 	}
 	for ref, l := range listed {
@@ -414,9 +434,60 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	return g
 }
 
-// nextStart is where a fix at end stops holding: the lowest start or listed version of the product's rows above it; past every row,
-// nowhere when the rows are one line of releases, else at the next release line (branched).
-func nextStart(end string, starts []string, branched bool) string {
+// fixEnd is where a fix at end stops holding. Below the next row's start (nextStart) it holds only on its own release line: its first
+// two numbers, or its major where the rows name the lines by their major (majors): a fix on one line says nothing about a line between
+// it and the next row, which may have shipped before the fix (8.19.19 does not cover 9.1.5 below a row from 9.3.0, a fix at 11.0.9 not
+// 11.1.2 below a row from 12.0.0; 15.19 covers 15.20 below a row from 16.0 when every range starts its major). Past every row it holds
+// on when the rows are one line of releases (no two starts on different lines), else only on its own two-number line (11.3.2 past a row
+// ending at 11.2.9 may have shipped before the fix, whatever the rows say of majors). When the fix's line and the next start cannot be
+// ordered, the fix holds nowhere: an empty span.
+func fixEnd(end string, starts []string, branched, majors bool) string {
+	next := nextStart(end, starts)
+	if next == "" {
+		if !branched {
+			return ""
+		}
+		return nextLineAt(end, 2)
+	}
+	width := 2
+	if majors {
+		width = 1
+	}
+	own := nextLineAt(end, width)
+	c, ok := compareBound(own, next)
+	switch {
+	case !ok:
+		return end
+	case c < 0:
+		return own
+	}
+	return next
+}
+
+// firstOfAMajor says ver is on the first minor line of its major ("15.0", "154.0.0", "115.0.1", "16"): a range that starts there
+// speaks for the major from its start.
+func firstOfAMajor(ver string) bool {
+	n := leadingNumbers(ver, 2)
+	return len(n) == 1 || len(n) == 2 && n[1] == 0
+}
+
+// nextLineAt is the first release of the line after ver's, a line being ver's first n numbers ("8.20" after "8.19.19" with n 2); ver
+// itself when it has no number (an empty span).
+func nextLineAt(ver string, n int) string {
+	nums := leadingNumbers(ver, n)
+	if len(nums) == 0 {
+		return ver
+	}
+	nums[len(nums)-1]++
+	parts := make([]string, len(nums))
+	for i, x := range nums {
+		parts[i] = strconv.FormatUint(x, 10)
+	}
+	return strings.Join(parts, ".")
+}
+
+// nextStart is the lowest start or listed version of the product's rows above end; "" past every row.
+func nextStart(end string, starts []string) string {
 	next := ""
 	for _, st := range starts {
 		if c, ok := compareBound(st, end); ok && c > 0 { // with build tails, as the gate reads the span (compareIn)
@@ -427,10 +498,7 @@ func nextStart(end string, starts []string, branched bool) string {
 			}
 		}
 	}
-	if next != "" || !branched {
-		return next
-	}
-	return nextLine(end)
+	return next
 }
 
 // lineOfVersion is the release line of a version as its first two numbers ("2.4" of "2.4.58"), or its first number alone.
@@ -443,18 +511,6 @@ func lineOfVersion(ver string) string {
 		return strconv.FormatUint(nums[0], 10)
 	}
 	return fmt.Sprintf("%d.%d", nums[0], nums[1])
-}
-
-// nextLine is the first release of the line after ver's ("2.5" after "2.4.58"); ver itself when it has no number (an empty span).
-func nextLine(ver string) string {
-	nums := leadingNumbers(ver, 2)
-	switch len(nums) {
-	case 0:
-		return ver
-	case 1:
-		return strconv.FormatUint(nums[0]+1, 10)
-	}
-	return fmt.Sprintf("%d.%d", nums[0], nums[1]+1)
 }
 
 // leadingNumbers is up to n dot-separated numbers ver starts with.

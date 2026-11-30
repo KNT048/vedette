@@ -191840,6 +191840,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) D
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch:
@@ -211426,6 +211428,8 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) Decode(d *jx.Decoder) error {
 		*s = FindingsGetFindingsIDViewOKHeldCauseProductUnproved
 	case FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild:
 		*s = FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild
+	case FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel
 	case FindingsGetFindingsIDViewOKHeldCauseLineNotStated:
 		*s = FindingsGetFindingsIDViewOKHeldCauseLineNotStated
 	case FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch:
@@ -221757,6 +221761,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Decod
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch:
@@ -224290,6 +224296,8 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) Decode(d *jx.Decoder) error
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved
 	case FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild
+	case FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel:
+		*s = FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel
 	case FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated
 	case FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch:
@@ -259761,6 +259769,8 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDReopenOKHeldCauseProductUnproved
 	case FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild
+	case FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel
 	case FindingsPostFindingsIDReopenOKHeldCauseLineNotStated:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseLineNotStated
 	case FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch:
@@ -265806,6 +265816,8 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) Decode(d *jx.Decoder) error 
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved
 	case FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild
+	case FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel
 	case FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated
 	case FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch:
@@ -271755,6 +271767,8 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved
 	case FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild
+	case FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel
 	case FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated
 	case FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch:

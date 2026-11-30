@@ -825,6 +825,33 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   CVE-… was fixed (or not affected) in every Ubuntu release its data lists …"); the closing gate reads it as a `ProofReleasedAfterFix`
   of the distribution tracker format, scoped to the distribution's build of that release and source package from the highest fixed
   release on; the coverage counts it under its own source `released_after_fix`. `TestReleasedAfterFix_*`, `TestDistroReleases_DataIsValid`.
+- **INV-14s** A release line first released after the fix (closing gate, in shadow only: it closes nothing yet). Once a vendor has
+  shipped a fix for a CVE, every release it ships after that fix contains it; with no fix shipped, no release is fixed. Where the
+  generic rows decide a pair not affected (the ranges step) or rule it out with nothing that proves it, the gate's shadow also reads,
+  for each product the line's own rows name (`lineAfterFix`), a `ProofReleasedAfterFix` of NVD's format (`nvd_cpe`) or the CVE record's
+  (`cve5`), whichever source gives the bound, only when every fact holds: the product's release lines (feeds `ReleaseLines`,
+  endoflife.date by CPE) name the version's line, the longest line name that is the version or a dot-separated prefix of it ("160" of
+  160.0.1, "17.5" of 17.5.1), with a release day and a name of dotted numbers, and the version is a plain release (no pre-release tail:
+  rc, beta, alpha, preview, dev or any word but a release's own such as "esr"); the product has a fix bound (`Vuln.FixBounds`, feeds
+  `FixBounds`: every row of the product in every source states a fix from NVD or the product's own CNA, with a known time; the latest
+  of those times, by which every fix read was stated; the latest of several bounds) and the line's release day, read in any time zone,
+  is after it; every fix the bound holds and every row of the product the matcher reads states a fix (an excluded end, or a fixed
+  release past the row) at or below the line's first release, and none was lost (an open-ended row, an exact version, a last affected
+  release alone: no fix covers it). No margin is added to the bound: it is already a time by which the fix was stated. The proof
+  speaks for the line from its first release to the next line's (`[160, 161)`, `[17.5, 17.6)`), the vendor's own builds, every platform,
+  an exploited CVE's too. A line first released before the bound (an older line, a parallel branch the rows do not list), a line with no
+  day, a version on no listed line and a CVE with no stated fix are never proved. The allowed-kind table (`kindFormats`) lets
+  `released_after_fix` come from a distribution tracker, NVD's configurations and a CVE record, from the latter two only scoped to the
+  vendor's own builds (a distribution's build is its tracker's word); the matrix's oracle states the same independently
+  (`gate_matrix_test.go`, `oFormatKind`, `oAfterFixOrigin`). `TestLineAfterFix_*`, `TestGateMatrix_LayerA`.
+- **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
+  states a pre-release channel beside its product's (`Installation.Channel`, `core/productid.PreReleaseChannel` of the display name:
+  "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds
+  like the product's releases and may be built before a fix they carry. The gate refuses for it, in one place whatever step produced
+  it, every not-affected proof read from versions (`versionProof`: a fix, a release after it, the versions before the flaw, the
+  versions a source lists), with the cause `pre_release_channel`; another platform, other hardware and a person's answer still decide.
+  The matcher's own decision is unchanged. `TestGate_ChannelBuildNeverProvedByVersions` (a channel build past NVD's one fix, a line
+  released after the fix; exploited too; the stable build of the same version is closed).
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

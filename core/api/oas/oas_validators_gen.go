@@ -56943,6 +56943,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Va
 		return nil
 	case "origin_other_build":
 		return nil
+	case "pre_release_channel":
+		return nil
 	case "line_not_stated":
 		return nil
 	case "scheme_mismatch":
@@ -63953,6 +63955,8 @@ func (s FindingsGetFindingsIDViewOKHeldCause) Validate() error {
 		return nil
 	case "origin_other_build":
 		return nil
+	case "pre_release_channel":
+		return nil
 	case "line_not_stated":
 		return nil
 	case "scheme_mismatch":
@@ -68105,6 +68109,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Valida
 		return nil
 	case "origin_other_build":
 		return nil
+	case "pre_release_channel":
+		return nil
 	case "line_not_stated":
 		return nil
 	case "scheme_mismatch":
@@ -69100,6 +69106,8 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) Validate() error {
 	case "product_unproved":
 		return nil
 	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
 		return nil
 	case "line_not_stated":
 		return nil
@@ -81399,6 +81407,8 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) Validate() error {
 		return nil
 	case "origin_other_build":
 		return nil
+	case "pre_release_channel":
+		return nil
 	case "line_not_stated":
 		return nil
 	case "scheme_mismatch":
@@ -83507,6 +83517,8 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) Validate() error {
 		return nil
 	case "origin_other_build":
 		return nil
+	case "pre_release_channel":
+		return nil
 	case "line_not_stated":
 		return nil
 	case "scheme_mismatch":
@@ -85579,6 +85591,8 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) Validate() error {
 	case "product_unproved":
 		return nil
 	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
 		return nil
 	case "line_not_stated":
 		return nil

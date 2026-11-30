@@ -53475,6 +53475,7 @@
                                 "record_conflict",
                                 "product_unproved",
                                 "origin_other_build",
+                                "pre_release_channel",
                                 "line_not_stated",
                                 "scheme_mismatch",
                                 "platform_unknown",
@@ -53484,7 +53485,7 @@
                                 "no_proof",
                                 "identity_rule"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                             },
                             "at": {
                               "type": "string",
@@ -54967,6 +54968,7 @@
                                 "record_conflict",
                                 "product_unproved",
                                 "origin_other_build",
+                                "pre_release_channel",
                                 "line_not_stated",
                                 "scheme_mismatch",
                                 "platform_unknown",
@@ -54976,7 +54978,7 @@
                                 "no_proof",
                                 "identity_rule"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                             },
                             "at": {
                               "type": "string",
@@ -56480,6 +56482,7 @@
                                 "record_conflict",
                                 "product_unproved",
                                 "origin_other_build",
+                                "pre_release_channel",
                                 "line_not_stated",
                                 "scheme_mismatch",
                                 "platform_unknown",
@@ -56489,7 +56492,7 @@
                                 "no_proof",
                                 "identity_rule"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                             },
                             "at": {
                               "type": "string",
@@ -57973,6 +57976,7 @@
                                 "record_conflict",
                                 "product_unproved",
                                 "origin_other_build",
+                                "pre_release_channel",
                                 "line_not_stated",
                                 "scheme_mismatch",
                                 "platform_unknown",
@@ -57982,7 +57986,7 @@
                                 "no_proof",
                                 "identity_rule"
                               ],
-                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                             },
                             "at": {
                               "type": "string",
@@ -60738,6 +60742,7 @@
                                                   "record_conflict",
                                                   "product_unproved",
                                                   "origin_other_build",
+                                                  "pre_release_channel",
                                                   "line_not_stated",
                                                   "scheme_mismatch",
                                                   "platform_unknown",
@@ -60747,7 +60752,7 @@
                                                   "no_proof",
                                                   "identity_rule"
                                                 ],
-                                                "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                                                "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                                               },
                                               "at": {
                                                 "type": "string",
@@ -63679,6 +63684,7 @@
                               "record_conflict",
                               "product_unproved",
                               "origin_other_build",
+                              "pre_release_channel",
                               "line_not_stated",
                               "scheme_mismatch",
                               "platform_unknown",
@@ -63688,7 +63694,7 @@
                               "no_proof",
                               "identity_rule"
                             ],
-                            "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                            "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                           },
                           "count": {
                             "type": "integer",
@@ -64300,6 +64306,7 @@
                                                 "record_conflict",
                                                 "product_unproved",
                                                 "origin_other_build",
+                                                "pre_release_channel",
                                                 "line_not_stated",
                                                 "scheme_mismatch",
                                                 "platform_unknown",
@@ -64309,7 +64316,7 @@
                                                 "no_proof",
                                                 "identity_rule"
                                               ],
-                                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
+                                              "description": "Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor's or a distribution's); pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no stated version places in a fixed release; line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product"
                                             },
                                             "at": {
                                               "type": "string",

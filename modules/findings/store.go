@@ -1,7 +1,6 @@
 package findings
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -350,49 +349,68 @@ func eventsOf(ctx context.Context, q querier, where string, args ...any) (map[st
 const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key`
 
 func scanQuestion(s scanner) (Question, error) {
+	q, _, err := scanQuestionRaw(s)
+	return q, err
+}
+
+// scanQuestionRaw is scanQuestion that also returns the detail as stored ("" for NULL).
+func scanQuestionRaw(s scanner) (Question, string, error) {
+	q, detail, err := scanQuestionRow(s)
+	return q, detail.String, err
+}
+
+func scanQuestionRow(s scanner) (Question, sql.NullString, error) {
 	var (
 		q                                       Question
 		kind, asked                             string
 		softwareID, cve, detail, answer, by, at sql.NullString
 	)
 	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey); err != nil {
-		return Question{}, err
+		return Question{}, detail, err
 	}
 	q.SoftwareID, q.CVE, q.Kind, q.Answer, q.AnsweredBy = softwareID.String, cve.String, QuestionKind(kind), answer.String, by.String
 	var err error
 	if q.AskedAt, err = parseTS(asked); err != nil {
-		return Question{}, err
+		return Question{}, detail, err
 	}
 	if at.Valid {
 		if q.AnsweredAt, err = parseTS(at.String); err != nil {
-			return Question{}, err
+			return Question{}, detail, err
 		}
 	}
 	if detail.Valid {
 		if err := json.Unmarshal([]byte(detail.String), &q.Detail); err != nil {
-			return Question{}, fmt.Errorf("findings: reading a question: %w", err)
+			return Question{}, detail, fmt.Errorf("findings: reading a question: %w", err)
 		}
 	}
-	return q, nil
+	return q, detail, nil
 }
 
 // questionsOf returns the questions of one device, or of every device when assetID is "", the most CVEs first.
 func questionsOf(ctx context.Context, q querier, assetID string) ([]Question, error) {
+	out, _, err := questionsRaw(ctx, q, assetID)
+	return out, err
+}
+
+// questionsRaw is questionsOf with each question's detail as stored, by question id.
+func questionsRaw(ctx context.Context, q querier, assetID string) ([]Question, map[string]string, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE `+eqOrAll("asset_id", "?1", assetID)+`
 		ORDER BY asset_id, cves DESC, kind, ifnull(cve, ''), rowid`, assetID)
 	if err != nil {
-		return nil, fmt.Errorf("findings: reading questions: %w", err)
+		return nil, nil, fmt.Errorf("findings: reading questions: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []Question
+	raw := map[string]string{}
 	for rows.Next() {
-		x, err := scanQuestion(rows)
+		x, d, err := scanQuestionRaw(rows)
 		if err != nil {
-			return nil, fmt.Errorf("findings: reading questions: %w", err)
+			return nil, nil, fmt.Errorf("findings: reading questions: %w", err)
 		}
 		out = append(out, x)
+		raw[x.ID] = d
 	}
-	return out, rows.Err()
+	return out, raw, rows.Err()
 }
 
 // replaceQuestions makes qs the questions of the device: a question that still holds keeps its row (its id, when it was asked and
@@ -401,7 +419,7 @@ func questionsOf(ctx context.Context, q querier, assetID string) ([]Question, er
 // own question a person answered leaves a question of several CVEs (older_line; a group that keeps no CVE is not asked). An answered
 // group asks again when a CVE joins it that the person did not answer for.
 func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) error {
-	old, err := questionsOf(ctx, tx, assetID)
+	old, stored, err := questionsRaw(ctx, tx, assetID)
 	if err != nil {
 		return err
 	}
@@ -457,7 +475,7 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				}
 				continue
 			}
-			if sameQuestion(was, detail, q) {
+			if sameQuestion(was, stored[was.ID], detail, q) {
 				continue // still holds as stored: no write (a pass rewrote every question of every device it matched)
 			}
 			if err := execKept(ctx, tx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
@@ -482,15 +500,11 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 	return nil
 }
 
-// sameQuestion says the stored question (was) already holds what the UPDATE would write: q's detail (encoded), count and check key.
-// The stored detail is compared as it reads back (decoded and encoded again): every reader decodes it, so a row that reads the same
-// is left as it is; any difference writes.
-func sameQuestion(was Question, detail []byte, q Question) bool {
-	if was.Cves != q.Cves || was.CheckKey != q.CheckKey {
-		return false
-	}
-	stored, err := json.Marshal(was.Detail)
-	return err == nil && bytes.Equal(stored, detail)
+// sameQuestion says the stored question (was, its detail as stored) already holds what the UPDATE would write: q's detail (encoded),
+// count and check key. The detail is compared as stored: a row this build wrote matches byte for byte (the encoding is
+// deterministic); a row an older build wrote in another form (a key dropped since, another order, NULL) is rewritten once.
+func sameQuestion(was Question, stored string, detail []byte, q Question) bool {
+	return was.Cves == q.Cves && was.CheckKey == q.CheckKey && stored == string(detail)
 }
 
 // answeredFor is the person's answer to CVE cve on software line sw that still applies to the line at version: the latest answered

@@ -100882,12 +100882,13 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
 }
 
@@ -100917,12 +100918,13 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetCau
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause string
 
 const (
@@ -100934,6 +100936,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "record_conflict"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved   FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "product_unproved"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "origin_other_build"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "pre_release_channel"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "line_not_stated"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "scheme_mismatch"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown   FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "platform_unknown"
@@ -100955,6 +100958,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) AllV
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown,
@@ -100984,6 +100988,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Ma
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated:
 		return []byte(s), nil
@@ -101032,6 +101038,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) U
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated
@@ -114414,12 +114423,13 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
 }
 
@@ -114449,12 +114459,13 @@ func (s *FindingsGetFindingsIDViewOKHeld) SetCause(val FindingsGetFindingsIDView
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsGetFindingsIDViewOKHeldCause string
 
 const (
@@ -114466,6 +114477,7 @@ const (
 	FindingsGetFindingsIDViewOKHeldCauseRecordConflict    FindingsGetFindingsIDViewOKHeldCause = "record_conflict"
 	FindingsGetFindingsIDViewOKHeldCauseProductUnproved   FindingsGetFindingsIDViewOKHeldCause = "product_unproved"
 	FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild  FindingsGetFindingsIDViewOKHeldCause = "origin_other_build"
+	FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel FindingsGetFindingsIDViewOKHeldCause = "pre_release_channel"
 	FindingsGetFindingsIDViewOKHeldCauseLineNotStated     FindingsGetFindingsIDViewOKHeldCause = "line_not_stated"
 	FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch    FindingsGetFindingsIDViewOKHeldCause = "scheme_mismatch"
 	FindingsGetFindingsIDViewOKHeldCausePlatformUnknown   FindingsGetFindingsIDViewOKHeldCause = "platform_unknown"
@@ -114487,6 +114499,7 @@ func (FindingsGetFindingsIDViewOKHeldCause) AllValues() []FindingsGetFindingsIDV
 		FindingsGetFindingsIDViewOKHeldCauseRecordConflict,
 		FindingsGetFindingsIDViewOKHeldCauseProductUnproved,
 		FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild,
+		FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel,
 		FindingsGetFindingsIDViewOKHeldCauseLineNotStated,
 		FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch,
 		FindingsGetFindingsIDViewOKHeldCausePlatformUnknown,
@@ -114516,6 +114529,8 @@ func (s FindingsGetFindingsIDViewOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHeldCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHeldCauseLineNotStated:
 		return []byte(s), nil
@@ -114564,6 +114579,9 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error 
 		return nil
 	case FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild:
 		*s = FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel
 		return nil
 	case FindingsGetFindingsIDViewOKHeldCauseLineNotStated:
 		*s = FindingsGetFindingsIDViewOKHeldCauseLineNotStated
@@ -123216,12 +123234,13 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
 }
 
@@ -123251,12 +123270,13 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetCause(v
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause string
 
 const (
@@ -123268,6 +123288,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "record_conflict"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved   FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "product_unproved"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "origin_other_build"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "pre_release_channel"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "line_not_stated"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "scheme_mismatch"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown   FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "platform_unknown"
@@ -123289,6 +123310,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) AllValue
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown,
@@ -123318,6 +123340,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Marsha
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated:
 		return []byte(s), nil
@@ -123366,6 +123390,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Unmar
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated
@@ -125471,12 +125498,13 @@ type FindingsGetFindingsOverviewOKHeldItem struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsGetFindingsOverviewOKHeldItemCause `json:"cause"`
 	Count int                                        `json:"count"`
 }
@@ -125507,12 +125535,13 @@ func (s *FindingsGetFindingsOverviewOKHeldItem) SetCount(val int) {
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsGetFindingsOverviewOKHeldItemCause string
 
 const (
@@ -125524,6 +125553,7 @@ const (
 	FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict    FindingsGetFindingsOverviewOKHeldItemCause = "record_conflict"
 	FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved   FindingsGetFindingsOverviewOKHeldItemCause = "product_unproved"
 	FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild  FindingsGetFindingsOverviewOKHeldItemCause = "origin_other_build"
+	FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel FindingsGetFindingsOverviewOKHeldItemCause = "pre_release_channel"
 	FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated     FindingsGetFindingsOverviewOKHeldItemCause = "line_not_stated"
 	FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch    FindingsGetFindingsOverviewOKHeldItemCause = "scheme_mismatch"
 	FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown   FindingsGetFindingsOverviewOKHeldItemCause = "platform_unknown"
@@ -125545,6 +125575,7 @@ func (FindingsGetFindingsOverviewOKHeldItemCause) AllValues() []FindingsGetFindi
 		FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict,
 		FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved,
 		FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild,
+		FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel,
 		FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated,
 		FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch,
 		FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown,
@@ -125574,6 +125605,8 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) MarshalText() ([]byte, error
 	case FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated:
 		return []byte(s), nil
@@ -125622,6 +125655,9 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel:
+		*s = FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel
 		return nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated
@@ -147540,12 +147576,13 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
 }
 
@@ -147575,12 +147612,13 @@ func (s *FindingsPostFindingsIDReopenOKHeld) SetCause(val FindingsPostFindingsID
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsPostFindingsIDReopenOKHeldCause string
 
 const (
@@ -147592,6 +147630,7 @@ const (
 	FindingsPostFindingsIDReopenOKHeldCauseRecordConflict    FindingsPostFindingsIDReopenOKHeldCause = "record_conflict"
 	FindingsPostFindingsIDReopenOKHeldCauseProductUnproved   FindingsPostFindingsIDReopenOKHeldCause = "product_unproved"
 	FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild  FindingsPostFindingsIDReopenOKHeldCause = "origin_other_build"
+	FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel FindingsPostFindingsIDReopenOKHeldCause = "pre_release_channel"
 	FindingsPostFindingsIDReopenOKHeldCauseLineNotStated     FindingsPostFindingsIDReopenOKHeldCause = "line_not_stated"
 	FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch    FindingsPostFindingsIDReopenOKHeldCause = "scheme_mismatch"
 	FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown   FindingsPostFindingsIDReopenOKHeldCause = "platform_unknown"
@@ -147613,6 +147652,7 @@ func (FindingsPostFindingsIDReopenOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDReopenOKHeldCauseRecordConflict,
 		FindingsPostFindingsIDReopenOKHeldCauseProductUnproved,
 		FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild,
+		FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel,
 		FindingsPostFindingsIDReopenOKHeldCauseLineNotStated,
 		FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch,
 		FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown,
@@ -147642,6 +147682,8 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKHeldCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHeldCauseLineNotStated:
 		return []byte(s), nil
@@ -147690,6 +147732,9 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel
 		return nil
 	case FindingsPostFindingsIDReopenOKHeldCauseLineNotStated:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseLineNotStated
@@ -152058,12 +152103,13 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
 }
 
@@ -152093,12 +152139,13 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) SetCause(val FindingsPostFindings
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsPostFindingsIDUnverifyOKHeldCause string
 
 const (
@@ -152110,6 +152157,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict    FindingsPostFindingsIDUnverifyOKHeldCause = "record_conflict"
 	FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved   FindingsPostFindingsIDUnverifyOKHeldCause = "product_unproved"
 	FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild  FindingsPostFindingsIDUnverifyOKHeldCause = "origin_other_build"
+	FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel FindingsPostFindingsIDUnverifyOKHeldCause = "pre_release_channel"
 	FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated     FindingsPostFindingsIDUnverifyOKHeldCause = "line_not_stated"
 	FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch    FindingsPostFindingsIDUnverifyOKHeldCause = "scheme_mismatch"
 	FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown   FindingsPostFindingsIDUnverifyOKHeldCause = "platform_unknown"
@@ -152131,6 +152179,7 @@ func (FindingsPostFindingsIDUnverifyOKHeldCause) AllValues() []FindingsPostFindi
 		FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict,
 		FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved,
 		FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild,
+		FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel,
 		FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated,
 		FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch,
 		FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown,
@@ -152160,6 +152209,8 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) MarshalText() ([]byte, error)
 	case FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated:
 		return []byte(s), nil
@@ -152208,6 +152259,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) e
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated
@@ -156562,12 +156616,13 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 	// product_unproved = the statement names a product the software is not identified as;
 	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
-	// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-	// versions differently; platform_unknown = the statement is limited to platforms the device does not
-	// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-	// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-	// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-	// about another product.
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
 }
 
@@ -156597,12 +156652,13 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) SetCause(val FindingsPostFindingsID
 // the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
 // product_unproved = the statement names a product the software is not identified as;
 // origin_other_build = the statement is about another build (the vendor's or a distribution's);
-// line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers
-// versions differently; platform_unknown = the statement is limited to platforms the device does not
-// state; version_unreadable = the installed version cannot be compared; kind_not_allowed,
-// exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no
-// statement says this version is not affected; identity_rule = only a naming rule says the CVE is
-// about another product.
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
 type FindingsPostFindingsIDVerifyOKHeldCause string
 
 const (
@@ -156614,6 +156670,7 @@ const (
 	FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict    FindingsPostFindingsIDVerifyOKHeldCause = "record_conflict"
 	FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved   FindingsPostFindingsIDVerifyOKHeldCause = "product_unproved"
 	FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild  FindingsPostFindingsIDVerifyOKHeldCause = "origin_other_build"
+	FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel FindingsPostFindingsIDVerifyOKHeldCause = "pre_release_channel"
 	FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated     FindingsPostFindingsIDVerifyOKHeldCause = "line_not_stated"
 	FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch    FindingsPostFindingsIDVerifyOKHeldCause = "scheme_mismatch"
 	FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown   FindingsPostFindingsIDVerifyOKHeldCause = "platform_unknown"
@@ -156635,6 +156692,7 @@ func (FindingsPostFindingsIDVerifyOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict,
 		FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved,
 		FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild,
+		FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel,
 		FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated,
 		FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch,
 		FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown,
@@ -156664,6 +156722,8 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated:
 		return []byte(s), nil
@@ -156712,6 +156772,9 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel
 		return nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated

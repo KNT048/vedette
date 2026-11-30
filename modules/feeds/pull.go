@@ -174,6 +174,7 @@ type pullPlan struct {
 	lines      []lineStatement // nodejs-security-wg: what the line source states, replaced whole (applyLines)
 	hasLines   bool
 	support    []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
+	releases   []releaseLine // endoflife-date: the release lines of every product it names by CPE, replaced whole (applyReleaseLines)
 	hasSupport bool
 
 	cnas       []cnaRow    // cve-cna-list: the CVE Program's CNAs, replaced whole (applyCNAList)
@@ -667,6 +668,11 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if catalogue, err = applySupport(ctx, tx, src.ID, p.support); err != nil {
 					return err
 				}
+				var released bool // the first release days of the products named by CPE: findings' closing gate reads them
+				if released, err = applyReleaseLines(ctx, tx, src.ID, p.releases); err != nil {
+					return err
+				}
+				catalogue = catalogue || released
 			case p.hasCNAs: // which CNA is a vendor's own decides how record rows are read (trustRow): findings matches every CVE again
 				if catalogue, err = applyCNAList(ctx, tx, src.ID, p.cnas); err != nil {
 					return err

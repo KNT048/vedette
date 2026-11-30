@@ -673,6 +673,15 @@ CREATE TABLE feeds_cve_copy (
     read_at TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 );
 
+CREATE TABLE feeds_release_line (
+    vendor    TEXT NOT NULL CHECK (length(vendor) BETWEEN 1 AND 200),
+    product   TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 200),
+    line      TEXT NOT NULL CHECK (length(line) BETWEEN 1 AND 40),
+    source_id TEXT NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    released  TEXT NOT NULL CHECK (released GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    PRIMARY KEY (vendor, product, line, source_id)
+) WITHOUT ROWID;
+
 -- module inventory
 
 CREATE TABLE inv_observation (

@@ -108,7 +108,7 @@ var oOrigin = [6][5]tv{
 	{tN, tY, tY, tN, tU}, // debian 12 or ubuntu 24.04
 }
 
-// The evidence kinds of the matrix: the six not-affected kinds, an affected statement, none.
+// The evidence kinds of the matrix: the seven not-affected kinds, an affected statement, none.
 const (
 	mkFixed = iota
 	mkStated
@@ -116,19 +116,22 @@ const (
 	mkPlatform
 	mkHardware
 	mkPerson
+	mkAfterFix
 	mkAffected
 	mkNone
 	mKinds
 )
 
-var mKindOf = [6]ProofKind{ProofFixedAt, ProofStatedUnaffected, ProofBeforeIntroduced, ProofOtherPlatform, ProofOtherHardware, ProofPersonNotAffected}
+var mKindOf = [7]ProofKind{ProofFixedAt, ProofStatedUnaffected, ProofBeforeIntroduced, ProofOtherPlatform, ProofOtherHardware, ProofPersonNotAffected,
+	ProofReleasedAfterFix}
 
 // mNaturalFormat is the format each kind is stated in for the full product.
-var mNaturalFormat = [6]Format{FormatCVE5, FormatCVE5, FormatOSV, FormatCVE5, FormatCVE5, FormatPerson}
+var mNaturalFormat = [7]Format{FormatCVE5, FormatCVE5, FormatOSV, FormatCVE5, FormatCVE5, FormatPerson, FormatNVDCPE}
 
 // oShape: may kind k (in its natural format, CVE5 without defaultStatus) close with version set i (the allowed-kind table: a fix is a
-// span that starts at it; an introduction is a span that ends at it; "all but the listed" only where the source says so).
-var oShape = [6][7]bool{
+// span that starts at it, and so is a release published after a fix; an introduction is a span that ends at it; "all but the listed"
+// only where the source says so).
+var oShape = [7][7]bool{
 	// every  [2,3) [2,∞) (-∞,1) exact allbut line2
 	{false, true, true, false, false, false, false},  // fixed at
 	{true, true, true, true, true, false, true},      // stated unaffected
@@ -136,24 +139,32 @@ var oShape = [6][7]bool{
 	{true, true, true, true, true, false, true},      // other platform
 	{true, true, true, true, true, false, true},      // other hardware
 	{true, true, true, true, true, false, true},      // person
+	{false, true, true, false, false, false, false},  // released after the fix
 }
 
 // oFormatKind: can format f state kind k at all (independent of the version set), from the standards: NVD CPE states only affected
 // ranges and their fixed ends; MS release data only fixes; OSV fixes and introductions; a CVE record also states unaffected versions,
 // platforms and hardware; CSAF and OpenVEX states and products; a distribution tracker fixes, not-affected packages and architectures; a
-// line source fixes, unaffected lines, platforms and hardware; a person only their own answer.
-var oFormatKind = map[Format][6]bool{
-	//                   fixed stated before platform hardware person
-	FormatCVE5:          {true, true, true, true, true, false},
-	FormatNVDCPE:        {true, false, false, false, false, false},
-	FormatOSV:           {true, false, true, false, false, false},
-	FormatCSAF:          {true, true, false, true, true, false},
-	FormatOpenVEX:       {true, true, false, true, true, false},
-	FormatDistroTracker: {true, true, false, true, false, false},
-	FormatMSRelease:     {true, false, false, false, false, false},
-	FormatLineSource:    {true, true, false, true, true, false},
-	FormatPerson:        {false, false, false, false, false, true},
+// line source fixes, unaffected lines, platforms and hardware; a person only their own answer. A release published after a fix: a
+// distribution tracker (every release it tracks the CVE for, each with its word), and NVD's configurations and a CVE record (the fixes
+// they state, which a release line first released after them contains).
+var oFormatKind = map[Format][7]bool{
+	//                   fixed stated before platform hardware person after-fix
+	FormatCVE5:          {true, true, true, true, true, false, true},
+	FormatNVDCPE:        {true, false, false, false, false, false, true},
+	FormatOSV:           {true, false, true, false, false, false, false},
+	FormatCSAF:          {true, true, false, true, true, false, false},
+	FormatOpenVEX:       {true, true, false, true, true, false, false},
+	FormatDistroTracker: {true, true, false, true, false, false, true},
+	FormatMSRelease:     {true, false, false, false, false, false, false},
+	FormatLineSource:    {true, true, false, true, true, false, false},
+	FormatPerson:        {false, false, false, false, false, true, false},
 }
+
+// oAfterFixOrigin: may a release published after a fix that NVD's configurations state (the kind's natural format here) speak for
+// scope origin i. NVD and a CVE record state the vendor's fixes, so a release line first released after them is the vendor's own build
+// alone; a distribution's build of a release is its tracker's word.
+var oAfterFixOrigin = [6]bool{false, true, false, false, false, false}
 
 var mPlatform = Platform{OS: "linux", Arch: "x86_64", Hardware: "srx300"}
 
@@ -293,7 +304,7 @@ func TestGateMatrix_LayerA(t *testing.T) {
 						if k != mkNone {
 							f := FormatCVE5
 							if k < mkAffected {
-								f, allowed = mNaturalFormat[k], oShape[k][vs]
+								f, allowed = mNaturalFormat[k], oShape[k][vs] && (k != mkAfterFix || oAfterFixOrigin[so])
 							}
 							main = []Proof{mProof(k, f, Scope{Product: mProduct, Origin: mScopeOrigins[so], Versions: mVersionSets[vs], Platform: platformOf(k)})}
 						}
@@ -334,7 +345,7 @@ func TestGateMatrix_LayerA(t *testing.T) {
 						shape := oShape[k][vs]
 						switch {
 						case vs == 5: // all but the listed: OSV, or a CVE record whose default is unaffected
-							shape = (k != mkFixed && k != mkBefore) && (f == FormatOSV || f == FormatCVE5 && def)
+							shape = (k != mkFixed && k != mkBefore && k != mkAfterFix) && (f == FormatOSV || f == FormatCVE5 && def)
 						case k == mkBefore && f == FormatCVE5:
 							shape = shape && def
 						}
@@ -451,8 +462,8 @@ func TestGateMatrix_LayerA(t *testing.T) {
 		}
 	}
 	t.Logf("cases %d (full product %d), closed %d, soft count (oracle closes, gate does not) %d", r.cases, full, r.closed, r.soft)
-	if full != 7*6*5*12*8*4 {
-		t.Errorf("full product has %d cases, want %d", full, 7*6*5*12*8*4)
+	if full != 7*6*5*12*9*4 {
+		t.Errorf("full product has %d cases, want %d", full, 7*6*5*12*9*4)
 	}
 }
 

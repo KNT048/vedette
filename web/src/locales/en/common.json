@@ -162,6 +162,7 @@
       "record_conflict": "two records about the product disagree",
       "product_unproved": "the fix statement names another product",
       "origin_other_build": "the fix statement is about another build",
+      "pre_release_channel": "it is a pre-release build (beta, dev, canary)",
       "line_not_stated": "no fix is stated for this release line",
       "scheme_mismatch": "the fix statement numbers versions differently",
       "platform_unknown": "the fix statement depends on a platform this device does not state",

@@ -1,0 +1,381 @@
+package feeds
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+)
+
+// Release lines and fix bounds: the two facts of a "not affected" proof findings' closing gate reads for a release line first
+// released after the vendor's fix (findings lineAfterFix). endoflife.date's products/full, already read for the line support, names
+// most products by CPE and dates each release line's first release (feeds_release_line); the catalogue's rows and dates bound the day
+// a stated fix existed (FixBounds). Neither is a CVE verdict on its own.
+
+// releaseLine is the first release day of one release line of a product endoflife.date names by a CPE (feeds_release_line).
+type releaseLine struct {
+	Vendor, Product, Line, Released string // Released: YYYY-MM-DD
+}
+
+// eolReleaseLines is, for every product of f that names a CPE of an application or an operating system, each release line with a
+// name and a release day, under each CPE's vendor and product. A CPE two products name is ambiguous and gives none: endoflife.date
+// files one CPE under two products when they number their lines differently (a community package and its core, a product and its
+// fork: ansible and ansible-core, varnish and vinyl-cache), so a line name under it does not say which numbering, nor which day.
+func eolReleaseLines(f eolFile) []releaseLine {
+	owners := map[[2]string]int{} // CPE vendor and product -> the products naming it
+	keysOf := make([][][2]string, len(f.Result))
+	for i, p := range f.Result {
+		for _, id := range p.Identifiers {
+			if id.Type != "cpe" {
+				continue
+			}
+			if v, pr, ok := cpeVendorProduct(id.ID); ok && !slices.Contains(keysOf[i], [2]string{v, pr}) {
+				keysOf[i] = append(keysOf[i], [2]string{v, pr})
+				owners[[2]string{v, pr}]++
+			}
+		}
+	}
+	at := map[[3]string]int{}
+	var out []releaseLine
+	for i, p := range f.Result {
+		for _, r := range p.Releases {
+			line := strings.TrimSpace(r.Name)
+			if line == "" || len(line) > 40 || !isDay(r.ReleaseDate) {
+				continue
+			}
+			for _, k := range keysOf[i] {
+				if owners[k] != 1 {
+					continue
+				}
+				id := [3]string{k[0], k[1], line}
+				if j, ok := at[id]; ok { // a product naming a line twice keeps the earlier day
+					out[j].Released = min(out[j].Released, r.ReleaseDate)
+					continue
+				}
+				at[id] = len(out)
+				out = append(out, releaseLine{Vendor: k[0], Product: k[1], Line: line, Released: r.ReleaseDate})
+			}
+		}
+	}
+	return out
+}
+
+// cpeVendorProduct is the vendor and product of a CPE 2.3 name ("cpe:2.3:a:mozilla:firefox") or a CPE 2.2 URI ("cpe:/a:mozilla:firefox"),
+// lower case and unescaped; ok only for an application's or an operating system's with both names given.
+func cpeVendorProduct(id string) (vendor, product string, ok bool) {
+	id = strings.ToLower(strings.TrimSpace(id))
+	var f []string
+	switch {
+	case strings.HasPrefix(id, "cpe:2.3:"):
+		f = splitCPE(strings.TrimPrefix(id, "cpe:2.3:"))
+	case strings.HasPrefix(id, "cpe:/"):
+		f = strings.Split(strings.TrimPrefix(id, "cpe:/"), ":")
+	default:
+		return "", "", false
+	}
+	if len(f) < 3 || f[0] != "a" && f[0] != "o" {
+		return "", "", false
+	}
+	vendor, product = f[1], f[2]
+	for _, s := range []string{vendor, product} {
+		if s == "" || s == "*" || s == "-" || len(s) > 200 {
+			return "", "", false
+		}
+	}
+	return vendor, product, true
+}
+
+// splitCPE splits the fields of a CPE 2.3 name after its prefix at the colons no backslash escapes, and unescapes them.
+func splitCPE(s string) []string {
+	var out []string
+	var sb strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '\\' && i+1 < len(s):
+			i++
+			sb.WriteByte(s[i])
+		case c == ':':
+			out = append(out, sb.String())
+			sb.Reset()
+		default:
+			sb.WriteByte(c)
+		}
+	}
+	return append(out, sb.String())
+}
+
+// applyReleaseLines replaces the release lines a source states with rows; changed says whether any row changed.
+func applyReleaseLines(ctx context.Context, tx *sql.Tx, sourceID string, rows []releaseLine) (changed bool, err error) {
+	sig := func() (string, error) {
+		var s sql.NullString
+		err := tx.QueryRowContext(ctx, `SELECT group_concat(vendor || '|' || product || '|' || line || '|' || released, ';') FROM (SELECT * FROM feeds_release_line
+WHERE source_id = ? ORDER BY vendor, product, line)`, sourceID).Scan(&s)
+		return s.String, err
+	}
+	before, err := sig()
+	if err != nil {
+		return false, fmt.Errorf("feeds: read release lines: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_release_line WHERE source_id = ?`, sourceID); err != nil {
+		return false, fmt.Errorf("feeds: clear release lines: %w", err)
+	}
+	st, err := tx.PrepareContext(ctx, `INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (vendor, product, line, source_id) DO UPDATE SET released = min(released, excluded.released)`)
+	if err != nil {
+		return false, fmt.Errorf("feeds: write release lines: %w", err)
+	}
+	defer func() { _ = st.Close() }()
+	for _, r := range rows {
+		if _, err := st.ExecContext(ctx, r.Vendor, r.Product, r.Line, sourceID, r.Released); err != nil {
+			return false, fmt.Errorf("feeds: write release lines: %w", err)
+		}
+	}
+	after, err := sig()
+	if err != nil {
+		return false, fmt.Errorf("feeds: read release lines: %w", err)
+	}
+	return before != after, nil
+}
+
+// ReleaseLine is one release line of a product and the day it was first released (feeds_release_line).
+type ReleaseLine struct {
+	Line     string
+	Released time.Time
+}
+
+// ReleaseLines is, for each of keys (a CPE's vendor and product) that a release-date source which is on names, its release lines with
+// the day each was first released, by line; the earliest day when two sources date one line. A source switched off says nothing.
+func (s *Store) ReleaseLines(ctx context.Context, keys []ProductKey) (map[ProductKey][]ReleaseLine, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	pairs := make([][2]string, 0, len(keys))
+	for _, k := range keys {
+		pairs = append(pairs, [2]string{strings.ToLower(k.Vendor), strings.ToLower(k.Product)})
+	}
+	slices.SortFunc(pairs, func(a, b [2]string) int { return cmp.Or(strings.Compare(a[0], b[0]), strings.Compare(a[1], b[1])) })
+	pairs = slices.Compact(pairs)
+	out := map[ProductKey][]ReleaseLine{}
+	for chunk := range slices.Chunk(pairs, 500) {
+		list, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: release lines: %w", err)
+		}
+		q, err := s.db.Reader().QueryContext(ctx, `SELECT r.vendor, r.product, r.line, min(r.released) FROM feeds_release_line r
+JOIN feeds_source s ON s.id = r.source_id AND s.enabled = 1
+WHERE (r.vendor, r.product) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?))
+GROUP BY r.vendor, r.product, r.line ORDER BY r.vendor, r.product, r.line`, string(list))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: release lines: %w", err)
+		}
+		for q.Next() {
+			var k ProductKey
+			var line, day string
+			if err := q.Scan(&k.Vendor, &k.Product, &line, &day); err != nil {
+				_ = q.Close()
+				return nil, fmt.Errorf("feeds: release lines: %w", err)
+			}
+			t, err := time.Parse(time.DateOnly, day)
+			if err != nil {
+				continue // a day the table's check let through but no calendar has: no release day
+			}
+			out[k] = append(out[k], ReleaseLine{Line: line, Released: t})
+		}
+		_ = q.Close()
+		if err := q.Err(); err != nil {
+			return nil, fmt.Errorf("feeds: release lines: %w", err)
+		}
+	}
+	return out, nil
+}
+
+// FixBound is, for one product of a CVE, every fix the CVE's sources state for it and an upper bound on when the last of those
+// statements was made: once a vendor shipped a fix, every release it ships after it contains it. At is the latest of the update times
+// of the sources whose rows of the product are read (each row counts with its own source's time): NVD's last modification of the CVE
+// (feeds_cve.modified) for NVD's rows, the time the box's copy of the CVE record was current (feeds_cve.record_at: when the box read
+// it, or the time the CVE Program's archive it came from was current) for the record's rows. Either is no earlier than the statement
+// it dates; record_at is coarser (a later read of an unchanged record moves it later). Origin is the source of the latest time
+// (OriginNVD or OriginCNA). Fixes are the fixed releases the rows state (an excluded end, or a fixed release the record names past
+// the row's end), each once.
+type FixBound struct {
+	Vendor, Product, Origin string
+	At                      time.Time
+	Fixes                   []string
+}
+
+// FixBounds is, per CVE of cves, the FixBound of each product whose every row states a fix, from a source trusted to state the
+// vendor's fixes and with a known update time. The rows of a product are all of the CVE's rows that name it as the matcher reads them
+// (fixNames: its CPE's vendor and product, a record row without a CPE by the catalogue's name for it and its own), whatever source
+// and notation they come in, and every CVE record row (a CNA's or an ADP's, with a CPE or without) whose names share the product's
+// vendor or product name (fixAttributed: the record may spell the product its own way, in its CPE too). A product has no bound, so
+// the closing gate proves nothing for it, when any of its rows:
+//   - states no fix: an open end, a last affected release with no fix, an exact version, no version at all, a record entry that calls
+//     every version it does not list affected;
+//   - is one the generic comparison does not read: kept in the vendor's notation, lost by the record reader, a product with its own
+//     version scheme or a vendor whose versions findings compares with rules of its own (recordSkipped), limited to some models;
+//   - comes from a source that is not the vendor's: an ADP's, or a CNA's other than the product's own (VendorCNA);
+//   - has no update time: no lastModified from NVD, no record time, or a record waiting for its next read.
+//
+// CVEs with no bound are absent.
+func (s *Store) FixBounds(ctx context.Context, cves []string) (map[string][]FixBound, error) {
+	out := map[string][]FixBound{}
+	for chunk := range slices.Chunk(cves, 400) {
+		list, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
+		}
+		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?))`, string(list))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
+		}
+		times := map[string][2]string{} // CVE -> NVD's last modification, the record's time
+		q, err := s.db.Reader().QueryContext(ctx, `SELECT cve, ifnull(modified, ''), ifnull(record_at, '') FROM feeds_cve WHERE cve IN (SELECT value FROM json_each(?))`, string(list))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
+		}
+		for q.Next() {
+			var cve, modified, recordAt string
+			if err := q.Scan(&cve, &modified, &recordAt); err != nil {
+				_ = q.Close()
+				return nil, fmt.Errorf("feeds: fix bounds: %w", err)
+			}
+			times[cve] = [2]string{modified, recordAt}
+		}
+		_ = q.Close()
+		if err := q.Err(); err != nil {
+			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
+		}
+		for _, per := range groupByCVE(rows) {
+			if bs := fixBoundsOf(per, times[per[0].CVE]); len(bs) > 0 {
+				out[per[0].CVE] = bs
+			}
+		}
+	}
+	return out, nil
+}
+
+// fixBoundsOf is FixBounds of one CVE's rows, with its NVD and record times.
+func fixBoundsOf(rows []Range, times [2]string) []FixBound {
+	type group struct {
+		b       FixBound
+		blocked bool
+	}
+	var groups []*group
+	byKey := map[string]*group{} // productid.NormKey -> group
+	add := func(g *group, r Range) {
+		if g.blocked {
+			return
+		}
+		fix, at, ok := rowFix(r, times)
+		if !ok {
+			g.blocked = true
+			return
+		}
+		if !slices.Contains(g.b.Fixes, fix) {
+			g.b.Fixes = append(g.b.Fixes, fix)
+		}
+		if g.b.At.IsZero() || at.After(g.b.At) {
+			g.b.At, g.b.Origin = at, r.Origin
+		}
+	}
+	type record struct {
+		r     Range
+		names [][2]string
+	}
+	var records []record // every CVE record row (a CNA's, an ADP's), whatever names it carries
+	for _, r := range rows {
+		names := fixNames(r)
+		if len(names) == 0 {
+			continue // no product named: no product's bound to speak for
+		}
+		for _, n := range names {
+			k := productid.NormKey(n[0], n[1])
+			g, ok := byKey[k]
+			if !ok {
+				g = &group{b: FixBound{Vendor: n[0], Product: n[1]}}
+				byKey[k] = g
+				groups = append(groups, g)
+			}
+			add(g, r)
+		}
+		if r.Origin != OriginNVD {
+			records = append(records, record{r, append(names, [2]string{r.Vendor, r.Product})})
+		}
+	}
+	for _, rec := range records { // a record may spell the product its own way, in its CPE too: it counts for every product it may name
+		for _, g := range groups {
+			if slices.ContainsFunc(rec.names, func(n [2]string) bool {
+				return productid.NormKey(n[0], n[1]) == productid.NormKey(g.b.Vendor, g.b.Product)
+			}) {
+				continue // the row's own product: already read
+			}
+			if slices.ContainsFunc(rec.names, func(n [2]string) bool { return fixAttributed(n[0], n[1], g.b.Vendor, g.b.Product) }) {
+				add(g, rec.r)
+			}
+		}
+	}
+	var out []FixBound
+	for _, g := range groups {
+		if !g.blocked && len(g.b.Fixes) > 0 {
+			slices.Sort(g.b.Fixes)
+			out = append(out, g.b)
+		}
+	}
+	return out
+}
+
+// rowFix is the fix row r states and the update time of its source; ok is false when the row states no fix, is one the generic
+// comparison does not read, comes from a source that is not the vendor's, or its source's time is not known (FixBounds). A record row
+// of an entry whose unlisted versions are affected (defaultStatus "affected") states no fix for a line it does not list.
+func rowFix(r Range, times [2]string) (fix string, at time.Time, ok bool) {
+	if !r.Generic() || r.Lost() || recordSkipped(r) || r.ModelLimited() || r.DefaultStatus == DefaultAffected {
+		return "", time.Time{}, false
+	}
+	when := times[0]
+	switch {
+	case r.Origin == OriginNVD:
+		fix = r.EndExcl
+	case r.Origin == OriginCNA && r.VendorCNA && times[1] != recordWaiting:
+		fix, when = cmp.Or(r.LineFix(), r.EndExcl), times[1]
+	default: // an ADP's row, another CNA's, a record waiting for its next read
+		return "", time.Time{}, false
+	}
+	if fix == "" || when == "" {
+		return "", time.Time{}, false
+	}
+	t, err := parseTS(when)
+	if err != nil || t.IsZero() {
+		return "", time.Time{}, false
+	}
+	return fix, t, true
+}
+
+// fixAttributed says a record row naming rv and rp may speak of the product vendor and product, spelled its own way: it shares the
+// vendor ("AcmeCorp" and "acmecorp") or the product without the vendor's name in front ("Widget Server" and "widget_server"),
+// whether it names them by a CPE of its own spelling or by the record's words.
+func fixAttributed(rv, rp, vendor, product string) bool {
+	return productid.NormVendor(rv) == productid.NormVendor(vendor) || productid.NormProduct(rp, rv) == productid.NormProduct(product, vendor)
+}
+
+// fixNames is the product a row names as the matcher reads it: its CPE's vendor and product, or for a record row without a CPE the
+// catalogue's name for it (MatchName) and its own.
+func fixNames(r Range) [][2]string {
+	if r.Vendor == "" || r.Product == "" {
+		return nil
+	}
+	if r.CPE != "" {
+		return [][2]string{{r.Vendor, r.Product}}
+	}
+	v, p := MatchName(r.Vendor, r.Product, true)
+	out := [][2]string{{v, p}}
+	if productid.NormKey(v, p) != productid.NormKey(r.Vendor, r.Product) {
+		out = append(out, [2]string{r.Vendor, r.Product})
+	}
+	return out
+}

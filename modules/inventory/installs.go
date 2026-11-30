@@ -134,15 +134,32 @@ func settlePackages(list []listed) {
 	}
 }
 
-// onePackagePerVersion makes the source-package keys of one version one installation, the smallest key, as settlePackages does for a
-// list: keys[i] is the installation of a line's reading at versions[i].
-func onePackagePerVersion(keys, versions []string) {
+// settleKeys settles the installations of one line's readings: keys[i] is the installation of the reading of source package
+// pkgSources[i] at version versions[i].
+//   - A source package whose builder another reading of the line states is that builder's installation, whatever the release each
+//     read: a device installs one version of one package name, whoever reads it. The box's own list reads the apt archive and osquery
+//     on the box does not, so the two name one package `distro` and `package:<source>`.
+//   - Source packages of one version are one installation, the smallest key (settlePackages).
+func settleKeys(keys, pkgSources, versions []string) {
+	builder := map[string]string{}
+	for i, k := range keys {
+		if pkgSources[i] != "" && stated(k) {
+			if have, ok := builder[pkgSources[i]]; !ok || k < have {
+				builder[pkgSources[i]] = k
+			}
+		}
+	}
 	least := map[string]string{}
 	for i, k := range keys {
-		if strings.HasPrefix(k, installPackage) {
-			if have, ok := least[versions[i]]; !ok || k < have {
-				least[versions[i]] = k
-			}
+		if !strings.HasPrefix(k, installPackage) {
+			continue
+		}
+		if b, ok := builder[pkgSources[i]]; ok {
+			keys[i] = b
+			continue
+		}
+		if have, ok := least[versions[i]]; !ok || k < have {
+			least[versions[i]] = k
 		}
 	}
 	for i, k := range keys {
@@ -152,11 +169,16 @@ func onePackagePerVersion(keys, versions []string) {
 	}
 }
 
+// stated says whether installation key k names who built the build (distro, repo:, vendor), not only its source package.
+func stated(k string) bool {
+	return k != "" && k != installUpstream && !strings.HasPrefix(k, installPackage)
+}
+
 // weaker says whether installation key k says less than a line's key have: a source package ("package:x") against who built the
 // build (distro, repo:, vendor). A build whose builder is no longer stated (its version left the apt lists, a hand-installed upgrade)
 // keeps the line's key; a stated builder replaces a source package.
 func weaker(k, have string) bool {
-	return strings.HasPrefix(k, installPackage) && have != "" && !strings.HasPrefix(have, installPackage)
+	return strings.HasPrefix(k, installPackage) && stated(have)
 }
 
 // installOfLine is the installation of line id among cands, "" when it is not one of them.
@@ -302,14 +324,11 @@ func (pl *placing) open(id, k string) bool {
 	return true
 }
 
-// freeFor is pickLine's free for installation k: no item of this write landed on the line, and every reading on it the write does not
-// replace is of installation k or of none known. It reads the readings of the candidate lines once.
-func freeFor(ctx context.Context, tx *sql.Tx, cands []lineCand, k string, pl *placing) (func(lineCand) bool, error) {
-	ids := make([]string, len(cands))
-	for i, c := range cands {
-		ids[i] = c.id
-	}
-	held, err := installsOn(ctx, tx, ids, pl)
+// freeFor is pickLine's free for reading r of installation k: no item of this write landed on the line, and every reading on it the
+// write does not replace is of installation k, of none known, or of r's source package with no builder stated (osquery's reading of
+// the package the box's list states the builder of: one installation, settleKeys). It reads the readings of the candidate lines once.
+func freeFor(ctx context.Context, tx *sql.Tx, cands []lineCand, k string, r Reading, pl *placing) (func(lineCand) bool, error) {
+	held, err := installsOn(ctx, tx, candIDs(cands), pl)
 	if err != nil {
 		return nil, err
 	}
@@ -317,8 +336,41 @@ func freeFor(ctx context.Context, tx *sql.Tx, cands []lineCand, k string, pl *pl
 		if pl != nil && len(pl.takenBy[c.id]) > 0 {
 			return false
 		}
-		return !slices.ContainsFunc(held[c.id], func(h string) bool { return h != "" && h != k })
+		return !slices.ContainsFunc(held[c.id], func(h heldInstall) bool {
+			sameSource := stated(k) && r.PkgSource != "" && h.install == installPackage+r.PkgSource
+			return h.install != "" && h.install != k && !sameSource
+		})
 	}, nil
+}
+
+// builderLine is the line among cands whose readings state who built r's source package (the box's list beside osquery on the box),
+// with that installation; "" when none does or r keeps no source package. The write's own readings it replaces do not count.
+func builderLine(ctx context.Context, tx *sql.Tx, cands []lineCand, r Reading, pl *placing) (line, k string, err error) {
+	if r.PkgSource == "" {
+		return "", "", nil
+	}
+	held, err := installsOn(ctx, tx, candIDs(cands), pl)
+	if err != nil {
+		return "", "", err
+	}
+	for _, c := range cands { // oldest first
+		if slices.ContainsFunc(held[c.id], func(h heldInstall) bool { return stated(h.install) && h.pkgSource == r.PkgSource }) {
+			for _, h := range held[c.id] {
+				if stated(h.install) && h.pkgSource == r.PkgSource {
+					return c.id, h.install, nil
+				}
+			}
+		}
+	}
+	return "", "", nil
+}
+
+func candIDs(cands []lineCand) []string {
+	ids := make([]string, len(cands))
+	for i, c := range cands {
+		ids[i] = c.id
+	}
+	return ids
 }
 
 // buildKey is what identifies one installation of an agent's list across its lists: the package or program the item names (its
@@ -331,8 +383,11 @@ func buildKey(packaged bool, pkgSource string, ev itemEvidence) string {
 	return fmt.Sprint(packaged, "\x00", pkgSource, "\x00", strings.ToLower(ev.vendor), "\x00", strings.ToLower(ev.product), "\x00", ev.instance)
 }
 
+// heldInstall is a stored reading's installation (settled over its line, settleKeys) and source package.
+type heldInstall struct{ install, pkgSource string }
+
 // installsOn is the installation of every reading on lines, line by line, but those pl's write replaces.
-func installsOn(ctx context.Context, tx *sql.Tx, lines []string, pl *placing) (map[string][]string, error) {
+func installsOn(ctx context.Context, tx *sql.Tx, lines []string, pl *placing) (map[string][]heldInstall, error) {
 	list, err := json.Marshal(lines)
 	if err != nil {
 		return nil, err
@@ -343,7 +398,7 @@ func installsOn(ctx context.Context, tx *sql.Tx, lines []string, pl *placing) (m
 		return nil, fmt.Errorf("inventory: read software readings: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out, versions := map[string][]string{}, map[string][]string{}
+	keys, sources, versions := map[string][]string{}, map[string][]string{}, map[string][]string{}
 	for rows.Next() {
 		var line, source, inst, addr, pkgSource, meta, version string
 		var packaged bool
@@ -353,13 +408,21 @@ func installsOn(ctx context.Context, tx *sql.Tx, lines []string, pl *placing) (m
 		if pl != nil && pl.replaces != nil && pl.replaces(source, inst, addr) {
 			continue
 		}
-		out[line] = append(out[line], installOf(source, packaged, pkgSource, meta))
+		keys[line] = append(keys[line], installOf(source, packaged, pkgSource, meta))
+		sources[line] = append(sources[line], pkgSource)
 		versions[line] = append(versions[line], version)
 	}
-	for line, keys := range out {
-		onePackagePerVersion(keys, versions[line])
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	out := map[string][]heldInstall{}
+	for line, ks := range keys {
+		settleKeys(ks, sources[line], versions[line])
+		for i, k := range ks {
+			out[line] = append(out[line], heldInstall{install: k, pkgSource: sources[line][i]})
+		}
+	}
+	return out, nil
 }
 
 // splitStoredInstalls gives every installation the stored readings tell apart its own line (splitInstalls), device by device: lines
@@ -497,11 +560,11 @@ func installLines(ctx context.Context, q querier, assetID string, ids []string) 
 		return nil, err
 	}
 	for _, l := range lines {
-		keys, versions := make([]string, len(l.readings)), make([]string, len(l.readings))
+		keys, sources, versions := make([]string, len(l.readings)), make([]string, len(l.readings)), make([]string, len(l.readings))
 		for j, hr := range l.readings {
-			keys[j], versions[j] = hr.install, hr.r.Version
+			keys[j], sources[j], versions[j] = hr.install, hr.r.PkgSource, hr.r.Version
 		}
-		onePackagePerVersion(keys, versions)
+		settleKeys(keys, sources, versions)
 		for j := range l.readings {
 			l.readings[j].install = keys[j]
 		}

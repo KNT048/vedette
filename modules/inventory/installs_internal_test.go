@@ -566,3 +566,99 @@ func TestInstalls_StartSplitsTwoPackagesALineHeld(t *testing.T) {
 		t.Errorf("a second start changed something: events %d → %d, splits %d", events, n, len(r.splits))
 	}
 }
+
+// osquery on the box itself, beside the box's own list: the box states who built each package (its apt archive), osquery does not.
+// One package is one line whichever list comes first, while the two read different releases, and across a start.
+func TestInstalls_TheBoxListAndOsqueryOnOneDeviceAreOneLine(t *testing.T) {
+	t.Parallel()
+	for _, order := range []string{"box first", "osquery first"} {
+		t.Run(order, func(t *testing.T) {
+			t.Parallel()
+			r := newInstallRig(t)
+			const ip = "192.0.2.60"
+			lists := []func(pkg string){
+				func(pkg string) { r.list(ip, observe.Box, acmeDB("2.0.1", pkg, distroBuild)) },
+				func(pkg string) { r.list(ip, observe.Osquery, acmeDB("2.0.1", pkg, observe.PkgMeta{})) },
+			}
+			if order == "osquery first" {
+				lists[0], lists[1] = lists[1], lists[0]
+			}
+			for _, l := range lists {
+				l("2.0.1-1")
+			}
+			dev := r.list(ip, observe.Box, acmeDB("2.0.1", "2.0.1-1", distroBuild))
+			got := r.acme(dev)
+			if len(got) != 1 || got["distro"].id == "" || len(got["distro"].readings) != 2 {
+				t.Fatalf("lines %+v, want one distro line with both lists' reading", got)
+			}
+			line := got["distro"].id
+
+			r.b.now = r.b.now.Add(time.Hour) // the box read an update osquery has not reported yet
+			r.list(ip, observe.Box, acmeDB("2.0.1", "2.0.1-2", distroBuild))
+			r.start(nil, "")
+			r.list(ip, observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}))
+			if after := r.acme(dev); len(after) != 1 || after["distro"].id != line {
+				t.Errorf("after an update one list read first: %+v, want line %s alone", after, line)
+			}
+			if len(r.splits) != 0 {
+				t.Errorf("the lifecycle was told %+v, want no split", r.splits)
+			}
+			r.b.checks()
+		})
+	}
+}
+
+// A line stored before with the box's reading and osquery's of one package (osquery's joined by release) is not split at start.
+func TestInstalls_StartKeepsTheBoxAndOsqueryReadingsOfOnePackage(t *testing.T) {
+	t.Parallel()
+	r := newInstallRig(t)
+	const ip = "192.0.2.61"
+	dev := r.list(ip, observe.Box, acmeDB("2.0.1", "2.0.1-1", distroBuild))
+	line := r.acme(dev)["distro"].id
+	r.list(ip, observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}))
+	r.start(nil, "")
+	if got := r.acme(dev); len(got) != 1 || got["distro"].id != line || len(got["distro"].readings) != 2 {
+		t.Errorf("after the start %+v, want line %s with both readings", got, line)
+	}
+	if len(r.splits) != 0 {
+		t.Errorf("the lifecycle was told %+v, want no split", r.splits)
+	}
+	r.b.checks()
+}
+
+// One build whose source package changes name keeps its line: a source renamed at a distribution upgrade (a t64 rename), or the
+// agent's one item of two sources at one release taking the other source's name (grub2 and grub2-unsigned).
+func TestInstalls_ABuildWhoseSourcePackageChangesKeepsItsLine(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name               string
+		from, to           string
+		fromPkg, toPkg, v2 string
+	}{
+		{"renamed at an upgrade", "acme-db", "acme-db-t64", "2.0.1-1", "2.1.0-1", "2.1.0"},
+		{"the other source of one release", "acme-db", "acme-db-unsigned", "2.0.1-1", "2.0.1-1", "2.0.1"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := newInstallRig(t)
+			const ip = "192.0.2.62"
+			item := func(src, v, pkg string) observe.Software {
+				sw := acmeDB(v, pkg, observe.PkgMeta{})
+				sw.PkgSource = src
+				return sw
+			}
+			dev := r.list(ip, observe.Osquery, item(c.from, "2.0.1", c.fromPkg))
+			line := r.acme(dev)[installPackage+c.from].id
+			r.b.now = r.b.now.Add(time.Hour)
+			r.list(ip, observe.Osquery, item(c.to, c.v2, c.toPkg))
+			got := r.acme(dev)
+			if len(got) != 1 || got[installPackage+c.to].id != line {
+				t.Errorf("after the source became %s: %+v, want line %s alone", c.to, got, line)
+			}
+			if ev := r.events(line); slices.Contains(ev, "removed") || slices.Contains(ev, "split") {
+				t.Errorf("line history %v: the build never left", ev)
+			}
+			r.b.checks()
+		})
+	}
+}

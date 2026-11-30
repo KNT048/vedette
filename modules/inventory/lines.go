@@ -232,6 +232,17 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 	}
 	id.install = k
 	agentList := pl != nil && pl.agent
+	if len(cands) > 0 && strings.HasPrefix(k, installPackage) && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
+		// a package whose builder another source on this device states (the box's list beside osquery on the box) is that installation
+		line, stated, err := builderLine(ctx, tx, cands, first, pl)
+		if err != nil {
+			return "", err
+		}
+		if line != "" && pl.open(line, stated) {
+			pl.take(line, stated)
+			return line, nil
+		}
+	}
 	if len(cands) > 0 {
 		if agentList && pl.home != "" {
 			if i := slices.IndexFunc(cands, func(c lineCand) bool { return c.id == pl.home }); i >= 0 && pl.open(pl.home, k) {
@@ -248,7 +259,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 		}
 		free := func(lineCand) bool { return false }
 		if k != "" && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
-			if free, err = freeFor(ctx, tx, cands, k, pl); err != nil {
+			if free, err = freeFor(ctx, tx, cands, k, first, pl); err != nil {
 				return "", err
 			}
 		}

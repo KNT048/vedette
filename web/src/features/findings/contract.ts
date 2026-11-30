@@ -321,7 +321,7 @@ export const FixBlock = z.object({
   cause: cve.describe('The CVE that gives the block its status'),
   severity: SeverityCounts,
   findings: z.array(CveRow).min(1).describe('Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id'),
-  ai_found: z.number().int().min(0).describe('How many of findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
+  ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
 }).describe('One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when fix.kind is none_yet')
 export const DeviceCard = z.object({
   device: DeviceRef,
@@ -351,7 +351,7 @@ export const FixCard = z.object({
   devices: z.number().int().min(1),
   findings: z.number().int().min(1),
   severity: SeverityCounts,
-  ai_found: z.number().int().min(0).describe('How many of findings the AI found (CveRow.ai), every device'),
+  ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai), on every device'),
   items: z.array(FixDevice).min(1).describe('Every device the fix applies to, the most urgent first. A device\'s CVEs: its card in GET /findings/devices?device=<id> (the block with the same fix key)'),
 }).describe('One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings"')
 export const FixCards = z.object({

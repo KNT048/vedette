@@ -24,6 +24,15 @@ describe('Settings → Diagnostics', () => {
     expect(screen.getByText('Software lines by identity: stated by the source 1,795, product catalogue 61, own name 23, package metadata 6, identified by AI 49, part of a product family per AI 5, not identified 207.')).toBeInTheDocument()
   })
 
+  it('a cause counted before the matcher named its reasons says when they come instead of a blank cell', async () => {
+    server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: '2026-11-20T09:00:00.000Z', devices: 1, lines: 2, pairs: 3, outside_window: 0, decided: [],
+      possible: [{ cause: 'version_needed', count: 2, details: [] }, { cause: 'other_dropped', count: 1, details: [] }], identity: [], no_fix: [] })))
+    renderApp('/settings/diagnostics')
+    const table = await screen.findByRole('table', { name: 'Decision coverage of the last match pass' }, T)
+    expect(within(table).getByRole('row', { name: /^Undecided Version or build needed/ })).toHaveTextContent('Reasons come with the next full match pass')
+    expect(within(table).getByRole('row', { name: /^Undecided Unnamed/ })).not.toHaveTextContent('Reasons come')
+  })
+
   it('says so before the first pass', async () => {
     server.use(http.get(`${API}/findings/coverage`, () => HttpResponse.json({ at: null, devices: 0, lines: 0, pairs: 0, decided: [], possible: [],
       identity: [{ method: 'stated', lines: 0 }, { method: 'catalogue', lines: 0 }, { method: 'record', lines: 0 }, { method: 'none', lines: 0 }] })))

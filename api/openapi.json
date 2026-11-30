@@ -60547,7 +60547,7 @@
                                   "type": "integer",
                                   "minimum": 0,
                                   "maximum": 9007199254740991,
-                                  "description": "How many of findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
+                                  "description": "How many of its findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
                                 }
                               },
                               "required": [
@@ -60827,7 +60827,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "How many of findings the AI found (CveRow.ai), every device"
+                            "description": "How many of its findings the AI found (CveRow.ai), on every device"
                           },
                           "items": {
                             "minItems": 1,
@@ -64020,7 +64020,7 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
-                                "description": "How many of findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
+                                "description": "How many of its findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
                               }
                             },
                             "required": [

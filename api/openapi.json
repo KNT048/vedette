@@ -83531,6 +83531,132 @@
                         }
                       ],
                       "description": "Space still free on the filesystem of the box data directory, in bytes; null when it cannot be read"
+                    },
+                    "max_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The storage limit: the disk space the kept logs of every sender together may take, in bytes; null = no limit (the disk floor still applies)"
+                    },
+                    "logs_used_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Disk space the kept logs use, in bytes: the pages of the log database in use, what the storage limit counts; null when it cannot be read"
+                    },
+                    "disk_total_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Size of the filesystem of the box data directory, in bytes; null when it cannot be read"
+                    },
+                    "disk_floor_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be read"
+                    },
+                    "oldest_line_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Receive time of the oldest line kept; null when none is kept"
+                    },
+                    "space_cut": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "by": {
+                              "type": "string",
+                              "enum": [
+                                "limit",
+                                "disk"
+                              ],
+                              "description": "limit = the storage limit; disk = the disk floor"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "by",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last time the oldest lines were deleted for space rather than age; null when never"
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "since": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When storing paused"
+                            },
+                            "lines_dropped": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Lines of declared sources not stored since then (counted in memory: from 0 after a restart)"
+                            }
+                          },
+                          "required": [
+                            "since",
+                            "lines_dropped"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by itself). null = lines are stored"
                     }
                   },
                   "required": [
@@ -83538,7 +83664,14 @@
                     "sources",
                     "retention_days",
                     "logs_bytes",
-                    "disk_free_bytes"
+                    "disk_free_bytes",
+                    "max_bytes",
+                    "logs_used_bytes",
+                    "disk_total_bytes",
+                    "disk_floor_bytes",
+                    "oldest_line_at",
+                    "space_cut",
+                    "paused"
                   ],
                   "additionalProperties": false
                 }
@@ -84253,6 +84386,89 @@
                     "state",
                     "created_at",
                     "client_cert_sha256"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/storage-limit": {
+      "put": {
+        "operationId": "logs_put_logs_storage_limit",
+        "summary": "Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest lines down to 90% of it. 400 bad_storage_limit",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "max_bytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit"
+                  }
+                },
+                "required": [
+                  "max_bytes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "max_bytes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit"
+                    }
+                  },
+                  "required": [
+                    "max_bytes"
                   ],
                   "additionalProperties": false
                 }

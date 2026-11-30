@@ -194468,13 +194468,33 @@ func (s *LogsGetLogsSiemOKProto) UnmarshalText(data []byte) error {
 
 type LogsGetLogsSourcesOK struct {
 	Box LogsGetLogsSourcesOKBox `json:"box"`
+	// Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB):
+	// past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be
+	// read.
+	DiskFloorBytes NilInt `json:"disk_floor_bytes"`
 	// Space still free on the filesystem of the box data directory, in bytes; null when it cannot be read.
 	DiskFreeBytes NilInt `json:"disk_free_bytes"`
+	// Size of the filesystem of the box data directory, in bytes; null when it cannot be read.
+	DiskTotalBytes NilInt `json:"disk_total_bytes"`
 	// Disk space the kept logs take, in bytes (the log database and its write-ahead log); null when it
 	// cannot be read.
-	LogsBytes     NilInt                            `json:"logs_bytes"`
+	LogsBytes NilInt `json:"logs_bytes"`
+	// Disk space the kept logs use, in bytes: the pages of the log database in use, what the storage limit
+	// counts; null when it cannot be read.
+	LogsUsedBytes NilInt `json:"logs_used_bytes"`
+	// The storage limit: the disk space the kept logs of every sender together may take, in bytes; null =
+	// no limit (the disk floor still applies).
+	MaxBytes NilInt `json:"max_bytes"`
+	// Receive time of the oldest line kept; null when none is kept.
+	OldestLineAt NilDateTime `json:"oldest_line_at"`
+	// Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box
+	// keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by
+	// itself). null = lines are stored.
+	Paused        NilLogsGetLogsSourcesOKPaused     `json:"paused"`
 	RetentionDays int                               `json:"retention_days"`
 	Sources       []LogsGetLogsSourcesOKSourcesItem `json:"sources"`
+	// The last time the oldest lines were deleted for space rather than age; null when never.
+	SpaceCut NilLogsGetLogsSourcesOKSpaceCut `json:"space_cut"`
 }
 
 // GetBox returns the value of Box.
@@ -194482,14 +194502,44 @@ func (s *LogsGetLogsSourcesOK) GetBox() LogsGetLogsSourcesOKBox {
 	return s.Box
 }
 
+// GetDiskFloorBytes returns the value of DiskFloorBytes.
+func (s *LogsGetLogsSourcesOK) GetDiskFloorBytes() NilInt {
+	return s.DiskFloorBytes
+}
+
 // GetDiskFreeBytes returns the value of DiskFreeBytes.
 func (s *LogsGetLogsSourcesOK) GetDiskFreeBytes() NilInt {
 	return s.DiskFreeBytes
 }
 
+// GetDiskTotalBytes returns the value of DiskTotalBytes.
+func (s *LogsGetLogsSourcesOK) GetDiskTotalBytes() NilInt {
+	return s.DiskTotalBytes
+}
+
 // GetLogsBytes returns the value of LogsBytes.
 func (s *LogsGetLogsSourcesOK) GetLogsBytes() NilInt {
 	return s.LogsBytes
+}
+
+// GetLogsUsedBytes returns the value of LogsUsedBytes.
+func (s *LogsGetLogsSourcesOK) GetLogsUsedBytes() NilInt {
+	return s.LogsUsedBytes
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsGetLogsSourcesOK) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
+// GetOldestLineAt returns the value of OldestLineAt.
+func (s *LogsGetLogsSourcesOK) GetOldestLineAt() NilDateTime {
+	return s.OldestLineAt
+}
+
+// GetPaused returns the value of Paused.
+func (s *LogsGetLogsSourcesOK) GetPaused() NilLogsGetLogsSourcesOKPaused {
+	return s.Paused
 }
 
 // GetRetentionDays returns the value of RetentionDays.
@@ -194502,9 +194552,19 @@ func (s *LogsGetLogsSourcesOK) GetSources() []LogsGetLogsSourcesOKSourcesItem {
 	return s.Sources
 }
 
+// GetSpaceCut returns the value of SpaceCut.
+func (s *LogsGetLogsSourcesOK) GetSpaceCut() NilLogsGetLogsSourcesOKSpaceCut {
+	return s.SpaceCut
+}
+
 // SetBox sets the value of Box.
 func (s *LogsGetLogsSourcesOK) SetBox(val LogsGetLogsSourcesOKBox) {
 	s.Box = val
+}
+
+// SetDiskFloorBytes sets the value of DiskFloorBytes.
+func (s *LogsGetLogsSourcesOK) SetDiskFloorBytes(val NilInt) {
+	s.DiskFloorBytes = val
 }
 
 // SetDiskFreeBytes sets the value of DiskFreeBytes.
@@ -194512,9 +194572,34 @@ func (s *LogsGetLogsSourcesOK) SetDiskFreeBytes(val NilInt) {
 	s.DiskFreeBytes = val
 }
 
+// SetDiskTotalBytes sets the value of DiskTotalBytes.
+func (s *LogsGetLogsSourcesOK) SetDiskTotalBytes(val NilInt) {
+	s.DiskTotalBytes = val
+}
+
 // SetLogsBytes sets the value of LogsBytes.
 func (s *LogsGetLogsSourcesOK) SetLogsBytes(val NilInt) {
 	s.LogsBytes = val
+}
+
+// SetLogsUsedBytes sets the value of LogsUsedBytes.
+func (s *LogsGetLogsSourcesOK) SetLogsUsedBytes(val NilInt) {
+	s.LogsUsedBytes = val
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsGetLogsSourcesOK) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
+// SetOldestLineAt sets the value of OldestLineAt.
+func (s *LogsGetLogsSourcesOK) SetOldestLineAt(val NilDateTime) {
+	s.OldestLineAt = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *LogsGetLogsSourcesOK) SetPaused(val NilLogsGetLogsSourcesOKPaused) {
+	s.Paused = val
 }
 
 // SetRetentionDays sets the value of RetentionDays.
@@ -194525,6 +194610,11 @@ func (s *LogsGetLogsSourcesOK) SetRetentionDays(val int) {
 // SetSources sets the value of Sources.
 func (s *LogsGetLogsSourcesOK) SetSources(val []LogsGetLogsSourcesOKSourcesItem) {
 	s.Sources = val
+}
+
+// SetSpaceCut sets the value of SpaceCut.
+func (s *LogsGetLogsSourcesOK) SetSpaceCut(val NilLogsGetLogsSourcesOKSpaceCut) {
+	s.SpaceCut = val
 }
 
 type LogsGetLogsSourcesOKBox struct {
@@ -194728,6 +194818,33 @@ func (s *LogsGetLogsSourcesOKBoxTLSKind) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type LogsGetLogsSourcesOKPaused struct {
+	// Lines of declared sources not stored since then (counted in memory: from 0 after a restart).
+	LinesDropped int `json:"lines_dropped"`
+	// When storing paused.
+	Since time.Time `json:"since"`
+}
+
+// GetLinesDropped returns the value of LinesDropped.
+func (s *LogsGetLogsSourcesOKPaused) GetLinesDropped() int {
+	return s.LinesDropped
+}
+
+// GetSince returns the value of Since.
+func (s *LogsGetLogsSourcesOKPaused) GetSince() time.Time {
+	return s.Since
+}
+
+// SetLinesDropped sets the value of LinesDropped.
+func (s *LogsGetLogsSourcesOKPaused) SetLinesDropped(val int) {
+	s.LinesDropped = val
+}
+
+// SetSince sets the value of Since.
+func (s *LogsGetLogsSourcesOKPaused) SetSince(val time.Time) {
+	s.Since = val
 }
 
 type LogsGetLogsSourcesOKSourcesItem struct {
@@ -195462,6 +195579,74 @@ func (s *LogsGetLogsSourcesOKSourcesItemState) UnmarshalText(data []byte) error 
 		return nil
 	case LogsGetLogsSourcesOKSourcesItemStateNever:
 		*s = LogsGetLogsSourcesOKSourcesItemStateNever
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsSourcesOKSpaceCut struct {
+	At time.Time `json:"at"`
+	// Limit = the storage limit; disk = the disk floor.
+	By LogsGetLogsSourcesOKSpaceCutBy `json:"by"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsSourcesOKSpaceCut) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *LogsGetLogsSourcesOKSpaceCut) GetBy() LogsGetLogsSourcesOKSpaceCutBy {
+	return s.By
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsSourcesOKSpaceCut) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *LogsGetLogsSourcesOKSpaceCut) SetBy(val LogsGetLogsSourcesOKSpaceCutBy) {
+	s.By = val
+}
+
+// Limit = the storage limit; disk = the disk floor.
+type LogsGetLogsSourcesOKSpaceCutBy string
+
+const (
+	LogsGetLogsSourcesOKSpaceCutByLimit LogsGetLogsSourcesOKSpaceCutBy = "limit"
+	LogsGetLogsSourcesOKSpaceCutByDisk  LogsGetLogsSourcesOKSpaceCutBy = "disk"
+)
+
+// AllValues returns all LogsGetLogsSourcesOKSpaceCutBy values.
+func (LogsGetLogsSourcesOKSpaceCutBy) AllValues() []LogsGetLogsSourcesOKSpaceCutBy {
+	return []LogsGetLogsSourcesOKSpaceCutBy{
+		LogsGetLogsSourcesOKSpaceCutByLimit,
+		LogsGetLogsSourcesOKSpaceCutByDisk,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesOKSpaceCutBy) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesOKSpaceCutByLimit:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKSpaceCutByDisk:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesOKSpaceCutBy) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesOKSpaceCutBy(data) {
+	case LogsGetLogsSourcesOKSpaceCutByLimit:
+		*s = LogsGetLogsSourcesOKSpaceCutByLimit
+		return nil
+	case LogsGetLogsSourcesOKSpaceCutByDisk:
+		*s = LogsGetLogsSourcesOKSpaceCutByDisk
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -198650,6 +198835,38 @@ func (s *LogsPutLogsSourcesIDReqProto) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type LogsPutLogsStorageLimitOK struct {
+	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of
+	// that range: 400 bad_storage_limit.
+	MaxBytes NilInt `json:"max_bytes"`
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsPutLogsStorageLimitOK) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsPutLogsStorageLimitOK) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
+}
+
+type LogsPutLogsStorageLimitReq struct {
+	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of
+	// that range: 400 bad_storage_limit.
+	MaxBytes NilInt `json:"max_bytes"`
+}
+
+// GetMaxBytes returns the value of MaxBytes.
+func (s *LogsPutLogsStorageLimitReq) GetMaxBytes() NilInt {
+	return s.MaxBytes
+}
+
+// SetMaxBytes sets the value of MaxBytes.
+func (s *LogsPutLogsStorageLimitReq) SetMaxBytes(val NilInt) {
+	s.MaxBytes = val
 }
 
 // NewNilAiGetAiConfigOKPaused returns new NilAiGetAiConfigOKPaused with value set to v.
@@ -223054,6 +223271,51 @@ func (o NilLogsGetLogsSiemOKLastTest) Or(d LogsGetLogsSiemOKLastTest) LogsGetLog
 	return d
 }
 
+// NewNilLogsGetLogsSourcesOKPaused returns new NilLogsGetLogsSourcesOKPaused with value set to v.
+func NewNilLogsGetLogsSourcesOKPaused(v LogsGetLogsSourcesOKPaused) NilLogsGetLogsSourcesOKPaused {
+	return NilLogsGetLogsSourcesOKPaused{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesOKPaused is nullable LogsGetLogsSourcesOKPaused.
+type NilLogsGetLogsSourcesOKPaused struct {
+	Value LogsGetLogsSourcesOKPaused
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesOKPaused) SetTo(v LogsGetLogsSourcesOKPaused) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesOKPaused) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesOKPaused) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesOKPaused
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesOKPaused) Get() (v LogsGetLogsSourcesOKPaused, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesOKPaused) Or(d LogsGetLogsSourcesOKPaused) LogsGetLogsSourcesOKPaused {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilLogsGetLogsSourcesOKSourcesItemAssetMatchesItemVia returns new NilLogsGetLogsSourcesOKSourcesItemAssetMatchesItemVia with value set to v.
 func NewNilLogsGetLogsSourcesOKSourcesItemAssetMatchesItemVia(v LogsGetLogsSourcesOKSourcesItemAssetMatchesItemVia) NilLogsGetLogsSourcesOKSourcesItemAssetMatchesItemVia {
 	return NilLogsGetLogsSourcesOKSourcesItemAssetMatchesItemVia{
@@ -223138,6 +223400,51 @@ func (o NilLogsGetLogsSourcesOKSourcesItemAssetVia) Get() (v LogsGetLogsSourcesO
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsGetLogsSourcesOKSourcesItemAssetVia) Or(d LogsGetLogsSourcesOKSourcesItemAssetVia) LogsGetLogsSourcesOKSourcesItemAssetVia {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesOKSpaceCut returns new NilLogsGetLogsSourcesOKSpaceCut with value set to v.
+func NewNilLogsGetLogsSourcesOKSpaceCut(v LogsGetLogsSourcesOKSpaceCut) NilLogsGetLogsSourcesOKSpaceCut {
+	return NilLogsGetLogsSourcesOKSpaceCut{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesOKSpaceCut is nullable LogsGetLogsSourcesOKSpaceCut.
+type NilLogsGetLogsSourcesOKSpaceCut struct {
+	Value LogsGetLogsSourcesOKSpaceCut
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesOKSpaceCut) SetTo(v LogsGetLogsSourcesOKSpaceCut) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesOKSpaceCut) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesOKSpaceCut) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesOKSpaceCut
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesOKSpaceCut) Get() (v LogsGetLogsSourcesOKSpaceCut, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesOKSpaceCut) Or(d LogsGetLogsSourcesOKSpaceCut) LogsGetLogsSourcesOKSpaceCut {
 	if v, ok := o.Get(); ok {
 		return v
 	}

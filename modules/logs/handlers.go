@@ -130,6 +130,26 @@ func (h *LogsHandlers) LogsPutLogsRetention(ctx context.Context, req *oas.LogsPu
 	}{days})
 }
 
+// LogsPutLogsStorageLimit implements logs_put_logs_storage_limit (admin).
+func (h *LogsHandlers) LogsPutLogsStorageLimit(ctx context.Context, req *oas.LogsPutLogsStorageLimitReq) (*oas.LogsPutLogsStorageLimitOK, error) {
+	user, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var want *int64
+	if v, ok := req.MaxBytes.Get(); ok {
+		n := int64(v)
+		want = &n
+	}
+	got, err := h.svc.SetStorageLimit(ctx, user, want)
+	if err != nil {
+		return nil, err
+	}
+	return into[oas.LogsPutLogsStorageLimitOK](struct {
+		MaxBytes *int64 `json:"max_bytes"`
+	}{got})
+}
+
 // LogsGetLogsDigest implements logs_get_logs_digest (viewer).
 func (h *LogsHandlers) LogsGetLogsDigest(ctx context.Context) (*oas.LogsGetLogsDigestOK, error) {
 	v, err := h.svc.Digest(ctx)

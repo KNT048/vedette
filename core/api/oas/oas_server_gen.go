@@ -2350,6 +2350,14 @@ type Handler interface {
 	//
 	// PUT /logs/sources/{id}
 	LogsPutLogsSourcesID(ctx context.Context, req *LogsPutLogsSourcesIDReq, params LogsPutLogsSourcesIDParams) (*LogsPutLogsSourcesIDOK, error)
+	// LogsPutLogsStorageLimit implements logs_put_logs_storage_limit operation.
+	//
+	// Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or
+	// null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest
+	// lines down to 90% of it. 400 bad_storage_limit.
+	//
+	// PUT /logs/storage-limit
+	LogsPutLogsStorageLimit(ctx context.Context, req *LogsPutLogsStorageLimitReq) (*LogsPutLogsStorageLimitOK, error)
 	// NotifyDeleteNotifyChannelsType implements notify_delete_notify_channels_type operation.
 	//
 	// Delete the saved configuration and secret of a channel.

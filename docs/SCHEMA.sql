@@ -2129,7 +2129,7 @@ CREATE TABLE logs_sources (
 CREATE TABLE logs_retention (
     id   INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
     days INTEGER NOT NULL CHECK (days IN (7, 30, 90, 180))
-);
+, max_bytes INTEGER DEFAULT 4000000000);
 
 CREATE TABLE logs_siem (
     id           INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
@@ -2509,7 +2509,7 @@ CREATE TABLE logs_source_seen (
 CREATE TABLE logs_volume (
     id         INTEGER PRIMARY KEY CHECK (id = 1),
     line_bytes INTEGER NOT NULL CHECK (line_bytes >= 0)
-);
+, space_cut_by TEXT, space_cut_at TEXT, disk_alerted_at TEXT, disk_paused_at TEXT, disk_pause_alerted_at TEXT);
 
 CREATE TABLE logs_signature_daily (
     day        TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),

@@ -176,7 +176,7 @@ var exportPolicy = map[string]tablePolicy{
 	"notify_slack_button":    {skipAll: true, skip: "request_id channel_id ts expires_at state outcome tries"},
 	"notify_slack_final":     {skipAll: true, skip: "request_id outcome at"},
 	"notify_slack_team":      {skipAll: true, skip: "id rev team_id"},
-	"logs_retention":         {export: "id days"},
+	"logs_retention":         {export: "id days max_bytes"},
 	"logs_siem":              {export: "id enabled format host port proto secret_last4", json: "events last_test", url: "url", skip: "secret_id"},
 	"logs_sources":           {export: "id kind name sender_ip proto port created_at signatures_since client_cert_sha256"},
 	"rep_definition":         {export: "id name kind updated_at updated_by send_due_at send_by", json: "options recipients"},
@@ -214,7 +214,7 @@ var exportPolicy = map[string]tablePolicy{
 	// and the counters below are rebuilt from new lines. Listed so that every table of the schema has a policy.
 	"logs_events":            {skipAll: true, skip: "id ts source_id line"},
 	"logs_ioc_hits":          {skipAll: true, skip: "id ts src_ip dest dest_kind seen_via feeds confidence source_id blocked listed_as"},
-	"logs_volume":            {skipAll: true, skip: "id line_bytes"},
+	"logs_volume":            {skipAll: true, skip: "id line_bytes space_cut_by space_cut_at disk_alerted_at disk_paused_at disk_pause_alerted_at"},
 	"logs_source_buckets":    {skipAll: true, skip: "source_id bucket lines"},
 	"logs_source_seen":       {skipAll: true, skip: "source_id last_received"},
 	"logs_signature_daily":   {skipAll: true, skip: "day source_id signature dest count first_seen sample mined"},

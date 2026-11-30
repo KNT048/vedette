@@ -53,7 +53,21 @@ export const SourcesResponse = z.object({
   retention_days: z.number().int(),
   logs_bytes: z.number().int().nullable().describe('Disk space the kept logs take, in bytes (the log database and its write-ahead log); null when it cannot be read'),
   disk_free_bytes: z.number().int().nullable().describe('Space still free on the filesystem of the box data directory, in bytes; null when it cannot be read'),
+  max_bytes: z.number().int().nullable().describe('The storage limit: the disk space the kept logs of every sender together may take, in bytes; null = no limit (the disk floor still applies)'),
+  logs_used_bytes: z.number().int().nullable().describe('Disk space the kept logs use, in bytes: the pages of the log database in use, what the storage limit counts; null when it cannot be read'),
+  disk_total_bytes: z.number().int().nullable().describe('Size of the filesystem of the box data directory, in bytes; null when it cannot be read'),
+  disk_floor_bytes: z.number().int().nullable().describe('Space the logs always leave free on that filesystem (10% of it, at least 5 GB and at most 20 GB): past it the oldest lines are deleted whatever the storage limit; null when the filesystem cannot be read'),
+  oldest_line_at: iso.nullable().describe('Receive time of the oldest line kept; null when none is kept'),
+  space_cut: z.object({ by: z.enum(['limit', 'disk']).describe('limit = the storage limit; disk = the disk floor'), at: iso }).nullable().describe('The last time the oldest lines were deleted for space rather than age; null when never'),
+  paused: z.object({
+    since: iso.describe('When storing paused'),
+    lines_dropped: z.number().int().describe('Lines of declared sources not stored since then (counted in memory: from 0 after a restart)'),
+  }).nullable().describe('Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by itself). null = lines are stored'),
 })
+
+/** Storage limit in bytes: 1 GB to 100,000 GB (decimal), or null for no limit. The range is checked by the module, not by the schema, so a
+ *  size out of it gets 400 bad_storage_limit and a sentence that says the range (a value that is not a whole number gets 400 invalid). */
+export const StorageLimit = z.object({ max_bytes: z.number().int().nullable().describe('Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit') })
 
 // A sender whose syslog the box dropped because no source declares it, or declares it with another protocol (FORBID-5). The address comes
 // from the socket, never from the line text; the box keeps 256 such senders in memory, counted since the syslog listener last started,
@@ -163,6 +177,7 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/logs/events', summary: 'Search stored log events by time range, source and keyword', stories: ['S-LOG-1'], role: 'viewer',
     query: z.object({ window: EventWindow, source: z.string().optional(), q: z.string().max(200).optional(), cursor: z.string().max(64).optional().describe('The next_cursor of a previous answer: search the lines older than it. Only with q (else 400 bad_cursor)') }), response: EventsResponse, example: { query: { window: '24h', source: '', q: '' } } },
   { method: 'put', path: '/logs/retention', summary: 'Change log retention (7, 30, 90 or 180 days)', stories: ['S-LOG-1'], role: 'admin', body: z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(180)]) }), response: z.object({ retention_days: z.number().int() }) },
+  { method: 'put', path: '/logs/storage-limit', summary: 'Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest lines down to 90% of it. 400 bad_storage_limit', stories: ['S-LOG-1'], role: 'admin', body: StorageLimit, response: StorageLimit },
   { method: 'get', path: '/logs/siem', summary: 'SIEM forwarding configuration (without the signing key)', stories: ['S-LOG-3'], role: 'admin', response: SiemConfig },
   { method: 'put', path: '/logs/siem', summary: 'Save SIEM forwarding configuration (syslog, CEF or JSON webhook)', stories: ['S-LOG-3'], role: 'admin', body: SiemInput, response: SiemConfig },
   { method: 'post', path: '/logs/siem/test', summary: 'Send a test record to the saved SIEM', stories: ['S-LOG-3'], role: 'admin', response: SiemTestResult },

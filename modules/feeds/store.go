@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -54,15 +55,25 @@ type Store struct {
 // NewStore wraps a migrated database.
 func NewStore(db *store.DB) *Store { return &Store{db: db} }
 
-// writes counts the committed writes of this package (writeDB), in this process: PullStamp carries it, so a cache of catalogue reads
-// keyed on PullStamp drops what it holds after any write, a page of a pull that pauses before its outcome included.
-var writes atomic.Uint64
+// writes counts, per database, the committed writes of this package (writeDB): PullStamp carries the count, so a cache of catalogue
+// reads keyed on PullStamp drops what it holds after any write to that database, a page of a pull that pauses before its outcome
+// included. Per database, not per process: a write to another database (another box's in a test, a restore's staging copy) moves
+// nothing here.
+var writes sync.Map // *store.DB -> *atomic.Uint64
 
-// writeDB is db.Write for every write of this package (TestFeedsWritesGoThroughWriteDB): a committed write moves writes.
+func writeCount(db *store.DB) *atomic.Uint64 {
+	if c, ok := writes.Load(db); ok {
+		return c.(*atomic.Uint64)
+	}
+	c, _ := writes.LoadOrStore(db, new(atomic.Uint64))
+	return c.(*atomic.Uint64)
+}
+
+// writeDB is db.Write for every write of this package (TestFeedsWritesGoThroughWriteDB): a committed write moves db's count.
 func writeDB(ctx context.Context, db *store.DB, fn func(tx *sql.Tx) error) error {
 	err := db.Write(ctx, fn)
 	if err == nil {
-		writes.Add(1)
+		writeCount(db).Add(1)
 	}
 	return err
 }

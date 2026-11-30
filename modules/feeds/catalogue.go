@@ -1240,7 +1240,7 @@ func (s *Store) MatchStamp(ctx context.Context) (string, error) {
 	return stamp.String, nil
 }
 
-// PullStamp changes with every committed write of this package in this process (writeDB: a page of a pull, a batch of records, the
+// PullStamp changes with every committed write of this package to its database (writeDB: a page of a pull, a batch of records, the
 // signals of intrusion alerts, a pull's outcome, a person's change of a feed) and with every pull or on/off of any feed as stored (its
 // last pull time and rev), which a restart keeps. Wider than MatchStamp, which only follows the exploited list: findings (through
 // cmd/vedette) keeps its reads of a few CVEs' entries and records per MatchStamp and PullStamp.
@@ -1251,7 +1251,7 @@ func (s *Store) PullStamp(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("feeds: pull stamp: %w", err)
 	}
-	return fmt.Sprintf("%d;%s", writes.Load(), stamp.String), nil
+	return fmt.Sprintf("%d;%s", writeCount(s.db).Load(), stamp.String), nil
 }
 
 // kevNVDCount is how many CVEs of the exploited lists NVD answered for.

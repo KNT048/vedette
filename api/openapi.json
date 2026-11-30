@@ -84076,13 +84076,14 @@
                     "anyOf": [
                       {
                         "type": "integer",
-                        "minimum": 1000000000,
-                        "maximum": 100000000000000
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
                       },
                       {
                         "type": "null"
                       }
-                    ]
+                    ],
+                    "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit"
                   }
                 },
                 "required": [
@@ -84105,13 +84106,14 @@
                       "anyOf": [
                         {
                           "type": "integer",
-                          "minimum": 1000000000,
-                          "maximum": 100000000000000
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         },
                         {
                           "type": "null"
                         }
-                      ]
+                      ],
+                      "description": "Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit"
                     }
                   },
                   "required": [

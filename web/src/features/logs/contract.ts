@@ -65,8 +65,9 @@ export const SourcesResponse = z.object({
   }).nullable().describe('Storing new lines is paused: the disk is nearly full for reasons other than the logs, so the box keeps the newest 0.5 GB of logs and drops new lines until disk space is freed (it resumes by itself). null = lines are stored'),
 })
 
-/** Storage limit in bytes: 1 GB to 100,000 GB (decimal), or null for no limit. */
-export const StorageLimit = z.object({ max_bytes: z.number().int().min(1_000_000_000).max(100_000_000_000_000).nullable() })
+/** Storage limit in bytes: 1 GB to 100,000 GB (decimal), or null for no limit. The range is checked by the module, not by the schema, so a
+ *  size out of it gets 400 bad_storage_limit and a sentence that says the range (a value that is not a whole number gets 400 invalid). */
+export const StorageLimit = z.object({ max_bytes: z.number().int().nullable().describe('Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of that range: 400 bad_storage_limit') })
 
 // A sender whose syslog the box dropped because no source declares it, or declares it with another protocol (FORBID-5). The address comes
 // from the socket, never from the line text; the box keeps 256 such senders in memory, counted since the syslog listener last started,

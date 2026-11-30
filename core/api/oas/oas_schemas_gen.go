@@ -197305,6 +197305,8 @@ func (s *LogsPutLogsSourcesIDReqProto) UnmarshalText(data []byte) error {
 }
 
 type LogsPutLogsStorageLimitOK struct {
+	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of
+	// that range: 400 bad_storage_limit.
 	MaxBytes NilInt `json:"max_bytes"`
 }
 
@@ -197319,6 +197321,8 @@ func (s *LogsPutLogsStorageLimitOK) SetMaxBytes(val NilInt) {
 }
 
 type LogsPutLogsStorageLimitReq struct {
+	// Bytes, from 1,000,000,000 (1 GB) to 100,000,000,000,000 (100,000 GB), or null for no limit; out of
+	// that range: 400 bad_storage_limit.
 	MaxBytes NilInt `json:"max_bytes"`
 }
 

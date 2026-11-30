@@ -266,15 +266,25 @@ func TestStorageLimitIsValidatedAndAudited(t *testing.T) {
 	}
 }
 
-// Over HTTP the limits of contract.ts are refused by the generated validator (400 invalid), null and a size are saved, and only an
-// admin may change it.
+// Over HTTP a size out of the range gets the module's own answer (400 bad_storage_limit and its sentence), a value that is not a whole
+// number or no value at all the generated validator's (400 invalid on max_bytes); null and a size are saved, and only an admin may
+// change it.
 func TestStorageLimitOverHTTP(t *testing.T) {
 	t.Parallel()
 	e := newHTTPEnv(t)
 	e.gate.Set("logs", true)
-	for _, body := range []string{`{"max_bytes":0}`, `{"max_bytes":999999999}`, `{"max_bytes":100000000000001}`, `{"max_bytes":-1}`, `{}`} {
-		if code, b := e.call("PUT", "/logs/storage-limit", "admin", body); code != 400 {
-			t.Fatalf("%s: %d %v, want 400", body, code, b)
+	for _, body := range []string{`{"max_bytes":0}`, `{"max_bytes":-1}`, `{"max_bytes":999999999}`, `{"max_bytes":100000000000001}`} {
+		code, b := e.call("PUT", "/logs/storage-limit", "admin", body)
+		m, _ := b["error"].(map[string]any)
+		if code != 400 || errCode(b) != "bad_storage_limit" || m["message"] != "The storage limit must be from 1 GB to 100,000 GB, or no limit." {
+			t.Fatalf("%s: %d %v, want 400 bad_storage_limit", body, code, b)
+		}
+	}
+	for _, body := range []string{`{"max_bytes":1.5}`, `{"max_bytes":"x"}`, `{}`} {
+		code, b := e.call("PUT", "/logs/storage-limit", "admin", body)
+		m, _ := b["error"].(map[string]any)
+		if code != 400 || errCode(b) != "invalid" || m["field"] != "max_bytes" {
+			t.Fatalf("%s: %d %v, want 400 invalid on max_bytes", body, code, b)
 		}
 	}
 	if code, b := e.call("PUT", "/logs/storage-limit", "admin", `{"max_bytes":8000000000}`); code != 200 || b["max_bytes"] != float64(8e9) {

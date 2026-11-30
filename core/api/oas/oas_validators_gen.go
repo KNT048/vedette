@@ -106282,9 +106282,9 @@ func (s *LogsPutLogsStorageLimitOK) Validate() error {
 			if err := func() error {
 				if err := (validate.Int{
 					MinSet:        true,
-					Min:           1000000000,
+					Min:           -9007199254740991,
 					MaxSet:        true,
-					Max:           100000000000000,
+					Max:           9007199254740991,
 					MinExclusive:  false,
 					MaxExclusive:  false,
 					MultipleOfSet: false,
@@ -106322,9 +106322,9 @@ func (s *LogsPutLogsStorageLimitReq) Validate() error {
 			if err := func() error {
 				if err := (validate.Int{
 					MinSet:        true,
-					Min:           1000000000,
+					Min:           -9007199254740991,
 					MaxSet:        true,
-					Max:           100000000000000,
+					Max:           9007199254740991,
 					MinExclusive:  false,
 					MaxExclusive:  false,
 					MultipleOfSet: false,

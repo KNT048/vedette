@@ -285,12 +285,18 @@ func TestMakeIncrementalGivesUpAtItsDeadline(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go func() { // cut it once the copy has started to grow
-		for ctx.Err() == nil {
-			if info, err := os.Stat(path + ".incremental"); err == nil && info.Size() > 0 {
-				cancel()
+		tick := time.NewTicker(time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
 				return
+			case <-tick.C:
+				if info, err := os.Stat(path + ".incremental"); err == nil && info.Size() > 0 {
+					cancel()
+					return
+				}
 			}
-			time.Sleep(time.Millisecond)
 		}
 	}()
 	converted, err := store.MakeIncremental(ctx, path, log)

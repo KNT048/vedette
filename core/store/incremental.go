@@ -75,7 +75,7 @@ func MakeIncremental(ctx context.Context, path string, log *slog.Logger) (conver
 		_ = removeCopy(tmp)
 		if ctx.Err() != nil {
 			note := fmt.Sprintf("%s %d\n", time.Now().UTC().Format(time.RFC3339), size)
-			if werr := os.WriteFile(abs+SkippedSuffix, []byte(note), 0o600); werr != nil { //nolint:gosec // the database path of the caller's data directory plus a suffix
+			if werr := os.WriteFile(abs+SkippedSuffix, []byte(note), 0o600); werr != nil {
 				err = errors.Join(err, werr)
 			}
 			log.WarnContext(ctx, "store: making the database incremental took too long; it stays as it is and is not tried again", "file", filepath.Base(abs), "bytes", size, "after", time.Since(start).Round(time.Millisecond))

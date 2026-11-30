@@ -124,6 +124,7 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 	var events []event
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		events = events[:0]
+		defer keepStatements(tx)()
 		return fn(tx, s.now().UTC().Truncate(time.Millisecond), func(name string, payload any) { events = append(events, event{name, payload}) })
 	})
 	if err != nil {

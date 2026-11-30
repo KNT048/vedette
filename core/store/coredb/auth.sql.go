@@ -709,6 +709,18 @@ func (q *Queries) RevokeAllSessions(ctx context.Context, arg RevokeAllSessionsPa
 	return result.RowsAffected()
 }
 
+const revokeEverySession = `-- name: RevokeEverySession :execrows
+UPDATE core_session SET revoked_at = ? WHERE revoked_at IS NULL
+`
+
+func (q *Queries) RevokeEverySession(ctx context.Context, revokedAt *string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeEverySession, revokedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const revokeOtherSessions = `-- name: RevokeOtherSessions :execrows
 UPDATE core_session SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL
 `

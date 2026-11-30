@@ -1021,3 +1021,52 @@ func TestBoxCAUndecryptableRowWithLegacyFilesUsesTheFiles(t *testing.T) {
 		t.Errorf("migrated files were quarantined: %v", q)
 	}
 }
+
+// A CA row sealed under another key version (a newer core's, after a rollback) is not a lost CA: this master key may still be
+// the right one. The box refuses to replace it, so the CA that enrolled agents pin survives the rollback and comes back with the
+// newer core; only a row of this key version that the key does not authenticate counts as lost.
+func TestBoxCARowOfAnotherKeyVersionIsNotReplaced(t *testing.T) {
+	t.Parallel()
+	key := make([]byte, secrets.KeySize)
+	_, _ = rand.Read(key)
+	s := newTestCAStore(t, filepath.Join(t.TempDir(), "vedette.db"), key, t.TempDir())
+	reopen := func() *boxCAStore {
+		t.Helper()
+		sec, err := secrets.New(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := newBoxCAStore(s.db, sec, audit.New(nil), t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	pinned := caPEM(t, s)
+	if err := s.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE core_secret SET key_version = key_version + 1 WHERE purpose = ?`, boxCAPurpose)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := auditRows(t, s)
+	ca, err := reopen().ensure(t.Context(), time.Now(), slog.New(slog.DiscardHandler), true)
+	if err == nil {
+		t.Fatalf("a CA row of another key version was replaced (serial %s), want an error", ca.cert.SerialNumber.Text(16))
+	}
+	if n := sealedRows(t, s); n != 1 {
+		t.Errorf("sealed CA rows = %d, want the one row left alone", n)
+	}
+	if after := auditRows(t, s); len(after) != len(before) {
+		t.Errorf("audit rows %q after %q: nothing may be written", after, before)
+	}
+	if err := s.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE core_secret SET key_version = key_version - 1 WHERE purpose = ?`, boxCAPurpose)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := caPEM(t, reopen()); !bytes.Equal(got, pinned) {
+		t.Error("the CA is not the one the agents pinned once its key version is readable again")
+	}
+}

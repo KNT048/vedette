@@ -88,7 +88,7 @@ func pace(o Options) pacing {
 }
 
 // ErrDNS means the box's resolver gave no clear answer for the domain itself (time-out, server failure, or the DNS phase ran out of
-// time before it): the scan stops, as for ErrCT, because a snapshot without the names would say they are gone.
+// time before it): the scan stops, because without the resolver no name can be looked up again and every one would look gone.
 var ErrDNS = errors.New("surface: the DNS resolver gave no answer for the domain")
 
 // ErrTooLong means the scan did not finish within scanTimeout; nothing of it is kept.
@@ -224,6 +224,11 @@ type (
 		// Refused are the port-scanned addresses that answered a connect with a TCP reset (a closed port), sorted: they were reachable
 		// in this scan even where nothing was open. An address that only dropped or timed out is not listed.
 		Refused []netip.Addr
+		// CTDown: the certificate-transparency search gave no answer (asked twice), so the names are the domain, its MX and NS hosts,
+		// the common names and the names earlier scans listed (Names.Known; KnownNames of them). A name that got its first certificate
+		// since then may be missing.
+		CTDown     bool
+		KnownNames int
 	}
 )
 
@@ -239,6 +244,16 @@ type Names struct {
 	Choose bool
 	// Chosen are names under the domain looked up and probed whether or not they are found this time (the names chosen).
 	Chosen []string
+	// Known are the names earlier scans of the target listed, newest first, with where they were found then. They are looked up and
+	// probed in place of the names of the certificate search only when that search gives no answer (Result.CTDown), so a known name
+	// is still scanned and never taken as gone because the search was silent. With Find only.
+	Known []KnownName
+}
+
+// KnownName is a name an earlier scan listed and where it was found then (SourceCT, SourceMX, ...).
+type KnownName struct {
+	Name   string
+	Source string
 }
 
 // Every is the scan of every name found under a domain.
@@ -249,8 +264,8 @@ var Every = Names{Find: true}
 // for the names on a public IPv4 address; a port scan only of the addresses that mayScanPorts accepts (exposure: a verified IP
 // target that may be scanned now), which are also the ones of kind "box". One probe-log row of kind "dns" is written before the
 // lookups. names is which names it reaches (Names): the others are listed in Skipped with no lookup, no check by name and no port scan
-// through them. ErrCT when the search gives no answer, ErrTooManyNames when the domain has more names to scan than one scan reads,
-// ErrTooLong past the time cap.
+// through them. When the search gives no answer the scan goes on with names.Known in place of its names and says so (Result.CTDown);
+// ErrTooManyNames when the domain has more names to scan than one scan reads, ErrTooLong past the time cap.
 func (s *Scanner) Domain(ctx context.Context, domain string, names Names, mayScanPorts func(context.Context, netip.Addr) bool) (Result, error) {
 	return s.DomainWith(ctx, domain, names, mayScanPorts, Options{})
 }
@@ -264,13 +279,19 @@ func (s *Scanner) DomainWith(ctx context.Context, domain string, names Names, ma
 	ctx, cancel := context.WithTimeout(ctx, scanTimeout)
 	defer cancel()
 	var ct, other []string
-	cut := false
+	cut, ctDown := false, false
 	if names.Find {
 		var err error
 		ct, other, err = s.searchCT(ctx, domain, names.Scans)
 		switch {
 		case errors.Is(err, ErrTooManyNames) && names.Choose: // too many to list: the chosen names only, and the scan says so
 			cut, ct, other = true, nil, nil
+		case errors.Is(err, ErrCT) && ctx.Err() == nil:
+			// The search is often down. Like a passive source that failed in subfinder or amass, it does not stop the scan: the names
+			// earlier scans listed stand in for it, with the domain's MX and NS hosts and the common names, and the result says so.
+			ctDown = true
+			ct, other = knownNames(domain, names.Known, names.Scans)
+			s.log.WarnContext(ctx, "exposure_scan_ct_down", "domain", domain, "known", len(ct)-1, "error", err)
 		case err != nil:
 			return Result{}, s.stopped(ctx, err)
 		}
@@ -279,10 +300,14 @@ func (s *Scanner) DomainWith(ctx context.Context, domain string, names Names, ma
 	// The domain is the label (and the target column); the text leads with the counts, so the 300-character clip of the probe log
 	// never cuts them.
 	const asked = "DNS lookups via the box's resolver: A, AAAA, CNAME of %d names from certificates; MX, NS; wildcard check; up to %d common names"
+	const askedKnown = "DNS lookups via the box's resolver: A, AAAA, CNAME of %d names from earlier scans (no answer from crt.sh); MX, NS; wildcard check; up to %d common names"
 	const askedChosen = "DNS lookups via the box's resolver: A, AAAA, CNAME of the domain and %d chosen names"
 	req := fmt.Sprintf(asked, len(ct), len(wordlist.Labels()))
-	if !names.Find || cut {
+	switch {
+	case !names.Find || cut:
 		req = fmt.Sprintf(askedChosen, len(names.Chosen))
+	case ctDown:
+		req = fmt.Sprintf(askedKnown, len(ct)-1, len(wordlist.Labels())) // without the domain itself
 	}
 	probe := []Probe{{ID: probeID(), Label: domain, Kind: "dns", Request: req}}
 	if err := s.record(ctx, probe, false); err != nil {
@@ -296,6 +321,13 @@ func (s *Scanner) DomainWith(ctx context.Context, domain string, names Names, ma
 	if err != nil {
 		return Result{}, s.stopped(ctx, err)
 	}
+	if ctDown { // a known name keeps where it was first found, not "certificate logs"
+		for _, k := range names.Known {
+			if d.source[k.Name] == SourceCT && slices.Contains([]string{SourceDNS, SourceMX, SourceNS, SourceWordlist}, k.Source) {
+				d.source[k.Name] = k.Source
+			}
+		}
+	}
 	probe[0].Answered = slices.ContainsFunc(d.names, func(n string) bool { return len(d.answers[n].addrs) > 0 })
 	probe[0].Request = fmt.Sprintf("%d names listed; ", len(d.names)) + probe[0].Request
 	if err := s.record(ctx, probe, true); err != nil {
@@ -304,7 +336,10 @@ func (s *Scanner) DomainWith(ctx context.Context, domain string, names Names, ma
 	if d.answers[domain].failed { // the domain itself (and so, at worst, every name) got no clear answer: nothing to compare with
 		return Result{}, ErrDNS
 	}
-	res := Result{Wordlist: d.wordlist, NamesCut: cut}
+	res := Result{Wordlist: d.wordlist, NamesCut: cut, CTDown: ctDown}
+	if ctDown {
+		res.KnownNames = len(ct) - 1 // without the domain itself
+	}
 	for _, n := range d.skipped { // another target's names, or out of the scope: listed, never looked up nor probed
 		res.Skipped = append(res.Skipped, Host{Name: n, Source: d.source[n]})
 	}

@@ -392,7 +392,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   terms, the own IP, the domain fence or its re-check) is an expected decision: a plain skip with the reason, the run not partly done
   for it (`TestContract_INV28_Deep_OpenVASOnTheDeepAddresses`, `TestContract_INV25_OpenVASNeverScansAReplacedAddress`).
 - **INV-27** A proved domain's surface: names from the CT log, the domain itself, its MX and NS hosts under it, and a short common
-  wordlist.
+  wordlist. A CT search that gives no answer (asked twice) never stops the scan: the names earlier scans of the target listed
+  (`ScanTarget.Known`, its stored names newest first; the runner keeps at most 299 it may scan) stand in for the CT names and are
+  looked up and checked like them, so a known name is never taken as gone because the search was silent; the scan says so once,
+  a "Not checked" line of kind `ct` (`NotCTDown`: crt.sh did not answer, which names were scanned instead, a name that got its first
+  certificate since may be missing, the next scan asks again), and its names step and the run end partly done with it.
+  `TestObservationMatrix` `ct_down/*`, `modules/scan/surface` `TestCTFailuresKeepScanningTheKnownNames`, `cmd/vedette`
+  `TestExposureRunnerScansTheKnownNamesWhenCTIsDown`. More names than one scan reads stays a refusal (`TooManyNames`); a resolver
+  that gives no answer for the domain itself stops the scan (`ErrDNSDown`).
 - **INV-28** Deep scanning of addresses of names under a domain happens only in a full scan with the domain's terms accepted.
 - **INV-29**, **INV-30**, **INV-34** A running scan shows its step's progress; each engine step keeps its outcome and one sentence;
   a scan is named by its start and shows its end. Its run lists every step of its plan (`runsteps.go` `scanPlan`: the check, the

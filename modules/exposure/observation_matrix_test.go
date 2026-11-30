@@ -135,6 +135,9 @@ type omWire struct {
 	dnsFails bool
 	// carryFlags: the row carried forward for a failed lookup keeps the scan before's flags (Contacted) as they were.
 	carryFlags bool
+	// ctDown: the certificate search gives no answer; the runner (as the real one does) finds the name only among the names earlier
+	// scans listed (ScanTarget.Known) and says the search was silent.
+	ctDown bool
 	// distinct are the ports on which the target's answer (certificate, banner, HTTP response) differs from what a never-routed
 	// address gets through the same middlebox. The current ports cannot carry it: the network-path check sees only a connect.
 	distinct []int
@@ -164,6 +167,18 @@ func (w *omWire) Scan(_ context.Context, st ScanTarget) (Content, error) {
 				c.Hosts = []HostRow{{Name: name, IP: w.ip, Source: "wordlist", LookupFailed: true, IPs: []HostIP{{IP: w.ip, Family: "ipv4", Class: class, Contacted: true}}}}
 			}
 			return c, nil
+		}
+		if w.ctDown {
+			known := 0
+			for _, h := range st.Known {
+				if h.Name != st.Value {
+					known++
+				}
+			}
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ct", Text: NotCTDown(known)})
+			if !slices.ContainsFunc(st.Known, func(h HostRow) bool { return h.Name == name }) {
+				return c, nil // only crt.sh would have named it
+			}
 		}
 		c.Hosts = []HostRow{{Name: name, IP: w.ip, Source: "wordlist", IPs: []HostIP{{IP: w.ip, Family: "ipv4", Class: class, Contacted: true}}}}
 		ports := []int{80, 443}
@@ -315,6 +330,7 @@ type omRow struct {
 	beforeAll    bool // the history scans report every port of a domain's address (an earlier deep scan stored them)
 	dnsFails     bool // the now scans get no answer to the name's lookup
 	carryFlags   bool // with dnsFails: the carried row keeps the scan before's flags
+	ctDown       bool // the now scans get no answer from the certificate search
 	distinct     []int
 	sameErr      bool   // the comparison of the target's answer with the network's fails (the connect check itself works)
 	admin        []int  // ports on which the runner finds an admin page, in every scan (a surface issue on the port's row)
@@ -414,6 +430,23 @@ var omRows = []omRow{
 		name: "hosting_waf/open_before/blocks_the_box_on_the_names_address", kind: omDomain,
 		before: []omNet{omHost(omReset, 80, 443)}, now: omEverything(omSilence), scans: 2,
 		want: omWant{open: []int{80, 443}, run: corerun.Partial, line: []string{ipB}},
+	},
+
+	{
+		// crt.sh, the certificate search, gives no answer (it is often down). The scan goes on: the name the scan before listed is
+		// looked up and checked again, so its rows are judged as in any scan, and nothing is taken as gone because the search was
+		// silent. The names step and the run end partly done with one line: a name that got its first certificate since may be missing.
+		name: "ct_down/open_before/names_from_earlier_scans_are_scanned", kind: omDomain,
+		before: []omNet{omHost(omReset, 80, 443)}, now: omHost(omReset, 80, 443), ctDown: true,
+		want: omWant{open: []int{80, 443}, run: corerun.Partial, line: []string{"crt.sh", "the name earlier scans listed was looked up"},
+			steps: []omStep{{stepNameSurfaceDom, corerun.Partial}}},
+	},
+	{
+		// The same, and the name has closed its web port since: a real answer of the target (a reset), read because the name was
+		// scanned again, closes it as in any scan.
+		name: "ct_down/open_before/a_known_name_that_closed_a_port_is_closed", kind: omDomain,
+		before: []omNet{omHost(omReset, 80, 443)}, now: omHost(omReset, 443), ctDown: true,
+		want: omWant{open: []int{443}, closed: []int{80}, run: corerun.Partial, line: []string{"crt.sh"}},
 	},
 
 	// ---- when "no port answered this box" may be said ----
@@ -724,10 +757,10 @@ func newOMEnv(t *testing.T, kind omKind) *omEnv {
 
 // omScan is how one scan of a row runs.
 type omScan struct {
-	path, pathErr, sameErr, allPorts, dnsFails, carryFlags, recheckErr bool
-	nmapErr                                                            error
-	distinct, admin                                                    []int
-	ip                                                                 string // the address the name points at ("" the row's own)
+	path, pathErr, sameErr, allPorts, dnsFails, carryFlags, recheckErr, ctDown bool
+	nmapErr                                                                    error
+	distinct, admin                                                            []int
+	ip                                                                         string // the address the name points at ("" the row's own)
 }
 
 // scan runs one scan of the target over n (the deep scan for an IP target).
@@ -736,7 +769,7 @@ func (o *omEnv) scan(n omNet, how omScan) ScanResult {
 	o.wire.mu.Lock()
 	o.wire.net, o.wire.pathErr, o.wire.sameErr, o.wire.nmapErr = n, how.pathErr, how.sameErr, how.nmapErr
 	o.wire.allPorts, o.wire.dnsFails, o.wire.carryFlags, o.wire.distinct = how.allPorts, how.dnsFails, how.carryFlags, how.distinct
-	o.wire.admin, o.wire.recheckErr, o.wire.ip = how.admin, how.recheckErr, cmp.Or(how.ip, o.ip)
+	o.wire.admin, o.wire.recheckErr, o.wire.ip, o.wire.ctDown = how.admin, how.recheckErr, cmp.Or(how.ip, o.ip), how.ctDown
 	o.wire.mu.Unlock()
 	o.svc.cfg.Path = nil
 	if how.path {
@@ -798,7 +831,7 @@ func runRow(t *testing.T, row omRow) ([]string, corerun.Detail, omLast) {
 		}
 		openBefore = o.openPorts()
 		r = o.scan(row.now, omScan{path: true, pathErr: row.pathErr, sameErr: row.sameErr, nmapErr: row.nmapErr, dnsFails: row.dnsFails, carryFlags: row.carryFlags,
-			distinct: row.distinct, admin: row.admin, recheckErr: row.recheckErr, ip: row.moveTo})
+			distinct: row.distinct, admin: row.admin, recheckErr: row.recheckErr, ip: row.moveTo, ctDown: row.ctDown})
 	}
 	last := omLast{ip: o.ip, openBefore: openBefore, r: r, state: o.state}
 	d := o.runDetail(o.ctx(), r.RunID)

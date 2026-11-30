@@ -189,7 +189,6 @@ func TestExposureRunnerResult(t *testing.T) {
 		err  error
 		code string
 	}{
-		{fmt.Errorf("%w: crt.sh answered 502", surface.ErrCT), "unreachable"},
 		{surface.ErrTooLong, "unreachable"},
 		{surface.ErrTooManyNames, "too_many"},
 	} {
@@ -198,6 +197,28 @@ func TestExposureRunnerResult(t *testing.T) {
 		if _, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-1", Kind: exposure.KindDomain, Value: "acme.example"}); !errors.As(err, &ae) || ae.Code != c.code {
 			t.Fatalf("%v: got %v", c.err, err)
 		}
+	}
+}
+
+// crt.sh gave no answer: the runner hands the names earlier scans listed to the surface scan, and the scan's result says once that
+// they stood in for crt.sh's names (a "Not checked" line of kind ct), never an error that throws the scan away.
+func TestExposureRunnerScansTheKnownNamesWhenCTIsDown(t *testing.T) {
+	t.Parallel()
+	ip := netip.MustParseAddr("203.0.113.10")
+	f := &fakeSurface{res: surface.Result{CTDown: true, KnownNames: 2,
+		Hosts: []surface.Host{{Name: "acme.example", IP: ip, Source: "dns"}, {Name: "shop.acme.example", IP: ip, Source: "ct"}}}}
+	r := &exposureRunner{on: func() bool { return true }, scan: f, scope: func(context.Context, string, netip.Addr) (bool, error) { return false, nil },
+		log: slog.New(slog.DiscardHandler), running: map[*int]context.CancelCauseFunc{}}
+	known := []exposure.HostRow{{Name: "shop.acme.example", Source: "ct"}, {Name: "mail.acme.example", Source: "mx"}}
+	c, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-1", Kind: exposure.KindDomain, Value: "acme.example", Known: known})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(f.names.Known, []surface.KnownName{{Name: "shop.acme.example", Source: "ct"}, {Name: "mail.acme.example", Source: "mx"}}) {
+		t.Fatalf("known names handed over: %+v", f.names.Known)
+	}
+	if len(c.Hosts) != 2 || len(c.NotChecked) != 1 || c.NotChecked[0] != (exposure.NotCheckedRow{Kind: "ct", Text: exposure.NotCTDown(2)}) {
+		t.Fatalf("content %+v", c)
 	}
 }
 

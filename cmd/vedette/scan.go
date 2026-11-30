@@ -446,6 +446,9 @@ func (r *exposureRunner) Scan(ctx context.Context, t exposure.ScanTarget) (expos
 	case exposure.KindDomain:
 		// t.Names: the names this target scans; its enabled children's names and the ones its scope leaves out are listed, not probed
 		names := surface.Names{Scans: t.Names.Scans, Find: t.Names.Find(), Choose: t.Names.Choose(), Chosen: t.Names.Chosen()}
+		for _, h := range t.Known { // the names earlier scans listed: looked up in place of crt.sh's when it gives no answer
+			names.Known = append(names.Known, surface.KnownName{Name: h.Name, Source: h.Source})
+		}
 		res, err = r.scan.DomainWith(ctx, t.Value, names, func(ctx context.Context, ip netip.Addr) bool {
 			ok, err := r.scope(ctx, t.User, ip)
 			if err != nil { // fail closed: no port scan of an address exposure could not vouch for
@@ -468,8 +471,6 @@ func (r *exposureRunner) Scan(ctx context.Context, t exposure.ScanTarget) (expos
 	case err == nil:
 	case ctx.Err() != nil: // the person hung up: not a fault of the targets
 		return exposure.Content{}, err
-	case errors.Is(err, surface.ErrCT):
-		return exposure.Content{}, fmt.Errorf("%w (%w)", exposure.ErrCTDown, err)
 	case errors.Is(err, surface.ErrDNS):
 		return exposure.Content{}, fmt.Errorf("%w (%w)", exposure.ErrDNSDown, err)
 	case errors.Is(err, surface.ErrTooManyNames):
@@ -515,6 +516,9 @@ func contentOf(r surface.Result) exposure.Content {
 	}
 	if r.NamesCut {
 		c.NotChecked = append(c.NotChecked, exposure.NotCheckedRow{Kind: "names", Text: exposure.NotNamesCut})
+	}
+	if r.CTDown { // crt.sh gave no answer: the names earlier scans listed were scanned in place of its names (INV-27)
+		c.NotChecked = append(c.NotChecked, exposure.NotCheckedRow{Kind: "ct", Text: exposure.NotCTDown(r.KnownNames)})
 	}
 	for _, p := range r.Ports {
 		// M2-7 (review r1 M1): the surface scan names a port from its number (surface's port list); only a product its GET read

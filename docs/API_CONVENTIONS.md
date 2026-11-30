@@ -386,7 +386,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `tool_not_allowed` | 403 | The action "${cat?.name ?? prop.tool}" is not enabled in the action catalog (Settings, AI response). | `POST /response/proposals/{id}/request`; `POST /response/incidents/{id}/request` |
 | `twofa_reset_required` | 403 | Your two-step sign-in key could not be read on this box (it was restored without the decryption key, or the box key changed). Ask an administrator to reset your two-step sign-in in Settings, Users, then sign in and set it up again. | `POST /auth/login` (correct password, with or without `code`) and the second step of every operation that needs re-confirmation with an app code: the authenticator key was sealed with a different master key (restored without the decryption key, `confirm_without_key`). It never falls back to password-only; an administrator resets two-step (`POST /core/users/{id}/2fa/reset`) |
 
-#### HTTP 404 (9 codes)
+#### HTTP 404 (10 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -401,7 +401,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (119 codes)
+#### HTTP 409 (120 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -641,7 +641,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | Endpoint | Default / maximum | Notes |
 |---|---|---|
 | `GET /logs/events` | 100 / 500 | key `events` (kept); adds `next_cursor` |
-| `GET /core/audit`, `/ai/activity`, `/response/log`, `/honeypot/hits`, `/notify/history`, `/scans/probes`, `/scans/events`, `/ai/runs`, `/ai/asks` | 100 / 500 | |
+| `GET /core/audit`, `/ai/activity`, `/response/log`, `/honeypot/hits`, `/notify/history`, `/scans/probes`, `/scans/events`, `/ai/runs` | 100 / 500 | |
 | `GET /notify/incidents` | 500 / 500 | no `cursor` yet: returns the 500 newest incidents (the mock has no limit) |
 | `GET /findings`, `/inventory/devices`, `/inventory/catalog` | 2,000 / 2,000 | the SPA currently loads once and filters on the client; kept until the GUI moves to pagination (open question 3) |
 | Small configuration tables (channels, AI profiles, rules, log sources, hooks, traps…) | not paginated | ≤ 30–200 rows by the limits in the contract |

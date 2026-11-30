@@ -565,7 +565,8 @@ test('Ask your data: the model reads the box with read-only tools and the answer
     expect(f.calls.map((x) => x.toolResult), 'a tool call, then the answer with its result').toEqual([false, true])
     expect(f.calls[0]!.tools).toContain('search_assets')
     expect(f.calls[0]!.text).toContain(q)
-    const [asked] = (await api<{ items: { question: string; answer: string[]; tool_calls: { tool: string }[]; profile: string; model: string }[] }>(c, 'GET', '/ai/asks')).body.items
+    const [conv] = (await api<{ items: { id: string }[] }>(c, 'GET', '/ai/conversations')).body.items
+    const [asked] = (await api<{ turns: { question: string; answer: string[]; tool_calls: { tool: string }[]; profile: string; model: string }[] }>(c, 'GET', `/ai/conversations/${conv!.id}`)).body.turns
     expect(asked).toMatchObject({ question: q, answer: SAY.ask, profile: p.name, model: 'm-e2e' })
     expect(asked!.tool_calls.map((x) => x.tool)).toEqual(['search_assets'])
 
@@ -581,7 +582,8 @@ test('Ask your data: the model reads the box with read-only tools and the answer
     expect(stopped.body).toMatchObject({ question: '[question hidden: contains personal data]', answer: ['The text contains an ID number. It was not sent to the AI. Remove the number and ask again.'] })
     expect(f.calls, 'a stopped question asks nothing').toHaveLength(sent)
     expect((await activity(c)).items[0]).toMatchObject({ job: 'ask-my-data', result: 'blocked_by_hook', tokens_in: 0 })
-    const history = JSON.stringify((await api(c, 'GET', '/ai/asks')).body)
+    const convs = (await api<{ items: { id: string }[] }>(c, 'GET', '/ai/conversations')).body.items
+    const history = JSON.stringify(await Promise.all(convs.map(async (x) => (await api(c, 'GET', `/ai/conversations/${x.id}`)).body)))
     expect(history).not.toMatch(/012345678901|an\.nguyen@example\.com/)
 
     // a viewer cannot ask; a skill switched off in the page stops the job with no call (INV-9)

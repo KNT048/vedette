@@ -473,6 +473,7 @@ type cveRowJS struct {
 	Check        bool           `json:"safe_check"`
 	Urgency      urgencyJS      `json:"urgency"`
 	Verification verificationJS `json:"verification"`
+	Held         *heldJS        `json:"held"`
 	AI           bool           `json:"ai"`
 }
 
@@ -484,7 +485,7 @@ func foundByAI(f Finding) bool { return f.RangeOrigin == RangeAIRead }
 // cveRow is one CVE of a list with the status lines its finding's page shows: the reasons of its urgency and how it is known.
 func cveRow(v View) cveRowJS {
 	return cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
-		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), AI: foundByAI(v.Finding)}
+		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), Held: heldOf(v.Finding, v.Events), AI: foundByAI(v.Finding)}
 }
 
 type reasonJS struct {
@@ -614,6 +615,28 @@ func optional(s string) *string {
 	return &s
 }
 
+// heldJS is contract.ts Held: why an open finding the data no longer detects stays open (Evidence.Held), since when.
+type heldJS struct {
+	Cause string `json:"cause"`
+	At    string `json:"at"`
+}
+
+// heldOf is the held line of an open finding the closing gate holds: its cause and the time of the newest held event (when it was held,
+// or its cause last changed); nil for any other finding.
+func heldOf(f Finding, evs []Event) *heldJS {
+	if f.State != StateOpen || f.held() == "" {
+		return nil
+	}
+	at := f.UpdatedAt
+	for i := len(evs) - 1; i >= 0; i-- {
+		if evs[i].Kind == EvHeld {
+			at = evs[i].TS
+			break
+		}
+	}
+	return &heldJS{Cause: string(heldCause(f.held())), At: store.FormatTS(at)}
+}
+
 type reopenedJS struct {
 	Why string `json:"why"`
 	At  string `json:"at"`
@@ -664,6 +687,9 @@ func eventOf(e Event) (eventJS, bool) {
 		return eventJS{}, false
 	}
 	out := eventJS{TS: store.FormatTS(e.TS), Actor: e.Actor, Kind: string(e.Kind), Note: optional(e.Detail.Note)}
+	if e.Kind == EvHeld {
+		out.Note = optional(HeldWords(GateCause(e.Detail.Why)))
+	}
 	if e.Kind == EvUrgencyChanged && e.Detail.Layer >= 1 && e.Detail.Layer <= UrgencyUpdate {
 		l := e.Detail.Layer
 		out.Layer = &l
@@ -697,6 +723,7 @@ type ViewJS struct {
 	Verification verificationJS `json:"verification"`
 	Handled      *handledJS     `json:"handled"`
 	Reopened     *reopenedJS    `json:"reopened"`
+	Held         *heldJS        `json:"held"`
 	Fix          fixJS          `json:"fix"`
 	SameCVE      []sameJS       `json:"same_cve"`
 	FirstSeen    string         `json:"first_seen"`
@@ -728,7 +755,7 @@ func (v View) JSON() ViewJS {
 	f := v.Finding
 	out := ViewJS{ID: f.ID, CVE: f.CVE, Device: deviceRef(v.Device), Software: softwareRef(v), Status: v.Status(), Urgency: urgencyOf(v),
 		Severity: severityJS(v.Severity), Verification: verificationOf(f, v.Events), Handled: handledOf(f), Reopened: reopenedOf(f, v.Events),
-		Fix: fixOf(f.FixKey, f.Fix, productName(f, v.Line)), SameCVE: []sameJS{}, FirstSeen: store.FormatTS(f.FirstSeen),
+		Held: heldOf(f, v.Events), Fix: fixOf(f.FixKey, f.Fix, productName(f, v.Line)), SameCVE: []sameJS{}, FirstSeen: store.FormatTS(f.FirstSeen),
 		LastSeen: store.FormatTS(f.LastSeen), Events: []eventJS{}, AICheck: checkJS(v.AICheck), Identity: identityOfView(v.Identity)}
 	for _, o := range v.Same {
 		out.SameCVE = append(out.SameCVE, sameJS{ID: o.Finding.ID, Software: softwareRef(o), Status: o.Status()})

@@ -462,7 +462,10 @@
     "researchedByAi_one": "{{formatted}} researched by your AI, {{waiting}} wait for you",
     "researchedByAi_other": "{{formatted}} researched by your AI, {{waiting}} wait for you",
     "stillUnknown_one": "{{formatted}} still unknown",
-    "stillUnknown_other": "{{formatted}} still unknown"
+    "stillUnknown_other": "{{formatted}} still unknown",
+    "held_one": "{{formatted}} finding held open: Vedette no longer detects it, but nothing proves it fixed",
+    "held_other": "{{formatted}} findings held open: Vedette no longer detects them, but nothing proves them fixed",
+    "heldCause": "{{formatted}}: {{why}}"
   },
   "firstRun": {
     "title": {

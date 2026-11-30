@@ -10,19 +10,20 @@ import (
 
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/feeds"
+	"github.com/knt048/vedette/modules/findings"
 	"github.com/knt048/vedette/modules/inventory"
 )
 
 // Where a vendor's affected ranges start, as one scenario matrix through the binary's wiring (the CVE record as feeds parse it, the
 // match pass, the questions). A vendor that states where a flaw came in ("23.2 versions from 23.2R2-S1 before 23.2R2-S5") says an
 // older release is not affected; a range with no start ("all versions before 23.2R2-S7") reaches every older release; ranges that each
-// start at a branch's own start ("24.2 before 24.2R2-S3") say nothing about older branches the vendor no longer lists.
+// start at a branch's own start ("24.2 before 24.2R2-S3") say nothing about older branches the vendor no longer lists. On an exploited
+// CVE that inference closes nothing: a finding of an older release stays open until a person closes it.
 func TestVendorRangeStartMatrix(t *testing.T) {
 	t.Parallel()
 	const (
-		cve  = "CVE-2099-72001"
-		old  = "15.1R7.9"
-		note = "older than the first affected release the vendor lists (23.2R2-S1)"
+		cve = "CVE-2099-72001"
+		old = "15.1R7.9"
 	)
 	// record is Juniper's CVE record of cve with the given affected versions (each {from, lessThan}; from "0" is no start).
 	record := func(t *testing.T, versions [][2]string) feeds.CVERecord {
@@ -143,7 +144,12 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`, cve, r.Origin, r.Part, r.
 			t.Errorf("all versions before 23.2R2-S7 include %s: want a finding, got %v", old, openFindings(t, s, dev))
 		}
 	})
-	t.Run("an exploited CVE's finding closes with the vendor's reason when the ranges say where the flaw came in", func(t *testing.T) {
+	// On an exploited CVE, a release below the lowest one the vendor's ranges start at is not affected only by inference (the flaw had
+	// not come in yet): the closing gate never closes such a pair on data, only on a person's word. The finding NVD opened stays open,
+	// held, and a person who checked the advisory still closes it. The gate names the first refusal it meets: this record states no
+	// default for the releases it does not list, so its range start is no statement about them at all (kind_not_allowed); on an
+	// exploited CVE an introduction would close nothing even if it were (exploited_kind).
+	t.Run("an exploited CVE's finding below where the ranges say the flaw came in stays open until a person closes it", func(t *testing.T) {
 		t.Parallel()
 		s, add := setup(t, nil)
 		ctx := t.Context()
@@ -169,13 +175,26 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`, cve, r.Origin, r.Part, r.
 		}
 		putRecord(t, s, record(t, [][2]string{{"23.2R2-S1", "23.2R2-S5"}, {"24.2", "24.2R2-S3"}}))
 		reconcile(t, s)
-		var state, resolution, closing string
-		if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT state, ifnull(resolution, ''), ifnull(note, '') FROM fnd_finding WHERE asset_id = ? AND cve = ?`, dev, cve).
-			Scan(&state, &resolution, &closing); err != nil {
+		var id, state, held string
+		if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT id, state, ifnull(json_extract(evidence, '$.held'), '') FROM fnd_finding WHERE asset_id = ? AND cve = ?`, dev, cve).
+			Scan(&id, &state, &held); err != nil {
 			t.Fatal(err)
 		}
-		if state != "handled" || resolution != "not_relevant" || !strings.Contains(closing, note) {
-			t.Errorf("state %s, resolution %s, note %q: want closed as not relevant with %q", state, resolution, closing, note)
+		if state != "open" || held != string(findings.CauseKindNotAllowed) {
+			t.Fatalf("state %s, held %q: want open, held by %s (below where the flaw came in is an inference)", state, held, findings.CauseKindNotAllowed)
+		}
+		const person = "it@acme.example"
+		if n, _, err := s.d.Findings.Handle(ctx, []string{id}, findings.ResolutionNotRelevant, "Juniper's advisory: "+old+" predates the flaw", time.Time{}, person); err != nil || n != 1 {
+			t.Fatalf("a person's not relevant: %d handled, %v", n, err)
+		}
+		reconcile(t, s)
+		var resolution, by string
+		if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT state, ifnull(resolution, ''), ifnull(resolved_by, '') FROM fnd_finding WHERE id = ?`, id).
+			Scan(&state, &resolution, &by); err != nil {
+			t.Fatal(err)
+		}
+		if state != "handled" || resolution != "not_relevant" || by != person {
+			t.Errorf("state %s, resolution %s, by %q: want closed as not relevant by %s", state, resolution, by, person)
 		}
 	})
 }

@@ -267,8 +267,8 @@ func TestResearch_DeeperResearchesTheLineAgain(t *testing.T) {
 }
 
 // The AI never closes anything, its own findings included: a newer research that says "not affected" for a line whose older reading
-// opened a finding leaves the finding open and waits in Review AI answers; only a person's confirmation closes it. The other way, a
-// newer "affected" with a checked quote opens at once.
+// opened a finding leaves the finding open and waits in Review AI answers; only a person's confirmation closes it, as their close. The
+// other way, a newer "affected" with a checked quote opens at once.
 func TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected(t *testing.T) {
 	t.Parallel()
 	e, fc := quillWorld(t, "115.9.0")
@@ -317,8 +317,48 @@ func TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected(t *testing.T) 
 	if quillFindings(t, e) != 0 {
 		t.Error("a person's confirmation did not close the finding")
 	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND state = 'handled' AND resolved_by = 'ana@example.com'`); n != 1 {
+		t.Error("the finding a person's answer closed is not closed by them")
+	}
 	if rev, _ = e.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax}); rev.Total != 0 {
 		t.Errorf("review after confirming: %d rows", rev.Total)
+	}
+}
+
+// A person's "affected" answer to the question beside a finding the AI's reading opened never ends that finding.
+func TestResearch_APersonsAffectedAnswerKeepsTheAIFindingOpen(t *testing.T) {
+	t.Parallel()
+	e, fc := quillWorld(t, "115.9.0")
+	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.9.0": quillResearch(StatementAffected, QuoteTool, quillAffected, quillSAText)}
+	fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSAText}}
+	runCheck(t, e)
+	if quillFindings(t, e) != 1 {
+		t.Fatal("the affected research opened no finding")
+	}
+	// a newer reading says not affected: the line's question is back beside the open finding, for a person to answer
+	notAffected := quillResearch(StatementNotAffected, QuoteTool, "Quillfeather Mail 115.9.0 is not affected by this issue", "QSA-2026-17 (CVE-2026-991001): Quillfeather Mail 115.9.0 is not affected by this issue.")
+	notAffected.Verdict.Introduced, notAffected.Verdict.FixedIn = "", ""
+	fc.answers[cveQuill+"|115.9.0"] = notAffected
+	fc.pages["elsewhere"][0].Text = "QSA-2026-17 was revised."
+	e.feeds.vulns[0].Stamp = "revised"
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	runCheck(t, e)
+	var qid string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_question WHERE cve = ?`, cveQuill).Scan(&qid); err != nil {
+		t.Fatalf("no question beside the finding: %v", err)
+	}
+	if _, err := e.svc.AnswerQuestion(t.Context(), qid, AnswerAffected, "The vendor advisory lists 115.9.0.", "ana@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND state = 'open'`); n != 1 {
+		t.Errorf("%d open findings after a person said affected, want the finding kept open", n)
 	}
 }
 

@@ -904,7 +904,7 @@ func (s *Service) HandleConfirmed(ctx context.Context, ids []string, res Resolut
 // reports now is inside the affected range. A person's "patched" on it contradicts that evidence (contract M-3): it is said once with
 // the evidence, and kept only when the person confirms it (the next reading that still shows the version opens it again).
 func stillReported(f Finding) bool {
-	if !f.Open() || !f.Detected || f.SoftwareID == "" || f.MatchedVersion == "" {
+	if !f.Open() || !f.Detected || f.held() != "" || f.SoftwareID == "" || f.MatchedVersion == "" { // held: the data no longer detects it
 		return false
 	}
 	switch f.Basis {

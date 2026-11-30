@@ -124,6 +124,17 @@ func (v Verified) Valid() bool { return v == VerifiedNo || v.rank() > 0 }
 // report is judged again at every match.
 func (v Verified) sticky() bool { return v == VerifiedScan || v == VerifiedPerson }
 
+// held is the closing gate's cause an open finding is held by (Evidence.Held, TrHeld); "" when it is not held.
+func (f Finding) held() GateCause {
+	if f.Evidence == nil {
+		return ""
+	}
+	return f.Evidence.Held
+}
+
+// recheck says the closing gate still has to look once at this close Vedette made on data alone (Evidence.Recheck).
+func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck }
+
 // proofHolds reports whether f's confirmation is one the match pass never takes back (Verified.sticky): a safe check's, or a person's
 // own Confirm or answer, whatever the finding rests on. Vedette's confirmation on the version a person entered (byEntry) is judged
 // again at every match, like the device's own report: the person stated the version, the ranges decide the flaw, so a correction of
@@ -343,11 +354,13 @@ const (
 	EvRedetected       EventKind = "redetected"
 	EvNoLongerDetected EventKind = "no_longer_detected"
 	EvAcceptanceExpire EventKind = "acceptance_expired"
+	// EvHeld: the data no longer detects an open finding and nothing proves it gone; it stays open (Detail.Why: the gate's cause).
+	EvHeld EventKind = "held"
 )
 
 // EventKinds lists every kind.
 var EventKinds = []EventKind{EvCreated, EvConfirmed, EvUnconfirmed, EvHandled, EvReopened, EvUrgencyChanged, EvFixChanged, EvRedetected,
-	EvNoLongerDetected, EvAcceptanceExpire}
+	EvNoLongerDetected, EvAcceptanceExpire, EvHeld}
 
 // Why a finding is open again (EventDetail.Why of a reopened event).
 const (
@@ -375,7 +388,7 @@ type EventDetail struct {
 	AcceptedUntil string     `json:"accepted_until,omitempty"` // YYYY-MM-DD
 	FromVersion   string     `json:"from_version,omitempty"`
 	ToVersion     string     `json:"to_version,omitempty"`
-	Why           string     `json:"why,omitempty"`        // reopened: WhyStillDetected, WhyDetectedAgain, WhyAcceptanceExpired, WhyPerson
+	Why           string     `json:"why,omitempty"`        // reopened: WhyStillDetected, WhyDetectedAgain, WhyAcceptanceExpired, WhyPerson; held: the gate's cause
 	ReadingAt     string     `json:"reading_at,omitempty"` // reopened still_detected: the time of the reading that still detects it
 	Layer         int        `json:"layer,omitempty"`      // urgency_changed: the new layer
 	From          string     `json:"from,omitempty"`       // confirmed, unconfirmed: the verification before; fix_changed: the fix key before

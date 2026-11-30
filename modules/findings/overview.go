@@ -58,6 +58,13 @@ type DeviceStatusCounts struct {
 	Possible int `json:"possible"` // devices whose only open items are possible CVEs
 }
 
+// HeldCount is one cause of Overview.held: the open findings the closing gate holds open for it (the data no longer detects them, and
+// nothing proves them gone).
+type HeldCount struct {
+	Cause string `json:"cause"`
+	Count int    `json:"count"`
+}
+
 // FirstItem is one block of Home's "Fix first".
 type FirstItem struct {
 	Device deviceRefJS `json:"device"`
@@ -79,6 +86,7 @@ type Overview struct {
 	} `json:"devices"`
 	Input       int               `json:"input"`
 	Possible    PossibleCounts    `json:"possible"` // possible CVEs counted apart from the open findings
+	Held        []HeldCount       `json:"held"`     // of the open findings, those held open by the closing gate, by cause
 	First       []FirstItem       `json:"first"`
 	Trend       []int             `json:"trend"`
 	TrendStart  string            `json:"trend_start"`
@@ -356,6 +364,9 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, notif
 	if err := s.openByLayer(ctx, &o.Open.ByStatus); err != nil {
 		return nil, err
 	}
+	if o.Held, err = s.heldCounts(ctx); err != nil {
+		return nil, err
+	}
 	statuses, err := s.deviceStatuses(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -449,6 +460,38 @@ func (s *Service) openByLayer(ctx context.Context, c *StatusCounts) error {
 		c.add(l, n)
 	}
 	return errors.Join(r.Err(), r.Close())
+}
+
+// heldCounts counts the open findings of devices nobody ignored that the closing gate holds open, by cause (heldCause), the most first.
+func (s *Service) heldCounts(ctx context.Context) ([]HeldCount, error) {
+	rows, args, _, _, err := s.where(ctx, StateOpen, ListFilter{})
+	if err != nil {
+		return nil, err
+	}
+	r, err := s.rd(ctx).QueryContext(ctx, `SELECT json_extract(evidence, '$.held'), count(*) FROM fnd_finding WHERE `+rows+`
+		AND json_extract(evidence, '$.held') IS NOT NULL GROUP BY 1`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("findings: overview: counting held findings: %w", err)
+	}
+	by := map[string]int{}
+	for r.Next() {
+		var c string
+		var n int
+		if err := r.Scan(&c, &n); err != nil {
+			_ = r.Close()
+			return nil, fmt.Errorf("findings: overview: counting held findings: %w", err)
+		}
+		by[string(heldCause(GateCause(c)))] += n
+	}
+	if err := errors.Join(r.Err(), r.Close()); err != nil {
+		return nil, err
+	}
+	out := []HeldCount{}
+	for c, n := range by {
+		out = append(out, HeldCount{Cause: c, Count: n})
+	}
+	slices.SortFunc(out, func(a, b HeldCount) int { return cmp.Or(b.Count-a.Count, cmp.Compare(a.Cause, b.Cause)) })
+	return out, nil
 }
 
 // firstBlocks is "Fix first": the FirstTop most urgent fix blocks across devices, then those with the most findings.

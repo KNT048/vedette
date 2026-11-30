@@ -493,8 +493,10 @@ type platformState struct {
 	ask   askKind
 	bad   string // askPackage: the release a person gave that is no Alpine release (the question says so)
 	fixed bool   // the package release is at or above the branch's fix: not affected
-	below bool   // the package release (or the version) is below every fix that could apply: affected
-	note  string // fixed: why it is not affected; below: why it is affected; otherwise a sentence the finding adds (no fix listed)
+	// distro and branch: fixed, the distribution and branch whose fixed release proved it (the device's own branch: alpineFixBranch)
+	distro, branch string
+	below          bool   // the package release (or the version) is below every fix that could apply: affected
+	note           string // fixed: why it is not affected; below: why it is affected; otherwise a sentence the finding adds (no fix listed)
 }
 
 // apkRelease reads an Alpine package release: the bare release ("10.2_p1-r1") or the line `apk info -e -v` prints
@@ -615,7 +617,7 @@ func platformCheck(a Asset, s Software, in swInfo, cve string, rows []DistroFix,
 	}
 	branchName := dist + " " + branch
 	if compareAPK(rel, want) >= 0 {
-		return platformState{fixed: true, note: fmt.Sprintf("%s affects only %s. %s fixed it in %s %s%s, and %s has %s %s (%s). Source: %s.",
+		return platformState{fixed: true, distro: f.Distro, branch: branch, note: fmt.Sprintf("%s affects only %s. %s fixed it in %s %s%s, and %s has %s %s (%s). Source: %s.",
 			cve, l.Affects, branchName, pkg, fix, how, name, pkg, clean(relText), who, f.sourceFor(branch))}
 	}
 	return platformState{below: true, note: fmt.Sprintf("%s runs %s %s (%s). %s affects only %s; %s fixed it in %s %s%s. Update %s to %s or later. Source: %s.",

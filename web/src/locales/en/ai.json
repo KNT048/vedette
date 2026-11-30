@@ -934,5 +934,6 @@
     "fullBody": "Start a new conversation to ask more; this one stays in the list.",
     "gone": "This conversation is not here",
     "goneBody": "It was removed, or it belongs to another person. Start a new conversation."
+
   }
 }

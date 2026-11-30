@@ -178,11 +178,26 @@ func aiConfigRead(svc *ai.Service) func(ctx context.Context, id string) (respons
 // month's AI budget is spent (budget_reached), the runaway fuse of the ai module tripped (rate_limited), or background AI jobs are paused by the hourly limit (ai_paused). Anything else (ai_cut_off, ai_bad_format, blocked_by_hook, provider_error, unreachable, ai_timeout) is about this finding
 // only: the caller backs the finding off and goes on.
 func planError(err, ready error) error {
-	if ae, ok := apierr.As(err); ok && (ready != nil || ae.Code == "budget_reached" || ae.Code == "rate_limited" || ae.Code == "ai_paused") {
+	ae, ok := apierr.As(err)
+	if ok && (ready != nil || ae.Code == "budget_reached" || ae.Code == "rate_limited" || ae.Code == "ai_paused") {
 		return fmt.Errorf("%w: %s", response.ErrPlanUnavailable, ae.Message)
+	}
+	if ok && (ae.Code == "repeat_limit" || ae.Code == "run_limit") { // a safety limit of the ai module stopped this finding's plan: say which
+		return planRefused{err: err, why: ae.Message}
 	}
 	return err
 }
+
+// planRefused is a plan a safety limit of the ai module stopped (the same input too many times today, a run past its limit): the
+// response module shows its sentence on the finding instead of "the AI call failed".
+type planRefused struct {
+	err error
+	why string
+}
+
+func (p planRefused) Error() string      { return p.err.Error() }
+func (p planRefused) Unwrap() error      { return p.err }
+func (p planRefused) PlanReason() string { return p.why }
 
 // factsOf is the brief of a CVE as text, the one the finding's page and the assistant read; a lookup that fails or finds nothing gives the
 // id alone (the plan is then thinner, not refused).

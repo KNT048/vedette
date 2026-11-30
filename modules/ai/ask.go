@@ -270,6 +270,7 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 		return AskResult{}, apierr.New(http.StatusBadRequest, "invalid_question", "The question must be 3 to 500 characters. For example: \"Which machines still expose RDP?\"")
 	}
 	var earlier []AskResult
+	var convStop func(used int) error // set when the conversation's limit, not the run limit, bounds this question
 	if conversation == "" {
 		conversation = store.NewID("chat")
 	} else {
@@ -292,6 +293,11 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 			left := limit - spent
 			if run := s.snap.Load().cfg.RunLimit; run > 0 && run < left {
 				left = run
+			} else {
+				convStop = func(used int) error { // what is left of the conversation is what stops the question: say that, not the run limit
+					return apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("The AI did not finish: this conversation reached its limit of %s tokens partway through this question, which used %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI assistant, Safety limits.",
+						number(limit), number(used)))
+				}
 			}
 			ctx = withRunMeter(ctx, left)
 		}
@@ -360,6 +366,11 @@ func (s *Service) Ask(ctx context.Context, actor, question, conversation string)
 			return insertAsk(ctx, tx, out, actor, r.ActivityID)
 		},
 	})
+	if e, ok := apierr.As(err); ok && e.Code == "run_limit" && convStop != nil {
+		if m := runMeterOf(ctx); m != nil {
+			err = convStop(m.spent)
+		}
+	}
 	if err != nil {
 		s.keepStoppedTurn(ctx, err, AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), ToolCalls: nonNilCalls(ts.calls), Citations: []Citation{}, Hooks: []AskHook{}}, actor)
 		return AskResult{}, err
@@ -602,7 +613,7 @@ func askContext(earlier []AskResult) (DataBlock, string, bool) {
 func (s *Service) keepStoppedTurn(ctx context.Context, err error, turn AskResult, actor string) {
 	m := runMeterOf(ctx)
 	e, ok := apierr.As(err)
-	if !ok || e.Code != "run_limit" || m == nil {
+	if !ok || (e.Code != "run_limit" && e.Code != "conversation_limit") || m == nil {
 		return
 	}
 	m.mu.Lock()

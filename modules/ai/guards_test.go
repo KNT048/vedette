@@ -90,8 +90,13 @@ func TestTheSameBackgroundRunIsRefusedPastTheRepeatLimit(t *testing.T) {
 	}
 	calls := a.fake.total()
 	restarted := newAPIOver(a.env) // a restart does not forget today's runs
-	if _, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ.")); apiCode(err) != "repeat_limit" {
+	_, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ."))
+	if apiCode(err) != "repeat_limit" {
 		t.Fatalf("the 4th run on the same input: %v", err)
+	}
+	// it waits until local midnight (UTC+7): from 10:00 and 15 s, about 14 hours
+	if e, _ := apierr.As(err); e.Extra["retry_after"] != 14*3600-15 {
+		t.Fatalf("retry_after = %v", e.Extra["retry_after"])
 	}
 	if _, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ.")); apiCode(err) != "repeat_limit" || a.fake.total() != calls {
 		t.Fatalf("refused runs reached the provider or ran: %v", err)
@@ -181,10 +186,13 @@ func TestAConversationStopsAtItsLimit(t *testing.T) {
 	// 1,500 used, 500 left: the follow-up's first request goes, its next one would pass what is left
 	c := call("list_findings", `{}`)
 	a.fake.play(turn{calls: []provider.ToolCall{c}}, turn{text: "Never reached."})
-	a.askIn("operator", conv, "Which of those has findings?", 409, "run_limit")
+	stop := a.askIn("operator", conv, "Which of those has findings?", 409, "conversation_limit") // the conversation's limit stopped it, not the run's
+	if msg, _ := stop["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "this conversation reached its limit of 2,000 tokens partway through this question, which used 1,500") {
+		t.Fatalf("stop = %q", msg)
+	}
 	// the stopped question is a turn of the conversation, with no answer, the limit's sentence and the tokens it spent
 	turns := list(a.want("GET", "/ai/conversations/"+conv, "operator", "", 200, "")["turns"])
-	if last := turns[len(turns)-1].(map[string]any); len(turns) != 2 || last["model"] != "" || !strings.Contains(fmt.Sprint(last["answer"]), "one run may use at most 500") || last["tokens"].(map[string]any)["input"] != float64(1200) {
+	if last := turns[len(turns)-1].(map[string]any); len(turns) != 2 || last["model"] != "" || !strings.Contains(fmt.Sprint(last["answer"]), "reached its limit of 2,000") || last["tokens"].(map[string]any)["input"] != float64(1200) {
 		t.Fatalf("turns = %v", turns)
 	}
 	a.fake.play(turn{text: "SRV-AD."})
@@ -196,5 +204,28 @@ func TestAConversationStopsAtItsLimit(t *testing.T) {
 	a.askIn("operator", "", "Which devices are not approved yet?", 200, "") // a new conversation
 	if got := a.want("GET", "/ai/config", "viewer", "", 200, ""); got["conversation_limit"] != float64(2000) {
 		t.Fatalf("conversation limit = %v", got["conversation_limit"])
+	}
+}
+
+// One research of a CVE is one run: its layers share the run limit, so an escalation cannot spend the limit once per layer. A
+// person's "Research deeper" is held the same way.
+func TestTheLayersOfOneResearchShareTheRunLimit(t *testing.T) {
+	a := researchSetup(t, ai.ResearchBalanced, true)
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"run_limit":1500}`, 200, "")
+	la := &layerAnswers{by: map[string]string{"Quick": verdict("unsure", "medium", ""), "Strong": verdict("affected", "high", vendorSentence)},
+		texts: map[string][]string{"Strong": {"The advisory says: " + vendorSentence}}}
+	a.fake.research = la.answer // 1,100 tokens a layer: the strong layer would take the research past 1,500
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq)
+	if err != nil && apiCode(err) != "run_limit" {
+		t.Fatalf("research: %v", err)
+	}
+	if len(la.calls) != 1 || la.calls[0] != "Quick" || ans.Layer == ai.LayerStrong {
+		t.Fatalf("calls %v, layer %s: the strong layer was asked", la.calls, ans.Layer)
+	}
+	// off: the research escalates as it would
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"run_limit":null}`, 200, "")
+	la.calls = nil
+	if _, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq); err != nil || len(la.calls) != 2 {
+		t.Fatalf("without the limit: calls %v, %v", la.calls, err)
 	}
 }

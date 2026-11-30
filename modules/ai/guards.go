@@ -143,7 +143,7 @@ func (s *Service) checkRepeat(ctx context.Context, spec JobSpec) error {
 		s.cfg.Log.WarnContext(ctx, "ai: a background job keeps running on the same input; refused for the rest of the day", "job", string(spec.Job), "runs", limit)
 	}
 	return apierr.New(http.StatusTooManyRequests, "repeat_limit", fmt.Sprintf("The background AI job %s already ran %d times today on exactly the same input, which looks like a loop, so Vedette stopped it for the rest of the day. Nothing was sent. An administrator can change the limit in Settings, AI assistant, Safety limits.",
-		spec.Job.Name(), limit)).With("retry_after", int(time.Until(now.AddDate(0, 0, 1)).Seconds()))
+		spec.Job.Name(), limit)).With("retry_after", max(int(time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, s.loc).Sub(now).Seconds()), 1)) // the count starts again at local midnight
 }
 
 // pauseState is what ai_setting key `ai_pause` keeps while background jobs are paused by the hourly limit.
@@ -222,18 +222,36 @@ func (s *Service) checkHourly(ctx context.Context, job Job) error {
 		number(p.Tokens), number(p.Limit))).With("retry_after", 3600)
 }
 
-// startPause saves the pause and says so once: the audit log, the box log and the alert channels (when they are on).
+// startPause saves the pause and says so once: the audit log, the box log and the alert channels (when they are on). Two background
+// runs that pass the limit at the same moment pause once: only the one whose row goes in says so; the other reads the saved pause.
 func (s *Service) startPause(ctx context.Context, job Job, used, limit int) (*pauseState, error) {
 	now := s.cfg.Clock()
 	p := &pauseState{At: FormatTS(now), Tokens: used, Limit: limit}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return nil, fmt.Errorf("ai: encode the pause: %w", err)
+	}
 	wctx := context.WithoutCancel(ctx)
+	first := false
 	if err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
-		if err := upsertSetting(wctx, tx, "ai_pause", p, now, "system"); err != nil {
-			return err
+		r, err := tx.ExecContext(wctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES ('ai_pause', ?, ?, 'system') ON CONFLICT (key) DO NOTHING`,
+			string(raw), store.FormatTS(now))
+		if err != nil {
+			return err //nolint:wrapcheck // wrapped below
 		}
+		if n, _ := r.RowsAffected(); n == 0 {
+			return nil // paused already by another run
+		}
+		first = true
 		return s.auditTx(wctx, tx, "system", "ai.pause", string(job), fmt.Sprintf("%d tokens in the last hour, hourly limit %d: background AI jobs paused.", used, limit))
 	}); err != nil {
 		return nil, fmt.Errorf("ai: pause background jobs: %w", err)
+	}
+	if !first {
+		if cur, err := s.pause(ctx); err == nil && cur != nil {
+			return cur, nil
+		}
+		return p, nil
 	}
 	s.cfg.Log.WarnContext(ctx, "ai: background AI jobs paused by the hourly limit", "tokens_last_hour", used, "hourly_limit", limit)
 	if s.cfg.Alert != nil {

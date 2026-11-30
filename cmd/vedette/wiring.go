@@ -490,6 +490,22 @@ func (a findingsFeeds) Listed(ctx context.Context, cves []string) (map[string]bo
 	return out, nil
 }
 
+// ListedDistro is the distributions' word on these CVEs of the exploited lists (findings.Feeds.ListedDistro), read for those alone;
+// a CVE not listed, or with no word, is absent. It reads the catalogue whether the feeds module is on or not, as Vulns does.
+func (a findingsFeeds) ListedDistro(ctx context.Context, cves []string) (map[string][]findings.DistroFix, error) {
+	got, err := a.st.KevDistroFixesOf(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string][]findings.DistroFix, len(got))
+	for cve, ds := range got {
+		for _, d := range ds {
+			out[cve] = append(out[cve], findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
+		}
+	}
+	return out, nil
+}
+
 // Vulns returns the CISA list for matching, each CVE with the NVD affected versions feeds pulled (nvd-kev), or
 // those of the CNA's CVE.org record when NVD has none (cve-org). A CVE with neither has none, and findings then
 // cannot decide by version.
@@ -616,6 +632,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 			return nil, err
 		}
 	} else {
+		only = slices.Compact(slices.Sorted(slices.Values(only))) // each CVE once: one entry each, whatever the caller repeats
 		if r.rows, err = a.st.KevVulnsByCVE(ctx, only); err != nil {
 			return nil, err
 		}

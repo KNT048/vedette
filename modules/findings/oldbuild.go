@@ -62,11 +62,13 @@ func (s *Service) markOlderBuilds(ctx context.Context, items []PossibleItem, rs 
 		return
 	}
 	recs := map[string]CVERecordText{} // a CVE absent: its record could not be read, never quiet
+	read := false
 	if rr, ok := s.cfg.Checker.(RecordsReader); ok {
 		if got, err := rr.Records(ctx, cands); err == nil {
-			recs = got
+			recs, read = got, true
 		}
-	} else {
+	}
+	if !read { // one at a time, also when the read of all of them failed: a record that cannot be read leaves out its own CVE alone
 		for _, cve := range cands {
 			if rec, err := s.cfg.Checker.Record(ctx, cve); err == nil {
 				recs[cve] = rec

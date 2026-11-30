@@ -200,6 +200,20 @@ func (f *fakeFeeds) Listed(ctx context.Context, cves []string) (map[string]bool,
 	return out, nil
 }
 
+func (f *fakeFeeds) ListedDistro(ctx context.Context, cves []string) (map[string][]DistroFix, error) {
+	vs, err := f.Vulns(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]DistroFix{}
+	for _, v := range vs {
+		if slices.Contains(cves, v.CVE) && len(v.Distro) > 0 {
+			out[v.CVE] = v.Distro
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeFeeds) Vulns(context.Context) ([]Vuln, error) {
 	if f.vulnsErr != nil {
 		if err := f.vulnsErr(); err != nil {

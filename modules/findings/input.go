@@ -535,34 +535,18 @@ func (s *Service) openQuestions(ctx context.Context, device string) ([]Question,
 	return out, rows.Err()
 }
 
-// distroWordsOf is the distributions' word on these CVEs of the exploited lists, for the answers of a platform question: the list's
-// entries of those alone (Feeds.MatchSet of them), never the whole list. A CVE not on the lists has none, as before.
+// distroWordsOf is the distributions' word on these CVEs of the exploited lists, for the answers of a platform question: read for those
+// alone (Feeds.ListedDistro), never the whole list. A CVE not on the lists has none, as before.
 func (s *Service) distroWordsOf(ctx context.Context, cves []string) (map[string][]DistroFix, error) {
-	out := map[string][]DistroFix{}
 	if len(cves) == 0 {
-		return out, nil
+		return map[string][]DistroFix{}, nil
 	}
-	listed, err := s.cfg.Feeds.Listed(ctx, cves)
+	out, err := s.cfg.Feeds.ListedDistro(ctx, cves)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the exploited list: %w", err)
 	}
-	var keep []string
-	for _, c := range cves {
-		if listed[c] {
-			keep = append(keep, c)
-		}
-	}
-	if len(keep) == 0 {
-		return out, nil
-	}
-	vs, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(nil, keep))
-	if err != nil {
-		return nil, fmt.Errorf("findings: reading the exploited list: %w", err)
-	}
-	for _, v := range vs {
-		if listed[v.CVE] && len(v.Distro) > 0 {
-			out[v.CVE] = v.Distro
-		}
+	if out == nil {
+		out = map[string][]DistroFix{}
 	}
 	return out, nil
 }

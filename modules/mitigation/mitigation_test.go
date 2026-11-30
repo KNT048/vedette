@@ -84,6 +84,9 @@ func (fakeFeeds) CVSS(context.Context, []string) (map[string]findings.CVSS, erro
 
 func (fakeFeeds) Vulns(context.Context) ([]findings.Vuln, error)            { return nil, nil }
 func (fakeFeeds) Listed(context.Context, []string) (map[string]bool, error) { return nil, nil }
+func (fakeFeeds) ListedDistro(context.Context, []string) (map[string][]findings.DistroFix, error) {
+	return nil, nil
+}
 func (fakeFeeds) MatchSet(context.Context, findings.MatchScope) ([]findings.Vuln, error) {
 	return nil, nil
 }

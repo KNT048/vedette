@@ -76,10 +76,10 @@ type Service struct {
 	rematched atomic.Int64
 	cfg       ServiceConfig
 	now       func() time.Time
-	gen       atomic.Uint64          // counts committed writes: GET /findings/overview computes a new answer when it moves (overview.go)
-	onChange  atomic.Pointer[func()] // asks the overview for a new answer after each write (changed); nil until Home is served
-	stamps    stamps                 // each device's match stamp of its last full match (matchstamp.go)
-	covers    covers                 // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
+	gen       atomic.Uint64                         // counts committed writes: GET /findings/overview computes a new answer when it moves (overview.go)
+	onChange  atomic.Pointer[func(context.Context)] // asks the overview for a new answer after each write (changed); nil until Home is served
+	stamps    stamps                                // each device's match stamp of its last full match (matchstamp.go)
+	covers    covers                                // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
 	// gateShadow: record the closing gate's answer in shadow beside each closing step (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
 	check      checkState     // the one check of possible findings at a time (possiblecheck.go)
@@ -131,7 +131,7 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 	if err != nil {
 		return err
 	}
-	s.changed()
+	s.changed(ctx)
 	if s.cfg.Publisher == nil {
 		return nil
 	}
@@ -147,10 +147,10 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 }
 
 // changed counts a committed change of the findings (Service.gen) and asks the overview for a new answer, if Home was served.
-func (s *Service) changed() {
+func (s *Service) changed(ctx context.Context) {
 	s.gen.Add(1)
 	if f := s.onChange.Load(); f != nil {
-		(*f)()
+		(*f)(ctx)
 	}
 }
 

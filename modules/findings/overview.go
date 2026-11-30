@@ -115,7 +115,7 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	default:
 		o = *c.val
 		o.Stale = true
-		h.wakeRefresher()
+		h.wakeRefresher(ctx)
 	}
 	if src.Incidents != nil && notifyOn {
 		open, urgent, err := src.Incidents(ctx)
@@ -163,21 +163,22 @@ func (h *FindingHandlers) startRefresher() {
 }
 
 // afterWrite asks for a new answer after a write of the service: the refresher waits for the writes to be quiet.
-func (h *FindingHandlers) afterWrite() {
+func (h *FindingHandlers) afterWrite(ctx context.Context) {
 	h.refreshAsks.Add(1)
-	h.wakeRefresher()
+	h.wakeRefresher(ctx)
 }
 
-// wakeRefresher makes sure a refresher runs (a request found the kept answer due); a running one covers it.
-func (h *FindingHandlers) wakeRefresher() {
+// wakeRefresher makes sure a refresher runs (a request found the kept answer due); a running one covers it. The refresher outlives
+// the request or write that started it: it keeps ctx's values, not its end.
+func (h *FindingHandlers) wakeRefresher(ctx context.Context) {
 	if h.refreshing.CompareAndSwap(false, true) {
-		go h.refresher()
+		go h.refresher(context.WithoutCancel(ctx))
 	}
 }
 
 // refresher waits until no write came for overviewQuiet (at most overviewMaxWait: a match pass writes device after device),
 // computes the answer, and goes again while writes came during the computation; then it ends.
-func (h *FindingHandlers) refresher() {
+func (h *FindingHandlers) refresher(base context.Context) {
 	for {
 		seen, start := h.refreshAsks.Load(), time.Now()
 		for {
@@ -192,7 +193,7 @@ func (h *FindingHandlers) refresher() {
 		h.mu.RLock()
 		src := h.home
 		h.mu.RUnlock()
-		ctx, cancel := context.WithTimeout(context.Background(), overviewTimeout)
+		ctx, cancel := context.WithTimeout(base, overviewTimeout)
 		if _, err := h.refreshOverview(ctx, src); err != nil {
 			h.svc.cfg.Log.WarnContext(ctx, "findings: computing Home's overview in the background failed", "error", err)
 		}

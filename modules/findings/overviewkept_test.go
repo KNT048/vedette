@@ -29,12 +29,12 @@ func TestOverview_TheKeptAnswerAtOnceANewOneInTheBackground(t *testing.T) {
 		e.inv.mu.Lock()
 		e.inv.ignored = map[string]bool{"a-1": true}
 		e.inv.mu.Unlock()
-		e.svc.changed() // as every committed write of the service does
+		e.svc.changed(t.Context()) // as every committed write of the service does
 		if n, stale := openOnHome(t, e.fh); n != 1 || !stale {
 			t.Fatalf("right after the change: open %d stale %v, want the kept 1, stale", n, stale)
 		}
 		<-time.After(overviewQuiet / 2) // writes keep coming: the background waits for them to stop
-		e.svc.changed()
+		e.svc.changed(t.Context())
 		<-time.After(overviewQuiet / 2)
 		synctest.Wait()
 		if n, stale := openOnHome(t, e.fh); n != 1 || !stale {

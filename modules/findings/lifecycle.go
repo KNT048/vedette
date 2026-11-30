@@ -26,8 +26,8 @@ func (s *Service) DeviceDeleted(ctx context.Context, tx *sql.Tx, d lifecycle.Del
 }
 
 // DeleteCommitted drops the kept Home answer (overview.go): the deleted device's findings are gone.
-func (s *Service) DeleteCommitted(_ context.Context, _ lifecycle.Delete) {
-	s.changed()
+func (s *Service) DeleteCommitted(ctx context.Context, _ lifecycle.Delete) {
+	s.changed(ctx)
 }
 
 // deleteAsset removes the findings of a device in a write of its own (Reconcile: a device the inventory no longer has).
@@ -181,8 +181,8 @@ func (s *Service) DeviceMerged(ctx context.Context, tx *sql.Tx, m lifecycle.Merg
 }
 
 // MergeCommitted drops the kept Home answer (overview.go): the merged devices' findings changed.
-func (s *Service) MergeCommitted(_ context.Context, _ lifecycle.Merge) {
-	s.changed()
+func (s *Service) MergeCommitted(ctx context.Context, _ lifecycle.Merge) {
+	s.changed(ctx)
 }
 
 // foldFinding folds finding gone into finding kept and deletes gone: its events are copied onto kept (the table is append-only; same

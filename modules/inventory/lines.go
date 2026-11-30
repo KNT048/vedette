@@ -232,11 +232,22 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 	}
 	id.install = k
 	agentList := pl != nil && pl.agent
+	if len(cands) > 0 && strings.HasPrefix(k, installPackage) && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
+		// a package whose builder another source on this device states (the box's list beside osquery on the box) is that installation
+		line, stated, err := builderLine(ctx, tx, cands, first, pl)
+		if err != nil {
+			return "", err
+		}
+		if line != "" && pl.open(line, stated) {
+			pl.take(line, stated)
+			return line, nil
+		}
+	}
 	if len(cands) > 0 {
 		if agentList && pl.home != "" {
 			if i := slices.IndexFunc(cands, func(c lineCand) bool { return c.id == pl.home }); i >= 0 && pl.open(pl.home, k) {
 				c := cands[i]
-				if k != "" && c.install != k && !slices.ContainsFunc(cands, func(o lineCand) bool { return o.install == k }) {
+				if k != "" && c.install != k && !weaker(k, c.install) && !slices.ContainsFunc(cands, func(o lineCand) bool { return o.install == k }) {
 					// the same build under another key (another mirror, a repository it moved to): the line takes it
 					if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, c.id); err != nil {
 						return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
@@ -248,7 +259,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 		}
 		free := func(lineCand) bool { return false }
 		if k != "" && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
-			if free, err = freeFor(ctx, tx, cands, k, pl); err != nil {
+			if free, err = freeFor(ctx, tx, cands, k, first, pl); err != nil {
 				return "", err
 			}
 		}
@@ -266,7 +277,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 			}
 			lineID, claim = pickLine(blank, "", first, nil, nil)
 		}
-		if claim {
+		if claim && !weaker(k, installOfLine(cands, lineID)) {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, lineID); err != nil {
 				return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
 			}

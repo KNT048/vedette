@@ -178,10 +178,13 @@ var selfcheckCases = map[string]selfcheckCase{
 			{1: {"install": "distro", "product_key": "acme|other"}}, {1: {"install": ""}}}},
 	"inventory.line_is_one_installation": {rule: "a line's readings are of at most one known installation",
 		holds: []row{plantLine("s1", "acme|db", "", "8.3.27"),
-			{"inv_software_reading", map[string]any{"software_id": "s1", "source": "osquery", "instance": "@8.3.27-1", "version": "8.3.27", "packaged": 1,
-				"pkg_meta": `{"origin":"distribution"}`}},
-			{"inv_software_reading", map[string]any{"software_id": "s1", "source": "osquery", "instance": "@8.3.27-2", "version": "8.3.27", "packaged": 1}}},
+			{"inv_software_reading", map[string]any{"software_id": "s1", "source": "box", "instance": "@8.3.27-1", "version": "8.3.27", "packaged": 1,
+				"pkg_source": "acme-db", "pkg_meta": `{"origin":"distribution"}`}},
+			// osquery on the same machine reads no apt archive: the same source package, its builder not stated
+			{"inv_software_reading", map[string]any{"software_id": "s1", "source": "osquery", "instance": "@8.3.27-2", "version": "8.3.27", "packaged": 1,
+				"pkg_source": "acme-db"}}},
 		breaks: []edit{{2: {"pkg_meta": `{"origin":"vendor","repo_host":"pkg.acme.example"}`}}, // another build hides on the line
+			{2: {"pkg_source": "acme-db-vendor", "version": "8.3.28"}}, // another package, its builder not stated
 			{2: {"packaged": 0}}}, // a copy outside any package
 		alsoHold: []edit{{2: {"pkg_meta": `{"origin":"distribution"}`}}, // two releases of one installation
 			{2: {"source": "nmap", "packaged": 0}}}}, // a scan tells no installation

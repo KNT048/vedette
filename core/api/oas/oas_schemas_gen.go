@@ -122182,7 +122182,9 @@ type FindingsGetFindingsOverviewOK struct {
 	First []FindingsGetFindingsOverviewOKFirstItem `json:"first"`
 	// Null when there is none in the last 7 days, or Notifications is off.
 	FirstRunSummary NilFindingsGetFindingsOverviewOKFirstRunSummary `json:"first_run_summary"`
-	GeneratedAt     time.Time                                       `json:"generated_at"`
+	// When the box counted this answer. The box keeps its last answer, across a restart too, and answers
+	// with it at once while it counts the next one (incidents are read at every call).
+	GeneratedAt time.Time `json:"generated_at"`
 	// Null when Notifications is off.
 	Incidents NilFindingsGetFindingsOverviewOKIncidents `json:"incidents"`
 	// Devices that wait for an answer in Needs your input: one per device card or device not added that
@@ -122192,6 +122194,9 @@ type FindingsGetFindingsOverviewOK struct {
 	// Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings
 	// · 16 possible".
 	Possible FindingsGetFindingsOverviewOKPossible `json:"possible"`
+	// A newer answer is being counted (findings changed, or the kept one is over a minute old): these
+	// counts are those of generated_at; ask again in a few seconds.
+	Stale bool `json:"stale"`
 	// Open findings at the end of each of the last 30 days of the organization time zone, oldest first;
 	// the last is now.
 	Trend []int `json:"trend"`
@@ -122244,6 +122249,11 @@ func (s *FindingsGetFindingsOverviewOK) GetOpen() FindingsGetFindingsOverviewOKO
 // GetPossible returns the value of Possible.
 func (s *FindingsGetFindingsOverviewOK) GetPossible() FindingsGetFindingsOverviewOKPossible {
 	return s.Possible
+}
+
+// GetStale returns the value of Stale.
+func (s *FindingsGetFindingsOverviewOK) GetStale() bool {
+	return s.Stale
 }
 
 // GetTrend returns the value of Trend.
@@ -122299,6 +122309,11 @@ func (s *FindingsGetFindingsOverviewOK) SetOpen(val FindingsGetFindingsOverviewO
 // SetPossible sets the value of Possible.
 func (s *FindingsGetFindingsOverviewOK) SetPossible(val FindingsGetFindingsOverviewOKPossible) {
 	s.Possible = val
+}
+
+// SetStale sets the value of Stale.
+func (s *FindingsGetFindingsOverviewOK) SetStale(val bool) {
+	s.Stale = val
 }
 
 // SetTrend sets the value of Trend.

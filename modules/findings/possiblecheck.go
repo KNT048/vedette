@@ -1036,7 +1036,7 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 	}); err != nil {
 		s.cfg.Log.WarnContext(ctx, "findings: auditing a check failed", "error", err)
 	}
-	s.gen.Add(1)
+	s.changed()
 }
 
 func mapsKeys[K comparable, V any](m map[K]V) func(func(K) bool) {

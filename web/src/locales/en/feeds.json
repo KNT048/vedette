@@ -413,6 +413,7 @@
     "toFindings_other": "See the {{count}} findings"
   },
   "dash": {
+    "staleCounts": "Counts from {{time}}; newer counts are on the way",
     "label": "Today at a glance",
     "loading": "Loading today at a glance",
     "open_one": "open finding on {{devices}}",

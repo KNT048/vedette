@@ -51,6 +51,7 @@ var jsonColumnAllowList = []string{
 	"fnd_finding.evidence",
 	"fnd_finding_event.detail",
 	"fnd_line_research.detail",   // the steps of one research (models, tokens, pages read), read whole beside its reading
+	"fnd_overview_kept.body",     // Home's last answer, read whole at a start (overview.go)
 	"fnd_possible_check.detail",  // the undecided reason and the evidence that blocked a decision, read whole for an audit
 	"fnd_possible_check.sources", // the pages a check read, shown whole beside its verdict
 	"fnd_question.detail",

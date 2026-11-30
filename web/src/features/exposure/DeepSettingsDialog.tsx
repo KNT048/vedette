@@ -10,6 +10,7 @@ import { Input, Label } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { useCan } from '@/lib/session'
 import { useGreenbone, useSaveDeepSettings } from './api'
 import { MAX_SKIP_PATHS, MAX_SKIP_PORTS } from './contract'
@@ -141,7 +142,7 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
         <form onSubmit={submit} noValidate className="grid gap-5">
           {stored.problem ? <p role="alert" className="text-sm text-danger">{t('deepSettings.problem', { problem: stored.problem })}</p> : null}
           {!admin ? <p className="text-meta text-muted">{t('common:needRole', { role: t('common:role.admin') })}</p> : null}
-          {!node.deep ? <p className="text-meta text-muted">{t('deepSettings.needTerms')}</p> : null}
+          {!node.deep ? <InfoLine className="text-meta text-muted" topic={t('terms.title')} info={t('deepSettings.needTermsInfo')}>{t('deepSettings.needTerms')}</InfoLine> : null}
           <fieldset disabled={!admin || save.isPending} className="grid gap-5">
             <legend className="sr-only">{t('deepSettings.title', { value: node.value })}</legend>
             {GROUPS.map((g) => {

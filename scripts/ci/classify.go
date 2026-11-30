@@ -46,6 +46,7 @@ var rules = []rule{
 	{"web/src/features/inventory/installScripts.ts", Result{true, true}},   // modules/agent-intake/install_test.go: the served scripts and OSQUERY_VERSION equal the GUI's
 	{"web/src/features/inventory/scripts/osquery.sh", Result{true, true}},  // the same test renders the GUI template
 	{"web/src/features/inventory/scripts/osquery.ps1", Result{true, true}}, // the same
+	{"web/src/features/inventory/mocks.ts", Result{true, true}},            // the same test: the mock's package hashes equal deploy/osquery/PINS
 	{"web/src/locales/en/core.json", Result{true, true}},                   // modules/core/auditlabels_test.go: every audit action has a label
 	{"web/src/lib/zoneNames.ts", Result{true, true}},                       // core/orgtime/zonenames_test.go: the web's zone aliases equal CanonicalZone's
 	{"web/src/locales/en/common.json", Result{true, true}},                 // modules/manifests_test.go: every module has a display name

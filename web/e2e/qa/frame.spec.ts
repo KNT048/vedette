@@ -13,7 +13,7 @@ const PAGES = [
   { path: '/findings', second: 'Accepted risk', id: 'accepted', other: 'Handled' },
   { path: '/reports', second: 'Data protection assessment', id: 'pdpl', other: 'Weekly report' },
   // The other core-side pages on the frame
-  { path: '/honeypot', second: 'Services', id: 'services', other: 'Tokens' },
+  { path: '/honeypot', second: 'Services', id: 'services', other: 'Bait tokens' },
   { path: '/incidents', second: 'Resolved', id: 'resolved', other: 'Open' },
   // exposure: the list and one IP target (Results is the first tab, Ownership the second)
   { path: '/exposure', second: 'Open exposures', id: 'open', other: 'Targets' },

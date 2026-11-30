@@ -26,7 +26,7 @@
     "overview": "Overview",
     "trapIps": "Trap IPs",
     "services": "Services",
-    "tokens": "Tokens",
+    "tokens": "Bait tokens",
     "hits": "Hits",
     "attention": "need attention"
   },
@@ -524,66 +524,6 @@
     "bodyInfo": "There is no vedette-host to run the honeypot container and its Trap IPs, so no trap can listen here and nothing on this page would be covered. Use the appliance install to run traps.",
     "modules": "Turn the module off in Settings, Modules",
     "modulesWhy": "It is still turned on here."
-  },
-  "coverage": {
-    "title": "Is this enough?",
-    "description": "Which common attacker moves traps and tokens can see.",
-    "descriptionInfo": "It is a guide, not a score.",
-    "notListening": "No Trap IP is listening yet: only URL tokens can alert.",
-    "notListeningInfo": "The box answers URL token links itself. The traps, fake credentials and decoy files see nothing until a Trap IP listens. Add a Trap IP and check that its status says Listening.",
-    "listLabel": "Coverage by attacker move",
-    "level": {
-      "covered": "Covered",
-      "partial": "Partly",
-      "none": "Not covered"
-    },
-    "openLogs": "Open Logs",
-    "fix": {
-      "addSmb": "Add a file server Trap IP (SMB)",
-      "addLogin": "Add a Linux server Trap IP (SSH)",
-      "addSecond": "Add a second Trap IP",
-      "addToken": "Turn on a decoy",
-      "addTrap": "Add a Trap IP"
-    },
-    "row": {
-      "lateral": {
-        "move": "Moving sideways to file shares",
-        "how": "Trap IPs with SMB and decoy files on shares catch someone browsing for data.",
-        "howNoSmb": "No listening Trap IP has SMB, so nothing catches someone browsing shares."
-      },
-      "credentials": {
-        "move": "Using stolen or guessed credentials",
-        "how": "Fake credentials alert on any login attempt. Real accounts that were stolen are not seen.",
-        "howNoLogin": "No listening Trap IP has a login service, so fake credentials go untried.",
-        "howNoLoginInfo": "Login services: SSH, RDP, a database, FTP, Telnet, a web or proxy login."
-      },
-      "scanning": {
-        "move": "Scanning the network for targets",
-        "how": "A sweep across the Trap IPs raises one alert that names the source.",
-        "howOneTrap": "One Trap IP alerts when scanned; the named sweep alert needs two.",
-        "howOneTrapInfo": "The single sweep alert that names the source needs two or more listening Trap IPs."
-      },
-      "documents": {
-        "move": "Opening or following bait",
-        "how": "Decoy files and URL tokens alert when opened.",
-        "howNoTrap": "URL tokens alert when opened. Decoy files need a listening Trap IP.",
-        "howNoBait": "No decoy file or URL token yet, so nothing alerts when bait is opened."
-      },
-      "outbound": {
-        "move": "Talking to known-bad addresses",
-        "how": "Not a trap job: the Logs page matches SPAN metadata and syslog against the threat lists.",
-        "howNoSpan": "Not a trap job: the Logs page matches syslog against the threat lists."
-      },
-      "endpoint": {
-        "move": "Malware or tools running on a computer",
-        "how": "Traps do not watch what happens on endpoints. Use endpoint protection for that."
-      },
-      "email": {
-        "move": "Phishing and mailbox takeover",
-        "how": "Traps and tokens do not see email. Use your mail provider's protection."
-      }
-    },
-    "note": "Traps catch an intruder who is already inside and touches something. They do not stop a break-in. More varied bait in more places gives better odds."
   },
   "testAlert": {
     "sent": "Test alert sent by {{channels}}: check that it arrived.",

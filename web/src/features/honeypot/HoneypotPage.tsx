@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useModules } from '@/lib/modules'
-import { useHits, useOverview, useTestHit, useTokens } from './api'
+import { useHits, useOverview, useTestHit } from './api'
 import { testAlertToast } from './testAlert'
 import { hitName } from './hitName'
 import { RespondLink } from './hitParts'
@@ -21,7 +21,6 @@ import { notOffered } from '@/lib/v1'
 import { RowTitle } from '@/components/common/ListParts'
 import TrapIpsTab from './TrapIps'
 import TokensSection from './Tokens'
-import CoverageSection from './Coverage'
 import { portLabel } from './presets'
 import { TrapStateChip } from './TrapStateChip'
 import type { Hit, HpOverview, HpService, Trap } from './types'
@@ -82,8 +81,8 @@ function HoneypotBody() {
               <PageTabs label={t('tabs.label')} tabs={[
                 { id: 'overview', label: t('tabs.overview'), panel: <OverviewTab data={data} lan={lan} /> },
                 { id: 'trap-ips', label: t('tabs.trapIps'), panel: <TrapIpsTab hits={hits.data?.items ?? []} lan={lan} lanKnown={!!data.lan} smbName={data.smb_name} />, badge: { count: data.trap_ips.failing, label: t('tabs.attention') } },
-                { id: 'services', label: t('tabs.services'), panel: <ServicesTab data={data} /> },
                 { id: 'tokens', label: t('tabs.tokens'), panel: <TokensSection /> },
+                { id: 'services', label: t('tabs.services'), panel: <ServicesTab data={data} /> },
                 { id: 'hits', label: t('tabs.hits'), panel: (
                   <Section id="hits" label={t('hits.title')} description={t('hits.description')} info={t('hits.descriptionInfo')}>
                     <QueryState query={hits}>{(h) => <HitsTable items={h.items} anyTrapOn={data.trap_ips.enabled > 0} />}</QueryState>
@@ -101,7 +100,6 @@ function HoneypotBody() {
 function OverviewTab({ data, lan }: { data: HpOverview; lan: string }) {
   const { t } = useTranslation('honeypot')
   const admin = useCan('admin') // #trap-ip-add is an administrator's button: anyone else lands on the tab (#875)
-  const tokens = useTokens()
   return (
     <>
       {data.trap_ips.total === 0 ? (
@@ -114,8 +112,6 @@ function OverviewTab({ data, lan }: { data: HpOverview; lan: string }) {
         </EmptyState>
       ) : null}
       <ExclusionSection data={data} />
-      <CoverageSection services={data.traps.filter((tr) => tr.state === 'listening').map((tr) => tr.service)} listeningIps={data.trap_ips.listening}
-        bait={tokens.data?.items.filter((k) => k.type === 'file' || k.type === 'url').length} admin={admin} />
     </>
   )
 }

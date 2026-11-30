@@ -27,6 +27,8 @@ import { fetchOlderEvents, useBadConnections, useDigest, useEvents, useSetRetent
 import { CATALOG } from './catalog'
 import { LAN_RANGE } from './places'
 import { BoxCertificate, ConfigDialog, DeleteDialog, SourceFormDialog } from './SourceDialogs'
+import { KeptLine, StorageLimitRow } from './StorageLimit'
+import { ratePerDay } from './storage'
 import type { IocPair, EventsResponse, EventWindow, LogEvent, LogSource, NewItem, Proto, SourcesResponse, SpikeItem } from './types'
 import { ListToolbar, RowTitle } from '@/components/common/ListParts'
 
@@ -416,17 +418,22 @@ function sizeText(n: number) {
   return `${n} B`
 }
 
-function RetentionSection({ days, linesPerHour, logsBytes, freeBytes }: { days: number; linesPerHour: number; logsBytes: number | null; freeBytes: number | null }) {
+function RetentionSection({ s, linesPerHour }: { s: SourcesResponse; linesPerHour: number }) {
   const { t } = useTranslation('logs')
   const set = useSetRetention()
   const isAdmin = useCan('admin')
-  const mb = fmtNumber(Math.max(1, Math.round((linesPerHour * 24 * days * 220) / 1e6)))
+  const days = s.retention_days
+  // The size of the retention at the rate measured from what is kept; before an hour of logs, a guess from the lines per hour.
+  const rate = ratePerDay(s)
+  const mb = fmtNumber(Math.max(1, Math.round(rate !== null ? (rate * days) / 1e6 : (linesPerHour * 24 * days * 220) / 1e6)))
   const [pending, setPending] = useState<number | null>(null)
   // A longer time is saved from the list at once (a refusal toasts); a shorter one is confirmed in a dialog, which shows a refusal and stays open.
   const lengthen = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(er instanceof ApiError ? er.message : String(er)) })
   const shorten = (n: number) => set.mutate(n, { onSuccess: () => { toast.success(t('retention.saved')); setPending(null) } })
+  const logsBytes = s.logs_bytes ?? null
+  const freeBytes = s.disk_free_bytes ?? null
   return (
-    <Section id="retention" label={t('retention.title')} description={linesPerHour > 0 ? t('retention.description', { days, mb }) : t('retention.descriptionNone')}>
+    <Section id="retention" label={t('retention.title')} description={rate !== null || linesPerHour > 0 ? t('retention.description', { days, mb }) : t('retention.descriptionNone')}>
       <Card className="max-w-xl">
       <Field label={t('retention.label')} htmlFor="ret-days" className="max-w-xs">
         <Select id="ret-days" value={days} disabled={!isAdmin || set.isPending} title={isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })}
@@ -434,7 +441,9 @@ function RetentionSection({ days, linesPerHour, logsBytes, freeBytes }: { days: 
           {[7, 30, 90, 180].map((n) => <option key={n} value={n}>{t('retention.option', { n })}</option>)}
         </Select>
       </Field>
-      <dl className="mt-4 grid max-w-xs grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+      <KeptLine s={s} />
+      <dl className="mt-4 grid max-w-xs grid-cols-[auto_1fr] items-center gap-x-6 gap-y-1 text-sm">
+        <StorageLimitRow s={s} />
         <dt className="text-muted">{t('retention.usedLabel')}</dt><dd className="text-right">{logsBytes === null ? t('retention.unknown') : sizeText(logsBytes)}</dd>
         <dt className="text-muted">{t('retention.freeLabel')}</dt><dd className="text-right">{freeBytes === null ? t('retention.unknown') : sizeText(freeBytes)}</dd>
       </dl>
@@ -504,7 +513,7 @@ function Content() {
     { value: `${receiving} / ${sourceList.length}`, label: t('kpi.sources'), to: '?tab=sources' },
     { value: fmtNumber(sourceList.reduce((n, x) => n + x.lines_per_hour, 0)), label: t('kpi.lines'), to: '?tab=events' },
   ] : []
-  const retention = sources.data ? [{ id: 'retention', label: t('tabs.retention'), panel: <RetentionSection days={sources.data.retention_days} linesPerHour={sourceList.reduce((n, x) => n + x.lines_per_hour, 0)} logsBytes={sources.data.logs_bytes ?? null} freeBytes={sources.data.disk_free_bytes ?? null} /> }] : []
+  const retention = sources.data ? [{ id: 'retention', label: t('tabs.retention'), panel: <RetentionSection s={sources.data} linesPerHour={sourceList.reduce((n, x) => n + x.lines_per_hour, 0)} /> }] : []
   const sourcesTab = { id: 'sources', label: t('tabs.sources'), panel: <SourcesSection /> }
   return (
     <>

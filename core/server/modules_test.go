@@ -343,6 +343,7 @@ var contractRoutes = map[string][]string{
 		"PUT /logs/retention",
 		"PUT /logs/siem",
 		"PUT /logs/sources/{id}",
+		"PUT /logs/storage-limit",
 	},
 	"mcp-server": {
 		"DELETE /core/mcp/tokens/{id}",

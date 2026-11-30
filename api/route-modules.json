@@ -408,6 +408,7 @@
   "PUT /logs/retention": "logs",
   "PUT /logs/siem": "logs",
   "PUT /logs/sources/{id}": "logs",
+  "PUT /logs/storage-limit": "logs",
   "PUT /notify/channels/{type}": "notify",
   "PUT /notify/rules": "notify",
   "PUT /notify/triggers": "notify",

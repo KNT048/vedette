@@ -91,6 +91,23 @@ const unknownSenders = collection<UnknownSender[]>('logs_unknown_senders', () =>
   { ip: '192.168.10.3', proto: 'udp', count: 418, last_seen: new Date(Date.now() - 45e3).toISOString() },
 ], () => [])
 const retention = collection<{ days: number }>('logs_retention', () => ({ days: 30 }))
+// The storage limit (bytes, null = no limit). What is kept follows from it: a FortiGate that writes about 290 MB a day fills 4 GB in
+// about 13 days of the 30 kept, so the page shows the limit as the reason (the case of a real box, #1553).
+const storage = collection<{ max_bytes: number | null }>('logs_storage', () => ({ max_bytes: 4e9 }))
+const DISK = { total: 500e9, free: 212e9, floor: 20e9 }
+const RATE_PER_DAY = 290e6
+function kept() {
+  const { max_bytes } = storage.get()
+  const natural = RATE_PER_DAY * retention.get().days
+  const room = natural + DISK.free - DISK.floor
+  const cap = max_bytes === null ? room : Math.min(max_bytes, room)
+  const used = natural > cap ? cap * 0.9 : natural
+  const cut = natural > cap ? { by: max_bytes === null || room < max_bytes ? 'disk' as const : 'limit' as const, at: new Date(Date.now() - 40 * 60e3).toISOString() } : null
+  return {
+    max_bytes, logs_used_bytes: Math.round(used), logs_bytes: Math.round(used * 1.02), disk_free_bytes: DISK.free, disk_total_bytes: DISK.total, disk_floor_bytes: DISK.floor,
+    oldest_line_at: new Date(Date.now() - (used / RATE_PER_DAY) * 86400e3).toISOString(), space_cut: cut,
+  }
+}
 const siem = collection<Omit<SiemConfig, 'secret_last4' | 'secret_lost'> & { secret: string }>('logs_siem', () => ({
   enabled: false, format: 'syslog', host: '', port: 514, proto: 'udp', url: '', secret: '', events: ['findings', 'alerts'], last_test: null,
 }))
@@ -248,7 +265,7 @@ const publicSiem = (c: ReturnType<typeof siem.get>): SiemConfig => { const { sec
 export const handlers = [
   http.get(`${API}/logs/sources`, () => {
     const denied = guard('viewer'); if (denied) return denied
-    return HttpResponse.json({ box: { ...boxInfo(), tls: BOX_TLS }, sources: sources.get().map(toSource), retention_days: retention.get().days, logs_bytes: 48_300_000, disk_free_bytes: 212_000_000_000 })
+    return HttpResponse.json({ box: { ...boxInfo(), tls: BOX_TLS }, sources: sources.get().map(toSource), retention_days: retention.get().days, ...kept() })
   }),
 
   http.post(`${API}/logs/sources`, async ({ request }) => {
@@ -331,6 +348,16 @@ export const handlers = [
     retention.set({ days: Number(b.days) })
     audit('logs.retention', `${b.days} days`)
     return HttpResponse.json({ retention_days: Number(b.days) })
+  }),
+
+  http.put(`${API}/logs/storage-limit`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ max_bytes?: unknown }>(request)
+    const v = b.max_bytes
+    if (v !== null && (typeof v !== 'number' || !Number.isInteger(v) || v < 1e9 || v > 1e14)) return fail(400, 'bad_storage_limit', 'The storage limit must be from 1 GB to 100,000 GB, or no limit.')
+    storage.set({ max_bytes: v })
+    audit('logs.storage_limit', 'retention', v === null ? 'no limit' : `${v / 1e9} GB`)
+    return HttpResponse.json({ max_bytes: v })
   }),
 
   http.get(`${API}/logs/siem`, () => {

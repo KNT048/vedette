@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -90,7 +91,9 @@ type summaryOf struct {
 	infos    map[string]FindingInfo
 	notices  map[string][]string // finding id → the not_exploited or trigger_off notices that told it
 	heldOff  int                 // of ids, the exploited findings whose alert a trigger held back (the vulnerability trigger is off)
-	held     []heldIncident      // the open incidents with activity in the span that an alert trigger held back, most severe first
+	held     []heldIncident      // the open incidents an alert trigger held back that came in during the span, most severe first (heldLines)
+	heldBy   map[IncidentKind]int // all of them by kind (held lists at most summaryHeldLines)
+	heldN    int                  // all of them
 	updates  int                 // new findings with no sign of exploitation
 	devices  int                 // the devices of updates
 	review   int                 // AI answers that came in since the previous summary and wait for review
@@ -101,16 +104,17 @@ type summaryOf struct {
 
 // heldIncident is an incident an alert trigger kept from every channel (unsent=trigger_off), as the summary names it.
 type heldIncident struct {
+	id       string
 	kind     IncidentKind
 	title    string
 	severity Severity
 }
 
-// summaryHeldMax bounds the held incidents one summary reads; the rest are not counted by kind (the link opens Incidents, Not sent).
-const summaryHeldMax = 500
+// summaryHeldLines bounds the held incidents one summary reads to name; they are all counted.
+const summaryHeldLines = channel.MaxItems
 
 func (m summaryOf) empty() bool {
-	return len(m.ids) == 0 && len(m.held) == 0 && m.updates == 0 && m.review == 0 && m.tokens == 0 && m.exIssues == 0 && m.exPorts == 0
+	return len(m.ids) == 0 && m.heldN == 0 && m.updates == 0 && m.review == 0 && m.tokens == 0 && m.exIssues == 0 && m.exPorts == 0
 }
 
 // RunSummary is the body of the summary job: each summary the schedule marked is taken (sending, so a crash cannot send it twice),
@@ -167,7 +171,8 @@ func (s *Service) RunSummary(ctx context.Context) error {
 	return nil
 }
 
-// sendSummary builds the summary due at dueAt and sends it; the state it ends in (sent, empty, skipped).
+// sendSummary builds the summary due at dueAt and sends it; the state it ends in: sent (a channel delivered it), empty (nothing to
+// tell), skipped (found too late, no channel on, or no channel delivered it: its span goes to the next one).
 func (s *Service) sendSummary(ctx context.Context, id, dueAt string) (string, error) {
 	to, err := time.Parse(time.RFC3339, dueAt)
 	if err != nil {
@@ -203,6 +208,7 @@ func (s *Service) sendSummary(ctx context.Context, id, dueAt string) (string, er
 		return "skipped", nil
 	}
 	link := findingsListOf(summaryLayers(m))
+	delivered := false
 	for _, t := range types {
 		c, err := loadChannel(ctx, s.cfg.DB.Reader(), t)
 		var rec SendRecord
@@ -248,6 +254,22 @@ func (s *Service) sendSummary(ctx context.Context, id, dueAt string) (string, er
 		stop()
 		if err != nil {
 			return "", err
+		}
+		delivered = delivered || rec.OK
+	}
+	if !delivered { // no channel took it: what it was to tell is not told, so its span goes to the next summary (it starts at the last
+		// one told), and the incidents it counted stay untold
+		return "skipped", nil
+	}
+	if m.heldN > 0 { // the held incidents it counted are told: the next summaries do not count them again while they repeat
+		wctx, stop := detached(ctx)
+		err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(wctx, `UPDATE notify_incident AS i SET daily_summary_id = ? WHERE `+heldWhere, append([]any{id}, heldArgs(m.from, m.to)...)...)
+			return err
+		})
+		stop()
+		if err != nil {
+			return "", fmt.Errorf("notify: daily summary, mark the held incidents told: %w", err)
 		}
 	}
 	return "sent", nil
@@ -322,7 +344,7 @@ func (s *Service) buildSummary(ctx context.Context, from, to time.Time) (summary
 		}
 	}
 	slices.SortStableFunc(m.ids, func(a, b string) int { return m.infos[a].Layer - m.infos[b].Layer })
-	if m.held, err = s.heldIncidents(ctx, from, to); err != nil {
+	if m.held, m.heldBy, m.heldN, err = s.heldIncidents(ctx, from, to); err != nil {
 		return m, err
 	}
 	src := s.cfg.Summary
@@ -349,40 +371,69 @@ func (s *Service) buildSummary(ctx context.Context, from, to time.Time) (summary
 	return m, nil
 }
 
-// heldIncidents reads the incidents an alert trigger held back (#1383) that are still open and had activity in [from, to): the person
-// turned that kind off or set its minimum above them, so the summary is the one place outside the app that says they happened. Most
-// severe first, then newest.
-func (s *Service) heldIncidents(ctx context.Context, from, to time.Time) ([]heldIncident, error) {
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT kind, title, severity FROM notify_incident
-		WHERE status IN ('new', 'acknowledged') AND last_seen >= ? AND last_seen < ? AND unsent = ?
-		ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END, last_seen DESC, id
-		LIMIT ?`, store.FormatTS(from), store.FormatTS(to), string(UnsentTriggerOff), summaryHeldMax)
+// heldWhere picks the incidents an alert trigger held back (#1383) that a daily summary of [from, to) tells: still open, came in during
+// the span by the box's clock (active_at: when the box received it, so one that carries an older event time is not lost between two
+// spans; last_seen for rows older than active_at), never told by an earlier daily summary (daily_summary_id: one that keeps repeating is
+// counted once), and with no alert of it delivered since (a raise that met the trigger's minimum went as usual).
+const heldWhere = `i.status IN ('new', 'acknowledged') AND i.unsent = ? AND i.daily_summary_id IS NULL
+	AND COALESCE(i.active_at, i.last_seen) >= ? AND COALESCE(i.active_at, i.last_seen) < ?
+	AND NOT EXISTS (SELECT 1 FROM notify_send d WHERE d.kind = 'incident' AND d.ref_id = i.id AND d.ok = 1)`
+
+func heldArgs(from, to time.Time) []any {
+	return []any{string(UnsentTriggerOff), store.FormatTS(from), store.FormatTS(to)}
+}
+
+// heldIncidents reads what the summary of [from, to) tells of the incidents an alert trigger held back: the person turned that kind off
+// or set its minimum above them, so the summary is the one place outside the app that says they happened. The most severe and newest
+// summaryHeldLines to name, and all of them counted by kind.
+func (s *Service) heldIncidents(ctx context.Context, from, to time.Time) ([]heldIncident, map[IncidentKind]int, int, error) {
+	q := s.cfg.DB.Reader()
+	by, total := map[IncidentKind]int{}, 0
+	rows, err := q.QueryContext(ctx, `SELECT i.kind, count(*) FROM notify_incident i WHERE `+heldWhere+` GROUP BY i.kind`, heldArgs(from, to)...)
 	if err != nil {
-		return nil, fmt.Errorf("notify: daily summary, held incidents: %w", err)
+		return nil, nil, 0, fmt.Errorf("notify: daily summary, held incidents: %w", err)
+	}
+	for rows.Next() {
+		var kind string
+		var n int
+		if err := rows.Scan(&kind, &n); err != nil {
+			_ = rows.Close()
+			return nil, nil, 0, fmt.Errorf("notify: daily summary, held incidents: %w", err)
+		}
+		by[IncidentKind(kind)], total = n, total+n
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, nil, 0, fmt.Errorf("notify: daily summary, held incidents: %w", err)
+	}
+	if total == 0 {
+		return nil, by, 0, nil
+	}
+	rows, err = q.QueryContext(ctx, `SELECT i.id, i.kind, i.title, i.severity FROM notify_incident i WHERE `+heldWhere+`
+		ORDER BY CASE i.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
+		COALESCE(i.active_at, i.last_seen) DESC, i.id LIMIT ?`, append(heldArgs(from, to), summaryHeldLines)...)
+	if err != nil {
+		return nil, nil, 0, fmt.Errorf("notify: daily summary, held incidents: %w", err)
 	}
 	var out []heldIncident
 	for rows.Next() {
 		var h heldIncident
 		var kind, sev string
-		if err := rows.Scan(&kind, &h.title, &sev); err != nil {
+		if err := rows.Scan(&h.id, &kind, &h.title, &sev); err != nil {
 			_ = rows.Close()
-			return nil, fmt.Errorf("notify: daily summary, held incidents: %w", err)
+			return nil, nil, 0, fmt.Errorf("notify: daily summary, held incidents: %w", err)
 		}
 		h.kind, h.severity = IncidentKind(kind), Severity(sev)
 		out = append(out, h)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
-		return nil, fmt.Errorf("notify: daily summary, held incidents: %w", err)
+		return nil, nil, 0, fmt.Errorf("notify: daily summary, held incidents: %w", err)
 	}
-	return out, nil
+	return out, by, total, nil
 }
 
 // heldKinds words the held incidents by kind, in the order the alert settings list the triggers ("4 new devices seen, 1 log anomaly").
-func heldKinds(held []heldIncident) string {
-	byKind := map[IncidentKind]int{}
-	for _, h := range held {
-		byKind[h.kind]++
-	}
+func heldKinds(byKind map[IncidentKind]int) string {
+	left := maps.Clone(byKind)
 	words := map[IncidentKind][2]string{
 		IncidentTrap:          {"decoy touched", "decoys touched"},
 		IncidentIntrusion:     {"intrusion alert", "intrusion alerts"},
@@ -393,13 +444,13 @@ func heldKinds(held []heldIncident) string {
 	var parts []string
 	for _, t := range defaultTriggers {
 		k := IncidentKind(t.ID)
-		if w, ok := words[k]; ok && byKind[k] > 0 {
-			parts = append(parts, plural(byKind[k], w[0], w[1]))
-			delete(byKind, k)
+		if w, ok := words[k]; ok && left[k] > 0 {
+			parts = append(parts, plural(left[k], w[0], w[1]))
+			delete(left, k)
 		}
 	}
 	other := 0
-	for _, n := range byKind {
+	for _, n := range left {
 		other += n
 	}
 	if other > 0 {
@@ -430,8 +481,8 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		title += ": " + plural(m.heldOff, "finding exploited in the wild", "findings exploited in the wild") + ", alerts turned off"
 	case found > 0:
 		title += ": " + plural(found, "finding", "findings") + " not exploited in the wild"
-	case len(m.held) > 0:
-		title += ": " + plural(len(m.held), "incident", "incidents") + " your alert settings held back"
+	case m.heldN > 0:
+		title += ": " + plural(m.heldN, "incident", "incidents") + " your alert settings held back"
 	case m.exIssues+m.exPorts > 0:
 		title += ": what external scans found, nothing exploited in the wild"
 	case m.review > 0:
@@ -445,8 +496,8 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 	if n := len(m.ids) - m.heldOff; n > 0 {
 		what = append(what, fmt.Sprintf("%s with a public exploit or critical on an edge device, not exploited yet.", plural(n, "finding is", "findings are")))
 	}
-	if n := len(m.held); n > 0 {
-		what = append(what, fmt.Sprintf("Your alert settings held back %s: %s. See Incidents.", plural(n, "open incident", "open incidents"), heldKinds(m.held)))
+	if m.heldN > 0 {
+		what = append(what, fmt.Sprintf("Your alert settings held back %s: %s. See Incidents.", plural(m.heldN, "open incident", "open incidents"), heldKinds(m.heldBy)))
 	}
 	if m.updates > 0 {
 		what = append(what, fmt.Sprintf("%s on %s with no sign of exploitation: update when you can.", plural(m.updates, "new finding", "new findings"), plural(max(m.devices, 1), "device", "devices")))
@@ -468,7 +519,7 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		msg.Action = "Update the exploited ones first: attackers use those flaws."
 	case len(m.ids) > 0:
 		msg.Action = "Plan these updates: none of them is known to be exploited yet."
-	case len(m.held) > 0:
+	case m.heldN > 0:
 		msg.Action = "Open Incidents, look at each one, and resolve the ones you know about."
 		msg.Link = s.link("/incidents?sent=no")
 	}
@@ -492,7 +543,7 @@ func (s *Service) summaryMessage(ctx context.Context, id string, m summaryOf) (m
 		}
 		msg.Items = append(msg.Items, fmt.Sprintf("Incident (%s): %s", h.severity, h.title))
 	}
-	msg.More = len(m.ids) + len(m.held) - len(msg.Items)
+	msg.More = len(m.ids) + m.heldN - len(msg.Items)
 	return msg, listed
 }
 

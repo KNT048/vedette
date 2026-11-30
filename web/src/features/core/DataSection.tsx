@@ -155,7 +155,7 @@ export default function DataSection() {
       {isPreview() ? (
         <Dialog open={askReset} onOpenChange={setAskReset}>
           <DialogContent title={t('data.sample.ask.title')} description={t('data.sample.ask.body')} info={t('data.sample.ask.info')}>
-            <DialogFooter error={reset}><Button onClick={() => setAskReset(false)}>{t('common:cancel')}</Button><Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>{t('data.sample.ask.confirm')}</Button></DialogFooter>
+            <DialogFooter error={reset}><Button onClick={() => setAskReset(false)}>{t('common:cancel')}</Button><Button variant="danger" busy={reset.isPending} busyLabel={t('common:busy.resetting')} onClick={() => reset.mutate()}>{t('data.sample.ask.confirm')}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}

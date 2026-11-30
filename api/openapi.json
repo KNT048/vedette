@@ -1528,7 +1528,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 1,000,000"
+                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000"
                     },
                     "repeat_limit": {
                       "anyOf": [
@@ -1970,7 +1970,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 1,000,000"
+                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000"
                     },
                     "repeat_limit": {
                       "anyOf": [

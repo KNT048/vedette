@@ -14,7 +14,7 @@ import type { AiConfigView } from './types'
 
 const LIMITS = ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const
 type LimitKey = (typeof LIMITS)[number]
-const DEFAULTS: Record<LimitKey, number> = { run_limit: 1_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000 }
+const DEFAULTS: Record<LimitKey, number> = { run_limit: 2_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000 }
 const MAX: Record<LimitKey, number> = { run_limit: Number.MAX_SAFE_INTEGER, conversation_limit: Number.MAX_SAFE_INTEGER, repeat_limit: 1000, hourly_limit: Number.MAX_SAFE_INTEGER }
 
 /**

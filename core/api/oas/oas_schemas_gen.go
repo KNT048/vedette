@@ -1016,7 +1016,7 @@ type AiGetAiConfigOK struct {
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
 	ResearchUsedMonth int `json:"research_used_month"`
 	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
-	// past it the run stops with 409 run_limit. null = off. Default 1,000,000.
+	// past it the run stops with 409 run_limit. null = off. Default 2,000,000.
 	RunLimit NilInt              `json:"run_limit"`
 	Tier     AiGetAiConfigOKTier `json:"tier"`
 	// Estimated tokens/day per tier (no money). null = depends on alert count.
@@ -10337,7 +10337,7 @@ type AiPutAiConfigOK struct {
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
 	ResearchUsedMonth int `json:"research_used_month"`
 	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
-	// past it the run stops with 409 run_limit. null = off. Default 1,000,000.
+	// past it the run stops with 409 run_limit. null = off. Default 2,000,000.
 	RunLimit NilInt              `json:"run_limit"`
 	Tier     AiPutAiConfigOKTier `json:"tier"`
 	// Estimated tokens/day per tier (no money). null = depends on alert count.

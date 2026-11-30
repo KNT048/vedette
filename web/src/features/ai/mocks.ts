@@ -117,7 +117,7 @@ const RESEARCH_ESTIMATES = { economy: { tokens: 20_000, measured: false }, balan
 export const autoReadReached = () => { const a = autoReads.get(); return a.on && a.today >= a.daily }
 /** The safety limits (modules/ai guards.go): null = off; the pause of background jobs by the hourly limit, null while they run. */
 export const aiLimitsStore = collection<{ run_limit: number | null; conversation_limit: number | null; repeat_limit: number | null; hourly_limit: number | null; paused: { at: string; tokens: number; limit: number } | null }>('ai_limits_v2',
-  () => ({ run_limit: 1_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000, paused: null }))
+  () => ({ run_limit: 2_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000, paused: null }))
 const lastHourTokens = () => { const since = Date.now() - 3600_000; return allRuns().filter((r) => new Date(r.ts).getTime() >= since).reduce((n, r) => n + r.tokens_in + r.tokens_out, 0) }
 
 /** The automatic reading runs by itself (Settings, AI assistant). */

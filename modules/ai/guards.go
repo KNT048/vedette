@@ -28,11 +28,12 @@ import (
 //   - when the whole box used more than HourlyLimit tokens in the last hour, background jobs pause until an administrator resumes
 //     them, and the alert channels say so once; what a person asks still runs, within the run limit.
 //
-// The defaults are an order above what real boxes use: on the test box (27 to 30 Nov 2026) one explanation used at most 18,048 tokens
-// (p99 13,599), one research layer at most 396,991 (p99 243,402) and one CVE's research in a day at most 711,034, and the busiest hour
-// 2,467,018 tokens.
+// The defaults stay well above what real boxes use, so a valid run is never cut: on the test box (27 to 30 Nov 2026) one explanation
+// used at most 18,048 tokens (p99 13,599), one research layer, which is one run, at most 396,991 (p99 243,402), every layer and line of
+// one CVE in a day at most 711,034, and the busiest hour 2,467,018 tokens. The run limit, 2,000,000, is five times the largest run and
+// still above a whole CVE's day: a research that reads more pages has room, and a loop stops.
 const (
-	DefaultRunLimit    = 1_000_000
+	DefaultRunLimit    = 2_000_000
 	DefaultRepeatLimit = 5
 	DefaultHourlyLimit = 5_000_000
 	// DefaultConversationLimit is the tokens of one Ask conversation's questions together: a few questions with tools each, well

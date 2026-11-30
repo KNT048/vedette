@@ -46,7 +46,7 @@ export const AiConfigView = z.object({
   reads_today: z.number().int().min(0).describe('The automatic reading\'s AI calls so far today (box time zone)'),
   research_mode: ResearchMode,
   research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Research deeper" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
-  run_limit: z.number().int().nullable().describe('Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 1,000,000'),
+  run_limit: z.number().int().nullable().describe('Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000'),
   repeat_limit: z.number().int().nullable().describe('Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5'),
   hourly_limit: z.number().int().nullable().describe('Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000'),
   conversation_limit: z.number().int().nullable().describe('Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409 conversation_limit (start a new one). null = off. Default 3,000,000'),

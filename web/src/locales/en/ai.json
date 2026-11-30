@@ -874,7 +874,7 @@
     "run_limit": {
       "name": "Tokens one run may use",
       "field": "Tokens a run",
-      "hint": "Default 1,000,000. One question with all its steps, or one background job.",
+      "hint": "Default 2,000,000. One question with all its steps, or one background job.",
       "info": "A run that reaches this stops and says so; the tokens it used are in the AI activity log. A question a person asks is limited too.",
       "err": "Enter a whole number of tokens, at least 1."
     },

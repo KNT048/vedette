@@ -12,7 +12,7 @@ describe('ai: safety limits (S-AI-4)', () => {
     const user = userEvent.setup()
     renderApp('/settings/ai')
     const form = await screen.findByRole('form', { name: 'Safety limits' })
-    expect(within(form).getByLabelText('Tokens a run')).toHaveValue(1_000_000)
+    expect(within(form).getByLabelText('Tokens a run')).toHaveValue(2_000_000)
     expect(within(form).getByLabelText('Tokens a conversation')).toHaveValue(3_000_000)
     expect(within(form).getByLabelText('Runs a day')).toHaveValue(5)
     expect(within(form).getByLabelText('Tokens an hour')).toHaveValue(5_000_000)

@@ -191,7 +191,9 @@ func TestMatchAsset_UnlistedESRLineStaysAsked(t *testing.T) {
 			tb("esr", VersionRange{StartIncl: "140.0", EndExcl: "140.12.0"})}, "finding"},
 		{"an ESR row fixed on 115 before this build", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"}), tb("esr", VersionRange{EndExcl: "115.5.0"})}, "none"},
 		{"plain rows only", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"})}, "question"},
-		{"plain rows only, the version past them", []Affected{tb("-", VersionRange{EndExcl: "110.0"})}, "question"},
+		// ESR 115 branched from release 115.0, after the normal release's fix on 110: no flaw left to ask about
+		{"plain rows only, fixed on an earlier major", []Affected{tb("-", VersionRange{EndExcl: "110.0"})}, "none"},
+		{"plain rows only, fixed on the ESR's own major", []Affected{tb("-", VersionRange{EndExcl: "115.10.0"})}, "question"},
 		// NVD also writes an ESR row as one exact build (CVE-2026-5731: thunderbird 140.9.0 esr): it lists line 140 only
 		{"an exact ESR build of 140", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"}),
 			{CPE: "cpe:2.3:a:mozilla:thunderbird:140.9.0:*:*:*:esr:*:*:*"}}, "question"},

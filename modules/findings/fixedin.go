@@ -242,7 +242,7 @@ func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 		if !own && !byKey || !byKey && distroRelease(c) {
 			continue
 		}
-		if in.install.unspoken(c, in.cpe, in.hasCPE, sib) {
+		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue // a row of the other edition, the line's own unnamed: it neither lists nor fixes the line
 		}
 		c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)

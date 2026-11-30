@@ -455,7 +455,7 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 // eval is evalAffected of NVD row c for the line, after its install attributes judged the row (judge): a row about another build is No,
 // unless the CVE's rows say nothing of the line's own edition (unspoken): then it is unknown, whatever the version.
 func (in swInfo) eval(c CPE, r VersionRange, ver string, sib *siblings) (Tri, VersionRange) {
-	if in.install.unspoken(c, in.cpe, in.hasCPE, sib) {
+	if in.install.unspoken(c, r, in.cpe, in.hasCPE, sib) {
 		return Unknown, r
 	}
 	c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
@@ -470,7 +470,14 @@ func (in swInfo) eval(c CPE, r VersionRange, ver string, sib *siblings) (Tri, Ve
 // (esrUnlisted), for a normal release no row that speaks for it (plainUnlisted). Such a row is about another build, yet
 // it rules this one out no more than in: whatever the version, it states nothing about it (eval reads it as unknown), and the pair
 // stays undecided until a source states the line's own edition. An attribute the line's own CPE states is left to pinnedAttrs.
-func (at installAttrs) unspoken(c CPE, sw CPE, hasSW bool, sib *siblings) bool {
+//
+// Two kinds of such row still decide as before. A row about another system or architecture (a "-" row for Android only, on a desktop) does not
+// apply to the build whatever its edition. And an ESR line branches from the normal release of its major (ESR M from M.0): a normal
+// release's fix the row states (its excluded end) on an earlier major than the ESR line's is in M.0, so the ESR line carries it and
+// the row reads as it does for the normal release (153.7.0 past "-" before 150.0.3). A fix on the ESR line's own major or a later one
+// (the ESR may have shipped before it: 128.11.0 below 150.0.3; 153.7.0 below 153.0.2), an included end (the last affected release, no
+// fix) or a row with no end keeps it unknown.
+func (at installAttrs) unspoken(c CPE, r VersionRange, sw CPE, hasSW bool, sib *siblings) bool {
 	a := c.fields()[attrSWEdition]
 	if at.edition == "" || at.phases || a.Kind == Any || hasSW && sw.fields()[attrSWEdition].Kind != Any {
 		return false
@@ -480,7 +487,20 @@ func (at installAttrs) unspoken(c CPE, sw CPE, hasSW bool, sib *siblings) bool {
 		lit, _ := a.Literal()
 		val = strings.ToLower(lit)
 	}
-	return val != at.edition && at.otherEditionOnly(val, c, sib)
+	if val == at.edition || !at.otherEditionOnly(val, c, sib) {
+		return false
+	}
+	bare := c
+	*bare.fields()[attrSWEdition] = Attr{Kind: Any}
+	if _, ok := at.judge(bare, sw, hasSW, sib); !ok {
+		return false // a row of another system or architecture
+	}
+	if at.edition == mozillaESR && at.esrLine != 0 && r.EndExcl != "" {
+		if fix := leadingNumbers(r.EndExcl, 1); len(fix) == 1 && at.esrLine > fix[0] {
+			return false // a normal-release fix on an earlier major than the ESR line's: in the release the line branched from
+		}
+	}
+	return true
 }
 
 // otherEditionOnly says the CVE's rows of c's product name edition val (the other one than the line's) and not the line's own.
@@ -591,7 +611,7 @@ func blockingAttribute(in swInfo, v Vuln, key []identity) string {
 		if own, _, _ := entryFor(c, in, key); !own {
 			continue
 		}
-		if in.install.unspoken(c, in.cpe, in.hasCPE, sib) { // the edition is known, the rows do not name its line: whatever the version
+		if in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) { // the edition is known, the rows do not name its line: whatever the version
 			found[AttrUnlistedLine] = true
 			continue
 		}

@@ -737,7 +737,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   only when the CVE's rows of that product also speak for the build's own edition. When they name no row of it at all (an ESR build
   and no "esr" row; a normal release and only "esr" rows), the rows of the other edition say nothing of the build, either way and
   whatever its version (`unspoken`: NVD may name the normal release alone while the advisory states ESR fixes too, as for
-  CVE-2026-8388): the pair stays asked whether that line is affected, never closed. When the CVE has "esr" rows and none spans the
+  CVE-2026-8388): the pair stays asked whether that line is affected, never closed. Two kinds of such row still decide as before: one
+  about another system or architecture (a "-" row for Android only, on a desktop), and, for an ESR build, a normal-release fix (an
+  excluded end) on an earlier major than the ESR line's (ESR M branches from release M.0, which came after that fix: 153.7.0 past "-"
+  before 150.0.3 is not affected). When the CVE has "esr" rows and none spans the
   build's ESR line (Mozilla lists supported ESR lines only, so an end-of-life line such as Thunderbird 115 is absent), the plain row
   stays pinned: inside it the pair is asked, past it the row decides. Either question names the line, never the edition
   (`detail.attribute` `unlisted_line`: `TestMatchAsset_UnlistedESRLineStaysAsked`, `TestMatchAsset_ESRBuildsAreNotClosedByNormalReleaseRows`,

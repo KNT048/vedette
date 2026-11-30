@@ -28,7 +28,16 @@ func TestInstallAttrs_AnEditionTheRowsDoNotNameIsNotRuledOut(t *testing.T) {
 		unknown bool // the row says nothing about the build: neither inside nor outside
 	}{
 		{"ESR build, normal-release rows only", esrBuild, []Affected{row(plain, "", "50.0")}, 0, true, true},
-		{"ESR build, normal-release row the version is past", esrBuild, []Affected{row(plain, "", "30.0")}, 0, true, true},
+		// ESR 35 branched from release 35.0, after the normal release's fix on 30: the row reads as for the normal release
+		{"ESR build, a normal-release fix on an earlier major", esrBuild, []Affected{row(plain, "", "30.0")}, 0, true, false},
+		// a fix on the ESR line's own major may have come after the ESR branched: still unknown, inside or past it
+		{"ESR build, a normal-release fix on its own major, past it", esrBuild, []Affected{row(plain, "", "35.1.0")}, 0, true, true},
+		{"ESR build, a normal-release fix on a later major", esrBuild, []Affected{row(plain, "", "36.0")}, 0, true, true},
+		// the last affected release, no fix: unknown
+		{"ESR build, a normal-release row with an included end", esrBuild, []Affected{{CPE: plain, Range: VersionRange{EndIncl: "30.0"}}}, 0, true, true},
+		// a normal-release row for another system does not apply to a desktop build whatever its edition
+		{"ESR build on Windows, a normal-release row for Android", installAttrs{edition: mozillaESR, esrLine: 35, platform: "windows"},
+			[]Affected{row("cpe:2.3:a:examplesoft:lanternview:*:*:*:*:-:android:*:*", "", "50.0")}, 0, false, false},
 		{"ESR build, an ESR row spans its line", esrBuild, []Affected{row(plain, "", "50.0"), row(esr, "35.0", "35.6.0")}, 0, false, false},
 		{"ESR build, ESR rows of other lines only", esrBuild, []Affected{row(plain, "", "50.0"), row(esr, "45.0", "45.2.0")}, 0, true, true},
 		// the CVE states its ESR lines: a version past the normal release's row is read by that row, as an end-of-life line always was
@@ -115,5 +124,22 @@ func TestMatchAsset_ESRBuildsAreNotClosedByNormalReleaseRows(t *testing.T) {
 		if len(asked) != len(tc.asked) {
 			t.Errorf("%s %s: asked %v, want %v", tc.product, tc.ver, asked, tc.asked)
 		}
+	}
+	// ESR 153 branched from release 153.0, after every normal-release fix on 146 to 152: those rows read as for the normal release
+	// (not affected); the fix on 154 may have come after the branch, so CVE-2026-74952 stays asked
+	a := Asset{ID: "pc", Name: "pc", Software: []Software{{ID: "s", Display: "Mozilla Firefox ESR (x64 en-US)", Vendor: "Mozilla", Product: "Firefox",
+		Version: "153.8.0", Source: "agent"}}}
+	r := MatchAsset(a, vulns, have, t0)
+	closed := map[string]bool{}
+	for _, m := range r.NotAffected {
+		closed[m.CVE] = true
+	}
+	for _, v := range vulns {
+		if want := v.CVE != "CVE-2026-74952"; closed[v.CVE] != want {
+			t.Errorf("Firefox ESR 153.8.0: %s closed = %v, want %v", v.CVE, closed[v.CVE], want)
+		}
+	}
+	if len(r.Unchecked) != 1 || r.Unchecked[0].CVE != "CVE-2026-74952" || r.Unchecked[0].Attribute != AttrUnlistedLine {
+		t.Errorf("Firefox ESR 153.8.0: asked %+v, want CVE-2026-74952 only", r.Unchecked)
 	}
 }

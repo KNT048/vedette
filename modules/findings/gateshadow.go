@@ -419,7 +419,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if !own && !byKey {
 			continue
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, in.cpe, in.hasCPE, sib) {
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue // a row of another edition, system or architecture: a statement about another build
 		}
 		vn, _ := c.Vendor.Literal()
@@ -736,7 +736,7 @@ func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 		if mine, _, _ := entryFor(c, in, key); !mine {
 			continue
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, in.cpe, in.hasCPE, sib) {
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue
 		}
 		if ref := cpeProduct(c); !slices.ContainsFunc(own, ref.same) {

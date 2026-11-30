@@ -76,7 +76,7 @@ func exposureService(d deps) *exposure.Service {
 	// A target whose deep-scan settings ask for it gets each scan's report by email, to the recipients of the email alert channel,
 	// through notify's report mail (the same path as the weekly report; PRIVACY flow 5). newNotify is read at send time.
 	cfg.ReportMail = func(ctx context.Context, m exposure.ReportMail) error {
-		err := newNotify(&d).SendReport(ctx, nil, notify.ReportMail{Title: m.Title, What: m.What, Action: m.Action, Items: m.Items, Path: m.Path})
+		err := newNotify(&d).SendReportToChannel(ctx, notify.ReportMail{Title: m.Title, What: m.What, Action: m.Action, Items: m.Items, Path: m.Path})
 		switch {
 		case err == nil:
 			return nil

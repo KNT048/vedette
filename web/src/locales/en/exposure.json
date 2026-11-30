@@ -909,6 +909,12 @@
     "emailed": "Emailed to the email alert channel {{when}}.",
     "emailFailed": "The email of {{when}} failed: {{error}}",
     "none": "No report for this scan: it is still running, it saved nothing, or it ran before reports were kept.",
-    "failed": "The report could not be read. Reload the page to try again."
+    "failed": "The report could not be read. Reload the page to try again.",
+    "outcome": {
+      "partial": "Partly done: this scan did not check everything, so what it did not see may still be exposed.",
+      "stopped": "Stopped: this scan did not finish; it reports what it had saved.",
+      "failed": "Failed: this scan did not finish; it reports what it had saved."
+    },
+    "notChecked": "Not checked"
   }
 }

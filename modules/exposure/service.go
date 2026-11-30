@@ -69,7 +69,7 @@ type Config struct {
 	// ReportMail emails a scan's report to the recipients of the email alert channel, for a target whose deep-scan settings turn it on
 	// (scanreport.go). nil: no report is emailed; the run page still shows it.
 	ReportMail func(ctx context.Context, m ReportMail) error
-	Location  *time.Location // the day of a snapshot and the times of messages when Zone gives none (nil: time.Local)
+	Location   *time.Location // the day of a snapshot and the times of messages when Zone gives none (nil: time.Local)
 	// Zone is the organization's time zone, read at every use (a change applies at once); nil, or a nil answer, is Location. The day of
 	// a snapshot is a day of the customer's calendar: two scans of one local day are one snapshot, never two that read as the same day.
 	Zone  func(ctx context.Context) *time.Location

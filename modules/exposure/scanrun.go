@@ -111,10 +111,10 @@ type scanExec struct {
 	vulns    []VulnRow  // the exploited CVEs matched on it
 	gaps     []GapRow
 	gbRun    GreenboneRun
-	written  bool // its rows are written
+	written  bool     // its rows are written
 	closed   []string // the services its save step closed, for its report
-	first    bool // they were the target's first rows: its baseline, announced to nobody
-	started  bool // its work began in this process (a queued scan has not)
+	first    bool     // they were the target's first rows: its baseline, announced to nobody
+	started  bool     // its work began in this process (a queued scan has not)
 	err      error
 	done     chan struct{}
 }
@@ -445,7 +445,8 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 		ex.err = err
 	}
 	if ex.written { // its rows are stored, whatever ended it: the scan has a report (and an email when the target asks for one)
-		s.finishReport(ctx, x.ID(), targetID, ex.closed)
+		outcome, why := scanOutcome(res, err, ctx.Err() != nil)
+		s.finishReport(ctx, x.ID(), targetID, ex.closed, outcome, why)
 	}
 	if err != nil && ctx.Err() != nil { // a stop: the run says stopped, not failed
 		return corerun.Result{Status: corerun.Partial}, nil

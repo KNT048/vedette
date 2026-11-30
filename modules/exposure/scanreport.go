@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -70,6 +71,12 @@ type ScanReport struct {
 	Target   string `json:"target"`
 	Mode     string `json:"mode"`
 	EndedAt  string `json:"ended_at"`
+	// Outcome is how the scan ended: done, partial (it did not check everything: an engine did not finish, a step was refused or
+	// blocked), stopped (a person or the box stopped it) or failed; OutcomeReason says why when it is not done. A report of a scan
+	// that is not done says so first, with what it did not check, so it never reads as a clean result.
+	Outcome       string          `json:"outcome"`
+	OutcomeReason string          `json:"outcome_reason,omitempty"`
+	NotChecked    []NotCheckedRow `json:"not_checked"` // what the scan did not check and why (its "Not checked" lines), at most reportMax
 	// Baseline: the target's first rows; nothing is new or closed "since the previous scan".
 	Baseline            bool            `json:"baseline"`
 	OpenServices        int             `json:"open_services"`
@@ -148,7 +155,7 @@ func riskOf(name, ident string, port int) (riskyService, bool) {
 
 // finishReport builds the report of a scan that ended, keeps it with the scan and emails it when the target asks for it. It never fails
 // the scan: a failure is logged and the run page says the scan has no report.
-func (s *Service) finishReport(ctx context.Context, runID, targetID string, closed []string) {
+func (s *Service) finishReport(ctx context.Context, runID, targetID string, closed []string, outcome, why string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
 	defer cancel()
 	t, err := loadTarget(ctx, s.cfg.DB.Reader(), targetID)
@@ -156,6 +163,7 @@ func (s *Service) finishReport(ctx context.Context, runID, targetID string, clos
 		return // deleted while it ran
 	}
 	r, err := s.buildReport(ctx, runID, t, closed)
+	r.Outcome, r.OutcomeReason = outcome, clipText(why, 1000)
 	if err != nil {
 		s.cfg.Log.WarnContext(ctx, "exposure: building the scan report failed", "run", runID, "error", err)
 		return
@@ -175,6 +183,19 @@ func (s *Service) finishReport(ctx context.Context, runID, targetID string, clos
 	}
 }
 
+// scanOutcome is how a scan whose rows were written ended, and why when it is not done: the result its run takes (runScan).
+func scanOutcome(res corerun.Result, err error, stopped bool) (string, string) {
+	switch {
+	case err != nil && stopped:
+		return "stopped", "The scan was stopped before it finished: what it had saved is reported."
+	case err != nil:
+		return "failed", err.Error()
+	case res.Status == corerun.Partial:
+		return "partial", cmp.Or(res.Error, "The scan did not check everything.")
+	}
+	return "done", ""
+}
+
 // buildReport reads the report of run runID of target t from the rows: the rows this run saw last (last_run_id) on every target that
 // holds them (a domain's scan writes the names its children own on the children), new when they opened during the run; closed are the
 // services the run closed.
@@ -183,9 +204,15 @@ func (s *Service) buildReport(ctx context.Context, runID string, t Target, close
 	r := ScanReport{RunID: runID, TargetID: t.ID, Target: t.Value, EndedAt: store.FormatTS(s.clock()),
 		NewServices: []ReportService{}, ClosedServices: []ReportService{}, RiskyServices: []ReportService{}, NewIssues: []ReportIssue{}, TopIssues: []ReportIssue{}}
 	var started sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT x.mode, r.started_at FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, runID).
-		Scan(&r.Mode, &started); err != nil {
+	var doc string
+	if err := q.QueryRowContext(ctx, `SELECT x.mode, x.summary, r.started_at FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE x.run_id = ?`, runID).
+		Scan(&r.Mode, &doc, &started); err != nil {
 		return r, fmt.Errorf("the scan: %w", err)
+	}
+	r.NotChecked = []NotCheckedRow{}
+	var sum scanSummary
+	if err := json.Unmarshal([]byte(doc), &sum); err == nil {
+		r.NotChecked = append(r.NotChecked, sum.NotChecked[:min(len(sum.NotChecked), reportMax)]...)
 	}
 	from := cmp.Or(started.String, r.EndedAt)
 	var others int
@@ -368,13 +395,25 @@ func reportMail(r ScanReport, loc *time.Location) ReportMail {
 		}
 	}
 	open := r.OpenIssues.Critical + r.OpenIssues.High + r.OpenIssues.Medium + r.OpenIssues.Low + r.OpenIssues.Info
-	m := ReportMail{Title: fmt.Sprintf("Scan report: %s, %s, %s", r.Target, plural(r.OpenServices, "open service"), plural(open, "open issue")),
+	head := "Scan report"
+	switch r.Outcome {
+	case "partial":
+		head = "Scan report (partly done)"
+	case "stopped":
+		head = "Scan report (stopped)"
+	case "failed":
+		head = "Scan report (failed)"
+	}
+	m := ReportMail{Title: fmt.Sprintf("%s: %s, %s, %s", head, r.Target, plural(r.OpenServices, "open service"), plural(open, "open issue")),
 		Path: "/runs/" + r.RunID}
 	ended := r.EndedAt
 	if at, err := time.Parse(time.RFC3339, r.EndedAt); err == nil {
 		ended = orgtime.Stamp(at, loc)
 	}
 	what := []string{fmt.Sprintf("The %s scan of %s ended %s.", r.Mode, r.Target, ended)}
+	if r.Outcome != "" && r.Outcome != "done" { // first, so it never reads as a clean result
+		what = append(what, "It did not check everything, so what it did not see may still be exposed: "+strings.TrimSuffix(r.OutcomeReason, ".")+".")
+	}
 	if r.Baseline {
 		what = append(what, "This is its first scan: what it found is the starting point the next scans compare with.")
 	} else {
@@ -389,6 +428,9 @@ func reportMail(r ScanReport, loc *time.Location) ReportMail {
 	}
 	what = append(what, fmt.Sprintf("Open issues: %d critical, %d high, %d medium, %d low.", r.OpenIssues.Critical, r.OpenIssues.High, r.OpenIssues.Medium, r.OpenIssues.Low))
 	m.What = strings.Join(what, " ")
+	for _, n := range r.NotChecked {
+		m.Items = append(m.Items, "Not checked: "+n.Text)
+	}
 	for _, v := range r.RiskyServices {
 		m.Items = append(m.Items, fmt.Sprintf("Risky: %s open on %s port %d (%s)", v.Service, v.Where, v.Port, v.Why))
 	}
@@ -403,6 +445,8 @@ func reportMail(r ScanReport, loc *time.Location) ReportMail {
 		m.Items = append(m.Items, fmt.Sprintf("Newly open: %s on %s port %d", v.Service, v.Where, v.Port))
 	}
 	switch {
+	case r.Outcome != "" && r.Outcome != "done":
+		m.Action = "Open the scan in Vedette to see why it did not check everything, then scan again."
 	case exploited > 0 || len(r.RiskyServices) > 0:
 		m.Action = "Fix the exploited issues first, and close the risky services or allow them only from the addresses that need them."
 	case r.NewIssuesTotal > 0 || r.NewServicesTotal > 0:

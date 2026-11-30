@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
-import { Section } from '@/components/common/PageHeader'
+import { Notice, Section } from '@/components/common/PageHeader'
 import { Chip } from '@/components/common/StatusChip'
 import { SeverityBadge } from '@/components/common/status'
 import { Loading } from '@/components/common/States'
@@ -75,6 +75,14 @@ function ReportBody({ r }: { r: Report }) {
   return (
     <Section id="scan-report" title={t('report.title')} description={t('report.ended', { when: fmtDateTime(r.ended_at) })}>
       <Card className="mb-6 grid gap-4">
+        {r.outcome !== 'done' ? (
+          <Notice tone="warn" role="note" className="mb-0" title={t(`report.outcome.${r.outcome}`)}>
+            {r.outcome_reason ? <p>{r.outcome_reason}</p> : null}
+            {r.not_checked.length ? (
+              <ul className="list-disc pl-5 text-meta" aria-label={t('report.notChecked')}>{r.not_checked.map((n, i) => <li key={i}>{n.text}</li>)}</ul>
+            ) : null}
+          </Notice>
+        ) : null}
         <p className="text-sm">
           {r.baseline ? t('report.baseline') : t('report.since', { opened: fmtNumber(r.new_services_total), closed: fmtNumber(r.closed_services_total), issues: fmtNumber(r.new_issues_total) })}
           {exploited > 0 ? <> {t('report.exploitedNew', { count: exploited })}</> : null}

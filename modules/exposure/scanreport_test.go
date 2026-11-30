@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	corerun "github.com/knt048/vedette/core/run"
 )
 
 // mailLog keeps the report emails a test's service sent; fail makes the next send fail.
@@ -170,5 +172,60 @@ func TestScanReport_NoneWhileRunningOrUnknown(t *testing.T) {
 	e := newEnv(t)
 	if _, err := e.svc.ReportOf(e.ctx(), "run-nope"); err == nil || !strings.Contains(err.Error(), "no external scan") {
 		t.Fatalf("unknown id: %v", err)
+	}
+}
+
+// A scan that did not check everything says so first, in its report and its email, with why and its "Not checked" lines: a partly done
+// scan never reads as a clean result.
+func TestScanReport_APartlyDoneScanSaysWhatItDidNotCheck(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	mails := &mailLog{}
+	e.svc.cfg.ReportMail = mails.send
+	first := e.scanIP(Content{Ports: []PortRow{{IP: ipA, Port: 443, Service: "https", Ident: IdentProbed}}})
+	id := e.report(first.RunID).TargetID
+	e.reportEmail(id, true)
+	e.advance(ScanEvery)
+	e.svc.SetRunner(&fakeRunner{content: Content{Ports: []PortRow{{IP: ipA, Port: 443, Service: "https", Ident: IdentProbed}},
+		NotChecked: []NotCheckedRow{{Kind: "web", Text: "The web scan of https://" + ipA + "/ was blocked by a web application firewall."}}}})
+	res, err := e.svc.Scan(e.ctx(), "admin@acme.example", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the run ended partly done (here: OpenVAS did not finish); the report is written again as runScan writes it
+	e.svc.finishReport(e.ctx(), res.RunID, id, nil, "partial", "OpenVAS did not finish within 90 minutes; the other steps are kept.")
+	r := e.report(res.RunID)
+	web := slices.IndexFunc(r.NotChecked, func(n NotCheckedRow) bool {
+		return n.Kind == "web" && strings.Contains(n.Text, "web application firewall")
+	})
+	if r.Outcome != "partial" || !strings.Contains(r.OutcomeReason, "OpenVAS did not finish") || web < 0 {
+		t.Fatalf("report: outcome %q (%q), not checked %+v", r.Outcome, r.OutcomeReason, r.NotChecked)
+	}
+	got := mails.all()
+	m := got[len(got)-1]
+	if !strings.HasPrefix(m.Title, "Scan report (partly done): ") || !strings.Contains(m.What, "It did not check everything") ||
+		!strings.Contains(m.What, "OpenVAS did not finish") || len(m.Items) < len(r.NotChecked) || !strings.HasPrefix(m.Items[0], "Not checked: ") ||
+		!slices.Contains(m.Items, "Not checked: "+r.NotChecked[web].Text) ||
+		!strings.HasPrefix(m.Action, "Open the scan") {
+		t.Fatalf("email: %+v", m)
+	}
+}
+
+func TestScanReport_Outcome(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		res     corerun.Result
+		err     error
+		stopped bool
+		want    string
+	}{
+		{corerun.Result{}, nil, false, "done"},
+		{corerun.Result{Status: corerun.Partial, Error: "nmap failed"}, nil, false, "partial"},
+		{corerun.Result{}, errors.New("stopped by it@acme.example"), true, "stopped"},
+		{corerun.Result{}, errors.New("the box ran out of disk"), false, "failed"},
+	} {
+		if got, why := scanOutcome(c.res, c.err, c.stopped); got != c.want || (got != "done") != (why != "") {
+			t.Errorf("scanOutcome(%+v, %v, %v) = %q, %q", c.res, c.err, c.stopped, got, why)
+		}
 	}
 }

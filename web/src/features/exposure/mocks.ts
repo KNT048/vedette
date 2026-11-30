@@ -934,6 +934,8 @@ function mockReport(s: Scan): ScanReport | null {
   const report = (nodeOf(s.target_id)?.deep_settings ?? DEFAULT_DEEP_SETTINGS).report_email
   return {
     run_id: s.run_id, target_id: s.target_id, target: value, mode: s.mode, ended_at: s.ended_at, baseline, open_services: open.length,
+    outcome: s.status === 'partial' ? 'partial' : s.status === 'stopped' ? 'stopped' : s.status === 'failed' ? 'failed' : 'done',
+    ...(s.status !== 'done' && (s.error ?? s.stop_reason) ? { outcome_reason: (s.error ?? s.stop_reason)! } : {}), not_checked: [],
     new_services: fresh.map(line), new_services_total: fresh.length, closed_services: [], closed_services_total: s.counts.closed_services,
     risky_services: risky, new_issues: newIssues.map(iline), new_issues_total: newIssues.length,
     open_issues: { critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low'), info: count('info') },

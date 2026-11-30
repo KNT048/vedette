@@ -49,6 +49,6 @@ Routes, detection and scans stop; tables stay. The scan module gets no external 
 
 ## Modifying: the scan report (`scanreport.go`, INV-48)
 - **scanning web** (`RunPage.tsx`): a run of kind `exposure_scan` shows `ScanReport` first and folds its steps, items and log below it.
-- **notify** (`SendReport` with no addresses): the email channel's own recipients; the message is not in the alert history.
+- **notify** (`SendReportToChannel`): the email channel's own recipients; the message is not in the alert history.
 - **PRIVACY flow 5** and Settings › Privacy name the report mail; a change of what it carries changes both.
 

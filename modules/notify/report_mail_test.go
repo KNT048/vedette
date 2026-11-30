@@ -40,3 +40,24 @@ func TestSendReport(t *testing.T) {
 		}
 	}
 }
+
+// exposure INV-48: an external scan's report goes to the email channel's own recipients, never to the alert history; without a ready
+// email channel it is refused.
+func TestSendReportToChannel(t *testing.T) {
+	e := newEnv(t)
+	mail := notify.ReportMail{Title: "Scan report: 203.0.113.10, 3 open services, 1 open issue", What: "The surface scan ended.", Path: "/runs/run-1"}
+	if err := e.svc.SendReportToChannel(e.ctx(), mail); err == nil {
+		t.Fatal("no email channel, yet the report was sent")
+	}
+	s := newFakeSMTP(t)
+	e.email(s)
+	if err := e.svc.SendReportToChannel(e.ctx(), mail); err != nil {
+		t.Fatal(err)
+	}
+	if rc := strings.Join(s.recipients(), " "); !strings.Contains(rc, "it@acme.example") || !strings.Contains(rc, "director@acme.example") {
+		t.Fatalf("recipients = %v, want the email channel's own", rc)
+	}
+	if n := e.count(`SELECT COUNT(*) FROM notify_send`); n != 0 {
+		t.Fatal("a scan report was recorded as an alert")
+	}
+}

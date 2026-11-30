@@ -91,6 +91,10 @@ describe('a target\'s Scans tab', () => {
     expect(screen.queryByRole('list', { name: /^Steps of the scan of / })).toBeNull()
     renderApp('/runs/run-x14-2')
     expect(await screen.findByRole('heading', { level: 2, name: 'Report' }, T)).toBeInTheDocument()
+    // this scan ended partly done: the report says so first, with why, never as a clean result
+    const note = screen.getByRole('note')
+    expect(note).toHaveTextContent(/^Partly done: this scan did not check everything/)
+    expect(note).toHaveTextContent('OpenVAS did not finish within 90 minutes')
     const steps = (await screen.findByText('Steps', {}, T)).closest('details')!
     expect(steps).not.toHaveAttribute('open')
     await userEvent.click(within(steps).getByText('Steps'))

@@ -397,6 +397,9 @@ export const ReportService = z.object({
 export const ReportIssue = z.object({ id: z.string(), where: z.string(), title: z.string(), severity: Severity, cves: z.array(z.string()), exploited: z.boolean().describe('It carries a CVE exploited in the wild') })
 export const ScanReport = z.object({
   run_id: z.string(), target_id: z.string(), target: z.string(), mode: ScanMode, ended_at: z.iso.datetime(),
+  outcome: z.enum(['done', 'partial', 'stopped', 'failed']).describe('How the scan ended: partial = it did not check everything, so the report is not a clean result'),
+  outcome_reason: z.string().optional().describe('Why it is not done'),
+  not_checked: z.array(NotCheckedRow).describe('What the scan did not check and why (at most 50)'),
   baseline: z.boolean().describe("The target's first scan: nothing is new or closed since a previous one"),
   open_services: z.number().int(),
   new_services: z.array(ReportService).describe('Opened during this scan (at most 50)'), new_services_total: z.number().int(),

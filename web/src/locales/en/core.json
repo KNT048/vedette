@@ -1454,6 +1454,21 @@
         "busy": "Preparing…"
       }
     },
+    "scheduled": {
+      "title": "Scheduled backups",
+      "line": "The box backs itself up and keeps the last 7 copies here.",
+      "info": "Each scheduled backup holds the database and the decryption key, so it restores whole on this box, from the list below. It never leaves the box: to keep a copy elsewhere, use Download backup. If a backup fails, the alert channels are told.",
+      "name": "Backup",
+      "last": "Last scheduled backup: {{when}}, {{size}} MB.",
+      "none": "No scheduled backup yet.",
+      "failed": "The scheduled backup of {{when}} failed",
+      "failedInfo": "The earlier backups stay on the box. The alert channels were told, and are told again when a backup works.",
+      "openRun": "Open the run",
+      "onBox": "Scheduled backups stay on this box.",
+      "offBox": "Download a backup",
+      "offBoxTail": "to keep a copy off the box.",
+      "onBoxInfo": "They sit on the same disk as the data, so a disk failure or a lost box takes them too. They carry the decryption key, so they never leave the box. A backup you download can carry the key too, under a password: keep one somewhere else."
+    },
     "key": {
       "title": "Keep the decryption key apart",
       "desc": "Without it, a backup downloaded without a password loses the saved secrets on another box.",
@@ -1473,7 +1488,7 @@
     "restore": {
       "title": "Backups on this box",
       "desc": "Restoring a copy puts the box's data back to that moment.",
-      "info": "Copies the operating system helper keeps on the box: the ones you made and the ones the box takes by itself before an operating system install, a Vedette update or a restore.",
+      "info": "Copies the operating system helper keeps on the box: the ones you made, the scheduled ones, and the ones the box takes by itself before an operating system install, a Vedette update or a restore.",
       "empty": "No backups on this box yet.",
       "col": {
         "when": "Taken",
@@ -1483,6 +1498,7 @@
       },
       "kind": {
         "manual": "Manual",
+        "scheduled": "Scheduled",
         "pre_os_update": "Before operating system update",
         "pre_update": "Before Vedette update",
         "pre_restore": "Before restore"

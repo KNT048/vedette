@@ -20,7 +20,7 @@ import { newSecret, verifyTotp } from './totp'
 import { checkCode, clearCode, issueCode, maskEmail, sentBody } from './emailCode'
 import { CIDR_RE, compareVersion, fromBase64, GUESSABLE_PASSWORD, guessablePassword, isPrivateCidr, LOCAL_RANGE_NAMES, MIN_PASSWORD, validTimeZone } from './util'
 import { COMMUNITY_EXAMPLE } from './communityExample'
-import type { AccountSession, AdminUser, BoxBackup, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
+import type { AccountSession, AdminUser, BoxBackup, BoxBackups, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -1136,6 +1136,9 @@ const purgeTries = collection<{ n: number }>('core_purge_tries', () => ({ n: 0 }
 
 // Backups the helper keeps on the box (host-api §6.11) and the latest restore. Mock: the restore finishes at once, with no restart.
 const boxBackupsStore = collection<BoxBackup[]>('core_box_backups', () => [
+  { id: 'c1d2e3f4a5b60718293a4b5c6d7e8f90', kind: 'scheduled', created_at: daysAgo(0, 5), size: 48_600_000, includes_key: true },
+  { id: 'd2e3f4a5b60718293a4b5c6d7e8f9001', kind: 'scheduled', created_at: daysAgo(1, 5), size: 48_400_000, includes_key: true },
+  { id: 'e3f4a5b60718293a4b5c6d7e8f900112', kind: 'scheduled', created_at: daysAgo(2, 5), size: 48_200_000, includes_key: true },
   { id: 'b3c1a7e0d2f94b5e8a6c0d1e2f3a4b5c', kind: 'pre_os_update', created_at: daysAgo(1), size: 48_300_000, includes_key: true },
   { id: 'a9e2c4f6b8d0e1f2a3b4c5d6e7f8a9b0', kind: 'pre_update', created_at: daysAgo(6), size: 47_100_000, includes_key: true },
   { id: '0f1e2d3c4b5a69788796a5b4c3d2e1f0', kind: 'manual', created_at: daysAgo(12), size: 45_900_000, includes_key: false },
@@ -1144,6 +1147,13 @@ const boxBackupsStore = collection<BoxBackup[]>('core_box_backups', () => [
   { id: '1a2b3c4d5e6f708192a3b4c5d6e7f809', kind: 'pre_restore', created_at: daysAgo(20), size: 44_200_000, includes_key: true },
 ])
 const restoreRunStore = collection<{ run: RestoreRun | null }>('core_restore_run', () => ({ run: null }))
+/** The latest scheduled backup run when it failed (GET /core/data/backups scheduled.failure); none in the sample box. */
+const backupFailureStore = collection<{ failure: BoxBackups['scheduled']['failure'] }>('core_backup_failure', () => ({ failure: null }))
+/** What GET /core/data/backups says about the scheduled backups: the newest one in the list and the latest failure. */
+function scheduledOf(list: BoxBackup[]): BoxBackups['scheduled'] {
+  const last = list.filter((b) => b.kind === 'scheduled').sort((x, y) => y.created_at.localeCompare(x.created_at))[0]
+  return { last: last ? { created_at: last.created_at, size: last.size } : null, failure: backupFailureStore.get().failure }
+}
 
 // Step-up, like the other sensitive routes: the current password, counted against a limit, then a fresh
 // two-step code when it is on. Shared by Delete all data and Restore; null = passed.
@@ -1180,7 +1190,8 @@ const dataHandlers = [
   http.get(`${API}/core/data/backups`, () => {
     const denied = guard('admin')
     if (denied) return denied
-    return HttpResponse.json({ backups: [...boxBackupsStore.get()].sort((x, y) => y.created_at.localeCompare(x.created_at)) })
+    const list = boxBackupsStore.get()
+    return HttpResponse.json({ backups: [...list].sort((x, y) => y.created_at.localeCompare(x.created_at)), scheduled: scheduledOf(list) })
   }),
   http.get(`${API}/core/data/restore/run`, () => {
     const denied = guard('admin')

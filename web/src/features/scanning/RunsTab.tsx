@@ -17,8 +17,8 @@ import { ListToolbar } from '@/components/common/ListParts'
 
 const link = 'text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
 const PAGE = 25
-/** The kinds the engines register today (the list is open: a kind not named here is still listed, under its own name). */
-const KINDS = ['lan_sweep', 'device_check', 'snmp_read', 'all_ports', 'vuln_check', 'exposure_scan']
+/** The kinds the engines (and the box's scheduled backup) register today (the list is open: a kind not named here is still listed, under its own name). */
+const KINDS = ['lan_sweep', 'device_check', 'snmp_read', 'all_ports', 'vuln_check', 'exposure_scan', 'backup']
 
 /** The state of one run in its row: the chip, the box's line of words (what it waits for, how far it got, why it stopped) and a bar. */
 function State({ r }: { r: Run }) {

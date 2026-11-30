@@ -24,6 +24,7 @@ import { useInstallKind, useModuleAvailable } from '@/lib/modules'
 import { useScope } from '@/lib/v1'
 import { ContainerBackup, InstallPending } from './ContainerOnly'
 import { RestoreFile } from './RestoreFile'
+import { ScheduledBackups } from './ScheduledBackups'
 import { RestartSlow } from './RestartSlow'
 import { useRestartWait } from './useRestartWait'
 import type { BoxBackup } from './types'
@@ -94,6 +95,9 @@ export default function DataSection() {
               <BackupDownload disabled={gate.disabled} title={gate.title} />
               <KeyAside disabled={gate.disabled} title={gate.title} />
             </Card>
+          </Section>
+          <Section id="scheduled-backups" title={t('data.scheduled.title')} description={t('data.scheduled.line')} info={t('data.scheduled.info')}>
+            <Card className="max-w-3xl"><ScheduledBackups /></Card>
           </Section>
           <Section id="restore" title={t('data.restore.title')} description={t('data.restore.desc')} info={t('data.restore.info')}>
             <BoxBackups disabled={gate.disabled} title={gate.title} />

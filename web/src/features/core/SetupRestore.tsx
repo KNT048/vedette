@@ -156,7 +156,7 @@ export function SetupRestore({ install, termsAccepted, onBack }: { install?: Ins
       ) : locked && !checked ? <p className="text-meta text-muted">{t('setup.restore.keyInsideFile')}</p> : null}
       {askKey && !keyFile ? (
         <Notice tone="warn" role="note" className="mb-0" title={t('setup.restore.noKey.title')}>
-          <ul className="list-disc pl-5 text-meta"><li>{t('setup.restore.noKey.secrets')}</li><li>{t('setup.restore.noKey.twofa')}</li></ul>
+          <ul className="list-disc pl-5 text-meta"><li>{t('setup.restore.noKey.secrets')}</li><li>{t('setup.restore.noKey.twofa')}</li><li>{t('setup.restore.noKey.agents')}</li><li>{t('setup.restore.noKey.blocklist')}</li></ul>
         </Notice>
       ) : null}
       {checked ? (

@@ -262733,7 +262733,10 @@ type ResponseGetResponseBlocklistOK struct {
 	Entries    []ResponseGetResponseBlocklistOKEntriesItem `json:"entries"`
 	LastFetch  NilResponseGetResponseBlocklistOKLastFetch  `json:"last_fetch"`
 	TokenLast4 string                                      `json:"token_last4"`
-	// Tokenised LAN address your firewall pulls.
+	// The token was sealed under another master key (a backup restored without its decryption key): no
+	// url, the firewall keeps pulling the address that ends in token_last4 until Regenerate.
+	TokenLost bool `json:"token_lost"`
+	// Tokenised LAN address your firewall pulls; empty when token_lost.
 	URL string `json:"url"`
 }
 
@@ -262750,6 +262753,11 @@ func (s *ResponseGetResponseBlocklistOK) GetLastFetch() NilResponseGetResponseBl
 // GetTokenLast4 returns the value of TokenLast4.
 func (s *ResponseGetResponseBlocklistOK) GetTokenLast4() string {
 	return s.TokenLast4
+}
+
+// GetTokenLost returns the value of TokenLost.
+func (s *ResponseGetResponseBlocklistOK) GetTokenLost() bool {
+	return s.TokenLost
 }
 
 // GetURL returns the value of URL.
@@ -262770,6 +262778,11 @@ func (s *ResponseGetResponseBlocklistOK) SetLastFetch(val NilResponseGetResponse
 // SetTokenLast4 sets the value of TokenLast4.
 func (s *ResponseGetResponseBlocklistOK) SetTokenLast4(val string) {
 	s.TokenLast4 = val
+}
+
+// SetTokenLost sets the value of TokenLost.
+func (s *ResponseGetResponseBlocklistOK) SetTokenLost(val bool) {
+	s.TokenLost = val
 }
 
 // SetURL sets the value of URL.
@@ -279869,7 +279882,10 @@ type ResponsePostResponseBlocklistTokenOK struct {
 	Entries    []ResponsePostResponseBlocklistTokenOKEntriesItem `json:"entries"`
 	LastFetch  NilResponsePostResponseBlocklistTokenOKLastFetch  `json:"last_fetch"`
 	TokenLast4 string                                            `json:"token_last4"`
-	// Tokenised LAN address your firewall pulls.
+	// The token was sealed under another master key (a backup restored without its decryption key): no
+	// url, the firewall keeps pulling the address that ends in token_last4 until Regenerate.
+	TokenLost bool `json:"token_lost"`
+	// Tokenised LAN address your firewall pulls; empty when token_lost.
 	URL string `json:"url"`
 }
 
@@ -279886,6 +279902,11 @@ func (s *ResponsePostResponseBlocklistTokenOK) GetLastFetch() NilResponsePostRes
 // GetTokenLast4 returns the value of TokenLast4.
 func (s *ResponsePostResponseBlocklistTokenOK) GetTokenLast4() string {
 	return s.TokenLast4
+}
+
+// GetTokenLost returns the value of TokenLost.
+func (s *ResponsePostResponseBlocklistTokenOK) GetTokenLost() bool {
+	return s.TokenLost
 }
 
 // GetURL returns the value of URL.
@@ -279906,6 +279927,11 @@ func (s *ResponsePostResponseBlocklistTokenOK) SetLastFetch(val NilResponsePostR
 // SetTokenLast4 sets the value of TokenLast4.
 func (s *ResponsePostResponseBlocklistTokenOK) SetTokenLast4(val string) {
 	s.TokenLast4 = val
+}
+
+// SetTokenLost sets the value of TokenLost.
+func (s *ResponsePostResponseBlocklistTokenOK) SetTokenLost(val bool) {
+	s.TokenLost = val
 }
 
 // SetURL sets the value of URL.

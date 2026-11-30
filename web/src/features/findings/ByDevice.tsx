@@ -23,10 +23,11 @@ import { PossibleLink } from './Possible'
 import { StatusFilter } from './StatusFilter'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
 
-/** A fix block the vendor has no fix for yet ("No fix known yet") and nobody exploits: it waits in a group of its own, after the
- *  software to update. One exploited (or under attack on your network) keeps its place by urgency, first when it is the most urgent;
- *  one with no fix data ("See the vendor advisory") stays in the ranked list too, since the advisory may name a fix. */
-const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status !== 'under_attack' && b.status !== 'exploited'
+/** A fix block the vendor has no fix for yet ("No fix known yet") at the least urgent status (update_recommended): nothing in it is
+ *  more urgent than the least urgent update, so it waits in a group of its own after the software to update. Any other no-fix block
+ *  (exploited, under attack, a public exploit, critical on an edge device) keeps its place by urgency; one with no fix data ("See the
+ *  vendor advisory") stays in the ranked list too, since the advisory may name a fix. */
+const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status === 'update_recommended'
 
 export type Handling = { device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean }
 

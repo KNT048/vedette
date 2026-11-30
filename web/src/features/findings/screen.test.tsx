@@ -141,7 +141,7 @@ describe('Findings: software with no fix to install is a group of its own', () =
     expect(within(printer).queryByRole('list', { name: 'Fixes for BROTHER-STORE' })).toBeNull() // nothing to install on it
   })
 
-  it('an exploited flaw with no fix keeps its place by urgency; one with no fix data stays ranked', async () => {
+  it('a no-fix flaw more urgent than an update keeps its place by urgency; one with no fix data stays ranked', async () => {
     const base = records.get().find((r) => r.fix.key.startsWith('brother:'))!
     const kev = { layer: 2 as const, source: 'cisa-kev', name: 'CISA KEV', date: base.first_seen, url: null, detail: null, due: null }
     const line = (id: string, name: string) => ({ id: `s-test-${id}`, name, version: '1.0' })
@@ -150,6 +150,8 @@ describe('Findings: software with no fix to install is a group of its own', () =
         fix: { key: 'test:agent|update|1.1', kind: 'update' as const, product: 'Print agent', version: '1.1', ref: null, url: null } },
       { ...base, id: 'fv-test-kev', cve: 'CVE-2026-990002', software: line('web', 'Print web panel'), layer: 2, reasons: [kev],
         fix: { key: 'test:web|none_yet|', kind: 'none_yet' as const, product: 'Print web panel', version: null, ref: null, url: null } },
+      { ...base, id: 'fv-test-poc', cve: 'CVE-2026-990004', software: line('fax', 'Fax relay'), layer: 3, reasons: [{ ...kev, layer: 3 as const, source: 'github-poc', name: 'GitHub' }],
+        fix: { key: 'test:fax|none_yet|', kind: 'none_yet' as const, product: 'Fax relay', version: null, ref: null, url: null } },
       { ...base, id: 'fv-test-unknown', cve: 'CVE-2026-990003', software: line('scan', 'Scan to mail'), layer: 5, reasons: [],
         fix: { key: 'test:scan|unknown|', kind: 'unknown' as const, product: 'Scan to mail', version: null, ref: null, url: null } },
     ])
@@ -158,10 +160,11 @@ describe('Findings: software with no fix to install is a group of its own', () =
     const ranked = within(printer).getByRole('list', { name: 'Fixes for BROTHER-STORE' })
     const titles = [...ranked.children].map((li) => li.textContent ?? '')
     expect(titles[0]).toMatch(/Print web panel/) // exploited, no fix: first, as the server ranks it
-    expect(titles).toHaveLength(3)
+    expect(titles[1]).toMatch(/Fax relay/) // a public exploit, no fix: above the updates nobody exploits
+    expect(titles).toHaveLength(4)
     expect(titles.join('|')).toMatch(/Print agent/)
     expect(titles.join('|')).toMatch(/Scan to mail/) // no fix data: the advisory may name one
-    expect(ranked.querySelectorAll('[data-rank]')).toHaveLength(3)
+    expect(ranked.querySelectorAll('[data-rank]')).toHaveLength(4)
     // the vendor's no-fix line nobody exploits waits under a heading of its own, with no rank
     expect(within(printer).getByRole('heading', { name: 'No fix to install yet: 1 software line' })).toBeInTheDocument()
     const waiting = within(printer).getByRole('list', { name: 'Software of BROTHER-STORE with no fix to install yet' })

@@ -425,15 +425,15 @@ function RetentionSection({ s, linesPerHour }: { s: SourcesResponse; linesPerHou
   const days = s.retention_days
   // The size of the retention at the rate measured from what is kept; before an hour of logs, a guess from the lines per hour.
   const rate = ratePerDay(s)
-  const mb = fmtNumber(Math.max(1, Math.round(rate !== null ? (rate * days) / 1e6 : (linesPerHour * 24 * days * 220) / 1e6)))
+  const size = sizeText(Math.max(1e6, Math.round(rate !== null ? rate * days : linesPerHour * 24 * days * 220)))
   const [pending, setPending] = useState<number | null>(null)
   // A longer time is saved from the list at once (a refusal toasts); a shorter one is confirmed in a dialog, which shows a refusal and stays open.
   const lengthen = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(er instanceof ApiError ? er.message : String(er)) })
   const shorten = (n: number) => set.mutate(n, { onSuccess: () => { toast.success(t('retention.saved')); setPending(null) } })
-  const logsBytes = s.logs_bytes ?? null
+  const logsBytes = s.logs_used_bytes ?? s.logs_bytes ?? null // what the storage limit counts (pages in use); the file size when it cannot be read
   const freeBytes = s.disk_free_bytes ?? null
   return (
-    <Section id="retention" label={t('retention.title')} description={rate !== null || linesPerHour > 0 ? t('retention.description', { days, mb }) : t('retention.descriptionNone')}>
+    <Section id="retention" label={t('retention.title')} description={rate !== null || linesPerHour > 0 ? t('retention.description', { days, size }) : t('retention.descriptionNone')}>
       <Card className="max-w-xl">
       <Field label={t('retention.label')} htmlFor="ret-days" className="max-w-xs">
         <Select id="ret-days" value={days} disabled={!isAdmin || set.isPending} title={isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })}

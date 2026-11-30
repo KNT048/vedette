@@ -263,7 +263,7 @@
   },
   "retention": {
     "title": "Log retention",
-    "description": "Older logs are deleted automatically. {{days}} days take about {{mb}} MB now.",
+    "description": "Older logs are deleted automatically. {{days}} days take about {{size}} at the current rate.",
     "descriptionNone": "Older logs are deleted automatically. No lines arrive now, so no size estimate yet.",
     "usedLabel": "Used by kept logs",
     "freeLabel": "Free on the box",

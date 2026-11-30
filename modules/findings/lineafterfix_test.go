@@ -273,40 +273,49 @@ func TestLineAfterFix_PreReleaseNeverProved(t *testing.T) {
 }
 
 // A build of a pre-release channel (a browser's beta or dev package, listed under the channel's name) numbers its builds like the
-// stable ones: its version has no pre-release word, yet it may be built before the fix. The stable line's release day never proves
-// it, an exploited CVE's neither; the stable build of the same version is proved.
-func TestLineAfterFix_ChannelBuildNeverProved(t *testing.T) {
+// stable ones: its version has no pre-release word, yet it may be built before the fix. No proof read from versions closes it,
+// whichever producer built it: the stable line's release day (lineAfterFix) nor NVD's one "<fix" row the version is past (the
+// ranges step), an exploited CVE's neither. The gate holds it; the stable build of the same version is closed.
+func TestGate_ChannelBuildNeverProvedByVersions(t *testing.T) {
 	t.Parallel()
 	const brCPE = "cpe:2.3:a:example:browser:*:*:*:*:*:*:*:*"
 	br := ProductRef{Vendor: "example", Product: "browser"}
-	for _, exploited := range []bool{false, true} {
-		v := Vuln{CVE: "CVE-2026-100902", NVDAnswered: true,
+	afterFix := func() Vuln { // two lines of fixes: only the release day of line 158 reaches 158.0.7380.5
+		return Vuln{CVE: "CVE-2026-100902", NVDAnswered: true,
 			Affected: []Affected{
 				{CPE: brCPE, Range: VersionRange{StartIncl: "150.0", EndExcl: "150.0.7000.80"}},
 				{CPE: brCPE, Range: VersionRange{StartIncl: "157.0", EndExcl: "157.0.7300.100"}},
 			},
 			FixBounds: []FixBound{{Product: br, At: time.Date(2026, 11, 7, 9, 0, 0, 0, time.UTC), Origin: RangeNVD, Fixes: []string{"150.0.7000.80", "157.0.7300.100"}}},
 			Releases:  []ProductReleases{{Product: br, Lines: []ReleaseLine{{Line: "157", Released: day("2026-11-03")}, {Line: "158", Released: day("2026-11-17")}}}}}
-		if exploited {
-			v.Vendor, v.Product = "Example", "Browser"
-		}
-		for _, display := range []string{"Browser Beta", "Browser Unstable", "Example Browser Canary"} {
-			for _, ver := range []string{"158.0.7380.5", "158.0.7380.5-1"} {
-				a := Asset{ID: "a-1", Name: "ws01", Software: []Software{{ID: "s-1", Display: display, Vendor: "Example", Product: "Browser", Version: ver}}}
-				_, d := gateOf(t, a, v)
-				if d.State == GateNotAffected {
-					t.Errorf("exploited=%v %s %s: closed by %+v", exploited, display, ver, d.By)
-				}
-				for _, p := range d.Considered {
-					if p.Kind == ProofReleasedAfterFix {
-						t.Errorf("exploited=%v %s %s: a released-after-fix proof was built: %+v", exploited, display, ver, p)
+	}
+	nvdOnly := func() Vuln { // NVD's one row "before 157.0.7300.100": the version is past the fix
+		return Vuln{CVE: "CVE-2026-100903", NVDAnswered: true, Affected: []Affected{{CPE: brCPE, Range: VersionRange{EndExcl: "157.0.7300.100"}}}}
+	}
+	for name, vuln := range map[string]func() Vuln{"released after the fix": afterFix, "past NVD's fix": nvdOnly} {
+		for _, exploited := range []bool{false, true} {
+			v := vuln()
+			if exploited {
+				v.Vendor, v.Product = "Example", "Browser"
+			}
+			for _, display := range []string{"Browser Beta", "Browser Unstable", "Example Browser Canary"} {
+				for _, ver := range []string{"158.0.7380.5", "158.0.7380.5-1"} {
+					a := Asset{ID: "a-1", Name: "ws01", Software: []Software{{ID: "s-1", Display: display, Vendor: "Example", Product: "Browser", Version: ver}}}
+					if out, d := gateOf(t, a, v); d.State != GateUndecided || d.Cause != CausePreReleaseChannel {
+						t.Errorf("%s, exploited=%v, %s %s: matcher %v, gate %s (%s) by %+v, want held for the channel", name, exploited, display, ver, out, d.State, d.Cause, d.By)
 					}
 				}
 			}
+			a := Asset{ID: "a-1", Name: "ws01", Software: []Software{{ID: "s-1", Display: "Browser", Vendor: "Example", Product: "Browser", Version: "158.0.7380.5"}}}
+			if _, d := gateOf(t, a, v); d.State != GateNotAffected {
+				t.Errorf("%s, exploited=%v: the stable build: gate %s (%s)", name, exploited, d.State, d.Cause)
+			}
 		}
-		a := Asset{ID: "a-1", Name: "ws01", Software: []Software{{ID: "s-1", Display: "Browser", Vendor: "Example", Product: "Browser", Version: "158.0.7380.5"}}}
-		if _, d := gateOf(t, a, v); d.State != GateNotAffected || d.By == nil || d.By.Kind != ProofReleasedAfterFix {
-			t.Errorf("exploited=%v: the stable build: gate %s (%s)", exploited, d.State, d.Cause)
+	}
+	// a person's own answer, another platform or other hardware is no reading of versions: those still decide a channel build
+	for _, k := range []ProofKind{ProofPersonNotAffected, ProofOtherPlatform, ProofOtherHardware} {
+		if versionProof(k) {
+			t.Errorf("%s is read as a statement about versions", k)
 		}
 	}
 }

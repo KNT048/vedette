@@ -73,6 +73,12 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 				causes = append(causes, c)
 				continue
 			}
+			// a pre-release channel's build: a statement about versions (a fix, a release after it, the versions before the flaw or the
+			// ones a source lists) never places it, whichever producer read it
+			if in.Channel != "" && versionProof(p.Kind) {
+				causes = append(causes, CausePreReleaseChannel)
+				continue
+			}
 			// below where the flaw came in is an inference of the data, refused for an exploited CVE whatever kind states it; a person's own
 			// answer is no inference: they name themselves for it (an AI's word has no format at all, so it never reaches here)
 			if before && p.Kind != ProofPersonNotAffected {
@@ -99,6 +105,12 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 		d.Cause = cmp.Or(firstCause(causes), CauseNoProof)
 	}
 	return d
+}
+
+// versionProof says a not-affected proof of kind k is read from the installation's version: every kind but another platform, other
+// hardware and a person's answer.
+func versionProof(k ProofKind) bool {
+	return k != ProofOtherPlatform && k != ProofOtherHardware && k != ProofPersonNotAffected
 }
 
 // belowIntroduced says the installation's version is below the lowest release that the affected statements about it (every part of

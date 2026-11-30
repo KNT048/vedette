@@ -2153,7 +2153,8 @@ type swInfo struct {
 	install installAttrs
 	// channel: the pre-release channel the row's name states beside its product's ("Chrome Beta", "Microsoft Edge Canary":
 	// productid.PreReleaseChannel; agent-intake names a vendor package's channel so), "" for none. Such a build ships before its
-	// line's first stable release, whatever its version says: no release day proves it (lineAfterFix).
+	// line's first stable release, whatever its version says: the gate refuses every proof read from versions for it
+	// (Installation.Channel).
 	channel string
 	// shadow: the closing steps record what the closing gate would read from them (Match.gate, Service.ShadowGate); off by default,
 	// and then they build nothing.

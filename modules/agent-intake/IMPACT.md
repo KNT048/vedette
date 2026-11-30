@@ -33,8 +33,8 @@
 - **inventory** stores it per reading (`pkg_meta`, `modules/inventory/pkgmeta.go`) after `PkgMeta.Clean`; nothing matches on it yet. A later reader (findings) must treat a missing origin as unknown, not as distribution.
 - **PRIVACY.md** "Who built each package stays on the box" and Settings → Privacy (`privacy.packageNote`, word for word, `privacyFlows.test.ts`): a field that could leave the box needs a flow row first.
 
-## Modifying: the display name of a vendor's channel package (`mapper.go` `upstreamDisplay`, `core/productid.PreReleaseChannel`)
-- **findings** reads the channel from the row's display name (`swInfo.channel`) and never proves a release line first released after the fix for such a build (`lineAfterFix`): a channel package listed under the plain product name again would let a beta built before the fix be proved by the stable line's release day. The key (vendor|product) does not change, so the row's findings stay the product's.
+## Modifying: the display name of a vendor's channel package (`mapper.go` `upstreamDisplay`, `addPackage`, `core/productid.PreReleaseChannel`)
+- **findings** reads the channel from the row's display name (`Installation.Channel`) and its closing gate refuses every proof read from versions for such a build (INV-14t): a channel package listed under the plain product name again would let a beta built before the fix be closed by its version or by the stable line's release day. Every package manager's branch of `mapPackages` that matched the catalogue goes through `addPackage`, which calls `upstreamDisplay`: a new branch must too. The key (vendor|product) does not change, so the row's findings stay the product's.
 - **inventory** shows the name on the device's software list ("Chrome Beta").
 
 ## Modifying: the osquery protocol (`/intake/osquery/{enroll,config,log}`) — 1 caller: `osqueryd` on the customer's server

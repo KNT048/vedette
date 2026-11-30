@@ -53,7 +53,8 @@ func writeBoxAgentShow(e *sysEnv, ca, tlsHost, show string) {
 	e.m.WriteRoot("var/osquery/osquery.db/CURRENT", "MANIFEST-000001\n")
 }
 
-// pkgUnitShow is `systemctl show -p ExecStart -p Environment -p EnvironmentFiles osqueryd.service` of the official osquery 5.12.1 package.
+// pkgUnitShow is `systemctl show -p ExecStart -p Environment -p EnvironmentFiles osqueryd.service` of the official osquery package (taken
+// from 5.12.1; the ExecStart and EnvironmentFile lines of the unit are the same in the 5.24.1 package the box ships).
 const pkgUnitShow = "ExecStart={ path=/opt/osquery/bin/osqueryd ; argv[]=/opt/osquery/bin/osqueryd --flagfile $FLAG_FILE --config_path $CONFIG_FILE ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n" +
 	"Environment=\nEnvironmentFiles=/etc/default/osqueryd (ignore_errors=no)\n"
 

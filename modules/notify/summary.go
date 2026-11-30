@@ -268,8 +268,8 @@ func (s *Service) sendSummary(ctx context.Context, id, dueAt string) (string, er
 			return err
 		})
 		stop()
-		if err != nil {
-			return "", fmt.Errorf("notify: daily summary, mark the held incidents told: %w", err)
+		if err != nil { // it was delivered: a later summary may count them again, which is better than telling the delivered one twice
+			s.cfg.Log.WarnContext(ctx, "notify: daily summary sent, but marking its held incidents told failed", "summary", id, "error", err)
 		}
 	}
 	return "sent", nil
@@ -331,6 +331,8 @@ func (s *Service) buildSummary(ctx context.Context, from, to time.Time) (summary
 			if err != nil {
 				return m, err
 			}
+			// layer 5 (update recommended, no sign of exploitation) is not named: it is only counted, in the new findings of
+			// SummarySources.Updates, so a summary stays short on a network with hundreds of plain updates
 			if !ok || !f.Open || f.Layer < 1 || f.Layer >= layerUpdate {
 				continue
 			}

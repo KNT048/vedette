@@ -150,26 +150,30 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
         : t('updates.checkedNone', { version: r.components.find((c) => c.id === 'software')?.version ?? '' }))
     } catch (e) { toast.error(errMsg(e, t)) }
   }
+  // A data or pack update runs from its row: a refusal toasts. The software update is confirmed in a dialog, which shows a refusal
+  // and stays open; it closes once the run has started (the run then reports on the page, RunPanel).
   async function apply(id: string) {
-    if (id === 'software') setAfter(s.run?.id ?? null)
     try {
       await m.apply.mutateAsync(id)
-      if (id !== 'software') toast.success(t('updates.applied', { name: comp(id) })) // the software reports at the end of its run (RunPanel)
+      toast.success(t('updates.applied', { name: comp(id) }))
     } catch (e) { toast.error(errMsg(e, t)) }
+  }
+  function applySoftware(a: UpdateAvailable) {
+    setAfter(s.run?.id ?? null)
+    m.apply.mutate(a.component, { onSuccess: () => setAsking(null) })
     // not reset: the new run reaches the page after this returns (react-query notifies later); a refused Apply leaves the same run on screen
   }
   async function doRollback(c: UpdateComponent) {
     try {
       await m.rollback.mutateAsync(c.rollback_restores_data ? { component: c.id, confirm_data_loss: true } : { component: c.id })
       if (c.id !== 'software') toast.success(t('updates.rolledBack', { name: comp(c.id) }))
-    } catch (e) {
-      toast.error(errMsg(e, t))
+      setRollback(null)
+    } catch (e) { // the dialog shows the refusal and stays open
       if (e instanceof ApiError && e.code === 'confirm_required') { // the release changed since the dialog opened: ask again with the warning
         const fresh = (await m.refresh()).components.find((x) => x.id === c.id)
-        if (fresh) { askRollback(fresh); return }
+        if (fresh) askRollback(fresh)
       }
     }
-    setRollback(null)
   }
   async function importBundle(f: File | undefined) {
     if (!f) return
@@ -360,10 +364,10 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
               {asking.size_kb > 0 ? <li>{t('updates.applyAsk.size', { size: fmtSize(asking.size_kb) })}</li> : null}
             </ul>
             {asking.note ? <ReleaseNote a={asking} className="text-meta text-muted" open /> : null}
-            <DialogFooter>
+            <DialogFooter error={m.apply}>
               <Button onClick={() => setAsking(null)}>{t('common:cancel')}</Button>
               <Button variant="primary" disabled={running} busy={m.apply.isPending} busyLabel={t('common:busy.updating')}
-                onClick={() => { const a = asking; setAsking(null); void apply(a.component) }}>{t('updates.applyAsk.confirm', { version: asking.version })}</Button>
+                onClick={() => applySoftware(asking)}>{t('updates.applyAsk.confirm', { version: asking.version })}</Button>
             </DialogFooter>
           </DialogContent>
         ) : null}
@@ -379,7 +383,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
           ) : rollback?.id === 'software' ? <p className="text-sm">{t('updates.rollbackAsk.dataKept', { to: rollback.previous ?? '' })}</p> : null}
           {rollback?.id === 'software' ? <p className="text-sm">{t('updates.rollbackAsk.restart')}</p> : null}
           <p className="text-sm text-muted">{t('updates.rollbackAsk.manual')}</p>
-          <DialogFooter><Button onClick={() => setRollback(null)}>{t('common:cancel')}</Button><Button variant="danger" disabled={(running && rollback?.id === 'software') || (!!rollback?.rollback_restores_data && !dataLossOk)} busy={m.rollback.isPending} busyLabel={t('updates.rollbackAsk.rollingBack')} onClick={() => rollback && void doRollback(rollback)}>{t('updates.rollbackAsk.confirm')}</Button></DialogFooter>
+          <DialogFooter error={m.rollback}><Button onClick={() => setRollback(null)}>{t('common:cancel')}</Button><Button variant="danger" disabled={(running && rollback?.id === 'software') || (!!rollback?.rollback_restores_data && !dataLossOk)} busy={m.rollback.isPending} busyLabel={t('updates.rollbackAsk.rollingBack')} onClick={() => rollback && void doRollback(rollback)}>{t('updates.rollbackAsk.confirm')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
   </>

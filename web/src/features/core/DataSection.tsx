@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Download } from 'lucide-react'
@@ -52,6 +52,7 @@ export default function DataSection() {
   const [purgeErr, setPurgeErr] = useState<string | null>(null)
   const [askReset, setAskReset] = useState(false)
 
+  // dialog-toast: the page's download buttons; the backup dialog's own mutation, also named dl, shows its failure in the dialog
   const dl = (path: string, filename: string) => ({ path, filename, onSaved: (saved: string) => toast.success(t('data.downloaded', { file: saved })), onError: (e: unknown) => toast.error(errMsg(e, t)) })
   const [day] = useState(() => dayOf(new Date().toISOString())) // today in the organization's zone
 
@@ -75,12 +76,8 @@ export default function DataSection() {
       beginBoxRestart(r.kept) // says what was not deleted on the waiting page; the box restarts: a full-page wait, then the setup page (A13-4)
     } catch (e) { setPurgeErr(errMsg(e, t)) }
   }
-  async function doReset() {
-    // Exists only in the mock build; the real backend has no such button. Back to the original sample data and the sample admin sign-in.
-    resetMockDb()
-    try { await api.post('/core/setup', { sample: true }) } catch (e) { toast.error(errMsg(e, t)); return }
-    nav.reload()
-  }
+  // Exists only in the mock build; the real backend has no such button. Back to the original sample data and the sample admin sign-in.
+  const reset = useMutation({ mutationFn: async () => { resetMockDb(); await api.post('/core/setup', { sample: true }) }, onSuccess: () => nav.reload() })
 
   return (
     <>
@@ -157,7 +154,7 @@ export default function DataSection() {
       {isPreview() ? (
         <Dialog open={askReset} onOpenChange={setAskReset}>
           <DialogContent title={t('data.sample.ask.title')} description={t('data.sample.ask.body')} info={t('data.sample.ask.info')}>
-            <DialogFooter><Button onClick={() => setAskReset(false)}>{t('common:cancel')}</Button><Button variant="danger" onClick={() => void doReset()}>{t('data.sample.ask.confirm')}</Button></DialogFooter>
+            <DialogFooter error={reset}><Button onClick={() => setAskReset(false)}>{t('common:cancel')}</Button><Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>{t('data.sample.ask.confirm')}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}

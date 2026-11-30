@@ -78,14 +78,18 @@ describe('BusyNote', () => {
 })
 
 describe('Button ai: the one mark of an action that spends AI tokens', () => {
-  it('draws the sparkle with its hover text and says it to a screen reader, also by an aria-label and while busy', async () => {
-    const { rerender } = render(<Button ai busy={false} busyLabel="Asking…">Ask my AI</Button>)
-    const b = screen.getByRole('button', { name: 'Ask my AI, uses AI tokens' })
+  it('draws the sparkle with its hover text; a screen reader hears it as the description, the name stays the label', async () => {
+    const { rerender } = render(<Button ai busy={false} busyLabel="Asking…" aria-describedby="hint">Ask my AI</Button>)
+    const b = screen.getByRole('button', { name: 'Ask my AI' })
     expect(b.querySelector('[data-ai-cost]')).toHaveAttribute('title', 'Uses AI tokens from your AI profile')
+    expect(b).toHaveAccessibleDescription('Uses AI tokens from your AI profile') // its own describedby id kept first (no element here)
+    expect(b.getAttribute('aria-describedby')).toMatch(/^hint /)
     await expectNoA11yViolations(b.parentElement!)
     rerender(<Button ai aria-label="Explain CVE-2024-3400">Explain</Button>)
-    expect(screen.getByRole('button', { name: 'Explain CVE-2024-3400, uses AI tokens' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Explain CVE-2024-3400' })).toHaveAccessibleDescription('Uses AI tokens from your AI profile')
     rerender(<Button>Save</Button>)
-    expect(screen.getByRole('button', { name: 'Save' }).querySelector('[data-ai-cost]')).toBeNull()
+    const plain = screen.getByRole('button', { name: 'Save' })
+    expect(plain.querySelector('[data-ai-cost]')).toBeNull()
+    expect(plain).not.toHaveAttribute('aria-describedby')
   })
 })

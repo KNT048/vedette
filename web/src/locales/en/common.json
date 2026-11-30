@@ -220,8 +220,7 @@
     "sources": "Sources:",
     "noSources": "No sources. Verify before using.",
     "originProject": "Drafted by Vedette with AI",
-    "cost": "Uses AI tokens from your AI profile",
-    "costNote": ", uses AI tokens"
+    "cost": "Uses AI tokens from your AI profile"
   },
   "role": {
     "viewer": "Viewer",

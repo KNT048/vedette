@@ -1,10 +1,10 @@
-import type { ComponentProps } from 'react'
+import { useId, type ComponentProps } from 'react'
 import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { LoaderCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { AiCost, AiCostNote } from '@/components/common/AiCost'
+import { AiCost } from '@/components/common/AiCost'
 
 const buttonVariants = cva(
   // A busy button keeps its full colour (it is working, not unavailable): only a disabled one that is not busy fades
@@ -39,21 +39,22 @@ export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonV
   ai?: boolean
 }
 
-export function Button({ className, variant, size, asChild = false, type, busy, busyLabel, disabled, ai, children: label, 'aria-label': named, ...props }: ButtonProps) {
+export function Button({ className, variant, size, asChild = false, type, busy, busyLabel, disabled, ai, children: label, 'aria-describedby': describedBy, ...props }: ButtonProps) {
   const { t } = useTranslation()
-  const children = ai ? <><AiCost />{label}<AiCostNote /></> : label
-  // a name given by aria-label replaces the text inside, so the mark's words join it there
-  const name = ai && named ? `${named}${t('ai.costNote')}` : named
+  const noteId = useId()
+  // The mark's words are the button's description (read after its name), from a hidden element: the name stays the label
+  const children = ai ? <><AiCost />{label}<span id={noteId} hidden>{t('ai.cost')}</span></> : label
+  const described = ai ? [describedBy, noteId].filter(Boolean).join(' ') : describedBy
   // a link or a child element styled as a button: it does not wait, but it keeps `disabled` (#930 review r1 L1)
-  if (asChild) return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} aria-label={name} {...{ ...props, disabled }}>{children}</Slot.Root>
+  if (asChild) return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} aria-describedby={described} {...{ ...props, disabled }}>{children}</Slot.Root>
   // A button that never waits on the server renders its children as they are
-  if (busy === undefined) return <button className={cn(buttonVariants({ variant, size }), className)} type={type ?? 'button'} disabled={disabled} aria-label={name} {...props}>{children}</button>
+  if (busy === undefined) return <button className={cn(buttonVariants({ variant, size }), className)} type={type ?? 'button'} disabled={disabled} aria-describedby={described} {...props}>{children}</button>
   return (
     // busy-guard: the Button itself: its native button is the one that draws the busy state
     <button className={cn(buttonVariants({ variant, size }), className)} type={type ?? 'button'} disabled={disabled || busy}
-      aria-busy={busy || undefined} {...props}
+      aria-busy={busy || undefined} aria-describedby={described} {...props}
       // WCAG 2.5.3 (#930 review r1 L2): while busy, a name given by aria-label starts with the visible busy label
-      aria-label={busy && busyLabel && name ? `${busyLabel} ${name}` : name}>
+      aria-label={busy && busyLabel && props['aria-label'] ? `${busyLabel} ${props['aria-label']}` : props['aria-label']}>
       {/* One grid cell holds the label, the busy content and (as ::after) the busy label's width, so the button never jumps */}
       <span data-busy-label={busyLabel}
         className={cn('grid items-center justify-items-center', busyLabel && 'after:invisible after:col-start-1 after:row-start-1 after:pl-6 after:content-[attr(data-busy-label)]')}>

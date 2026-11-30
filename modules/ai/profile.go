@@ -25,14 +25,14 @@ const (
 
 // Profile is one customer-configured AI connection (S-AI-1). APIKey comes from core/secrets.
 type Profile struct {
-	ID            string
-	Name          string
-	Kind          string // anthropic, openai, gemini, openai-compatible, custom
-	APIStyle      provider.APIStyle
-	BaseURL       string
-	Model         string
-	APIKey        provider.Secret
-	Location      Location
+	ID       string
+	Name     string
+	Kind     string // anthropic, openai, gemini, openai-compatible, custom
+	APIStyle provider.APIStyle
+	BaseURL  string
+	Model    string
+	APIKey   provider.Secret
+	Location Location
 	// MonthlyBudget is the profile's own monthly limit in tokens; 0 = none, the box's monthly budget alone limits it.
 	MonthlyBudget int
 	// KeyLost: a key is saved but this box cannot open it, so APIKey is empty: it was sealed under another master key (a backup restored

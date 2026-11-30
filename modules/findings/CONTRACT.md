@@ -95,7 +95,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `findings.line_on_its_device`). A row that still does (stored by a match write that read its device before the split committed, or
   left by an older split) moves at the next match write of either device (`followLines`, when inventory's word on both devices
   agrees). Before a finding moves, the modules that keep a device id next to its id are told (lifecycle `FindingMoved`, in the same
-  write; a split also passes the device split off as Devices names it and its address, `IntoName`/`IntoIP` from `lifecycle.Split`). Ignoring a device changes no finding;
+  write; a split also passes the device split off as Devices names it and its address, `IntoName`/`IntoIP` from `lifecycle.Split`).
+  When inventory gives a second build of a line (another installation of the product and train) its own line (`LineSplit`,
+  `linesplit.go`), every finding on the old line whose matched version is one of the releases that left with it moves to the new
+  line, keeping its id, handling, notes and events (the device does not change, so no `FindingMoved`); one already there for the CVE
+  folds with it; a finding of a release the old line still reads stays, and the match pass opens the other build's own finding when
+  it is exposed too. Nothing is resolved by a split; questions stay (the match pass asks again per line); one audit row
+  `findings.moved_with_line`. `TestLineSplit_FindingsFollowTheBuildTheyWereFoundOn`. Ignoring a device changes no finding;
   lists, Home, the AI context and reports leave its findings out.
 - **M-7 One match pass.** Reconcile reads every device and asks feeds once for the match set (`Feeds.MatchSet`). A CVE that matches
   with version evidence is a finding whatever its urgency. Every finding whose CVE is in the set and that the pass no longer detects

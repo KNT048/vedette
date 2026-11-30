@@ -561,3 +561,13 @@ func TestRead_TLSNoMatchLineTakesThePortOfItsHandshake(t *testing.T) {
 		t.Fatalf("skip %+v", skip)
 	}
 }
+
+// A job that names port 80 of the address too: the no-match line's "port":"80" is the nuclei quirk, its handshake says 11443.
+func TestRead_TLSNoMatchLineGoesToItsHandshakePortWhenTheJobAlsoNames80(t *testing.T) {
+	t.Parallel()
+	line := `{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","response":"{\"host\":\"192.0.2.10\",\"ip\":\"192.0.2.10\",\"port\":\"11443\"}","matcher-status":false}`
+	res, _, err := Read([]byte(line), []string{"expired-ssl"}, []string{"192.0.2.10:80", "192.0.2.10:11443"})
+	if err != nil || len(res) != 1 || res[0].Target != "192.0.2.10:11443" {
+		t.Fatalf("res %+v err %v", res, err)
+	}
+}

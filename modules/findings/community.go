@@ -29,7 +29,8 @@ import (
 //     reading whose research is marked "community". From there every rule of P-6 and P-12 applies unchanged: "affected" with a
 //     checked quote opens a finding, "not affected" is a proposal a person confirms in Review AI answers (an exploited CVE only with
 //     its extra tick), nothing closes by itself, and no community reading is a proof of the closing gate. An item older than this
-//     box's CVE record (record_modified before the record's last modified) is not used; the line is researched as before.
+//     box's CVE record (record_modified before the record's own dateUpdated, never NVD's lastModified), or met on a box that does not
+//     know its record's dateUpdated, is not used; the line is researched as before.
 
 // ModeCommunity is the research mode of a reading another box shared (LineResearch.Detail.Mode): Review AI answers labels it "From the
 // community".
@@ -200,7 +201,8 @@ func (s *Service) communityReading(cve string, id CheckID, units []checkUnit, re
 		if !cpeNames(it.Product.CPE, id.Product) {
 			continue
 		}
-		if at, ok := communityfeed.ParseRecordTime(it.RecordModified); !ok || !rec.Modified.IsZero() && rec.Modified.After(at) {
+		// A record whose last change this box does not know cannot be compared (the sender's rule too): the line is researched here.
+		if at, ok := communityfeed.ParseRecordTime(it.RecordModified); !ok || rec.Modified.IsZero() || rec.Modified.Truncate(time.Second).After(at) { // items carry whole seconds
 			continue // this box's record changed since the research read it: the line is researched here
 		}
 		for _, cand := range communityCandidates(it, id) {

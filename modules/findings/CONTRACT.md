@@ -639,7 +639,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   finding on that basis (`unlistedLine`). The vendor's complete list (`VendorList`, a complete CVE.org record), the product's own CNA
   stating in the record every version it does not list unaffected (feeds `UnlistedUnaffected`), a line newer than every
   listed one, and a start inside a line (where the flaw came in) still decide. Windows releases and the vendor's own schemes keep
-  their rules. `TestUnlistedLine_OlderLineIsNotClosed`.
+  their rules. `TestUnlistedLine_OlderLineIsNotClosed`. The closing gate reads that statement with the list it is about: the rows of
+  the product's own list (`Vuln.VendorLists`, feeds `UnlistedUnaffected`, only a list the generic comparison reads whole) are each an
+  affected statement, and every other version of the product is stated unaffected by its own CNA; on an exploited-list entry, whose
+  match reads NVD's rows alone, this is the only way the vendor's word reaches the gate. The matcher does not read `VendorLists`.
+  `TestGateShadow_TheVendorsWholeListProvesUnlistedLines`.
   A row limited to an operating system whose builds do not run on the device's (`otherSystem`) states that system's fix and is not
   read here; only `systemReadings` may rule the line out by such rows. `TestPlatformRows_AnotherSystemsFixProvesNothing`.
   A version at or past a fix (an excluded end) on that fix's own major.minor, inside no row and below the start of no row of that

@@ -329,7 +329,9 @@ func TestRestoreIsRecordedInTheRestoredDatabaseAtStart(t *testing.T) {
 	if d := e.auditDetails("data.restore_done"); len(d) != 1 || d[0] != want {
 		t.Errorf("data.restore_done detail = %q, want %q", d, want)
 	}
-	got := e.freshAdmin().get("/core/data/restore/run")
+	c := e.freshAdmin()
+	eventuallyOS(t, "the restore run done", func() bool { return c.get("/core/data/restore/run").str("status") == "done" })
+	got := c.get("/core/data/restore/run")
 	if got.str("id") != "rn_restore1" || got.str("status") != "done" || got.str("backup_created_at") != "2026-11-08T09:00:00Z" {
 		t.Fatalf("run = %s", got.Raw)
 	}
@@ -378,9 +380,6 @@ func TestRestoreEndsTheSessionsTheBackupBroughtBack(t *testing.T) {
 	e.env.Clock.Advance(5 * time.Hour) // after the restore
 	again := e.client()
 	wantOK(t, again.login("admin@acme.example"), 200)
-	got := again.get("/core/data/restore/run")
-	wantOK(t, got, 200)
-	if got.str("status") != "done" {
-		t.Fatalf("run = %s", got.Raw)
-	}
+	// the shared run list is dropped just after the transaction that wrote the audit row: wait for the run's own status
+	eventuallyOS(t, "the restore run done", func() bool { return again.get("/core/data/restore/run").str("status") == "done" })
 }

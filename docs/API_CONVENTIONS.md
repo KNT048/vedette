@@ -386,10 +386,11 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `tool_not_allowed` | 403 | The action "${cat?.name ?? prop.tool}" is not enabled in the action catalog (Settings, AI response). | `POST /response/proposals/{id}/request`; `POST /response/incidents/{id}/request` |
 | `twofa_reset_required` | 403 | Your two-step sign-in key could not be read on this box (it was restored without the decryption key, or the box key changed). Ask an administrator to reset your two-step sign-in in Settings, Users, then sign in and set it up again. | `POST /auth/login` (correct password, with or without `code`) and the second step of every operation that needs re-confirmation with an app code: the authenticator key was sealed with a different master key (restored without the decryption key, `confirm_without_key`). It never falls back to password-only; an administrator resets two-step (`POST /core/users/{id}/2fa/reset`) |
 
-#### HTTP 404 (9 codes)
+#### HTTP 404 (10 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
+| `conversation_not_found` | 404 | This conversation does not exist, or it was removed. Start a new one. (also another person's: conversations are personal) | `POST /ai/ask` with `conversation_id`; `GET /ai/conversations/{id}`; `DELETE /ai/conversations/{id}` |
 | `mirror_missing` | 404 | This box has no copy of the osquery packages (a development build, or an install without them). Update Vedette to the release. | `GET /install/osquery/{file}` when the package directory (`-osquery-dir`, default `/usr/share/vedette/osquery`) is missing or does not contain that file; with a WARN log line (agent-intake). A name outside the list of 4 files is `not_found` |
 | `no_box_address` | 404 | This box knows no address that other machines can reach, so an install script would point nowhere. Open Vedette at its network address; on a container-only install first set VEDETTE_BIND_IP to this machine's LAN address and VEDETTE_HOSTS to that address or a name for it. Then copy the command again. | `GET /install/osquery.sh`, `GET /install/osquery.ps1` when the box address in the script would be the placeholder `<VEDETTE_BOX_IP>` (opened via localhost, no configured address); `GET /inventory/agents` still returns the placeholder `server_url` (agent-intake INV-17 (c)). **409**: The box does not know an address other machines can reach yet. Set the Box address in Settings → Box network, then try again. — `POST /honeypot/tokens` of type `url` when the box has no Box address and the store has no IP of the box |
 | `no_certificate` | 404 | This box serves plain HTTP on loopback, so it has no certificate for osquery to trust. Open Vedette at its network address. | `GET /intake/ca.pem`, `GET /install/osquery.sh`, `GET /install/osquery.ps1` when the box serves HTTP on loopback (no certificate to pin); `GET /inventory/agents` still returns the script with the CA gap spelled out (agent-intake) |
@@ -400,7 +401,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (119 codes)
+#### HTTP 409 (120 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -426,6 +427,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `channel_not_ready` | 409 | This channel is not set up or is turned off. An administrator can turn it on in Settings, Alert channels. | `POST /notify/history/{id}/resend` |
 | `check_off` | 409 | Update checks are off under Privacy. Turn them on to look for Vedette releases. | `POST /core/updates/check`; `POST /core/updates/os/check` |
 | `connection_off` | 409 | This connection is turned off, so nothing is sent to it. Turn it on, then test it. | `POST /core/connections/{id}/test` (PRIVACY flow 12) |
+| `conversation_full` | 409 | This conversation has reached 30 questions. Start a new conversation; the earlier ones stay in the list. | `POST /ai/ask` with `conversation_id` |
 | `dns_unavailable` | 409 | A DNS token cannot alert: the box runs no DNS server, so nothing would record a lookup of its name. Use a URL token or fake credentials instead. | `POST /honeypot/tokens` |
 | `duplicate` | 409 | This email already has an account. | `POST /core/users`; `POST /exposure/targets`; `POST /honeypot/tokens` |
 | `duplicate_ip` | 409 | IP ${ip} is already in the list (${dup.hostname ?? dup.id}). Open that device instead of adding a new one. | module inventory (shared validator) |
@@ -639,7 +641,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | Endpoint | Default / maximum | Notes |
 |---|---|---|
 | `GET /logs/events` | 100 / 500 | key `events` (kept); adds `next_cursor` |
-| `GET /core/audit`, `/ai/activity`, `/response/log`, `/honeypot/hits`, `/notify/history`, `/scans/probes`, `/scans/events`, `/ai/runs`, `/ai/asks` | 100 / 500 | |
+| `GET /core/audit`, `/ai/activity`, `/response/log`, `/honeypot/hits`, `/notify/history`, `/scans/probes`, `/scans/events`, `/ai/runs` | 100 / 500 | |
 | `GET /notify/incidents` | 500 / 500 | no `cursor` yet: returns the 500 newest incidents (the mock has no limit) |
 | `GET /findings`, `/inventory/devices`, `/inventory/catalog` | 2,000 / 2,000 | the SPA currently loads once and filters on the client; kept until the GUI moves to pagination (open question 3) |
 | Small configuration tables (channels, AI profiles, rules, log sources, hooks, traps…) | not paginated | ≤ 30–200 rows by the limits in the contract |

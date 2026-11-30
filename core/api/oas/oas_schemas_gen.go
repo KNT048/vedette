@@ -16,6 +16,20 @@ func (s *ErrorStatusCode) Error() string {
 	return fmt.Sprintf("code %d: %+v", s.StatusCode, s.Response)
 }
 
+type AiDeleteAiConversationsIDOK struct {
+	Deleted int `json:"deleted"`
+}
+
+// GetDeleted returns the value of Deleted.
+func (s *AiDeleteAiConversationsIDOK) GetDeleted() int {
+	return s.Deleted
+}
+
+// SetDeleted sets the value of Deleted.
+func (s *AiDeleteAiConversationsIDOK) SetDeleted(val int) {
+	s.Deleted = val
+}
+
 // AiDeleteAiHooksIDNoContent is response for AiDeleteAiHooksID operation.
 type AiDeleteAiHooksIDNoContent struct{}
 
@@ -785,588 +799,6 @@ func (s *AiGetAiAskConnectionsOKItemsItem) SetName(val string) {
 	s.Name = val
 }
 
-type AiGetAiAsksOK struct {
-	Items []AiGetAiAsksOKItemsItem `json:"items"`
-}
-
-// GetItems returns the value of Items.
-func (s *AiGetAiAsksOK) GetItems() []AiGetAiAsksOKItemsItem {
-	return s.Items
-}
-
-// SetItems sets the value of Items.
-func (s *AiGetAiAsksOK) SetItems(val []AiGetAiAsksOKItemsItem) {
-	s.Items = val
-}
-
-type AiGetAiAsksOKItemsItem struct {
-	Answer    []string                              `json:"answer"`
-	AskedAt   time.Time                             `json:"asked_at"`
-	Citations []AiGetAiAsksOKItemsItemCitationsItem `json:"citations"`
-	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
-	Hooks []AiGetAiAsksOKItemsItemHooksItem `json:"hooks"`
-	ID    string                            `json:"id"`
-	// Memories the AI suggested with this answer (0 when read back); they wait for an administrator
-	// (S-AI-7).
-	MemoriesSuggested int                                   `json:"memories_suggested"`
-	Model             string                                `json:"model"`
-	Profile           string                                `json:"profile"`
-	Question          string                                `json:"question"`
-	Table             NilAiGetAiAsksOKItemsItemTable        `json:"table"`
-	Tokens            AiGetAiAsksOKItemsItemTokens          `json:"tokens"`
-	ToolCalls         []AiGetAiAsksOKItemsItemToolCallsItem `json:"tool_calls"`
-}
-
-// GetAnswer returns the value of Answer.
-func (s *AiGetAiAsksOKItemsItem) GetAnswer() []string {
-	return s.Answer
-}
-
-// GetAskedAt returns the value of AskedAt.
-func (s *AiGetAiAsksOKItemsItem) GetAskedAt() time.Time {
-	return s.AskedAt
-}
-
-// GetCitations returns the value of Citations.
-func (s *AiGetAiAsksOKItemsItem) GetCitations() []AiGetAiAsksOKItemsItemCitationsItem {
-	return s.Citations
-}
-
-// GetHooks returns the value of Hooks.
-func (s *AiGetAiAsksOKItemsItem) GetHooks() []AiGetAiAsksOKItemsItemHooksItem {
-	return s.Hooks
-}
-
-// GetID returns the value of ID.
-func (s *AiGetAiAsksOKItemsItem) GetID() string {
-	return s.ID
-}
-
-// GetMemoriesSuggested returns the value of MemoriesSuggested.
-func (s *AiGetAiAsksOKItemsItem) GetMemoriesSuggested() int {
-	return s.MemoriesSuggested
-}
-
-// GetModel returns the value of Model.
-func (s *AiGetAiAsksOKItemsItem) GetModel() string {
-	return s.Model
-}
-
-// GetProfile returns the value of Profile.
-func (s *AiGetAiAsksOKItemsItem) GetProfile() string {
-	return s.Profile
-}
-
-// GetQuestion returns the value of Question.
-func (s *AiGetAiAsksOKItemsItem) GetQuestion() string {
-	return s.Question
-}
-
-// GetTable returns the value of Table.
-func (s *AiGetAiAsksOKItemsItem) GetTable() NilAiGetAiAsksOKItemsItemTable {
-	return s.Table
-}
-
-// GetTokens returns the value of Tokens.
-func (s *AiGetAiAsksOKItemsItem) GetTokens() AiGetAiAsksOKItemsItemTokens {
-	return s.Tokens
-}
-
-// GetToolCalls returns the value of ToolCalls.
-func (s *AiGetAiAsksOKItemsItem) GetToolCalls() []AiGetAiAsksOKItemsItemToolCallsItem {
-	return s.ToolCalls
-}
-
-// SetAnswer sets the value of Answer.
-func (s *AiGetAiAsksOKItemsItem) SetAnswer(val []string) {
-	s.Answer = val
-}
-
-// SetAskedAt sets the value of AskedAt.
-func (s *AiGetAiAsksOKItemsItem) SetAskedAt(val time.Time) {
-	s.AskedAt = val
-}
-
-// SetCitations sets the value of Citations.
-func (s *AiGetAiAsksOKItemsItem) SetCitations(val []AiGetAiAsksOKItemsItemCitationsItem) {
-	s.Citations = val
-}
-
-// SetHooks sets the value of Hooks.
-func (s *AiGetAiAsksOKItemsItem) SetHooks(val []AiGetAiAsksOKItemsItemHooksItem) {
-	s.Hooks = val
-}
-
-// SetID sets the value of ID.
-func (s *AiGetAiAsksOKItemsItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetMemoriesSuggested sets the value of MemoriesSuggested.
-func (s *AiGetAiAsksOKItemsItem) SetMemoriesSuggested(val int) {
-	s.MemoriesSuggested = val
-}
-
-// SetModel sets the value of Model.
-func (s *AiGetAiAsksOKItemsItem) SetModel(val string) {
-	s.Model = val
-}
-
-// SetProfile sets the value of Profile.
-func (s *AiGetAiAsksOKItemsItem) SetProfile(val string) {
-	s.Profile = val
-}
-
-// SetQuestion sets the value of Question.
-func (s *AiGetAiAsksOKItemsItem) SetQuestion(val string) {
-	s.Question = val
-}
-
-// SetTable sets the value of Table.
-func (s *AiGetAiAsksOKItemsItem) SetTable(val NilAiGetAiAsksOKItemsItemTable) {
-	s.Table = val
-}
-
-// SetTokens sets the value of Tokens.
-func (s *AiGetAiAsksOKItemsItem) SetTokens(val AiGetAiAsksOKItemsItemTokens) {
-	s.Tokens = val
-}
-
-// SetToolCalls sets the value of ToolCalls.
-func (s *AiGetAiAsksOKItemsItem) SetToolCalls(val []AiGetAiAsksOKItemsItemToolCallsItem) {
-	s.ToolCalls = val
-}
-
-type AiGetAiAsksOKItemsItemCitationsItem struct {
-	Title string    `json:"title"`
-	URL   OptString `json:"url"`
-}
-
-// GetTitle returns the value of Title.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) GetTitle() string {
-	return s.Title
-}
-
-// GetURL returns the value of URL.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) GetURL() OptString {
-	return s.URL
-}
-
-// SetTitle sets the value of Title.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetURL sets the value of URL.
-func (s *AiGetAiAsksOKItemsItemCitationsItem) SetURL(val OptString) {
-	s.URL = val
-}
-
-type AiGetAiAsksOKItemsItemHooksItem struct {
-	// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
-	Action  AiGetAiAsksOKItemsItemHooksItemAction `json:"action"`
-	ID      string                                `json:"id"`
-	Kind    AiGetAiAsksOKItemsItemHooksItemKind   `json:"kind"`
-	Message string                                `json:"message"`
-	Name    string                                `json:"name"`
-	// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
-	// made, a tool result before it went to the AI, or the answer.
-	Step AiGetAiAsksOKItemsItemHooksItemStep `json:"step"`
-	// The tool of a tool_call or tool_result step.
-	Tool OptString `json:"tool"`
-	// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
-	// the AI wants to make.
-	When AiGetAiAsksOKItemsItemHooksItemWhen `json:"when"`
-}
-
-// GetAction returns the value of Action.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetAction() AiGetAiAsksOKItemsItemHooksItemAction {
-	return s.Action
-}
-
-// GetID returns the value of ID.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetID() string {
-	return s.ID
-}
-
-// GetKind returns the value of Kind.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetKind() AiGetAiAsksOKItemsItemHooksItemKind {
-	return s.Kind
-}
-
-// GetMessage returns the value of Message.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetMessage() string {
-	return s.Message
-}
-
-// GetName returns the value of Name.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetName() string {
-	return s.Name
-}
-
-// GetStep returns the value of Step.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetStep() AiGetAiAsksOKItemsItemHooksItemStep {
-	return s.Step
-}
-
-// GetTool returns the value of Tool.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetTool() OptString {
-	return s.Tool
-}
-
-// GetWhen returns the value of When.
-func (s *AiGetAiAsksOKItemsItemHooksItem) GetWhen() AiGetAiAsksOKItemsItemHooksItemWhen {
-	return s.When
-}
-
-// SetAction sets the value of Action.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetAction(val AiGetAiAsksOKItemsItemHooksItemAction) {
-	s.Action = val
-}
-
-// SetID sets the value of ID.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetKind(val AiGetAiAsksOKItemsItemHooksItemKind) {
-	s.Kind = val
-}
-
-// SetMessage sets the value of Message.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetName sets the value of Name.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetStep sets the value of Step.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetStep(val AiGetAiAsksOKItemsItemHooksItemStep) {
-	s.Step = val
-}
-
-// SetTool sets the value of Tool.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetTool(val OptString) {
-	s.Tool = val
-}
-
-// SetWhen sets the value of When.
-func (s *AiGetAiAsksOKItemsItemHooksItem) SetWhen(val AiGetAiAsksOKItemsItemHooksItemWhen) {
-	s.When = val
-}
-
-// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
-type AiGetAiAsksOKItemsItemHooksItemAction string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemActionBlock   AiGetAiAsksOKItemsItemHooksItemAction = "block"
-	AiGetAiAsksOKItemsItemHooksItemActionMask    AiGetAiAsksOKItemsItemHooksItemAction = "mask"
-	AiGetAiAsksOKItemsItemHooksItemActionApprove AiGetAiAsksOKItemsItemHooksItemAction = "approve"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemAction values.
-func (AiGetAiAsksOKItemsItemHooksItemAction) AllValues() []AiGetAiAsksOKItemsItemHooksItemAction {
-	return []AiGetAiAsksOKItemsItemHooksItemAction{
-		AiGetAiAsksOKItemsItemHooksItemActionBlock,
-		AiGetAiAsksOKItemsItemHooksItemActionMask,
-		AiGetAiAsksOKItemsItemHooksItemActionApprove,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemAction) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemActionBlock:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemActionMask:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemActionApprove:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemAction) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemAction(data) {
-	case AiGetAiAsksOKItemsItemHooksItemActionBlock:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionBlock
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemActionMask:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionMask
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemActionApprove:
-		*s = AiGetAiAsksOKItemsItemHooksItemActionApprove
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiGetAiAsksOKItemsItemHooksItemKind string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemKindBuiltin AiGetAiAsksOKItemsItemHooksItemKind = "builtin"
-	AiGetAiAsksOKItemsItemHooksItemKindCustom  AiGetAiAsksOKItemsItemHooksItemKind = "custom"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemKind values.
-func (AiGetAiAsksOKItemsItemHooksItemKind) AllValues() []AiGetAiAsksOKItemsItemHooksItemKind {
-	return []AiGetAiAsksOKItemsItemHooksItemKind{
-		AiGetAiAsksOKItemsItemHooksItemKindBuiltin,
-		AiGetAiAsksOKItemsItemHooksItemKindCustom,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemKind) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemKindBuiltin:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemKindCustom:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemKind) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemKind(data) {
-	case AiGetAiAsksOKItemsItemHooksItemKindBuiltin:
-		*s = AiGetAiAsksOKItemsItemHooksItemKindBuiltin
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemKindCustom:
-		*s = AiGetAiAsksOKItemsItemHooksItemKindCustom
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
-// made, a tool result before it went to the AI, or the answer.
-type AiGetAiAsksOKItemsItemHooksItemStep string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemStepQuestion   AiGetAiAsksOKItemsItemHooksItemStep = "question"
-	AiGetAiAsksOKItemsItemHooksItemStepToolCall   AiGetAiAsksOKItemsItemHooksItemStep = "tool_call"
-	AiGetAiAsksOKItemsItemHooksItemStepToolResult AiGetAiAsksOKItemsItemHooksItemStep = "tool_result"
-	AiGetAiAsksOKItemsItemHooksItemStepAnswer     AiGetAiAsksOKItemsItemHooksItemStep = "answer"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemStep values.
-func (AiGetAiAsksOKItemsItemHooksItemStep) AllValues() []AiGetAiAsksOKItemsItemHooksItemStep {
-	return []AiGetAiAsksOKItemsItemHooksItemStep{
-		AiGetAiAsksOKItemsItemHooksItemStepQuestion,
-		AiGetAiAsksOKItemsItemHooksItemStepToolCall,
-		AiGetAiAsksOKItemsItemHooksItemStepToolResult,
-		AiGetAiAsksOKItemsItemHooksItemStepAnswer,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemStep) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemStepQuestion:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolCall:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolResult:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemStepAnswer:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemStep) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemStep(data) {
-	case AiGetAiAsksOKItemsItemHooksItemStepQuestion:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepQuestion
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolCall:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepToolCall
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemStepToolResult:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepToolResult
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemStepAnswer:
-		*s = AiGetAiAsksOKItemsItemHooksItemStepAnswer
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
-// the AI wants to make.
-type AiGetAiAsksOKItemsItemHooksItemWhen string
-
-const (
-	AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi   AiGetAiAsksOKItemsItemHooksItemWhen = "before_ai"
-	AiGetAiAsksOKItemsItemHooksItemWhenAfterAi    AiGetAiAsksOKItemsItemHooksItemWhen = "after_ai"
-	AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool AiGetAiAsksOKItemsItemHooksItemWhen = "before_tool"
-)
-
-// AllValues returns all AiGetAiAsksOKItemsItemHooksItemWhen values.
-func (AiGetAiAsksOKItemsItemHooksItemWhen) AllValues() []AiGetAiAsksOKItemsItemHooksItemWhen {
-	return []AiGetAiAsksOKItemsItemHooksItemWhen{
-		AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi,
-		AiGetAiAsksOKItemsItemHooksItemWhenAfterAi,
-		AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s AiGetAiAsksOKItemsItemHooksItemWhen) MarshalText() ([]byte, error) {
-	switch s {
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenAfterAi:
-		return []byte(s), nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *AiGetAiAsksOKItemsItemHooksItemWhen) UnmarshalText(data []byte) error {
-	switch AiGetAiAsksOKItemsItemHooksItemWhen(data) {
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenBeforeAi
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenAfterAi:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenAfterAi
-		return nil
-	case AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool:
-		*s = AiGetAiAsksOKItemsItemHooksItemWhenBeforeTool
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type AiGetAiAsksOKItemsItemTable struct {
-	Columns []string                              `json:"columns"`
-	Rows    []AiGetAiAsksOKItemsItemTableRowsItem `json:"rows"`
-}
-
-// GetColumns returns the value of Columns.
-func (s *AiGetAiAsksOKItemsItemTable) GetColumns() []string {
-	return s.Columns
-}
-
-// GetRows returns the value of Rows.
-func (s *AiGetAiAsksOKItemsItemTable) GetRows() []AiGetAiAsksOKItemsItemTableRowsItem {
-	return s.Rows
-}
-
-// SetColumns sets the value of Columns.
-func (s *AiGetAiAsksOKItemsItemTable) SetColumns(val []string) {
-	s.Columns = val
-}
-
-// SetRows sets the value of Rows.
-func (s *AiGetAiAsksOKItemsItemTable) SetRows(val []AiGetAiAsksOKItemsItemTableRowsItem) {
-	s.Rows = val
-}
-
-type AiGetAiAsksOKItemsItemTableRowsItem struct {
-	Cells []string  `json:"cells"`
-	Href  OptString `json:"href"`
-}
-
-// GetCells returns the value of Cells.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) GetCells() []string {
-	return s.Cells
-}
-
-// GetHref returns the value of Href.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) GetHref() OptString {
-	return s.Href
-}
-
-// SetCells sets the value of Cells.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) SetCells(val []string) {
-	s.Cells = val
-}
-
-// SetHref sets the value of Href.
-func (s *AiGetAiAsksOKItemsItemTableRowsItem) SetHref(val OptString) {
-	s.Href = val
-}
-
-type AiGetAiAsksOKItemsItemTokens struct {
-	Input  int `json:"input"`
-	Output int `json:"output"`
-}
-
-// GetInput returns the value of Input.
-func (s *AiGetAiAsksOKItemsItemTokens) GetInput() int {
-	return s.Input
-}
-
-// GetOutput returns the value of Output.
-func (s *AiGetAiAsksOKItemsItemTokens) GetOutput() int {
-	return s.Output
-}
-
-// SetInput sets the value of Input.
-func (s *AiGetAiAsksOKItemsItemTokens) SetInput(val int) {
-	s.Input = val
-}
-
-// SetOutput sets the value of Output.
-func (s *AiGetAiAsksOKItemsItemTokens) SetOutput(val int) {
-	s.Output = val
-}
-
-type AiGetAiAsksOKItemsItemToolCallsItem struct {
-	Args   string `json:"args"`
-	Result string `json:"result"`
-	Tool   string `json:"tool"`
-}
-
-// GetArgs returns the value of Args.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) GetArgs() string {
-	return s.Args
-}
-
-// GetResult returns the value of Result.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) GetResult() string {
-	return s.Result
-}
-
-// GetTool returns the value of Tool.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) GetTool() string {
-	return s.Tool
-}
-
-// SetArgs sets the value of Args.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) SetArgs(val string) {
-	s.Args = val
-}
-
-// SetResult sets the value of Result.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) SetResult(val string) {
-	s.Result = val
-}
-
-// SetTool sets the value of Tool.
-func (s *AiGetAiAsksOKItemsItemToolCallsItem) SetTool(val string) {
-	s.Tool = val
-}
-
 type AiGetAiAssignmentsOK struct {
 	// On: jobs that send logs/device data may only be assigned internal profiles.
 	InternalOnly bool                     `json:"internal_only"`
@@ -1882,6 +1314,697 @@ func (s *AiGetAiConfigOKTierEstimates) init() AiGetAiConfigOKTierEstimates {
 		*s = m
 	}
 	return m
+}
+
+type AiGetAiConversationsIDOK struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// Oldest first.
+	Turns []AiGetAiConversationsIDOKTurnsItem `json:"turns"`
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOK) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsIDOK) GetTitle() string {
+	return s.Title
+}
+
+// GetTurns returns the value of Turns.
+func (s *AiGetAiConversationsIDOK) GetTurns() []AiGetAiConversationsIDOKTurnsItem {
+	return s.Turns
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOK) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsIDOK) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetTurns sets the value of Turns.
+func (s *AiGetAiConversationsIDOK) SetTurns(val []AiGetAiConversationsIDOKTurnsItem) {
+	s.Turns = val
+}
+
+type AiGetAiConversationsIDOKTurnsItem struct {
+	Answer    []string                                         `json:"answer"`
+	AskedAt   time.Time                                        `json:"asked_at"`
+	Citations []AiGetAiConversationsIDOKTurnsItemCitationsItem `json:"citations"`
+	// The conversation this question belongs to; a question asked before conversations is one of its own.
+	ConversationID string `json:"conversation_id"`
+	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
+	Hooks []AiGetAiConversationsIDOKTurnsItemHooksItem `json:"hooks"`
+	ID    string                                       `json:"id"`
+	// Memories the AI suggested with this answer (0 when read back); they wait for an administrator
+	// (S-AI-7).
+	MemoriesSuggested int                                              `json:"memories_suggested"`
+	Model             string                                           `json:"model"`
+	Profile           string                                           `json:"profile"`
+	Question          string                                           `json:"question"`
+	Table             NilAiGetAiConversationsIDOKTurnsItemTable        `json:"table"`
+	Tokens            AiGetAiConversationsIDOKTurnsItemTokens          `json:"tokens"`
+	ToolCalls         []AiGetAiConversationsIDOKTurnsItemToolCallsItem `json:"tool_calls"`
+}
+
+// GetAnswer returns the value of Answer.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetAnswer() []string {
+	return s.Answer
+}
+
+// GetAskedAt returns the value of AskedAt.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetAskedAt() time.Time {
+	return s.AskedAt
+}
+
+// GetCitations returns the value of Citations.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetCitations() []AiGetAiConversationsIDOKTurnsItemCitationsItem {
+	return s.Citations
+}
+
+// GetConversationID returns the value of ConversationID.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetConversationID() string {
+	return s.ConversationID
+}
+
+// GetHooks returns the value of Hooks.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetHooks() []AiGetAiConversationsIDOKTurnsItemHooksItem {
+	return s.Hooks
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetID() string {
+	return s.ID
+}
+
+// GetMemoriesSuggested returns the value of MemoriesSuggested.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetMemoriesSuggested() int {
+	return s.MemoriesSuggested
+}
+
+// GetModel returns the value of Model.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetModel() string {
+	return s.Model
+}
+
+// GetProfile returns the value of Profile.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetProfile() string {
+	return s.Profile
+}
+
+// GetQuestion returns the value of Question.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetQuestion() string {
+	return s.Question
+}
+
+// GetTable returns the value of Table.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetTable() NilAiGetAiConversationsIDOKTurnsItemTable {
+	return s.Table
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetTokens() AiGetAiConversationsIDOKTurnsItemTokens {
+	return s.Tokens
+}
+
+// GetToolCalls returns the value of ToolCalls.
+func (s *AiGetAiConversationsIDOKTurnsItem) GetToolCalls() []AiGetAiConversationsIDOKTurnsItemToolCallsItem {
+	return s.ToolCalls
+}
+
+// SetAnswer sets the value of Answer.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetAnswer(val []string) {
+	s.Answer = val
+}
+
+// SetAskedAt sets the value of AskedAt.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetAskedAt(val time.Time) {
+	s.AskedAt = val
+}
+
+// SetCitations sets the value of Citations.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetCitations(val []AiGetAiConversationsIDOKTurnsItemCitationsItem) {
+	s.Citations = val
+}
+
+// SetConversationID sets the value of ConversationID.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetConversationID(val string) {
+	s.ConversationID = val
+}
+
+// SetHooks sets the value of Hooks.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetHooks(val []AiGetAiConversationsIDOKTurnsItemHooksItem) {
+	s.Hooks = val
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetMemoriesSuggested sets the value of MemoriesSuggested.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetMemoriesSuggested(val int) {
+	s.MemoriesSuggested = val
+}
+
+// SetModel sets the value of Model.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetModel(val string) {
+	s.Model = val
+}
+
+// SetProfile sets the value of Profile.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetProfile(val string) {
+	s.Profile = val
+}
+
+// SetQuestion sets the value of Question.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetQuestion(val string) {
+	s.Question = val
+}
+
+// SetTable sets the value of Table.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetTable(val NilAiGetAiConversationsIDOKTurnsItemTable) {
+	s.Table = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetTokens(val AiGetAiConversationsIDOKTurnsItemTokens) {
+	s.Tokens = val
+}
+
+// SetToolCalls sets the value of ToolCalls.
+func (s *AiGetAiConversationsIDOKTurnsItem) SetToolCalls(val []AiGetAiConversationsIDOKTurnsItemToolCallsItem) {
+	s.ToolCalls = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemCitationsItem struct {
+	Title string    `json:"title"`
+	URL   OptString `json:"url"`
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetURL returns the value of URL.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) GetURL() OptString {
+	return s.URL
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetURL sets the value of URL.
+func (s *AiGetAiConversationsIDOKTurnsItemCitationsItem) SetURL(val OptString) {
+	s.URL = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemHooksItem struct {
+	// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
+	Action  AiGetAiConversationsIDOKTurnsItemHooksItemAction `json:"action"`
+	ID      string                                           `json:"id"`
+	Kind    AiGetAiConversationsIDOKTurnsItemHooksItemKind   `json:"kind"`
+	Message string                                           `json:"message"`
+	Name    string                                           `json:"name"`
+	// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
+	// made, a tool result before it went to the AI, or the answer.
+	Step AiGetAiConversationsIDOKTurnsItemHooksItemStep `json:"step"`
+	// The tool of a tool_call or tool_result step.
+	Tool OptString `json:"tool"`
+	// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
+	// the AI wants to make.
+	When AiGetAiConversationsIDOKTurnsItemHooksItemWhen `json:"when"`
+}
+
+// GetAction returns the value of Action.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetAction() AiGetAiConversationsIDOKTurnsItemHooksItemAction {
+	return s.Action
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetID() string {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetKind() AiGetAiConversationsIDOKTurnsItemHooksItemKind {
+	return s.Kind
+}
+
+// GetMessage returns the value of Message.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetMessage() string {
+	return s.Message
+}
+
+// GetName returns the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetName() string {
+	return s.Name
+}
+
+// GetStep returns the value of Step.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetStep() AiGetAiConversationsIDOKTurnsItemHooksItemStep {
+	return s.Step
+}
+
+// GetTool returns the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetTool() OptString {
+	return s.Tool
+}
+
+// GetWhen returns the value of When.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) GetWhen() AiGetAiConversationsIDOKTurnsItemHooksItemWhen {
+	return s.When
+}
+
+// SetAction sets the value of Action.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetAction(val AiGetAiConversationsIDOKTurnsItemHooksItemAction) {
+	s.Action = val
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetKind(val AiGetAiConversationsIDOKTurnsItemHooksItemKind) {
+	s.Kind = val
+}
+
+// SetMessage sets the value of Message.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetName sets the value of Name.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetStep sets the value of Step.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetStep(val AiGetAiConversationsIDOKTurnsItemHooksItemStep) {
+	s.Step = val
+}
+
+// SetTool sets the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetTool(val OptString) {
+	s.Tool = val
+}
+
+// SetWhen sets the value of When.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItem) SetWhen(val AiGetAiConversationsIDOKTurnsItemHooksItemWhen) {
+	s.When = val
+}
+
+// Block = refuse, mask = replace the matching text, approve = hold until a person approves.
+type AiGetAiConversationsIDOKTurnsItemHooksItemAction string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock   AiGetAiConversationsIDOKTurnsItemHooksItemAction = "block"
+	AiGetAiConversationsIDOKTurnsItemHooksItemActionMask    AiGetAiConversationsIDOKTurnsItemHooksItemAction = "mask"
+	AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove AiGetAiConversationsIDOKTurnsItemHooksItemAction = "approve"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemAction values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemAction) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemAction {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemAction{
+		AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock,
+		AiGetAiConversationsIDOKTurnsItemHooksItemActionMask,
+		AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemAction) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionMask:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemAction) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemAction(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionBlock
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionMask:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionMask
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemActionApprove
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiConversationsIDOKTurnsItemHooksItemKind string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin AiGetAiConversationsIDOKTurnsItemHooksItemKind = "builtin"
+	AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom  AiGetAiConversationsIDOKTurnsItemHooksItemKind = "custom"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemKind values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemKind) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemKind {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemKind{
+		AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin,
+		AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemKind) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemKind(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKindBuiltin
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemKindCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI
+// made, a tool result before it went to the AI, or the answer.
+type AiGetAiConversationsIDOKTurnsItemHooksItemStep string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion   AiGetAiConversationsIDOKTurnsItemHooksItemStep = "question"
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall   AiGetAiConversationsIDOKTurnsItemHooksItemStep = "tool_call"
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult AiGetAiConversationsIDOKTurnsItemHooksItemStep = "tool_result"
+	AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer     AiGetAiConversationsIDOKTurnsItemHooksItemStep = "answer"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemStep values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemStep) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemStep {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemStep{
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion,
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall,
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult,
+		AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemStep) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemStep) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemStep(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepQuestion
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepToolCall
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepToolResult
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemStepAnswer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call
+// the AI wants to make.
+type AiGetAiConversationsIDOKTurnsItemHooksItemWhen string
+
+const (
+	AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi   AiGetAiConversationsIDOKTurnsItemHooksItemWhen = "before_ai"
+	AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi    AiGetAiConversationsIDOKTurnsItemHooksItemWhen = "after_ai"
+	AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool AiGetAiConversationsIDOKTurnsItemHooksItemWhen = "before_tool"
+)
+
+// AllValues returns all AiGetAiConversationsIDOKTurnsItemHooksItemWhen values.
+func (AiGetAiConversationsIDOKTurnsItemHooksItemWhen) AllValues() []AiGetAiConversationsIDOKTurnsItemHooksItemWhen {
+	return []AiGetAiConversationsIDOKTurnsItemHooksItemWhen{
+		AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi,
+		AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi,
+		AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiConversationsIDOKTurnsItemHooksItemWhen) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi:
+		return []byte(s), nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiConversationsIDOKTurnsItemHooksItemWhen) UnmarshalText(data []byte) error {
+	switch AiGetAiConversationsIDOKTurnsItemHooksItemWhen(data) {
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeAi
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenAfterAi
+		return nil
+	case AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool:
+		*s = AiGetAiConversationsIDOKTurnsItemHooksItemWhenBeforeTool
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiConversationsIDOKTurnsItemTable struct {
+	Columns []string                                         `json:"columns"`
+	Rows    []AiGetAiConversationsIDOKTurnsItemTableRowsItem `json:"rows"`
+}
+
+// GetColumns returns the value of Columns.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) GetColumns() []string {
+	return s.Columns
+}
+
+// GetRows returns the value of Rows.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) GetRows() []AiGetAiConversationsIDOKTurnsItemTableRowsItem {
+	return s.Rows
+}
+
+// SetColumns sets the value of Columns.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) SetColumns(val []string) {
+	s.Columns = val
+}
+
+// SetRows sets the value of Rows.
+func (s *AiGetAiConversationsIDOKTurnsItemTable) SetRows(val []AiGetAiConversationsIDOKTurnsItemTableRowsItem) {
+	s.Rows = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemTableRowsItem struct {
+	Cells []string  `json:"cells"`
+	Href  OptString `json:"href"`
+}
+
+// GetCells returns the value of Cells.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) GetCells() []string {
+	return s.Cells
+}
+
+// GetHref returns the value of Href.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) GetHref() OptString {
+	return s.Href
+}
+
+// SetCells sets the value of Cells.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) SetCells(val []string) {
+	s.Cells = val
+}
+
+// SetHref sets the value of Href.
+func (s *AiGetAiConversationsIDOKTurnsItemTableRowsItem) SetHref(val OptString) {
+	s.Href = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemTokens struct {
+	Input  int `json:"input"`
+	Output int `json:"output"`
+}
+
+// GetInput returns the value of Input.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) GetInput() int {
+	return s.Input
+}
+
+// GetOutput returns the value of Output.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) GetOutput() int {
+	return s.Output
+}
+
+// SetInput sets the value of Input.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) SetInput(val int) {
+	s.Input = val
+}
+
+// SetOutput sets the value of Output.
+func (s *AiGetAiConversationsIDOKTurnsItemTokens) SetOutput(val int) {
+	s.Output = val
+}
+
+type AiGetAiConversationsIDOKTurnsItemToolCallsItem struct {
+	Args   string `json:"args"`
+	Result string `json:"result"`
+	Tool   string `json:"tool"`
+}
+
+// GetArgs returns the value of Args.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) GetArgs() string {
+	return s.Args
+}
+
+// GetResult returns the value of Result.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) GetResult() string {
+	return s.Result
+}
+
+// GetTool returns the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) GetTool() string {
+	return s.Tool
+}
+
+// SetArgs sets the value of Args.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) SetArgs(val string) {
+	s.Args = val
+}
+
+// SetResult sets the value of Result.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) SetResult(val string) {
+	s.Result = val
+}
+
+// SetTool sets the value of Tool.
+func (s *AiGetAiConversationsIDOKTurnsItemToolCallsItem) SetTool(val string) {
+	s.Tool = val
+}
+
+type AiGetAiConversationsOK struct {
+	Items []AiGetAiConversationsOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *AiGetAiConversationsOK) GetItems() []AiGetAiConversationsOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *AiGetAiConversationsOK) SetItems(val []AiGetAiConversationsOKItemsItem) {
+	s.Items = val
+}
+
+type AiGetAiConversationsOKItemsItem struct {
+	ID        string    `json:"id"`
+	StartedAt time.Time `json:"started_at"`
+	// The first question as stored (hidden or masked by the hooks), cut to 80 characters.
+	Title string `json:"title"`
+	// Questions in the conversation; at most 30.
+	Turns     int       `json:"turns"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *AiGetAiConversationsOKItemsItem) GetID() string {
+	return s.ID
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *AiGetAiConversationsOKItemsItem) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetTitle returns the value of Title.
+func (s *AiGetAiConversationsOKItemsItem) GetTitle() string {
+	return s.Title
+}
+
+// GetTurns returns the value of Turns.
+func (s *AiGetAiConversationsOKItemsItem) GetTurns() int {
+	return s.Turns
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *AiGetAiConversationsOKItemsItem) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *AiGetAiConversationsOKItemsItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *AiGetAiConversationsOKItemsItem) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetTitle sets the value of Title.
+func (s *AiGetAiConversationsOKItemsItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetTurns sets the value of Turns.
+func (s *AiGetAiConversationsOKItemsItem) SetTurns(val int) {
+	s.Turns = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *AiGetAiConversationsOKItemsItem) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
 }
 
 type AiGetAiCveIDCachedOK struct {
@@ -4986,6 +5109,8 @@ type AiPostAiAskOK struct {
 	Answer    []string                     `json:"answer"`
 	AskedAt   time.Time                    `json:"asked_at"`
 	Citations []AiPostAiAskOKCitationsItem `json:"citations"`
+	// The conversation this question belongs to; a question asked before conversations is one of its own.
+	ConversationID string `json:"conversation_id"`
 	// Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did.
 	Hooks []AiPostAiAskOKHooksItem `json:"hooks"`
 	ID    string                   `json:"id"`
@@ -5013,6 +5138,11 @@ func (s *AiPostAiAskOK) GetAskedAt() time.Time {
 // GetCitations returns the value of Citations.
 func (s *AiPostAiAskOK) GetCitations() []AiPostAiAskOKCitationsItem {
 	return s.Citations
+}
+
+// GetConversationID returns the value of ConversationID.
+func (s *AiPostAiAskOK) GetConversationID() string {
+	return s.ConversationID
 }
 
 // GetHooks returns the value of Hooks.
@@ -5073,6 +5203,11 @@ func (s *AiPostAiAskOK) SetAskedAt(val time.Time) {
 // SetCitations sets the value of Citations.
 func (s *AiPostAiAskOK) SetCitations(val []AiPostAiAskOKCitationsItem) {
 	s.Citations = val
+}
+
+// SetConversationID sets the value of ConversationID.
+func (s *AiPostAiAskOK) SetConversationID(val string) {
+	s.ConversationID = val
 }
 
 // SetHooks sets the value of Hooks.
@@ -5551,12 +5686,23 @@ func (s *AiPostAiAskOKToolCallsItem) SetTool(val string) {
 }
 
 type AiPostAiAskReq struct {
-	Question string `json:"question"`
+	ConversationID OptString `json:"conversation_id"`
+	Question       string    `json:"question"`
+}
+
+// GetConversationID returns the value of ConversationID.
+func (s *AiPostAiAskReq) GetConversationID() OptString {
+	return s.ConversationID
 }
 
 // GetQuestion returns the value of Question.
 func (s *AiPostAiAskReq) GetQuestion() string {
 	return s.Question
+}
+
+// SetConversationID sets the value of ConversationID.
+func (s *AiPostAiAskReq) SetConversationID(val OptString) {
+	s.ConversationID = val
 }
 
 // SetQuestion sets the value of Question.
@@ -195283,37 +195429,37 @@ func (s *LogsPutLogsSourcesIDReqProto) UnmarshalText(data []byte) error {
 	}
 }
 
-// NewNilAiGetAiAsksOKItemsItemTable returns new NilAiGetAiAsksOKItemsItemTable with value set to v.
-func NewNilAiGetAiAsksOKItemsItemTable(v AiGetAiAsksOKItemsItemTable) NilAiGetAiAsksOKItemsItemTable {
-	return NilAiGetAiAsksOKItemsItemTable{
+// NewNilAiGetAiConversationsIDOKTurnsItemTable returns new NilAiGetAiConversationsIDOKTurnsItemTable with value set to v.
+func NewNilAiGetAiConversationsIDOKTurnsItemTable(v AiGetAiConversationsIDOKTurnsItemTable) NilAiGetAiConversationsIDOKTurnsItemTable {
+	return NilAiGetAiConversationsIDOKTurnsItemTable{
 		Value: v,
 	}
 }
 
-// NilAiGetAiAsksOKItemsItemTable is nullable AiGetAiAsksOKItemsItemTable.
-type NilAiGetAiAsksOKItemsItemTable struct {
-	Value AiGetAiAsksOKItemsItemTable
+// NilAiGetAiConversationsIDOKTurnsItemTable is nullable AiGetAiConversationsIDOKTurnsItemTable.
+type NilAiGetAiConversationsIDOKTurnsItemTable struct {
+	Value AiGetAiConversationsIDOKTurnsItemTable
 	Null  bool
 }
 
 // SetTo sets value to v.
-func (o *NilAiGetAiAsksOKItemsItemTable) SetTo(v AiGetAiAsksOKItemsItemTable) {
+func (o *NilAiGetAiConversationsIDOKTurnsItemTable) SetTo(v AiGetAiConversationsIDOKTurnsItemTable) {
 	o.Null = false
 	o.Value = v
 }
 
 // IsNull returns true if value is Null.
-func (o NilAiGetAiAsksOKItemsItemTable) IsNull() bool { return o.Null }
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) IsNull() bool { return o.Null }
 
 // SetToNull sets value to null.
-func (o *NilAiGetAiAsksOKItemsItemTable) SetToNull() {
+func (o *NilAiGetAiConversationsIDOKTurnsItemTable) SetToNull() {
 	o.Null = true
-	var v AiGetAiAsksOKItemsItemTable
+	var v AiGetAiConversationsIDOKTurnsItemTable
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o NilAiGetAiAsksOKItemsItemTable) Get() (v AiGetAiAsksOKItemsItemTable, ok bool) {
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) Get() (v AiGetAiConversationsIDOKTurnsItemTable, ok bool) {
 	if o.Null {
 		return v, false
 	}
@@ -195321,7 +195467,7 @@ func (o NilAiGetAiAsksOKItemsItemTable) Get() (v AiGetAiAsksOKItemsItemTable, ok
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o NilAiGetAiAsksOKItemsItemTable) Or(d AiGetAiAsksOKItemsItemTable) AiGetAiAsksOKItemsItemTable {
+func (o NilAiGetAiConversationsIDOKTurnsItemTable) Or(d AiGetAiConversationsIDOKTurnsItemTable) AiGetAiConversationsIDOKTurnsItemTable {
 	if v, ok := o.Get(); ok {
 		return v
 	}

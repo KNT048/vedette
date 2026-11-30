@@ -145,7 +145,11 @@ func TestLiveEveryAIJob(t *testing.T) {
 			return err
 		}},
 		{ai.JobAskMyData, func() error {
-			_, err := svc.Ask(ctx, "test", "Which devices need attention first, and why?")
+			r, err := svc.Ask(ctx, "test", "Which devices need attention first, and why?", "")
+			if err != nil {
+				return err
+			}
+			_, err = svc.Ask(ctx, "test", "Which of those is a firewall?", r.ConversationID) // a follow-up carries the first turn
 			return err
 		}},
 		{ai.JobWeeklyReport, func() error {

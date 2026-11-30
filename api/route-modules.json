@@ -1,4 +1,5 @@
 {
+  "DELETE /ai/conversations/{id}": "ai",
   "DELETE /ai/hooks/{id}": "ai",
   "DELETE /ai/knowledge/{id}": "ai",
   "DELETE /ai/memory/{id}": "ai",
@@ -35,10 +36,11 @@
   "GET /ai/activity/settings": "ai",
   "GET /ai/activity/verify": "ai",
   "GET /ai/ask/connections": "ai",
-  "GET /ai/asks": "ai",
   "GET /ai/assignments": "ai",
   "GET /ai/assignments/suggestion": "ai",
   "GET /ai/config": "ai",
+  "GET /ai/conversations": "ai",
+  "GET /ai/conversations/{id}": "ai",
   "GET /ai/cve/{id}/cached": "ai",
   "GET /ai/hooks": "ai",
   "GET /ai/knowledge": "ai",

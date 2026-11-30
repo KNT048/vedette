@@ -211,7 +211,8 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		{"a later minor after a range with no start", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
 		{"past the fix of a range with no start, its own minor", "11.0.12", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "not_affected", ""},
 		{"a line between a range with no start and the next start", "12.2.1", []Affected{upTo("11.0.0"), row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}, "undecided", CauseLineNotStated},
-		// rows that name lines by their major (every range spans majors) and a next row from the next major: the fix holds on its major
+		// rows that name lines by their major (every range from a major's first release) and a next row from the next major: the fix
+		// holds on its major
 		{"lines by major: past the fix on its own major", "153.8.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
 		{"lines by major: a range with no start up to the next major", "115.50.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0")}, "not_affected", ""},
 		{"lines by major: past the last row, its own minor", "157.0.5", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
@@ -219,7 +220,9 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		// ranges with no start only (a main line and a long-term line): one line of releases, the highest fix holds on past every row
 		{"ranges with no start: past every row", "2.479.1", []Affected{upTo("2.138.3"), upTo("2.153")}, "not_affected", ""},
 		{"ranges with no start: inside the main line's range", "2.140.1", []Affected{upTo("2.138.3"), upTo("2.153")}, "affected", ""},
-		{"one range inside a major: no lines by major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.0.0", "16.4.5"), row("17.0.0", "17.0.2")}, "undecided", CauseLineNotStated},
+		{"lines by major, each range from its major's first release", "15.20", []Affected{row("14.0", "14.24"), row("15.0", "15.19"), row("16.0", "16.15")}, "not_affected", ""},
+		{"one range from inside a major: no lines by major", "15.20", []Affected{row("14.0", "14.24"), row("15.0", "15.19"), row("16.2", "16.15")}, "undecided", CauseLineNotStated},
+		{"one range from a major's first release only", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
 		{"lines by major, a gap below a next start inside the major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
 	} {
 		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",

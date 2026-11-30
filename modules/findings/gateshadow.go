@@ -329,25 +329,25 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			starts[ref] = append(starts[ref], ver)
 		}
 	}
-	// majors: every range of the product with a start and an end spans majors (116.0 to 140.17.0, 141.0 to 153.4.0): the rows name its
-	// lines by their major. A range inside one major (16.0.0 to 16.4.5) leaves the product's lines at two numbers.
-	majors := map[ProductRef]bool{}
-	inMajor := map[ProductRef]bool{}
+	// majors: the rows name the product's lines by their major: at least two of its ranges have a start and an end, and each such range
+	// starts at the first release of a major (15.0 to 15.19 beside 16.0 to 16.15; 116.0 to 140.17.0 beside 141.0 to 153.4.0). A range
+	// from inside a major (16.6.0 to 16.6.2) leaves the product's lines at two numbers.
+	bounded := map[ProductRef]int{} // the ranges with a start and an end, per product
+	inside := map[ProductRef]bool{} // a product with such a range that starts inside a major
 	for _, x := range rows {
 		r := x.af.Range
 		from, to := cmp.Or(r.StartIncl, r.StartExcl), cmp.Or(r.EndExcl, r.EndIncl)
 		if from == "" || from == "0" || to == "" {
 			continue
 		}
-		a, b := leadingNumbers(from, 1), leadingNumbers(to, 1)
-		if len(a) == 1 && len(b) == 1 && a[0] < b[0] {
-			majors[x.ref] = true
-		} else {
-			inMajor[x.ref] = true
+		bounded[x.ref]++
+		if !firstOfAMajor(from) {
+			inside[x.ref] = true
 		}
 	}
-	for ref := range inMajor {
-		delete(majors, ref)
+	majors := map[ProductRef]bool{}
+	for ref, n := range bounded {
+		majors[ref] = n >= 2 && !inside[ref]
 	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
 	listedBy := map[ProductRef]ProofSource{}
@@ -436,10 +436,10 @@ func fixEnd(end string, starts []string, branched, majors bool) string {
 	return next
 }
 
-// startsNextMajor says start is the first release of the major after end's ("154.0.0", "154.0" or "154" after "153.4.0").
-func startsNextMajor(start, end string) bool {
-	n, m := leadingNumbers(start, 3), leadingNumbers(end, 1)
-	if len(n) == 0 || len(m) == 0 || n[0] != m[0]+1 {
+// firstOfAMajor says ver is the first release of a major: a number followed only by zeros ("15.0", "154.0.0", "16").
+func firstOfAMajor(ver string) bool {
+	n := leadingNumbers(ver, 3)
+	if len(n) == 0 {
 		return false
 	}
 	for _, x := range n[1:] {
@@ -448,6 +448,12 @@ func startsNextMajor(start, end string) bool {
 		}
 	}
 	return true
+}
+
+// startsNextMajor says start is the first release of the major after end's ("154.0.0", "154.0" or "154" after "153.4.0").
+func startsNextMajor(start, end string) bool {
+	n, m := leadingNumbers(start, 1), leadingNumbers(end, 1)
+	return len(n) == 1 && len(m) == 1 && n[0] == m[0]+1 && firstOfAMajor(start)
 }
 
 // nextLineAt is the first release of the line after ver's, a line being ver's first n numbers ("8.20" after "8.19.19" with n 2); ver

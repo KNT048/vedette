@@ -729,7 +729,7 @@ CREATE TABLE inv_software (
     not_installed_at TEXT CHECK (not_installed_at IS NULL OR not_installed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     first_seen       TEXT NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen        TEXT NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    removed_at       TEXT CHECK (removed_at IS NULL OR removed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    removed_at       TEXT CHECK (removed_at IS NULL OR removed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), install TEXT NOT NULL DEFAULT '',
     CHECK ((state = 'removed') = (removed_at IS NOT NULL)),
     CHECK (state <> 'not_installed' OR not_installed_at IS NOT NULL) -- a removed line keeps a person's mark: it holds when the software is read again
 );
@@ -854,8 +854,6 @@ CREATE UNIQUE INDEX inv_service_uq ON inv_service (asset_id, port, proto, source
 
 CREATE INDEX inv_service_asset_ix ON inv_service (asset_id);
 
-CREATE UNIQUE INDEX inv_software_line_uq ON inv_software (asset_id, product_key, line);
-
 CREATE INDEX inv_software_state_ix ON inv_software (asset_id, state);
 
 CREATE INDEX inv_software_product_ix ON inv_software (product_key);
@@ -967,6 +965,8 @@ CREATE TABLE inv_removed_id (
 );
 
 CREATE INDEX inv_removed_id_removed ON inv_removed_id (removed_id);
+
+CREATE UNIQUE INDEX inv_software_install_uq ON inv_software (asset_id, product_key, line, install);
 
 -- module agent-intake
 

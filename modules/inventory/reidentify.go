@@ -76,9 +76,13 @@ const reidentifyPage = 200
 // ReidentifyLines brings the stored software lines to the product catalogue of this build, when they were identified under another
 // one (INV-58). The job runs it at start and every day after; with the lines up to date it reads one row. A device that cannot be
 // identified again is logged and skipped: the devices after it still are, and the pass stays open, so the next run walks every
-// device again (a device already done is only read).
+// device again (a device already done is only read). First it gives every installation stored readings tell apart its own line
+// (splitStoredInstalls, INV-54).
 func (s *Service) ReidentifyLines(ctx context.Context) error {
 	if err := s.bareBannerNames(ctx); err != nil {
+		return err
+	}
+	if err := s.splitStoredInstalls(ctx); err != nil {
 		return err
 	}
 	if err := s.settleStaleLines(ctx); err != nil {
@@ -294,8 +298,8 @@ func devicesWithSoftware(ctx context.Context, q querier, after string, n int) ([
 
 // heldLine is a stored line of a device with its readings, as the pass reads it.
 type heldLine struct {
-	id, key, train, vendor, product, display, state, marked string
-	readings                                                []heldReading
+	id, key, train, install, vendor, product, display, state, marked string
+	readings                                                         []heldReading
 }
 
 type heldReading struct {
@@ -305,7 +309,7 @@ type heldReading struct {
 
 // deviceSoftware reads every line of a device with its readings and what they keep, in id order.
 func deviceSoftware(ctx context.Context, q querier, assetID string) ([]heldLine, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, product_key, line, vendor, product, display, state, ifnull(not_installed_at, '') FROM inv_software WHERE asset_id = ? ORDER BY id`, assetID)
+	rows, err := q.QueryContext(ctx, `SELECT id, product_key, line, install, vendor, product, display, state, ifnull(not_installed_at, '') FROM inv_software WHERE asset_id = ? ORDER BY id`, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read software lines: %w", err)
 	}
@@ -313,7 +317,7 @@ func deviceSoftware(ctx context.Context, q querier, assetID string) ([]heldLine,
 	at := map[string]int{}
 	for rows.Next() {
 		var l heldLine
-		if err := rows.Scan(&l.id, &l.key, &l.train, &l.vendor, &l.product, &l.display, &l.state, &l.marked); err != nil {
+		if err := rows.Scan(&l.id, &l.key, &l.train, &l.install, &l.vendor, &l.product, &l.display, &l.state, &l.marked); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read software lines: %w", err)
 		}
@@ -363,9 +367,11 @@ type identPlan struct {
 
 func (p identPlan) changes() bool { return len(p.renames) > 0 || len(p.moves) > 0 }
 
-type identityKey struct{ key, train string }
+// identityKey is a line's product, train and installation: the pass changes a line's product and train, never its installation (a
+// reading stays with its line's installation; splitInstalls tells installations apart).
+type identityKey struct{ key, train, install string }
 
-func keyOf(id lineIdentity) identityKey { return identityKey{id.productKey, id.line} }
+func keyOf(id lineIdentity) identityKey { return identityKey{id.productKey, id.line, id.install} }
 
 // planIdentities is where every reading of a device belongs now (the rules at the top of this file). It only reads its input.
 func (s *Service) planIdentities(lines []heldLine) identPlan {
@@ -390,6 +396,7 @@ func (s *Service) planIdentities(lines []heldLine) identPlan {
 				if id.productKey == l.key && id.line == "" && !hasRelease(Reading{Version: v, PkgVersion: hr.r.PkgVersion}) {
 					id.line = l.train // a reading without a release stays on its product's line of a train (lineOf)
 				}
+				id.install = l.install
 				p.to, p.r.Version, p.r.Instance = id, v, hr.ev.instance
 				keys[id.productKey] = true
 			} else {
@@ -409,7 +416,7 @@ func (s *Service) planIdentities(lines []heldLine) identPlan {
 			if !p.following {
 				continue
 			}
-			p.to = lineIdentity{productKey: key, line: l.train, vendor: names.vendor, product: names.product}
+			p.to = lineIdentity{productKey: key, line: l.train, install: l.install, vendor: names.vendor, product: names.product}
 			if p.r.Version != "" {
 				p.to.line = trainOf(key, p.r.Version)
 			} else if key != l.key {
@@ -421,7 +428,7 @@ func (s *Service) planIdentities(lines []heldLine) identPlan {
 			p.r.Version, p.r.Display = statedRelease(p.to.productKey, p.r.Version, p.r.Display)
 		}
 		// the line keeps its id on the identity of what it shows (the resolver's reading) when none of its readings stays where it is
-		cur := identityKey{l.key, l.train}
+		cur := identityKey{l.key, l.train, l.install}
 		if !slices.ContainsFunc(mine, func(p placed) bool { return keyOf(p.to) == cur }) {
 			eff := Resolve(LineState{State: l.state, NotInstalledAt: l.marked}, l.readingList()).Effective
 			if i := slices.IndexFunc(mine, func(p placed) bool {
@@ -509,12 +516,15 @@ func joinTrains(all []placed) {
 		var train *placed
 		for j := range all {
 			q := &all[j]
-			if q.to.productKey == p.to.productKey && q.to.line != "" && (train == nil || q.r.SeenAt > train.r.SeenAt || q.r.SeenAt == train.r.SeenAt && q.to.line > train.to.line) {
+			if q.to.productKey == p.to.productKey && (q.to.install == p.to.install || p.to.install == "" || q.to.install == "") && q.to.line != "" && (train == nil || q.r.SeenAt > train.r.SeenAt || q.r.SeenAt == train.r.SeenAt && q.to.line > train.to.line) {
 				train = q
 			}
 		}
 		if train != nil {
 			p.to.line = train.to.line
+			if p.to.install == "" { // a reading of no installation joins the train's line as it is (pickLine rule 2)
+				p.to.install = train.to.install
+			}
 		}
 	}
 }
@@ -527,7 +537,7 @@ func heldIdentities(lines []heldLine, renames map[string]lineIdentity) map[ident
 			held[keyOf(to)] = l.id
 			continue
 		}
-		held[identityKey{l.key, l.train}] = l.id
+		held[identityKey{l.key, l.train, l.install}] = l.id
 	}
 	return held
 }
@@ -625,7 +635,7 @@ func (s *Service) applyIdentities(ctx context.Context, tx *sql.Tx, assetID strin
 		if p.drop {
 			continue
 		}
-		lineID, err := s.lineOf(ctx, tx, assetID, p.to, p.r)
+		lineID, err := s.lineOf(ctx, tx, assetID, p.to, p.r, nil)
 		if err != nil {
 			return 0, err
 		}

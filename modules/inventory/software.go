@@ -190,9 +190,11 @@ type listed struct {
 	ev      itemEvidence
 }
 
-// readingsOfList turns a validated list into readings, one per line and instance. An item without an instance that shares its line
-// with another item of the list at another version (two installs the source does not tell apart) gets its version as instance; the
-// same product at the same version twice is one reading.
+// readingsOfList turns a validated list into readings, one per line, installation and instance. Each item carries its installation
+// (installOf: the agent's word on who built it); two installations of one product and train are two lines (lineOf) and keep their
+// instance. An item without an instance that shares its product, train and installation with another item of the list at another
+// version (two installs the source does not tell apart), or whose installation is not known beside an item of another one, gets its
+// version as instance; the same product at the same version twice is one reading.
 func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt string) []listed {
 	out := make([]listed, 0, len(items))
 	for _, it := range items {
@@ -210,23 +212,31 @@ func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt strin
 		if agentSource(source) {
 			ev.meta = metaJSON(it.Meta)
 		}
+		id.install = installOf(source, packaged(it, source), ev.meta)
 		out = append(out, listed{id: id, reading: Reading{Source: source, Instance: inst, Display: display, Version: version, PkgVersion: pv, PkgSource: ps,
 			CPE: it.CPE, Packaged: packaged(it, source), Confidence: it.Confidence, FirstSeen: seenAt, SeenAt: seenAt}, ev: ev})
 	}
-	type slot struct{ key, line, inst string }
+	type slot struct{ key, line, inst, install string }
 	versions := map[slot]map[string]bool{}
+	installs := map[slot]map[string]bool{} // product, train and instance -> the installations the list reads of it
 	for _, l := range out {
-		k := slot{l.id.productKey, l.id.line, l.reading.Instance}
+		k := slot{l.id.productKey, l.id.line, l.reading.Instance, l.id.install}
 		if versions[k] == nil {
 			versions[k] = map[string]bool{}
 		}
 		versions[k][l.reading.Version+"\x00"+l.reading.PkgVersion] = true
+		g := slot{l.id.productKey, l.id.line, l.reading.Instance, ""}
+		if installs[g] == nil {
+			installs[g] = map[string]bool{}
+		}
+		installs[g][l.id.install] = true
 	}
 	seen := map[slot]bool{}
 	kept := out[:0]
 	for _, l := range out {
-		k := slot{l.id.productKey, l.id.line, l.reading.Instance}
-		if len(versions[k]) > 1 {
+		k := slot{l.id.productKey, l.id.line, l.reading.Instance, l.id.install}
+		// an item of no known installation may land on another installation's line (pickLine rule 2): its release tells it apart there
+		if len(versions[k]) > 1 || l.id.install == "" && len(installs[slot{l.id.productKey, l.id.line, l.reading.Instance, ""}]) > 1 {
 			l.reading.Instance = installInstance(l.reading.Instance, l.reading)
 		}
 		k.inst = l.reading.Instance
@@ -237,6 +247,43 @@ func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt strin
 		kept = append(kept, l)
 	}
 	return kept
+}
+
+// placeOrder is the order a list's readings take their lines in (lineOf): a reading of a known installation one of the device's lines
+// already has first, then one at the release a line of its product and train shows (the build the line shows keeps its id when two
+// builds stored on one line become two), then the others of a known installation, then those of none known.
+func (s *Service) placeOrder(ctx context.Context, tx *sql.Tx, assetID string, list []listed) ([]listed, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT product_key, line, install, ifnull(version, ''), ifnull(pkg_version, '') FROM inv_software WHERE asset_id = ?`, assetID)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read software lines: %w", err)
+	}
+	held := map[[2]string][]lineCand{}
+	for rows.Next() {
+		var key, train string
+		var c lineCand
+		if err := rows.Scan(&key, &train, &c.install, &c.version, &c.pkgVersion); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("inventory: read software lines: %w", err)
+		}
+		held[[2]string{key, train}] = append(held[[2]string{key, train}], c)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: read software lines: %w", err)
+	}
+	rank := func(l listed) int {
+		cands := held[[2]string{l.id.productKey, l.id.line}]
+		switch {
+		case l.id.install == "":
+			return 3
+		case slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == l.id.install }):
+			return 0
+		case slices.ContainsFunc(cands, func(c lineCand) bool { return c.sameRelease(l.reading) }):
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(list, func(a, b listed) int { return rank(a) - rank(b) })
+	return list, nil
 }
 
 // installInstance is the instance of one of two installs of one line that one source reads at different releases and does not tell
@@ -259,9 +306,9 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 		return err
 	}
 	type have struct {
-		line, version, pkg string
+		line, version, pkg, first string
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.instance, ifnull(r.version, ''), ifnull(r.pkg_version, '') FROM inv_software_reading r
+	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.instance, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.first_seen FROM inv_software_reading r
 		JOIN inv_software s ON s.id = r.software_id WHERE s.asset_id = ? AND r.source = ? AND r.addr_id = ?`, assetID, source, addr)
 	if err != nil {
 		return fmt.Errorf("inventory: read software: %w", err)
@@ -270,7 +317,7 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 	for rows.Next() {
 		var h have
 		var inst string
-		if err := rows.Scan(&h.line, &inst, &h.version, &h.pkg); err != nil {
+		if err := rows.Scan(&h.line, &inst, &h.version, &h.pkg, &h.first); err != nil {
 			_ = rows.Close()
 			return fmt.Errorf("inventory: read software: %w", err)
 		}
@@ -279,17 +326,42 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return fmt.Errorf("inventory: read software: %w", err)
 	}
+	firstOf := map[[2]string]string{} // release -> when this source first read it, on any line
+	for _, h := range old {
+		if f, ok := firstOf[[2]string{h.version, h.pkg}]; !ok || h.first < f {
+			firstOf[[2]string{h.version, h.pkg}] = h.first
+		}
+	}
 	inScope := func(inst string) bool { return scope == nil || slices.Contains(scope, inst) }
 	touched := map[string]bool{}
 	names := map[string]map[[2]string][2]string{} // line -> the names its readings of this list carry
 	kept := map[[2]string]bool{}
 	changed, released := false, false
-	for _, l := range readingsOfList(s.ident, items, source, seenAt) {
+	pl := newPlacing(func(src, inst, at string) bool { return src == source && at == addr && inScope(inst) },
+		func(r Reading, lines []string) []string {
+			var from []string
+			for _, h := range old {
+				if h.version == r.Version && h.pkg == r.PkgVersion && slices.Contains(lines, h.line) && !slices.Contains(from, h.line) {
+					from = append(from, h.line)
+				}
+			}
+			slices.Sort(from)
+			return from
+		})
+	list, err := s.placeOrder(ctx, tx, assetID, readingsOfList(s.ident, items, source, seenAt))
+	if err != nil {
+		return err
+	}
+	for _, l := range list {
 		l.reading.Addr = addr
 		if !inScope(l.reading.Instance) {
 			continue // a list covers only the instances of its scope
 		}
-		lineID, err := s.lineOf(ctx, tx, assetID, l.id, l.reading)
+		// the same release this source read before on another line or instance (a build given its own line) is no new reading
+		if f, ok := firstOf[[2]string{l.reading.Version, l.reading.PkgVersion}]; ok && f < l.reading.FirstSeen {
+			l.reading.FirstSeen = f
+		}
+		lineID, err := s.lineOf(ctx, tx, assetID, l.id, l.reading, pl)
 		if err != nil {
 			return err
 		}
@@ -332,6 +404,23 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 		}
 		touched[h.line] = true
 		changed = true
+	}
+	// a build this source read on another line before that has its own line now: the lifecycle moves what follows its releases
+	for _, into := range slices.Sorted(maps.Keys(pl.split)) {
+		sp := pl.split[into]
+		for _, f := range sp.from {
+			if err := s.splitLine(ctx, tx, assetID, f, into, []string{sp.reading.Version, sp.reading.PkgVersion}); err != nil {
+				return err
+			}
+		}
+	}
+	// lines stored before that hold two installations are told apart now (splitInstalls), also of readings other sources keep
+	split, err := s.splitInstalls(ctx, tx, assetID, slices.Sorted(maps.Keys(touched)))
+	if err != nil {
+		return err
+	}
+	for _, id := range split {
+		touched[id], changed = true, true
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET last_seen = max(last_seen, ?) WHERE id = ?`, seenAt, assetID); err != nil {
 		return fmt.Errorf("inventory: touch device: %w", err)

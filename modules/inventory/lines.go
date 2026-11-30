@@ -18,10 +18,11 @@ import (
 // now; its effective columns are written only by settleLine, from Resolve, in the transaction that changed a reading. Its history
 // is inv_software_event.
 
-// lineIdentity is where a reading belongs: the product key and the train, and the names a new line takes.
+// lineIdentity is where a reading belongs: the product key, the train and the installation (installOf, "" when not known), and the
+// names a new line takes.
 type lineIdentity struct {
-	productKey, line string
-	vendor, product  string
+	productKey, line, install string
+	vendor, product           string
 }
 
 // identify is the line of a software item a source sent and the version it reads. An agent names its products itself (it reads a
@@ -168,13 +169,13 @@ func matchKeys(productKey string, guess bool) []string {
 
 // lineRow is a line as the write paths read it.
 type lineRow struct {
-	id, assetID, productKey, line, display, version, pkgVersion, source, state, notInstalledAt string
+	id, assetID, productKey, line, install, display, version, pkgVersion, source, state, notInstalledAt string
 }
 
 func readLine(ctx context.Context, q querier, id string) (lineRow, error) {
 	var l lineRow
-	err := q.QueryRowContext(ctx, `SELECT id, asset_id, product_key, line, display, ifnull(version, ''), ifnull(pkg_version, ''), source, state, ifnull(not_installed_at, '')
-		FROM inv_software WHERE id = ?`, id).Scan(&l.id, &l.assetID, &l.productKey, &l.line, &l.display, &l.version, &l.pkgVersion, &l.source, &l.state, &l.notInstalledAt)
+	err := q.QueryRowContext(ctx, `SELECT id, asset_id, product_key, line, install, display, ifnull(version, ''), ifnull(pkg_version, ''), source, state, ifnull(not_installed_at, '')
+		FROM inv_software WHERE id = ?`, id).Scan(&l.id, &l.assetID, &l.productKey, &l.line, &l.install, &l.display, &l.version, &l.pkgVersion, &l.source, &l.state, &l.notInstalledAt)
 	return l, err
 }
 
@@ -206,69 +207,126 @@ func readingsOf(ctx context.Context, tx *sql.Tx, lineID string) ([]Reading, erro
 }
 
 // lineOf finds the line of a device for an identity, or creates it (state present, its effective reading the first one, history
-// "appeared"). A removed line found again comes back through settleLine.
+// "appeared", or "split" when it is a second installation of a product and train another line holds). A removed line found again comes
+// back through settleLine. Of the device's lines of the identity's product and train, the one rule of installs.go (pickLine) chooses:
+// the line of the identity's installation (id.install, "" when not known), else a free line it claims, else a new one. pl is the write
+// of a list the reading is part of (nil for a write of one reading): the lines its other items claimed, the readings it replaces.
 //
 // A version names a product's train; no version names the product only. So, for a product whose trains install side by side, a
 // reading without a release (a person's entry without a version, a banner without one) and a train of the product are one line
 // whenever the device has one of them: a reading without a release joins the device's line of the product (the newest seen), and
 // the first train read of a product whose line holds only readings without a release becomes that line's train (renamed in place:
 // its id, history and findings stay). A version-less line never stays beside the train a source reads, asking for a version.
-func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lineIdentity, first Reading) (lineID string, err error) {
-	err = tx.QueryRowContext(ctx, `SELECT id FROM inv_software WHERE asset_id = ? AND product_key = ? AND line = ?`, assetID, id.productKey, id.line).Scan(&lineID)
-	if err == nil {
-		return lineID, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("inventory: read software line: %w", err)
-	}
-	switch other, err := productLine(ctx, tx, assetID, id.productKey, id.line, hasRelease(first)); {
-	case err != nil:
+func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lineIdentity, first Reading, pl *placing) (lineID string, err error) {
+	k := id.install
+	cands, err := linesOf(ctx, tx, assetID, id.productKey, id.line)
+	if err != nil {
 		return "", err
-	case other != "" && id.line != "":
-		if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET line = ? WHERE id = ?`, id.line, other); err != nil {
-			return "", fmt.Errorf("inventory: name the software line's train: %w", err)
-		}
-		return other, nil
-	case other != "":
-		return other, nil
 	}
-	lineID = store.NewID("s")
+	if len(cands) > 0 {
+		free := func(lineCand) bool { return false }
+		if k != "" && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
+			if free, err = freeFor(ctx, tx, cands, k, pl); err != nil {
+				return "", err
+			}
+		}
+		lineID, claim := pickLine(cands, k, first, free)
+		if claim {
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, lineID); err != nil {
+				return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
+			}
+		}
+		if lineID != "" {
+			if pl != nil && k != "" {
+				pl.claimed[lineID] = true
+			}
+			return lineID, nil
+		}
+	} else {
+		switch other, err := productLine(ctx, tx, assetID, id.productKey, id.line, k, hasRelease(first)); {
+		case err != nil:
+			return "", err
+		case other != "":
+			// a line without a train takes the train read (renamed in place); either takes the installation when it has none
+			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = CASE WHEN install = '' THEN ?1 ELSE install END,
+				line = CASE WHEN ?3 <> '' THEN ?3 ELSE line END WHERE id = ?2`, k, other, id.line); err != nil {
+				return "", fmt.Errorf("inventory: name the software line's train: %w", err)
+			}
+			if pl != nil && k != "" {
+				pl.claimed[other] = true
+			}
+			return other, nil
+		}
+	}
+	// a build the write's source read before on another line of the product and train (two builds stored on one line) is split off it
+	var from []string
+	if pl != nil && pl.before != nil && len(cands) > 0 {
+		ids := make([]string, len(cands))
+		for i, c := range cands {
+			ids[i] = c.id
+		}
+		from = pl.before(first, ids)
+	}
+	kind, firstSeen := "appeared", first.SeenAt
+	if len(from) > 0 {
+		kind, firstSeen = "split", min(first.FirstSeen, first.SeenAt)
+	}
+	if lineID, err = insertLine(ctx, tx, assetID, id, first, kind, firstSeen); err != nil {
+		return "", err
+	}
+	if pl != nil {
+		if k != "" {
+			pl.claimed[lineID] = true
+		}
+		if len(from) > 0 {
+			pl.split[lineID] = splitFrom{reading: first, from: from}
+		}
+	}
+	return lineID, nil
+}
+
+// insertLine stores a new line of a device for an identity, its effective reading first, first seen at firstSeen, with the history
+// row kind ("appeared", or "split" for a second installation of a product and train).
+func insertLine(ctx context.Context, tx *sql.Tx, assetID string, id lineIdentity, first Reading, kind, firstSeen string) (string, error) {
+	lineID := store.NewID("s")
 	vendor, product := clip(id.vendor, maxSwField), clip(id.product, maxSwField)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_software (id, asset_id, product_key, line, display, vendor, product, cpe, version, pkg_version, pkg_source, packaged,
-		source, set_by, confidence, seen_at, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		lineID, assetID, id.productKey, id.line, first.Display, vendor, product, nullStr(first.CPE), nullStr(first.Version), nullStr(first.PkgVersion), nullStr(first.PkgSource),
-		first.Packaged, first.Source, nullStr(first.SetBy), first.Confidence, first.SeenAt, first.SeenAt, first.SeenAt); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO inv_software (id, asset_id, product_key, line, install, display, vendor, product, cpe, version, pkg_version, pkg_source, packaged,
+		source, set_by, confidence, seen_at, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		lineID, assetID, id.productKey, id.line, clip(id.install, maxInstall), first.Display, vendor, product, nullStr(first.CPE), nullStr(first.Version), nullStr(first.PkgVersion),
+		nullStr(first.PkgSource), first.Packaged, first.Source, nullStr(first.SetBy), first.Confidence, first.SeenAt, firstSeen, first.SeenAt); err != nil {
 		return "", fmt.Errorf("inventory: store software line: %w", err)
 	}
 	actor := first.SetBy
 	if !first.entry() {
 		actor = ""
 	}
-	if err := softwareEvent(ctx, tx, assetID, lineID, id.productKey, first.Display, first.SeenAt, "appeared", "", first.Version, first.Source, actor); err != nil {
+	if err := softwareEvent(ctx, tx, assetID, lineID, id.productKey, first.Display, first.SeenAt, kind, "", first.Version, first.Source, actor); err != nil {
 		return "", err
 	}
 	return lineID, nil
 }
 
-// productLine is the device's other line of a product with trains that a reading belongs to (lineOf): for a train (train set), the
-// product's line without a train that holds no reading with a release; for a reading without a release (train "" and no release),
-// the product's line of a train, present first, the newest seen. "" when none, or when the product has no trains.
-func productLine(ctx context.Context, tx *sql.Tx, assetID, productKey, train string, release bool) (string, error) {
+// productLine is the device's other line of a product with trains that a reading of installation k belongs to (lineOf): for a train
+// (train set), the product's line without a train that holds no reading with a release; for a reading without a release (train "" and
+// no release), the product's line of a train, present first, the newest seen. A line of another known installation is not one when k
+// is known; the line of k comes first. "" when none, or when the product has no trains.
+func productLine(ctx context.Context, tx *sql.Tx, assetID, productKey, train, k string, release bool) (string, error) {
 	var q string
 	switch p, ok := productid.ByKey(productKey); {
 	case !ok || p.Trains == productid.TrainsNone:
 		return "", nil
 	case train != "":
-		q = `SELECT s.id FROM inv_software s WHERE s.asset_id = ? AND s.product_key = ? AND s.line = ''
-			AND NOT EXISTS (SELECT 1 FROM inv_software_reading r WHERE r.software_id = s.id AND (r.version IS NOT NULL OR r.pkg_version IS NOT NULL))`
+		q = `SELECT s.id FROM inv_software s WHERE s.asset_id = ?1 AND s.product_key = ?2 AND s.line = '' AND (?3 = '' OR s.install IN (?3, ''))
+			AND NOT EXISTS (SELECT 1 FROM inv_software_reading r WHERE r.software_id = s.id AND (r.version IS NOT NULL OR r.pkg_version IS NOT NULL))
+			ORDER BY s.install = ?3 DESC, s.first_seen, s.id LIMIT 1`
 	case !release:
-		q = `SELECT s.id FROM inv_software s WHERE s.asset_id = ? AND s.product_key = ? AND s.line <> ''
-			ORDER BY s.state = 'present' DESC, s.last_seen DESC, s.id LIMIT 1`
+		q = `SELECT s.id FROM inv_software s WHERE s.asset_id = ?1 AND s.product_key = ?2 AND s.line <> '' AND (?3 = '' OR s.install IN (?3, ''))
+			ORDER BY s.install = ?3 DESC, s.state = 'present' DESC, s.last_seen DESC, s.id LIMIT 1`
 	default:
 		return "", nil
 	}
 	var id string
-	if err := tx.QueryRowContext(ctx, q, assetID, productKey).Scan(&id); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRowContext(ctx, q, assetID, productKey, k).Scan(&id); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("inventory: read software line: %w", err)
 	}
 	return id, nil

@@ -31,12 +31,19 @@ var readingsFiles = map[string]bool{
 // readingsDecls are the write paths that read and write the readings (the resolver runs in each), MatchInput's reading, and the
 // one reader of which sources feed a device; each by name, so a new function in the same file is a new decision.
 var readingsDecls = map[string]bool{
-	"modules/inventory/wiring.go:matchSoftware":         true, // MatchInput
-	"modules/inventory/devicesquery.go:deviceSources":   true, // which sources feed a device (readingSourcesSQL), no version
-	"modules/inventory/lines.go:readingsOf":             true,
-	"modules/inventory/lines.go:settleLine":             true,
-	"modules/inventory/lines.go:putReading":             true,
-	"modules/inventory/lines.go:productLine":            true, // where a reading lands: a line without a train that holds no release, no version read
+	"modules/inventory/wiring.go:matchSoftware":       true, // MatchInput
+	"modules/inventory/devicesquery.go:deviceSources": true, // which sources feed a device (readingSourcesSQL), no version
+	"modules/inventory/lines.go:readingsOf":           true,
+	"modules/inventory/lines.go:settleLine":           true,
+	"modules/inventory/lines.go:putReading":           true,
+	"modules/inventory/lines.go:productLine":          true, // where a reading lands: a line without a train that holds no release, no version read
+	// one line per installation: which installation each reading of a line is (the line choice), and the job and write step that give a
+	// second installation stored on a line its own line, its readings moved with what they keep
+	"modules/inventory/installs.go:installsOn":          true,
+	"modules/inventory/installs.go:devicesToSplit":      true,
+	"modules/inventory/installs.go:installLines":        true,
+	"modules/inventory/installs.go:moveInstall":         true,
+	"modules/inventory/installs.go:restoreInstances":    true,
 	"modules/inventory/software.go:replaceSoftwareTx":   true,
 	"modules/inventory/statedos.go:syncStatedOS":        true,
 	"modules/inventory/entries.go:editEntryTx":          true,

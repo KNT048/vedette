@@ -85,7 +85,7 @@ func (s *Service) syncStatedOS(ctx context.Context, tx *sql.Tx, assetID, now str
 	touched := map[string]bool{}
 	wantLine := ""
 	if want != nil {
-		id, err := s.lineOf(ctx, tx, assetID, want.id, want.reading)
+		id, err := s.lineOf(ctx, tx, assetID, want.id, want.reading, nil)
 		if err != nil {
 			return false, err
 		}

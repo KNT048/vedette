@@ -112,7 +112,7 @@ The read model of one CVE is `feeds.Brief`.
 | `inv_asset_address` | The other addresses a device answers on (interfaces, Wi-Fi and Ethernet). An address belongs to one device. |
 | `inv_observation` | What each source said about a device field. Append-only except that an exact repeat moves `seen_at`. |
 | `inv_service` | Open ports and what answered on them, per source and address. Kept 90 days after no source reports them. |
-| `inv_software` | One row per installed software line of a device: one product (`core/productid` key), or one release train of a product whose trains install side by side (`line`). Holds the effective reading and the line's state (`present`, `not_installed`, `removed`). |
+| `inv_software` | One row per installed software line of a device: one product (`core/productid` key), or one release train of a product whose trains install side by side (`line`), and one installation of it (`install`: the distribution's own build, a vendor repository's, a copy outside any package; '' when not known). Holds the effective reading and the line's state (`present`, `not_installed`, `removed`). |
 | `inv_software_reading` | What each source reads now of a line: one row per (source, instance, address). |
 | `inv_software_event` | Append-only history of a line (appeared, version changed, removed, a person's entry set or lapsed …). Text copies keep it readable after the line is pruned. |
 | `inv_separate`, `inv_hand_seen`, `inv_detected_keep` | A person's decisions about identity: two devices kept apart, the MAC bound to a hand-added device, a detected value the person chose to override. |
@@ -335,7 +335,7 @@ Device lifecycle participants (section 5.9) run for switched-off modules too.
 
 `vedette selfcheck [-db path]` opens the database read-only and prints one line per registered invariant with the number of rows
 that break it; it exits 1 when any count is not zero. Each module registers its own (`core/selfcheck.Register`): runs and
-schedules (`core/run`, `core/schedule`), inventory (one line per product and train, effective reading equals the resolver's,
+schedules (`core/run`, `core/schedule`), inventory (one line per product, train and installation, one installation per line, effective reading equals the resolver's,
 present lines have a reading, one home per address), findings (handled rows are complete, open totals agree by device and by
 fix, stored urgency equals the recomputed one, CVEs exist in the catalogue, catalogue retention, range precedence), and exposure
 (services and issues belong to their target, subdomain targets sit under their parent, one target scans a name). Tests run the

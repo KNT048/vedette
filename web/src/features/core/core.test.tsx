@@ -58,7 +58,7 @@ describe('core: initial setup', () => {
     const u = user()
     renderApp('/setup', { role: null, setupComplete: false })
     expect(await screen.findByRole('heading', { level: 2, name: 'Terms of use' })).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Terms of use', '2Account', '3Network', '4Modules'])
+    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1Terms of use', '2Account', '3Network', '4Modules', '5Extras (optional)'])
     const text = screen.getByRole('region', { name: 'Terms of use of Vedette' })
     expect(text).toHaveTextContent(/provided as-is, without warranty/)
     expect(text).toHaveTextContent(/It tests your systems the way an attacker would/)
@@ -81,7 +81,7 @@ describe('core: initial setup', () => {
     expect(await screen.findByRole('checkbox', { name: AGREE })).toBeChecked()
   })
 
-  it('goes through all 4 steps (no channel step; terms first), creates the admin, sets setup_complete and enters the home page', async () => {
+  it('goes through the 4 steps (terms first), creates the admin, sets setup_complete, skips the optional extras and enters the home page', async () => {
     const u = user()
     renderApp('/setup', { role: null, setupComplete: false })
     await acceptTerms(u)
@@ -140,10 +140,11 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('checkbox', { name: /^Vulnerability scan/ }))
     expect(screen.getByRole('checkbox', { name: /^Inventory/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /^Vulnerability feeds/ })).toBeChecked()
-    // Modules is the last step; there is no Continue and no Alerts step
-    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Terms of use', 'Account', 'Network', '4Modules'])
+    // Modules is the last step before the box is set up: Finish, not Continue; the optional extras come after it
+    expect(within(screen.getByRole('list', { name: 'Setup steps' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Terms of use', 'Account', 'Network', '4Modules', '5Extras (optional)'])
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull()
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
+    await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
     expect(orgStore.get().name).toBe('ABC Company')
@@ -190,6 +191,7 @@ describe('core: initial setup', () => {
     await u.type(screen.getByLabelText('Range 1'), '10.0.0.0/24')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+    await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
     // A new box has no device yet: Home's first-run card holds the reminder as its "Get alerts" step (#825), linked to the channel list.
@@ -231,8 +233,42 @@ describe('core: initial setup', () => {
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+    await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
+  })
+
+  it('the optional last step offers what the chosen modules need, with the forms of Settings; an added item says so', async () => {
+    const u = user()
+    renderApp('/setup', { role: null, setupComplete: false })
+    await acceptTerms(u)
+    await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
+    await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
+    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
+    await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
+    await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+    // the box is set up: the step is optional and has no Back
+    expect(await screen.findByRole('heading', { level: 2, name: 'Connect what you already have' })).toHaveFocus()
+    expect(orgStore.get().setup_complete).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    // Small business: the feeds and alerts are on, the AI is not, so no AI profile is offered
+    const list = await screen.findByRole('list', { name: 'Connect what you already have' })
+    await waitFor(() => expect(within(list).getAllByRole('article').map((a) => within(a).getAllByText(/./)[0]!.textContent)).toEqual(['VulnCheck key', 'Alert channel']))
+    await expectNoA11yViolations()
+    // the VulnCheck key goes in through the feed's own settings dialog
+    await u.click(within(list).getByRole('button', { name: 'Add VulnCheck key' }))
+    const dlg = await screen.findByRole('dialog', { name: 'VulnCheck KEV settings' })
+    await u.type(within(dlg).getByLabelText('VulnCheck API key'), 'vulncheck_0123456789abcdef0123456789abcdef')
+    await u.click(within(dlg).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await within(list).findByText('Added')).toBeInTheDocument()
+    // something was added: the way on is Go to Home, not Skip
+    await u.click(screen.getByRole('button', { name: 'Go to Home' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
   })
 
   it('a double-click on Continue moves one step and never finishes setup; a repeated click on Finish setup does not submit', async () => {
@@ -263,6 +299,7 @@ describe('core: initial setup', () => {
       expect(screen.getByRole('heading', { level: 2, name: 'Choose a module bundle' })).toBeInTheDocument()
       // a single click finishes; Finish and Back are off while it saves, so it cannot be sent twice
       await u.click(screen.getByRole('button', { name: 'Finish setup' }))
+      await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
       expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
       expect(posts).toBe(1)
     } finally { server.events.removeListener('request:start', seen) }

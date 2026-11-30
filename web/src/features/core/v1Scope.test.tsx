@@ -149,6 +149,7 @@ describe('setup bundles turn on v1 modules only', () => {
     for (const hidden of [/AI response/, /MCP server/, /SSO sign-in/, /Credentialed scan/]) expect(screen.queryByRole('checkbox', { name: hidden })).toBeNull()
     await u.click(screen.getByRole('radio', { name: /Small business/ }))
     await u.click(screen.getByRole('button', { name: 'Finish setup' }))
+    await u.click(await screen.findByRole('button', { name: 'Skip for now' })) // the optional last step
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     const on = new Set(modulesStore.get().filter((m) => m.enabled).map((m) => m.id))
     expect([...on].sort()).toEqual(['core', 'feeds', 'findings', 'inventory', 'mitigation', 'notify', 'sensor-passive'])

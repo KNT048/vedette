@@ -1754,14 +1754,43 @@
       "hint": "Only facts about products: the CVE, the product's standard ID, the versions and verdict a public page states, its address and a short quote. Never your devices, addresses, users, installed versions or prompts. Nothing is sent until a relay address is set under Settings → Privacy, where you can turn this off at any time."
     },
     "title": "First-time Vedette setup",
-    "subtitle": "Four steps, a few minutes.",
-    "subtitleInfo": "You can change your choices later in Settings, and set up alert channels there once setup is done.",
+    "subtitle": "Four steps and an optional fifth, a few minutes.",
+    "subtitleInfo": "You can change your choices later in Settings. The last step, after the box is set up, offers a VulnCheck key, an AI profile and an alert channel; each can wait, and Settings keeps them.",
     "steps": "Setup steps",
     "step": {
       "terms": "Terms of use",
       "account": "Account",
       "network": "Network",
-      "modules": "Modules"
+      "modules": "Modules",
+      "extras": "Extras (optional)"
+    },
+    "extras": {
+      "title": "Connect what you already have",
+      "desc": "Optional. Each one can wait: Settings keeps it.",
+      "descInfo": "The box is set up and you are signed in. Each item opens the same form as its page in Settings, where you can change or remove it later. Skip for now goes to Home, which reminds you of the alert channel until one is on.",
+      "added": "Added",
+      "change": "Change key",
+      "skip": "Skip for now",
+      "done": "Go to Home",
+      "vulncheck": {
+        "title": "VulnCheck key",
+        "sub": "More exploited CVEs, often before CISA lists them.",
+        "info": "VulnCheck KEV lists vulnerabilities seen exploited, with evidence. The community key is free: sign up at vulncheck.com and copy the API token. It stays on the box, encrypted, and is used only to download the list.",
+        "add": "Add VulnCheck key",
+        "loadFailed": "The feed list did not load. Add the key later in Settings → Feeds."
+      },
+      "ai": {
+        "title": "AI profile",
+        "sub": "Explanations, log digests and Ask, with your own AI.",
+        "info": "Your provider and key, or a model inside your network. Vedette counts tokens and charges nothing; the provider bills you. Nothing is sent to the AI until a profile is added.",
+        "add": "Add AI profile"
+      },
+      "channel": {
+        "title": "Alert channel",
+        "sub": "Where alerts about exploited CVEs and traps go.",
+        "info": "Email, Telegram, Slack or a webhook. Without one, alerts wait on the Incidents page.",
+        "add": "Add alert channel"
+      }
     },
     "back": "Back",
     "next": "Continue",

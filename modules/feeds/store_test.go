@@ -3,8 +3,8 @@ package feeds
 import (
 	"database/sql"
 	"errors"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -488,7 +488,8 @@ func TestPullStampMovesWithAWriteBeforeAnyOutcome(t *testing.T) {
 // Every write of this package goes through writeDB, so none can change the catalogue without moving the pull stamp.
 func TestFeedsWritesGoThroughWriteDB(t *testing.T) {
 	t.Parallel()
-	files, err := filepath.Glob("*.go")
+	src := os.DirFS(".")
+	files, err := fs.Glob(src, "*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +498,7 @@ func TestFeedsWritesGoThroughWriteDB(t *testing.T) {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
 		}
-		b, err := os.ReadFile(f)
+		b, err := fs.ReadFile(src, f)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -478,7 +478,9 @@ type cveRowJS struct {
 
 // foundByAI reports whether a finding rests on the AI's reading of the vendor's statement or on an AI proposal a person confirmed (its
 // page shows that check, View.AICheck).
-func foundByAI(f Finding) bool { return f.RangeOrigin == RangeAIRead || f.RangeOrigin == RangeAIConfirmed }
+func foundByAI(f Finding) bool {
+	return f.RangeOrigin == RangeAIRead || f.RangeOrigin == RangeAIConfirmed
+}
 
 // cveRow is one CVE of a list with the status lines its finding's page shows: the reasons of its urgency and how it is known.
 func cveRow(v View) cveRowJS {

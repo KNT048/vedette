@@ -204,7 +204,7 @@ func cmpBool(a, b bool) int {
 // findingKeys is the (CVE, line) of every finding, in any state, of a device (of every device when device is ""), but a finding the AI's
 // reading opened and Vedette closed when the reading went (a person rejected it): its CVE is undecided again, so possible, never gone.
 func (s *Service) findingKeys(ctx context.Context, device string) (map[string]bool, error) {
-	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT cve, ifnull(software_id, '') FROM fnd_finding WHERE (?1 = '' OR asset_id = ?1)
+	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT cve, ifnull(software_id, '') FROM fnd_finding WHERE `+eqOrAll("asset_id", "?1", device)+`
 		AND NOT (range_origin = ?2 AND state = 'handled' AND ifnull(via, '') = ?3)`, device, RangeAIRead, string(ViaDataCorrected))
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading findings: %w", err)

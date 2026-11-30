@@ -244,7 +244,17 @@ func selectFindings(ctx context.Context, q querier, whereOrder string, args ...a
 
 // findingsOf returns the findings of one device, or of every device when assetID is "".
 func findingsOf(ctx context.Context, q querier, assetID string) ([]Finding, error) {
-	return queryFindings(ctx, q, `(?1 = '' OR asset_id = ?1)`, assetID)
+	return queryFindings(ctx, q, eqOrAll("asset_id", "?1", assetID), assetID)
+}
+
+// eqOrAll is the condition "col = param" when v is set, else one that holds for every row ("param = ”", which keeps the parameter
+// bound). SQLite plans a statement before it sees the value, so "(param = ” OR col = param)" reads the whole table even for one value:
+// every device of a match pass read every finding and question of the box (TestNoFilterReadsTheWholeTableForOneValue).
+func eqOrAll(col, param, v string) string {
+	if v == "" {
+		return param + " = ''"
+	}
+	return col + " = " + param
 }
 
 // writeFinding inserts a new finding or updates the row, and appends its events.
@@ -254,9 +264,9 @@ func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []
 		return err
 	}
 	if isNew {
-		_, err = tx.ExecContext(ctx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		err = execKept(ctx, tx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	} else {
-		_, err = tx.ExecContext(ctx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
+		err = execKept(ctx, tx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
 			matched_version = ?9, fix_kind = ?10, fix_version = ?11, fix_ref = ?12, fix_key = ?13, evidence = ?14, state = ?15, resolution = ?16,
 			via = ?17, resolved_by = ?18, resolved_at = ?19, note = ?20, accepted_until = ?21, from_version = ?22, to_version = ?23, urgency = ?24,
 			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28, fix_channel = ?29 WHERE id = ?1`, args...)
@@ -277,7 +287,7 @@ func insertEvents(ctx context.Context, tx *sql.Tx, evs []Event) error {
 		if string(d) != "{}" {
 			detail = string(d)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail) VALUES (?, ?, ?, ?, ?)`,
+		if err := execKept(ctx, tx, `INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail) VALUES (?, ?, ?, ?, ?)`,
 			e.FindingID, store.FormatTS(e.TS), e.Actor, string(e.Kind), detail); err != nil {
 			return fmt.Errorf("findings: inserting an event: %w", err)
 		}
@@ -337,49 +347,68 @@ func eventsOf(ctx context.Context, q querier, where string, args ...any) (map[st
 const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key`
 
 func scanQuestion(s scanner) (Question, error) {
+	q, _, err := scanQuestionRaw(s)
+	return q, err
+}
+
+// scanQuestionRaw is scanQuestion that also returns the detail as stored ("" for NULL).
+func scanQuestionRaw(s scanner) (Question, string, error) {
+	q, detail, err := scanQuestionRow(s)
+	return q, detail.String, err
+}
+
+func scanQuestionRow(s scanner) (Question, sql.NullString, error) {
 	var (
 		q                                       Question
 		kind, asked                             string
 		softwareID, cve, detail, answer, by, at sql.NullString
 	)
 	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey); err != nil {
-		return Question{}, err
+		return Question{}, detail, err
 	}
 	q.SoftwareID, q.CVE, q.Kind, q.Answer, q.AnsweredBy = softwareID.String, cve.String, QuestionKind(kind), answer.String, by.String
 	var err error
 	if q.AskedAt, err = parseTS(asked); err != nil {
-		return Question{}, err
+		return Question{}, detail, err
 	}
 	if at.Valid {
 		if q.AnsweredAt, err = parseTS(at.String); err != nil {
-			return Question{}, err
+			return Question{}, detail, err
 		}
 	}
 	if detail.Valid {
 		if err := json.Unmarshal([]byte(detail.String), &q.Detail); err != nil {
-			return Question{}, fmt.Errorf("findings: reading a question: %w", err)
+			return Question{}, detail, fmt.Errorf("findings: reading a question: %w", err)
 		}
 	}
-	return q, nil
+	return q, detail, nil
 }
 
 // questionsOf returns the questions of one device, or of every device when assetID is "", the most CVEs first.
 func questionsOf(ctx context.Context, q querier, assetID string) ([]Question, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE (?1 = '' OR asset_id = ?1)
+	out, _, err := questionsRaw(ctx, q, assetID)
+	return out, err
+}
+
+// questionsRaw is questionsOf with each question's detail as stored, by question id.
+func questionsRaw(ctx context.Context, q querier, assetID string) ([]Question, map[string]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE `+eqOrAll("asset_id", "?1", assetID)+`
 		ORDER BY asset_id, cves DESC, kind, ifnull(cve, ''), rowid`, assetID)
 	if err != nil {
-		return nil, fmt.Errorf("findings: reading questions: %w", err)
+		return nil, nil, fmt.Errorf("findings: reading questions: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []Question
+	raw := map[string]string{}
 	for rows.Next() {
-		x, err := scanQuestion(rows)
+		x, d, err := scanQuestionRaw(rows)
 		if err != nil {
-			return nil, fmt.Errorf("findings: reading questions: %w", err)
+			return nil, nil, fmt.Errorf("findings: reading questions: %w", err)
 		}
 		out = append(out, x)
+		raw[x.ID] = d
 	}
-	return out, rows.Err()
+	return out, raw, rows.Err()
 }
 
 // replaceQuestions makes qs the questions of the device: a question that still holds keeps its row (its id, when it was asked and
@@ -388,7 +417,7 @@ func questionsOf(ctx context.Context, q querier, assetID string) ([]Question, er
 // own question a person answered leaves a question of several CVEs (older_line; a group that keeps no CVE is not asked). An answered
 // group asks again when a CVE joins it that the person did not answer for.
 func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Question, now time.Time) error {
-	old, err := questionsOf(ctx, tx, assetID)
+	old, stored, err := questionsRaw(ctx, tx, assetID)
 	if err != nil {
 		return err
 	}
@@ -444,13 +473,16 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				}
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
+			if sameQuestion(was, stored[was.ID], detail, q) {
+				continue // still holds as stored: no write (a pass rewrote every question of every device it matched)
+			}
+			if err := execKept(ctx, tx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
 				return fmt.Errorf("findings: updating a question: %w", err)
 			}
 			continue
 		}
 		q.ID, q.AskedAt = store.NewID("q"), now
-		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		if err := execKept(ctx, tx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			q.ID, assetID, nullString(q.SoftwareID), nullString(q.CVE), string(q.Kind), string(detail), q.Cves, store.FormatTS(now), q.CheckKey); err != nil {
 			return fmt.Errorf("findings: adding a question: %w", err)
 		}
@@ -459,11 +491,18 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		if keep[k] {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_question WHERE id = ?`, q.ID); err != nil {
+		if err := execKept(ctx, tx, `DELETE FROM fnd_question WHERE id = ?`, q.ID); err != nil {
 			return fmt.Errorf("findings: removing a question: %w", err)
 		}
 	}
 	return nil
+}
+
+// sameQuestion says the stored question (was, its detail as stored) already holds what the UPDATE would write: q's detail (encoded),
+// count and check key. The detail is compared as stored: a row this build wrote matches byte for byte (the encoding is
+// deterministic); a row an older build wrote in another form (a key dropped since, another order, NULL) is rewritten once.
+func sameQuestion(was Question, stored string, detail []byte, q Question) bool {
+	return was.Cves == q.Cves && was.CheckKey == q.CheckKey && stored == string(detail)
 }
 
 // answeredFor is the person's answer to CVE cve on software line sw that still applies to the line at version: the latest answered

@@ -53,7 +53,7 @@ func (s *Service) Answered(ctx context.Context, device string, p Page) (Answered
 		}
 		ig, _ := json.Marshal(nonNilStrings(ignored))
 		rows, err := s.rd(ctx).QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question
-			WHERE answer = ? AND asset_id NOT IN (SELECT value FROM json_each(?)) AND (?3 = '' OR asset_id = ?3)
+			WHERE answer = ? AND asset_id NOT IN (SELECT value FROM json_each(?)) AND `+eqOrAll("asset_id", "?3", device)+`
 			ORDER BY answered_at DESC, id`, AnswerNotAffected, string(ig), device)
 		if err != nil {
 			return fmt.Errorf("findings: reading answered questions: %w", err)

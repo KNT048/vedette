@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ApiError } from '@/lib/api'
 import { fmtDateTime } from '@/lib/format'
 import { useModules } from '@/lib/modules'
@@ -22,7 +23,8 @@ import { useBulkIncidents, useChannels, useIncidents } from './api'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { DeliveryBadges, IncidentStatusChip, kindKey, needsFix } from './shared'
 import { useNewChannel } from './NewChannel'
-import { X } from 'lucide-react'
+import { ListFilter, X } from 'lucide-react'
+import { useAllKindsHidden } from './allKinds'
 import { INCIDENT_KINDS, type Incident, type IncidentKind } from './types'
 
 const link = 'text-accent underline-offset-4 hover:underline'
@@ -113,16 +115,22 @@ function Content() {
   // a container-only install cannot run the honeypot (module state available=false): no trap can be touched, so no trap filter
   const noTraps = useModules().data?.modules.find((m) => m.id === 'honeypot')?.available === false
   const kinds = INCIDENT_KINDS.filter((k) => k !== 'trap' || !noTraps)
+  // All kinds leaves out the kinds the viewer chose (a new device by default); the counts above the list follow All kinds
+  const [hidden, setShown] = useAllKindsHidden()
   const can = useCan('operator')
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [bulk, setBulk] = useState<BulkStatus | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const fresh = q.data?.incidents.filter((a) => a.status === 'new').length ?? 0
-  const status = !q.data ? null : fresh === 0 ? t('incidents.titleNone') : t('incidents.title', { count: fresh })
   const all = q.data?.incidents ?? []
-  const openRows = all.filter((a) => a.status !== 'resolved')
-  const rowsFor = (x: Tab) => all.filter((a) => (x === 'open' ? a.status !== 'resolved' && (!onlyUrgent || urgent(a)) && (!onlyUnsent || needsFix(a.not_sent)) : a.status === 'resolved') && (kind === 'all' || a.kind === kind))
+  const inAll = all.filter((a) => !hidden.has(a.kind))
+  const fresh = inAll.filter((a) => a.status === 'new').length
+  const status = !q.data ? null : fresh === 0 ? t('incidents.titleNone') : t('incidents.title', { count: fresh })
+  const openRows = inAll.filter((a) => a.status !== 'resolved')
+  const inTab = (x: Tab) => all.filter((a) => (x === 'open' ? a.status !== 'resolved' && (!onlyUrgent || urgent(a)) && (!onlyUnsent || needsFix(a.not_sent)) : a.status === 'resolved'))
+  const rowsFor = (x: Tab) => inTab(x).filter((a) => (kind === 'all' ? !hidden.has(a.kind) : a.kind === kind))
   const rows = rowsFor(tab)
+  // what All kinds leaves out of this tab: said beside the filter, so an empty list never reads as "nothing happened"
+  const leftOut = kind === 'all' ? inTab(tab).length - rows.length : 0
   const kpis = q.data ? [
     { value: openRows.length, label: t('kpi.open'), to: '?tab=open' },
     { value: openRows.filter(urgent).length, label: t('kpi.urgent'), to: '?tab=open&severity=urgent' },
@@ -200,13 +208,24 @@ function Content() {
               ) : null}
             </div>
           ) : null}
-          {rows.length === 0 && tab === 'open' && !filtersOn ? (
+          {rows.length === 0 && tab === 'open' && !filtersOn && leftOut === 0 ? (
             // docs/UI.md §6: nothing open is good news: the drawing, what shows up here, and the channel when none is set up
             <EmptyState art="no-alerts" title={t('incidents.emptyOpenTitle')} action={noChannel ? newChannel.button(t('incidents.setupChannels')) : undefined} info={t(noTraps ? 'incidents.emptyBodyNoTrapsInfo' : 'incidents.emptyBodyInfo')}>{t(noTraps ? 'incidents.emptyBodyNoTraps' : 'incidents.emptyBody')}</EmptyState>
           ) : (
             <DataTable urlKey="incidents" fillColumn="incident" caption={t('incidents.caption')} summary={t(tab === 'open' ? 'incidents.summaryOpen' : 'incidents.summaryResolved', { count: rows.length })}
               toolbar={<>
                 <Segmented className="max-w-full overflow-x-auto" label={t('incidents.kindFilter')} value={kind} onChange={(v) => { setKind(v); setPageIds(null) }} options={[{ value: 'all', label: t('incidents.kf.all') }, ...kinds.map((k) => ({ value: k, label: t(`incidents.kf.${k}`) }))]} />
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" variant="ghost"><ListFilter />{leftOut > 0 ? t('incidents.allKinds.leftOut', { count: leftOut }) : t('incidents.allKinds.button')}</Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuLabel>{t('incidents.allKinds.label')}</DropdownMenuLabel>
+                    {kinds.map((k) => (
+                      <DropdownMenuCheckboxItem key={k} checked={!hidden.has(k)} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => { setShown(k, v === true); setPageIds(null) }}>{t(`incidents.kf.${k}`)}</DropdownMenuCheckboxItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 {tab === 'open' && onlyUrgent ? <Button size="sm" onClick={() => setParam('severity', '')}><X />{t('incidents.clearUrgent')}</Button> : null}
                 {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
               </>} data={rows} columns={columns} onRowClick={(r) => navigate(`/incidents/${r.id}`)} rowTone={(r) => (r.status === 'new' ? (r.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}

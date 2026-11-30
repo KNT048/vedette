@@ -38,6 +38,8 @@ async function press(name: string | RegExp) {
 const TOKEN = '8123456789:AAHnewTokenForVedette_1234567890abcdefXY7z'
 
 describe('notify: incidents (S-ALERT-3)', () => {
+  beforeEach(() => { localStorage.removeItem('vedette.incidents.allKindsHidden') })
+
   it('a long title without spaces (an IPS rule name) wraps inside its column instead of running over the next ones', async () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
@@ -50,7 +52,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
     renderApp('/incidents')
     expect(await screen.findByText('3 new incidents')).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(table).getAllByRole('row')).toHaveLength(5)
+    expect(within(table).getAllByRole('row')).toHaveLength(4)
     expect(within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })).toHaveAttribute('href', '/incidents/al-4')
     expect(within(table).getByRole('link', { name: 'PC-HR-01' })).toHaveAttribute('href', '/devices/a-pc07')
     expect(within(table).getByText('Internal trap touched')).toBeInTheDocument()
@@ -79,7 +81,12 @@ describe('notify: incidents (S-ALERT-3)', () => {
     expect(strip).toHaveTextContent(/0\s*Open, not sent/)
     expect(within(within(strip).getByRole('link', { name: /High and critical open/ })).getByText('2')).toBeInTheDocument()
     await screen.findByRole('table', { name: 'Incidents' })
-    expect(screen.getByText('A new unknown device appeared: 192.168.10.157')).toBeInTheDocument() // acknowledged stays in Open
+    // All kinds leaves new devices out by default; their own filter lists them, and an acknowledged one stays in Open
+    expect(screen.queryByText('A new unknown device appeared: 192.168.10.157')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '1 not in All kinds' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Unknown devices' }))
+    expect(screen.getByText('A new unknown device appeared: 192.168.10.157')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'All kinds' }))
     expect(screen.queryByText(/192\.168\.10\.157 touched/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Resolved' }))
     expect(await screen.findByText('192.168.10.157 touched the RDP trap on FILESRV-OLD')).toBeInTheDocument()
@@ -89,12 +96,29 @@ describe('notify: incidents (S-ALERT-3)', () => {
     expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(2)
   })
 
+  it('the viewer chooses which kinds All kinds shows, kept in this browser; the counts above the list follow it', async () => {
+    renderApp('/incidents')
+    const table = await screen.findByRole('table', { name: 'Incidents' })
+    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    await userEvent.click(screen.getByRole('button', { name: '1 not in All kinds' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Unknown devices' })).toHaveAttribute('aria-checked', 'false')
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Trap touches' })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Unknown devices' }))
+    await userEvent.click(within(menu).getByRole('menuitemcheckbox', { name: 'Log anomalies' }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByText('A new unknown device appeared: 192.168.10.157')).toBeInTheDocument())
+    expect(screen.queryByText('Log anomaly', { selector: 'span' })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('vedette.incidents.allKindsHidden') ?? '')).toEqual(['log_anomaly'])
+    await expectNoA11yViolations()
+  })
+
   it('?severity=urgent narrows Open to high and critical and the chip clears it', async () => {
     renderApp('/incidents?tab=open&severity=urgent')
     await screen.findByRole('table', { name: 'Incidents' })
     expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(3)
     await userEvent.click(screen.getByRole('button', { name: 'Showing high and critical only' }))
-    expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(5)
+    expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(4)
   })
 
   it('an incident Vedette closed by itself says why on the list and the detail', async () => {
@@ -473,6 +497,10 @@ describe('notify: retention is published', () => {
 })
 
 describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () => {
+  // these act on every open incident: All kinds shows every kind here (a new device is left out by default)
+  beforeEach(() => { localStorage.setItem('vedette.incidents.allKindsHidden', '[]') })
+  afterEach(() => { localStorage.removeItem('vedette.incidents.allKindsHidden') })
+
   it('"Not sent" says why, with the fix link for an admin only; the detail says the same', async () => {
     const view = renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })

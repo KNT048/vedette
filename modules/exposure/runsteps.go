@@ -123,6 +123,9 @@ type runSteps struct {
 	// target that stopped answering, an engine image not on the box yet): a run with one ends partly done, never done. Both under mu.
 	incomplete map[string]string
 	problems   []string
+	// short are the steps that cannot do all they should have whatever they do (a firewall answered the box with its block page):
+	// such a step ends partly done with its incomplete reason, even when it would be skipped. Under mu.
+	short map[string]bool
 
 	pmu      sync.Mutex
 	pending  map[string]string // the newest note of each running step, not written yet
@@ -133,7 +136,7 @@ type runSteps struct {
 }
 
 func (s *Service) newRunSteps(x *corerun.Exec, l *stepLog) *runSteps {
-	return &runSteps{x: x, log: s.cfg.Log, clock: s.clock, l: l, byKey: map[string]*runStep{}, pending: map[string]string{}, incomplete: map[string]string{}}
+	return &runSteps{x: x, log: s.cfg.Log, clock: s.clock, l: l, byKey: map[string]*runStep{}, pending: map[string]string{}, incomplete: map[string]string{}, short: map[string]bool{}}
 }
 
 // incompleteOn says the results of step key are incomplete, and why (each reason once, in the order given).
@@ -422,6 +425,10 @@ func (rs *runSteps) skipLocked(ctx context.Context, key, note string, counts boo
 	if st == nil || (st.state != corerun.Queued && st.state != corerun.Running) { // a step that started may find it cannot run
 		return
 	}
+	if rs.short[key] && counts { // it could not do what it should have: partly done with why, never skipped as not needed
+		rs.endLocked(ctx, key, corerun.Done, note)
+		return
+	}
 	rs.dropPending(key)
 	c, cancel := wctx(ctx)
 	defer cancel()
@@ -660,6 +667,20 @@ func incomplete(ctx context.Context, key, why string) {
 		a.rs.incompleteOn(a.key, why)
 		a.rs.problem(why)
 	}
+}
+
+// shortOn says step key cannot do all it should have, whatever it does, and why (a firewall answered the box with its block page
+// where the step would read the site): the step ends partly done with why, even when it would be skipped, and the run is partly done.
+func shortOn(ctx context.Context, key, why string) {
+	rs := runStepsOf(ctx)
+	if rs == nil || why == "" {
+		return
+	}
+	rs.incompleteOn(key, why)
+	rs.problem(why)
+	rs.mu.Lock()
+	rs.short[key] = true
+	rs.mu.Unlock()
 }
 
 // The words of the phases, in a note.

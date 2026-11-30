@@ -222,6 +222,23 @@ func TestExposureRunnerScansTheKnownNamesWhenCTIsDown(t *testing.T) {
 	}
 }
 
+// The pages whose GET / got a firewall's block or challenge page reach exposure as they are, so its web steps leave them out.
+func TestExposureRunnerPassesTheBlockedPages(t *testing.T) {
+	t.Parallel()
+	ip := netip.MustParseAddr("203.0.113.10")
+	f := &fakeSurface{res: surface.Result{Blocked: []surface.Blocked{{URL: "https://www.acme.example", Host: "www.acme.example", IP: ip, Port: 443, Status: 403, WAF: "Cloudflare"}}}}
+	r := &exposureRunner{on: func() bool { return true }, scan: f, scope: func(context.Context, string, netip.Addr) (bool, error) { return false, nil },
+		log: slog.New(slog.DiscardHandler), running: map[*int]context.CancelCauseFunc{}}
+	c, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-1", Kind: exposure.KindDomain, Value: "acme.example"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []exposure.BlockedPage{{URL: "https://www.acme.example", Host: "www.acme.example", IP: "203.0.113.10", Port: 443, Status: 403, WAF: "Cloudflare"}}
+	if !reflect.DeepEqual(c.Blocked, want) {
+		t.Fatalf("blocked %+v", c.Blocked)
+	}
+}
+
 // The real scope rule (exposure.IsPublicIPv4) in the real scanner: CGNAT, link-local (cloud metadata), a mapped private address
 // and a private one are never dialed, as the box's IP or as the address of a domain's name (which is still listed).
 func TestExposureScanNeverProbesNonPublicAddresses(t *testing.T) {

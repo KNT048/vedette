@@ -517,6 +517,9 @@ func contentOf(r surface.Result) exposure.Content {
 	if r.NamesCut {
 		c.NotChecked = append(c.NotChecked, exposure.NotCheckedRow{Kind: "names", Text: exposure.NotNamesCut})
 	}
+	for _, b := range r.Blocked { // a firewall answered the box with its block or challenge page there (exposure INV-48)
+		c.Blocked = append(c.Blocked, exposure.BlockedPage{URL: b.URL, Host: b.Host, IP: b.IP.Unmap().String(), Port: b.Port, Status: b.Status, WAF: b.WAF})
+	}
 	if r.CTDown { // crt.sh gave no answer: the names earlier scans listed were scanned in place of its names (INV-27)
 		c.NotChecked = append(c.NotChecked, exposure.NotCheckedRow{Kind: "ct", Text: exposure.NotCTDown(r.KnownNames)})
 	}

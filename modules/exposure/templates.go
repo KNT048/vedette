@@ -339,7 +339,18 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 		}
 		rows, notKept := sanitizeTemplateResults(res.Results, jobs)
 		c.Templates = templateRows(c.Services, ip, rows)
-		c.TemplatesRan = append(c.TemplatesRan, TemplatesCovered(ip, jobs, res)...)
+		covered := TemplatesCovered(ip, jobs, res)
+		if c.wafWhy != "" && slices.ContainsFunc(jobs, func(j TemplateJob) bool { return blockedAt(c, ip.String(), j.Port) }) {
+			// INV-48: a firewall answers the box with its block page there: what the templates found nothing of says nothing of the site
+			covered = slices.DeleteFunc(covered, func(k string) bool {
+				ipPort, _, _ := strings.Cut(k, "|")
+				return slices.ContainsFunc(jobs, func(j TemplateJob) bool {
+					return blockedAt(c, ip.String(), j.Port) && ipPort == portKey(ip.String(), j.Port)
+				})
+			})
+			incomplete(ctx, stepKeyNuclei, c.wafWhy)
+		}
+		c.TemplatesRan = append(c.TemplatesRan, covered...)
 		line := templatesLine(jobs, rows, sentIDs(res.Sent), notKept)
 		if st.Mode.Full {
 			line = fullLine(jobs, rows, sentIDs(res.Sent))

@@ -229,6 +229,19 @@ type (
 		// since then may be missing.
 		CTDown     bool
 		KnownNames int
+		// Blocked are the pages whose GET / got a web application firewall's block or challenge page instead of the site (wafOf): the
+		// firewall answers the box itself, so a later web check there would test that page.
+		Blocked []Blocked
+	}
+	// Blocked is one page a firewall answered with its block or challenge page: its URL, the name (or IP) and address it was asked
+	// at, the status and the firewall.
+	Blocked struct {
+		URL    string
+		Host   string
+		IP     netip.Addr
+		Port   int
+		Status int
+		WAF    string
 	}
 )
 
@@ -470,6 +483,9 @@ func assemble(res Result, ips []netip.Addr, open map[netip.Addr][]int, jobs []fe
 		if !a.ok {
 			continue
 		}
+		if a.waf != "" && !slices.ContainsFunc(res.Blocked, func(b Blocked) bool { return b.URL == j.url() }) {
+			res.Blocked = append(res.Blocked, Blocked{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port, Status: a.status, WAF: a.waf})
+		}
 		k := key{j.ip, j.port.port}
 		if _, ok := read[k]; !ok {
 			read[k] = a
@@ -624,6 +640,8 @@ type answer struct {
 	// locationRaw is the Location header of a redirect that was not followed
 	locationRaw string
 	cert        *x509.Certificate
+	status      int
+	waf         string // the firewall whose block or challenge page this is (wafOf), "" when it is the site's own answer
 }
 
 // fetchAll runs the jobs a few at a time; answers[i] is the answer of jobs[i]. One probe-log line a job, written before and
@@ -714,11 +732,13 @@ func (s *Scanner) fetch(ctx context.Context, j fetchJob) answer {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, maxPageBody))
-	a := answer{ok: true, serverRaw: oneLine(resp.Header.Get("Server"), 100), titleRaw: clipRunes(readTitle(string(body)), 120), locationRaw: oneLine(resp.Header.Get("Location"), 300)}
+	a := answer{ok: true, serverRaw: oneLine(resp.Header.Get("Server"), 100), titleRaw: clipRunes(readTitle(string(body)), 120), locationRaw: oneLine(resp.Header.Get("Location"), 300),
+		status: resp.StatusCode}
 	a.page = page{
 		title: strings.ToLower(readTitle(string(body))), server: strings.ToLower(a.serverRaw), body: strings.ToLower(string(body)),
 		location: strings.ToLower(resp.Header.Get("Location")), header: map[string]bool{},
 	}
+	a.waf = wafOf(resp.StatusCode, resp.Header, a.page.title, a.page.body)
 	for _, h := range []string{"X-Jenkins", "Kbn-Name"} {
 		a.page.header[strings.ToLower(h)] = resp.Header.Get(h) != ""
 	}

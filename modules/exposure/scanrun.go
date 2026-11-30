@@ -669,7 +669,8 @@ func (s *Service) engines(ctx context.Context, t Target, user string, mode ScanM
 	content.Hosts = clearDeep(content.Hosts) // The deep state of a run is exposure's own, never the runner's
 	content = dropSkipped(st, content)       // the ports this target's settings skip are not observed (no verdict, no engine)
 	if err == nil {
-		content = s.dropPathPorts(ctx, content) // INV-44: a port the box's own network answers for any address is not the target's
+		content = s.dropPathPorts(ctx, content)   // INV-44: a port the box's own network answers for any address is not the target's
+		content = s.noteBlocked(ctx, st, content) // INV-48: the pages a firewall answered with its block page, said once
 	}
 	if err == nil {
 		how, note := corerun.Done, surfaceNote(st.Kind, content)

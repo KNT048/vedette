@@ -315,6 +315,20 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   it for that address, and a run item (subject `run`, outcome `reused`) links the source run's page; the address counts as
   deep-scanned, with its last deep scan the source's start. Only an IP target's run is a source (another domain's run of the same address
   is not). `TestDomainReuse_*`.
+- **INV-48** A web application firewall or bot protection can answer the box itself with a block or challenge page (HTTP 403, 406,
+  429, 503, F5's even 200) instead of dropping it; a web engine would then test that page, not the site. The runner's check by name
+  already read GET / of each page: `modules/scan/surface` (`wafOf`) tells such a page by what only the firewall writes, from
+  wafw00f's plugins and nuclei's waf-detect template (the text of its block or challenge page; a header it sets only on what it
+  blocks, such as Cloudflare's `cf-mitigated: challenge` or AWS WAF's `x-amzn-waf-action`; the Server header or cookies of its
+  own edge only with 403, 406 or 429), and names the firewall (`Content.Blocked`); a plain 403 is never claimed, and nothing more
+  is sent to find out. The scan then says it once (`noteBlocked`, a "Not checked" line of kind `web`: which pages, which firewall,
+  the status, "Allow this box's public IP <ip> in <firewall> during [deep] scans."); ZAP is not sent to those pages (their place
+  in the four goes to the next page) and the passive and active web steps end partly done with the line, skipped or not
+  (`shortOn`); templates that ran on such a port count as having looked at nothing there (`TemplatesRan` without it), so no
+  template issue there is closed, and their step (a domain's address step) ends partly done; the run ends partly done with the
+  line. A block page served only to some paths, or only after the attacks began, is not seen by this check.
+  `TestObservationMatrix` `external_waf_l7/*`, `TestWAF_*`, `modules/scan/surface` `TestWAFBlockPages`,
+  `TestDomainScanSaysWhichPagesAFirewallBlocked`, `cmd/vedette` `TestExposureRunnerPassesTheBlockedPages`.
 - **INV-19** Service identification runs before results are stored.
 - **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`).
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.

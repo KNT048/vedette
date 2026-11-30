@@ -593,7 +593,12 @@ func (s *Service) deepIP(ctx context.Context, st ScanTarget, a deepAddr, c *Cont
 		c.Ports = slices.DeleteFunc(c.Ports, func(p PortRow) bool { return ipKey(p.IP) == a.ip.String() && stD.Skips(p.Port) })
 		c.AdminPanels = slices.DeleteFunc(c.AdminPanels, func(p AdminRow) bool { return ipKey(p.IP) == a.ip.String() && stD.Skips(p.Port) })
 	}
-	sub := Content{}
+	sub := Content{wafWhy: c.wafWhy} // INV-48: the address's pages a firewall answered with its block page, for its templates
+	for _, b := range c.Blocked {
+		if b.IP == a.ip.String() {
+			sub.Blocked = append(sub.Blocked, b)
+		}
+	}
 	for _, p := range c.Ports {
 		if ipKey(p.IP) == a.ip.String() {
 			sub.Ports = append(sub.Ports, p)

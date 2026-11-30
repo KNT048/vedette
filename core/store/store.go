@@ -138,7 +138,7 @@ func openPool(abs string, writer bool) (*sql.DB, error) {
 	if !writer {
 		// A closed connection takes its page cache with it, so keep a few open (database/sql keeps 2 by default and closes the
 		// rest as soon as they are returned) and let them go after a quiet spell. There is deliberately no open-connection cap:
-		// some read paths hold a reader connection while asking the pool for a second one, and a cap could deadlock them.
+		// some read paths hold a reader connection while asking the pool for a second one, and a cap could deadlock them (TestReaderPoolServesNestedReadsWithoutACap).
 		db.SetMaxIdleConns(readerIdleConns)
 		db.SetConnMaxIdleTime(readerIdleTime)
 	}

@@ -2,7 +2,6 @@ package findings
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
@@ -51,8 +50,9 @@ func TestMultipleProducts_UnreadableEntryIsNoProof(t *testing.T) {
 }
 
 // The box (Ubuntu 26.04, software from the host's dpkg) is judged by its OS like an agent host: CVE-2021-3493
-// lists only Ubuntu releases before 20.10, so it gives no finding and the old product finding closes. Without an OS (the
-// cause on a test box) the same kernel stays a product finding.
+// lists only Ubuntu releases before 20.10, so it gives no finding. That list names the releases the flaw affected and says nothing of
+// the later ones, so it closes nothing either: an old product finding stays open until Ubuntu's own data or a person decides it.
+// Without an OS (the cause on a test box) the same kernel stays a product finding.
 func TestGolden_BoxOSRulesOutOverlayFS(t *testing.T) {
 	t.Parallel()
 	vulns := goldenVulns(t)
@@ -62,8 +62,8 @@ func TestGolden_BoxOSRulesOutOverlayFS(t *testing.T) {
 	if slices.ContainsFunc(append(r.New, r.Existing...), func(m Match) bool { return m.CVE == cve }) {
 		t.Fatalf("%s on Ubuntu 26.04: %+v", cve, r)
 	}
-	if !slices.ContainsFunc(r.NotAffected, func(m Match) bool { return m.CVE == cve && strings.Contains(m.Evidence.Summary, "(Ubuntu 26.04)") }) {
-		t.Fatalf("%s not proved: %+v", cve, r.NotAffected)
+	if slices.ContainsFunc(r.NotAffected, func(m Match) bool { return m.CVE == cve }) {
+		t.Fatalf("%s closed by a list of other releases: %+v", cve, r.NotAffected)
 	}
 	box.OS = ""
 	if r := MatchAsset(box, vulns, nil, t0); !slices.ContainsFunc(r.NameOnly, func(m Match) bool { return m.CVE == cve && m.Basis == BasisProduct }) { // No finding

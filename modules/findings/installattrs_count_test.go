@@ -111,13 +111,13 @@ func installLines(t *testing.T) (e *env, cause map[string]string, notAffected ma
 // and Linux rows (2), Notepad++ (x64), and Thunderbird 153.0.1 for the plain+ESR-from-140 rows. Open findings 2, both suspected
 // (Thunderbird inside every edition's range).
 //
-// After: 4 questions, each naming what decides it: Notepad++ (is it the 64-bit build? the name does not say, and a 64-bit Windows
+// After: 5 questions, each naming what decides it: Notepad++ (is it the 64-bit build? the name does not say, and a 64-bit Windows
 // runs 32-bit programs), Thunderbird 153.0.1 (an M.0.x build of an ESR major: ESR or the normal release?), and Thunderbird 115.9.0
-// for the plain+two-ESR and plain+ESR-from-140 rows (an end-of-life ESR line the ESR rows do not list: is it affected?). Findings on
+// for the plain-only, plain+two-ESR and plain+ESR-from-140 rows (an ESR line the rows do not name: is it affected? NVD may list the
+// normal release alone while the advisory states an ESR fix too). Findings on
 // the device's own word: Thunderbird 115.9.0 is an ESR build (2: ESR-only, both-cover), Firefox 160.0 a normal release, SQL Server
 // 2022 the x64 build (named "64-bit"), Node.js by its version (2), VS Code ("-" is no specific system), FortiClient's Windows build.
-// Not affected, with the build named: Thunderbird 115.9.0 for the plain-only rows (NVD lists ESR rows whenever an ESR is affected),
-// FortiClient's Linux build, SQL Server 2022 for SQL Server 2025's rows.
+// Not affected, with the build named: FortiClient's Linux build, SQL Server 2022 for SQL Server 2025's rows.
 func TestQueue_Count_InstallAttributes(t *testing.T) {
 	t.Parallel()
 	e, cause, notAffected, notes := installLines(t)
@@ -172,6 +172,7 @@ func TestQueue_Count_InstallAttributes(t *testing.T) {
 		// whether that line is affected (the edition is known)
 		"DESKTOP-01 not_comparable (unlisted_line) / Thunderbird: plain and two ESR branches": 1,
 		"DESKTOP-01 not_comparable (unlisted_line) / Thunderbird: plain, and ESR from 140":    1,
+		"DESKTOP-01 not_comparable (unlisted_line) / Thunderbird: plain rows only":            1,
 	}
 	if !maps.Equal(items, wantItems) {
 		t.Errorf("queue %v, want %v", items, wantItems)
@@ -191,6 +192,7 @@ func TestQueue_Count_InstallAttributes(t *testing.T) {
 		t.Errorf("findings %v, want %v", findings, wantFindings)
 	}
 	wantNot := map[string]int{
+		// Firefox 160.0, a normal release past the normal release's fix; Thunderbird 115.9.0 (ESR) is asked, not closed (the note below)
 		"DESKTOP-01 / Thunderbird: plain rows only": 1,
 		"DESKTOP-01 / FortiClient: Linux build":     1,
 		"DESKTOP-01 / SQL Server 2025 rows only":    1,
@@ -201,7 +203,7 @@ func TestQueue_Count_InstallAttributes(t *testing.T) {
 		}
 	}
 	// the closing note names the build the rows were read for
-	for c, want := range map[string]string{"CVE-2025-14332": "NVD's rows for other builds do not apply: this is the ESR edition (Mozilla numbers only ESR builds 115.N.x",
+	for c, want := range map[string]string{"CVE-2025-14332": "version 160.0 of Mozilla Firefox (x64 en-US) is outside every version range",
 		"CVE-2026-24018": "NVD's rows for other builds do not apply: the device runs Microsoft Windows 11 Pro"} {
 		if !strings.Contains(notes[c], want) {
 			t.Errorf("%s note %q does not say %q", c, notes[c], want)

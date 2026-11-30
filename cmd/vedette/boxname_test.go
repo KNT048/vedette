@@ -186,7 +186,8 @@ func TestBoxRowIsMadeWhileTheHostIsDown(t *testing.T) {
 
 // The box's device carries the OS the host reads from /etc/os-release (GET /v1/info), as an agent host's does, so the
 // findings matcher judges OS-release NVD entries by it: CVE-2021-3493 (OverlayFS, NVD lists only Ubuntu releases before
-// 20.10) is no finding on an Ubuntu 26.04 box, and its old product finding is proved not affected.
+// 20.10) is no finding on an Ubuntu 26.04 box. That list says nothing of the releases it leaves out, so it proves nothing either: an
+// old product finding is not closed by it (Ubuntu's own data decides the release).
 func TestBoxCarriesItsOSForTheMatcher(t *testing.T) {
 	f := &fakeInfo{name: "boxanna", os: api.OSInfo{Distro: "ubuntu", Release: "26.04", Kernel: "7.0.0-15-generic"}}
 	s := newStackWith(t, func(d *deps) { d.BoxName = newBoxHostNameFrom(f.Info, time.Now) })
@@ -207,7 +208,7 @@ func TestBoxCarriesItsOSForTheMatcher(t *testing.T) {
 		{CPE: "cpe:2.3:o:canonical:ubuntu_linux:*:*:*:*:-:*:*:*", Range: findings.VersionRange{EndExcl: "20.10"}},
 	}}
 	r := findings.MatchAsset(a, []findings.Vuln{overlayFS}, map[string]bool{overlayFS.CVE: true}, time.Now())
-	if len(r.New)+len(r.Existing) != 0 || len(r.NotAffected) != 1 {
+	if len(r.New)+len(r.Existing) != 0 || len(r.NotAffected) != 0 {
 		t.Fatalf("CVE-2021-3493 on the Ubuntu 26.04 box: %+v", r)
 	}
 

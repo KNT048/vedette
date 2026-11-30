@@ -37,7 +37,6 @@ const (
 	prodSchemeElsewhere  = "scheme_elsewhere"          // listed only on other hardware
 	prodRanges           = "ranges"                    // NVD's or the CVE record's ranges, row by row
 	prodPastRecordFix    = "past_record_fix"           // past a fix a partial record states for the train
-	prodOSList           = "os_list"                   // NVD lists only other releases of the device's OS
 	prodWindowsRelease   = "windows_release"           // the Windows release's own monthly update data
 	prodWindowsSibling   = "windows_sibling"           // read with the rows of another Windows release on the same build
 	prodEveryReading     = "every_reading"             // every reading of the record gave the verdict
@@ -88,7 +87,7 @@ func (d *devMatch) shadowGate() {
 // The shadows of the steps that state nothing are the same for every pair.
 var stopShadows = func() map[string]*gateShadow {
 	m := map[string]*gateShadow{}
-	for _, p := range []string{prodOtherSeries, prodPlatformList, prodOthersOnly, prodRuledOutNoProof, prodOSList, prodWindowsSibling, prodEveryReading} {
+	for _, p := range []string{prodOtherSeries, prodPlatformList, prodOthersOnly, prodRuledOutNoProof, prodWindowsSibling, prodEveryReading} {
 		m[p] = &gateShadow{producer: p}
 	}
 	m[prodEdgeLegacy] = &gateShadow{producer: prodEdgeLegacy, identity: true}
@@ -344,16 +343,13 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	return g
 }
 
-// shadowRanges is a "not affected" from the ranges of judgeRanges' last step: the OS release list, a Windows release's own data or a
-// sibling release's, every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
+// shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data or a sibling release's, every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
 func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agreed bool) *gateShadow {
 	switch {
 	case !in.shadow:
 		return nil
 	case agreed:
 		return shadowStop(in, prodEveryReading)
-	case proof == proofOS:
-		return shadowStop(in, prodOSList)
 	case proof == proofRelease:
 		return &gateShadow{producer: prodWindowsRelease, proofs: []Proof{asRead(prodWindowsRelease, ProofFixedAt, FormatMSRelease, v, in, in.ver)}}
 	case via:
@@ -423,8 +419,8 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if !own && !byKey {
 			continue
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok { // a row of another edition, system or architecture
-			continue
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
+			continue // a row of another edition, system or architecture: a statement about another build
 		}
 		vn, _ := c.Vendor.Literal()
 		pn, _ := c.Product.Literal()
@@ -740,7 +736,7 @@ func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 		if mine, _, _ := entryFor(c, in, key); !mine {
 			continue
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok {
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue
 		}
 		if ref := cpeProduct(c); !slices.ContainsFunc(own, ref.same) {

@@ -1912,14 +1912,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {
-		case proof == proofOS:
-			note = fmt.Sprintf("Not affected: %s lists only operating-system releases other than this device's (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.", v.CVE, clean(a.OS))
 		case proof == proofRelease:
 			note = w.note
 		case w.via != "":
 			note = fmt.Sprintf("Not affected: version %s of %s is outside every version range NVD lists for %s (read with the ranges of %s, which takes the same monthly update). Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.CVE, w.via)
 		}
-		if hn, ok := winHotpatchNote(in, v.CVE); ok && isWin && proof != proofOS { // the build read at its month's update, not as written
+		if hn, ok := winHotpatchNote(in, v.CVE); ok && isWin { // the build read at its month's update, not as written
 			note = hn
 		}
 		if b := in.installClause(v, key, nil); b != "" && proof == proofRange && !isWin {
@@ -1929,10 +1927,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
-			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != "")}
-		if proof != proofOS { // the operating system's release, not the row's version, ruled it out
-			m.provedOn = strings.TrimSpace(in.ver)
-		}
+			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != ""), provedOn: strings.TrimSpace(in.ver)}
 		return m, outNotAffected
 	case tri == Unknown && !in.given && !every && versionDecides(in, v, key):
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
@@ -2499,10 +2494,11 @@ func entryFor(c CPE, in swInfo, key []identity) (own, byKey, known bool) {
 // answer from an entry that lists releases of a distribution the software itself is (a catalog "Ubuntu Linux 22.04"
 // row keyed to the kernel), because a release is not the version of the package the CVE is about.
 //
-// proof says what a No rests on: proofRange when every applicable entry rules the readable version out,
-// proofOS when the entry lists only releases of the device's own distribution and not its release, proofNone for a
-// "Multiple Products" entry without NVD data or whose NVD list names only other products: no finding, and nothing
-// closes, because NVD's list for such an entry can lag the vendor's advisory.
+// proof says what a No rests on: proofRange when every applicable entry rules the readable version out, proofNone for a
+// "Multiple Products" entry without NVD data or whose NVD list names only other products, and for an entry that lists only
+// releases of the device's own distribution and not its release: no finding, and nothing closes, because NVD's list for such an
+// entry can lag the vendor's advisory, and a list of the releases a flaw affected says nothing of the releases it leaves out (the
+// distribution's own data decides those).
 func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, every bool, proof proofKind) {
 	multi := isMultiProduct(v.Product)
 	result := No
@@ -2605,11 +2601,9 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		return Yes, *yes, every, proofNone
 	}
 	if !applicable && in.osVer != "" && osRulesOut(v, in) {
-		p := proofNone
-		if versionKnown(in.osVer) {
-			p = proofOS
-		}
-		return No, VersionRange{}, false, p // the entry names only operating-system releases, and not this device's
+		// the entry names only operating-system releases, and not this device's: no finding, and no proof (the list is of the releases
+		// it affected, not a statement about the others)
+		return No, VersionRange{}, false, proofNone
 	}
 	if !applicable && multi {
 		// CISA's "Multiple Products" names no product: only NVD's list can tie the entry to this software.
@@ -2717,13 +2711,12 @@ func recordDecided(in swInfo, v Vuln) bool {
 	return t != Yes
 }
 
-// proofKind is what a No of decide rests on: only proofRange and proofOS close a finding.
+// proofKind is what a No of decide rests on: only proofRange and proofRelease close a finding.
 type proofKind uint8
 
 const (
 	proofNone    proofKind = iota // no No, or a No that proves nothing about the version
 	proofRange                    // the readable version is outside every applicable NVD entry
-	proofOS                       // the entry lists only releases of the device's distribution, not its release
 	proofRelease                  // the entry lists only Windows releases older than the device's, which shipped after the fix or NVD's list is settled
 )
 

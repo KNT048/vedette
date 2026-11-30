@@ -181,6 +181,11 @@ func (t *transition) close(res Resolution, via Via, by, note string, until time.
 	f := &t.f
 	f.State, f.Resolution, f.Via, f.ResolvedBy, f.ResolvedAt, f.Note, f.AcceptedUntil, f.FromVersion, f.ToVersion =
 		StateHandled, res, via, by, t.now, note, until, from, to
+	if f.held() != "" { // a handled finding is not held: the cause belongs to the open finding it was
+		ev := *f.Evidence
+		ev.Held = ""
+		f.Evidence = &ev
+	}
 	d := EventDetail{Resolution: res, Via: via, Note: note, FromVersion: from, ToVersion: to}
 	if !until.IsZero() {
 		d.AcceptedUntil = until.Format(time.DateOnly)

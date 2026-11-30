@@ -30,10 +30,13 @@ var creditWays = []struct {
 	{"range correction", "not_relevant/data_corrected"},
 }
 
-// matchPass writes one match result for device a, as UpsertFromMatch does after MatchAsset.
-func (e *env) matchPass(t *testing.T, a Asset, m MatchResult) {
+// matchPass writes one match result for device a, as UpsertFromMatch does after MatchAsset, against the catalogue vulns (none: a
+// CVE-2026-1001 the pass reads with no data, so nothing proves a finding gone and one the match no longer detects is held).
+func (e *env) matchPass(t *testing.T, a Asset, m MatchResult, vulns ...Vuln) {
 	t.Helper()
-	vulns := []Vuln{{CVE: "CVE-2026-1001"}}
+	if len(vulns) == 0 {
+		vulns = []Vuln{{CVE: "CVE-2026-1001"}}
+	}
 	if err := e.svc.write(t.Context(), func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		existing, err := findingsOf(t.Context(), tx, a.ID)
 		if err != nil {
@@ -46,18 +49,68 @@ func (e *env) matchPass(t *testing.T, a Asset, m MatchResult) {
 	}
 }
 
+// creditCPE is the product of the credit tests' line (Acme App).
+const creditCPE = "cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*"
+
+// creditVuln is CVE-2026-1001 as an exploited list names Acme App, with NVD's rows rows for it.
+func creditVuln(rows ...VersionRange) Vuln {
+	v := Vuln{CVE: "CVE-2026-1001", Vendor: "Acme", Product: "App", Source: "cisa-kev", NVDAnswered: true}
+	for _, r := range rows {
+		v.Affected = append(v.Affected, Affected{CPE: creditCPE, Range: r})
+	}
+	return v
+}
+
+// withUbuntu is v with Ubuntu's security feed on and its word fixes on the package.
+func withUbuntu(v Vuln, fixes ...DistroFix) Vuln {
+	v.DistroOn, v.Distro = map[string]bool{"ubuntu": true}, fixes
+	return v
+}
+
+// creditOS is the Ubuntu release of the credit tests' packaged line.
+const creditOS = "Ubuntu 24.04.1 LTS"
+
+// nginxVuln is CVE-2026-1001 as NVD states it for F5 nginx (a catalogue CVE on no exploited list), with its row from 1.30.0 up to
+// (excluding) end.
+func nginxVuln(end string) Vuln {
+	return Vuln{CVE: "CVE-2026-1001", NVDAnswered: true,
+		Affected: []Affected{{CPE: "cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "1.30.0", EndExcl: end}}}}
+}
+
+// heldEvents counts the held events of finding id.
+func (e *env) heldEvents(t *testing.T, id string) int {
+	t.Helper()
+	evs, err := eventsOf(t.Context(), e.db.Reader(), `f.id = ?`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, ev := range evs[id] {
+		if ev.Kind == EvHeld {
+			n++
+		}
+	}
+	return n
+}
+
 // versionMatch is the match of CVE-2026-1001 on line sw as MatchAsset gives it: the reading it compared.
 func versionMatch(sw Software) Match {
 	return Match{CVE: "CVE-2026-1001", SoftwareID: sw.ID, SoftwareDisplay: sw.Display, Basis: BasisVersion,
 		Evidence: Evidence{Summary: "inside the range", Read: readingOf(sw, newSWInfo(sw, ""))}}
 }
 
-// The patch credit class test: every source of a reading × every way a flaw goes away gives the handling of the way, never one that depends on
-// the source. Patch credit (patched, with who and how) for an upgrade, a removal and a distribution's fix; "Vedette corrected its
-// match" for a range correction. Before this model only an agent's or SNMP's upgrade was credited (2 of the 20).
+// The patch credit class test: every source of a reading × every way a flaw goes away gives the handling of the way, never one that
+// depends on the source. Patch credit (patched, with who and how) for an upgrade, a removal and a distribution's fix; "Vedette
+// corrected its match" for a range correction. Before this model only an agent's or SNMP's upgrade was credited (2 of the 20).
+//
+// Only typed proof closes on data: each way's data states it. An upgrade passes NVD's excluded end of the row (a stated fix; on the
+// packaged line, Ubuntu's fixed release); a range correction is new rows that end at the installed version (on the packaged line,
+// Ubuntu's word that its package is not affected). A distribution's fix is the distribution's word on its own package, so it proves
+// nothing about a line that is not one of its packages: there the finding is held open (detected, with the gate's cause and one held
+// event), never closed on a claim no data makes.
 func TestCredit_EverySourceAndEveryWayAFlawGoesAway(t *testing.T) {
 	t.Parallel()
-	credited := 0
+	credited, held := 0, 0
 	for _, src := range creditSources {
 		for _, way := range creditWays {
 			t.Run(src.name+" × "+way.name, func(t *testing.T) {
@@ -65,9 +118,16 @@ func TestCredit_EverySourceAndEveryWayAFlawGoesAway(t *testing.T) {
 				sw := src.sw
 				sw.ID, sw.Display, sw.Vendor, sw.Product, sw.SeenAt = "s-1", "App", "Acme", "App", t0.Add(-time.Hour)
 				a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
-				e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+				affected := creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "2.0"}) // fixed in 2.0
+				if sw.Packaged {
+					a.OS = creditOS
+					affected = withUbuntu(affected, DistroFix{Distro: "ubuntu", Release: "24.04", Package: "app", Status: "fixed", Fixed: "2.0-1ubuntu1"})
+				}
+				e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, affected)
 				e.advance(time.Hour)
 				var m MatchResult
+				now := affected
+				want := way.want
 				switch way.name {
 				case "upgrade":
 					a.Software[0].Version, a.Software[0].SeenAt = "2.0", t0.Add(time.Hour)
@@ -76,17 +136,34 @@ func TestCredit_EverySourceAndEveryWayAFlawGoesAway(t *testing.T) {
 					}
 				case "removal":
 					a.Software = nil
-				case "distribution fix":
+				case "distribution fix": // Ubuntu states the fix is in the release installed
 					m.NotAffected = []Match{{CVE: "CVE-2026-1001", SoftwareID: "s-1", pkgFixed: true}}
+					now = withUbuntu(affected, DistroFix{Distro: "ubuntu", Release: "24.04", Package: "app", Status: "fixed", Fixed: "1.0-1ubuntu1"})
+					if !sw.Packaged {
+						want = "held"
+					}
+				case "range correction": // the rows now end at the installed version: fixed in 1.0
+					now = creditVuln(VersionRange{StartIncl: "0.5", EndExcl: "1.0"})
+					if sw.Packaged {
+						now = withUbuntu(now, DistroFix{Distro: "ubuntu", Release: "24.04", Package: "app", Status: "not_affected"})
+					}
 				}
-				e.matchPass(t, a, m)
+				e.matchPass(t, a, m, now)
 				fs, err := e.svc.Findings(t.Context(), "a-1")
 				if err != nil || len(fs) != 1 {
 					t.Fatalf("%v %v", fs, err)
 				}
 				f := fs[0]
-				if got := string(f.Resolution) + "/" + string(f.Via); got != way.want || f.ResolvedBy != SystemUser || f.Detected {
-					t.Fatalf("handled %s by %s (detected %v), want %s by Vedette", got, f.ResolvedBy, f.Detected, way.want)
+				if want == "held" {
+					if f.State != StateOpen || !f.Detected || f.held() == "" || e.heldEvents(t, f.ID) != 1 {
+						t.Fatalf("%s %s detected %v held %q (%d held events), want held open with the gate's cause and one held event",
+							f.State, f.Via, f.Detected, f.held(), e.heldEvents(t, f.ID))
+					}
+					held++
+					return
+				}
+				if got := string(f.Resolution) + "/" + string(f.Via); got != want || f.ResolvedBy != SystemUser || f.Detected {
+					t.Fatalf("handled %s by %s (detected %v), want %s by Vedette", got, f.ResolvedBy, f.Detected, want)
 				}
 				if way.name == "upgrade" {
 					from, to := "1.0", "2.0"
@@ -103,10 +180,11 @@ func TestCredit_EverySourceAndEveryWayAFlawGoesAway(t *testing.T) {
 			})
 		}
 	}
-	if want := len(creditSources) * 3; credited != want {
-		t.Errorf("%d of %d cases credited, want %d", credited, len(creditSources)*len(creditWays), want)
+	// an upgrade and a removal of every source, and the distribution's fix of its own package; its "fix" of the four other lines is held
+	if want := len(creditSources)*2 + 1; credited != want || held != len(creditSources)-1 {
+		t.Errorf("%d of %d cases credited, want %d; %d held, want %d", credited, len(creditSources)*len(creditWays), want, held, len(creditSources)-1)
 	}
-	t.Logf("credited %d of %d (source × way)", credited, len(creditSources)*len(creditWays))
+	t.Logf("credited %d, held %d of %d (source × way)", credited, held, len(creditSources)*len(creditWays))
 }
 
 // A person who corrects the version a source read (a wrong reading, not an update) earns no credit: nothing changed on the device.
@@ -199,10 +277,10 @@ func TestCredit_APersonsOwnEntryMovedIsTheirs(t *testing.T) {
 	const who = "qa@example.com"
 	sw := Software{ID: "s-1", Display: "nginx", Vendor: "F5", Product: "nginx", Version: "1.30.5", Source: "manual", SetBy: who, SeenAt: t0}
 	a := Asset{ID: "a-1", Name: "web-01", Software: []Software{sw}}
-	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, nginxVuln("1.30.6"))
 	e.advance(time.Hour)
 	a.Software[0].Version = "1.30.6"
-	e.matchPass(t, a, MatchResult{})
+	e.matchPass(t, a, MatchResult{}, nginxVuln("1.30.6"))
 	fs, _ := e.svc.Findings(t.Context(), "a-1")
 	if len(fs) != 1 {
 		t.Fatalf("%+v", fs)
@@ -216,7 +294,7 @@ func TestCredit_APersonsOwnEntryMovedIsTheirs(t *testing.T) {
 	}
 	e.advance(time.Hour)
 	a.Software[0].Version = "1.30.5"
-	e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}})
+	e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}}, nginxVuln("1.30.6"))
 	v, err := e.svc.View(t.Context(), f.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -233,17 +311,17 @@ func TestCredit_ASourcesMoveIsVedettes(t *testing.T) {
 	e := newEnv(t)
 	sw := Software{ID: "s-1", Display: "nginx", Vendor: "F5", Product: "nginx", Version: "1.30.5", Source: "agent", SeenAt: t0}
 	a := Asset{ID: "a-1", Name: "web-01", Software: []Software{sw}}
-	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, nginxVuln("1.30.6"))
 	e.advance(time.Hour)
 	a.Software[0].Version, a.Software[0].SeenAt = "1.30.6", t0.Add(time.Hour)
-	e.matchPass(t, a, MatchResult{})
+	e.matchPass(t, a, MatchResult{}, nginxVuln("1.30.6"))
 	fs, _ := e.svc.Findings(t.Context(), "a-1")
 	if len(fs) != 1 || fs[0].ResolvedBy != SystemUser || fs[0].Via != ViaVersionMoved {
 		t.Fatalf("%+v", fs)
 	}
 	e.advance(time.Hour)
 	a.Software[0].Version, a.Software[0].SeenAt = "1.30.5", t0.Add(2*time.Hour)
-	e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}})
+	e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}}, nginxVuln("1.30.6"))
 	v, err := e.svc.View(t.Context(), fs[0].ID)
 	if err != nil {
 		t.Fatal(err)
@@ -282,12 +360,12 @@ func TestCredit_ReopenNamesAPersonOnlyWhenTheirVersionWentBack(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t)
 		sw, a := entry()
-		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, nginxVuln("1.30.6"))
 		e.advance(time.Hour)
 		a.Software[0].Version = "1.30.6"
-		e.matchPass(t, a, MatchResult{}) // patched by the person
+		e.matchPass(t, a, MatchResult{}, nginxVuln("1.30.6")) // patched by the person: 1.30.6 is the stated fix
 		e.advance(time.Hour)
-		e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}}) // still 1.30.6: the range data moved
+		e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}}, nginxVuln("1.30.7")) // still 1.30.6: the range data moved
 		if by := reopenedBy(t, e); by != nil {
 			t.Errorf("reopen names %q, yet the version is still the one they changed to", *by)
 		}
@@ -296,11 +374,11 @@ func TestCredit_ReopenNamesAPersonOnlyWhenTheirVersionWentBack(t *testing.T) {
 		t.Parallel()
 		e := newEnv(t)
 		sw, a := entry()
-		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, nginxVuln("1.30.6"))
 		e.advance(time.Hour)
-		e.matchPass(t, a, MatchResult{}) // range data corrected: Vedette closed it, the version did not move
+		e.matchPass(t, a, MatchResult{}, nginxVuln("1.30.5")) // range data corrected (fixed in 1.30.5): Vedette closed it, the version did not move
 		e.advance(time.Hour)
-		e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}})
+		e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}}, nginxVuln("1.30.6"))
 		if by := reopenedBy(t, e); by != nil {
 			t.Errorf("reopen names %q, yet nobody changed the version", *by)
 		}
@@ -315,13 +393,13 @@ func TestCredit_ReopenAuditNamesThePersonWhoSetTheVersionBack(t *testing.T) {
 	e := newEnv(t)
 	sw := Software{ID: "s-1", Display: "nginx", Vendor: "F5", Product: "nginx", Version: "1.30.5", Source: "manual", SetBy: who, SeenAt: t0}
 	a := Asset{ID: "a-1", Name: "web-01", Software: []Software{sw}}
-	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, nginxVuln("1.30.6"))
 	e.advance(time.Hour)
 	a.Software[0].Version = "1.30.6"
-	e.matchPass(t, a, MatchResult{})
+	e.matchPass(t, a, MatchResult{}, nginxVuln("1.30.6"))
 	e.advance(time.Hour)
 	a.Software[0].Version = "1.30.5"
-	e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}})
+	e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(a.Software[0])}}, nginxVuln("1.30.6"))
 	var user, detail string
 	if err := e.db.Reader().QueryRowContext(t.Context(),
 		`SELECT user, detail FROM core_audit WHERE action = 'findings.status' AND detail LIKE '%reopened%' ORDER BY seq DESC LIMIT 1`).Scan(&user, &detail); err != nil {

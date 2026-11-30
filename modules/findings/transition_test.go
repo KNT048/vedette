@@ -89,6 +89,7 @@ func transitionTriggers() map[string]Trigger {
 		"unverify":                    {Kind: TrUnverify, At: t0, Actor: "bob@example.com"},
 		"tick":                        {Kind: TrTick, At: t0},
 		"urgency 3":                   {Kind: TrUrgency, At: t0, Layer: 3},
+		"held, no proof":              {Kind: TrHeld, At: t0, Cause: CauseNoProof},
 	}
 }
 

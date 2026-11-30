@@ -85,7 +85,8 @@ func TestAutoResolve_NotInstalledClosesAPersonConfirmedFinding(t *testing.T) {
 
 // A person who confirmed a finding keeps it open when the match can no longer decide the CVE (its platform is not known any more:
 // the OS set on the device was cleared) and asks instead: the person's word outranks a question, as a safe check's proof does; only
-// Undo takes it back. The same question closes an unconfirmed finding as data corrected.
+// Undo takes it back. A question proves nothing either: the same question holds an unconfirmed finding open (detected, with the
+// gate's cause), never closes it.
 func TestAutoResolve_APlatformQuestionLeavesAPersonConfirmedFindingOpen(t *testing.T) {
 	t.Parallel()
 	for _, confirmed := range []bool{true, false} {
@@ -116,8 +117,10 @@ func TestAutoResolve_APlatformQuestionLeavesAPersonConfirmedFindingOpen(t *testi
 		switch {
 		case confirmed && (f.State != StateOpen || f.Verified != VerifiedPerson || !f.Detected):
 			t.Errorf("person-confirmed, then a platform question: %+v, want open, detected and confirmed by the person", f)
-		case !confirmed && (f.State != StateHandled || f.Via != ViaDataCorrected):
-			t.Errorf("unconfirmed, then a platform question: %+v, want closed as data corrected", f)
+		case !confirmed && (f.State != StateOpen || !f.Detected || f.held() == "" || e.heldEvents(t, f.ID) != 1):
+			t.Errorf("unconfirmed, then a platform question: %+v (held %q), want held open with one held event", f, f.held())
+		case confirmed && f.held() != "":
+			t.Errorf("person-confirmed, then a platform question: held %q, want the person's confirmation to hold it", f.held())
 		}
 	}
 }
@@ -193,9 +196,9 @@ func TestAutoResolve_AVersionCorrectionClosesAPersonConfirmedFinding(t *testing.
 	}
 }
 
-// Undo of a person's confirmation lets the next match close a finding the match no longer decides: the confirmation was the only thing
-// that held it open.
-func TestAutoResolve_UndoLetsTheNextMatchCloseAQuestionedFinding(t *testing.T) {
+// Undo of a person's confirmation hands a finding the match no longer decides back to the data: the next match holds it open with the
+// closing gate's cause (a question proves nothing gone), where the confirmation held it before.
+func TestAutoResolve_UndoLetsTheNextMatchHoldAQuestionedFinding(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	sw := sshRow("9.0p1", "protocol 2.0", "nmap")
@@ -225,7 +228,7 @@ func TestAutoResolve_UndoLetsTheNextMatchCloseAQuestionedFinding(t *testing.T) {
 	if _, err := e.svc.UpsertFromMatch(t.Context(), unknown, vulns); err != nil {
 		t.Fatal(err)
 	}
-	if f := e.only(t); f.State != StateHandled || f.Via != ViaDataCorrected {
-		t.Fatalf("after Undo and the next match: %+v, want closed as data corrected", f)
+	if f := e.only(t); f.State != StateOpen || !f.Detected || f.held() == "" || e.heldEvents(t, f.ID) != 1 {
+		t.Fatalf("after Undo and the next match: %+v (held %q), want held open with one held event", f, f.held())
 	}
 }

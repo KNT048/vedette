@@ -364,9 +364,9 @@ function WazuhCard({ w }: { w: WazuhConnection | null }) {
           {editing ? <WazuhDialog key="edit" open onOpenChange={(o) => { if (!o) setEditing(false) }} current={w} /> : null}
           <Dialog open={leaving} onOpenChange={setLeaving}>
             <DialogContent title={t('agents.wazuh.disconnectTitle')} description={t('agents.wazuh.disconnectBody')}>
-              <DialogFooter>
+              <DialogFooter error={act.disconnect}>
                 <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
-                <Button variant="danger" busy={act.disconnect.isPending} busyLabel={t('agents.wazuh.disconnecting')} onClick={() => act.disconnect.mutate(undefined, { onSuccess: () => { toast.success(t('agents.wazuh.disconnected')); setLeaving(false) }, onError: (e) => toast.error(errMsg(e)) })}>{t('agents.wazuh.disconnect')}</Button>
+                <Button variant="danger" busy={act.disconnect.isPending} busyLabel={t('agents.wazuh.disconnecting')} onClick={() => act.disconnect.mutate(undefined, { onSuccess: () => { toast.success(t('agents.wazuh.disconnected')); setLeaving(false) } })}>{t('agents.wazuh.disconnect')}</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -514,9 +514,9 @@ export function AgentsSection() {
       </RequireModule>
       <Dialog open={!!revoking} onOpenChange={(o) => { if (!o) setRevoking(null) }}>
         <DialogContent title={t('agents.revokeTitle', { name: revoking?.name ?? '' })} description={t('agents.revokeBody')}>
-          <DialogFooter>
+          <DialogFooter error={revoke}>
             <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
-            <Button variant="danger" busy={revoke.isPending} busyLabel={t('agents.revoking')} onClick={() => revoking && revoke.mutate(revoking.id, { onSuccess: () => { toast.success(t('agents.revoked', { name: revoking.name })); setRevoking(null) }, onError: (e) => toast.error(errMsg(e)) })}>{t('agents.revokeConfirm')}</Button>
+            <Button variant="danger" busy={revoke.isPending} busyLabel={t('agents.revoking')} onClick={() => revoking && revoke.mutate(revoking.id, { onSuccess: () => { toast.success(t('agents.revoked', { name: revoking.name })); setRevoking(null) } })}>{t('agents.revokeConfirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

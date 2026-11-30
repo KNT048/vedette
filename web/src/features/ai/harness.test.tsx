@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
 import { Toaster } from 'sonner'
@@ -92,6 +93,22 @@ describe('Settings, AI assistant tabs', () => {
     expect(await screen.findByText("Only help with the security of this company's network.")).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Rules' })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByText(/Name every device by its hostname/)).toBeInTheDocument()
+  })
+  it('a refused delete says why inside its dialog, which stays open; reopened, the old error is gone', async () => {
+    server.use(http.delete('*/api/v1/ai/rules/:id', () => HttpResponse.json({ error: { code: 'busy', message: 'The rules are being saved by another person.' } }, { status: 409 })))
+    const user = userEvent.setup()
+    renderAt('/settings/ai?tab=rules')
+    const del = await screen.findByRole('button', { name: /^Delete Name every device by its hostname/ })
+    await user.click(del)
+    let dlg = await screen.findByRole('dialog', { name: 'Delete this rule?' })
+    await user.click(within(dlg).getByRole('button', { name: 'Delete' }))
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('The rules are being saved by another person.')
+    expect(screen.getByRole('dialog', { name: 'Delete this rule?' })).toBe(dlg)
+    await user.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await user.click(del)
+    dlg = await screen.findByRole('dialog', { name: 'Delete this rule?' })
+    expect(within(dlg).queryByRole('alert')).toBeNull()
   })
   it('the Connections tab only points to Settings → Connections', async () => {
     renderAt('/settings/ai?tab=connections')

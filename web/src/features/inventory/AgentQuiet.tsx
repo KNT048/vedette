@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoLine } from '@/components/common/InfoLine'
 import { Button } from '@/components/ui/button'
@@ -54,7 +55,7 @@ export function AgentQuietNote({ state, since, os, box }: { state: Exclude<Agent
       <div className="grid gap-1.5">
         <p className="text-caption font-medium">{t(state === 'quiet' ? 'agents.quiet.running' : 'agents.check.reach')}</p>
         <p className="text-caption text-muted">{state === 'quiet'
-          ? (hp ? t('agents.quiet.runningBody', { box: `${hp.host}:${hp.port}` }) : t('agents.quiet.runningBodyNoBox'))
+          ? <>{hp ? t('agents.quiet.runningBody', { box: `${hp.host}:${hp.port}` }) : t('agents.quiet.runningBodyNoBox')} <InfoTip topic={t('agents.quiet.running')}>{t('agents.quiet.runningSteps')}</InfoTip></>
           : (hp ? t('agents.check.reachBody', { box: `${hp.host}:${hp.port}` }) : t('agents.check.reachBodyNoBox'))}</p>
         {hp ? <CodeBlock label={t('agents.quiet.reach')} code={cmd.reach(hp.host, hp.port)} /> : null}
       </div>

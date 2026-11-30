@@ -58,12 +58,8 @@ function RebootDialog({ s, open, onClose }: { s: OsState; open: boolean; onClose
   const [choice, setChoice] = useState<RebootChoice>(noWindow ? 'custom' : 'window')
   const [at, setAt] = useState('')
   const pick = (c: RebootChoice) => { setChoice(c); if (c !== 'custom') setAt('') }
-  async function go() {
-    try {
-      await m.reboot.mutateAsync(choice === 'window' ? { when: 'window' } : { when: 'custom', at })
-      toast.success(t('updates.os.reboot.scheduled'))
-      onClose()
-    } catch (e) { toast.error(errMsg(e, t)) }
+  function go() {
+    m.reboot.mutate(choice === 'window' ? { when: 'window' } : { when: 'custom', at }, { onSuccess: () => { toast.success(t('updates.os.reboot.scheduled')); onClose() } })
   }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -86,9 +82,9 @@ function RebootDialog({ s, open, onClose }: { s: OsState; open: boolean; onClose
             <p className="text-meta text-muted">{noWindow ? t('updates.os.reboot.atHintAny') : t('updates.os.reboot.atHintWindow')}</p>
           </div>
         ) : null}
-        <DialogFooter>
+        <DialogFooter error={m.reboot}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
-          <Button variant="primary" disabled={choice === 'custom' && !at} busy={m.reboot.isPending} busyLabel={t('updates.os.reboot.scheduling')} onClick={() => void go()}>{t('updates.os.reboot.scheduleConfirm')}</Button>
+          <Button variant="primary" disabled={choice === 'custom' && !at} busy={m.reboot.isPending} busyLabel={t('updates.os.reboot.scheduling')} onClick={go}>{t('updates.os.reboot.scheduleConfirm')}</Button>
         </DialogFooter>
         <BusyNote busy={m.reboot.isPending}>{t('updates.os.reboot.waiting')}</BusyNote>
       </DialogContent>
@@ -250,18 +246,18 @@ function Body({ s }: { s: CheckedOs }) {
 
       <Dialog open={rebooting} onOpenChange={(o) => !o && setRebooting(false)}>
         <DialogContent title={t('updates.os.reboot.nowTitle')} description={t('updates.os.reboot.nowBody')} info={t('updates.os.reboot.nowInfo')}>
-          <DialogFooter>
+          <DialogFooter error={m.reboot}>
             <Button onClick={() => setRebooting(false)}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={m.reboot.isPending} busyLabel={t('common:busy.restarting')} onClick={() => void act(() => m.reboot.mutateAsync({ when: 'now' }), t('updates.os.reboot.done')).then(() => setRebooting(false))}>{t('updates.os.reboot.nowConfirm')}</Button>
+            <Button variant="danger" busy={m.reboot.isPending} busyLabel={t('common:busy.restarting')} onClick={() => m.reboot.mutate({ when: 'now' }, { onSuccess: () => { toast.success(t('updates.os.reboot.done')); setRebooting(false) } })}>{t('updates.os.reboot.nowConfirm')}</Button>
           </DialogFooter>
           <BusyNote busy={m.reboot.isPending}>{t('updates.os.reboot.waiting')}</BusyNote>
         </DialogContent>
       </Dialog>
       <Dialog open={installAll} onOpenChange={(o) => !o && setInstallAll(false)}>
         <DialogContent title={t('updates.os.installAllTitle', { count: s.pending.length })} description={t('updates.os.installAllBody')} info={t('updates.os.installAllInfo')}>
-          <DialogFooter>
+          <DialogFooter error={m.install}>
             <Button onClick={() => setInstallAll(false)}>{t('common:cancel')}</Button>
-            <Button variant="primary" busy={m.install.isPending} busyLabel={t('common:busy.starting')} onClick={() => { install('all'); setInstallAll(false) }}>{t('updates.os.installAllConfirm')}</Button>
+            <Button variant="primary" busy={m.install.isPending} busyLabel={t('common:busy.starting')} onClick={() => m.install.mutate('all', { onSuccess: () => { toast.success(t('updates.os.run.started')); setInstallAll(false) } })}>{t('updates.os.installAllConfirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

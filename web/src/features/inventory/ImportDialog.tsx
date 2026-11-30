@@ -38,7 +38,7 @@ export function ImportForm({ onClose }: { onClose: () => void }) {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <DownloadButton path="/inventory/import-template.csv" filename="vedette-devices-template.csv" onError={(e) => toast.error(errMsg(e))}>{t('import.template')}</DownloadButton>
+        <DownloadButton path="/inventory/import-template.csv" filename="vedette-devices-template.csv" onError={(e) => setError(errMsg(e))}>{t('import.template')}</DownloadButton>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="import-file">{t('import.file')}</Label>

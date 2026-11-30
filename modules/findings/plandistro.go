@@ -190,16 +190,27 @@ var (
 // "13", "24.04"): a package left from the release the device was upgraded from. Such a build is not below the device's release's fix
 // in the sense the data states; its own release's fix may be in it.
 func otherReleaseBuild(distro, release, version string) bool {
-	re := ubuntuReleaseMarkRE
-	if distro == "debian" {
+	return markedRelease(distro, release, version) != release
+}
+
+// markedRelease is the release the installed build of a Debian or Ubuntu package was made for: another release a revision names
+// (otherReleaseBuild), else the device's release. Other distributions' releases name none: the device's release.
+func markedRelease(distro, release, version string) string {
+	var re *regexp.Regexp
+	switch distro {
+	case "ubuntu":
+		re = ubuntuReleaseMarkRE
+	case "debian":
 		re = debianReleaseMarkRE
+	default:
+		return release
 	}
 	for _, m := range re.FindAllStringSubmatch(debver.Revision(version), -1) {
 		if m[1] != release {
-			return true
+			return m[1]
 		}
 	}
-	return false
+	return release
 }
 
 // distroOfDevice is the adapter of the device's distribution, nil when the feeds supply no data for it.

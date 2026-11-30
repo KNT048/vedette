@@ -20,6 +20,10 @@ import (
 // PkgOriginDistribution is Software.PkgOrigin of a package the device's own distribution built (core/observe.OriginDistribution).
 const PkgOriginDistribution = "distribution"
 
+// PkgOriginVendor is Software.PkgOrigin of a package another party built: a vendor's repository, a PPA, another distribution's archive
+// (core/observe.OriginVendor). Such a package is its upstream product, never the distribution's build, whatever its version looks like.
+const PkgOriginVendor = "vendor"
+
 // ReasonReleasedAfterFix is the reason of a proof that the device's release was published after the distribution fixed the CVE in every
 // release its data lists for the package: the coverage's source of such a decided pair (Coverage.Decided "by").
 const ReasonReleasedAfterFix = "released_after_fix"

@@ -153,6 +153,12 @@ func TestOwnBuild(t *testing.T) {
 		{"ubuntu", "1.9.15p5-3ubuntu5.24.04.1", true, true},
 		{"ubuntu", "1.2-1ubuntu0.1~22.04.1", true, true},
 		{"ubuntu", "1:8.2p1-4ubuntu0.13+esm3", true, true},
+		{"ubuntu", "3.9.2-1ubuntu0.1~esm1", true, true},         // an ESM upload of a package with no update of its own
+		{"ubuntu", "2.7.12-1ubuntu0~16.04.18+esm1", true, true}, // an ESM upload of a release backport
+		{"ubuntu", "1.2-1ubuntu0.1~22.04.1~esm2", true, true},
+		{"ubuntu", "2.4.1-0ubuntu0.20.04.1+esm2", true, true},
+		{"ubuntu", "3.9.2-1~esm1", false, false},         // an ESM mark without Ubuntu's upload mark: not Ubuntu's form
+		{"ubuntu", "3.9.2-1ubuntu0.1~esm", false, false}, // no ESM upload number
 		{"ubuntu", "3.1-2build1", true, true},
 		{"ubuntu", "1.14-1~exp2ubuntu1.1", true, true}, // Ubuntu's build of a Debian experimental upload
 		{"ubuntu", "1.14-1~exp2ubuntu1~ppa1", false, false},

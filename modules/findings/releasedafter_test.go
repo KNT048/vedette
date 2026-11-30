@@ -265,7 +265,7 @@ func TestDistroReleases_DataIsValid(t *testing.T) {
 	if _, ok := releaseDay("debian", "15"); ok {
 		t.Errorf("a Debian release with no release day yet is dated")
 	}
-	if _, err := loadReleaseDays(map[string][]byte{"ubuntu": []byte("version,codename,release\n24.04 LTS,Noble,someday\n")}); err == nil {
+	if _, _, err := loadReleaseDays(map[string][]byte{"ubuntu": []byte("version,codename,release\n24.04 LTS,Noble,someday\n")}); err == nil {
 		t.Errorf("a bad release day reads")
 	}
 }

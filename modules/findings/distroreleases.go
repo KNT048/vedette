@@ -16,26 +16,31 @@ import (
 // names it ("26.04", "13"). Read only by the rule of a release published after every fix (releasedAfterFix).
 
 // releaseDays is the release day of each release, by distribution ("ubuntu", "debian"); a release still in development, or one whose
-// row gives no release day (Debian's next releases before their freeze), is not in it.
-var releaseDays, releaseDaysErr = loadReleaseDays(map[string][]byte{"ubuntu": catalogdata.UbuntuReleases, "debian": catalogdata.DebianReleases})
+// row gives no release day (Debian's next releases before their freeze), is not in it. supportEnds is the day each release's standard
+// support ends (the "eol" column: on Ubuntu, after it only Ubuntu Pro (ESM) updates the release).
+var releaseDays, supportEnds, releaseDaysErr = loadReleaseDays(map[string][]byte{"ubuntu": catalogdata.UbuntuReleases, "debian": catalogdata.DebianReleases})
 
 // releaseNameRE is a release as the security data names it: "26.04" (Ubuntu), "13" (Debian), "3.1" (an old Debian release).
 var releaseNameRE = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4})?$`)
 
-// loadReleaseDays reads distro-info-data's CSV files: the columns "version" ("24.04 LTS", "13") and "release" (YYYY-MM-DD) of each row.
+// loadReleaseDays reads distro-info-data's CSV files: the columns "version" ("24.04 LTS", "13") and "release" (YYYY-MM-DD) of each row,
+// and the end of standard support ("eol") where a row gives one.
 // A row without a version (Debian's sid, rc-buggy) or a release day is left out; a malformed file is an error
 // (TestDistroReleases_DataIsValid fails on it) and then the table is empty, so the rule decides nothing.
-func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, error) {
-	out := map[string]map[string]time.Time{}
+func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, map[string]map[string]time.Time, error) {
+	out, eols := map[string]map[string]time.Time{}, map[string]map[string]time.Time{}
+	none := func(e error) (map[string]map[string]time.Time, map[string]map[string]time.Time, error) {
+		return map[string]map[string]time.Time{}, map[string]map[string]time.Time{}, e
+	}
 	for distro, data := range files {
 		r := csv.NewReader(bytes.NewReader(data))
 		r.FieldsPerRecord = -1
 		rows, err := r.ReadAll()
 		if err != nil {
-			return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: %w", distro, err)
+			return none(fmt.Errorf("distro-info %s: %w", distro, err))
 		}
 		if len(rows) < 2 {
-			return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: no release", distro)
+			return none(fmt.Errorf("distro-info %s: no release", distro))
 		}
 		col := map[string]int{}
 		for i, h := range rows[0] {
@@ -44,9 +49,10 @@ func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, 
 		vi, ok1 := col["version"]
 		ri, ok2 := col["release"]
 		if !ok1 || !ok2 {
-			return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: no version or release column", distro)
+			return none(fmt.Errorf("distro-info %s: no version or release column", distro))
 		}
-		days := map[string]time.Time{}
+		ei, hasEOL := col["eol"]
+		days, ends := map[string]time.Time{}, map[string]time.Time{}
 		for _, row := range rows[1:] {
 			if vi >= len(row) || ri >= len(row) {
 				continue
@@ -57,17 +63,32 @@ func loadReleaseDays(files map[string][]byte) (map[string]map[string]time.Time, 
 				continue
 			}
 			if !releaseNameRE.MatchString(name) {
-				return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: release %q", distro, name)
+				return none(fmt.Errorf("distro-info %s: release %q", distro, name))
 			}
 			t, err := time.Parse(time.DateOnly, day)
 			if err != nil {
-				return map[string]map[string]time.Time{}, fmt.Errorf("distro-info %s: release %s: %w", distro, name, err)
+				return none(fmt.Errorf("distro-info %s: release %s: %w", distro, name, err))
 			}
 			days[name] = t
+			if hasEOL && ei < len(row) {
+				if e, err := time.Parse(time.DateOnly, strings.TrimSpace(row[ei])); err == nil {
+					ends[name] = e
+				}
+			}
 		}
-		out[distro] = days
+		out[distro], eols[distro] = days, ends
 	}
-	return out, nil
+	return out, eols, nil
+}
+
+// supportClock is the time standardSupportEnded reads the release table at (the time the match runs).
+var supportClock = time.Now
+
+// standardSupportEnded says distribution distro's release rel was past its standard support at time at (distro-info's "eol"); false
+// for a release the table gives no end for.
+func standardSupportEnded(distro, rel string, at time.Time) bool {
+	e, ok := supportEnds[distro][rel]
+	return ok && !at.Before(e)
 }
 
 // releaseDay is the day distribution distro published release rel; false when the table gives none (an unknown release, one still in

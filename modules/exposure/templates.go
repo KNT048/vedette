@@ -229,9 +229,9 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: notTemplatesNoCmp})
 		return c, nil
 	}
-	jobs, skipped := buildJobs(ip, c.Services, m.Vulns)
+	jobs, skipped := buildJobs(ip, c.Services, m.Vulns, c.Ports)
 	if st.Mode.Full { // every identified port, CVE-matched or not
-		jobs, skipped = buildFullJobs(ip, c.Services, m.Vulns)
+		jobs, skipped = buildFullJobs(ip, c.Services, m.Vulns, c.Ports)
 	}
 	switch {
 	case skipped > 0 && st.Mode.Full: // buildFullJobs counts ports
@@ -402,7 +402,7 @@ func TemplatesCovered(ip netip.Addr, jobs []TemplateJob, res TemplateScan) []str
 // buildJobs makes the jobs of a scan: one or more per port that has an exploited CVE, none for any other port, each with at most
 // TemplatesPerJob CVEs. Ports come from the freshly identified services, never from a port an earlier scan saw (INV-22: kept rows are
 // not probed).
-func buildJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow) (jobs []TemplateJob, skipped int) {
+func buildJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow, seen []PortRow) (jobs []TemplateJob, skipped int) {
 	byPort := map[int][]string{}
 	for _, v := range vulns {
 		if v.IP == ip.String() && cveID.MatchString(v.CVE) {
@@ -432,7 +432,7 @@ func buildJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow) (jobs []Te
 				skipped += len(chunk)
 				continue
 			}
-			jobs = append(jobs, TemplateJob{Port: p, Scheme: schemeOf(svc), Host: ip.String(), CVEs: chunk, Scope: ScopeOwnIP, RPS: TemplateRPS})
+			jobs = append(jobs, TemplateJob{Port: p, Scheme: schemeFor(svc, seen), Host: ip.String(), CVEs: chunk, Scope: ScopeOwnIP, RPS: TemplateRPS})
 		}
 	}
 	return jobs, skipped
@@ -440,7 +440,7 @@ func buildJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow) (jobs []Te
 
 // buildFullJobs is buildJobs of a Full scan: one or more jobs of DepthFull for every port
 // identified on ip in this scan, with the exploited CVEs matched there (none is fine) and what identification read, in port order.
-func buildFullJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow) (jobs []TemplateJob, skipped int) {
+func buildFullJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow, ports []PortRow) (jobs []TemplateJob, skipped int) {
 	byPort := map[int][]string{}
 	for _, v := range vulns {
 		if v.IP == ip.String() && cveID.MatchString(v.CVE) {
@@ -465,7 +465,7 @@ func buildFullJobs(ip netip.Addr, services []ServiceRow, vulns []VulnRow) (jobs 
 				}
 				continue
 			}
-			jobs = append(jobs, TemplateJob{Port: svc.Port, Scheme: schemeOf(svc), Host: ip.String(), CVEs: chunk, Scope: ScopeOwnIP, RPS: FullTemplateRPS,
+			jobs = append(jobs, TemplateJob{Port: svc.Port, Scheme: schemeFor(svc, ports), Host: ip.String(), CVEs: chunk, Scope: ScopeOwnIP, RPS: FullTemplateRPS,
 				Depth: DepthFull, Service: svc.Name, Product: svc.Product, CPE: svc.CPE})
 		}
 	}
@@ -482,6 +482,27 @@ func dedupe(in []string) []string {
 		}
 	}
 	return out
+}
+
+// schemeFor is schemeOf, and for a port nmap did not name a web service (FortiGate's admin page on a high port reads "ssl/unknown")
+// the scan's own page request on it: when that request got an HTTP answer (PortRow.HTTP, a title, a Server header or a redirect),
+// the port is a web port, https when nmap saw TLS on it ("ssl/…") or it showed a certificate, http otherwise. Without this the web
+// templates of such a port were never sent, while ZAP, which reads the same answer, scanned it (recorded on the test box, 2026-11-30).
+func schemeFor(svc ServiceRow, ports []PortRow) string {
+	if s := schemeOf(svc); s != "" {
+		return s
+	}
+	for _, p := range ports {
+		answered := p.HTTP || p.Title != "" || p.Server != "" || p.Location != ""
+		if p.IP != svc.IP || p.Port != svc.Port || !answered {
+			continue
+		}
+		if strings.HasPrefix(strings.ToLower(svc.Name), "ssl") || len(p.CertNames) > 0 {
+			return "https"
+		}
+		return "http"
+	}
+	return ""
 }
 
 // schemeOf says how to speak to a web service. The sensor-active parser carries nmap's tunnel="ssl" as the "ssl/" prefix nmap's own

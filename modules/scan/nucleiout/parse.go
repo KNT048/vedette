@@ -63,6 +63,7 @@ const MaxMatcherName = 64
 // line is the part of nuclei's JSON line core reads.
 type line struct {
 	TemplateID    string `json:"template-id"`
+	Type          string `json:"type"`
 	Host          string `json:"host"`
 	Port          string `json:"port"`
 	MatcherStatus *bool  `json:"matcher-status"`
@@ -235,6 +236,11 @@ func parseLine(raw []byte, templates, targets []string) (Result, error) {
 	// (review r1 M6), never a reason to throw the run away.
 	target := targetOf(l.Host, l.Port)
 	matched := l.MatcherStatus != nil && *l.MatcherStatus
+	if !matched && l.Type == "ssl" && !slices.Contains(targets, target) {
+		if t := handshakeTarget(l.Host, l.Response); slices.Contains(targets, t) {
+			target = t
+		}
+	}
 	if target == "" || l.MatcherStatus == nil || !slices.Contains(targets, target) || (matched && l.Error != "") {
 		return Result{Template: l.TemplateID, Target: target, Matched: matched}, errSkip
 	}
@@ -243,6 +249,26 @@ func parseLine(raw []byte, templates, targets []string) (Result, error) {
 		Request: Clean(l.Request, MaxRequest), Response: Clean(l.Response, MaxResponse), Error: Clean(l.Error, MaxError),
 		MatcherName: Clean(l.MatcherName, MaxMatcherName),
 	}, nil
+}
+
+// handshakeTarget is the host:port of the TLS handshake an ssl template's line carries in "response" (tlsx's JSON: the address and
+// port it connected to), or "" when it cannot be read or names an address other than host. The pinned nuclei v3.11.1 writes the
+// no-match line of an ssl template with "port":"80" and its "url" without the port (its match lines carry the right one), so
+// without this every TLS-only port read as answering on another port: its templates were "not counted" and the port as one that
+// stopped answering (recorded on the test box, 2026-11-30). Only a no-match line is read this way: a match is never moved.
+func handshakeTarget(host, response string) string {
+	var hs struct {
+		Host string `json:"host"`
+		IP   string `json:"ip"`
+		Port string `json:"port"`
+	}
+	if !strings.HasPrefix(response, "{") || jsonstrict.Ambiguous([]byte(response)) != "" || json.Unmarshal([]byte(response), &hs) != nil {
+		return ""
+	}
+	if hs.IP != host || (hs.Host != "" && hs.Host != host) {
+		return ""
+	}
+	return targetOf(host, hs.Port)
 }
 
 // targetOf is the host:port a line is about. The pinned nuclei v3.11.1 writes "host" as the bare address with "port"

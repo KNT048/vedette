@@ -332,6 +332,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-19** Service identification runs before results are stored.
 - **INV-20** Exploited CVEs of a service are matched at scan time through findings' matcher (`Config.Matcher`).
 - **INV-23** nuclei templates run only for exploited CVEs matched on a service identified in this run.
+  A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
+  name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
+  (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
 - **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate. Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's
   `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`Unavailable.Pending`)

@@ -257,7 +257,9 @@ type Ops struct {
 	// gbResyncStop ends the background re-sync of the GMP login an up started (gbResync; guarded by gbMu): greenbone.down and the next
 	// up call it.
 	gbResyncStop context.CancelFunc
-	gbExec       zapExecFn
+	// gbLogStop ends the looks at the scanner's log (gbLogLoop; guarded by gbMu): greenbone.down, the next up and Close call it.
+	gbLogStop context.CancelFunc
+	gbExec    zapExecFn
 	// orphanUnmount replaces the unmount of an orphaned container's mounts in internal tests (orphans.go).
 	orphanUnmount func(string) error
 	// fence is the domain fence over the box's fence key (fence.go); nil when the key is not usable.
@@ -546,6 +548,9 @@ func (o *Ops) Start(ctx context.Context, n Notifier) {
 // Close stops the timers (the host is shutting down).
 func (o *Ops) Close() {
 	o.stopNetTimer() // an awaiting run stays awaiting on disk; the next start asks Resume
+	o.gbMu.Lock()
+	o.gbLogStopLocked() // the looks at OpenVAS's scanner log
+	o.gbMu.Unlock()
 	o.rbMu.Lock()
 	if o.stopTick != nil {
 		o.stopTick()

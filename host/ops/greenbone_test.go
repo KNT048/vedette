@@ -56,6 +56,12 @@ func TestGreenboneArgvIsFixedAndValidated(t *testing.T) {
 		"apt-get ubuntu":    gbAptInstallArgv("docker-compose-v2"),
 		"apt-get debian":    gbAptInstallArgv("docker-compose"),
 		"apt-get update ":   argsUpdate,
+		"podman log volume": gbLogMountArgv(),
+	}
+	// every compose shape also runs with Greenbone's tags (the third file, at its one path in the state directory)
+	tags := gbTagsPath(state)
+	for _, a := range [][]string{gbUpArgv(), gbStopArgv(), gbStopGvmdArgv(), gbPsArgv(), gbPullFeedArgv(), gbUpFeedArgv()} {
+		ok["podman tags "+strings.Join(a[7:], " ")] = gbWithTags(a, tags)
 	}
 	for name, a := range ok {
 		bin, _, _ := strings.Cut(name, " ")
@@ -63,8 +69,11 @@ func TestGreenboneArgvIsFixedAndValidated(t *testing.T) {
 			t.Errorf("%s: refused %q: %v", name, a, err)
 		}
 	}
-	if got := strings.Join(gbUpArgv(), " "); got != "compose -p greenbone-community-edition -f /usr/lib/vedette/greenbone/compose.yaml -f /usr/lib/vedette/greenbone/compose.vedette.yaml up -d" {
+	if got := strings.Join(gbUpArgv(), " "); got != "compose -p greenbone-community-edition -f /usr/lib/vedette/greenbone/compose.yaml -f /usr/lib/vedette/greenbone/compose.vedette.yaml up -d --quiet-pull" {
 		t.Errorf("up argv %q", got)
+	}
+	if got := strings.Join(gbWithTags(gbPsArgv(), tags), " "); got != "compose -p greenbone-community-edition -f /usr/lib/vedette/greenbone/compose.yaml -f /usr/lib/vedette/greenbone/compose.vedette.yaml -f /var/lib/vedette-host/greenbone/compose.tags.yaml ps --services --status running" {
+		t.Errorf("ps argv with the tags %q", got)
 	}
 	// review r1 M3: docker-compose-v2 Recommends docker.io; no distribution's install may bring a Docker daemon
 	for _, pkg := range gbProviderPkg {
@@ -125,6 +134,16 @@ func TestGreenboneArgvIsFixedAndValidated(t *testing.T) {
 		"apt-get another package":   gbAptInstallArgv("podman-compose"),
 		"apt-get with recommends":   slices.DeleteFunc(gbAptInstallArgv("docker-compose-v2"), func(s string) bool { return s == "--no-install-recommends" }),
 		"apt-get compose v1 remove": gbAptInstallArgv("docker-compose-"),
+		"podman tags elsewhere":     gbWithTags(gbUpArgv(), "/tmp/compose.tags.yaml"),
+		"podman tags other state":   gbWithTags(gbUpArgv(), gbTagsPath("/var/lib/other")),
+		"podman tags twice":         gbWithTags(gbWithTags(gbUpArgv(), tags), tags),
+		"podman tags first":         append([]string{"compose", "-p", gbProject, "-f", tags}, gbUpArgv()[3:]...),
+		"podman tags down -v":       gbWithTags(gbComposeArgv("down", "-v"), tags),
+		"podman tags pull all":      gbWithTags(gbComposeArgv("pull"), tags),
+		"podman up without quiet":   gbComposeArgv("up", "-d"),
+		"podman log other volume":   {"volume", "inspect", "--format", "{{.Mountpoint}}", gbProject + "_psql_data_vol"},
+		"podman log other format":   {"volume", "inspect", "--format", "{{json .}}", gbLogVolume},
+		"podman log every volume":   {"volume", "inspect", "--all"},
 	}
 	for name, a := range bad {
 		bin, _, _ := strings.Cut(name, " ")
@@ -199,6 +218,15 @@ type gbWorld struct {
 	onStopGvmd  func()
 	dropLive    bool
 	beforeOff   string
+	// pinGone: compose up with the pins only fails as Greenbone's registry answers for this digest (gone); upStderr: compose up
+	// fails with this on stderr whatever the files; loginStderr what a login that fails prints; socketStartStderr: podman.socket
+	// is not active and its start fails with this; logDir what podman prints as the mountpoint of the scanner's log volume ("":
+	// no such volume).
+	pinGone           string
+	upStderr          string
+	loginStderr       string
+	socketStartStderr string
+	logDir            string
 }
 
 func newGBWorld(t *testing.T, osRelease string) *gbWorld {
@@ -224,6 +252,7 @@ func newGBWorld(t *testing.T, osRelease string) *gbWorld {
 		w.images[s] = strings.Repeat(string(rune('a'+i)), 64)
 	}
 	w.volumes, w.ctrs, w.rmiRefused = map[string]bool{}, map[string]string{}, map[string]bool{}
+	w.logDir = t.TempDir()
 	w.logw = &syncWriter{w: w.log}
 	logger := slog.New(slog.NewTextHandler(w.logw, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	o, err := NewWithDeps(Config{StateDir: state, CoreUnit: "vedette-core.service", OwnerUID: os.Getuid(), CoreGID: os.Getgid(), Logger: logger}, Deps{
@@ -279,6 +308,12 @@ func (w *gbWorld) exec(ctx context.Context, name string, _ io.Reader, args ...st
 	w.mu.Lock()
 	w.calls = append(w.calls, line)
 	w.mu.Unlock()
+	// The third compose file (Greenbone's tags) changes no shape: the switch sees the argv without it.
+	tags := gbTagsPath(w.o.cfg.StateDir)
+	withTags := len(args) > 8 && args[0] == "compose" && args[7] == "-f" && args[8] == tags
+	if withTags {
+		args = append(slices.Clone(args[:7]), args[9:]...)
+	}
 	switch {
 	case name == binPodman && slices.Equal(args, gbVersionArgv()):
 		if w.version == "" {
@@ -299,7 +334,21 @@ func (w *gbWorld) exec(ctx context.Context, name string, _ io.Reader, args ...st
 		w.socketOn = true
 		return vexec.Result{}, 0, nil
 	case name == binSystemctl && slices.Equal(args, argsPodmanSocketActive):
+		if w.socketStartStderr != "" {
+			return vexec.Result{Stdout: []byte("inactive\n")}, 3, nil
+		}
 		return vexec.Result{Stdout: []byte("active\n")}, 0, nil
+	case name == binSystemctl && slices.Equal(args, argsPodmanSocketStart):
+		return vexec.Result{Stderr: []byte(w.socketStartStderr)}, 1, nil
+	case slices.Equal(args, gbLogMountArgv()):
+		if w.logDir == "" {
+			return vexec.Result{Stderr: []byte("Error: no such volume " + gbLogVolume)}, 125, nil
+		}
+		return vexec.Result{Stdout: []byte(w.logDir + "\n")}, 0, nil
+	case slices.Equal(args, gbUpArgv()) && w.upStderr != "":
+		return vexec.Result{Stderr: []byte(w.upStderr)}, 1, nil
+	case slices.Equal(args, gbUpArgv()) && w.pinGone != "" && !withTags:
+		return vexec.Result{Stderr: []byte(" openvasd Pulling \n openvasd Error unknown: artifact community/openvas-scanner@" + w.pinGone + " not found\nError response from daemon: unknown: artifact community/openvas-scanner@" + w.pinGone + " not found\n")}, 1, nil
 	case slices.Equal(args, gbUpArgv()):
 		w.mu.Lock()
 		if w.beforeOff != "" { // compose up starts the gvmd that compose stop gvmd stopped
@@ -335,7 +384,7 @@ func (w *gbWorld) exec(ctx context.Context, name string, _ io.Reader, args ...st
 			if w.logins > 0 {
 				w.logins--
 			}
-			return vexec.Result{Stderr: []byte("Failed to modify user")}, 1, nil
+			return vexec.Result{Stderr: []byte("Failed to modify user" + w.loginStderr)}, 1, nil
 		}
 		return vexec.Result{}, 0, nil
 	case slices.Equal(args, gbPsArgv()):
@@ -502,6 +551,7 @@ func testGreenboneFirstStart(t *testing.T) {
 		"systemctl enable --now podman.socket",
 		"systemctl is-active podman.socket",
 		"podman " + strings.Join(gbUpArgv(), " "),
+		"podman " + strings.Join(gbLogMountArgv(), " "), // the scanner's log, at every up
 		ps, // up checks the services and returns: the login is gvmd's from the creation of its user
 	}
 	want = append(want, gbLeanFreshCalls()...) // a new box has no SCAP/CERT data to remove; once
@@ -968,7 +1018,7 @@ func TestGreenboneSyncFeed_PullsStartsAndRemovesTheReplacedFeedImages(t *testing
 	if i, j := slices.Index(c, "podman "+strings.Join(gbPullFeedArgv(), " ")), slices.Index(c, "podman "+strings.Join(gbUpFeedArgv(), " ")); i < 0 || j < i {
 		t.Fatalf("calls %q", c)
 	}
-	if got := strings.Join(gbPullFeedArgv()[7:], " "); got != "pull notus-data vulnerability-tests report-formats data-objects" { // no SCAP/CERT
+	if got := strings.Join(gbPullFeedArgv()[7:], " "); got != "pull --quiet notus-data vulnerability-tests report-formats data-objects" { // no SCAP/CERT
 		t.Fatalf("the feed pull is %q", got)
 	}
 	w.calls, w.pullCode = nil, 1

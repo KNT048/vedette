@@ -232,14 +232,13 @@ func (s *Service) buildReport(ctx context.Context, runID string, t Target, close
 	}
 	slices.SortStableFunc(r.RiskyServices, func(a, b ReportService) int { return cmp.Compare(serviceRiskRank(b.Risk), serviceRiskRank(a.Risk)) })
 
-	for i := 0; i < len(closed) && !r.Baseline; i += 200 {
-		part := closed[i:min(i+200, len(closed))]
-		args := []any{}
-		for _, id := range part {
-			args = append(args, id)
+	if len(closed) > 0 && !r.Baseline {
+		ids, err := json.Marshal(closed)
+		if err != nil {
+			return r, fmt.Errorf("the closed services: %w", err)
 		}
 		rows, err := q.QueryContext(ctx, `SELECT g.value, s.ip, s.port, s.name, s.product, s.version FROM exp_service s JOIN exp_target g ON g.id = s.target_id
-			WHERE s.id IN (?`+strings.Repeat(", ?", len(part)-1)+`) ORDER BY g.value, s.ip, s.port`, args...)
+			WHERE s.id IN (SELECT value FROM json_each(?)) ORDER BY g.value, s.ip, s.port`, string(ids))
 		if err != nil {
 			return r, fmt.Errorf("the closed services: %w", err)
 		}

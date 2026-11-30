@@ -393,8 +393,13 @@ type vulnCache struct {
 	readingStamp string
 	reads        uint64
 	vulnsRead    uint64
-	// askedAt: when a person's read (not the warm-reads job's) last asked for the list or pinned entries (warmreads.go)
+	// askedAt: when a person's read (a request a signed-in viewer made) last asked for the list or pinned entries (warmreads.go)
 	askedAt time.Time
+	// used: the pinned CVEs a read other than the warm-reads job's asked for since the job last read the entries again: only those
+	// are read again (refreshPinned), so the kept set follows what is read
+	used map[string]bool
+	// base ends the shared read of the list when the service stops (nil: it runs to its end)
+	base context.Context
 	// testRead and testWait, in tests only: called when a read of the list starts and when a reader starts waiting for one
 	testRead, testWait func()
 	// productsStamp and products: feeds' RangeProducts as read under that stamp
@@ -510,7 +515,14 @@ func (a findingsFeeds) Vulns(ctx context.Context) ([]findings.Vuln, error) {
 		c.reading, c.readingStamp = ch, stamp
 		n, hook := c.reads, c.testRead
 		c.mu.Unlock()
-		return a.readShared(context.WithoutCancel(ctx), stamp, n, ch, hook) // the others wait for it: the first caller leaving ends nothing
+		// the others wait for it: the first caller leaving ends nothing, the service stopping does
+		rctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		if c.base != nil {
+			stop := context.AfterFunc(c.base, cancel) //nolint:contextcheck // the service's life ends the shared read, not the first caller's request
+			defer stop()
+		}
+		defer cancel()
+		return a.readShared(rctx, stamp, n, ch, hook)
 	}
 }
 
@@ -542,9 +554,10 @@ func (a findingsFeeds) readShared(ctx context.Context, stamp string, n uint64, c
 // warmKey marks the warm-reads job's reads: they are not a person's (noteAsk).
 type warmKey struct{}
 
-// noteAsk records a person's read of the kept data: the warm-reads job keeps it warm while someone uses findings.
+// noteAsk records a person's read of the kept data (a signed-in viewer's request, not a match pass, an event or a job): the
+// warm-reads job keeps it warm while someone looks at findings.
 func (c *vulnCache) noteAsk(ctx context.Context) {
-	if ctx.Value(warmKey{}) != nil {
+	if _, person := server.PrincipalFrom(ctx); !person {
 		return
 	}
 	now := time.Now()
@@ -664,9 +677,16 @@ func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings
 	}
 	view := make(map[string]*findings.Vuln, len(cves)) // this call's entries; nil: no entry
 	var miss []string
+	warm := ctx.Value(warmKey{}) != nil
+	if !warm && c.used == nil {
+		c.used = map[string]bool{}
+	}
 	for _, cve := range cves {
 		if _, done := view[cve]; done {
 			continue
+		}
+		if !warm {
+			c.used[cve] = true
 		}
 		v, ok := c.pinned[cve]
 		if !ok {
@@ -704,13 +724,19 @@ func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings
 	return out, nil
 }
 
-// refreshPinned reads again the entries of the CVEs kept now (whatever stamp they were read under) and puts them in at once under
+// refreshPinned reads again the entries of the kept CVEs read since its last run (whatever stamp they were read under) and puts them in at once under
 // stamp, the stamps read before: a reader never finds them missing while they are read (the warm-reads job, before they expire or
 // once a stamp moved). Nothing is put in when a stamp moved during the read.
 func (a findingsFeeds) refreshPinned(ctx context.Context, stamp string, now time.Time) error {
 	c := a.cache
 	c.mu.Lock()
-	cves := slices.Collect(maps.Keys(c.pinned))
+	var cves []string
+	for cve := range c.pinned {
+		if c.used[cve] { // the CVEs read since the last renewal: the others leave the kept set
+			cves = append(cves, cve)
+		}
+	}
+	c.used = nil
 	c.mu.Unlock()
 	if len(cves) == 0 {
 		return nil
@@ -1309,7 +1335,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	// resumes, a sensor's report) ever reads a build with the hand table alone and decides it differently from the next one.
 	learnWindowsReleases(ctx, *d)
 	inv := findingsInventory{d.Inventory}
-	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{base: ctx}}
 	if d.Reg != nil {
 		feed.on = func() bool { return d.Reg.Enabled("feeds") }
 	}

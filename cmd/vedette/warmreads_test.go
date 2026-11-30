@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/api/routes"
+	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/modules/findings"
 )
 
@@ -150,12 +153,13 @@ func TestWiringTheFirstReaderLeavingEndsNoRead(t *testing.T) {
 	}
 }
 
-// The warm-reads job reads at the start; then only while someone uses findings, once the stamps moved and stood still for one check,
-// and before the kept entries expire, which it reads again and puts in at once.
-func TestWarmReads_ReadsWhileSomeoneUsesFindings(t *testing.T) {
+// The warm-reads job reads at the start; then only while a signed-in person reads findings (a match pass does not count), once the
+// stamps moved and stood still for one check, and before the kept entries expire (not after), which it reads again and puts in at
+// once; an entry nobody read since the last renewal leaves the kept set.
+func TestWarmReads_ReadsWhileSomeoneLooksAtFindings(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
-	seedListed(t, s, "CVE-2026-91001")
+	seedListed(t, s, "CVE-2026-91001", "CVE-2026-91004")
 	now := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
 	feed := s.d.FindingsFeeds
 	feed.cache.now = func() time.Time { return now }
@@ -168,20 +172,27 @@ func TestWarmReads_ReadsWhileSomeoneUsesFindings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	person := server.WithPrincipal(t.Context(), server.Principal{ID: "u-1", Email: "it@acme.example", Role: routes.Viewer})
+	pin := func(ctx context.Context, cves ...string) {
+		t.Helper()
+		if _, err := feed.MatchSet(ctx, findings.NewMatchScope(nil, cves)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	run()
 	if reads.Load() != 1 {
 		t.Fatalf("the start: %d reads of the list, want 1", reads.Load())
 	}
 	seedListed(t, s, "CVE-2026-91002") // a pull
+	pin(t.Context(), "CVE-2026-91001") // a match pass's read: no person
+	base := reads.Load()
 	run()
 	run()
-	if reads.Load() != 1 {
-		t.Fatalf("nobody using findings: %d reads, want none after the start", reads.Load())
+	if reads.Load() != base {
+		t.Fatalf("nobody looking at findings: %d reads, want none", reads.Load()-base)
 	}
-	if _, err := feed.MatchSet(t.Context(), findings.NewMatchScope(nil, []string{"CVE-2026-91001"})); err != nil { // a person's read
-		t.Fatal(err)
-	}
-	base := reads.Load() // the person's read read the changed list itself
+	pin(person, "CVE-2026-91001", "CVE-2026-91004") // a person opens a list
+	base = reads.Load()
 	seedListed(t, s, "CVE-2026-91003")
 	run() // the stamps moved since the last check: a pull may still be writing
 	if reads.Load() != base {
@@ -191,23 +202,49 @@ func TestWarmReads_ReadsWhileSomeoneUsesFindings(t *testing.T) {
 	if reads.Load() != base+1 {
 		t.Fatalf("once the stamps stood still: %d reads, want 1", reads.Load()-base)
 	}
+	pin(person, "CVE-2026-91001") // read again; CVE-2026-91004 is not
 	feed.cache.mu.Lock()
 	at := feed.cache.pinnedAt
-	_, kept := feed.cache.pinned["CVE-2026-91001"]
 	feed.cache.mu.Unlock()
-	if !kept {
-		t.Fatal("the entry a person read is not kept")
-	}
 	now = at.Add(pinnedTTL - warmAhead) // before the entries expire
-	if _, err := feed.Vulns(t.Context()); err != nil {
-		t.Fatal(err)
-	}
 	run()
 	feed.cache.mu.Lock()
 	v, kept := feed.cache.pinned["CVE-2026-91001"]
+	_, unread := feed.cache.pinned["CVE-2026-91004"]
 	renewed := feed.cache.pinnedAt
 	feed.cache.mu.Unlock()
 	if !kept || v == nil || !renewed.Equal(now) {
 		t.Fatalf("before expiry: kept %v entry %v renewed at %v, want the entry read again at %v", kept, v != nil, renewed, now)
+	}
+	if unread {
+		t.Fatal("an entry nobody read since the last renewal is still kept")
+	}
+	now = renewed.Add(pinnedTTL) // expired, nobody read in between: left to the next person's read
+	pin(person)
+	run()
+	feed.cache.mu.Lock()
+	again := feed.cache.pinnedAt
+	feed.cache.mu.Unlock()
+	if !again.Equal(renewed) {
+		t.Fatalf("expired entries were renewed at %v", again)
+	}
+}
+
+// The service stopping ends the shared read: a shutdown does not wait for a read of the whole list.
+func TestWiringTheServiceStoppingEndsTheRead(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	seedListed(t, s, "CVE-2026-91041")
+	hold := make(chan struct{})
+	f := newListFeed(t, s, hold)
+	service, stop := context.WithCancel(t.Context())
+	f.cache.base = service
+	done := make(chan error, 1)
+	go func() { _, err := f.Vulns(t.Context()); done <- err }()
+	<-f.started
+	stop()
+	close(hold)
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("a read when the service stopped: %v, want it cancelled", err)
 	}
 }

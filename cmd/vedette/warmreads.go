@@ -15,10 +15,11 @@ import (
 // first click after a start, a pull or pinnedTTL waited 5 to 20 s on a small box while the warm one answers in under a second. The
 // warm-reads job reads them before anyone asks, checked every warmEvery:
 //   - at the start, always;
-//   - while someone used findings in the last warmWatched: once the stamps moved and then stood still for one check (a pull moves
-//     PullStamp with every page it writes), and warmAhead before the kept entries or records expire. The entries and records kept
-//     are read again and put in at once, so a reader never finds them missing.
-// Nobody using findings, nothing read: the next person's first read reads what it misses.
+//   - while a signed-in person read findings in the last warmWatched (a match pass, an event or a job does not count): once the
+//     stamps moved and then stood still for one check (a pull moves PullStamp with every page it writes), and warmAhead before the
+//     kept entries or records expire (not once they have). The kept entries and records read since the last renewal are read again
+//     and put in at once, so a reader never finds them missing; the others leave the kept set.
+// Nobody looking at findings, nothing read: the next person's first read reads what it misses.
 
 const (
 	warmEvery   = time.Minute
@@ -59,12 +60,17 @@ func (w *readWarmer) run(ctx context.Context, feed findingsFeeds, checker *possi
 	if c.now != nil {
 		now = c.now()
 	}
+	// about to expire, not expired yet: what expired unread is left to the next person's read
+	due := func(n int, at time.Time) bool {
+		age := now.Sub(at)
+		return n > 0 && age >= pinnedTTL-warmAhead && age < pinnedTTL
+	}
 	c.mu.Lock()
-	asked, aging := c.askedAt, len(c.pinned) > 0 && now.Sub(c.pinnedAt) >= pinnedTTL-warmAhead
+	asked, aging := c.askedAt, due(len(c.pinned), c.pinnedAt)
 	c.mu.Unlock()
 	if checker != nil && checker.records != nil {
 		checker.records.mu.Lock()
-		aging = aging || len(checker.records.m) > 0 && now.Sub(checker.records.at) >= pinnedTTL-warmAhead
+		aging = aging || due(len(checker.records.m), checker.records.at)
 		checker.records.mu.Unlock()
 	}
 	watched := !asked.IsZero() && now.Sub(asked) <= warmWatched

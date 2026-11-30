@@ -354,7 +354,7 @@ func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 	a := researchSetup(t, ai.ResearchEconomy, false)
 	la := &layerAnswers{by: map[string]string{"Quick": verdict("unsure", "low", "")}}
 	a.fake.research = la.answer
-	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"auto_read":true,"daily_reads":45}`, 200, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"auto_read":true,"daily_reads":45,"repeat_limit":null}`, 200, "")
 	var at []time.Time
 	for i := range 45 {
 		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {

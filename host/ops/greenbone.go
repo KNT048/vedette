@@ -22,8 +22,10 @@ import (
 // Greenbone's official compose project with `podman compose` and the docker-compose v2 provider, through the runner with fixed argv:
 //
 //	podman compose -p greenbone-community-edition -f /usr/lib/vedette/greenbone/compose.yaml -f /usr/lib/vedette/greenbone/compose.vedette.yaml
-//	    up -d | stop | stop gvmd | ps --services --status running | pull <the four feed services> | up -d <the four feed services>
+//	    [-f <state>/greenbone/compose.tags.yaml] up -d --quiet-pull | stop | stop gvmd | ps --services --status running
+//	    | pull --quiet <the four feed services> | up -d <the four feed services>
 //	podman compose version --short
+//	podman volume inspect --format {{.Mountpoint}} greenbone-community-edition_openvas_log_data_vol
 //	podman exec -u gvmd greenbone-community-edition-gvmd-1 timeout -k 5 60 gvmd --user=admin --new-password=<48 hex>
 //	podman image inspect --format {{.Id}} registry.community.greenbone.net/community/<feed or SCAP/CERT service> | podman rmi <64 hex>
 //	podman exec greenbone-community-edition-pg-gvm-1 psql -U gvmd -d gvmd [-At] -v ON_ERROR_STOP=1 --command=<gbSchemasSQL | gbDropSQL>
@@ -32,6 +34,8 @@ import (
 //	systemctl is-enabled | enable --now | start | is-active podman.socket
 //	apt-get update | apt-get ... --no-install-recommends install docker-compose-v2 (Ubuntu) or docker-compose (Debian)
 //
+// The third compose file is Greenbone's own tags of the pinned images, which the host writes only when Greenbone's registry no longer
+// has a pinned image (greenbone_images.go). The volume inspect finds the scanner's log, which the host bounds (greenbone_log.go).
 // The project is not Vedette's: its name, its volumes and its images are Greenbone's own, and install.sh --uninstall never names them.
 // The two compose files ship in the vedette-host package (deploy/greenbone): Greenbone's file, unmodified apart from the digest pins, and
 // Vedette's override (the gvmd socket on a host directory, the web interface and its helpers off, the SCAP and CERT data off, labels, a 10 MB log file and a
@@ -146,11 +150,17 @@ func gbComposeArgv(verb ...string) []string {
 	return append([]string{"compose", "-p", gbProject, "-f", gbComposeFile, "-f", gbOverrideFile}, verb...)
 }
 
-func gbUpArgv() []string       { return gbComposeArgv("up", "-d") }
+// gbUpArgv starts the project. --quiet-pull: without a terminal, docker-compose prints a line per progress step of every layer it
+// pulls (several GB on a first start), which would fill the runner's capture of stderr before the error that ends it.
+func gbUpArgv() []string       { return gbComposeArgv("up", "-d", "--quiet-pull") }
 func gbStopArgv() []string     { return gbComposeArgv("stop") }
 func gbStopGvmdArgv() []string { return gbComposeArgv("stop", "gvmd") }
 func gbPsArgv() []string       { return gbComposeArgv("ps", "--services", "--status", "running") }
-func gbPullFeedArgv() []string { return gbComposeArgv(append([]string{"pull"}, gbFeedServices...)...) }
+
+// gbPullFeedArgv pulls the feed images; --quiet for the reason of gbUpArgv's --quiet-pull.
+func gbPullFeedArgv() []string {
+	return gbComposeArgv(append([]string{"pull", "--quiet"}, gbFeedServices...)...)
+}
 func gbUpFeedArgv() []string {
 	return gbComposeArgv(append([]string{"up", "-d"}, gbFeedServices...)...)
 }
@@ -193,10 +203,15 @@ func gbLeanRmArgv(service string) []string {
 func gbVolumeExistsArgv(volume string) []string { return []string{"volume", "exists", volume} }
 func gbVolumeRmArgv(volume string) []string     { return []string{"volume", "rm", volume} }
 
-// isGreenbonePodmanArgv says whether args is one of the fixed podman shapes of the OpenVAS commands. The login's password must be
-// 48 lower-case hex characters; nothing else varies. (rmi <image ID> is validatePodman's own shape.)
-func isGreenbonePodmanArgv(args []string) bool {
-	fixed := [][]string{gbUpArgv(), gbStopArgv(), gbStopGvmdArgv(), gbPsArgv(), gbPullFeedArgv(), gbUpFeedArgv(), gbVersionArgv(), gbGvmdExistsArgv(), gbDropArgv(), gbSchemasArgv()}
+// isGreenbonePodmanArgv says whether args is one of the fixed podman shapes of the OpenVAS commands. Every compose shape also runs
+// with the third file (Greenbone's tags) at its one path in this state directory. The login's password must be 48 lower-case hex
+// characters; nothing else varies. (rmi <image ID> is validatePodman's own shape.)
+func isGreenbonePodmanArgv(stateDir string, args []string) bool {
+	compose := [][]string{gbUpArgv(), gbStopArgv(), gbStopGvmdArgv(), gbPsArgv(), gbPullFeedArgv(), gbUpFeedArgv()}
+	fixed := append(slices.Clone(compose), gbVersionArgv(), gbGvmdExistsArgv(), gbDropArgv(), gbSchemasArgv(), gbLogMountArgv())
+	for _, c := range compose {
+		fixed = append(fixed, gbWithTags(c, gbTagsPath(stateDir)))
+	}
 	for _, s := range gbFeedServices {
 		fixed = append(fixed, gbImageIDArgv(s))
 	}
@@ -310,6 +325,7 @@ func (o *Ops) gbOp(ctx context.Context, preempt bool, limit time.Duration, f fun
 			o.gbResyncStop()
 			o.gbResyncStop = nil
 		}
+		o.gbLogStopLocked() // and the looks at the scanner's log (gbLogLoop)
 	}
 	gen := o.gbGen
 	onQueue := o.gbOnQueue
@@ -367,23 +383,38 @@ func (o *Ops) gx() zapExecFn {
 
 // gbStep runs one call bounded by wait (or ctx, whichever ends first) and reports its exit code (-1 with the error when it could not run).
 func (o *Ops) gbStep(ctx context.Context, wait time.Duration, name string, args ...string) (string, int, error) {
+	out, _, code, err := o.gbStepE(ctx, wait, name, args...)
+	return out, code, err
+}
+
+// gbStepE is gbStep with what the program printed on stderr, for the log of a step that failed. The login's stderr is dropped here,
+// whatever its caller does: its argv holds the password, and gvmd may repeat what it was given.
+func (o *Ops) gbStepE(ctx context.Context, wait time.Duration, name string, args ...string) (string, []byte, int, error) {
 	cctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	res, code, err := o.gx()(cctx, name, nil, args...)
 	if err != nil {
-		return "", -1, err
+		return "", nil, -1, err
 	}
-	return string(res.Stdout), code, nil
+	stderr := res.Stderr
+	if slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--new-password=") }) {
+		stderr = nil
+	}
+	return string(res.Stdout), stderr, code, nil
 }
 
-// gbFailed logs what a step printed (never for the login, whose argv holds the password) and returns the failure the page shows.
-func (o *Ops) gbFailed(ctx context.Context, step string, code int, err error) error {
+// gbFailed logs what a step printed on stderr, bounded (gbStderr; never the login's: gbStepE drops it), and returns the failure the
+// page shows, which points at that log line.
+func (o *Ops) gbFailed(ctx context.Context, step string, code int, err error, stderr []byte) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	attrs := []any{"step", step, "exit_code", code}
 	if err != nil {
 		attrs = append(attrs, "error", err.Error())
+	}
+	if len(stderr) > 0 {
+		attrs = append(attrs, "stderr", gbStderr(stderr))
 	}
 	o.log.ErrorContext(ctx, "greenbone: a step failed", attrs...)
 	return fail(api.CodeGreenboneFailed, "OpenVAS: "+step+" failed. The box log has the details.")
@@ -412,9 +443,13 @@ func (o *Ops) gbUp(ctx context.Context, logf func(string), password string) erro
 		o.log.ErrorContext(ctx, "greenbone: the GMP password file", "error", err.Error()) // the path and the cause, never the value
 		return fail(api.CodeGreenboneFailed, "OpenVAS: the host could not write the GMP login for gvmd under "+filepath.Dir(gbPasswordShipped)+". The box log has the details.")
 	}
+	o.gbTagsStale(ctx, logf)
 	logf("starting OpenVAS (Greenbone Community Edition, project " + gbProject + "); the first start downloads several GB of images and the feed")
-	if _, code, err := o.gbStep(ctx, gbUpLimit, binPodman, gbUpArgv()...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "podman compose up", code, err)
+	if err := o.gbComposeUp(ctx, logf, "podman compose up"); err != nil {
+		return err
+	}
+	if err := o.gbLogCap(ctx); err != nil && ctx.Err() == nil {
+		o.log.WarnContext(ctx, "greenbone: could not look at the scanner's log; the host tries again every few minutes", "error", err.Error())
 	}
 	if err := o.gbRunning(ctx); err != nil {
 		return err
@@ -423,6 +458,7 @@ func (o *Ops) gbUp(ctx context.Context, logf func(string), password string) erro
 		return err
 	}
 	o.gbResyncStart(func() bool { return ctx.Err() == nil }, password) //nolint:contextcheck // the re-sync outlives the up on purpose: the process's context, ended by down or the next up
+	o.gbLogStart(func() bool { return ctx.Err() == nil })              //nolint:contextcheck // as the re-sync: the looks at the scanner's log run until the down
 	logf("OpenVAS runs; gvmd creates its admin user with Vedette's GMP login, and the host sets the login again in the background once gvmd has loaded its feed (an existing volume keeps its own)")
 	return nil
 }
@@ -457,8 +493,8 @@ func (o *Ops) gbLean(ctx context.Context, logf func(string)) error {
 			continue // no such container
 		}
 		ours[s] = strings.TrimSpace(out) == "vedette-host"
-		if _, code, err := o.gbStep(ctx, gbStepWait, binPodman, gbLeanRmArgv(s)...); err != nil || code != 0 {
-			o.gbLeanFailed(ctx, "removing the container of "+s, code, err)
+		if _, stderr, code, err := o.gbStepE(ctx, gbStepWait, binPodman, gbLeanRmArgv(s)...); err != nil || code != 0 {
+			o.gbLeanFailed(ctx, "removing the container of "+s, code, err, stderr)
 			continue
 		}
 		removed = append(removed, s)
@@ -475,12 +511,12 @@ func (o *Ops) gbLean(ctx context.Context, logf func(string)) error {
 		_, code, err := o.gbStep(ctx, gbStepWait, binPodman, gbVolumeExistsArgv(v)...)
 		if err != nil || code != 0 {
 			if code != 1 {
-				o.gbLeanFailed(ctx, "asking whether "+v+" exists", code, err)
+				o.gbLeanFailed(ctx, "asking whether "+v+" exists", code, err, nil)
 			}
 			continue
 		}
-		if _, code, err := o.gbStep(ctx, gbRemoveLimit, binPodman, gbVolumeRmArgv(v)...); err != nil || code != 0 {
-			o.gbLeanFailed(ctx, "removing the volume "+v, code, err)
+		if _, stderr, code, err := o.gbStepE(ctx, gbRemoveLimit, binPodman, gbVolumeRmArgv(v)...); err != nil || code != 0 {
+			o.gbLeanFailed(ctx, "removing the volume "+v, code, err, stderr)
 			continue
 		}
 		volumes = append(volumes, v)
@@ -496,8 +532,8 @@ func (o *Ops) gbLean(ctx context.Context, logf func(string)) error {
 			continue // no image of that tag
 		}
 		args, _ := rmiArgv(id)
-		if _, code, err := o.gbStep(ctx, gbStepWait, binPodman, args...); err != nil || code != 0 {
-			o.gbLeanFailed(ctx, "removing the image of "+s+" (another container may use it)", code, err)
+		if _, stderr, code, err := o.gbStepE(ctx, gbStepWait, binPodman, args...); err != nil || code != 0 {
+			o.gbLeanFailed(ctx, "removing the image of "+s+" (another container may use it)", code, err, stderr)
 			continue
 		}
 		images = append(images, gbRegistry+s)
@@ -517,8 +553,8 @@ func (o *Ops) gbLeanSchemas(ctx context.Context, logf func(string)) (bool, error
 		return false, ctx.Err()
 	}
 	logf("dropping the SCAP and CERT data in gvmd's database, which Vedette does not use; gvmd stops for this and starts again")
-	if _, code, err := o.gbStep(ctx, gbStepWait, binPodman, gbStopGvmdArgv()...); err != nil || code != 0 {
-		o.gbLeanFailed(ctx, "stopping gvmd", code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbStepWait, binPodman, o.gbc(gbStopGvmdArgv())...); err != nil || code != 0 {
+		o.gbLeanFailed(ctx, "stopping gvmd", code, err, stderr)
 		ok = false
 	} else if ctx.Err() == nil {
 		_, ok = o.gbPsql(ctx, gbRemoveLimit, gbDropArgv(), "dropping gvmd's SCAP and CERT schemas")
@@ -528,11 +564,11 @@ func (o *Ops) gbLeanSchemas(ctx context.Context, logf func(string)) (bool, error
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
-	if _, code, err := o.gbStep(ctx, gbUpLimit, binPodman, gbUpArgv()...); err != nil || code != 0 {
+	if err := o.gbComposeUp(ctx, logf, "podman compose up (gvmd again, after the SCAP and CERT data)"); err != nil {
 		if ctx.Err() != nil {
 			return false, ctx.Err()
 		}
-		return false, o.gbFailed(ctx, "podman compose up (gvmd again, after the SCAP and CERT data)", code, err)
+		return false, err
 	}
 	if err := o.gbRunning(ctx); err != nil {
 		return false, err
@@ -544,27 +580,31 @@ func (o *Ops) gbLeanSchemas(ctx context.Context, logf func(string)) (bool, error
 func (o *Ops) gbPsql(ctx context.Context, wait time.Duration, args []string, step string) (string, bool) {
 	var code int
 	var err error
+	var stderr []byte
 	for try := 1; ctx.Err() == nil; try++ {
 		var out string
-		if out, code, err = o.gbStep(ctx, wait, binPodman, args...); err == nil && code == 0 {
+		if out, stderr, code, err = o.gbStepE(ctx, wait, binPodman, args...); err == nil && code == 0 {
 			return out, true
 		}
 		if try == gbDropTries || !o.d.Sleep(ctx, gbDropEvery) {
 			break
 		}
 	}
-	o.gbLeanFailed(ctx, step, code, err)
+	o.gbLeanFailed(ctx, step, code, err, stderr)
 	return "", false
 }
 
 // gbLeanFailed logs a step of gbLean that did not work; the up goes on and the next one tries again.
-func (o *Ops) gbLeanFailed(ctx context.Context, step string, code int, err error) {
+func (o *Ops) gbLeanFailed(ctx context.Context, step string, code int, err error, stderr []byte) {
 	if ctx.Err() != nil {
 		return // the up's end, not a failed step
 	}
 	attrs := []any{"step", step, "exit_code", code}
 	if err != nil {
 		attrs = append(attrs, "error", err.Error())
+	}
+	if len(stderr) > 0 {
+		attrs = append(attrs, "stderr", gbStderr(stderr))
 	}
 	o.log.WarnContext(ctx, "greenbone: removing the SCAP and CERT data did not finish; the next start of OpenVAS tries again", attrs...)
 }
@@ -661,11 +701,15 @@ func (o *Ops) gbResume(ctx context.Context) {
 		}
 		return
 	}
-	out, code, err := o.gbStep(ctx, gbStepWait, binPodman, gbPsArgv()...)
+	out, code, err := o.gbStep(ctx, gbStepWait, binPodman, o.gbc(gbPsArgv())...)
 	if err != nil || code != 0 || !slices.Contains(strings.Fields(out), "gvmd") {
 		return
 	}
 	o.gbResyncStart(func() bool { return o.gbGen == gen && o.gbResyncStop == nil }, password) //nolint:contextcheck // the re-sync runs on the process's context (loopCtx), like ctx here
+	if err := o.gbLogCap(ctx); err != nil && ctx.Err() == nil {
+		o.log.WarnContext(ctx, "greenbone: could not look at the scanner's log; the host tries again every few minutes", "error", err.Error())
+	}
+	o.gbLogStart(func() bool { return o.gbGen == gen && o.gbLogStop == nil }) //nolint:contextcheck // as the re-sync
 }
 
 // gbPasswordRead reads the password file (never through a symlink, at most 64 bytes) and accepts only the 48 hex characters core makes.
@@ -739,11 +783,11 @@ func (o *Ops) gbGvmdExists(ctx context.Context) bool {
 func (o *Ops) gbPodmanSocketOn(ctx context.Context) error {
 	out, _, err := o.gbStep(ctx, gbStepWait, binSystemctl, argsPodmanSocketEnabled...)
 	if err != nil {
-		return o.gbFailed(ctx, "asking whether podman's API socket (podman.socket) is enabled", -1, err)
+		return o.gbFailed(ctx, "asking whether podman's API socket (podman.socket) is enabled", -1, err, nil)
 	}
 	if strings.TrimSpace(out) != "enabled" {
-		if _, code, err := o.gbStep(ctx, gbStepWait, binSystemctl, argsPodmanSocketEnable...); err != nil || code != 0 {
-			return o.gbFailed(ctx, "enabling podman's API socket (podman.socket), which docker-compose talks to,", code, err)
+		if _, stderr, code, err := o.gbStepE(ctx, gbStepWait, binSystemctl, argsPodmanSocketEnable...); err != nil || code != 0 {
+			return o.gbFailed(ctx, "enabling podman's API socket (podman.socket), which docker-compose talks to,", code, err, stderr)
 		}
 		if err := writeFileAtomic(o.stateFile(gbSocketMarker), []byte("vedette-host enabled podman.socket for OpenVAS; install.sh --uninstall disables it\n"), 0o600); err != nil {
 			o.log.ErrorContext(ctx, "greenbone: could not record that podman.socket was enabled", "error", err.Error())
@@ -753,11 +797,11 @@ func (o *Ops) gbPodmanSocketOn(ctx context.Context) error {
 	if out, code, err := o.gbStep(ctx, gbStepWait, binSystemctl, argsPodmanSocketActive...); err == nil && code == 0 && strings.TrimSpace(out) == "active" {
 		return nil
 	}
-	if _, code, err := o.gbStep(ctx, gbStepWait, binSystemctl, argsPodmanSocketStart...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "starting podman's API socket (podman.socket)", code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbStepWait, binSystemctl, argsPodmanSocketStart...); err != nil || code != 0 {
+		return o.gbFailed(ctx, "starting podman's API socket (podman.socket)", code, err, stderr)
 	}
-	if out, code, err := o.gbStep(ctx, gbStepWait, binSystemctl, argsPodmanSocketActive...); err != nil || code != 0 || strings.TrimSpace(out) != "active" {
-		return o.gbFailed(ctx, "checking that podman's API socket (podman.socket) is active", code, err)
+	if out, stderr, code, err := o.gbStepE(ctx, gbStepWait, binSystemctl, argsPodmanSocketActive...); err != nil || code != 0 || strings.TrimSpace(out) != "active" {
+		return o.gbFailed(ctx, "checking that podman's API socket (podman.socket) is active", code, err, stderr)
 	}
 	return nil
 }
@@ -781,11 +825,11 @@ func (o *Ops) gbProvider(ctx context.Context, logf func(string)) error {
 		return lockedRefusal()
 	}
 	logf("installing " + pkg + " (docker-compose v2, the compose provider of podman compose; no recommended packages)")
-	if _, code, err := o.gbStep(ctx, gbStepWait, binAptGet, argsUpdate...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "apt-get update before installing "+pkg, code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbStepWait, binAptGet, argsUpdate...); err != nil || code != 0 {
+		return o.gbFailed(ctx, "apt-get update before installing "+pkg, code, err, stderr)
 	}
-	if _, code, err := o.gbStep(ctx, gbAptWait, binAptGet, gbAptInstallArgv(pkg)...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "installing "+pkg, code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbAptWait, binAptGet, gbAptInstallArgv(pkg)...); err != nil || code != 0 {
+		return o.gbFailed(ctx, "installing "+pkg, code, err, stderr)
 	}
 	if !o.gbProviderOK(ctx) {
 		return fail(api.CodeGreenboneNoProvider, fmt.Sprintf("OpenVAS: %s is installed, but podman compose does not find docker-compose %d.%d.%d or newer.", pkg, gbProviderFloorM, gbProviderFloorN, gbProviderFloorP))
@@ -866,9 +910,9 @@ func gbDir(path string, uid, gid int, perm os.FileMode) error {
 }
 
 func (o *Ops) gbRunning(ctx context.Context) error {
-	out, code, err := o.gbStep(ctx, gbStepWait, binPodman, gbPsArgv()...)
+	out, stderr, code, err := o.gbStepE(ctx, gbStepWait, binPodman, o.gbc(gbPsArgv())...)
 	if err != nil || code != 0 {
-		return o.gbFailed(ctx, "podman compose ps", code, err)
+		return o.gbFailed(ctx, "podman compose ps", code, err, stderr)
 	}
 	running := strings.Fields(out)
 	var missing []string
@@ -886,12 +930,12 @@ func (o *Ops) gbRunning(ctx context.Context) error {
 
 func (o *Ops) gbDown(ctx context.Context, logf func(string)) error {
 	logf("stopping OpenVAS (its volumes, the feed and gvmd's database, are kept)")
-	if _, code, err := o.gbStep(ctx, gbDownLimit, binPodman, gbStopArgv()...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "podman compose stop", code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbDownLimit, binPodman, o.gbc(gbStopArgv())...); err != nil || code != 0 {
+		return o.gbFailed(ctx, "podman compose stop", code, err, stderr)
 	}
-	out, code, err := o.gbStep(ctx, gbStepWait, binPodman, gbPsArgv()...)
+	out, stderr, code, err := o.gbStepE(ctx, gbStepWait, binPodman, o.gbc(gbPsArgv())...)
 	if err != nil || code != 0 {
-		return o.gbFailed(ctx, "podman compose ps", code, err)
+		return o.gbFailed(ctx, "podman compose ps", code, err, stderr)
 	}
 	// compose stop leaves a service whose profile is off; ps lists it still (its orphans). The SCAP/CERT data containers of an
 	// earlier OpenVAS are removed at the next up (gbLean) and are not a failure of the down.
@@ -908,11 +952,11 @@ func (o *Ops) gbDown(ctx context.Context, logf func(string)) error {
 func (o *Ops) gbSyncFeed(ctx context.Context, logf func(string)) error {
 	before := o.gbFeedImageIDs(ctx)
 	logf("updating OpenVAS's feed: pulling " + strings.Join(gbFeedServices, ", "))
-	if _, code, err := o.gbStep(ctx, gbSyncLimit, binPodman, gbPullFeedArgv()...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "pulling the feed images", code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbSyncLimit, binPodman, o.gbc(gbPullFeedArgv())...); err != nil || code != 0 {
+		return o.gbFailed(ctx, "pulling the feed images", code, err, stderr)
 	}
-	if _, code, err := o.gbStep(ctx, gbSyncLimit, binPodman, gbUpFeedArgv()...); err != nil || code != 0 {
-		return o.gbFailed(ctx, "starting the feed services again", code, err)
+	if _, stderr, code, err := o.gbStepE(ctx, gbSyncLimit, binPodman, o.gbc(gbUpFeedArgv())...); err != nil || code != 0 {
+		return o.gbFailed(ctx, "starting the feed services again", code, err, stderr)
 	}
 	after := o.gbFeedImageIDs(ctx)
 	removed := 0

@@ -15,6 +15,11 @@ export function useSaveConfig() {
   const done = useInvalidateAi()
   return useMutation({ mutationFn: (b: ConfigInput) => api.put<AiConfigView>('/ai/config', b), onSuccess: done })
 }
+/** Resume background jobs paused by the hourly safety limit (admin). */
+export function useResumeBackground() {
+  const done = useInvalidateAi()
+  return useMutation({ mutationFn: () => api.post<{ resumed: boolean }>('/ai/pause/resume'), onSuccess: done })
+}
 export const useProfiles = (enabled = true) => useQuery({ queryKey: ['ai', 'profiles'], queryFn: () => api.get<{ items: AiProfile[] }>('/ai/profiles'), enabled })
 export function useSaveProfile() {
   const done = useInvalidateAi()

@@ -84,7 +84,8 @@
       "answer": "on the answer:"
     },
     "hooksHint": "Rephrase the question to need other data. An administrator can adjust the hooks in Settings, AI assistant, Hooks.",
-    "hooksLink": "Open the hooks"
+    "hooksLink": "Open the hooks",
+    "limitStopped": "The AI did not finish: a safety limit stopped it"
   },
   "meter": {
     "title": "Token meter",
@@ -863,6 +864,49 @@
       "askAdminProfile": "An administrator can raise or remove this profile's own limit in Settings, AI assistant."
     },
     "useUnlimited": "{{used}} tokens, unlimited"
+  },
+  "limits": {
+    "title": "Safety limits",
+    "description": "Stop AI spending that never ends, whatever the monthly budget is.",
+    "info": "These limits hold also when the monthly budget is unlimited. They stop a run that keeps calling the AI, a background job that keeps running on the same input, and a burst of spending in one hour. The defaults are about ten times what a busy box uses: one research of a CVE used at most about 700,000 tokens, and a busy hour about 2,500,000.",
+    "off": "Off: no limit.",
+    "lastHour": "The last hour: {{n}} tokens.",
+    "run_limit": {
+      "name": "Tokens one run may use",
+      "field": "Tokens a run",
+      "hint": "Default 2,000,000. One question with all its steps, or one background job.",
+      "info": "A run that reaches this stops and says so; the tokens it used are in the AI activity log. A question a person asks is limited too.",
+      "err": "Enter a whole number of tokens, at least 1."
+    },
+    "conversation_limit": {
+      "name": "Tokens one conversation may use",
+      "field": "Tokens a conversation",
+      "hint": "Default 3,000,000. All the questions of one Ask conversation.",
+      "info": "Past this a conversation takes no more questions: start a new one. A question that would pass it stops when the conversation's tokens are used.",
+      "err": "Enter a whole number of tokens, at least 1."
+    },
+    "repeat_limit": {
+      "name": "Runs a day on the same input",
+      "field": "Runs a day",
+      "hint": "Default 5. Background jobs only.",
+      "info": "A background job that runs again and again on exactly the same input (a retry, a restart or a schedule going round) is stopped for the rest of the day. What a person asks is not counted.",
+      "err": "Enter a whole number from 1 to 1,000."
+    },
+    "hourly_limit": {
+      "name": "Tokens an hour before background jobs pause",
+      "field": "Tokens an hour",
+      "hint": "Default 5,000,000. The whole box.",
+      "info": "Past this in one hour, background jobs (research, automatic reading, response plans) pause until an administrator resumes them, and the alert channels say so. Questions a person asks still run.",
+      "err": "Enter a whole number of tokens, at least 1."
+    },
+    "paused": {
+      "title": "Background AI jobs are paused",
+      "body": "The box used {{tokens}} AI tokens in an hour, more than the hourly limit of {{limit}}, so background jobs stopped at {{at}}. Questions a person asks still run.",
+      "info": "Check the AI activity log for what kept calling the AI. Resuming counts the hourly limit again from now.",
+      "resume": "Resume background jobs",
+      "resumed": "Background AI jobs resumed",
+      "askAdmin": "An administrator can resume them in Settings, AI assistant, Safety limits."
+    }
   },
   "chat": {
     "listLabel": "Your conversations",

@@ -123,6 +123,9 @@ type runSteps struct {
 	// target that stopped answering, an engine image not on the box yet): a run with one ends partly done, never done. Both under mu.
 	incomplete map[string]string
 	problems   []string
+	// short are the steps that cannot do all they should have whatever they do (a firewall answered the box with its block page):
+	// such a step ends partly done with its incomplete reason, even when it would be skipped. Under mu.
+	short map[string]bool
 
 	pmu      sync.Mutex
 	pending  map[string]string // the newest note of each running step, not written yet
@@ -133,7 +136,7 @@ type runSteps struct {
 }
 
 func (s *Service) newRunSteps(x *corerun.Exec, l *stepLog) *runSteps {
-	return &runSteps{x: x, log: s.cfg.Log, clock: s.clock, l: l, byKey: map[string]*runStep{}, pending: map[string]string{}, incomplete: map[string]string{}}
+	return &runSteps{x: x, log: s.cfg.Log, clock: s.clock, l: l, byKey: map[string]*runStep{}, pending: map[string]string{}, incomplete: map[string]string{}, short: map[string]bool{}}
 }
 
 // incompleteOn says the results of step key are incomplete, and why (each reason once, in the order given).
@@ -155,9 +158,30 @@ func (rs *runSteps) problem(why string) {
 	}
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
+	rs.problemLocked(why)
+}
+
+func (rs *runSteps) problemLocked(why string) {
 	if !slices.Contains(rs.problems, why) {
 		rs.problems = append(rs.problems, why)
 	}
+}
+
+// stepProblemLocked makes a step that ended partly done or failed a problem of the run, "<step>: <note>", unless a problem recorded
+// before already says it (the note holds it): the run's outcome follows every step, so no step can end short of what it should
+// have done while the run says done.
+func (rs *runSteps) stepProblemLocked(name, note string) {
+	note = strings.TrimSpace(note)
+	for _, p := range rs.problems {
+		if note != "" && strings.Contains(note, p) {
+			return
+		}
+	}
+	why := name + ": did not finish."
+	if note != "" {
+		why = name + ": " + note
+	}
+	rs.problemLocked(clipText(why, 500))
 }
 
 // result is res with the run's problems: a run that would end done with one ends partly done, its first problem (and how many more)
@@ -175,7 +199,7 @@ func (rs *runSteps) result(res corerun.Result) corerun.Result {
 	if n := len(rs.problems) - 1; n > 0 {
 		why = fmt.Sprintf("%s (and %s)", strings.TrimSuffix(why, "."), plural(n, "more problem"))
 	}
-	if res.Error != "" {
+	if res.Error != "" && !strings.Contains(why, res.Error) {
 		why = res.Error + "; " + why
 	}
 	return corerun.Result{Status: corerun.Partial, Error: clipText(why, 1000)}
@@ -334,9 +358,14 @@ func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Statu
 	if st.state != corerun.Running {
 		return
 	}
+	// own: the step ended short by itself (partly done or failed), not only by the incomplete reasons below, which record their own
+	// problem where they are said
+	own, ownNote := how == corerun.Partial || how == corerun.Failed, note
 	if why := rs.incomplete[key]; why != "" && (how == corerun.Done || how == corerun.Partial) { // a port stopped answering: never "done"
 		how = corerun.Partial
-		note = strings.TrimSpace(note + " " + why)
+		if !strings.Contains(note, why) {
+			note = strings.TrimSpace(note + " " + why)
+		}
 	}
 	c, cancel := wctx(ctx)
 	defer cancel()
@@ -349,6 +378,9 @@ func (rs *runSteps) endLocked(ctx context.Context, key string, how corerun.Statu
 		return
 	}
 	st.state, st.noted = how, note != ""
+	if own {
+		rs.stepProblemLocked(st.name, ownNote)
+	}
 	rs.dropPending(key)
 	word := map[corerun.Status]string{corerun.Done: "Done", corerun.Partial: "Partly done", corerun.Failed: "Failed", corerun.Stopped: "Stopped"}[how]
 	level := map[corerun.Status]corerun.Level{corerun.Done: corerun.Info, corerun.Partial: corerun.Warn, corerun.Failed: corerun.Error, corerun.Stopped: corerun.Warn}[how]
@@ -391,6 +423,10 @@ func (rs *runSteps) skip(ctx context.Context, key, note string) {
 func (rs *runSteps) skipLocked(ctx context.Context, key, note string, counts bool) {
 	st := rs.byKey[key]
 	if st == nil || (st.state != corerun.Queued && st.state != corerun.Running) { // a step that started may find it cannot run
+		return
+	}
+	if rs.short[key] && counts { // it could not do what it should have: partly done with why, never skipped as not needed
+		rs.endLocked(ctx, key, corerun.Done, note)
 		return
 	}
 	rs.dropPending(key)
@@ -631,6 +667,20 @@ func incomplete(ctx context.Context, key, why string) {
 		a.rs.incompleteOn(a.key, why)
 		a.rs.problem(why)
 	}
+}
+
+// shortOn says step key cannot do all it should have, whatever it does, and why (a firewall answered the box with its block page
+// where the step would read the site): the step ends partly done with why, even when it would be skipped, and the run is partly done.
+func shortOn(ctx context.Context, key, why string) {
+	rs := runStepsOf(ctx)
+	if rs == nil || why == "" {
+		return
+	}
+	rs.incompleteOn(key, why)
+	rs.problem(why)
+	rs.mu.Lock()
+	rs.short[key] = true
+	rs.mu.Unlock()
 }
 
 // The words of the phases, in a note.

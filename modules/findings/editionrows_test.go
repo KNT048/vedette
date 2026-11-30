@@ -31,9 +31,12 @@ func TestInstallAttrs_AnEditionTheRowsDoNotNameIsNotRuledOut(t *testing.T) {
 		{"ESR build, normal-release row the version is past", esrBuild, []Affected{row(plain, "", "30.0")}, 0, true, true},
 		{"ESR build, an ESR row spans its line", esrBuild, []Affected{row(plain, "", "50.0"), row(esr, "35.0", "35.6.0")}, 0, false, false},
 		{"ESR build, ESR rows of other lines only", esrBuild, []Affected{row(plain, "", "50.0"), row(esr, "45.0", "45.2.0")}, 0, true, true},
+		// the CVE states its ESR lines: a version past the normal release's row is read by that row, as an end-of-life line always was
+		{"ESR build, ESR rows of other lines, past the normal row", esrBuild, []Affected{row(plain, "", "30.0"), row(esr, "45.0", "45.2.0")}, 0, true, false},
 		{"normal build, ESR rows only", plainBuild, []Affected{row(esr, "", "40.6.0")}, 0, true, true},
 		{"normal build, ESR row the version is past", plainBuild, []Affected{row(esr, "", "20.0")}, 0, true, true},
 		{"normal build, a normal-release row too", plainBuild, []Affected{row(esr, "", "40.6.0"), row(plain, "", "50.0")}, 0, false, false},
+		{"normal build, a row of every edition too", plainBuild, []Affected{row(esr, "", "40.6.0"), row("cpe:2.3:a:examplesoft:lanternview:*:*:*:*:*:*:*:*", "", "50.0")}, 0, false, false},
 	} {
 		v := Vuln{CVE: "CVE-2099-0401", Affected: tc.rows}
 		sib := siblingsOf(&v)

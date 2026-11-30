@@ -266,7 +266,7 @@ type siblings struct {
 	// esrLines: by product, the ESR lines (start and end majors) each of its "esr" rows spans; a row with no start reaches every older
 	// line, one with no end every newer one. A product with no "esr" row is absent.
 	esrLines map[string][][2]uint64
-	// plainRows: the products with a row of the normal release ("-" in sw_edition).
+	// plainRows: the products with a row that speaks for the normal release: "-" in sw_edition, or no edition pinned.
 	plainRows map[string]bool
 }
 
@@ -286,25 +286,32 @@ func (s *siblings) of(c CPE) [11]map[string]bool {
 	return [11]map[string]bool{}
 }
 
-// esrLineUnlisted says no "esr" row of c's product spans ESR line line: the product has no "esr" row at all, or none reaching that
-// line. Mozilla lists supported ESR lines only, so an end-of-life one (older than every listed line, or between them) is absent
-// whether or not its code has the flaw; and NVD's rows may name the normal release alone while the vendor's advisory states a fix on
-// an ESR line too (CVE-2026-8388: "fixed in Firefox 150.0.3, Firefox ESR 115.36, Firefox ESR 140.11", with one row, "-" before
-// 150.0.3). Either way the rows say nothing of the line. False when the line is not read (0) and the product has "esr" rows.
+// esrLineUnlisted says the CVE has "esr" rows of c's product and none of them spans ESR line line: Mozilla lists supported ESR lines
+// only, so an end-of-life one (older than every listed line, or between them) is absent whether or not its code has the flaw. False
+// when the product has no "esr" row (esrUnlisted says that).
 func (s *siblings) esrLineUnlisted(c CPE, line uint64) bool {
-	if s == nil || s.v == nil {
+	if s == nil || s.v == nil || line == 0 {
 		return false
 	}
 	s.of(c)
 	spans, ok := s.esrLines[c.Vendor.Value+":"+c.Product.Value]
-	if !ok {
-		return true
-	}
-	return line != 0 && !slices.ContainsFunc(spans, func(sp [2]uint64) bool { return sp[0] <= line && line <= sp[1] })
+	return ok && !slices.ContainsFunc(spans, func(sp [2]uint64) bool { return sp[0] <= line && line <= sp[1] })
 }
 
-// plainUnlisted says c's product has no row of the normal release ("-" in sw_edition): its rows name the ESR alone, which says
-// nothing of the normal release (its code may be newer, or its fix earlier).
+// esrUnlisted says c's product has no "esr" row at all: NVD's rows may name the normal release alone while the vendor's advisory
+// states a fix on an ESR line too (CVE-2026-8388: "fixed in Firefox 150.0.3, Firefox ESR 115.36, Firefox ESR 140.11", with one row,
+// "-" before 150.0.3), so they say nothing of any ESR build.
+func (s *siblings) esrUnlisted(c CPE) bool {
+	if s == nil || s.v == nil {
+		return false
+	}
+	s.of(c)
+	_, ok := s.esrLines[c.Vendor.Value+":"+c.Product.Value]
+	return !ok
+}
+
+// plainUnlisted says c's product has no row that speaks for the normal release ("-" in sw_edition, or no edition pinned): its rows
+// name the ESR alone, which says nothing of the normal release (its code may be newer, or its fix earlier).
 func (s *siblings) plainUnlisted(c CPE) bool {
 	if s == nil || s.v == nil {
 		return false
@@ -329,7 +336,7 @@ func (s *siblings) read() map[string]*[11]map[string]bool {
 			continue
 		}
 		k := c.Vendor.Value + ":" + c.Product.Value
-		if c.fields()[attrSWEdition].Kind == NA {
+		if e := c.fields()[attrSWEdition].Kind; e == NA || e == Any {
 			s.plainRows[k] = true
 		}
 		if lit, _ := c.fields()[attrSWEdition].Literal(); c.fields()[attrSWEdition].Kind == Value && strings.EqualFold(lit, mozillaESR) {
@@ -382,6 +389,8 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 			case val != mozillaESR && val != mozillaPlain:
 			case val != at.edition && at.otherEditionOnly(val, c, sib):
 				// rows of the other edition only: they say nothing of this build, so the row stays pinned (eval reads it as unknown)
+			case val == mozillaPlain && at.edition == mozillaESR && sib.esrLineUnlisted(c, at.esrLine):
+				// an ESR line no ESR row spans (end-of-life): their silence about it is no proof, so the plain row stays pinned
 			case val != at.edition:
 				return c, false
 			default:
@@ -457,8 +466,8 @@ func (in swInfo) eval(c CPE, r VersionRange, ver string, sib *siblings) (Tri, Ve
 }
 
 // unspoken says NVD row c pins the other Mozilla edition than the line's (sw_edition "-" for an ESR build, "esr" for a normal
-// release) and the CVE's rows of its product say nothing of the line's own edition: for an ESR build no "esr" row spans its line
-// (esrLineUnlisted), for a normal release no row is of the normal release (plainUnlisted). Such a row is about another build, yet
+// release) and the CVE's rows of its product say nothing of the line's own edition at all: for an ESR build no "esr" row
+// (esrUnlisted), for a normal release no row that speaks for it (plainUnlisted). Such a row is about another build, yet
 // it rules this one out no more than in: whatever the version, it states nothing about it (eval reads it as unknown), and the pair
 // stays undecided until a source states the line's own edition. An attribute the line's own CPE states is left to pinnedAttrs.
 func (at installAttrs) unspoken(c CPE, sw CPE, hasSW bool, sib *siblings) bool {
@@ -478,7 +487,7 @@ func (at installAttrs) unspoken(c CPE, sw CPE, hasSW bool, sib *siblings) bool {
 func (at installAttrs) otherEditionOnly(val string, c CPE, sib *siblings) bool {
 	switch {
 	case val == mozillaPlain && at.edition == mozillaESR:
-		return sib.esrLineUnlisted(c, at.esrLine)
+		return sib.esrUnlisted(c)
 	case val == mozillaESR && at.edition == mozillaPlain:
 		return sib.plainUnlisted(c)
 	}
@@ -600,6 +609,9 @@ func blockingAttribute(in swInfo, v Vuln, key []identity) string {
 		}
 		for i, name := range map[int]string{attrEdition: AttrEdition, attrSWEdition: AttrEdition, attrTargetHW: AttrArchitecture, attrTargetSW: AttrPlatform} {
 			if f[i].Kind != Any && (!in.hasCPE || !attrMatch(*f[i], *sf[i])) {
+				if i == attrSWEdition && in.install.edition == mozillaESR && sib.esrLineUnlisted(c, in.install.esrLine) {
+					name = AttrUnlistedLine // the plain row judge kept pinned: the edition is known, the line is not listed
+				}
 				found[name] = true
 			}
 		}

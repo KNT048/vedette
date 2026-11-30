@@ -211,11 +211,7 @@ export function ReviewTab() {
   const configured = config.data?.configured !== false
   return (
     <QueryState query={q}>
-      {() => !all.length ? (
-        <EmptyState title={t('review.empty')}>{configured ? t('review.emptyBody') : (
-          <>{t('review.noAi')} <Link to="/settings/ai" className="text-accent underline underline-offset-4">{t('review.noAiLink')}</Link></>
-        )}</EmptyState>
-      ) : (
+      {() => (
         <div className="grid gap-3">
           <ListToolbar label={t('review.filters')}>
             <Select className="w-full sm:w-auto" aria-label={t('review.filterDevice')} value={f.device} onChange={(e) => set('device', e.target.value)}>
@@ -236,7 +232,8 @@ export function ReviewTab() {
               <option value="unchecked">{t('review.evidenceUnchecked')}</option>
             </Select>
           </ListToolbar>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-rule bg-surface px-3 py-2 text-sm" data-testid="review-bar">
+          {/* nothing to review: no bar to select or confirm none (docs/UI.md §0.3); the list keeps its filters above its empty state */}
+          {all.length ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-rule bg-surface px-3 py-2 text-sm" data-testid="review-bar">
             <label className="flex items-center gap-2">
               <Checkbox checked={allPicked ? true : selected.length ? 'indeterminate' : false} disabled={!selectable.length}
                 onCheckedChange={(v) => setPicked(v === true ? new Set(selectable.map(keyOf)) : new Set())} />
@@ -251,9 +248,12 @@ export function ReviewTab() {
             <Button size="sm" variant="primary" className="ml-auto" disabled={!operator || !toConfirm.length}
               title={operator ? (toConfirm.length ? undefined : t('review.nothingToConfirm')) : t('common:needRole', { role: t('common:role.operator') })}
               onClick={() => setAsking({ rows: toConfirm, acknowledged: true })}>{t('review.confirmSelected', { count: toConfirm.length })}</Button>
-          </div>
+          </div> : null}
           <DataTable urlKey="review" caption={t('review.caption')} data={rows} columns={columns} pageSize={25}
             summary={t('review.summary', { count: rows.length, exploited: rows.filter((r) => r.exploited).length })} filtered={rows.length !== all.length} onClearFilters={() => setF(NONE)}
+            empty={<EmptyState title={t('review.empty')}>{configured ? t('review.emptyBody') : (
+              <>{t('review.noAi')} <Link to="/settings/ai" className="text-accent underline underline-offset-4">{t('review.noAiLink')}</Link></>
+            )}</EmptyState>}
             list={(r) => <ReviewRow r={r} picked={picked.has(keyOf(r)) && pickable(r)} pickable={pickable(r)} onPick={(v) => pick(r, v)} onConfirm={() => setAsking({ rows: [r], acknowledged: false })} />} />
           {asking ? <ConfirmDialog rows={asking.rows} acknowledged={asking.acknowledged} onClose={() => setAsking(null)}
             onDone={() => { setPicked((p) => { const n = new Set(p); asking.rows.forEach((r) => n.delete(keyOf(r))); return n }); setAsking(null) }} /> : null}

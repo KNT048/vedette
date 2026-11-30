@@ -67,8 +67,9 @@ function Inner({ items }: { items: Token[] }) {
         ) : null}
       </Dialog>
 
-      {items.length === 0 ? <EmptyState title={t('token.emptyTitle')} action={addButton}>{t('token.emptyBody')}</EmptyState> : (
-        <DataTable urlKey="honey-tokens" caption={t('token.listLabel')} data={items} columns={searchCols} pageSize={25} actions={addButton}
+      {/* none yet: the empty state under the list's search and its Add button */}
+      <DataTable urlKey="honey-tokens" caption={t('token.listLabel')} data={items} columns={searchCols} pageSize={25} actions={addButton}
+        empty={<EmptyState title={t('token.emptyTitle')}>{t('token.emptyBody')}</EmptyState>}
           list={(k) => (
             <ListRow title={k.name} badges={<><Chip tone="accent">{t(`token.type.${k.type}`)}</Chip>{k.type === 'dns' ? <Chip tone="warn">{t('token.noAlert')}</Chip> : null}</>}
               meta={[t('token.plantedAt', { where: k.plant_at }), k.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(k.last_triggered_at), count: k.triggers }) : t('token.never')]}
@@ -95,7 +96,6 @@ function Inner({ items }: { items: Token[] }) {
               </div>
             </ListRow>
           )} />
-      )}
     </div>
   )
 }

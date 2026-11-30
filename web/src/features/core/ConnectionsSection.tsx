@@ -62,16 +62,12 @@ export default function ConnectionsSection() {
         <span className="inline-flex flex-wrap items-center gap-1">{t('connections.privacyNote')} <Link className="text-accent underline underline-offset-4" to="/settings/privacy#flow-12">{t('connections.privacyLink')}</Link><InfoTip topic={t('connections.privacyNote')}>{t('connections.privacyNoteInfo')}</InfoTip></span>
       </Notice>
       <QueryState query={conns}>
-        {({ items }) => items.length === 0 ? (
-          <EmptyState title={t('connections.empty')} info={t('connections.emptyInfo')} action={<Button id="connections-add" variant="primary" onClick={() => setEdit('new')}>{t('connections.add')}</Button>}>{t('connections.emptyBody')}</EmptyState>
-        ) : (
-          <>
-          {/* The list's toolbar: its count and Add connection (with none, the empty state carries Add) */}
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="text-meta text-muted tabular-nums">{t('connections.count', { count: items.length })}</span>
-            <Button id="connections-add" variant="primary" className="ml-auto" onClick={() => setEdit('new')}>{t('connections.add')}</Button>
-          </div>
+        {({ items }) => (
+          // The list's toolbar holds Add connection, also when there is none yet; its count line is the list's summary
           <DataTable urlKey="connections" caption={t('connections.title')} data={items} columns={searchCols} pageSize={25}
+            summary={t('connections.count', { count: items.length })}
+            actions={<Button id="connections-add" variant="primary" onClick={() => setEdit('new')}>{t('connections.add')}</Button>}
+            empty={<EmptyState title={t('connections.empty')} info={t('connections.emptyInfo')}>{t('connections.emptyBody')}</EmptyState>}
             list={(c) => {
               const unsupported = c.kind === 'mcp-stdio'
               const mcp = c.kind === 'mcp-http'
@@ -129,7 +125,6 @@ export default function ConnectionsSection() {
                 </ListRow>
               )
             }} />
-          </>
         )}
       </QueryState>
       {edit ? <ConnDialog conn={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={() => setResult(null)} /> : null}

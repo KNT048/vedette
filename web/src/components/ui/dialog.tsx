@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/common/InfoTip'
+import { ApiError } from '@/lib/api'
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -45,8 +46,30 @@ export function DialogContent({ className, children, title, description, info, w
   )
 }
 
-export function DialogFooter({ className, ...props }: ComponentProps<'div'>) {
-  return <div className={cn('flex flex-wrap justify-end gap-2 pt-2', className)} {...props} />
+/** What `DialogFooter` reads of a mutation (a `useMutation` result fits as it is). `error` may also be a sentence the dialog wrote. */
+export type DialogFailure = { error: unknown; submittedAt: number }
+
+/**
+ * The dialog's buttons, right-aligned, primary last. `error`: the mutation(s) the dialog's action runs. When one fails, its message
+ * shows in the dialog above the buttons (role="alert"), and the dialog stays open, so the person sees what went wrong beside what they
+ * chose and can try again or cancel (docs/UI.md §8). Only a failure submitted while this dialog was open shows: an error left on a
+ * shared mutation from an earlier opening does not come back. Guard: src/test/dialogErrorGuard.test.ts.
+ */
+export function DialogFooter({ className, error, children, ...props }: ComponentProps<'div'> & { error?: DialogFailure | readonly DialogFailure[] }) {
+  const { t } = useTranslation()
+  const [openedAt] = useState(() => Date.now()) // the content mounts on each opening
+  const failed = ([] as DialogFailure[]).concat(error ?? []).filter((m) => m.error && m.submittedAt >= openedAt)
+    .sort((a, b) => b.submittedAt - a.submittedAt)[0]
+  // The server's own words (an ApiError), or a sentence the dialog wrote itself (a string). Any other error (the network dropped while
+  // the box restarted, a bug) would show a browser's or a program's words, so it gets the plain sentence instead.
+  const message = !failed ? null : typeof failed.error === 'string' ? failed.error
+    : failed.error instanceof ApiError && failed.error.message ? failed.error.message : t('error.unknown')
+  return (
+    <div className={cn('flex flex-wrap justify-end gap-2 pt-2', className)} {...props}>
+      {message ? <p role="alert" className="basis-full text-meta text-danger">{message}</p> : null}
+      {children}
+    </div>
+  )
 }
 
 /** The phone menu (docs/UI.md §2): a left drawer, 288 px (max 85 vw), full height, focus trapped. A link inside closes it through

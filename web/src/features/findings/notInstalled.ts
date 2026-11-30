@@ -40,7 +40,7 @@ export function useNotInstalled(assetId: string) {
     }
     return out
   }
-  return { mark, isPending: act.notInstalled.isPending }
+  return { mark, isPending: act.notInstalled.isPending, request: act.notInstalled } // request: what a dialog's footer reads for a refusal
 }
 
 /** "OpenSSH is marked not installed on router-1. 2 findings closed. 1 stays open: a scan confirmed it." */

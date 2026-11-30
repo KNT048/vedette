@@ -23,7 +23,7 @@ import (
 
 // OsqueryVersion is the osquery release the box ships and the scripts install. It equals OSQUERY_VERSION of
 // web/src/features/inventory/installScripts.ts and OSQUERY_VERSION of deploy/osquery/PINS (TestInstall_VersionsAgree).
-const OsqueryVersion = "5.12.1"
+const OsqueryVersion = "5.24.1"
 
 // The install scripts are the templates of the GUI (web/src/features/inventory/scripts/), copied here because go:embed cannot reach
 // ../web; TestInstall_ScriptsEqualTheGUI fails when the copy and the GUI differ after the placeholders are filled.

@@ -7,22 +7,23 @@
 # package hashes in one commit, then `make core-image` (the build checks the hashes) and a local run against a real
 # osqueryd.
 #
-# Source of the hashes (2026-11-11): the three files of the official release https://github.com/osquery/osquery/releases/tag/5.12.1
-# (osquery_5.12.1-1.linux_amd64.deb 30579058 bytes, osquery-5.12.1-1.linux.x86_64.rpm 30439995 bytes, osquery-5.12.1.msi 18853888 bytes)
-# downloaded over HTTPS from github.com/osquery/osquery/releases/download/5.12.1/ and hashed with sha256sum. The release publishes no checksum
-# file and no asset digest (gh api repos/osquery/osquery/releases/tags/5.12.1: digest empty), so the same three files were also downloaded from the
-# official package site (https://pkg.osquery.io/deb/, /rpm/, /windows/) and gave the same three hashes.
-# The two arm64 Linux packages (osquery_5.12.1-1.linux_arm64.deb 28510972 bytes, osquery-5.12.1-1.linux.aarch64.rpm 28457612
-# bytes) were pinned the same way: downloaded from the release and from https://pkg.osquery.io/deb/ and /rpm/, same hashes from both.
-# Measured cost (2026-11-12, make core-image): the osquery layer is 79.9 MB, the whole core image 127 MB; the two arm64 packages add 57 MB.
-OSQUERY_VERSION=5.12.1
-OSQUERY_DEB_AMD64_SHA256=051c287741d71b09184cb6bc53065cda972e3c27592b1e558696aaec9f0eb013
-OSQUERY_RPM_X86_64_SHA256=eb3dccd38dec8f92bfd8616fd24f1210486f5f02ffc9d6c016827ab668f67c08
-OSQUERY_DEB_ARM64_SHA256=f6ccad777beef51a86444cb917a5b2063b8477e32dbb4bd994bc5f4e9704c863
-OSQUERY_RPM_AARCH64_SHA256=c77cd97b6039c24a2553a00eb8e87334c5a27072a73349412369674d69dd8111
-OSQUERY_MSI_SHA256=e9b0acfee492bd375714dc3d92d477272623b301b31a459fcc989cc6aa7dd0c0
-# The licence texts shipped next to the packages (core image, /usr/share/doc/vedette/osquery/): the files of the osquery 5.12.1 source tree
-# (https://github.com/osquery/osquery/tree/5.12.1: LICENSE, LICENSE-Apache-2.0, LICENSE-GPL-2.0), copied unmodified into deploy/osquery/ on 2026-11-12;
+# Source of the hashes (2026-11-30): the five package files of the official release https://github.com/osquery/osquery/releases/tag/5.24.1
+# (osquery_5.24.1-1.linux_amd64.deb 29865994 bytes, osquery-5.24.1-1.linux.x86_64.rpm 29736325 bytes, osquery_5.24.1-1.linux_arm64.deb
+# 27773414 bytes, osquery-5.24.1-1.linux.aarch64.rpm 27723013 bytes, osquery-5.24.1.msi 20844544 bytes) downloaded over HTTPS from
+# github.com/osquery/osquery/releases/download/5.24.1/ and hashed with sha256sum. Two more sources gave the same five hashes: the asset
+# digests GitHub records for the release (gh api repos/osquery/osquery/releases/tags/5.24.1, field digest; the release publishes no
+# checksum file), and the same five files downloaded from the official package site (https://pkg.osquery.io/deb/, /rpm/, /windows/).
+# Measured cost (2026-11-12, make core-image, osquery 5.12.1): the osquery layer was 79.9 MB, the whole core image 127 MB; the two arm64
+# packages added 57 MB. The five 5.24.1 files are 135943290 bytes together, 0.9 MB less than the five 5.12.1 files.
+OSQUERY_VERSION=5.24.1
+OSQUERY_DEB_AMD64_SHA256=c6a37aec1156712cce0fafeb01a3697a2b73a1863a2b39fc3473b07600aea68d
+OSQUERY_RPM_X86_64_SHA256=e0ba6a45327a5abdfa42b4ae9f37637af5c4006d588061940668358f80d59244
+OSQUERY_DEB_ARM64_SHA256=6a14f55b8be802e1e9b10108295ce7df82437e02161f28030ce71711fbf27a64
+OSQUERY_RPM_AARCH64_SHA256=e6cb11f99fde4329edfaf0000aa57997fe52365251848f9f47780e4446b8eea9
+OSQUERY_MSI_SHA256=36cc35dea559270c48040d894adde22785150bd2fcfe8f2489b86ead4688b004
+# The licence texts shipped next to the packages (core image, /usr/share/doc/vedette/osquery/): the files of the osquery source tree
+# (LICENSE, LICENSE-Apache-2.0, LICENSE-GPL-2.0), copied unmodified into deploy/osquery/ from tag 5.12.1 on 2026-11-12; the three files of
+# tag 5.24.1 (https://github.com/osquery/osquery/tree/5.24.1) are byte-for-byte the same (same three hashes, checked 2026-11-30);
 # the core build checks each against the hash below. To bump: replace the three files from the new tag and these three hashes with the others.
 OSQUERY_LICENSE_SHA256=8412c04ff027b7c95c9f9f44b4feb321a0416b1c0124f69637d31d0a0de8df3a
 OSQUERY_LICENSE_APACHE_SHA256=c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08

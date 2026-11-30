@@ -22,7 +22,7 @@ func learn26(t *testing.T) {
 	}
 }
 
-// A test box's DESKTOP-55UKKFV, Windows 11 Pro 10.0.26300.9974: once the box learned 26H2 from Microsoft's list, its Windows entries
+// DESKTOP-0A1B2C3, Windows 11 Pro 10.0.26300.9974: once the box learned 26H2 from Microsoft's list, its Windows entries
 // are decided by build. NVD's rows of 24H2 and 25H2 decide with the device's revision (one line, one monthly update), and its own
 // rows once NVD names windows_11_26h2.
 func TestMatchAsset_LearnedRelease(t *testing.T) {
@@ -92,7 +92,7 @@ func TestMatchAsset_OtherLineIsNoSuccessor(t *testing.T) {
 // checked", and says it is not a release Vedette knows: Microsoft publishes no fixed builds for Insider builds.
 func TestMatchAsset_InsiderBuildStaysUnchecked(t *testing.T) {
 	learn26(t)
-	a := desktop55()
+	a := desktopWin11()
 	a.OS = "Microsoft Windows 11 Pro 10.0.27950.1000"
 	a.Software[0].Product, a.Software[0].Version = "Windows (build 27950)", "10.0.27950.1000"
 	v := cve62215

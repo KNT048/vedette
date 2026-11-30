@@ -31,7 +31,6 @@ export function OutsidePanel({ node: target }: { node: TargetNode }) {
   function send() {
     check.mutate(target.id, {
       onSuccess: () => { setConfirm(false); toast.success(t('outside.toast', { ip: target.value })) },
-      onError: (e) => { setConfirm(false); toast.error(e instanceof Error ? e.message : String(e)) },
     })
   }
   return (
@@ -43,7 +42,7 @@ export function OutsidePanel({ node: target }: { node: TargetNode }) {
         <DialogContent title={t('outside.confirmTitle', { ip: target.value })} description={t('outside.confirmBody', { ip: target.value })} info={t('outside.confirmBodyInfo', { ip: target.value })}>
           {/* The box may re-check its IP first (5 rounds, 5 s each at most), then Shodan answers within 10 s */}
           <BusyNote busy={check.isPending}>{t('outside.waiting')}</BusyNote>
-          <DialogFooter>
+          <DialogFooter error={check}>
             <Button onClick={() => setConfirm(false)} disabled={check.isPending}>{t('common:cancel')}</Button>
             <Button variant="primary" onClick={send} busy={check.isPending} busyLabel={t('common:busy.sending')}>{t('outside.send')}</Button>
           </DialogFooter>

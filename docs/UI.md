@@ -292,6 +292,10 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   `text-base` 600, one-line description, ⓘ; footer right-aligned, primary last; Esc and the 40/32 px close; focus returns to
   the opener. A form of more than about 6 fields, or one the user may leave half done, is a page, not a dialog
   ([Primer Dialog](https://primer.style/product/components/dialog/)). Destructive confirms name object and verb, never "Are you sure?".
+  When the dialog's action fails, the dialog stays open and says why above its buttons (`DialogFooter error={mutation}`,
+  `role="alert"`; only a failure from this opening shows), not only in a toast that vanishes with the dialog. It shows the
+  server's message, or a plain "Something went wrong" for a network or program error. It closes on success.
+  Guard: `web/src/test/dialogErrorGuard.test.ts`.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 

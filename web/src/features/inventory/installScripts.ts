@@ -11,7 +11,7 @@
 // PACKAGE NAMES mirrored by the box (following the osquery release file names on GitHub; a real backend must match): osquery_<ver>-1.linux_amd64.deb, osquery-<ver>-1.linux.x86_64.rpm,
 // osquery_<ver>-1.linux_arm64.deb, osquery-<ver>-1.linux.aarch64.rpm, osquery-<ver>.msi, with SHA256SUMS, all under /api/v1/install/osquery/. The paths /api/v1/install/*, /api/v1/intake/* are Vedette's own (mock names).
 
-export const OSQUERY_VERSION = '5.12.1'
+export const OSQUERY_VERSION = '5.24.1'
 /** The host part of server_url while the box knows no address other machines can reach (agent-intake PRE-3): the box serves no script
  *  then (404 no_box_address) and the GUI shows how to give it one instead of a command that cannot work. */
 export const NO_BOX_ADDRESS = '<VEDETTE_BOX_IP>'

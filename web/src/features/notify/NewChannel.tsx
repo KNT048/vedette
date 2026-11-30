@@ -68,6 +68,7 @@ export function useNewChannel(type?: Channel['type']): { button: (label: string,
             const saved = editing.type
             setEditing(null)
             back()
+            // dialog-toast: a test send reports its result as a toast and in the channel's last test, after the dialog has closed
             if (thenTest) test.mutate(saved, { onSuccess: (r) => (r.ok ? toast.success(r.detail) : toast.error(r.detail)), onError: (e) => toast.error(e instanceof Error ? e.message : String(e)) })
           }} />
       ) : null}

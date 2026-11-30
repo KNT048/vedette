@@ -3,11 +3,11 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, type DialogFailure } from '@/components/ui/dialog'
 import { useToggleModule } from '@/features/core/api'
 import { fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { errText, useActions, useBlocklist, usePlans } from './api'
+import { useActions, useBlocklist, usePlans } from './api'
 import { undoable } from './state'
 import type { ActionRequest, RequestItem } from './types'
 
@@ -80,13 +80,14 @@ export function InForce({ onRollBack }: { onRollBack?: () => void }) {
 /** N-H1, option (b): turning execution off or pressing Emergency stop on a box where AI response is not offered is one-way for device
  *  changes (execution cannot be turned on again here, and rolling back a device change needs it, INV-7). Say so, list them, and offer to
  *  roll them back first, which still works at this moment because execution is on. */
-export function ConfirmExecutionOff({ open, onOpenChange, title, confirmLabel, busy, busyLabel, onConfirm }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; confirmLabel: string; busy: boolean; busyLabel: string; onConfirm: () => void }) {
+/** `error`: the mutation `onConfirm` runs; a refusal shows in the dialog, which the caller closes only on success. */
+export function ConfirmExecutionOff({ open, onOpenChange, title, confirmLabel, busy, busyLabel, onConfirm, error }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; confirmLabel: string; busy: boolean; busyLabel: string; onConfirm: () => void; error: DialogFailure }) {
   const { t } = useTranslation('response')
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={title} description={t('leaving.offWarn')}>
         {open ? <DeviceInForce onRollBack={() => onOpenChange(false)} /> : null}
-        <DialogFooter>
+        <DialogFooter error={error}>
           <Button onClick={() => onOpenChange(false)}>{t('common:cancel')}</Button>
           <Button variant="danger" busy={busy} busyLabel={busyLabel} onClick={onConfirm}>{confirmLabel}</Button>
         </DialogFooter>
@@ -121,22 +122,16 @@ export function TurnOffResponse() {
   const admin = useCan('admin')
   const toggle = useToggleModule()
   const [ask, setAsk] = useState(false)
-  async function off() {
-    try {
-      await toggle.mutateAsync({ id: 'response', enabled: false })
-      setAsk(false)
-      toast.success(t('leaving.done'))
-    } catch (e) { setAsk(false); toast.error(errText(e)) }
-  }
+  const off = () => toggle.mutate({ id: 'response', enabled: false }, { onSuccess: () => { setAsk(false); toast.success(t('leaving.done')) } })
   return (
     <>
       <Button disabled={!admin} busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} title={admin ? undefined : t('leaving.needAdmin')} onClick={() => setAsk(true)}>{t('leaving.turnOff')}</Button>
       <Dialog open={ask} onOpenChange={setAsk}>
         <DialogContent title={t('leaving.title')} description={t('leaving.body')}>
           {ask ? <InForce onRollBack={() => setAsk(false)} /> : null}
-          <DialogFooter>
+          <DialogFooter error={toggle}>
             <Button onClick={() => setAsk(false)}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => void off()}>{t('leaving.turnOff')}</Button>
+            <Button variant="danger" busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} onClick={off}>{t('leaving.turnOff')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

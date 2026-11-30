@@ -79,7 +79,7 @@ func fixTrainReadings(in swInfo, v Vuln, key []identity, name string) (agreement
 		return agreement{}, false
 	}
 	sib := siblingsOf(&v)
-	fix, fixRow, fixRef := "", "", ProductRef{}
+	fix, fixRow, fixRef, fixOwn := "", "", ProductRef{}, false
 	var through []string // inclusive ends (the last release known affected) on the version's train
 	for _, af := range rows {
 		c, err := af.cpe()
@@ -119,7 +119,7 @@ func fixTrainReadings(in swInfo, v Vuln, key []identity, name string) (agreement
 			continue
 		}
 		if o, ok := compareBound(in.ver, r.EndExcl); ok && o >= 0 && (fix == "" || compareOr(r.EndExcl, fix) > 0) {
-			fix, fixRow, fixRef = r.EndExcl, af.CPE, cpeProduct(c)
+			fix, fixRow, fixRef, fixOwn = r.EndExcl, af.CPE, cpeProduct(c), af.VendorCNA
 		}
 	}
 	if fix == "" {
@@ -131,11 +131,16 @@ func fixTrainReadings(in swInfo, v Vuln, key []identity, name string) (agreement
 		}
 	}
 	t := *vt
-	// whichever reading holds, the record states the fix on the version's own train: a later release of the train carries it
-	p := &Proof{Kind: ProofFixedAt, Src: ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), Ref: fixRow},
-		Scope: Scope{Product: fixRef, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
-			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: fix, To: nextLineAt(fix, 2)}}}},
-		Note: fmt.Sprintf("the record states %s fixed on its release train (%d.%d)", fix, t[0], t[1])}
+	// whichever reading holds, the record states the fix on the version's own train: a later release of the train carries it. The
+	// closing gate reads it from the vendor's own record only, as it bounds a fix's day (FixBounds): a third party's record states what
+	// it tested
+	var p *Proof
+	if fixOwn {
+		p = &Proof{Kind: ProofFixedAt, Src: ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), Ref: fixRow, OwnCNA: true},
+			Scope: Scope{Product: fixRef, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
+				Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: fix, To: nextLineAt(fix, 2)}}}},
+			Note: fmt.Sprintf("the vendor's record states %s fixed on its release train (%d.%d)", fix, t[0], t[1])}
+	}
 	return agreement{t: No, says: fmt.Sprintf("version %s of %s is at or past %s, the release the CVE.org record states fixed on its own release "+
 		"train (%d.%d); decided under every reading: whether the record lists every affected release or only the trains its writer tested, "+
 		"this version carries the fix", clean(in.ver), clean(name), clean(fix), t[0], t[1]), proof: p}, true

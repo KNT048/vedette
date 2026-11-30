@@ -40,6 +40,19 @@ func TestSameLineFix_ProvedOnTheLineTheReleaseDataNames(t *testing.T) {
 		// past the fix of 153, but on another line (155): never across lines
 		{"past a fix of another line", "155.2.0", vuln(lines("140", "153", "155"), VersionRange{EndExcl: "140.17.0"},
 			VersionRange{StartIncl: "153.0", EndExcl: "153.3.0"}), ""},
+		// lines named by their major, where the rows say the vendor patches minors in parallel or the fix is a patch of an earlier
+		// minor: what the release-line rule holds, this holds too
+		{"a minor between two rows of the line", "16.5.2", vuln(lines("15", "16", "17"), VersionRange{StartIncl: "16.0.0", EndExcl: "16.4.5"},
+			VersionRange{StartIncl: "16.6.0", EndExcl: "16.6.2"}), ""},
+		{"a minor between rows spanning minors", "9.2.5", vuln(lines("8", "9", "10"), VersionRange{StartIncl: "9.0.0", EndExcl: "9.1.4"},
+			VersionRange{StartIncl: "9.3.0", EndExcl: "9.3.8"}), ""},
+		{"a newer minor past the last row's patch fix", "11.3.2", vuln(lines("10", "11"), VersionRange{StartIncl: "10.0.0", EndExcl: "10.4.17"},
+			VersionRange{StartIncl: "11.0.0", EndExcl: "11.2.9"}), ""},
+		{"a later minor after a patch fix with no start", "11.1.2", vuln(lines("10", "11", "12"), VersionRange{EndExcl: "11.0.9"},
+			VersionRange{StartIncl: "12.0.0", EndExcl: "12.1.4"}), ""},
+		// a later minor past a fix that is a minor release of the line itself (the line's releases are its minors)
+		{"a later minor past a minor-release fix", "20.18.0", vuln(lines("18", "20", "22"), VersionRange{EndExcl: "20.12.0"},
+			VersionRange{StartIncl: "22.0.0", EndExcl: "22.4.0"}), prodSameLineFix},
 	} {
 		out, d := gateOf(t, widgetAsset(tc.version), tc.v)
 		if out != outNotAffected {
@@ -77,11 +90,16 @@ func TestEveryReading_ProvedOnlyByAStatedProof(t *testing.T) {
 	partial := func(rows ...Affected) Vuln {
 		return Vuln{CVE: "CVE-2099-0502", NVDAnswered: true, Published: uncNew, RangesFrom: RangesCVEOrgPartial, Origin: RangeCNA, Affected: rows}
 	}
-	train := partial(Affected{CPE: widgetCPE, Range: VersionRange{StartIncl: "3.0.0", EndExcl: "4.0.0"}})
+	train := partial(Affected{CPE: widgetCPE, Range: VersionRange{StartIncl: "3.0.0", EndExcl: "4.0.0"}, VendorCNA: true})
 	out, d := gateOf(t, widgetAsset("4.0.1"), train)
 	if out != outNotAffected || d.State != GateNotAffected || d.By == nil || d.By.Producer != prodEveryReading || d.By.Kind != ProofFixedAt ||
 		d.By.Src.Format != FormatCVE5 || d.By.Scope.Versions.Ranges[0] != (Span{From: "4.0.0", To: "4.1"}) {
 		t.Errorf("past the record's fix on its train: matcher %v, gate %s (%s), by %+v", out, d.State, d.Cause, d.By)
+	}
+	// the same fix in a third party's record (a CNA that is not the vendor's): the matcher still decides, the gate reads no fix from it
+	thirdTrain := partial(Affected{CPE: widgetCPE, Range: VersionRange{StartIncl: "3.0.0", EndExcl: "4.0.0"}})
+	if out, d := gateOf(t, widgetAsset("4.0.1"), thirdTrain); out != outNotAffected || d.State == GateNotAffected {
+		t.Errorf("a third party's fix on the train: matcher %v, gate %s by %+v, want the gate unproved", out, d.State, d.By)
 	}
 	// the vendor's own record limits the product to Android; the device's agent states Windows
 	app := "cpe:2.3:a:acme:widget_server:*:*:*:*:*:"
@@ -98,5 +116,30 @@ func TestEveryReading_ProvedOnlyByAStatedProof(t *testing.T) {
 	out, d = gateOf(t, onWindows, Vuln{CVE: "CVE-2099-0503", NVDAnswered: true, Published: uncNew, Affected: []Affected{nvd, third}})
 	if d.State == GateNotAffected {
 		t.Errorf("a third party's system with NVD's rows: matcher %v, gate closes by %+v", out, d.By)
+	}
+}
+
+// The device's own system now reaches the gate (Installation.Platform) for the vendor's system statements. An affected statement read
+// from the rows still speaks for every platform: knowing the device runs Windows never lifts a row that covers its version.
+func TestGate_AnAffectedRowStillCoversEveryPlatform(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "pc", Name: "pc-01", OS: "Microsoft Windows 11 Pro", AgentOS: "Microsoft Windows 11 Pro",
+		Software: []Software{{ID: "s-1", Display: "Acme Widget Server", Vendor: "Acme", Product: "Widget Server", Version: "4.0.1", Source: "agent"}}}
+	s := a.Software[0]
+	in := swInfoOn(s, a)
+	in.shadow = true
+	v := Vuln{CVE: "CVE-2099-0504", NVDAnswered: true, Published: uncNew, Affected: []Affected{{CPE: widgetCPE, Range: VersionRange{StartIncl: "4.0.0", EndExcl: "4.0.3"}}}}
+	g := rangeProofs(in, v, keyIDs(v))
+	inst := installationOf(a, s, in, []*gateShadow{g})
+	if inst.Platform.OS != "windows" {
+		t.Fatalf("installation platform %+v, want the agent's Windows", inst.Platform)
+	}
+	for _, p := range g.proofs {
+		if p.Says == SaysAffected && !p.Scope.Platform.Any {
+			t.Errorf("affected statement limited to %+v", p.Scope.Platform)
+		}
+	}
+	if d := Gate(v.CVE, inst, g.proofs, g.blockers, false); d.State != GateAffected {
+		t.Errorf("gate %s (%s), want affected on Windows", d.State, d.Cause)
 	}
 }

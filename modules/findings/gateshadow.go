@@ -562,6 +562,14 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 // from the fix up to the next line, or up to the next row's start inside the line; the vendor's own builds, every platform. A line
 // the data does not name, a fix and a version on two lines, a line the data names lines inside of (17 beside 17.5: its releases are
 // not one sequence), or a pre-release build proves nothing here.
+//
+// A line named by its major is one sequence only where the vendor does not maintain its minors in parallel, and the rows are what
+// says so. Two rows starting inside the line on different minors (16.0.0 to 16.4.5 beside 16.6.0 to 16.6.2) are minors patched in
+// parallel: a minor between or after them may have shipped before the fix, so nothing is proved on that line. A fix that is a patch
+// of its minor (11.2.9, 11.0.9: a third number above 0) is a fix on that minor's maintenance branch; a later minor of the line
+// (11.3.2) may have shipped before it, so only a version on the fix's own minor is proved. A fix that is a release of the line
+// itself (Firefox ESR 153.3.0: its minors count the line's releases) holds for every later release of the line, as the release-line
+// rule (fixEnd) reads the same rows.
 func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSource, starts []string) (Proof, bool) {
 	ver, fix := strings.TrimSpace(in.ver), r.EndExcl
 	if fix == "" || ver == "" || notPlainRelease(ver) {
@@ -577,6 +585,14 @@ func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSou
 	if c, ok := compareBound(ver, fix); !ok || c < 0 {
 		return Proof{}, false
 	}
+	if parallelMinors(v.Releases, ref, line, starts) {
+		return Proof{}, false
+	}
+	if lineOfVersion(ver) != lineOfVersion(fix) {
+		if n := leadingNumbers(fix, 3); len(n) == 3 && n[2] > 0 {
+			return Proof{}, false // a patch of an earlier minor: a later minor may have shipped before it
+		}
+	}
 	to, ok := nextReleaseLine(line)
 	if !ok {
 		return Proof{}, false
@@ -590,6 +606,18 @@ func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSou
 		Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
 			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: fix, To: to}}}},
 		Note: fmt.Sprintf("%s and %s are releases of line %s (%s); the line's releases come one after the other.", fix, ver, line, releaseDateSource)}, true
+}
+
+// parallelMinors says the rows of p start inside named line line on two minors or more (their first two numbers): the vendor patches
+// minors of the line in parallel.
+func parallelMinors(rs []ProductReleases, p ProductRef, line string, starts []string) bool {
+	minors := map[string]bool{}
+	for _, st := range starts {
+		if l, ok := namedLineOf(rs, p, st); ok && l == line {
+			minors[lineOfVersion(st)] = true
+		}
+	}
+	return len(minors) >= 2
 }
 
 // hasInnerLine says p's release-line data names a line inside line ("17.5" inside "17").

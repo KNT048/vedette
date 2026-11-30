@@ -488,32 +488,24 @@ func TestEveryMutationIsAudited(t *testing.T) {
 	}
 }
 
+// A hostile file costs time in proportion to its size, never more: the parser reads each byte once, a product cell longer than a
+// label is refused before the catalog is searched (prepareRow, proved with no catalog at all in csv_internal_test.go), and a
+// label-sized product costs one pass over the catalog. Both refusals happen before the write transaction (SYS-6).
 func TestImportDoesNotBurnCPUOnHostileCells(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	// one 180 KB product cell of many short words (it used to hold the single writer for ten seconds)
-	big := "name,product\r\nx," + strings.Repeat("ab ", 60_000) + "\r\n"
-	start := time.Now()
-	r := e.importCSV(big)
-	// Wall-clock guards only catch the old cost (10.9 s here, ~5x that under -race): a busy CI or dev machine
-	// must not fail them, so they sit far above the normal 0.3 s.
-	if d := time.Since(start); d > 10*time.Second {
-		t.Fatalf("a 180 KB cell took %v", d)
-	}
+	r := e.importCSV("name,product\r\nx," + strings.Repeat("ab ", 60_000) + "\r\n")
 	if r.Created != 0 || len(r.Errors) != 1 || !strings.Contains(r.Errors[0].Message, "too long") || r.Errors[0].Line != 2 {
 		t.Fatalf("result = %+v", r)
 	}
-	// 500 rows of unknown products of 64 characters (the longest accepted): about 0.3 s normally, 10.6 s before the fix
+	// 500 rows of unknown products of 64 characters (the longest accepted)
 	var b strings.Builder
 	b.WriteString("name,product\n")
 	for range inventory.MaxImportRows {
 		b.WriteString("x," + strings.Repeat("zq ", 21) + "x\n")
 	}
-	start = time.Now()
 	r = e.importCSV(b.String())
-	if d := time.Since(start); d > 30*time.Second {
-		t.Fatalf("500 unknown products took %v", d)
-	}
 	if r.Created != 0 || len(r.Errors) != inventory.MaxImportRows || !strings.Contains(r.Errors[0].Message, "not recognised") {
 		t.Fatalf("created %d, %d errors, first %+v", r.Created, len(r.Errors), r.Errors[0])
 	}

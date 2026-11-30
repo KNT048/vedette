@@ -1,6 +1,7 @@
 package inventory_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
@@ -239,6 +240,11 @@ func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {
 		b, err := os.ReadFile(path) //nolint:gosec // walking our own source tree
 		if err != nil {
 			return err
+		}
+		// both patterns need "inv_" in any case: a file without it (most of the tree, the generated API code) skips the slow
+		// case-insensitive scan
+		if !bytes.Contains(bytes.ToLower(b), []byte("inv_")) {
+			return nil
 		}
 		if checksInvRows[filepath.ToSlash(path)] && writes.Match(b) || !checksInvRows[filepath.ToSlash(path)] && re.Match(b) {
 			bad = append(bad, path)

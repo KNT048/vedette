@@ -115,11 +115,12 @@ func TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched(t *testing.T)
 	}
 	for _, h := range hosts {
 		var open, rest, asked int
+		id := s.idByIP(t, h.ip) // the device through the inventory's API, never its tables
 		if err := s.d.DB.Reader().QueryRowContext(ctx, `SELECT
-	(SELECT count(*) FROM fnd_finding f JOIN inv_asset a ON a.id = f.asset_id WHERE a.ip = ?1 AND f.cve IN (?2, ?3) AND f.state = 'open'
+	(SELECT count(*) FROM fnd_finding f WHERE f.asset_id = ?1 AND f.cve IN (?2, ?3) AND f.state = 'open'
 		AND json_extract(f.evidence, '$.identity.method') = 'metadata'),
-	(SELECT count(*) FROM fnd_finding f JOIN inv_asset a ON a.id = f.asset_id WHERE a.ip = ?1 AND (f.state <> 'open' OR f.cve NOT IN (?2, ?3))),
-	(SELECT count(*) FROM fnd_question q JOIN inv_asset a ON a.id = q.asset_id WHERE a.ip = ?1)`, h.ip, cve, other).Scan(&open, &rest, &asked); err != nil {
+	(SELECT count(*) FROM fnd_finding f WHERE f.asset_id = ?1 AND (f.state <> 'open' OR f.cve NOT IN (?2, ?3))),
+	(SELECT count(*) FROM fnd_question q WHERE q.asset_id = ?1)`, id, cve, other).Scan(&open, &rest, &asked); err != nil {
 			t.Fatal(err)
 		}
 		if got := open == 2; got != h.want || open%2 != 0 || rest != 0 || asked != 0 {

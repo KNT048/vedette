@@ -100628,8 +100628,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetStatus(val Findings
 
 // One CVE of a list, a link to its finding, with the status lines its finding's page shows.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
-	// The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person
-	// confirmed: its View carries ai_check, and the list marks it "Found by your AI".
+	// The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View
+	// carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not
+	// right?". Not set for an AI proposal a person confirmed.
 	Ai  bool   `json:"ai"`
 	Cve string `json:"cve"`
 	// The finding.
@@ -122532,8 +122533,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetStatus(val FindingsGetF
 
 // One CVE of a list, a link to its finding, with the status lines its finding's page shows.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
-	// The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person
-	// confirmed: its View carries ai_check, and the list marks it "Found by your AI".
+	// The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View
+	// carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not
+	// right?". Not set for an AI proposal a person confirmed.
 	Ai  bool   `json:"ai"`
 	Cve string `json:"cve"`
 	// The finding.

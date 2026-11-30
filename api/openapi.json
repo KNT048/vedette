@@ -60449,7 +60449,7 @@
                                       },
                                       "ai": {
                                         "type": "boolean",
-                                        "description": "The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person confirmed: its View carries ai_check, and the list marks it \"Found by your AI\""
+                                        "description": "The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it \"Found by your AI\" with the source and \"Not right?\". Not set for an AI proposal a person confirmed"
                                       }
                                     },
                                     "required": [
@@ -63922,7 +63922,7 @@
                                     },
                                     "ai": {
                                       "type": "boolean",
-                                      "description": "The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person confirmed: its View carries ai_check, and the list marks it \"Found by your AI\""
+                                      "description": "The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it \"Found by your AI\" with the source and \"Not right?\". Not set for an AI proposal a person confirmed"
                                     }
                                   },
                                   "required": [

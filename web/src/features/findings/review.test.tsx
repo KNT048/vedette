@@ -216,8 +216,11 @@ describe('Findings the AI opened, in the lists', () => {
     renderApp('/devices/a-pc01?tab=findings')
     const toggles = await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)
     const block = toggles[0]!.closest('article')!
-    expect(within(block).getByText(/^(Found by your AI|\d+ found by your AI)$/)).toBeInTheDocument()
+    const chip = within(block).getByText(/^(Found by your AI|\d+ found by your AI)$/)
+    const counted = Number(/^\d+/.exec(chip.textContent ?? '')?.[0] ?? 1)
     expect(within(block).queryByTestId('found-by-ai')).toBeNull() // the rows' marks come with the opened block
+    await userEvent.click(toggles[0]!)
+    await waitFor(() => expect(within(block).getAllByTestId('found-by-ai')).toHaveLength(counted), T) // as many marks as the chip counts
     cleanup()
     renderApp('/findings?tab=fix')
     const cards = await screen.findAllByRole('article', { name: /Update Eclipse Temurin JDK 21/ }, T)

@@ -299,7 +299,7 @@ export const CveRow = z.object({
   safe_check: z.boolean().describe('A safe check exists for the CVE and can reach the device: a vulnerability check of the device can confirm it, rule it out, or see whether a fix holds'),
   urgency: Urgency.describe('The same urgency and reasons as the finding\'s View: the reasons line under the status'),
   verification: Verification.describe('The same verification as the finding\'s View: the confirmation line under the status'),
-  ai: z.boolean().describe('The finding rests on the AI\'s reading of the vendor\'s statement or on an AI proposal a person confirmed: its View carries ai_check, and the list marks it "Found by your AI"'),
+  ai: z.boolean().describe('The finding rests on the AI\'s reading of the vendor\'s statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not right?". Not set for an AI proposal a person confirmed'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const SeverityCounts = z.object({
   critical: z.number().int().min(0), high: z.number().int().min(0), medium: z.number().int().min(0), low: z.number().int().min(0),

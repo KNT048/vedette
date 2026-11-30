@@ -331,7 +331,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
 	listedBy := map[ProductRef]ProofSource{}
-	everyListed := map[ProductRef]bool{}   // a complete list that lists every version: nothing else is stated
+	everyListed := map[ProductRef]bool{} // a complete list that lists every version: nothing else is stated
 	for _, x := range rows {
 		r, ref, src := x.af.Range, x.ref, x.src
 		base := Scope{Product: ref, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}

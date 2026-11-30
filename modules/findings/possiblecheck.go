@@ -1327,8 +1327,11 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 
 // edition is the build's edition as a CPE sw_edition the reading tells the AI (ProposeItem.Edition), "" when none.
 func edition(q Question) string {
-	if q.Detail.Attribute == AttrUnlistedLine {
-		return mozillaESR // the edition is known, its line is what the rows do not list
+	if q.Detail.Attribute == AttrUnlistedLine { // the edition is known, its line is what the rows do not list
+		if e, _ := mozillaEdition("", q.Detail.Version); e == mozillaPlain {
+			return "" // a normal release the rows name the ESR alone for: no edition word stands in its name
+		}
+		return mozillaESR
 	}
 	return ""
 }

@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/secrets"
 )
@@ -51,34 +50,27 @@ func hashToken(t string) string {
 }
 
 // ensureToken returns the token, creating the first one when there is none. tx is a write transaction. A token sealed under another
-// master key (a backup restored without its decryption key, or the box key changed: #847) is 409 secret_lost: it is never replaced on
-// a read, because the firewall still pulls the old address (only its hash is checked) and keeps working until an administrator presses
-// Regenerate.
-func (s *Service) ensureToken(ctx context.Context, tx *sql.Tx) (token, last4 string, err error) {
+// master key (a backup restored without its decryption key, or the box key changed: #847) is lost=true with its last 4 characters and
+// no token: it is never replaced on a read, because the firewall still pulls the old address (only its hash is checked) and keeps
+// working until an administrator presses Regenerate.
+func (s *Service) ensureToken(ctx context.Context, tx *sql.Tx) (token, last4 string, lost bool, err error) {
 	var secretID string
 	err = tx.QueryRowContext(ctx, `SELECT secret_id, token_last4 FROM resp_blocklist WHERE id = 1`).Scan(&secretID, &last4)
 	if err == nil {
 		pt, oerr := s.cfg.Secrets.Open(ctx, tx, secretID, tokenPurpose)
 		if secrets.IsWrongKey(oerr) {
-			return "", "", errTokenLost()
+			return "", last4, true, nil
 		}
 		if oerr != nil {
-			return "", "", fmt.Errorf("response: open the block list token: %w", oerr)
+			return "", "", false, fmt.Errorf("response: open the block list token: %w", oerr)
 		}
-		return string(pt), last4, nil
+		return string(pt), last4, false, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
-		return "", "", fmt.Errorf("response: read the block list token: %w", err)
+		return "", "", false, fmt.Errorf("response: read the block list token: %w", err)
 	}
-	return s.newTokenRow(ctx, tx, "")
-}
-
-// codeSecretLost is the refusal of a saved secret this box cannot open (#847; core/conn and agent-intake use the same code).
-const codeSecretLost = "secret_lost"
-
-func errTokenLost() *apierr.Error {
-	return fail(http.StatusConflict, codeSecretLost, "The block list address could not be read on this box (it was restored without the decryption key, or the box key changed). "+
-		"Your firewall keeps using its current address. Press Regenerate token to make a new one, then paste it into the firewall.")
+	token, last4, err = s.newTokenRow(ctx, tx, "")
+	return token, last4, false, err
 }
 
 // newTokenRow makes a token and stores it, replacing the old secret when oldSecret is set.
@@ -250,15 +242,19 @@ func (s *Service) blockEntries(ctx context.Context, q dbq) ([]BlockEntry, error)
 	return out, rows.Err()
 }
 
-// Blocklist is GET /response/blocklist (admin): the address with its token, the entries, the last pull.
+// Blocklist is GET /response/blocklist (admin): the address with its token, the entries, the last pull. With a token this box cannot
+// open (token_lost) there is no address, and the rest still says what the firewall enforces.
 func (s *Service) Blocklist(ctx context.Context) (BlocklistView, error) {
 	var v BlocklistView
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		token, last4, err := s.ensureToken(ctx, tx)
+		token, last4, lost, err := s.ensureToken(ctx, tx)
 		if err != nil {
 			return err
 		}
-		v.URL, v.TokenLast4 = s.blockURL(token), last4
+		v.TokenLast4, v.TokenLost = last4, lost
+		if !lost {
+			v.URL = s.blockURL(token)
+		}
 		if v.Entries, err = s.blockEntries(ctx, tx); err != nil {
 			return err
 		}

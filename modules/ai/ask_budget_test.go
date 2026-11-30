@@ -186,7 +186,7 @@ func TestAskTheProfileCapRunningOutPartwaySaysSo(t *testing.T) {
 	c := call("list_findings", `{}`)
 	a.fake.play(turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{text: "Never reached."})
 	m := a.ask("Which of my devices is most at risk?", 429, "budget_reached")
-	if msg := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "the monthly budget of the profile Claude ran out partway through (this request used 1,206 tokens") {
+	if msg := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "the AI profile Claude reached its own monthly limit of 1,000 tokens partway through (this request used 1,206 tokens") {
 		t.Fatalf("message = %q", msg)
 	}
 	runs := a.want("GET", "/ai/runs", "viewer", "", 200, "")["items"].([]any)

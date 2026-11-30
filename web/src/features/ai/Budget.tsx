@@ -11,48 +11,61 @@ import { useAiConfig, useProfiles } from './api'
 export const budgetPct = (used: number, budget: number) => (budget > 0 ? Math.floor((used * 100) / budget) : 0)
 const tone = (pct: number) => (pct >= 100 ? 'font-medium text-danger' : pct >= 80 ? 'font-medium text-warn' : undefined)
 
-/** "1,234 of 6,000,000 tokens (0 %)", red at 100 %, amber from 80 % (S-AI-4). */
-export function BudgetUse({ used, budget }: { used: number; budget: number }) {
+/** "1,234 of 6,000,000 tokens (0 %)", red at 100 %, amber from 80 % (S-AI-4); without a budget (an unlimited box, a profile with no
+ *  own limit) its use only. */
+export function BudgetUse({ used, budget, of = 'profile' }: { used: number; budget: number | null; of?: 'box' | 'profile' }) {
   const { t } = useTranslation('ai')
+  if (budget == null) return <span>{t(of === 'box' ? 'budget.useUnlimited' : 'budget.useNoLimit', { used: fmtNumber(used) })}</span>
   const pct = budgetPct(used, budget)
   return <span className={tone(pct)}>{t('budget.use', { used: fmtNumber(used), budget: fmtNumber(budget), pct })}</span>
 }
 
-/**
- * S-AI-4: Home says when this month's AI budget (the box's, or a profile's own) is at 80 % or used up, before AI jobs
- * stop and when they have stopped, with the renewal day and, for an administrator, a link to raise it. Shown while the AI module is on.
- */
-export function AiBudgetPrompt() {
+/** Where an administrator lifts a profile's own limit: its Edit dialog, opened on the limit field (Settings, AI assistant). */
+export const profileLimitLink = (id: string) => `/settings/ai?profile=${encodeURIComponent(id)}#ai-profiles`
+
+type Line = { key: string; title: string; body: string; info: string; stop: boolean; to: string; action: string; ask: string }
+
+/** The budgets at 80 % or more, each with the control that lifts exactly that budget: the box's shared budget, or a profile's own limit. */
+function useBudgetLines(on: boolean, only?: 'profiles'): Line[] | null {
   const { t } = useTranslation('ai')
-  const on = useModuleEnabled('ai') === true
   const cfg = useAiConfig(on)
   const profiles = useProfiles(on)
-  const { data: me } = useMe()
   if (!on || !cfg.data) return null
   const c = cfg.data
   const date = fmtDate(c.renews_on)
-  const lines: { key: string; title: string; body: string; info: string; stop: boolean }[] = []
-  const box = budgetPct(c.month_used, c.monthly_budget)
-  if (box >= 80) {
+  const lines: Line[] = []
+  const box = c.monthly_budget == null ? 0 : budgetPct(c.month_used, c.monthly_budget) // unlimited: nothing to warn about
+  if (box >= 80 && c.monthly_budget != null && only !== 'profiles') {
     const v = { used: fmtNumber(c.month_used), budget: fmtNumber(c.monthly_budget), pct: box, date }
-    lines.push({ key: 'box', stop: box >= 100, title: t(box >= 100 ? 'budget.home.boxStopTitle' : 'budget.home.boxWarnTitle', v), body: t(box >= 100 ? 'budget.home.boxStop' : 'budget.home.boxWarn', v), info: t(box >= 100 ? 'budget.home.boxStopInfo' : 'budget.home.boxWarnInfo', v) })
+    lines.push({ key: 'box', stop: box >= 100, title: t(box >= 100 ? 'budget.home.boxStopTitle' : 'budget.home.boxWarnTitle', v), body: t(box >= 100 ? 'budget.home.boxStop' : 'budget.home.boxWarn', v), info: t(box >= 100 ? 'budget.home.boxStopInfo' : 'budget.home.boxWarnInfo', v), to: '/settings/ai#ai-cap', action: t('budget.home.raise'), ask: t('budget.home.askAdmin') })
   }
   for (const p of profiles.data?.items ?? []) {
+    if (p.monthly_budget == null) continue // no own limit: only the box's budget applies
     const pct = budgetPct(p.used_month, p.monthly_budget)
     if (pct < 80) continue
-    const v = { name: p.name, used: fmtNumber(p.used_month), budget: fmtNumber(p.monthly_budget), pct, date }
-    lines.push({ key: p.id, stop: pct >= 100, title: t(pct >= 100 ? 'budget.home.profileStopTitle' : 'budget.home.profileWarnTitle', v), body: t(pct >= 100 ? 'budget.home.profileStop' : 'budget.home.profileWarn', v), info: t(pct >= 100 ? 'budget.home.profileStopInfo' : 'budget.home.profileWarnInfo', v) })
+    const v = { name: p.name, used: fmtNumber(p.used_month), budget: fmtNumber(p.monthly_budget), pct, date, box: fmtNumber(c.monthly_budget) }
+    lines.push({ key: p.id, stop: pct >= 100, title: t(pct >= 100 ? 'budget.home.profileStopTitle' : 'budget.home.profileWarnTitle', v), body: t(pct >= 100 ? 'budget.home.profileStop' : 'budget.home.profileWarn', v), info: t(pct >= 100 ? 'budget.home.profileStopInfo' : 'budget.home.profileWarnInfo', v), to: profileLimitLink(p.id), action: t('budget.home.raiseProfile', v), ask: t('budget.home.askAdminProfile', v) })
   }
-  if (lines.length === 0) return null
-  const stop = lines.some((l) => l.stop)
-  // §0: the raise lands on the field: the box's budget, or the profiles table (each profile has its own budget in Edit)
-  const raise = me?.role === 'admin'
-    ? <Button asChild size="sm" variant="primary"><Link to={lines.some((l) => l.key === 'box') ? '/settings/ai#ai-cap' : '/settings/ai#ai-profiles'}>{t('budget.home.raise')}</Link></Button>
-    : <p className="text-meta text-muted">{t('budget.home.askAdmin')}</p>
+  return lines
+}
+
+/**
+ * S-AI-4: says when a monthly AI budget is at 80 % or used up, before AI jobs stop and when they have stopped, with the renewal day.
+ * Each line names its budget (the box's shared one, or a profile's own limit) and, for an administrator, links to the control that
+ * lifts that budget, so raising it lets the AI run again. Home shows every line; `only="profiles"` shows the profiles' own limits only,
+ * for pages that already show the box's budget (Settings, the Assistant's usage). Shown while the AI module is on.
+ */
+export function AiBudgetPrompt({ only, className = 'mb-6' }: { only?: 'profiles'; className?: string }) {
+  const on = useModuleEnabled('ai') === true
+  const lines = useBudgetLines(on, only)
+  const { data: me } = useMe()
+  if (!lines || lines.length === 0) return null
+  const admin = me?.role === 'admin'
   return (
-    <div role={stop ? 'alert' : 'status'} className="mb-6 grid gap-2">
-      {lines.map((l, i) => (
-        <Notice key={l.key} tone={l.stop ? 'danger' : 'warn'} className="mb-0" title={l.title} info={l.info} actions={i === lines.length - 1 ? raise : undefined}>
+    <div role={lines.some((l) => l.stop) ? 'alert' : 'status'} className={`grid gap-2 ${className}`}>
+      {lines.map((l) => (
+        <Notice key={l.key} tone={l.stop ? 'danger' : 'warn'} className="mb-0" title={l.title} info={l.info}
+          actions={admin ? <Button asChild size="sm" variant="primary"><Link to={l.to}>{l.action}</Link></Button> : <p className="text-meta text-muted">{l.ask}</p>}>
           {l.body}
         </Notice>
       ))}

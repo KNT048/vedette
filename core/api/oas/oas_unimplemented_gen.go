@@ -13,6 +13,15 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// AiDeleteAiConversationsID implements ai_delete_ai_conversations_id operation.
+//
+// Remove one of the signed-in person's conversations and its answers (the activity log keeps its rows).
+//
+// DELETE /ai/conversations/{id}
+func (UnimplementedHandler) AiDeleteAiConversationsID(ctx context.Context, params AiDeleteAiConversationsIDParams) (r *AiDeleteAiConversationsIDOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AiDeleteAiHooksID implements ai_delete_ai_hooks_id operation.
 //
 // Delete a custom hook.
@@ -95,15 +104,6 @@ func (UnimplementedHandler) AiGetAiAskConnections(ctx context.Context) (r *AiGet
 	return r, ht.ErrNotImplemented
 }
 
-// AiGetAiAsks implements ai_get_ai_asks operation.
-//
-// Recent "Ask your data" questions.
-//
-// GET /ai/asks
-func (UnimplementedHandler) AiGetAiAsks(ctx context.Context) (r *AiGetAiAsksOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // AiGetAiAssignments implements ai_get_ai_assignments operation.
 //
 // Job assignments: each AI job has a primary and fallback profile; privacy rule.
@@ -128,6 +128,26 @@ func (UnimplementedHandler) AiGetAiAssignmentsSuggestion(ctx context.Context, pa
 //
 // GET /ai/config
 func (UnimplementedHandler) AiGetAiConfig(ctx context.Context) (r *AiGetAiConfigOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiGetAiConversations implements ai_get_ai_conversations operation.
+//
+// The signed-in person's own "Ask your data" conversations, the most recently used first (the box
+// keeps the last 50 of each person).
+//
+// GET /ai/conversations
+func (UnimplementedHandler) AiGetAiConversations(ctx context.Context) (r *AiGetAiConversationsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AiGetAiConversationsID implements ai_get_ai_conversations_id operation.
+//
+// One of the signed-in person's conversations with its questions and answers; another person's answers
+// 404 conversation_not_found.
+//
+// GET /ai/conversations/{id}
+func (UnimplementedHandler) AiGetAiConversationsID(ctx context.Context, params AiGetAiConversationsIDParams) (r *AiGetAiConversationsIDOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -223,7 +243,9 @@ func (UnimplementedHandler) AiGetAiUsage(ctx context.Context) (r *AiGetAiUsageOK
 
 // AiPostAiAsk implements ai_post_ai_ask operation.
 //
-// Ask about my data; the AI uses read-only tools.
+// Ask about my data; the AI uses read-only tools. With conversation_id the question follows that
+// conversation of the same person: its earlier answered turns (newest first, up to 10 and about 3,000
+// tokens) go with it as data. 409 conversation_full past 30 questions.
 //
 // POST /ai/ask
 func (UnimplementedHandler) AiPostAiAsk(ctx context.Context, req *AiPostAiAskReq) (r *AiPostAiAskOK, _ error) {
@@ -830,8 +852,9 @@ func (UnimplementedHandler) CorePatchModulesID(ctx context.Context, req *CorePat
 
 // CorePostAuthLogin implements core_post_auth_login operation.
 //
-// Sign in with email and password (plus the two-step code when on; email-code users get a code sent
-// and 401 twofa_required). An expired temporary password is 400 temp_password_expired.
+// Sign in with email and password (plus the two-step code when on: without it the answer is 200 with
+// ok false and twofa, and email-code users get a code sent). An expired temporary password is 400
+// temp_password_expired.
 //
 // POST /auth/login
 func (UnimplementedHandler) CorePostAuthLogin(ctx context.Context, req *CorePostAuthLoginReq) (r *CorePostAuthLoginOK, _ error) {

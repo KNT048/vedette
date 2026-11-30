@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -260,6 +261,19 @@ func TestRunsAPersonsSweepGoesOnAfterTheWorkItGaveWayTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	held.wait(t, 1)
+	// Right before the box resumes the pass (the end of the work it gave way to, or followPass), the pass is still one that goes on
+	// by itself: a reader then (WaitManual, a caller following the pass) never takes it for a pass that waits for the worker or the
+	// settings, which would end their wait while it goes on.
+	var resumes, unseen atomic.Int32
+	sa.SetBeforeBoxResume(e.svc, func(id string) {
+		if id != m.ID {
+			return
+		}
+		resumes.Add(1)
+		if r := e.svc.Manual(context.WithoutCancel(e.ctx())); r == nil || r.ID != m.ID {
+			unseen.Add(1)
+		}
+	})
 	done := make(chan error, 1)
 	go func() { _, err := e.svc.IdentifyDevice(e.ctx(), "a-web"); done <- err }()
 	waitFor(t, "the identification to queue", func() bool {
@@ -275,6 +289,9 @@ func TestRunsAPersonsSweepGoesOnAfterTheWorkItGaveWayTo(t *testing.T) {
 	})
 	if r, _ := e.svc.Runs().Read(e.ctx(), m.ID); r.Done != 126 {
 		t.Fatalf("the person's pass: %+v", r)
+	}
+	if resumes.Load() == 0 || unseen.Load() != 0 {
+		t.Fatalf("the pass was resumed %d times; %d times it was not the person's run going on right before", resumes.Load(), unseen.Load())
 	}
 }
 

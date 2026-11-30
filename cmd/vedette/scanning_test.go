@@ -362,6 +362,10 @@ func TestScanningRunNow(t *testing.T) {
 	if code != http.StatusAccepted || out["engine"] != "nmap-discovery" || out["target_id"] != web || out["label"] != "Check 192.168.10.20" {
 		t.Fatalf("run = %d %v", code, out)
 	}
+	// the check holds the lane once the dispatcher starts it (its nmap sleeps); a run asked before that is only queued, not behind it
+	eventually(t, "the check runs", func() bool {
+		return s.count(`SELECT count(*) FROM core_run WHERE id = ? AND status = 'running'`, out["id"]) == 1
+	})
 	_, page := s.do("GET", "/scanning", "viewer", "")
 	var listed map[string]any
 	for _, x := range page["running"].([]any) {
@@ -421,8 +425,29 @@ func TestScanningRunNow(t *testing.T) {
 		}
 	}
 	if s.count(`SELECT count(*) FROM core_run WHERE kind = 'lan_sweep' AND status = 'done'`) != 1 {
-		t.Fatal("no sweep ran")
+		t.Fatalf("no sweep ran; the runs: %s", s.runs())
 	}
+}
+
+// runs lists every core_run row (kind, trigger, status, waiting_for, stop_reason, error) for a failure message.
+func (s *stack) runs() string {
+	s.t.Helper()
+	rows, err := s.d.DB.Reader().QueryContext(s.t.Context(), `SELECT kind, trigger, status, coalesce(waiting_for, ''), coalesce(stop_reason, ''),
+		coalesce(error, ''), parent_id IS NOT NULL FROM core_run ORDER BY queued_at, rowid`)
+	if err != nil {
+		return err.Error()
+	}
+	defer func() { _ = rows.Close() }()
+	var b strings.Builder
+	for rows.Next() {
+		var kind, trigger, status, waiting, stop, failed string
+		var child bool
+		if err := rows.Scan(&kind, &trigger, &status, &waiting, &stop, &failed, &child); err != nil {
+			return err.Error()
+		}
+		fmt.Fprintf(&b, "\n  %s %s %s child=%v waiting_for=%q stop_reason=%q error=%q", kind, trigger, status, child, waiting, stop, failed)
+	}
+	return b.String()
 }
 
 // shownConfirmedAt is `,"shown_confirmed_at":…` for a range dialog opened now: the confirmation GET /scanning shows.

@@ -35,10 +35,10 @@ func TestGreenboneProbeRowSaysHowTheScanEnded(t *testing.T) {
 					g.fail = map[string]bool{tc.fail: true}
 				}
 			})
-			e.scanIP(gbOpen())
+			snap := e.scanIP(gbOpen())
 			l := h.gvm.log
 			if len(l.rows) != 1 || l.rows[0].IP != ipA {
-				t.Fatalf("probe rows = %+v", l.rows)
+				t.Fatalf("probe rows = %+v; not checked: %q", l.rows, notChecked(snap))
 			}
 			if l.rows[0].Result != tc.want {
 				t.Fatalf("probe row result %q, want %q", l.rows[0].Result, tc.want)

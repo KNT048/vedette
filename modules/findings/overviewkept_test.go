@@ -1,0 +1,261 @@
+package findings
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// openOnHome is Home's open count and whether the answer is a kept one while a newer is computed.
+func openOnHome(t *testing.T, fh *FindingHandlers) (int, bool) {
+	t.Helper()
+	o, err := fh.Overview(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return o.Open.Findings, o.Stale
+}
+
+// ignoreSeeded ignores the device env.seed made a finding on: Home's open count goes from 1 to 0.
+func ignoreSeeded(e *httpEnv) {
+	e.inv.mu.Lock()
+	e.inv.ignored = map[string]bool{"a-1": true}
+	e.inv.mu.Unlock()
+}
+
+// After a change of the findings Home answers at once with the kept answer, saying a newer one is being computed; the background
+// computes it once the writes are quiet, and the next request has it. A person's request never waits for the computation. An
+// answer only older than overviewTTL is renewed the same way without being called stale.
+func TestOverview_TheKeptAnswerAtOnceANewOneInTheBackground(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		if n, stale := openOnHome(t, e.fh); n != 1 || stale {
+			t.Fatalf("first answer: open %d stale %v, want 1 and computed now", n, stale)
+		}
+		ignoreSeeded(e)
+		e.svc.changed(t.Context()) // as every committed write of the service does
+		if n, stale := openOnHome(t, e.fh); n != 1 || !stale {
+			t.Fatalf("right after the change: open %d stale %v, want the kept 1, stale", n, stale)
+		}
+		<-time.After(overviewQuiet / 2) // writes keep coming: the background waits for them to stop
+		e.svc.changed(t.Context())
+		<-time.After(overviewQuiet / 2)
+		synctest.Wait()
+		if n, stale := openOnHome(t, e.fh); n != 1 || !stale {
+			t.Fatalf("while writes come: open %d stale %v, want the kept answer", n, stale)
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		if n, stale := openOnHome(t, e.fh); n != 0 || stale {
+			t.Fatalf("once the writes are quiet: open %d stale %v, want the new 0", n, stale)
+		}
+		before, err := e.fh.Overview(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.advance(overviewTTL) // other modules' counts: a minute later the kept answer is renewed, not called stale
+		if o, err := e.fh.Overview(t.Context()); err != nil || o.Stale || o.GeneratedAt != before.GeneratedAt {
+			t.Fatalf("after overviewTTL: stale %v generated %s (%v), want the kept answer as it is", o.Stale, o.GeneratedAt, err)
+		}
+		synctest.Wait() // a request's wake computes at once, without the quiet wait
+		if o, err := e.fh.Overview(t.Context()); err != nil || o.Stale || o.GeneratedAt == before.GeneratedAt {
+			t.Fatalf("the answer was not renewed after overviewTTL: generated %s (%v)", o.GeneratedAt, err)
+		}
+	})
+}
+
+// While writes never stop (a match pass), the background computes after overviewMaxWait anyway, and again after the writes that
+// came during the computation.
+func TestOverview_WritesThatNeverStopWaitAtMostMaxWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		openOnHome(t, e.fh)
+		ignoreSeeded(e)
+		for range int(overviewMaxWait/time.Second) + 2 {
+			e.svc.changed(t.Context())
+			<-time.After(time.Second)
+		}
+		synctest.Wait()
+		if n, _ := openOnHome(t, e.fh); n != 0 {
+			t.Fatalf("after %v of writes every second: open %d, want the answer computed within overviewMaxWait (0)", overviewMaxWait+2*time.Second, n)
+		}
+		<-time.After(overviewMaxWait) // the writes stopped: the last ones are counted too
+		synctest.Wait()
+		if _, stale := openOnHome(t, e.fh); stale {
+			t.Fatal("the writes during the computation were not counted in a second one")
+		}
+	})
+}
+
+// A write while the answer is being computed makes the background compute again: the answer it kept does not count that write.
+func TestOverview_AWriteDuringTheComputationComputesAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		var runs atomic.Int32
+		e.fh.SetHome(HomeSources{Devices: func(ctx context.Context) (int, int, error) {
+			if runs.Add(1) == 2 { // the first background computation: a write lands in the middle of it
+				e.svc.changed(ctx)
+			}
+			return 1, 0, nil
+		}})
+		openOnHome(t, e.fh) // run 1, on the request (SetHome left nothing current)
+		e.svc.changed(t.Context())
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		<-time.After(overviewQuiet)
+		synctest.Wait()
+		if got := runs.Load(); got != 3 {
+			t.Fatalf("computations: %d, want 3 (the request's, the background's, and one more for the write during it)", got)
+		}
+		if _, stale := openOnHome(t, e.fh); stale {
+			t.Fatal("the answer after the second computation is stale")
+		}
+	})
+}
+
+// Nobody looking, nothing computed: a write long after the last request for Home starts no computation; the next request finds the
+// answer stale and starts one.
+func TestOverview_NobodyLookingNothingComputed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		var runs atomic.Int32
+		e.fh.SetHome(HomeSources{Devices: func(context.Context) (int, int, error) { runs.Add(1); return 1, 0, nil }})
+		openOnHome(t, e.fh)
+		e.advance(overviewWatched + time.Minute)
+		ignoreSeeded(e)
+		e.svc.changed(t.Context())
+		<-time.After(overviewMaxWait)
+		synctest.Wait()
+		if got := runs.Load(); got != 1 {
+			t.Fatalf("computations with nobody looking: %d, want 1 (the first request's only)", got)
+		}
+		if n, stale := openOnHome(t, e.fh); n != 1 || !stale {
+			t.Fatalf("the next request: open %d stale %v, want the kept 1, stale", n, stale)
+		}
+		synctest.Wait()
+		if n, stale := openOnHome(t, e.fh); n != 0 || stale {
+			t.Fatalf("after it: open %d stale %v, want 0", n, stale)
+		}
+	})
+}
+
+// A computation that keeps failing is tried again after a growing wait, not at every request; after overviewFailures in a row a
+// request gets the error (Home shows it, the nav stops asking), and the first success ends it.
+func TestOverview_FailuresWaitLongerThenSaySo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		openOnHome(t, e.fh)
+		var runs atomic.Int32
+		broken := errors.New("devices unreadable")
+		var fail atomic.Bool
+		fail.Store(true)
+		e.fh.SetHome(HomeSources{Devices: func(context.Context) (int, int, error) {
+			runs.Add(1)
+			if fail.Load() {
+				return 0, 0, broken
+			}
+			return 1, 0, nil
+		}})
+		for i := 1; i < overviewFailures; i++ {
+			if _, stale := openOnHome(t, e.fh); !stale {
+				t.Fatalf("try %d: the kept answer is not marked stale", i)
+			}
+			synctest.Wait()
+			openOnHome(t, e.fh) // within the wait: no new computation
+			synctest.Wait()
+			if got := runs.Load(); got != int32(i) {
+				t.Fatalf("after failure %d and a request within the wait: %d computations, want %d", i, got, i)
+			}
+			e.advance(overviewBackoff << (i - 1))
+		}
+		openOnHome(t, e.fh) // failure number overviewFailures
+		synctest.Wait()
+		if _, err := e.fh.Overview(t.Context()); !errors.Is(err, broken) {
+			t.Fatalf("after %d failures in a row: %v, want the error", overviewFailures, err)
+		}
+		fail.Store(false)
+		e.advance(overviewBackoffMax)
+		_, _ = e.fh.Overview(t.Context()) // still the error, and a new try in the background
+		synctest.Wait()
+		if _, err := e.fh.Overview(t.Context()); err != nil {
+			t.Fatalf("after a success: %v", err)
+		}
+	})
+}
+
+// After nobody looked for longer than overviewWatched, the kept answer may miss counts other modules feed in (devices, alerts) though
+// the findings did not change: it is served as stale, so Home asks again until the renewed one is there.
+func TestOverview_AnAnswerNobodyLookedAtForLongIsStale(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		openOnHome(t, e.fh)
+		e.advance(overviewWatched + time.Minute)
+		if _, stale := openOnHome(t, e.fh); !stale {
+			t.Fatalf("an answer nobody looked at for %v is not marked stale", overviewWatched+time.Minute)
+		}
+		synctest.Wait()
+		if _, stale := openOnHome(t, e.fh); stale {
+			t.Fatal("the renewed answer is still stale")
+		}
+	})
+}
+
+// Notify switched off: a kept answer counted while it was on shows none of its data (INV-23), before the renewal too.
+func TestOverview_NotifyOffHidesTheKeptNotifyData(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		e.fh.SetHome(HomeSources{
+			Alerts:   func(context.Context, time.Time) (int, int, error) { return 3, 0, nil },
+			FirstRun: func(context.Context, time.Time) (*FirstRunSummary, error) { return &FirstRunSummary{}, nil },
+		})
+		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts == nil || o.FirstRun == nil {
+			t.Fatalf("with notify on: %+v %v", o, err)
+		}
+		e.gate.Set(NotifyModule, false)
+		if o, err := e.fh.Overview(t.Context()); err != nil || o.Alerts != nil || o.FirstRun != nil {
+			t.Fatalf("notify off, the kept answer: alerts %v first run %v (%v), want none", o.Alerts, o.FirstRun, err)
+		}
+		synctest.Wait()
+	})
+}
+
+// The last answer survives a restart (fnd_overview_kept): the first request of a new process gets it at once, stale, and the new one
+// follows; a body written with another shape of the answer is not read, the first answer is then computed on the request.
+func TestOverview_KeptAcrossARestart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newHTTPEnv(t)
+		e.seed()
+		if n, _ := openOnHome(t, e.fh); n != 1 {
+			t.Fatalf("first answer: open %d", n)
+		}
+		ignoreSeeded(e)
+		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil) // nothing kept in memory
+		if n, stale := openOnHome(t, restarted); n != 1 || !stale {
+			t.Fatalf("after a restart: open %d stale %v, want the kept 1, stale", n, stale)
+		}
+		synctest.Wait()
+		if n, stale := openOnHome(t, restarted); n != 0 || stale {
+			t.Fatalf("after the background computation: open %d stale %v, want 0", n, stale)
+		}
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE fnd_overview_kept SET shape = 'another build', body = json_set(body, '$.open.findings', 7)`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if n, stale := openOnHome(t, NewFindingHandlers(e.svc, e.inv, e.feeds, nil)); n != 0 || stale {
+			t.Fatalf("a kept body of another shape: open %d stale %v, want 0 computed now", n, stale)
+		}
+	})
+}

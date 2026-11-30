@@ -310,12 +310,26 @@ func TestScanningRunNow(t *testing.T) {
 	// from here nmap is a script (the scan container's worker is not part of a test); first one that does not end by itself
 	slow := filepath.Join(t.TempDir(), "nmap")
 	exectest.WriteScript(t, slow, "#!/bin/sh\nsleep 30\n")
+	// One service drives the module's runs, as on the box. A test service has a run manager of its own over the database, so a
+	// replaced one left running would also start the queued runs (on its own nmap) and keep its own view of the pass: it is closed.
+	var injected *sensoractive.Service
+	t.Cleanup(func() {
+		if injected != nil {
+			injected.Close()
+		}
+	})
 	inject := func(path string) *sensoractive.Service {
 		t.Helper()
+		if injected != nil {
+			injected.Stop()
+			injected.Close()
+			injected = nil
+		}
 		svc, err := newLocalSensorActive(*s.d, path)
 		if err != nil {
 			t.Fatal(err)
 		}
+		injected = svc
 		saMu.Lock()
 		saServices[s.d.DB] = svc
 		saMu.Unlock()

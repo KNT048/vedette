@@ -626,7 +626,7 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
               </Field>
             ) : null}
             <p className="text-meta">{t('settings.budgetNow')}{' '}
-              <BudgetUse used={cfg.month_used} budget={cfg.monthly_budget} of="box" />{' '}<span className="text-muted">{t('settings.budgetRenews', { date: fmtDate(cfg.renews_on) })}</span>
+              <BudgetUse used={cfg.month_used} budget={cfg.monthly_budget} of="box" />{cfg.monthly_budget == null ? '.' : <>{' '}<span className="text-muted">{t('settings.budgetRenews', { date: fmtDate(cfg.renews_on) })}</span></>}
             </p>
             {pct >= 100 ? <p role="status" className="text-meta text-danger">{t('settings.budgetStop', { date: fmtDate(cfg.renews_on) })}</p>
               : pct >= 80 ? <div role="status" className="flex items-center gap-1 text-meta text-warn"><p>{t('settings.budgetWarn')}</p><InfoTip topic={t('settings.cap')}>{t('settings.budgetWarnInfo')}</InfoTip></div> : null}

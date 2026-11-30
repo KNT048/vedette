@@ -135,6 +135,13 @@ type omWire struct {
 	dnsFails bool
 	// carryFlags: the row carried forward for a failed lookup keeps the scan before's flags (Contacted) as they were.
 	carryFlags bool
+	// ctDown: the certificate search gives no answer; the runner (as the real one does) finds the name only among the names earlier
+	// scans listed (ScanTarget.Known) and says the search was silent.
+	ctDown bool
+	// waf are the ports whose GET / by the runner got a web application firewall's challenge page (an IP target's own pages);
+	// webAsked are the pages ZAP was asked for.
+	waf      []int
+	webAsked []string
 	// distinct are the ports on which the target's answer (certificate, banner, HTTP response) differs from what a never-routed
 	// address gets through the same middlebox. The current ports cannot carry it: the network-path check sees only a connect.
 	distinct []int
@@ -165,6 +172,18 @@ func (w *omWire) Scan(_ context.Context, st ScanTarget) (Content, error) {
 			}
 			return c, nil
 		}
+		if w.ctDown {
+			known := 0
+			for _, h := range st.Known {
+				if h.Name != st.Value {
+					known++
+				}
+			}
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ct", Text: NotCTDown(known)})
+			if !slices.ContainsFunc(st.Known, func(h HostRow) bool { return h.Name == name }) {
+				return c, nil // only crt.sh would have named it
+			}
+		}
 		c.Hosts = []HostRow{{Name: name, IP: w.ip, Source: "wordlist", IPs: []HostIP{{IP: w.ip, Family: "ipv4", Class: class, Contacted: true}}}}
 		ports := []int{80, 443}
 		if class == ClassBox || w.allPorts {
@@ -186,6 +205,9 @@ func (w *omWire) Scan(_ context.Context, st ScanTarget) (Content, error) {
 		switch w.answer(omRunner, st.Value, port) {
 		case omSynAck:
 			c.Ports = append(c.Ports, PortRow{IP: st.Value, Port: port, Service: "http", Ident: IdentProbed})
+			if slices.Contains(w.waf, port) {
+				c.Blocked = append(c.Blocked, BlockedPage{URL: fmt.Sprintf("https://%s:%d", st.Value, port), Host: st.Value, IP: st.Value, Port: port, Status: 403, WAF: "Cloudflare"})
+			}
 			if slices.Contains(w.admin, port) {
 				c.AdminPanels = append(c.AdminPanels, AdminRow{URL: fmt.Sprintf("https://%s:%d/", st.Value, port), Product: "a firewall", IP: st.Value, Port: port, Risk: "danger"})
 			}
@@ -198,7 +220,7 @@ func (w *omWire) Scan(_ context.Context, st ScanTarget) (Content, error) {
 
 // ScanServices is nmap's deep sweep of every TCP port, with service identification of the open ones.
 func (w *omWire) ScanServices(_ context.Context, st ScanTarget, ip netip.Addr) (ServiceScan, error) {
-	if ip.String() != st.Value {
+	if (st.Kind == KindDomain && ip.String() != w.ip) || (st.Kind != KindDomain && ip.String() != st.Value) {
 		return ServiceScan{}, errors.New("asked for another address than the target")
 	}
 	if w.nmapErr != nil {
@@ -206,9 +228,9 @@ func (w *omWire) ScanServices(_ context.Context, st ScanTarget, ip netip.Addr) (
 	}
 	s := ServiceScan{Ports: 65535}
 	for _, port := range omPorts() {
-		switch w.answer(omSweep, st.Value, port) {
+		switch w.answer(omSweep, ip.String(), port) {
 		case omSynAck:
-			s.Services = append(s.Services, ServiceRow{IP: st.Value, Port: port, Name: "http", Product: "nginx", Version: "1.27.0", Method: "probed"})
+			s.Services = append(s.Services, ServiceRow{IP: ip.String(), Port: port, Name: "http", Product: "nginx", Version: "1.27.0", Method: "probed"})
 		case omReset:
 			s.Refused = true
 		}
@@ -229,6 +251,14 @@ func (w *omWire) AnsweredByPath(_ context.Context, ports []int) ([]int, error) {
 		}
 	}
 	return out, nil
+}
+
+// Baseline is ZAP's passive scan of a page: a clean report; the page is recorded.
+func (w *omWire) Baseline(_ context.Context, _ ScanTarget, p WebPage) (WebScan, error) {
+	w.mu.Lock()
+	w.webAsked = append(w.webAsked, p.URL)
+	w.mu.Unlock()
+	return WebScan{Report: cleanReport(p.URL)}, nil
 }
 
 // note records the ports a liveness check or the re-check connected to.
@@ -277,6 +307,7 @@ const (
 	omTyped                     // a public IP the customer typed and proved (a VPS, a host elsewhere): reached over the Internet
 	omDomain                    // a proved domain whose name points at a hosting address, checked by name (no testing terms)
 	omDomainOnBox               // a proved domain whose name points at the box's own IP (port-scanned there; no testing terms)
+	omDomainDeep                // a proved domain with its testing terms whose name points at a hosting address: deep-scanned there
 )
 
 // omStep is the outcome a row wants of one step of the run.
@@ -297,6 +328,8 @@ type omWant struct {
 	steps   []omStep
 	// notAsked are ports the liveness checks and the re-check of the scans of now never connected to (the target's settings skip them).
 	notAsked []int
+	// webNotAsked are ports whose page ZAP was never asked for in the scans of now.
+	webNotAsked []int
 }
 
 // omRow is one cell of the matrix that changes an outcome.
@@ -311,9 +344,11 @@ type omRow struct {
 	gap          time.Duration // between the scans of now (default ScanEvery and a minute)
 	pathErr      bool
 	nmapErr      error
-	beforeAll    bool // the history scans report every port of a domain's address (an earlier deep scan stored them)
-	dnsFails     bool // the now scans get no answer to the name's lookup
-	carryFlags   bool // with dnsFails: the carried row keeps the scan before's flags
+	beforeAll    bool  // the history scans report every port of a domain's address (an earlier deep scan stored them)
+	dnsFails     bool  // the now scans get no answer to the name's lookup
+	carryFlags   bool  // with dnsFails: the carried row keeps the scan before's flags
+	ctDown       bool  // the now scans get no answer from the certificate search
+	waf          []int // ports whose page a web application firewall answers with its challenge page, in the now scans (ZAP is wired)
 	distinct     []int
 	sameErr      bool   // the comparison of the target's answer with the network's fails (the connect check itself works)
 	admin        []int  // ports on which the runner finds an admin page, in every scan (a surface issue on the port's row)
@@ -415,6 +450,33 @@ var omRows = []omRow{
 		want: omWant{open: []int{80, 443}, run: corerun.Partial, line: []string{ipB}},
 	},
 
+	{
+		// crt.sh, the certificate search, gives no answer (it is often down). The scan goes on: the name the scan before listed is
+		// looked up and checked again, so its rows are judged as in any scan, and nothing is taken as gone because the search was
+		// silent. The names step and the run end partly done with one line: a name that got its first certificate since may be missing.
+		name: "ct_down/open_before/names_from_earlier_scans_are_scanned", kind: omDomain,
+		before: []omNet{omHost(omReset, 80, 443)}, now: omHost(omReset, 80, 443), ctDown: true,
+		want: omWant{open: []int{80, 443}, run: corerun.Partial, line: []string{"crt.sh", "the name earlier scans listed was looked up"},
+			steps: []omStep{{stepNameSurfaceDom, corerun.Partial}}},
+	},
+	{
+		// The same, and the name has closed its web port since: a real answer of the target (a reset), read because the name was
+		// scanned again, closes it as in any scan.
+		name: "ct_down/open_before/a_known_name_that_closed_a_port_is_closed", kind: omDomain,
+		before: []omNet{omHost(omReset, 80, 443)}, now: omHost(omReset, 443), ctDown: true,
+		want: omWant{open: []int{443}, closed: []int{80}, run: corerun.Partial, line: []string{"crt.sh"}},
+	},
+
+	{
+		// A WAF in front of the typed IP's 443 does not drop the box: it answers it with its challenge page (HTTP 403). The runner's
+		// GET / read that page, so ZAP is not sent to scan it (it would test the firewall's page, not the site), the web step and the
+		// run end partly done, and one line says which firewall and what to allow.
+		name: "external_waf_l7/open_before/challenge_page_instead_of_the_site", kind: omTyped,
+		before: []omNet{omHost(omReset, 22, 80, 443)}, now: omHost(omReset, 22, 80, 443), waf: []int{443},
+		want: omWant{open: []int{22, 80, 443}, run: corerun.Partial, line: []string{"Cloudflare", "allow this box's public IP"},
+			steps: []omStep{{stepNameZAP, corerun.Partial}}, webNotAsked: []int{443}},
+	},
+
 	// ---- when "no port answered this box" may be said ----
 	{
 		// A light scan (no testing terms now, or an address left out by the deep scan's cap this run) checks the hosting address by
@@ -455,6 +517,14 @@ var omRows = []omRow{
 		now:    omOnly(omPath(omHost(omReset, 22), omSilence, 80, 443), omSweep, omHost(omReset, 22, 80, 443)),
 		want: omWant{open: []int{22, 80, 443}, run: corerun.Partial,
 			steps: []omStep{{stepNamePortsDeep, corerun.Partial}}},
+	},
+
+	{
+		// The same failure inside a domain's deep scan: nmap fails on the name's hosting address, so that address's step ends partly
+		// done (its ports are not known this run). The run follows its steps: partly done, never "done" with every step counted.
+		name: "domain_deep/open_before/sweep_failed_on_the_names_address", kind: omDomainDeep,
+		before: []omNet{omHost(omReset, 80, 443)}, now: omHost(omReset, 80, 443), nmapErr: errors.New("nmap exited 1"),
+		want: omWant{open: []int{80, 443}, run: corerun.Partial, line: []string{ipB, "service identification did not finish"}},
 	},
 
 	// ---- a middlebox that answers some ports for every destination ----
@@ -685,6 +755,12 @@ func newOMEnv(t *testing.T, kind omKind) *omEnv {
 	case omDomain:
 		v := e.addVerifiedDomain()
 		o.id, o.ip = v.ID, ipB
+	case omDomainDeep:
+		v := e.addVerifiedDomain()
+		dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{}}
+		dns.point("www."+v.Value, ipB)
+		e.svc.cfg.Resolver, e.svc.cfg.DomainFence = dns, &fakeFence{} // the re-check of the name, and the host's fence: its deep steps run
+		o.id, o.ip = v.ID, ipB
 	case omDomainOnBox:
 		ips := e.detect(ipA)
 		if _, err := e.commit(ips[0].ID); err != nil {
@@ -709,10 +785,10 @@ func newOMEnv(t *testing.T, kind omKind) *omEnv {
 
 // omScan is how one scan of a row runs.
 type omScan struct {
-	path, pathErr, sameErr, allPorts, dnsFails, carryFlags, recheckErr bool
-	nmapErr                                                            error
-	distinct, admin                                                    []int
-	ip                                                                 string // the address the name points at ("" the row's own)
+	path, pathErr, sameErr, allPorts, dnsFails, carryFlags, recheckErr, ctDown bool
+	nmapErr                                                                    error
+	distinct, admin                                                            []int
+	ip                                                                         string // the address the name points at ("" the row's own)
 }
 
 // scan runs one scan of the target over n (the deep scan for an IP target).
@@ -721,7 +797,7 @@ func (o *omEnv) scan(n omNet, how omScan) ScanResult {
 	o.wire.mu.Lock()
 	o.wire.net, o.wire.pathErr, o.wire.sameErr, o.wire.nmapErr = n, how.pathErr, how.sameErr, how.nmapErr
 	o.wire.allPorts, o.wire.dnsFails, o.wire.carryFlags, o.wire.distinct = how.allPorts, how.dnsFails, how.carryFlags, how.distinct
-	o.wire.admin, o.wire.recheckErr, o.wire.ip = how.admin, how.recheckErr, cmp.Or(how.ip, o.ip)
+	o.wire.admin, o.wire.recheckErr, o.wire.ip, o.wire.ctDown = how.admin, how.recheckErr, cmp.Or(how.ip, o.ip), how.ctDown
 	o.wire.mu.Unlock()
 	o.svc.cfg.Path = nil
 	if how.path {
@@ -771,6 +847,12 @@ func runRow(t *testing.T, row omRow) ([]string, corerun.Detail, omLast) {
 		o.wire.asked = nil
 		o.wire.mu.Unlock()
 	}
+	if len(row.waf) > 0 { // ZAP is wired, with a probe log it can write
+		o.svc.cfg.Web, o.svc.cfg.Probes = o.wire, &webLog{}
+		o.wire.mu.Lock()
+		o.wire.waf = row.waf
+		o.wire.mu.Unlock()
+	}
 	scans, gap := max(row.scans, 1), row.gap
 	if gap == 0 {
 		gap = ScanEvery + time.Minute
@@ -783,7 +865,7 @@ func runRow(t *testing.T, row omRow) ([]string, corerun.Detail, omLast) {
 		}
 		openBefore = o.openPorts()
 		r = o.scan(row.now, omScan{path: true, pathErr: row.pathErr, sameErr: row.sameErr, nmapErr: row.nmapErr, dnsFails: row.dnsFails, carryFlags: row.carryFlags,
-			distinct: row.distinct, admin: row.admin, recheckErr: row.recheckErr, ip: row.moveTo})
+			distinct: row.distinct, admin: row.admin, recheckErr: row.recheckErr, ip: row.moveTo, ctDown: row.ctDown})
 	}
 	last := omLast{ip: o.ip, openBefore: openBefore, r: r, state: o.state}
 	d := o.runDetail(o.ctx(), r.RunID)
@@ -838,6 +920,13 @@ func runRow(t *testing.T, row omRow) ([]string, corerun.Detail, omLast) {
 		}
 	}
 	o.wire.mu.Lock()
+	for _, p := range row.want.webNotAsked {
+		if slices.ContainsFunc(o.wire.webAsked, func(u string) bool {
+			return strings.Contains(u, ":"+strconv.Itoa(p)+"/") || (p == 443 && strings.HasPrefix(u, "https://") && !strings.Contains(strings.TrimPrefix(u, "https://"), ":"))
+		}) {
+			diff = append(diff, fmt.Sprintf("ZAP was asked for the page on port %d: %q", p, o.wire.webAsked))
+		}
+	}
 	for _, p := range row.want.notAsked {
 		if o.wire.asked[p] {
 			diff = append(diff, fmt.Sprintf("port %d was connected to by a liveness check or the re-check", p))
@@ -905,6 +994,26 @@ func TestObservationMatrix_EveryDoneStepSaysWhatItDid(t *testing.T) {
 			for _, st := range d.Steps {
 				if st.Status == corerun.Done && strings.TrimSpace(noteOf(st)) == "" {
 					t.Errorf("step %q is done with no note", st.Name)
+				}
+			}
+		})
+	}
+}
+
+// TestObservationMatrix_ARunIsNeverDoneWithAStepThatIsNot: in every row, a run with a step that ended partly done or failed ends
+// partly done (or failed) itself, never done: a step short of what it should have done is a problem of the run.
+func TestObservationMatrix_ARunIsNeverDoneWithAStepThatIsNot(t *testing.T) {
+	t.Parallel()
+	for _, row := range omRows {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
+			_, d, _ := runRow(t, row)
+			if d.Status != corerun.Done {
+				return
+			}
+			for _, st := range d.Steps {
+				if st.Status == corerun.Partial || st.Status == corerun.Failed {
+					t.Errorf("the run is done, but step %q is %s (%q)", st.Name, st.Status, noteOf(st))
 				}
 			}
 		})

@@ -1,4 +1,4 @@
-// S-NOT-1: the setup wizard has no alert channel step, so Home reminds an administrator until a channel is on.
+// S-NOT-1: the alert channel is optional in setup (its last step can be skipped), so Home reminds an administrator until a channel is on.
 import { describe, expect, it } from 'vitest'
 import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'

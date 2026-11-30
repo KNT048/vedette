@@ -42,7 +42,7 @@ describe('A quiet agent is shown where the person looks', () => {
     // the other common cause has its own text and command: the service runs but cannot reach the box
     expect(note).toHaveTextContent('If the service is stopped')
     expect(note).toHaveTextContent('If the service is running')
-    expect(note).toHaveTextContent(/firewall or proxy/)
+    expect(note).toHaveTextContent(/firewall, a proxy/)
     expect(await within(note).findByText(/^Test-NetConnection .* -Port \d+$/, undefined, T)).toBeInTheDocument()
   })
 

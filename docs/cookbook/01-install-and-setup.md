@@ -22,11 +22,11 @@
 
 2. **Open the address** in a browser. The certificate is self-signed: accept it once.
 
-3. **Terms of use** (step 1 of 4). Read them, tick the box, press **Continue**.
+3. **Terms of use** (step 1). Read them, tick the box, press **Continue**.
 
    ![The terms of use, the first step of the setup wizard](images/01-setup-terms.webp)
 
-   ① the four steps of the wizard ② the tick box ③ Continue
+   ① the steps of the wizard ② the tick box ③ Continue
 
 4. **Account** (step 2). Enter the setup code, the organization name, your name, your sign-in email and a password of at least 12 characters.
 
@@ -48,6 +48,8 @@
 
    Internal traps, reports, logs and the AI assistant are Preview modules: no bundle turns them on. Turn each on later from its row in **Settings → Modules**.
 
+7. **Extras (optional)**. Connect what you already have: a VulnCheck key (more exploited CVEs, often before CISA lists them), an AI profile, an alert channel. Each opens the same form as its page in **Settings**. Only the ones your bundle uses are offered. Press **Skip for now** if you have none at hand; Settings keeps each of them.
+
 ## Check that it worked
 
 You land on **Home**. Its title answers the first question ("Today: … of your devices run software being exploited"), and the line under it says when the vulnerability data was last updated.
@@ -62,5 +64,5 @@ Within the first hour **Devices** starts to fill with what the sensor hears. **S
 
 **Help** in the menu lists these guides, and each main screen has a **How-to guide** link to its own.
 
-- The wizard has no alert step: set up a channel now ([recipe 04](04-alerts-email-telegram-zalo.md)).
+- No alert channel yet (skipped in Extras): set one up now ([recipe 04](04-alerts-email-telegram-zalo.md)).
 - Add the devices the sensor cannot see ([recipe 02](02-add-devices-and-agents.md)).

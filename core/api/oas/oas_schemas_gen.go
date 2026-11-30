@@ -52457,6 +52457,9 @@ type ExposureDeleteExposureTreeIDTermsOKDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -52498,6 +52501,11 @@ func (s *ExposureDeleteExposureTreeIDTermsOKDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposureDeleteExposureTreeIDTermsOKDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposureDeleteExposureTreeIDTermsOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -52553,6 +52561,11 @@ func (s *ExposureDeleteExposureTreeIDTermsOKDeepSettings) SetOpenvas(val bool) {
 // SetProblem sets the value of Problem.
 func (s *ExposureDeleteExposureTreeIDTermsOKDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposureDeleteExposureTreeIDTermsOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -54691,6 +54704,1072 @@ func (s *ExposureGetExposureScanOKStatus) UnmarshalText(data []byte) error {
 		return nil
 	case ExposureGetExposureScanOKStatusStopped:
 		*s = ExposureGetExposureScanOKStatusStopped
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOK struct {
+	// The target's first scan: nothing is new or closed since a previous one.
+	Baseline bool `json:"baseline"`
+	// Closed by this scan (at most 50).
+	ClosedServices      []ExposureGetExposureScansRunIDReportOKClosedServicesItem `json:"closed_services"`
+	ClosedServicesTotal int                                                       `json:"closed_services_total"`
+	// How the email of the report went; null when it was not emailed.
+	Emailed NilExposureGetExposureScansRunIDReportOKEmailed `json:"emailed"`
+	EndedAt time.Time                                       `json:"ended_at"`
+	Mode    ExposureGetExposureScansRunIDReportOKMode       `json:"mode"`
+	// Opened during this scan (at most 50).
+	NewIssues      []ExposureGetExposureScansRunIDReportOKNewIssuesItem `json:"new_issues"`
+	NewIssuesTotal int                                                  `json:"new_issues_total"`
+	// Opened during this scan (at most 50).
+	NewServices      []ExposureGetExposureScansRunIDReportOKNewServicesItem `json:"new_services"`
+	NewServicesTotal int                                                    `json:"new_services_total"`
+	// What the scan did not check and why (at most 50).
+	NotChecked   []ExposureGetExposureScansRunIDReportOKNotCheckedItem `json:"not_checked"`
+	OpenIssues   ExposureGetExposureScansRunIDReportOKOpenIssues       `json:"open_issues"`
+	OpenServices int                                                   `json:"open_services"`
+	// How the scan ended: partial = it did not check everything, so the report is not a clean result.
+	Outcome ExposureGetExposureScansRunIDReportOKOutcome `json:"outcome"`
+	// Why it is not done.
+	OutcomeReason OptString `json:"outcome_reason"`
+	// Open services that should not answer the Internet: remote desktops and shells, Windows file sharing,
+	// databases, container control, clear-text protocols (at most 50), most risky first.
+	RiskyServices []ExposureGetExposureScansRunIDReportOKRiskyServicesItem `json:"risky_services"`
+	RunID         string                                                   `json:"run_id"`
+	Target        string                                                   `json:"target"`
+	TargetID      string                                                   `json:"target_id"`
+	// The most severe open issues this scan saw (at most 50).
+	TopIssues []ExposureGetExposureScansRunIDReportOKTopIssuesItem `json:"top_issues"`
+}
+
+// GetBaseline returns the value of Baseline.
+func (s *ExposureGetExposureScansRunIDReportOK) GetBaseline() bool {
+	return s.Baseline
+}
+
+// GetClosedServices returns the value of ClosedServices.
+func (s *ExposureGetExposureScansRunIDReportOK) GetClosedServices() []ExposureGetExposureScansRunIDReportOKClosedServicesItem {
+	return s.ClosedServices
+}
+
+// GetClosedServicesTotal returns the value of ClosedServicesTotal.
+func (s *ExposureGetExposureScansRunIDReportOK) GetClosedServicesTotal() int {
+	return s.ClosedServicesTotal
+}
+
+// GetEmailed returns the value of Emailed.
+func (s *ExposureGetExposureScansRunIDReportOK) GetEmailed() NilExposureGetExposureScansRunIDReportOKEmailed {
+	return s.Emailed
+}
+
+// GetEndedAt returns the value of EndedAt.
+func (s *ExposureGetExposureScansRunIDReportOK) GetEndedAt() time.Time {
+	return s.EndedAt
+}
+
+// GetMode returns the value of Mode.
+func (s *ExposureGetExposureScansRunIDReportOK) GetMode() ExposureGetExposureScansRunIDReportOKMode {
+	return s.Mode
+}
+
+// GetNewIssues returns the value of NewIssues.
+func (s *ExposureGetExposureScansRunIDReportOK) GetNewIssues() []ExposureGetExposureScansRunIDReportOKNewIssuesItem {
+	return s.NewIssues
+}
+
+// GetNewIssuesTotal returns the value of NewIssuesTotal.
+func (s *ExposureGetExposureScansRunIDReportOK) GetNewIssuesTotal() int {
+	return s.NewIssuesTotal
+}
+
+// GetNewServices returns the value of NewServices.
+func (s *ExposureGetExposureScansRunIDReportOK) GetNewServices() []ExposureGetExposureScansRunIDReportOKNewServicesItem {
+	return s.NewServices
+}
+
+// GetNewServicesTotal returns the value of NewServicesTotal.
+func (s *ExposureGetExposureScansRunIDReportOK) GetNewServicesTotal() int {
+	return s.NewServicesTotal
+}
+
+// GetNotChecked returns the value of NotChecked.
+func (s *ExposureGetExposureScansRunIDReportOK) GetNotChecked() []ExposureGetExposureScansRunIDReportOKNotCheckedItem {
+	return s.NotChecked
+}
+
+// GetOpenIssues returns the value of OpenIssues.
+func (s *ExposureGetExposureScansRunIDReportOK) GetOpenIssues() ExposureGetExposureScansRunIDReportOKOpenIssues {
+	return s.OpenIssues
+}
+
+// GetOpenServices returns the value of OpenServices.
+func (s *ExposureGetExposureScansRunIDReportOK) GetOpenServices() int {
+	return s.OpenServices
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *ExposureGetExposureScansRunIDReportOK) GetOutcome() ExposureGetExposureScansRunIDReportOKOutcome {
+	return s.Outcome
+}
+
+// GetOutcomeReason returns the value of OutcomeReason.
+func (s *ExposureGetExposureScansRunIDReportOK) GetOutcomeReason() OptString {
+	return s.OutcomeReason
+}
+
+// GetRiskyServices returns the value of RiskyServices.
+func (s *ExposureGetExposureScansRunIDReportOK) GetRiskyServices() []ExposureGetExposureScansRunIDReportOKRiskyServicesItem {
+	return s.RiskyServices
+}
+
+// GetRunID returns the value of RunID.
+func (s *ExposureGetExposureScansRunIDReportOK) GetRunID() string {
+	return s.RunID
+}
+
+// GetTarget returns the value of Target.
+func (s *ExposureGetExposureScansRunIDReportOK) GetTarget() string {
+	return s.Target
+}
+
+// GetTargetID returns the value of TargetID.
+func (s *ExposureGetExposureScansRunIDReportOK) GetTargetID() string {
+	return s.TargetID
+}
+
+// GetTopIssues returns the value of TopIssues.
+func (s *ExposureGetExposureScansRunIDReportOK) GetTopIssues() []ExposureGetExposureScansRunIDReportOKTopIssuesItem {
+	return s.TopIssues
+}
+
+// SetBaseline sets the value of Baseline.
+func (s *ExposureGetExposureScansRunIDReportOK) SetBaseline(val bool) {
+	s.Baseline = val
+}
+
+// SetClosedServices sets the value of ClosedServices.
+func (s *ExposureGetExposureScansRunIDReportOK) SetClosedServices(val []ExposureGetExposureScansRunIDReportOKClosedServicesItem) {
+	s.ClosedServices = val
+}
+
+// SetClosedServicesTotal sets the value of ClosedServicesTotal.
+func (s *ExposureGetExposureScansRunIDReportOK) SetClosedServicesTotal(val int) {
+	s.ClosedServicesTotal = val
+}
+
+// SetEmailed sets the value of Emailed.
+func (s *ExposureGetExposureScansRunIDReportOK) SetEmailed(val NilExposureGetExposureScansRunIDReportOKEmailed) {
+	s.Emailed = val
+}
+
+// SetEndedAt sets the value of EndedAt.
+func (s *ExposureGetExposureScansRunIDReportOK) SetEndedAt(val time.Time) {
+	s.EndedAt = val
+}
+
+// SetMode sets the value of Mode.
+func (s *ExposureGetExposureScansRunIDReportOK) SetMode(val ExposureGetExposureScansRunIDReportOKMode) {
+	s.Mode = val
+}
+
+// SetNewIssues sets the value of NewIssues.
+func (s *ExposureGetExposureScansRunIDReportOK) SetNewIssues(val []ExposureGetExposureScansRunIDReportOKNewIssuesItem) {
+	s.NewIssues = val
+}
+
+// SetNewIssuesTotal sets the value of NewIssuesTotal.
+func (s *ExposureGetExposureScansRunIDReportOK) SetNewIssuesTotal(val int) {
+	s.NewIssuesTotal = val
+}
+
+// SetNewServices sets the value of NewServices.
+func (s *ExposureGetExposureScansRunIDReportOK) SetNewServices(val []ExposureGetExposureScansRunIDReportOKNewServicesItem) {
+	s.NewServices = val
+}
+
+// SetNewServicesTotal sets the value of NewServicesTotal.
+func (s *ExposureGetExposureScansRunIDReportOK) SetNewServicesTotal(val int) {
+	s.NewServicesTotal = val
+}
+
+// SetNotChecked sets the value of NotChecked.
+func (s *ExposureGetExposureScansRunIDReportOK) SetNotChecked(val []ExposureGetExposureScansRunIDReportOKNotCheckedItem) {
+	s.NotChecked = val
+}
+
+// SetOpenIssues sets the value of OpenIssues.
+func (s *ExposureGetExposureScansRunIDReportOK) SetOpenIssues(val ExposureGetExposureScansRunIDReportOKOpenIssues) {
+	s.OpenIssues = val
+}
+
+// SetOpenServices sets the value of OpenServices.
+func (s *ExposureGetExposureScansRunIDReportOK) SetOpenServices(val int) {
+	s.OpenServices = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *ExposureGetExposureScansRunIDReportOK) SetOutcome(val ExposureGetExposureScansRunIDReportOKOutcome) {
+	s.Outcome = val
+}
+
+// SetOutcomeReason sets the value of OutcomeReason.
+func (s *ExposureGetExposureScansRunIDReportOK) SetOutcomeReason(val OptString) {
+	s.OutcomeReason = val
+}
+
+// SetRiskyServices sets the value of RiskyServices.
+func (s *ExposureGetExposureScansRunIDReportOK) SetRiskyServices(val []ExposureGetExposureScansRunIDReportOKRiskyServicesItem) {
+	s.RiskyServices = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *ExposureGetExposureScansRunIDReportOK) SetRunID(val string) {
+	s.RunID = val
+}
+
+// SetTarget sets the value of Target.
+func (s *ExposureGetExposureScansRunIDReportOK) SetTarget(val string) {
+	s.Target = val
+}
+
+// SetTargetID sets the value of TargetID.
+func (s *ExposureGetExposureScansRunIDReportOK) SetTargetID(val string) {
+	s.TargetID = val
+}
+
+// SetTopIssues sets the value of TopIssues.
+func (s *ExposureGetExposureScansRunIDReportOK) SetTopIssues(val []ExposureGetExposureScansRunIDReportOKTopIssuesItem) {
+	s.TopIssues = val
+}
+
+type ExposureGetExposureScansRunIDReportOKClosedServicesItem struct {
+	IP   string `json:"ip"`
+	Port int    `json:"port"`
+	// Risky services only: how risky it is to leave open to the Internet.
+	Risk OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk `json:"risk"`
+	// What answers: product and version when identified.
+	Service string `json:"service"`
+	// The target that holds the row: a name or an address.
+	Where string `json:"where"`
+	// Risky services only: what it is and why it should not answer everyone.
+	Why OptString `json:"why"`
+}
+
+// GetIP returns the value of IP.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) GetIP() string {
+	return s.IP
+}
+
+// GetPort returns the value of Port.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) GetPort() int {
+	return s.Port
+}
+
+// GetRisk returns the value of Risk.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) GetRisk() OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk {
+	return s.Risk
+}
+
+// GetService returns the value of Service.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) GetService() string {
+	return s.Service
+}
+
+// GetWhere returns the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) GetWhere() string {
+	return s.Where
+}
+
+// GetWhy returns the value of Why.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) GetWhy() OptString {
+	return s.Why
+}
+
+// SetIP sets the value of IP.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) SetIP(val string) {
+	s.IP = val
+}
+
+// SetPort sets the value of Port.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) SetPort(val int) {
+	s.Port = val
+}
+
+// SetRisk sets the value of Risk.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) SetRisk(val OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) {
+	s.Risk = val
+}
+
+// SetService sets the value of Service.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) SetService(val string) {
+	s.Service = val
+}
+
+// SetWhere sets the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) SetWhere(val string) {
+	s.Where = val
+}
+
+// SetWhy sets the value of Why.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItem) SetWhy(val OptString) {
+	s.Why = val
+}
+
+// Risky services only: how risky it is to leave open to the Internet.
+type ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk string
+
+const (
+	ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskHigh   ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk = "high"
+	ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskMedium ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk = "medium"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk values.
+func (ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) AllValues() []ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk {
+	return []ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk{
+		ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskHigh,
+		ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskMedium,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskHigh:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskMedium:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk(data) {
+	case ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskHigh:
+		*s = ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskHigh
+		return nil
+	case ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskMedium:
+		*s = ExposureGetExposureScansRunIDReportOKClosedServicesItemRiskMedium
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOKEmailed struct {
+	At    time.Time `json:"at"`
+	Error OptString `json:"error"`
+	Ok    bool      `json:"ok"`
+}
+
+// GetAt returns the value of At.
+func (s *ExposureGetExposureScansRunIDReportOKEmailed) GetAt() time.Time {
+	return s.At
+}
+
+// GetError returns the value of Error.
+func (s *ExposureGetExposureScansRunIDReportOKEmailed) GetError() OptString {
+	return s.Error
+}
+
+// GetOk returns the value of Ok.
+func (s *ExposureGetExposureScansRunIDReportOKEmailed) GetOk() bool {
+	return s.Ok
+}
+
+// SetAt sets the value of At.
+func (s *ExposureGetExposureScansRunIDReportOKEmailed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetError sets the value of Error.
+func (s *ExposureGetExposureScansRunIDReportOKEmailed) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetOk sets the value of Ok.
+func (s *ExposureGetExposureScansRunIDReportOKEmailed) SetOk(val bool) {
+	s.Ok = val
+}
+
+type ExposureGetExposureScansRunIDReportOKMode string
+
+const (
+	ExposureGetExposureScansRunIDReportOKModeSurface ExposureGetExposureScansRunIDReportOKMode = "surface"
+	ExposureGetExposureScansRunIDReportOKModeDeep    ExposureGetExposureScansRunIDReportOKMode = "deep"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKMode values.
+func (ExposureGetExposureScansRunIDReportOKMode) AllValues() []ExposureGetExposureScansRunIDReportOKMode {
+	return []ExposureGetExposureScansRunIDReportOKMode{
+		ExposureGetExposureScansRunIDReportOKModeSurface,
+		ExposureGetExposureScansRunIDReportOKModeDeep,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKMode) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKModeSurface:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKModeDeep:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKMode) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKMode(data) {
+	case ExposureGetExposureScansRunIDReportOKModeSurface:
+		*s = ExposureGetExposureScansRunIDReportOKModeSurface
+		return nil
+	case ExposureGetExposureScansRunIDReportOKModeDeep:
+		*s = ExposureGetExposureScansRunIDReportOKModeDeep
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOKNewIssuesItem struct {
+	Cves []string `json:"cves"`
+	// It carries a CVE exploited in the wild.
+	Exploited bool                                                       `json:"exploited"`
+	ID        string                                                     `json:"id"`
+	Severity  ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity `json:"severity"`
+	Title     string                                                     `json:"title"`
+	Where     string                                                     `json:"where"`
+}
+
+// GetCves returns the value of Cves.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) GetExploited() bool {
+	return s.Exploited
+}
+
+// GetID returns the value of ID.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) GetID() string {
+	return s.ID
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) GetSeverity() ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity {
+	return s.Severity
+}
+
+// GetTitle returns the value of Title.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) GetTitle() string {
+	return s.Title
+}
+
+// GetWhere returns the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) GetWhere() string {
+	return s.Where
+}
+
+// SetCves sets the value of Cves.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) SetExploited(val bool) {
+	s.Exploited = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) SetSeverity(val ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity) {
+	s.Severity = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetWhere sets the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItem) SetWhere(val string) {
+	s.Where = val
+}
+
+type ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity string
+
+const (
+	ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityCritical ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity = "critical"
+	ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityHigh     ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity = "high"
+	ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityMedium   ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity = "medium"
+	ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityLow      ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity = "low"
+	ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityInfo     ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity = "info"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity values.
+func (ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity) AllValues() []ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity {
+	return []ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity{
+		ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityCritical,
+		ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityHigh,
+		ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityMedium,
+		ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityLow,
+		ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityCritical:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityHigh:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityMedium:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityLow:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverity(data) {
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityCritical:
+		*s = ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityCritical
+		return nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityHigh:
+		*s = ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityHigh
+		return nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityMedium:
+		*s = ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityMedium
+		return nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityLow:
+		*s = ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityLow
+		return nil
+	case ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityInfo:
+		*s = ExposureGetExposureScansRunIDReportOKNewIssuesItemSeverityInfo
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOKNewServicesItem struct {
+	IP   string `json:"ip"`
+	Port int    `json:"port"`
+	// Risky services only: how risky it is to leave open to the Internet.
+	Risk OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk `json:"risk"`
+	// What answers: product and version when identified.
+	Service string `json:"service"`
+	// The target that holds the row: a name or an address.
+	Where string `json:"where"`
+	// Risky services only: what it is and why it should not answer everyone.
+	Why OptString `json:"why"`
+}
+
+// GetIP returns the value of IP.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) GetIP() string {
+	return s.IP
+}
+
+// GetPort returns the value of Port.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) GetPort() int {
+	return s.Port
+}
+
+// GetRisk returns the value of Risk.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) GetRisk() OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk {
+	return s.Risk
+}
+
+// GetService returns the value of Service.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) GetService() string {
+	return s.Service
+}
+
+// GetWhere returns the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) GetWhere() string {
+	return s.Where
+}
+
+// GetWhy returns the value of Why.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) GetWhy() OptString {
+	return s.Why
+}
+
+// SetIP sets the value of IP.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) SetIP(val string) {
+	s.IP = val
+}
+
+// SetPort sets the value of Port.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) SetPort(val int) {
+	s.Port = val
+}
+
+// SetRisk sets the value of Risk.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) SetRisk(val OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk) {
+	s.Risk = val
+}
+
+// SetService sets the value of Service.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) SetService(val string) {
+	s.Service = val
+}
+
+// SetWhere sets the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) SetWhere(val string) {
+	s.Where = val
+}
+
+// SetWhy sets the value of Why.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItem) SetWhy(val OptString) {
+	s.Why = val
+}
+
+// Risky services only: how risky it is to leave open to the Internet.
+type ExposureGetExposureScansRunIDReportOKNewServicesItemRisk string
+
+const (
+	ExposureGetExposureScansRunIDReportOKNewServicesItemRiskHigh   ExposureGetExposureScansRunIDReportOKNewServicesItemRisk = "high"
+	ExposureGetExposureScansRunIDReportOKNewServicesItemRiskMedium ExposureGetExposureScansRunIDReportOKNewServicesItemRisk = "medium"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKNewServicesItemRisk values.
+func (ExposureGetExposureScansRunIDReportOKNewServicesItemRisk) AllValues() []ExposureGetExposureScansRunIDReportOKNewServicesItemRisk {
+	return []ExposureGetExposureScansRunIDReportOKNewServicesItemRisk{
+		ExposureGetExposureScansRunIDReportOKNewServicesItemRiskHigh,
+		ExposureGetExposureScansRunIDReportOKNewServicesItemRiskMedium,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKNewServicesItemRisk) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKNewServicesItemRiskHigh:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKNewServicesItemRiskMedium:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKNewServicesItemRisk) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKNewServicesItemRisk(data) {
+	case ExposureGetExposureScansRunIDReportOKNewServicesItemRiskHigh:
+		*s = ExposureGetExposureScansRunIDReportOKNewServicesItemRiskHigh
+		return nil
+	case ExposureGetExposureScansRunIDReportOKNewServicesItemRiskMedium:
+		*s = ExposureGetExposureScansRunIDReportOKNewServicesItemRiskMedium
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOKNotCheckedItem struct {
+	// Udp, ports, non_exploited, services, templates, cve, web, greenbone; a domain's surface (INV-27):
+	// wordlist (common names not tried: wildcard DNS), by_name (names on other public addresses: checked
+	// by name only), address_family (IPv6 not scanned), lookup (names whose address lookup got no answer:
+	// left as the last scan found them); names (only the chosen names were looked up: more than one scan
+	// lists); ct (the certificate-transparency search did not answer: the names earlier scans listed were
+	// scanned instead); deep (the deep scan of the names' addresses: the cap, needs the domain fence,
+	// private addresses, a refused re-check).
+	Kind string `json:"kind"`
+	Text string `json:"text"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ExposureGetExposureScansRunIDReportOKNotCheckedItem) GetKind() string {
+	return s.Kind
+}
+
+// GetText returns the value of Text.
+func (s *ExposureGetExposureScansRunIDReportOKNotCheckedItem) GetText() string {
+	return s.Text
+}
+
+// SetKind sets the value of Kind.
+func (s *ExposureGetExposureScansRunIDReportOKNotCheckedItem) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetText sets the value of Text.
+func (s *ExposureGetExposureScansRunIDReportOKNotCheckedItem) SetText(val string) {
+	s.Text = val
+}
+
+type ExposureGetExposureScansRunIDReportOKOpenIssues struct {
+	Critical int `json:"critical"`
+	High     int `json:"high"`
+	Info     int `json:"info"`
+	Low      int `json:"low"`
+	Medium   int `json:"medium"`
+}
+
+// GetCritical returns the value of Critical.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) GetCritical() int {
+	return s.Critical
+}
+
+// GetHigh returns the value of High.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) GetHigh() int {
+	return s.High
+}
+
+// GetInfo returns the value of Info.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) GetInfo() int {
+	return s.Info
+}
+
+// GetLow returns the value of Low.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) GetLow() int {
+	return s.Low
+}
+
+// GetMedium returns the value of Medium.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) GetMedium() int {
+	return s.Medium
+}
+
+// SetCritical sets the value of Critical.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) SetCritical(val int) {
+	s.Critical = val
+}
+
+// SetHigh sets the value of High.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) SetHigh(val int) {
+	s.High = val
+}
+
+// SetInfo sets the value of Info.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) SetInfo(val int) {
+	s.Info = val
+}
+
+// SetLow sets the value of Low.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) SetLow(val int) {
+	s.Low = val
+}
+
+// SetMedium sets the value of Medium.
+func (s *ExposureGetExposureScansRunIDReportOKOpenIssues) SetMedium(val int) {
+	s.Medium = val
+}
+
+// How the scan ended: partial = it did not check everything, so the report is not a clean result.
+type ExposureGetExposureScansRunIDReportOKOutcome string
+
+const (
+	ExposureGetExposureScansRunIDReportOKOutcomeDone    ExposureGetExposureScansRunIDReportOKOutcome = "done"
+	ExposureGetExposureScansRunIDReportOKOutcomePartial ExposureGetExposureScansRunIDReportOKOutcome = "partial"
+	ExposureGetExposureScansRunIDReportOKOutcomeStopped ExposureGetExposureScansRunIDReportOKOutcome = "stopped"
+	ExposureGetExposureScansRunIDReportOKOutcomeFailed  ExposureGetExposureScansRunIDReportOKOutcome = "failed"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKOutcome values.
+func (ExposureGetExposureScansRunIDReportOKOutcome) AllValues() []ExposureGetExposureScansRunIDReportOKOutcome {
+	return []ExposureGetExposureScansRunIDReportOKOutcome{
+		ExposureGetExposureScansRunIDReportOKOutcomeDone,
+		ExposureGetExposureScansRunIDReportOKOutcomePartial,
+		ExposureGetExposureScansRunIDReportOKOutcomeStopped,
+		ExposureGetExposureScansRunIDReportOKOutcomeFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKOutcomeDone:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKOutcomePartial:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKOutcomeStopped:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKOutcomeFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKOutcome) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKOutcome(data) {
+	case ExposureGetExposureScansRunIDReportOKOutcomeDone:
+		*s = ExposureGetExposureScansRunIDReportOKOutcomeDone
+		return nil
+	case ExposureGetExposureScansRunIDReportOKOutcomePartial:
+		*s = ExposureGetExposureScansRunIDReportOKOutcomePartial
+		return nil
+	case ExposureGetExposureScansRunIDReportOKOutcomeStopped:
+		*s = ExposureGetExposureScansRunIDReportOKOutcomeStopped
+		return nil
+	case ExposureGetExposureScansRunIDReportOKOutcomeFailed:
+		*s = ExposureGetExposureScansRunIDReportOKOutcomeFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOKRiskyServicesItem struct {
+	IP   string `json:"ip"`
+	Port int    `json:"port"`
+	// Risky services only: how risky it is to leave open to the Internet.
+	Risk OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk `json:"risk"`
+	// What answers: product and version when identified.
+	Service string `json:"service"`
+	// The target that holds the row: a name or an address.
+	Where string `json:"where"`
+	// Risky services only: what it is and why it should not answer everyone.
+	Why OptString `json:"why"`
+}
+
+// GetIP returns the value of IP.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) GetIP() string {
+	return s.IP
+}
+
+// GetPort returns the value of Port.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) GetPort() int {
+	return s.Port
+}
+
+// GetRisk returns the value of Risk.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) GetRisk() OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk {
+	return s.Risk
+}
+
+// GetService returns the value of Service.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) GetService() string {
+	return s.Service
+}
+
+// GetWhere returns the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) GetWhere() string {
+	return s.Where
+}
+
+// GetWhy returns the value of Why.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) GetWhy() OptString {
+	return s.Why
+}
+
+// SetIP sets the value of IP.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) SetIP(val string) {
+	s.IP = val
+}
+
+// SetPort sets the value of Port.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) SetPort(val int) {
+	s.Port = val
+}
+
+// SetRisk sets the value of Risk.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) SetRisk(val OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) {
+	s.Risk = val
+}
+
+// SetService sets the value of Service.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) SetService(val string) {
+	s.Service = val
+}
+
+// SetWhere sets the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) SetWhere(val string) {
+	s.Where = val
+}
+
+// SetWhy sets the value of Why.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItem) SetWhy(val OptString) {
+	s.Why = val
+}
+
+// Risky services only: how risky it is to leave open to the Internet.
+type ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk string
+
+const (
+	ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskHigh   ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk = "high"
+	ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk = "medium"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk values.
+func (ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) AllValues() []ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk {
+	return []ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk{
+		ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskHigh,
+		ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskHigh:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk(data) {
+	case ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskHigh:
+		*s = ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskHigh
+		return nil
+	case ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium:
+		*s = ExposureGetExposureScansRunIDReportOKRiskyServicesItemRiskMedium
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ExposureGetExposureScansRunIDReportOKTopIssuesItem struct {
+	Cves []string `json:"cves"`
+	// It carries a CVE exploited in the wild.
+	Exploited bool                                                       `json:"exploited"`
+	ID        string                                                     `json:"id"`
+	Severity  ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity `json:"severity"`
+	Title     string                                                     `json:"title"`
+	Where     string                                                     `json:"where"`
+}
+
+// GetCves returns the value of Cves.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetExploited returns the value of Exploited.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) GetExploited() bool {
+	return s.Exploited
+}
+
+// GetID returns the value of ID.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) GetID() string {
+	return s.ID
+}
+
+// GetSeverity returns the value of Severity.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) GetSeverity() ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity {
+	return s.Severity
+}
+
+// GetTitle returns the value of Title.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) GetTitle() string {
+	return s.Title
+}
+
+// GetWhere returns the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) GetWhere() string {
+	return s.Where
+}
+
+// SetCves sets the value of Cves.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) SetExploited(val bool) {
+	s.Exploited = val
+}
+
+// SetID sets the value of ID.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetSeverity sets the value of Severity.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) SetSeverity(val ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity) {
+	s.Severity = val
+}
+
+// SetTitle sets the value of Title.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetWhere sets the value of Where.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItem) SetWhere(val string) {
+	s.Where = val
+}
+
+type ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity string
+
+const (
+	ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityCritical ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity = "critical"
+	ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityHigh     ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity = "high"
+	ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityMedium   ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity = "medium"
+	ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityLow      ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity = "low"
+	ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityInfo     ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity = "info"
+)
+
+// AllValues returns all ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity values.
+func (ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity) AllValues() []ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity {
+	return []ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity{
+		ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityCritical,
+		ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityHigh,
+		ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityMedium,
+		ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityLow,
+		ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityInfo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityCritical:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityHigh:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityMedium:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityLow:
+		return []byte(s), nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityInfo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity) UnmarshalText(data []byte) error {
+	switch ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverity(data) {
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityCritical:
+		*s = ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityCritical
+		return nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityHigh:
+		*s = ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityHigh
+		return nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityMedium:
+		*s = ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityMedium
+		return nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityLow:
+		*s = ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityLow
+		return nil
+	case ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityInfo:
+		*s = ExposureGetExposureScansRunIDReportOKTopIssuesItemSeverityInfo
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -63610,6 +64689,9 @@ type ExposureGetExposureTreeIDOKDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -63651,6 +64733,11 @@ func (s *ExposureGetExposureTreeIDOKDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposureGetExposureTreeIDOKDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposureGetExposureTreeIDOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -63706,6 +64793,11 @@ func (s *ExposureGetExposureTreeIDOKDeepSettings) SetOpenvas(val bool) {
 // SetProblem sets the value of Problem.
 func (s *ExposureGetExposureTreeIDOKDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposureGetExposureTreeIDOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -66362,6 +67454,9 @@ type ExposureGetExposureTreeOKItemsItemDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -66403,6 +67498,11 @@ func (s *ExposureGetExposureTreeOKItemsItemDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposureGetExposureTreeOKItemsItemDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposureGetExposureTreeOKItemsItemDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -66458,6 +67558,11 @@ func (s *ExposureGetExposureTreeOKItemsItemDeepSettings) SetOpenvas(val bool) {
 // SetProblem sets the value of Problem.
 func (s *ExposureGetExposureTreeOKItemsItemDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposureGetExposureTreeOKItemsItemDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -68101,6 +69206,9 @@ type ExposurePatchExposureTreeIDOKDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -68142,6 +69250,11 @@ func (s *ExposurePatchExposureTreeIDOKDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposurePatchExposureTreeIDOKDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePatchExposureTreeIDOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -68197,6 +69310,11 @@ func (s *ExposurePatchExposureTreeIDOKDeepSettings) SetOpenvas(val bool) {
 // SetProblem sets the value of Problem.
 func (s *ExposurePatchExposureTreeIDOKDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePatchExposureTreeIDOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -77137,6 +78255,9 @@ type ExposurePostExposureTreeCreatedDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -77178,6 +78299,11 @@ func (s *ExposurePostExposureTreeCreatedDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposurePostExposureTreeCreatedDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePostExposureTreeCreatedDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -77233,6 +78359,11 @@ func (s *ExposurePostExposureTreeCreatedDeepSettings) SetOpenvas(val bool) {
 // SetProblem sets the value of Problem.
 func (s *ExposurePostExposureTreeCreatedDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePostExposureTreeCreatedDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -79321,6 +80452,9 @@ type ExposurePostExposureTreeIDVerifyOKNodeDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -79362,6 +80496,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposurePostExposureTreeIDVerifyOKNodeDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -79417,6 +80556,11 @@ func (s *ExposurePostExposureTreeIDVerifyOKNodeDeepSettings) SetOpenvas(val bool
 // SetProblem sets the value of Problem.
 func (s *ExposurePostExposureTreeIDVerifyOKNodeDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePostExposureTreeIDVerifyOKNodeDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -83236,6 +84380,9 @@ type ExposurePutExposureTreeIDDeepSettingsOKDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -83277,6 +84424,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKDeepSettings) GetOpenvas() bool 
 // GetProblem returns the value of Problem.
 func (s *ExposurePutExposureTreeIDDeepSettingsOKDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -83332,6 +84484,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsOKDeepSettings) SetOpenvas(val boo
 // SetProblem sets the value of Problem.
 func (s *ExposurePutExposureTreeIDDeepSettingsOKDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDDeepSettingsOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -84468,6 +85625,9 @@ type ExposurePutExposureTreeIDDeepSettingsReq struct {
 	Logins bool `json:"logins"`
 	// OpenVAS on this target; it still needs the box-wide OpenVAS switch on.
 	Openvas bool `json:"openvas"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -84500,6 +85660,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsReq) GetLogins() bool {
 // GetOpenvas returns the value of Openvas.
 func (s *ExposurePutExposureTreeIDDeepSettingsReq) GetOpenvas() bool {
 	return s.Openvas
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDDeepSettingsReq) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -84540,6 +85705,11 @@ func (s *ExposurePutExposureTreeIDDeepSettingsReq) SetLogins(val bool) {
 // SetOpenvas sets the value of Openvas.
 func (s *ExposurePutExposureTreeIDDeepSettingsReq) SetOpenvas(val bool) {
 	s.Openvas = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDDeepSettingsReq) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -85121,6 +86291,9 @@ type ExposurePutExposureTreeIDTermsOKDeepSettings struct {
 	// Why the stored settings cannot be read (the scan of the target refuses to run until they are saved
 	// again); null when they read fine.
 	Problem NilString `json:"problem"`
+	// After each scan (scheduled or Scan now) email its report to the recipients of the email alert
+	// channel (off by default); changes nothing the scan does.
+	ReportEmail bool `json:"report_email"`
 	// URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei,
 	// which runs a template only when every request it can send is known and outside them; nmap and
 	// OpenVAS keep off a path only by skipping its port.
@@ -85162,6 +86335,11 @@ func (s *ExposurePutExposureTreeIDTermsOKDeepSettings) GetOpenvas() bool {
 // GetProblem returns the value of Problem.
 func (s *ExposurePutExposureTreeIDTermsOKDeepSettings) GetProblem() NilString {
 	return s.Problem
+}
+
+// GetReportEmail returns the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDTermsOKDeepSettings) GetReportEmail() bool {
+	return s.ReportEmail
 }
 
 // GetSkipPaths returns the value of SkipPaths.
@@ -85217,6 +86395,11 @@ func (s *ExposurePutExposureTreeIDTermsOKDeepSettings) SetOpenvas(val bool) {
 // SetProblem sets the value of Problem.
 func (s *ExposurePutExposureTreeIDTermsOKDeepSettings) SetProblem(val NilString) {
 	s.Problem = val
+}
+
+// SetReportEmail sets the value of ReportEmail.
+func (s *ExposurePutExposureTreeIDTermsOKDeepSettings) SetReportEmail(val bool) {
+	s.ReportEmail = val
 }
 
 // SetSkipPaths sets the value of SkipPaths.
@@ -201248,6 +202431,51 @@ func (o NilExposureGetExposureScanOKProgressUnit) Or(d ExposureGetExposureScanOK
 	return d
 }
 
+// NewNilExposureGetExposureScansRunIDReportOKEmailed returns new NilExposureGetExposureScansRunIDReportOKEmailed with value set to v.
+func NewNilExposureGetExposureScansRunIDReportOKEmailed(v ExposureGetExposureScansRunIDReportOKEmailed) NilExposureGetExposureScansRunIDReportOKEmailed {
+	return NilExposureGetExposureScansRunIDReportOKEmailed{
+		Value: v,
+	}
+}
+
+// NilExposureGetExposureScansRunIDReportOKEmailed is nullable ExposureGetExposureScansRunIDReportOKEmailed.
+type NilExposureGetExposureScansRunIDReportOKEmailed struct {
+	Value ExposureGetExposureScansRunIDReportOKEmailed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilExposureGetExposureScansRunIDReportOKEmailed) SetTo(v ExposureGetExposureScansRunIDReportOKEmailed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilExposureGetExposureScansRunIDReportOKEmailed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilExposureGetExposureScansRunIDReportOKEmailed) SetToNull() {
+	o.Null = true
+	var v ExposureGetExposureScansRunIDReportOKEmailed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilExposureGetExposureScansRunIDReportOKEmailed) Get() (v ExposureGetExposureScansRunIDReportOKEmailed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilExposureGetExposureScansRunIDReportOKEmailed) Or(d ExposureGetExposureScansRunIDReportOKEmailed) ExposureGetExposureScansRunIDReportOKEmailed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilExposureGetExposureTargetsIDOKBlockedReason returns new NilExposureGetExposureTargetsIDOKBlockedReason with value set to v.
 func NewNilExposureGetExposureTargetsIDOKBlockedReason(v ExposureGetExposureTargetsIDOKBlockedReason) NilExposureGetExposureTargetsIDOKBlockedReason {
 	return NilExposureGetExposureTargetsIDOKBlockedReason{
@@ -235735,6 +236963,144 @@ func (o OptExposureDeleteExposureTreeIDIgnore) Get() (v ExposureDeleteExposureTr
 
 // Or returns value if set, or given parameter if does not.
 func (o OptExposureDeleteExposureTreeIDIgnore) Or(d ExposureDeleteExposureTreeIDIgnore) ExposureDeleteExposureTreeIDIgnore {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk returns new OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk with value set to v.
+func NewOptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk(v ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk {
+	return OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk is optional ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk.
+type OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk struct {
+	Value ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk
+	Set   bool
+}
+
+// IsSet returns true if OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk was set.
+func (o OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) Reset() {
+	var v ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) SetTo(v ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) Get() (v ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) Or(d ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk) ExposureGetExposureScansRunIDReportOKClosedServicesItemRisk {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptExposureGetExposureScansRunIDReportOKNewServicesItemRisk returns new OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk with value set to v.
+func NewOptExposureGetExposureScansRunIDReportOKNewServicesItemRisk(v ExposureGetExposureScansRunIDReportOKNewServicesItemRisk) OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk {
+	return OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk is optional ExposureGetExposureScansRunIDReportOKNewServicesItemRisk.
+type OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk struct {
+	Value ExposureGetExposureScansRunIDReportOKNewServicesItemRisk
+	Set   bool
+}
+
+// IsSet returns true if OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk was set.
+func (o OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk) Reset() {
+	var v ExposureGetExposureScansRunIDReportOKNewServicesItemRisk
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk) SetTo(v ExposureGetExposureScansRunIDReportOKNewServicesItemRisk) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk) Get() (v ExposureGetExposureScansRunIDReportOKNewServicesItemRisk, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptExposureGetExposureScansRunIDReportOKNewServicesItemRisk) Or(d ExposureGetExposureScansRunIDReportOKNewServicesItemRisk) ExposureGetExposureScansRunIDReportOKNewServicesItemRisk {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk returns new OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk with value set to v.
+func NewOptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk(v ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk {
+	return OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk is optional ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk.
+type OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk struct {
+	Value ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk
+	Set   bool
+}
+
+// IsSet returns true if OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk was set.
+func (o OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) Reset() {
+	var v ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) SetTo(v ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) Get() (v ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) Or(d ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk) ExposureGetExposureScansRunIDReportOKRiskyServicesItemRisk {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -232,7 +232,9 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     expect(screen.getByText('Why there is no firewall rule')).toBeInTheDocument()
     expect(screen.getByText('The attack is local: no firewall rule helps.')).toBeInTheDocument()
     expect(screen.queryByText('Configuration to review before pasting')).not.toBeInTheDocument()
-    expect(screen.getByText(/^Vedette shortened or left out part of this answer/)).toBeInTheDocument()
+    // one line says so; what was left out (a long text, a long or two-command configuration) is behind its ⓘ
+    const shortened = screen.getByText('Vedette shortened or left out part of this answer. Ask again for a new one.')
+    expect(within(shortened.parentElement!).getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription(/a configuration that was too long or had two commands on one line/)
     a.unmount()
     render(<AiOutput r={{ ...base, configs: [{ title: 'Configuration', code: 'set a 203.0.113.9', check: ['203.0.113.9'] }, { title: 'Configuration', code: 'set b' }], no_config_reason: 'Only the device needs a change.' }} />)
     // #897: every AI block carries the fixed caution; an address the box does not know is named above its block

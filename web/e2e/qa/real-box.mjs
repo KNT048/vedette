@@ -45,7 +45,8 @@ const sessionOf = (jar) => {
 }
 async function login(email, password) {
   const r = await call(null, 'POST', '/auth/login', { email, password })
-  return r.status === 200 ? sessionOf(r.jar) : null
+  // 200 with ok false is the two-step code prompt: no session yet.
+  return r.status === 200 && r.body?.ok ? sessionOf(r.jar) : null
 }
 const must = (r, what, ...ok) => {
   if (!ok.includes(r.status)) throw new Error(`${what}: ${r.status} ${JSON.stringify(r.body)}`)

@@ -89,17 +89,17 @@ type summaryOf struct {
 	from, to time.Time
 	ids      []string // the findings told for the summary, still open and urgent, most urgent first
 	infos    map[string]FindingInfo
-	notices  map[string][]string // finding id → the not_exploited or trigger_off notices that told it
-	heldOff  int                 // of ids, the exploited findings whose alert a trigger held back (the vulnerability trigger is off)
-	held     []heldIncident      // the open incidents an alert trigger held back that came in during the span, most severe first (heldLines)
+	notices  map[string][]string  // finding id → the not_exploited or trigger_off notices that told it
+	heldOff  int                  // of ids, the exploited findings whose alert a trigger held back (the vulnerability trigger is off)
+	held     []heldIncident       // the open incidents an alert trigger held back that came in during the span, most severe first (heldLines)
 	heldBy   map[IncidentKind]int // all of them by kind (held lists at most summaryHeldLines)
 	heldN    int                  // all of them
-	updates  int                 // new findings with no sign of exploitation
-	devices  int                 // the devices of updates
-	review   int                 // AI answers that came in since the previous summary and wait for review
-	tokens   int                 // tokens of the AI's research
-	exIssues int                 // new exposure issues with no CVE exploited in the wild
-	exPorts  int                 // new open ports found by external scans
+	updates  int                  // new findings with no sign of exploitation
+	devices  int                  // the devices of updates
+	review   int                  // AI answers that came in since the previous summary and wait for review
+	tokens   int                  // tokens of the AI's research
+	exIssues int                  // new exposure issues with no CVE exploited in the wild
+	exPorts  int                  // new open ports found by external scans
 }
 
 // heldIncident is an incident an alert trigger kept from every channel (unsent=trigger_off), as the summary names it.

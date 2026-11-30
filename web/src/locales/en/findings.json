@@ -1113,6 +1113,7 @@
   },
   "foundByAi": {
     "chip": "Found by your AI",
+    "chipTitle": "Your AI read the vendor's statement behind this finding: open it to see the source",
     "notRight": "Not right?",
     "notRightOf": "Not right: {{cve}} found by your AI",
     "notRightHow": "Rejects what the AI read: the finding closes on every device of the line and the CVE is undecided again.",

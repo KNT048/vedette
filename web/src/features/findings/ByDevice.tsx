@@ -23,14 +23,16 @@ import { PossibleLink } from './Possible'
 import { StatusFilter } from './StatusFilter'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
 
-/** A fix block that names no release to install ("No fix known yet", "See the vendor advisory"). */
-const noFix = (b: FixBlock) => b.fix.kind === 'none_yet' || b.fix.kind === 'unknown'
+/** A fix block the vendor has no fix for yet ("No fix known yet") and nobody exploits: it waits in a group of its own, after the
+ *  software to update. One exploited (or under attack on your network) keeps its place by urgency, first when it is the most urgent;
+ *  one with no fix data ("See the vendor advisory") stays in the ranked list too, since the advisory may name a fix. */
+const waits = (b: FixBlock) => b.fix.kind === 'none_yet' && b.status !== 'under_attack' && b.status !== 'exploited'
 
 export type Handling = { device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean }
 
 /** One fix of a device, ranked in the order to do them: "1  Update OpenSSH 10.2p1 → 10.6  fixes 3 CVEs  [Exploited]"; its CVEs open on
  *  click, so a device reads as the software to update, not as hundreds of CVE rows. */
-function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef; block: FixBlock; rank: number; narrowed: boolean; onHandle: (h: Handling) => void }) {
+function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef; block: FixBlock; rank?: number; narrowed: boolean; onHandle: (h: Handling) => void }) {
   const { t } = useTranslation('findings')
   const [open, setOpen] = useState(false)
   const can = useCan('operator')
@@ -73,18 +75,19 @@ export function DeviceCardView({ card, rank, narrowed, onHandle, own = false }: 
   const urgency = (['under_attack', 'exploited', 'public_exploit', 'critical_edge', 'update_recommended'] as const).filter((k) => card.counts[k] > 0).map((k) => t(`common:deviceStatus.${k}`, { count: card.counts[k] })).join(' · ')
   const top = card.blocks[0]
   const panel = `device-${card.device.id.replace(/[^\w-]/g, '_')}`
-  // the software to update first; the lines no release fixes yet after them, in a group of their own (nothing to install there)
-  const updates = card.blocks.filter((b) => !noFix(b))
-  const waiting = card.blocks.filter(noFix)
-  const toRow = (b: FixBlock, i: number) => <Block key={b.fix.key} device={card.device} block={b} rank={i + 1} narrowed={narrowed} onHandle={onHandle} />
+  // the server's order, the most urgent first; the lines nobody exploits and no release fixes yet wait after them, in a group of
+  // their own with no rank (nothing to install there)
+  const ranked = card.blocks.filter((b) => !waits(b))
+  const waiting = card.blocks.filter(waits)
+  const toRow = (b: FixBlock, rank?: number) => <Block key={b.fix.key} device={card.device} block={b} rank={rank} narrowed={narrowed} onHandle={onHandle} />
   const groups = (boxed: boolean) => (
     <>
-      {updates.length ? <RowList boxed={boxed} label={t('byDevice.blocksOf', { device: card.device.name })}>{updates.map(toRow)}</RowList> : null}
+      {ranked.length ? <RowList boxed={boxed} label={t('byDevice.blocksOf', { device: card.device.name })}>{ranked.map((b, i) => toRow(b, i + 1))}</RowList> : null}
       {waiting.length ? (
-        <section aria-label={t('byDevice.noFixOf', { device: card.device.name })} className="grid gap-2">
-          <p className="text-meta font-medium text-muted">{t('byDevice.noFix', { count: waiting.length })}</p>
-          <RowList boxed={boxed} label={t('byDevice.noFixOf', { device: card.device.name })}>{waiting.map((b, i) => toRow(b, updates.length + i))}</RowList>
-        </section>
+        <div className="grid gap-2">
+          <h2 className="text-meta font-medium text-muted">{t('byDevice.noFix', { count: waiting.length })}</h2>
+          <RowList boxed={boxed} label={t('byDevice.noFixOf', { device: card.device.name })}>{waiting.map((b) => toRow(b))}</RowList>
+        </div>
       ) : null}
     </>
   )

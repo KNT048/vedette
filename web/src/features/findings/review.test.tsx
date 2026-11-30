@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/test/server'
-import { questions } from './modelMocks'
+import { questions, records } from './modelMocks'
 import { reviewCount } from './possibleMocks'
 import { API } from '@/mocks/http'
 
@@ -213,23 +213,45 @@ describe('Research deeper', () => {
 
 describe('Findings the AI opened, in the lists', () => {
   it('a closed fix block and the By fix card say how many findings the AI found before they are opened', async () => {
+    // the block of the release the AI's reading names also lists a finding the AI did not find
+    const ai = records.get().find((r) => r.id === 'fv-pc01-ai-15')!
+    const plain = records.get().find((r) => r.id === 'fv-pc01-java21-2')!
+    records.update((all) => [...all, { ...plain, id: 'fv-pc01-plain-1', cve: 'CVE-2026-990010', fix: ai.fix, ai_check: undefined }])
     renderApp('/devices/a-pc01?tab=findings')
     const toggles = await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)
-    const block = toggles[0]!.closest('article')!
+    const block = toggles.map((b) => b.closest('article')!).find((a) => within(a).queryByText(/^Found by your AI$/) && /fixes 2 CVEs/.test(a.textContent ?? ''))!
+    const toggle = within(block).getAllByRole('button', { name: /^Show or hide the CVEs of/ })[0]!
     const chip = within(block).getByText(/^(Found by your AI|\d+ found by your AI)$/)
     const counted = Number(/^\d+/.exec(chip.textContent ?? '')?.[0] ?? 1)
     expect(within(block).queryByTestId('found-by-ai')).toBeNull() // the rows' marks come with the opened block
     const views: string[] = [] // the findings whose own view the opened block reads: only the AI's
-    const seen = ({ request }: { request: Request }) => { const u = new URL(request.url); if (request.method === 'GET' && /^\/api\/v1\/findings\/[^/]+\/view$/.test(u.pathname)) views.push(u.pathname) }
+    const seen = ({ request }: { request: Request }) => { const u = new URL(request.url); if (request.method === 'GET' && /^\/api\/v1\/findings\/[^/]+\/view$/.test(u.pathname)) views.push(decodeURIComponent(u.pathname.split('/')[4]!)) }
     server.events.on('request:start', seen)
-    await userEvent.click(toggles[0]!)
-    await waitFor(() => expect(within(block).getAllByTestId('found-by-ai')).toHaveLength(counted), T) // as many marks as the chip counts
-    await waitFor(() => expect(new Set(views).size).toBe(counted), T)
+    await userEvent.click(toggle)
+    const rows = await within(block).findAllByRole('link', { name: /^CVE-/ }, T)
+    expect(rows.length).toBeGreaterThan(counted) // a mixed block
+    // the marks of loaded views: the source and "Not right?", as many as the chip counts
+    await waitFor(() => expect(within(block).getAllByRole('button', { name: /^Not right: / })).toHaveLength(counted), T)
+    expect(within(block).getAllByTestId('found-by-ai')).toHaveLength(counted)
+    expect([...new Set(views)].sort()).toEqual(['fv-pc01-ai-15'])
     server.events.removeListener('request:start', seen)
     cleanup()
     renderApp('/findings?tab=fix')
     const cards = await screen.findAllByRole('article', { name: /Update Eclipse Temurin JDK 21/ }, T)
     expect(cards.some((c) => within(c).queryByText(/^(Found by your AI|\d+ found by your AI)$/))).toBe(true)
+  })
+
+  it('a reading no longer stored still marks the row; a rejected one marks nothing while the finding closes', async () => {
+    server.use(
+      http.get(`${API}/findings/fv-pc01-ai-15/view`, () => HttpResponse.json({ id: 'fv-pc01-ai-15', ai_check: { rejected: false, reading: null } })),
+      http.get(`${API}/findings/fv-pc01-ai-16/view`, () => HttpResponse.json({ id: 'fv-pc01-ai-16', ai_check: { rejected: true, reading: null } })),
+    )
+    renderApp('/devices/a-pc01?tab=findings')
+    for (const b of await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)) await userEvent.click(b)
+    await waitFor(() => expect(screen.getAllByTestId('found-by-ai')).toHaveLength(1), T)
+    const mark = screen.getByTestId('found-by-ai')
+    expect(within(mark).getByText('Found by your AI').closest('[title]')).toHaveAttribute('title', expect.stringMatching(/^Your AI read the vendor's statement/))
+    expect(screen.queryByRole('button', { name: /^Not right: / })).toBeNull()
   })
 
   it('By device says "Found by your AI", marks an inferred one, links the page and offers "Not right?"', async () => {

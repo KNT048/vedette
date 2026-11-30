@@ -135,10 +135,38 @@ describe('Findings: software with no fix to install is a group of its own', () =
   it('a device lists its updates first and the lines no release fixes yet under a line of their own', async () => {
     renderApp('/findings')
     const printer = await card('BROTHER-STORE')
-    const group = within(printer).getByRole('region', { name: 'Software of BROTHER-STORE with no fix to install yet' })
-    expect(within(group).getByText('No fix to install yet: 1 software line')).toBeInTheDocument()
+    expect(within(printer).getByRole('heading', { name: 'No fix to install yet: 1 software line' })).toBeInTheDocument()
+    const group = within(printer).getByRole('list', { name: 'Software of BROTHER-STORE with no fix to install yet' })
     expect(within(group).getByText(/Brother printer firmware/)).toBeInTheDocument()
     expect(within(printer).queryByRole('list', { name: 'Fixes for BROTHER-STORE' })).toBeNull() // nothing to install on it
+  })
+
+  it('an exploited flaw with no fix keeps its place by urgency; one with no fix data stays ranked', async () => {
+    const base = records.get().find((r) => r.fix.key.startsWith('brother:'))!
+    const kev = { layer: 2 as const, source: 'cisa-kev', name: 'CISA KEV', date: base.first_seen, url: null, detail: null, due: null }
+    const line = (id: string, name: string) => ({ id: `s-test-${id}`, name, version: '1.0' })
+    records.update((all) => [...all,
+      { ...base, id: 'fv-test-update', cve: 'CVE-2026-990001', software: line('agent', 'Print agent'), layer: 5, reasons: [],
+        fix: { key: 'test:agent|update|1.1', kind: 'update' as const, product: 'Print agent', version: '1.1', ref: null, url: null } },
+      { ...base, id: 'fv-test-kev', cve: 'CVE-2026-990002', software: line('web', 'Print web panel'), layer: 2, reasons: [kev],
+        fix: { key: 'test:web|none_yet|', kind: 'none_yet' as const, product: 'Print web panel', version: null, ref: null, url: null } },
+      { ...base, id: 'fv-test-unknown', cve: 'CVE-2026-990003', software: line('scan', 'Scan to mail'), layer: 5, reasons: [],
+        fix: { key: 'test:scan|unknown|', kind: 'unknown' as const, product: 'Scan to mail', version: null, ref: null, url: null } },
+    ])
+    renderApp('/findings')
+    const printer = await card('BROTHER-STORE')
+    const ranked = within(printer).getByRole('list', { name: 'Fixes for BROTHER-STORE' })
+    const titles = [...ranked.children].map((li) => li.textContent ?? '')
+    expect(titles[0]).toMatch(/Print web panel/) // exploited, no fix: first, as the server ranks it
+    expect(titles).toHaveLength(3)
+    expect(titles.join('|')).toMatch(/Print agent/)
+    expect(titles.join('|')).toMatch(/Scan to mail/) // no fix data: the advisory may name one
+    expect(ranked.querySelectorAll('[data-rank]')).toHaveLength(3)
+    // the vendor's no-fix line nobody exploits waits under a heading of its own, with no rank
+    expect(within(printer).getByRole('heading', { name: 'No fix to install yet: 1 software line' })).toBeInTheDocument()
+    const waiting = within(printer).getByRole('list', { name: 'Software of BROTHER-STORE with no fix to install yet' })
+    expect([...waiting.children].map((li) => li.textContent ?? '')).toEqual([expect.stringMatching(/Brother printer firmware/)])
+    expect(waiting.querySelector('[data-rank]')).toBeNull()
   })
 })
 

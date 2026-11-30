@@ -17,6 +17,17 @@ export type { ColumnDef }
 const NARROW = '(max-width: 767px)'
 /** A row that needs a look carries a 3 px bar of its tone at the leading edge (docs/UI.md §5). */
 const TONE_BAR = { danger: 'shadow-[inset_3px_0_0_var(--danger)]', warn: 'shadow-[inset_3px_0_0_var(--warn)]' } as const // ui-guard: an inset bar, not a shadow
+/**
+ * A column's header or cell. `flexRender` mounts a function as a component of its own, and the columns of most pages are written
+ * inline (a new function on every render of the page), so every cell was a new component type on each render: React rebuilt every
+ * cell, a button found on screen was replaced before it was clicked and focus inside a cell was lost. Called here, the function is the
+ * body of this one stable component, so a cell keeps its nodes and state across renders.
+ */
+function Flex<C extends object>({ of, ctx }: { of: unknown; ctx: C }) {
+  if (typeof of === 'function' && !(of.prototype as { isReactComponent?: unknown } | undefined)?.isReactComponent) return (of as (c: C) => ReactNode)(ctx)
+  return flexRender(of as Parameters<typeof flexRender<C>>[0], ctx)
+}
+
 function useNarrow() {
   return useSyncExternalStore(
     (l) => { if (typeof matchMedia === 'undefined') return () => {}; const m = matchMedia(NARROW); m.addEventListener('change', l); return () => m.removeEventListener('change', l) },
@@ -191,10 +202,10 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
                     <th key={h.id} scope="col" aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined} className="h-9 whitespace-nowrap border-b border-rule px-3 text-caption font-medium text-muted">
                       {h.isPlaceholder ? null : h.column.getCanSort() ? (
                         <button type="button" className="-mx-1 inline-flex h-8 items-center gap-1 px-1 hover:text-ink" onClick={h.column.getToggleSortingHandler()}>
-                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          <Flex of={h.column.columnDef.header} ctx={h.getContext()} />
                           {sort === 'asc' ? <ArrowUp className="size-3" /> : sort === 'desc' ? <ArrowDown className="size-3" /> : null}
                         </button>
-                      ) : flexRender(h.column.columnDef.header, h.getContext())}
+                      ) : <Flex of={h.column.columnDef.header} ctx={h.getContext()} />}
                     </th>
                   )
                 })}
@@ -212,7 +223,7 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
                   onClick={onRowClick ? () => onRowClick(r.original) : undefined}
                   className={cn('h-10 border-b border-rule last:border-b-0', onRowClick && 'cursor-pointer hover:bg-sunken', tone && TONE_BAR[tone])}
                 >
-                  {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle', c.column.id === fillColumn && 'w-full max-w-0')}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}
+                  {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle', c.column.id === fillColumn && 'w-full max-w-0')}><Flex of={c.column.columnDef.cell} ctx={c.getContext()} /></td>)}
                 </tr>
               )
             })}

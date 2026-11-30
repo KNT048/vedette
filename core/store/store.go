@@ -50,6 +50,18 @@ func (db *DB) Unfreeze() { db.frozen.Store(false) }
 // with any group or other permission bit is refused (it holds audit data and encrypted secrets).
 // The parent directory must exist. log must not be nil.
 func Open(ctx context.Context, path string, log *slog.Logger) (*DB, error) {
+	return open(ctx, path, log, false)
+}
+
+// OpenIncremental is Open for a database whose rows come and go in bulk (logs.db): a file it creates gets auto_vacuum =
+// INCREMENTAL, so "PRAGMA incremental_vacuum" can hand the pages that deletes freed back to the filesystem a little at a time,
+// without a VACUUM that rewrites the whole file and holds the writer for minutes. SQLite only takes the setting before the first
+// table: a file that already has tables keeps the mode it was made with (incremental_vacuum is then a no-op).
+func OpenIncremental(ctx context.Context, path string, log *slog.Logger) (*DB, error) {
+	return open(ctx, path, log, true)
+}
+
+func open(ctx context.Context, path string, log *slog.Logger, incremental bool) (*DB, error) {
 	if path == "" {
 		return nil, errors.New("store: open: empty path")
 	}
@@ -63,7 +75,7 @@ func Open(ctx context.Context, path string, log *slog.Logger) (*DB, error) {
 	if err := ensurePrivateFile(abs); err != nil {
 		return nil, err
 	}
-	w, err := openPool(abs, true)
+	w, err := openPool(abs, true, incremental)
 	if err != nil {
 		return nil, fmt.Errorf("store: open writer: %w", err)
 	}
@@ -72,7 +84,7 @@ func Open(ctx context.Context, path string, log *slog.Logger) (*DB, error) {
 		_ = w.Close()
 		return nil, err
 	}
-	r, err := openPool(abs, false)
+	r, err := openPool(abs, false, false)
 	if err != nil {
 		_ = w.Close()
 		return nil, fmt.Errorf("store: open reader: %w", err)
@@ -112,9 +124,12 @@ func ensurePrivateFile(path string) error {
 	return nil
 }
 
-func openPool(abs string, writer bool) (*sql.DB, error) {
+func openPool(abs string, writer, incremental bool) (*sql.DB, error) {
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(5000)")
+	if incremental { // before journal_mode, and before any table: SQLite ignores it on a file that has tables
+		q.Add("_pragma", "auto_vacuum(2)")
+	}
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "synchronous(NORMAL)")

@@ -175,6 +175,8 @@ func historyEntry(e Event) HistoryEntry {
 		h.Action = "no_longer_matches"
 	case EvRedetected:
 		h.Action = "matches_again"
+	case EvHeld:
+		h.Note = HeldWords(GateCause(e.Detail.Why))
 	case EvUrgencyChanged:
 		if e.Detail.Layer >= UrgencyUnderAttack && e.Detail.Layer <= UrgencyUpdate {
 			h.Note = "Now: " + StatusName(e.Detail.Layer) + "."

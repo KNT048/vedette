@@ -6,7 +6,8 @@ import { MemoryRouter } from 'react-router'
 import type { ReactNode } from 'react'
 import '@/lib/i18n'
 import { FINDING_STATUSES } from '@/lib/statusCodes'
-import { CveList, FindingStatusLines, HandledLine, ReasonsLine, ReopenedLine, SeverityBadge, StatusBadge, VerificationLine, bandOf, type CveItem } from '.'
+import { HeldCause } from '@/features/findings/contract'
+import { CveList, FindingStatusLines, HandledLine, HeldLine, ReasonsLine, ReopenedLine, SeverityBadge, StatusBadge, VerificationLine, bandOf, type CveItem } from '.'
 
 const inRouter = (ui: ReactNode) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
@@ -123,6 +124,18 @@ describe('FindingStatusLines', () => {
     expect(container.querySelector('[data-status="exploited"]')).not.toBeNull()
     expect(screen.getByTestId('reasons-line')).toHaveTextContent('Exploited in the wild: CISA KEV (4 Mar 2025); fix by 25 Mar 2025')
     expect(screen.getByText('Not confirmed yet: based on a version someone entered')).toBeInTheDocument()
+  })
+  it('an open finding the data no longer detects says why Vedette holds it open, a handled one never does; every cause has its words', () => {
+    const { rerender } = render(<FindingStatusLines value={{ status: 'exploited', urgency, verification, held: { cause: 'line_not_stated', at: '2026-11-24T04:08:00Z' } }} />)
+    expect(screen.getByTestId('held-line')).toHaveTextContent('Held open: Vedette no longer detects it, but no fix is stated for this release line (24 Nov 2026)')
+    rerender(<FindingStatusLines value={{ status: 'patched', held: { cause: 'no_proof', at: '2026-11-24T04:08:00Z' },
+      handled: { resolution: 'patched', via: 'person', by: 'qa@example.com', at: '2026-11-25T04:08:00Z', note: null, accepted_until: null, from_version: null, to_version: null } }} />)
+    expect(screen.queryByTestId('held-line')).toBeNull()
+    for (const cause of HeldCause.options) {
+      const { unmount } = render(<HeldLine held={{ cause, at: '2026-11-24T04:08:00Z' }} />)
+      expect(screen.getByTestId('held-line').textContent).not.toMatch(/held\.cause|_/)
+      unmount()
+    }
   })
   it('the lines alone under a badge a row already shows: an update only recommended has no reasons line, only its confirmation', () => {
     const { container } = render(<FindingStatusLines badge={false} value={{ status: 'update_recommended', urgency: { internet: null, reasons: [] }, verification: { verified: 'device', basis: 'device_version', by: null, at: null } }} />)

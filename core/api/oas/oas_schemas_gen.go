@@ -100748,6 +100748,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// right?". Not set for an AI proposal a person confirmed.
 	Ai  bool   `json:"ai"`
 	Cve string `json:"cve"`
+	// The same as the finding's View: the held line under the status.
+	Held NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld `json:"held"`
 	// The finding.
 	ID string `json:"id"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
@@ -100777,6 +100779,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetAi() bo
 // GetCve returns the value of Cve.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetCve() string {
 	return s.Cve
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetHeld() NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld {
+	return s.Held
 }
 
 // GetID returns the value of ID.
@@ -100824,6 +100831,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetCve(val
 	s.Cve = val
 }
 
+// SetHeld sets the value of Held.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetHeld(val NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) {
+	s.Held = val
+}
+
 // SetID sets the value of ID.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetID(val string) {
 	s.ID = val
@@ -100857,6 +100869,206 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetVerific
 // SetVerified sets the value of Verified.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetVerified(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerified) {
 	s.Verified = val
+}
+
+// An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
+// stated fix or a person closes it) and says why.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
+	// When it was held, or its cause last changed.
+	At time.Time `json:"at"`
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) GetAt() time.Time {
+	return s.At
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) GetCause() FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause {
+	return s.Cause
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetCause(val FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) {
+	s.Cause = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause string
+
+const (
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOtherInstallation FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "other_installation"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseConflictMayCover  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "conflict_may_cover"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLostRow           FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "lost_row"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRowUnread         FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "row_unread"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroTriage      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "distro_triage"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "record_conflict"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved   FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "product_unproved"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild  FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "origin_other_build"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "pre_release_channel"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "line_not_stated"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "scheme_mismatch"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown   FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "platform_unknown"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseVersionUnreadable FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "version_unreadable"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseKindNotAllowed    FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "kind_not_allowed"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "exploited_kind"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof           FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "no_proof"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "identity_rule"
+)
+
+// AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause values.
+func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) AllValues() []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause {
+	return []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause{
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOtherInstallation,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseConflictMayCover,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLostRow,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRowUnread,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroTriage,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseVersionUnreadable,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseKindNotAllowed,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLostRow:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRowUnread:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause(data) {
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOtherInstallation:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOtherInstallation
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseConflictMayCover:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseConflictMayCover
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLostRow:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLostRow
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRowUnread:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRowUnread
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroTriage:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseDistroTriage
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseRecordConflict
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseProductUnproved
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePreReleaseChannel
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseLineNotStated
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseSchemeMismatch
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCausePlatformUnknown
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseVersionUnreadable:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseVersionUnreadable
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseKindNotAllowed:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseKindNotAllowed
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band (the score the catalogue picks for it). Never changes
@@ -110956,7 +111168,9 @@ type FindingsGetFindingsIDViewOK struct {
 	Fix       FindingsGetFindingsIDViewOKFix          `json:"fix"`
 	// Null while open.
 	Handled NilFindingsGetFindingsIDViewOKHandled `json:"handled"`
-	ID      string                                `json:"id"`
+	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
+	Held NilFindingsGetFindingsIDViewOKHeld `json:"held"`
+	ID   string                             `json:"id"`
 	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
 	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsGetFindingsIDViewOKIdentity `json:"identity"`
@@ -111016,6 +111230,11 @@ func (s *FindingsGetFindingsIDViewOK) GetFix() FindingsGetFindingsIDViewOKFix {
 // GetHandled returns the value of Handled.
 func (s *FindingsGetFindingsIDViewOK) GetHandled() NilFindingsGetFindingsIDViewOKHandled {
 	return s.Handled
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsGetFindingsIDViewOK) GetHeld() NilFindingsGetFindingsIDViewOKHeld {
+	return s.Held
 }
 
 // GetID returns the value of ID.
@@ -111101,6 +111320,11 @@ func (s *FindingsGetFindingsIDViewOK) SetFix(val FindingsGetFindingsIDViewOKFix)
 // SetHandled sets the value of Handled.
 func (s *FindingsGetFindingsIDViewOK) SetHandled(val NilFindingsGetFindingsIDViewOKHandled) {
 	s.Handled = val
+}
+
+// SetHeld sets the value of Held.
+func (s *FindingsGetFindingsIDViewOK) SetHeld(val NilFindingsGetFindingsIDViewOKHeld) {
+	s.Held = val
 }
 
 // SetID sets the value of ID.
@@ -113352,8 +113576,9 @@ func (s *FindingsGetFindingsIDViewOKDeviceKind) UnmarshalText(data []byte) error
 
 type FindingsGetFindingsIDViewOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                    `json:"actor"`
-	Kind  FindingsGetFindingsIDViewOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsGetFindingsIDViewOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -113434,6 +113659,7 @@ func (s *FindingsGetFindingsIDViewOKEventsItem) SetVia(val NilFindingsGetFinding
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsGetFindingsIDViewOKEventsItemKind string
 
 const (
@@ -113447,6 +113673,7 @@ const (
 	FindingsGetFindingsIDViewOKEventsItemKindRedetected        FindingsGetFindingsIDViewOKEventsItemKind = "redetected"
 	FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected  FindingsGetFindingsIDViewOKEventsItemKind = "no_longer_detected"
 	FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired FindingsGetFindingsIDViewOKEventsItemKind = "acceptance_expired"
+	FindingsGetFindingsIDViewOKEventsItemKindHeld              FindingsGetFindingsIDViewOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKEventsItemKind values.
@@ -113462,6 +113689,7 @@ func (FindingsGetFindingsIDViewOKEventsItemKind) AllValues() []FindingsGetFindin
 		FindingsGetFindingsIDViewOKEventsItemKindRedetected,
 		FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected,
 		FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired,
+		FindingsGetFindingsIDViewOKEventsItemKindHeld,
 	}
 }
 
@@ -113487,6 +113715,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemKind) MarshalText() ([]byte, error)
 	case FindingsGetFindingsIDViewOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -113525,6 +113755,9 @@ func (s *FindingsGetFindingsIDViewOKEventsItemKind) UnmarshalText(data []byte) e
 		return nil
 	case FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired:
 		*s = FindingsGetFindingsIDViewOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemKindHeld:
+		*s = FindingsGetFindingsIDViewOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -114173,6 +114406,206 @@ func (s *FindingsGetFindingsIDViewOKHandledVia) UnmarshalText(data []byte) error
 		return nil
 	case FindingsGetFindingsIDViewOKHandledViaOutsideWindow:
 		*s = FindingsGetFindingsIDViewOKHandledViaOutsideWindow
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
+// stated fix or a person closes it) and says why.
+type FindingsGetFindingsIDViewOKHeld struct {
+	// When it was held, or its cause last changed.
+	At time.Time `json:"at"`
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsIDViewOKHeld) GetAt() time.Time {
+	return s.At
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsGetFindingsIDViewOKHeld) GetCause() FindingsGetFindingsIDViewOKHeldCause {
+	return s.Cause
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsIDViewOKHeld) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsGetFindingsIDViewOKHeld) SetCause(val FindingsGetFindingsIDViewOKHeldCause) {
+	s.Cause = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsGetFindingsIDViewOKHeldCause string
+
+const (
+	FindingsGetFindingsIDViewOKHeldCauseOtherInstallation FindingsGetFindingsIDViewOKHeldCause = "other_installation"
+	FindingsGetFindingsIDViewOKHeldCauseConflictMayCover  FindingsGetFindingsIDViewOKHeldCause = "conflict_may_cover"
+	FindingsGetFindingsIDViewOKHeldCauseLostRow           FindingsGetFindingsIDViewOKHeldCause = "lost_row"
+	FindingsGetFindingsIDViewOKHeldCauseRowUnread         FindingsGetFindingsIDViewOKHeldCause = "row_unread"
+	FindingsGetFindingsIDViewOKHeldCauseDistroTriage      FindingsGetFindingsIDViewOKHeldCause = "distro_triage"
+	FindingsGetFindingsIDViewOKHeldCauseRecordConflict    FindingsGetFindingsIDViewOKHeldCause = "record_conflict"
+	FindingsGetFindingsIDViewOKHeldCauseProductUnproved   FindingsGetFindingsIDViewOKHeldCause = "product_unproved"
+	FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild  FindingsGetFindingsIDViewOKHeldCause = "origin_other_build"
+	FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel FindingsGetFindingsIDViewOKHeldCause = "pre_release_channel"
+	FindingsGetFindingsIDViewOKHeldCauseLineNotStated     FindingsGetFindingsIDViewOKHeldCause = "line_not_stated"
+	FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch    FindingsGetFindingsIDViewOKHeldCause = "scheme_mismatch"
+	FindingsGetFindingsIDViewOKHeldCausePlatformUnknown   FindingsGetFindingsIDViewOKHeldCause = "platform_unknown"
+	FindingsGetFindingsIDViewOKHeldCauseVersionUnreadable FindingsGetFindingsIDViewOKHeldCause = "version_unreadable"
+	FindingsGetFindingsIDViewOKHeldCauseKindNotAllowed    FindingsGetFindingsIDViewOKHeldCause = "kind_not_allowed"
+	FindingsGetFindingsIDViewOKHeldCauseExploitedKind     FindingsGetFindingsIDViewOKHeldCause = "exploited_kind"
+	FindingsGetFindingsIDViewOKHeldCauseNoProof           FindingsGetFindingsIDViewOKHeldCause = "no_proof"
+	FindingsGetFindingsIDViewOKHeldCauseIdentityRule      FindingsGetFindingsIDViewOKHeldCause = "identity_rule"
+)
+
+// AllValues returns all FindingsGetFindingsIDViewOKHeldCause values.
+func (FindingsGetFindingsIDViewOKHeldCause) AllValues() []FindingsGetFindingsIDViewOKHeldCause {
+	return []FindingsGetFindingsIDViewOKHeldCause{
+		FindingsGetFindingsIDViewOKHeldCauseOtherInstallation,
+		FindingsGetFindingsIDViewOKHeldCauseConflictMayCover,
+		FindingsGetFindingsIDViewOKHeldCauseLostRow,
+		FindingsGetFindingsIDViewOKHeldCauseRowUnread,
+		FindingsGetFindingsIDViewOKHeldCauseDistroTriage,
+		FindingsGetFindingsIDViewOKHeldCauseRecordConflict,
+		FindingsGetFindingsIDViewOKHeldCauseProductUnproved,
+		FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild,
+		FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel,
+		FindingsGetFindingsIDViewOKHeldCauseLineNotStated,
+		FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch,
+		FindingsGetFindingsIDViewOKHeldCausePlatformUnknown,
+		FindingsGetFindingsIDViewOKHeldCauseVersionUnreadable,
+		FindingsGetFindingsIDViewOKHeldCauseKindNotAllowed,
+		FindingsGetFindingsIDViewOKHeldCauseExploitedKind,
+		FindingsGetFindingsIDViewOKHeldCauseNoProof,
+		FindingsGetFindingsIDViewOKHeldCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsIDViewOKHeldCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsIDViewOKHeldCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseLostRow:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseRowUnread:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseNoProof:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsIDViewOKHeldCause(data) {
+	case FindingsGetFindingsIDViewOKHeldCauseOtherInstallation:
+		*s = FindingsGetFindingsIDViewOKHeldCauseOtherInstallation
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseConflictMayCover:
+		*s = FindingsGetFindingsIDViewOKHeldCauseConflictMayCover
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseLostRow:
+		*s = FindingsGetFindingsIDViewOKHeldCauseLostRow
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseRowUnread:
+		*s = FindingsGetFindingsIDViewOKHeldCauseRowUnread
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseDistroTriage:
+		*s = FindingsGetFindingsIDViewOKHeldCauseDistroTriage
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseRecordConflict:
+		*s = FindingsGetFindingsIDViewOKHeldCauseRecordConflict
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseProductUnproved:
+		*s = FindingsGetFindingsIDViewOKHeldCauseProductUnproved
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild:
+		*s = FindingsGetFindingsIDViewOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsIDViewOKHeldCausePreReleaseChannel
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseLineNotStated:
+		*s = FindingsGetFindingsIDViewOKHeldCauseLineNotStated
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch:
+		*s = FindingsGetFindingsIDViewOKHeldCauseSchemeMismatch
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCausePlatformUnknown:
+		*s = FindingsGetFindingsIDViewOKHeldCausePlatformUnknown
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseVersionUnreadable:
+		*s = FindingsGetFindingsIDViewOKHeldCauseVersionUnreadable
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseKindNotAllowed:
+		*s = FindingsGetFindingsIDViewOKHeldCauseKindNotAllowed
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseExploitedKind:
+		*s = FindingsGetFindingsIDViewOKHeldCauseExploitedKind
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseNoProof:
+		*s = FindingsGetFindingsIDViewOKHeldCauseNoProof
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseIdentityRule:
+		*s = FindingsGetFindingsIDViewOKHeldCauseIdentityRule
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -122183,6 +122616,9 @@ type FindingsGetFindingsOverviewOK struct {
 	// Null when there is none in the last 7 days, or Notifications is off.
 	FirstRunSummary NilFindingsGetFindingsOverviewOKFirstRunSummary `json:"first_run_summary"`
 	GeneratedAt     time.Time                                       `json:"generated_at"`
+	// Of the open findings (devices not ignored), those held open because nothing proves them gone, by
+	// cause, the most first; empty when none.
+	Held []FindingsGetFindingsOverviewOKHeldItem `json:"held"`
 	// Null when Notifications is off.
 	Incidents NilFindingsGetFindingsOverviewOKIncidents `json:"incidents"`
 	// Devices that wait for an answer in Needs your input: one per device card or device not added that
@@ -122224,6 +122660,11 @@ func (s *FindingsGetFindingsOverviewOK) GetFirstRunSummary() NilFindingsGetFindi
 // GetGeneratedAt returns the value of GeneratedAt.
 func (s *FindingsGetFindingsOverviewOK) GetGeneratedAt() time.Time {
 	return s.GeneratedAt
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsGetFindingsOverviewOK) GetHeld() []FindingsGetFindingsOverviewOKHeldItem {
+	return s.Held
 }
 
 // GetIncidents returns the value of Incidents.
@@ -122279,6 +122720,11 @@ func (s *FindingsGetFindingsOverviewOK) SetFirstRunSummary(val NilFindingsGetFin
 // SetGeneratedAt sets the value of GeneratedAt.
 func (s *FindingsGetFindingsOverviewOK) SetGeneratedAt(val time.Time) {
 	s.GeneratedAt = val
+}
+
+// SetHeld sets the value of Held.
+func (s *FindingsGetFindingsOverviewOK) SetHeld(val []FindingsGetFindingsOverviewOKHeldItem) {
+	s.Held = val
 }
 
 // SetIncidents sets the value of Incidents.
@@ -122654,6 +123100,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// right?". Not set for an AI proposal a person confirmed.
 	Ai  bool   `json:"ai"`
 	Cve string `json:"cve"`
+	// The same as the finding's View: the held line under the status.
+	Held NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld `json:"held"`
 	// The finding.
 	ID string `json:"id"`
 	// A safe check exists for the CVE and can reach the device: a vulnerability check of the device can
@@ -122683,6 +123131,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetAi() bool {
 // GetCve returns the value of Cve.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetCve() string {
 	return s.Cve
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetHeld() NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
+	return s.Held
 }
 
 // GetID returns the value of ID.
@@ -122730,6 +123183,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetCve(val str
 	s.Cve = val
 }
 
+// SetHeld sets the value of Held.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetHeld(val NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) {
+	s.Held = val
+}
+
 // SetID sets the value of ID.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetID(val string) {
 	s.ID = val
@@ -122763,6 +123221,206 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetVerificatio
 // SetVerified sets the value of Verified.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetVerified(val FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerified) {
 	s.Verified = val
+}
+
+// An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
+// stated fix or a person closes it) and says why.
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
+	// When it was held, or its cause last changed.
+	At time.Time `json:"at"`
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) GetAt() time.Time {
+	return s.At
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) GetCause() FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause {
+	return s.Cause
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetCause(val FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) {
+	s.Cause = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause string
+
+const (
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOtherInstallation FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "other_installation"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseConflictMayCover  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "conflict_may_cover"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLostRow           FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "lost_row"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRowUnread         FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "row_unread"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroTriage      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "distro_triage"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "record_conflict"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved   FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "product_unproved"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild  FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "origin_other_build"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "pre_release_channel"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "line_not_stated"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "scheme_mismatch"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown   FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "platform_unknown"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseVersionUnreadable FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "version_unreadable"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseKindNotAllowed    FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "kind_not_allowed"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "exploited_kind"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof           FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "no_proof"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "identity_rule"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause values.
+func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) AllValues() []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause {
+	return []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause{
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOtherInstallation,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseConflictMayCover,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLostRow,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRowUnread,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroTriage,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseVersionUnreadable,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseKindNotAllowed,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLostRow:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRowUnread:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause(data) {
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOtherInstallation:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOtherInstallation
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseConflictMayCover:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseConflictMayCover
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLostRow:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLostRow
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRowUnread:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRowUnread
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroTriage:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseDistroTriage
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseRecordConflict
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseProductUnproved
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePreReleaseChannel
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseLineNotStated
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseSchemeMismatch
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCausePlatformUnknown
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseVersionUnreadable:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseVersionUnreadable
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseKindNotAllowed:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseKindNotAllowed
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // The CVSS base score of the CVE and its band (the score the catalogue picks for it). Never changes
@@ -124827,6 +125485,203 @@ func (s *FindingsGetFindingsOverviewOKFirstRunSummaryState) UnmarshalText(data [
 		return nil
 	case FindingsGetFindingsOverviewOKFirstRunSummaryStateNotSent:
 		*s = FindingsGetFindingsOverviewOKFirstRunSummaryStateNotSent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type FindingsGetFindingsOverviewOKHeldItem struct {
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsGetFindingsOverviewOKHeldItemCause `json:"cause"`
+	Count int                                        `json:"count"`
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsGetFindingsOverviewOKHeldItem) GetCause() FindingsGetFindingsOverviewOKHeldItemCause {
+	return s.Cause
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsOverviewOKHeldItem) GetCount() int {
+	return s.Count
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsGetFindingsOverviewOKHeldItem) SetCause(val FindingsGetFindingsOverviewOKHeldItemCause) {
+	s.Cause = val
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsOverviewOKHeldItem) SetCount(val int) {
+	s.Count = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsGetFindingsOverviewOKHeldItemCause string
+
+const (
+	FindingsGetFindingsOverviewOKHeldItemCauseOtherInstallation FindingsGetFindingsOverviewOKHeldItemCause = "other_installation"
+	FindingsGetFindingsOverviewOKHeldItemCauseConflictMayCover  FindingsGetFindingsOverviewOKHeldItemCause = "conflict_may_cover"
+	FindingsGetFindingsOverviewOKHeldItemCauseLostRow           FindingsGetFindingsOverviewOKHeldItemCause = "lost_row"
+	FindingsGetFindingsOverviewOKHeldItemCauseRowUnread         FindingsGetFindingsOverviewOKHeldItemCause = "row_unread"
+	FindingsGetFindingsOverviewOKHeldItemCauseDistroTriage      FindingsGetFindingsOverviewOKHeldItemCause = "distro_triage"
+	FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict    FindingsGetFindingsOverviewOKHeldItemCause = "record_conflict"
+	FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved   FindingsGetFindingsOverviewOKHeldItemCause = "product_unproved"
+	FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild  FindingsGetFindingsOverviewOKHeldItemCause = "origin_other_build"
+	FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel FindingsGetFindingsOverviewOKHeldItemCause = "pre_release_channel"
+	FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated     FindingsGetFindingsOverviewOKHeldItemCause = "line_not_stated"
+	FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch    FindingsGetFindingsOverviewOKHeldItemCause = "scheme_mismatch"
+	FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown   FindingsGetFindingsOverviewOKHeldItemCause = "platform_unknown"
+	FindingsGetFindingsOverviewOKHeldItemCauseVersionUnreadable FindingsGetFindingsOverviewOKHeldItemCause = "version_unreadable"
+	FindingsGetFindingsOverviewOKHeldItemCauseKindNotAllowed    FindingsGetFindingsOverviewOKHeldItemCause = "kind_not_allowed"
+	FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind     FindingsGetFindingsOverviewOKHeldItemCause = "exploited_kind"
+	FindingsGetFindingsOverviewOKHeldItemCauseNoProof           FindingsGetFindingsOverviewOKHeldItemCause = "no_proof"
+	FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule      FindingsGetFindingsOverviewOKHeldItemCause = "identity_rule"
+)
+
+// AllValues returns all FindingsGetFindingsOverviewOKHeldItemCause values.
+func (FindingsGetFindingsOverviewOKHeldItemCause) AllValues() []FindingsGetFindingsOverviewOKHeldItemCause {
+	return []FindingsGetFindingsOverviewOKHeldItemCause{
+		FindingsGetFindingsOverviewOKHeldItemCauseOtherInstallation,
+		FindingsGetFindingsOverviewOKHeldItemCauseConflictMayCover,
+		FindingsGetFindingsOverviewOKHeldItemCauseLostRow,
+		FindingsGetFindingsOverviewOKHeldItemCauseRowUnread,
+		FindingsGetFindingsOverviewOKHeldItemCauseDistroTriage,
+		FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict,
+		FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved,
+		FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild,
+		FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel,
+		FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated,
+		FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch,
+		FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown,
+		FindingsGetFindingsOverviewOKHeldItemCauseVersionUnreadable,
+		FindingsGetFindingsOverviewOKHeldItemCauseKindNotAllowed,
+		FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind,
+		FindingsGetFindingsOverviewOKHeldItemCauseNoProof,
+		FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsOverviewOKHeldItemCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsOverviewOKHeldItemCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseLostRow:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseRowUnread:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseNoProof:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsOverviewOKHeldItemCause(data) {
+	case FindingsGetFindingsOverviewOKHeldItemCauseOtherInstallation:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseOtherInstallation
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseConflictMayCover:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseConflictMayCover
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseLostRow:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseLostRow
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseRowUnread:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseRowUnread
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseDistroTriage:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseDistroTriage
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseRecordConflict
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseProductUnproved
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseOriginOtherBuild
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel:
+		*s = FindingsGetFindingsOverviewOKHeldItemCausePreReleaseChannel
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseLineNotStated
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseSchemeMismatch
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown:
+		*s = FindingsGetFindingsOverviewOKHeldItemCausePlatformUnknown
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseVersionUnreadable:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseVersionUnreadable
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseKindNotAllowed:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseKindNotAllowed
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseNoProof:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseNoProof
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -143466,7 +144321,9 @@ type FindingsPostFindingsIDReopenOK struct {
 	Fix       FindingsPostFindingsIDReopenOKFix          `json:"fix"`
 	// Null while open.
 	Handled NilFindingsPostFindingsIDReopenOKHandled `json:"handled"`
-	ID      string                                   `json:"id"`
+	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
+	Held NilFindingsPostFindingsIDReopenOKHeld `json:"held"`
+	ID   string                                `json:"id"`
 	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
 	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDReopenOKIdentity `json:"identity"`
@@ -143526,6 +144383,11 @@ func (s *FindingsPostFindingsIDReopenOK) GetFix() FindingsPostFindingsIDReopenOK
 // GetHandled returns the value of Handled.
 func (s *FindingsPostFindingsIDReopenOK) GetHandled() NilFindingsPostFindingsIDReopenOKHandled {
 	return s.Handled
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsPostFindingsIDReopenOK) GetHeld() NilFindingsPostFindingsIDReopenOKHeld {
+	return s.Held
 }
 
 // GetID returns the value of ID.
@@ -143611,6 +144473,11 @@ func (s *FindingsPostFindingsIDReopenOK) SetFix(val FindingsPostFindingsIDReopen
 // SetHandled sets the value of Handled.
 func (s *FindingsPostFindingsIDReopenOK) SetHandled(val NilFindingsPostFindingsIDReopenOKHandled) {
 	s.Handled = val
+}
+
+// SetHeld sets the value of Held.
+func (s *FindingsPostFindingsIDReopenOK) SetHeld(val NilFindingsPostFindingsIDReopenOKHeld) {
+	s.Held = val
 }
 
 // SetID sets the value of ID.
@@ -145862,8 +146729,9 @@ func (s *FindingsPostFindingsIDReopenOKDeviceKind) UnmarshalText(data []byte) er
 
 type FindingsPostFindingsIDReopenOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                       `json:"actor"`
-	Kind  FindingsPostFindingsIDReopenOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsPostFindingsIDReopenOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -145944,6 +146812,7 @@ func (s *FindingsPostFindingsIDReopenOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsPostFindingsIDReopenOKEventsItemKind string
 
 const (
@@ -145957,6 +146826,7 @@ const (
 	FindingsPostFindingsIDReopenOKEventsItemKindRedetected        FindingsPostFindingsIDReopenOKEventsItemKind = "redetected"
 	FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDReopenOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDReopenOKEventsItemKind = "acceptance_expired"
+	FindingsPostFindingsIDReopenOKEventsItemKindHeld              FindingsPostFindingsIDReopenOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKEventsItemKind values.
@@ -145972,6 +146842,7 @@ func (FindingsPostFindingsIDReopenOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDReopenOKEventsItemKindRedetected,
 		FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired,
+		FindingsPostFindingsIDReopenOKEventsItemKindHeld,
 	}
 }
 
@@ -145997,6 +146868,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDReopenOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -146035,6 +146908,9 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDReopenOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDReopenOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -146683,6 +147559,206 @@ func (s *FindingsPostFindingsIDReopenOKHandledVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDReopenOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDReopenOKHandledViaOutsideWindow
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
+// stated fix or a person closes it) and says why.
+type FindingsPostFindingsIDReopenOKHeld struct {
+	// When it was held, or its cause last changed.
+	At time.Time `json:"at"`
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDReopenOKHeld) GetAt() time.Time {
+	return s.At
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsPostFindingsIDReopenOKHeld) GetCause() FindingsPostFindingsIDReopenOKHeldCause {
+	return s.Cause
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDReopenOKHeld) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsPostFindingsIDReopenOKHeld) SetCause(val FindingsPostFindingsIDReopenOKHeldCause) {
+	s.Cause = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsPostFindingsIDReopenOKHeldCause string
+
+const (
+	FindingsPostFindingsIDReopenOKHeldCauseOtherInstallation FindingsPostFindingsIDReopenOKHeldCause = "other_installation"
+	FindingsPostFindingsIDReopenOKHeldCauseConflictMayCover  FindingsPostFindingsIDReopenOKHeldCause = "conflict_may_cover"
+	FindingsPostFindingsIDReopenOKHeldCauseLostRow           FindingsPostFindingsIDReopenOKHeldCause = "lost_row"
+	FindingsPostFindingsIDReopenOKHeldCauseRowUnread         FindingsPostFindingsIDReopenOKHeldCause = "row_unread"
+	FindingsPostFindingsIDReopenOKHeldCauseDistroTriage      FindingsPostFindingsIDReopenOKHeldCause = "distro_triage"
+	FindingsPostFindingsIDReopenOKHeldCauseRecordConflict    FindingsPostFindingsIDReopenOKHeldCause = "record_conflict"
+	FindingsPostFindingsIDReopenOKHeldCauseProductUnproved   FindingsPostFindingsIDReopenOKHeldCause = "product_unproved"
+	FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild  FindingsPostFindingsIDReopenOKHeldCause = "origin_other_build"
+	FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel FindingsPostFindingsIDReopenOKHeldCause = "pre_release_channel"
+	FindingsPostFindingsIDReopenOKHeldCauseLineNotStated     FindingsPostFindingsIDReopenOKHeldCause = "line_not_stated"
+	FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch    FindingsPostFindingsIDReopenOKHeldCause = "scheme_mismatch"
+	FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown   FindingsPostFindingsIDReopenOKHeldCause = "platform_unknown"
+	FindingsPostFindingsIDReopenOKHeldCauseVersionUnreadable FindingsPostFindingsIDReopenOKHeldCause = "version_unreadable"
+	FindingsPostFindingsIDReopenOKHeldCauseKindNotAllowed    FindingsPostFindingsIDReopenOKHeldCause = "kind_not_allowed"
+	FindingsPostFindingsIDReopenOKHeldCauseExploitedKind     FindingsPostFindingsIDReopenOKHeldCause = "exploited_kind"
+	FindingsPostFindingsIDReopenOKHeldCauseNoProof           FindingsPostFindingsIDReopenOKHeldCause = "no_proof"
+	FindingsPostFindingsIDReopenOKHeldCauseIdentityRule      FindingsPostFindingsIDReopenOKHeldCause = "identity_rule"
+)
+
+// AllValues returns all FindingsPostFindingsIDReopenOKHeldCause values.
+func (FindingsPostFindingsIDReopenOKHeldCause) AllValues() []FindingsPostFindingsIDReopenOKHeldCause {
+	return []FindingsPostFindingsIDReopenOKHeldCause{
+		FindingsPostFindingsIDReopenOKHeldCauseOtherInstallation,
+		FindingsPostFindingsIDReopenOKHeldCauseConflictMayCover,
+		FindingsPostFindingsIDReopenOKHeldCauseLostRow,
+		FindingsPostFindingsIDReopenOKHeldCauseRowUnread,
+		FindingsPostFindingsIDReopenOKHeldCauseDistroTriage,
+		FindingsPostFindingsIDReopenOKHeldCauseRecordConflict,
+		FindingsPostFindingsIDReopenOKHeldCauseProductUnproved,
+		FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild,
+		FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel,
+		FindingsPostFindingsIDReopenOKHeldCauseLineNotStated,
+		FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch,
+		FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown,
+		FindingsPostFindingsIDReopenOKHeldCauseVersionUnreadable,
+		FindingsPostFindingsIDReopenOKHeldCauseKindNotAllowed,
+		FindingsPostFindingsIDReopenOKHeldCauseExploitedKind,
+		FindingsPostFindingsIDReopenOKHeldCauseNoProof,
+		FindingsPostFindingsIDReopenOKHeldCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDReopenOKHeldCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDReopenOKHeldCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseLostRow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseRowUnread:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseNoProof:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDReopenOKHeldCause(data) {
+	case FindingsPostFindingsIDReopenOKHeldCauseOtherInstallation:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseOtherInstallation
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseConflictMayCover:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseConflictMayCover
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseLostRow:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseLostRow
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseRowUnread:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseRowUnread
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseDistroTriage:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseDistroTriage
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseRecordConflict:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseRecordConflict
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseProductUnproved:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseProductUnproved
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDReopenOKHeldCausePreReleaseChannel
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseLineNotStated:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseLineNotStated
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseSchemeMismatch
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown:
+		*s = FindingsPostFindingsIDReopenOKHeldCausePlatformUnknown
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseVersionUnreadable:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseVersionUnreadable
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseKindNotAllowed:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseKindNotAllowed
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseExploitedKind:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseExploitedKind
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseNoProof:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseNoProof
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseIdentityRule:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseIdentityRule
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -147772,7 +148848,9 @@ type FindingsPostFindingsIDUnverifyOK struct {
 	Fix       FindingsPostFindingsIDUnverifyOKFix          `json:"fix"`
 	// Null while open.
 	Handled NilFindingsPostFindingsIDUnverifyOKHandled `json:"handled"`
-	ID      string                                     `json:"id"`
+	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
+	Held NilFindingsPostFindingsIDUnverifyOKHeld `json:"held"`
+	ID   string                                  `json:"id"`
 	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
 	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDUnverifyOKIdentity `json:"identity"`
@@ -147832,6 +148910,11 @@ func (s *FindingsPostFindingsIDUnverifyOK) GetFix() FindingsPostFindingsIDUnveri
 // GetHandled returns the value of Handled.
 func (s *FindingsPostFindingsIDUnverifyOK) GetHandled() NilFindingsPostFindingsIDUnverifyOKHandled {
 	return s.Handled
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsPostFindingsIDUnverifyOK) GetHeld() NilFindingsPostFindingsIDUnverifyOKHeld {
+	return s.Held
 }
 
 // GetID returns the value of ID.
@@ -147917,6 +149000,11 @@ func (s *FindingsPostFindingsIDUnverifyOK) SetFix(val FindingsPostFindingsIDUnve
 // SetHandled sets the value of Handled.
 func (s *FindingsPostFindingsIDUnverifyOK) SetHandled(val NilFindingsPostFindingsIDUnverifyOKHandled) {
 	s.Handled = val
+}
+
+// SetHeld sets the value of Held.
+func (s *FindingsPostFindingsIDUnverifyOK) SetHeld(val NilFindingsPostFindingsIDUnverifyOKHeld) {
+	s.Held = val
 }
 
 // SetID sets the value of ID.
@@ -150168,8 +151256,9 @@ func (s *FindingsPostFindingsIDUnverifyOKDeviceKind) UnmarshalText(data []byte) 
 
 type FindingsPostFindingsIDUnverifyOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                         `json:"actor"`
-	Kind  FindingsPostFindingsIDUnverifyOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsPostFindingsIDUnverifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -150250,6 +151339,7 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItem) SetVia(val NilFindingsPostF
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsPostFindingsIDUnverifyOKEventsItemKind string
 
 const (
@@ -150263,6 +151353,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKEventsItemKindRedetected        FindingsPostFindingsIDUnverifyOKEventsItemKind = "redetected"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDUnverifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDUnverifyOKEventsItemKind = "acceptance_expired"
+	FindingsPostFindingsIDUnverifyOKEventsItemKindHeld              FindingsPostFindingsIDUnverifyOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKEventsItemKind values.
@@ -150278,6 +151369,7 @@ func (FindingsPostFindingsIDUnverifyOKEventsItemKind) AllValues() []FindingsPost
 		FindingsPostFindingsIDUnverifyOKEventsItemKindRedetected,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired,
+		FindingsPostFindingsIDUnverifyOKEventsItemKindHeld,
 	}
 }
 
@@ -150303,6 +151395,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemKind) MarshalText() ([]byte, e
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -150341,6 +151435,9 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemKind) UnmarshalText(data []by
 		return nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -150989,6 +152086,206 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledVia) UnmarshalText(data []byte) 
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
+// stated fix or a person closes it) and says why.
+type FindingsPostFindingsIDUnverifyOKHeld struct {
+	// When it was held, or its cause last changed.
+	At time.Time `json:"at"`
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) GetAt() time.Time {
+	return s.At
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) GetCause() FindingsPostFindingsIDUnverifyOKHeldCause {
+	return s.Cause
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsPostFindingsIDUnverifyOKHeld) SetCause(val FindingsPostFindingsIDUnverifyOKHeldCause) {
+	s.Cause = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsPostFindingsIDUnverifyOKHeldCause string
+
+const (
+	FindingsPostFindingsIDUnverifyOKHeldCauseOtherInstallation FindingsPostFindingsIDUnverifyOKHeldCause = "other_installation"
+	FindingsPostFindingsIDUnverifyOKHeldCauseConflictMayCover  FindingsPostFindingsIDUnverifyOKHeldCause = "conflict_may_cover"
+	FindingsPostFindingsIDUnverifyOKHeldCauseLostRow           FindingsPostFindingsIDUnverifyOKHeldCause = "lost_row"
+	FindingsPostFindingsIDUnverifyOKHeldCauseRowUnread         FindingsPostFindingsIDUnverifyOKHeldCause = "row_unread"
+	FindingsPostFindingsIDUnverifyOKHeldCauseDistroTriage      FindingsPostFindingsIDUnverifyOKHeldCause = "distro_triage"
+	FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict    FindingsPostFindingsIDUnverifyOKHeldCause = "record_conflict"
+	FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved   FindingsPostFindingsIDUnverifyOKHeldCause = "product_unproved"
+	FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild  FindingsPostFindingsIDUnverifyOKHeldCause = "origin_other_build"
+	FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel FindingsPostFindingsIDUnverifyOKHeldCause = "pre_release_channel"
+	FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated     FindingsPostFindingsIDUnverifyOKHeldCause = "line_not_stated"
+	FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch    FindingsPostFindingsIDUnverifyOKHeldCause = "scheme_mismatch"
+	FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown   FindingsPostFindingsIDUnverifyOKHeldCause = "platform_unknown"
+	FindingsPostFindingsIDUnverifyOKHeldCauseVersionUnreadable FindingsPostFindingsIDUnverifyOKHeldCause = "version_unreadable"
+	FindingsPostFindingsIDUnverifyOKHeldCauseKindNotAllowed    FindingsPostFindingsIDUnverifyOKHeldCause = "kind_not_allowed"
+	FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind     FindingsPostFindingsIDUnverifyOKHeldCause = "exploited_kind"
+	FindingsPostFindingsIDUnverifyOKHeldCauseNoProof           FindingsPostFindingsIDUnverifyOKHeldCause = "no_proof"
+	FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule      FindingsPostFindingsIDUnverifyOKHeldCause = "identity_rule"
+)
+
+// AllValues returns all FindingsPostFindingsIDUnverifyOKHeldCause values.
+func (FindingsPostFindingsIDUnverifyOKHeldCause) AllValues() []FindingsPostFindingsIDUnverifyOKHeldCause {
+	return []FindingsPostFindingsIDUnverifyOKHeldCause{
+		FindingsPostFindingsIDUnverifyOKHeldCauseOtherInstallation,
+		FindingsPostFindingsIDUnverifyOKHeldCauseConflictMayCover,
+		FindingsPostFindingsIDUnverifyOKHeldCauseLostRow,
+		FindingsPostFindingsIDUnverifyOKHeldCauseRowUnread,
+		FindingsPostFindingsIDUnverifyOKHeldCauseDistroTriage,
+		FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict,
+		FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved,
+		FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild,
+		FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel,
+		FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated,
+		FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch,
+		FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown,
+		FindingsPostFindingsIDUnverifyOKHeldCauseVersionUnreadable,
+		FindingsPostFindingsIDUnverifyOKHeldCauseKindNotAllowed,
+		FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind,
+		FindingsPostFindingsIDUnverifyOKHeldCauseNoProof,
+		FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDUnverifyOKHeldCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseLostRow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseRowUnread:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseNoProof:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDUnverifyOKHeldCause(data) {
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOtherInstallation:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOtherInstallation
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseConflictMayCover:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseConflictMayCover
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseLostRow:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseLostRow
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseRowUnread:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseRowUnread
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseDistroTriage:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseDistroTriage
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseRecordConflict
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseProductUnproved
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCausePreReleaseChannel
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseLineNotStated
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseSchemeMismatch
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCausePlatformUnknown
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseVersionUnreadable:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseVersionUnreadable
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseKindNotAllowed:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseKindNotAllowed
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseNoProof:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseNoProof
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -152064,7 +153361,9 @@ type FindingsPostFindingsIDVerifyOK struct {
 	Fix       FindingsPostFindingsIDVerifyOKFix          `json:"fix"`
 	// Null while open.
 	Handled NilFindingsPostFindingsIDVerifyOKHandled `json:"handled"`
-	ID      string                                   `json:"id"`
+	// Null unless the finding is open and held: the data no longer detects it and nothing proves it gone.
+	Held NilFindingsPostFindingsIDVerifyOKHeld `json:"held"`
+	ID   string                                `json:"id"`
 	// A finding opened through a product chosen for its software: labelled "Identified by AI as " or
 	// "Identified from package metadata as ", with "Not this product". null for any other finding.
 	Identity NilFindingsPostFindingsIDVerifyOKIdentity `json:"identity"`
@@ -152124,6 +153423,11 @@ func (s *FindingsPostFindingsIDVerifyOK) GetFix() FindingsPostFindingsIDVerifyOK
 // GetHandled returns the value of Handled.
 func (s *FindingsPostFindingsIDVerifyOK) GetHandled() NilFindingsPostFindingsIDVerifyOKHandled {
 	return s.Handled
+}
+
+// GetHeld returns the value of Held.
+func (s *FindingsPostFindingsIDVerifyOK) GetHeld() NilFindingsPostFindingsIDVerifyOKHeld {
+	return s.Held
 }
 
 // GetID returns the value of ID.
@@ -152209,6 +153513,11 @@ func (s *FindingsPostFindingsIDVerifyOK) SetFix(val FindingsPostFindingsIDVerify
 // SetHandled sets the value of Handled.
 func (s *FindingsPostFindingsIDVerifyOK) SetHandled(val NilFindingsPostFindingsIDVerifyOKHandled) {
 	s.Handled = val
+}
+
+// SetHeld sets the value of Held.
+func (s *FindingsPostFindingsIDVerifyOK) SetHeld(val NilFindingsPostFindingsIDVerifyOKHeld) {
+	s.Held = val
 }
 
 // SetID sets the value of ID.
@@ -154460,8 +155769,9 @@ func (s *FindingsPostFindingsIDVerifyOKDeviceKind) UnmarshalText(data []byte) er
 
 type FindingsPostFindingsIDVerifyOKEventsItem struct {
 	// "system" or the person.
-	Actor string                                       `json:"actor"`
-	Kind  FindingsPostFindingsIDVerifyOKEventsItemKind `json:"kind"`
+	Actor string `json:"actor"`
+	// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
+	Kind FindingsPostFindingsIDVerifyOKEventsItemKind `json:"kind"`
 	// Urgency_changed: the new layer.
 	Layer NilInt    `json:"layer"`
 	Note  NilString `json:"note"`
@@ -154542,6 +155852,7 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItem) SetVia(val NilFindingsPostFin
 	s.Via = val
 }
 
+// Held = the data no longer detects the finding and nothing proves it gone: it stays open (note: why).
 type FindingsPostFindingsIDVerifyOKEventsItemKind string
 
 const (
@@ -154555,6 +155866,7 @@ const (
 	FindingsPostFindingsIDVerifyOKEventsItemKindRedetected        FindingsPostFindingsIDVerifyOKEventsItemKind = "redetected"
 	FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected  FindingsPostFindingsIDVerifyOKEventsItemKind = "no_longer_detected"
 	FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired FindingsPostFindingsIDVerifyOKEventsItemKind = "acceptance_expired"
+	FindingsPostFindingsIDVerifyOKEventsItemKindHeld              FindingsPostFindingsIDVerifyOKEventsItemKind = "held"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKEventsItemKind values.
@@ -154570,6 +155882,7 @@ func (FindingsPostFindingsIDVerifyOKEventsItemKind) AllValues() []FindingsPostFi
 		FindingsPostFindingsIDVerifyOKEventsItemKindRedetected,
 		FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected,
 		FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired,
+		FindingsPostFindingsIDVerifyOKEventsItemKindHeld,
 	}
 }
 
@@ -154595,6 +155908,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemKind) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDVerifyOKEventsItemKindNoLongerDetected:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -154633,6 +155948,9 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemKind) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemKindAcceptanceExpired
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemKindHeld:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemKindHeld
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -155281,6 +156599,206 @@ func (s *FindingsPostFindingsIDVerifyOKHandledVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a
+// stated fix or a person closes it) and says why.
+type FindingsPostFindingsIDVerifyOKHeld struct {
+	// When it was held, or its cause last changed.
+	At time.Time `json:"at"`
+	// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+	// another installation of the product; conflict_may_cover = a statement still says this version may be
+	// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+	// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+	// product_unproved = the statement names a product the software is not identified as;
+	// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+	// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+	// stated version places in a fixed release; line_not_stated = no statement names this release line;
+	// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+	// naming rule says the CVE is about another product.
+	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDVerifyOKHeld) GetAt() time.Time {
+	return s.At
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsPostFindingsIDVerifyOKHeld) GetCause() FindingsPostFindingsIDVerifyOKHeldCause {
+	return s.Cause
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDVerifyOKHeld) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsPostFindingsIDVerifyOKHeld) SetCause(val FindingsPostFindingsIDVerifyOKHeldCause) {
+	s.Cause = val
+}
+
+// Why the closing gate does not prove a finding gone: other_installation = the only statement is about
+// another installation of the product; conflict_may_cover = a statement still says this version may be
+// affected; lost_row, row_unread = a statement about the product could not be read; distro_triage =
+// the distribution is still assessing the CVE for the package; record_conflict = two records disagree;
+// product_unproved = the statement names a product the software is not identified as;
+// origin_other_build = the statement is about another build (the vendor's or a distribution's);
+// pre_release_channel = the software is a pre-release channel's build (beta, dev, canary), which no
+// stated version places in a fixed release; line_not_stated = no statement names this release line;
+// scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is
+// limited to platforms the device does not state; version_unreadable = the installed version cannot be
+// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
+// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
+// naming rule says the CVE is about another product.
+type FindingsPostFindingsIDVerifyOKHeldCause string
+
+const (
+	FindingsPostFindingsIDVerifyOKHeldCauseOtherInstallation FindingsPostFindingsIDVerifyOKHeldCause = "other_installation"
+	FindingsPostFindingsIDVerifyOKHeldCauseConflictMayCover  FindingsPostFindingsIDVerifyOKHeldCause = "conflict_may_cover"
+	FindingsPostFindingsIDVerifyOKHeldCauseLostRow           FindingsPostFindingsIDVerifyOKHeldCause = "lost_row"
+	FindingsPostFindingsIDVerifyOKHeldCauseRowUnread         FindingsPostFindingsIDVerifyOKHeldCause = "row_unread"
+	FindingsPostFindingsIDVerifyOKHeldCauseDistroTriage      FindingsPostFindingsIDVerifyOKHeldCause = "distro_triage"
+	FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict    FindingsPostFindingsIDVerifyOKHeldCause = "record_conflict"
+	FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved   FindingsPostFindingsIDVerifyOKHeldCause = "product_unproved"
+	FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild  FindingsPostFindingsIDVerifyOKHeldCause = "origin_other_build"
+	FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel FindingsPostFindingsIDVerifyOKHeldCause = "pre_release_channel"
+	FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated     FindingsPostFindingsIDVerifyOKHeldCause = "line_not_stated"
+	FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch    FindingsPostFindingsIDVerifyOKHeldCause = "scheme_mismatch"
+	FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown   FindingsPostFindingsIDVerifyOKHeldCause = "platform_unknown"
+	FindingsPostFindingsIDVerifyOKHeldCauseVersionUnreadable FindingsPostFindingsIDVerifyOKHeldCause = "version_unreadable"
+	FindingsPostFindingsIDVerifyOKHeldCauseKindNotAllowed    FindingsPostFindingsIDVerifyOKHeldCause = "kind_not_allowed"
+	FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind     FindingsPostFindingsIDVerifyOKHeldCause = "exploited_kind"
+	FindingsPostFindingsIDVerifyOKHeldCauseNoProof           FindingsPostFindingsIDVerifyOKHeldCause = "no_proof"
+	FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule      FindingsPostFindingsIDVerifyOKHeldCause = "identity_rule"
+)
+
+// AllValues returns all FindingsPostFindingsIDVerifyOKHeldCause values.
+func (FindingsPostFindingsIDVerifyOKHeldCause) AllValues() []FindingsPostFindingsIDVerifyOKHeldCause {
+	return []FindingsPostFindingsIDVerifyOKHeldCause{
+		FindingsPostFindingsIDVerifyOKHeldCauseOtherInstallation,
+		FindingsPostFindingsIDVerifyOKHeldCauseConflictMayCover,
+		FindingsPostFindingsIDVerifyOKHeldCauseLostRow,
+		FindingsPostFindingsIDVerifyOKHeldCauseRowUnread,
+		FindingsPostFindingsIDVerifyOKHeldCauseDistroTriage,
+		FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict,
+		FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved,
+		FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild,
+		FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel,
+		FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated,
+		FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch,
+		FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown,
+		FindingsPostFindingsIDVerifyOKHeldCauseVersionUnreadable,
+		FindingsPostFindingsIDVerifyOKHeldCauseKindNotAllowed,
+		FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind,
+		FindingsPostFindingsIDVerifyOKHeldCauseNoProof,
+		FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsPostFindingsIDVerifyOKHeldCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsPostFindingsIDVerifyOKHeldCauseOtherInstallation:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseConflictMayCover:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseLostRow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseRowUnread:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseDistroTriage:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseVersionUnreadable:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseKindNotAllowed:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseNoProof:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) error {
+	switch FindingsPostFindingsIDVerifyOKHeldCause(data) {
+	case FindingsPostFindingsIDVerifyOKHeldCauseOtherInstallation:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseOtherInstallation
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseConflictMayCover:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseConflictMayCover
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseLostRow:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseLostRow
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseRowUnread:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseRowUnread
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseDistroTriage:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseDistroTriage
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseRecordConflict
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseProductUnproved
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseOriginOtherBuild
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel:
+		*s = FindingsPostFindingsIDVerifyOKHeldCausePreReleaseChannel
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseLineNotStated
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseSchemeMismatch
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown:
+		*s = FindingsPostFindingsIDVerifyOKHeldCausePlatformUnknown
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseVersionUnreadable:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseVersionUnreadable
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseKindNotAllowed:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseKindNotAllowed
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseNoProof:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseNoProof
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -212016,6 +213534,53 @@ func (o NilFindingsGetFindingsAnsweredOKItemsItemSoftware) Or(d FindingsGetFindi
 	return d
 }
 
+// NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld returns new NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld with value set to v.
+func NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld {
+	return NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld is nullable FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld.
+type NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
+	Value FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetTo(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) IsNull() bool {
+	return o.Null
+}
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) Get() (v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) Or(d FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity returns new NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity with value set to v.
 func NewNilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity(v FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity) NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity {
 	return NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity{
@@ -213143,6 +214708,51 @@ func (o NilFindingsGetFindingsIDViewOKHandled) Or(d FindingsGetFindingsIDViewOKH
 	return d
 }
 
+// NewNilFindingsGetFindingsIDViewOKHeld returns new NilFindingsGetFindingsIDViewOKHeld with value set to v.
+func NewNilFindingsGetFindingsIDViewOKHeld(v FindingsGetFindingsIDViewOKHeld) NilFindingsGetFindingsIDViewOKHeld {
+	return NilFindingsGetFindingsIDViewOKHeld{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKHeld is nullable FindingsGetFindingsIDViewOKHeld.
+type NilFindingsGetFindingsIDViewOKHeld struct {
+	Value FindingsGetFindingsIDViewOKHeld
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKHeld) SetTo(v FindingsGetFindingsIDViewOKHeld) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKHeld) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKHeld) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKHeld
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKHeld) Get() (v FindingsGetFindingsIDViewOKHeld, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKHeld) Or(d FindingsGetFindingsIDViewOKHeld) FindingsGetFindingsIDViewOKHeld {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsIDViewOKIdentity returns new NilFindingsGetFindingsIDViewOKIdentity with value set to v.
 func NewNilFindingsGetFindingsIDViewOKIdentity(v FindingsGetFindingsIDViewOKIdentity) NilFindingsGetFindingsIDViewOKIdentity {
 	return NilFindingsGetFindingsIDViewOKIdentity{
@@ -213857,6 +215467,51 @@ func (o NilFindingsGetFindingsOverviewOKAlerts) Get() (v FindingsGetFindingsOver
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsOverviewOKAlerts) Or(d FindingsGetFindingsOverviewOKAlerts) FindingsGetFindingsOverviewOKAlerts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld returns new NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld with value set to v.
+func NewNilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
+	return NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld is nullable FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld.
+type NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
+	Value FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetTo(v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Get() (v FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Or(d FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -216385,6 +218040,51 @@ func (o NilFindingsPostFindingsIDReopenOKHandled) Or(d FindingsPostFindingsIDReo
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKHeld returns new NilFindingsPostFindingsIDReopenOKHeld with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKHeld(v FindingsPostFindingsIDReopenOKHeld) NilFindingsPostFindingsIDReopenOKHeld {
+	return NilFindingsPostFindingsIDReopenOKHeld{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKHeld is nullable FindingsPostFindingsIDReopenOKHeld.
+type NilFindingsPostFindingsIDReopenOKHeld struct {
+	Value FindingsPostFindingsIDReopenOKHeld
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKHeld) SetTo(v FindingsPostFindingsIDReopenOKHeld) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKHeld) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKHeld) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKHeld
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKHeld) Get() (v FindingsPostFindingsIDReopenOKHeld, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKHeld) Or(d FindingsPostFindingsIDReopenOKHeld) FindingsPostFindingsIDReopenOKHeld {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKIdentity returns new NilFindingsPostFindingsIDReopenOKIdentity with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKIdentity(v FindingsPostFindingsIDReopenOKIdentity) NilFindingsPostFindingsIDReopenOKIdentity {
 	return NilFindingsPostFindingsIDReopenOKIdentity{
@@ -216925,6 +218625,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKHandled) Or(d FindingsPostFindingsIDU
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKHeld returns new NilFindingsPostFindingsIDUnverifyOKHeld with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKHeld(v FindingsPostFindingsIDUnverifyOKHeld) NilFindingsPostFindingsIDUnverifyOKHeld {
+	return NilFindingsPostFindingsIDUnverifyOKHeld{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKHeld is nullable FindingsPostFindingsIDUnverifyOKHeld.
+type NilFindingsPostFindingsIDUnverifyOKHeld struct {
+	Value FindingsPostFindingsIDUnverifyOKHeld
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKHeld) SetTo(v FindingsPostFindingsIDUnverifyOKHeld) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKHeld) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKHeld) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKHeld
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKHeld) Get() (v FindingsPostFindingsIDUnverifyOKHeld, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKHeld) Or(d FindingsPostFindingsIDUnverifyOKHeld) FindingsPostFindingsIDUnverifyOKHeld {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKIdentity returns new NilFindingsPostFindingsIDUnverifyOKIdentity with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKIdentity(v FindingsPostFindingsIDUnverifyOKIdentity) NilFindingsPostFindingsIDUnverifyOKIdentity {
 	return NilFindingsPostFindingsIDUnverifyOKIdentity{
@@ -217459,6 +219204,51 @@ func (o NilFindingsPostFindingsIDVerifyOKHandled) Get() (v FindingsPostFindingsI
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKHandled) Or(d FindingsPostFindingsIDVerifyOKHandled) FindingsPostFindingsIDVerifyOKHandled {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKHeld returns new NilFindingsPostFindingsIDVerifyOKHeld with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKHeld(v FindingsPostFindingsIDVerifyOKHeld) NilFindingsPostFindingsIDVerifyOKHeld {
+	return NilFindingsPostFindingsIDVerifyOKHeld{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKHeld is nullable FindingsPostFindingsIDVerifyOKHeld.
+type NilFindingsPostFindingsIDVerifyOKHeld struct {
+	Value FindingsPostFindingsIDVerifyOKHeld
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKHeld) SetTo(v FindingsPostFindingsIDVerifyOKHeld) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKHeld) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKHeld) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKHeld
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKHeld) Get() (v FindingsPostFindingsIDVerifyOKHeld, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKHeld) Or(d FindingsPostFindingsIDVerifyOKHeld) FindingsPostFindingsIDVerifyOKHeld {
 	if v, ok := o.Get(); ok {
 		return v
 	}

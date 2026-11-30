@@ -299,3 +299,47 @@ func TestGateShadow_TheVendorsWholeListProvesUnlistedLines(t *testing.T) {
 		}
 	}
 }
+
+// The gate reads a row as the build the match read it as (swInfo.build): a package release a person gave on a device a person says runs
+// Alpine Linux 3.23 is Alpine 3.23's build, so Alpine 3.23's fix speaks for it; the same software with no package release is the
+// upstream build, which no distribution's statement closes, on the same device; and another branch's fix says nothing about either.
+func TestGateShadow_ARowIsTheBuildTheMatchReadItAs(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2026-990417"
+	v := Vuln{CVE: cve, Vendor: "Larkspur", Product: "Relayd"}
+	device := func(pkg string) (Asset, Software) {
+		s := Software{ID: "s-1", Display: "Larkspur Relayd 4.1", Vendor: "Larkspur", Product: "Relayd", Version: "4.1", Source: "scan"}
+		if pkg != "" {
+			s.Source, s.PkgVersion = "manual", pkg
+		}
+		a := Asset{ID: "a-1", Name: "relay01", OS: "Alpine Linux 3.23", ManualOS: "Alpine Linux 3.23", Software: []Software{s}}
+		return a, s
+	}
+	fix := func(branch, fixed string) *gateShadow {
+		p := Proof{Kind: ProofFixedAt, CVE: cve, Says: SaysNotAffected, Producer: prodPlatformFixed, Src: ProofSource{Format: FormatDistroTracker},
+			Scope: Scope{Product: ProductRef{Vendor: "larkspur", Product: "relayd"}, Platform: PlatformSet{Any: true},
+				Origin:   OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: DistroAlpine, Release: branch}}},
+				Versions: VersionSet{Scheme: SchemeAPK, Ranges: []Span{{From: fixed}}}}}
+		return &gateShadow{producer: prodPlatformFixed, proofs: []Proof{p}}
+	}
+	for _, c := range []struct {
+		name, pkg string
+		g         *gateShadow
+		build     Origin
+		would     string
+		cause     GateCause
+	}{
+		{"a person's release at the branch's fix", "4.1-r2", fix("3.23", "4.1-r2"), Origin{Kind: OriginDistro, Distro: DistroAlpine, Release: "3.23"}, "not_affected", ""},
+		{"a person's release, another branch's fix", "4.1-r2", fix("3.22", "4.1-r1"), Origin{Kind: OriginDistro, Distro: DistroAlpine, Release: "3.23"}, "undecided", CauseOriginOtherBuild},
+		{"no package release: the upstream build", "", fix("3.23", "4.1-r0"), Origin{Kind: OriginUpstream}, "undecided", CauseOriginOtherBuild},
+	} {
+		a, s := device(c.pkg)
+		in := rowInfo(s, a)
+		if got := installationOf(a, s, in, nil).Origin; got != c.build {
+			t.Errorf("%s: build %+v, want %+v", c.name, got, c.build)
+		}
+		if would, cause, _ := gateWould(a, s, in, v, []*gateShadow{c.g}); would != c.would || cause != c.cause {
+			t.Errorf("%s: gate %s (%s), want %s (%s)", c.name, would, cause, c.would, c.cause)
+		}
+	}
+}

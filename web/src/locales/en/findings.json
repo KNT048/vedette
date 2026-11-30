@@ -250,6 +250,7 @@
     "rescan_clear": "Rescanned, no longer matches",
     "no_longer_matches": "No longer matches this device",
     "matches_again": "Matches this device again",
+    "held": "Kept open: no longer confirmed, not proved gone",
     "patched": "Marked as patched",
     "mitigated": "Marked as mitigated",
     "false_positive": "Marked as false positive",

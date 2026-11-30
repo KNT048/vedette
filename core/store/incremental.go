@@ -23,10 +23,19 @@ import (
 // into the new one. It only runs when the filesystem has room for the copy (roomToConvert); otherwise it logs a warning and leaves the
 // file for the next start. Until the rename, the file is untouched: an error or a crash costs only the attempt. A missing file, or one
 // already incremental, is left as it is. It logs the start, the end and how long it took.
+//
+// A copy left by an attempt that was cut (a kill, a power loss) is removed first, whatever happens next. ctx bounds the copy: the
+// caller gives it a deadline. When ctx ends during the copy (SQLite interrupts VACUUM INTO), the copy is removed, the file is left as it
+// is and a marker (SkippedSuffix, holding the time and the size) is written next to it: later starts leave the file as it is instead
+// of spending the same time again at every start.
 func MakeIncremental(ctx context.Context, path string, log *slog.Logger) (converted bool, err error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return false, fmt.Errorf("store: make incremental: %w", err)
+	}
+	tmp := abs + ".incremental"
+	if err := removeCopy(tmp); err != nil {
+		return false, err
 	}
 	size, err := fileAndWALSize(abs)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -48,6 +57,10 @@ func MakeIncremental(ctx context.Context, path string, log *slog.Logger) (conver
 	if mode == 2 {
 		return false, nil
 	}
+	if _, err := os.Stat(abs + SkippedSuffix); err == nil {
+		log.InfoContext(ctx, "store: the database stays as it is: an earlier start could not make it incremental in time", "file", filepath.Base(abs), "marker", filepath.Base(abs)+SkippedSuffix)
+		return false, nil
+	}
 	free, _, err := DiskSpace(filepath.Dir(abs))
 	if err != nil {
 		return false, fmt.Errorf("store: make incremental: %w", err)
@@ -56,34 +69,37 @@ func MakeIncremental(ctx context.Context, path string, log *slog.Logger) (conver
 		log.WarnContext(ctx, "store: not enough free disk space to make the database incremental; it is tried again at the next start", "file", filepath.Base(abs), "bytes", size, "free", free)
 		return false, nil
 	}
-	tmp := abs + ".incremental"
-	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) { // left by an attempt that was cut
-		return false, fmt.Errorf("store: make incremental: %w", err)
-	}
 	start := time.Now()
 	log.InfoContext(ctx, "store: making the database incremental (a one-time copy)", "file", filepath.Base(abs), "bytes", size)
 	if err := copyIncremental(ctx, src, tmp); err != nil {
-		_ = os.Remove(tmp)
+		_ = removeCopy(tmp)
+		if ctx.Err() != nil {
+			note := fmt.Sprintf("%s %d\n", time.Now().UTC().Format(time.RFC3339), size)
+			if werr := os.WriteFile(abs+SkippedSuffix, []byte(note), 0o600); werr != nil { //nolint:gosec // the database path of the caller's data directory plus a suffix
+				err = errors.Join(err, werr)
+			}
+			log.WarnContext(ctx, "store: making the database incremental took too long; it stays as it is and is not tried again", "file", filepath.Base(abs), "bytes", size, "after", time.Since(start).Round(time.Millisecond))
+		}
 		return false, err
 	}
 	if err := src.Close(); err != nil { // the last connection: SQLite checkpoints and removes the write-ahead log
-		_ = os.Remove(tmp)
+		_ = removeCopy(tmp)
 		return false, fmt.Errorf("store: make incremental: %w", err)
 	}
 	if err := checkCopy(ctx, tmp, objects); err != nil {
-		_ = os.Remove(tmp)
+		_ = removeCopy(tmp)
 		return false, err
 	}
 	if info, err := os.Stat(abs + "-wal"); err == nil && info.Size() > 0 {
-		_ = os.Remove(tmp)
+		_ = removeCopy(tmp)
 		return false, errors.New("store: make incremental: the write-ahead log was not emptied; the file is left as it is")
 	}
 	if err := syncFile(tmp); err != nil {
-		_ = os.Remove(tmp)
+		_ = removeCopy(tmp)
 		return false, err
 	}
 	if err := os.Rename(tmp, abs); err != nil {
-		_ = os.Remove(tmp)
+		_ = removeCopy(tmp)
 		return false, fmt.Errorf("store: make incremental: %w", err)
 	}
 	for _, f := range []string{abs + "-wal", abs + "-shm"} { // empty ones of the old file
@@ -96,6 +112,20 @@ func MakeIncremental(ctx context.Context, path string, log *slog.Logger) (conver
 	}
 	log.InfoContext(ctx, "store: the database is incremental now", "file", filepath.Base(abs), "took", time.Since(start).Round(time.Millisecond))
 	return true, nil
+}
+
+// SkippedSuffix names the marker MakeIncremental writes next to a file it could not convert in time: while it is there, the file is left
+// as it is.
+const SkippedSuffix = ".incremental-skipped"
+
+// removeCopy removes a copy MakeIncremental made (or left when it was cut) and the journal files SQLite may have made for it.
+func removeCopy(tmp string) error {
+	for _, f := range []string{tmp, tmp + "-journal", tmp + "-wal", tmp + "-shm"} {
+		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("store: make incremental: removing a copy: %w", err)
+		}
+	}
+	return nil
 }
 
 // roomToConvert says whether a filesystem with free bytes has room for the copy MakeIncremental makes of a file of size bytes: the size

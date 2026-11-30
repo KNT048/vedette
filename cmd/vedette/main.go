@@ -273,6 +273,10 @@ func transport(ctx context.Context, o options, ca *boxCAStore, box *boxHostName)
 
 // serve opens everything, serves until ctx is cancelled, then shuts down in order: HTTP server,
 // scheduler (running jobs are cancelled and waited for), database.
+// logsConvertBudget is the most time the start gives the one-time conversion of an older logs.db (store.MakeIncremental): well inside the
+// 120 seconds an update waits for a healthy box.
+const logsConvertBudget = time.Minute
+
 func serve(ctx context.Context, log *slog.Logger, o options) error {
 	// A purge ends the process the same way SIGTERM does (graceful stop, exit 0): Quadlet's Restart=always, or the restart policy of
 	// a container, starts it on the fresh box. Without a supervisor the box stays stopped until someone starts it.
@@ -314,12 +318,15 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 	}
 	// logs.db: the volume of the logs module (received lines), a database of its own with its own writer, next to the main one. A new
 	// file is incremental, so the purge hands the space of deleted lines back to the disk a step at a time (store.OpenIncremental); a
-	// file made before is converted once here, before anything opens it (a copy of the file: log intake starts after it). Without the
-	// disk room for the copy, or on an error, it stays as it is and the next start tries again.
+	// file made before is converted once here, before anything opens it (a copy of the file: log intake starts after it). The copy has
+	// logsConvertBudget: an update waits 120 s for a healthy box, and a file too large to copy in time keeps its old format for good
+	// (a marker next to it). Without the disk room for the copy, or on another error, it stays as it is and the next start tries again.
 	logsPath := filepath.Join(filepath.Dir(o.db), "logs.db")
-	if _, err := store.MakeIncremental(ctx, logsPath, log); err != nil {
-		log.WarnContext(ctx, "logs.db could not be made incremental; it is tried again at the next start", "error", err)
+	convertCtx, cancelConvert := context.WithTimeout(ctx, logsConvertBudget)
+	if _, err := store.MakeIncremental(convertCtx, logsPath, log); err != nil {
+		log.WarnContext(ctx, "logs.db could not be made incremental; it is opened as it is", "error", err)
 	}
+	cancelConvert()
 	logsDB, err := store.OpenIncremental(ctx, logsPath, log)
 	if err != nil {
 		return err

@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"io/fs"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/store"
 )
@@ -210,4 +212,108 @@ func copyFile(from, to string) error {
 		return err
 	}
 	return os.WriteFile(to, b, 0o600) //nolint:gosec // a test file in a temporary directory
+}
+
+// oldDB makes a database file the way Open made logs.db before (auto_vacuum 0) with rows rows of 500 bytes, closed.
+func oldDB(t *testing.T, path string, rows int) {
+	t.Helper()
+	ctx := t.Context()
+	db, err := store.Open(ctx, path, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = db.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `CREATE TABLE x (a TEXT)`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < ?) INSERT INTO x SELECT hex(randomblob(250)) FROM c`, rows)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A copy left by a cut attempt (and its journal files) is removed first, whatever happens next: also on a file that is incremental
+// already, so it never keeps taking the disk space it would take to convert.
+func TestMakeIncrementalRemovesALeftoverCopyFirst(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	log := slog.New(slog.DiscardHandler)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logs.db")
+	db, err := store.OpenIncremental(ctx, path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, `CREATE TABLE x (a)`); return err }); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{".incremental", ".incremental-wal", ".incremental-shm", ".incremental-journal"} {
+		if err := os.WriteFile(path+f, []byte("partial"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if converted, err := store.MakeIncremental(ctx, path, log); err != nil || converted {
+		t.Fatalf("an incremental file: %v, %v; want nothing converted", converted, err)
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range ents {
+		if e.Name() != "logs.db" {
+			t.Errorf("%s was left next to the file", e.Name())
+		}
+	}
+}
+
+// A conversion cut by its deadline (or by the process shutting down) stops the copy, removes it, leaves the file as it was, and writes
+// a marker so that later starts open the file as it is instead of trying again for as long at every start.
+func TestMakeIncrementalGivesUpAtItsDeadline(t *testing.T) {
+	t.Parallel()
+	log := slog.New(slog.DiscardHandler)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "logs.db")
+	oldDB(t, path, 120_000) // about 60 MB: a copy that takes long enough to be cut in the middle
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { // cut it once the copy has started to grow
+		for ctx.Err() == nil {
+			if info, err := os.Stat(path + ".incremental"); err == nil && info.Size() > 0 {
+				cancel()
+				return
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	converted, err := store.MakeIncremental(ctx, path, log)
+	if converted || !errors.Is(err, context.Canceled) {
+		t.Fatalf("MakeIncremental = %v, %v; want it cut by its context", converted, err)
+	}
+	if _, err := os.Stat(path + ".incremental"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("the cut copy is still there: %v", err)
+	}
+	marker, err := os.ReadFile(path + ".incremental-skipped") //nolint:gosec // a test file in a temporary directory
+	if err != nil || len(marker) == 0 {
+		t.Fatalf("no marker after a cut conversion: %v", err)
+	}
+	if converted, err := store.MakeIncremental(t.Context(), path, log); err != nil || converted {
+		t.Fatalf("a start after the cut one: %v, %v; want the file left as it is", converted, err)
+	}
+	db, err := store.OpenIncremental(t.Context(), path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	var n int
+	if err := db.Reader().QueryRowContext(t.Context(), `SELECT count(*) FROM x`).Scan(&n); err != nil || n != 120_000 || pragma(t, db.Reader(), "auto_vacuum") != "0" {
+		t.Fatalf("%d rows %v, auto_vacuum %s: want the file as it was", n, err, pragma(t, db.Reader(), "auto_vacuum"))
+	}
 }

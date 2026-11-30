@@ -482,7 +482,8 @@ func schemeFor(svc ServiceRow, ports []PortRow) string {
 		return s
 	}
 	for _, p := range ports {
-		if p.IP != svc.IP || p.Port != svc.Port || !(p.HTTP || p.Title != "" || p.Server != "" || p.Location != "") {
+		answered := p.HTTP || p.Title != "" || p.Server != "" || p.Location != ""
+		if p.IP != svc.IP || p.Port != svc.Port || !answered {
 			continue
 		}
 		if strings.HasPrefix(strings.ToLower(svc.Name), "ssl") || len(p.CertNames) > 0 {

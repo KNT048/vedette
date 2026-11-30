@@ -322,6 +322,14 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			starts[ref] = append(starts[ref], ver)
 		}
 	}
+	// width is how many leading numbers name a release line in each product's rows: the fewest a range's start and end share (8.19.0 to
+	// 8.19.19: 2), 1 when no range stays inside a line (116.0 to 140.17.0 spans majors: the major is the line)
+	width := map[ProductRef]int{}
+	for _, x := range rows {
+		if n := sharedNumbers(cmp.Or(x.af.Range.StartIncl, x.af.Range.StartExcl), cmp.Or(x.af.Range.EndExcl, x.af.Range.EndIncl)); n > 0 && (width[x.ref] == 0 || n < width[x.ref]) {
+			width[x.ref] = n
+		}
+	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
 	everyListed := map[ProductRef]bool{}   // a complete list that lists every version: nothing else is stated
 	for _, x := range rows {
@@ -361,7 +369,11 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
-		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: nextStart(span.To, starts[ref], len(lines[ref]) > 1)}}}
+		n := sharedNumbers(span.From, span.To) // the fix's own line: as the range names it, else as the product's rows do
+		if n == 0 {
+			n = max(width[ref], 1)
+		}
+		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], len(lines[ref]) > 1, n)}}}
 		g.proofs = append(g.proofs, fix)
 	}
 	for ref, l := range listed {
@@ -375,9 +387,40 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	return g
 }
 
-// nextStart is where a fix at end stops holding: the lowest start or listed version of the product's rows above it; past every row,
-// nowhere when the rows are one line of releases, else at the next release line (branched).
-func nextStart(end string, starts []string, branched bool) string {
+// fixEnd is where a fix at end stops holding. On rows of one line of releases: at the lowest start or listed version above it
+// (nextStart), past every row nowhere. On branched rows also at the end of the fix's own release line (its first n numbers): a fix
+// on one line says nothing about a line between it and the next row's start, which may have shipped before the fix (8.19.19 does not
+// cover 9.1.5 below a row from 9.3.0; 9.1 shipped beside 8.19).
+func fixEnd(end string, starts []string, branched bool, n int) string {
+	next := nextStart(end, starts)
+	if !branched {
+		return next
+	}
+	if own := nextLineAt(end, n); next == "" {
+		return own
+	} else if c, ok := compareBound(own, next); ok && c < 0 {
+		return own
+	}
+	return next
+}
+
+// nextLineAt is the first release of the line after ver's, a line being ver's first n numbers ("8.20" after "8.19.19" with n 2, "141"
+// after "140.17.0" with n 1); ver itself when it has no number (an empty span).
+func nextLineAt(ver string, n int) string {
+	nums := leadingNumbers(ver, n)
+	if len(nums) == 0 {
+		return ver
+	}
+	nums[len(nums)-1]++
+	parts := make([]string, len(nums))
+	for i, x := range nums {
+		parts[i] = strconv.FormatUint(x, 10)
+	}
+	return strings.Join(parts, ".")
+}
+
+// nextStart is the lowest start or listed version of the product's rows above end; "" past every row.
+func nextStart(end string, starts []string) string {
 	next := ""
 	for _, st := range starts {
 		if c, ok := compareBound(st, end); ok && c > 0 { // with build tails, as the gate reads the span (compareIn)
@@ -388,10 +431,7 @@ func nextStart(end string, starts []string, branched bool) string {
 			}
 		}
 	}
-	if next != "" || !branched {
-		return next
-	}
-	return nextLine(end)
+	return next
 }
 
 // lineOfVersion is the release line of a version as its first two numbers ("2.4" of "2.4.58"), or its first number alone.
@@ -404,18 +444,6 @@ func lineOfVersion(ver string) string {
 		return strconv.FormatUint(nums[0], 10)
 	}
 	return fmt.Sprintf("%d.%d", nums[0], nums[1])
-}
-
-// nextLine is the first release of the line after ver's ("2.5" after "2.4.58"); ver itself when it has no number (an empty span).
-func nextLine(ver string) string {
-	nums := leadingNumbers(ver, 2)
-	switch len(nums) {
-	case 0:
-		return ver
-	case 1:
-		return strconv.FormatUint(nums[0]+1, 10)
-	}
-	return fmt.Sprintf("%d.%d", nums[0], nums[1]+1)
 }
 
 // leadingNumbers is up to n dot-separated numbers ver starts with.

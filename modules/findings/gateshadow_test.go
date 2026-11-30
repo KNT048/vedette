@@ -179,7 +179,42 @@ func TestGateShadow_SwitchingBetweenPassesNeverMixesThem(t *testing.T) {
 // A fix holds up to the next row's start, read with its build tail: a row from 13.1-49.20 starts after a fix at 13.1-49.15.
 func TestGateShadow_NextStartReadsBuildTails(t *testing.T) {
 	t.Parallel()
-	if got := nextStart("13.1-49.15", []string{"13.1-48.10", "13.1-49.20"}, false); got != "13.1-49.20" {
+	if got := nextStart("13.1-49.15", []string{"13.1-48.10", "13.1-49.20"}); got != "13.1-49.20" {
 		t.Errorf("next start = %q, want 13.1-49.20", got)
+	}
+}
+
+// A fix holds on its own release line: on branched rows it never reaches a line between it and the next row's start that no row
+// names (such a line may have shipped before the fix, beside the fixed one). The line is as wide as the rows name it: two numbers for
+// ranges inside a minor line, the major for ranges that span majors.
+func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
+	t.Parallel()
+	const cpe = "cpe:2.3:a:acme:search_server:*:*:*:*:*:*:*:*"
+	row := func(from, to string) Affected { return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}} }
+	minor := []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8"), row("9.4.0", "9.4.4")}
+	major := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "115.42.0"}}, row("116.0", "140.17.0"), row("141.0.0", "153.4.0")}
+	gaps := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "11.0.0"}}, row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}
+	for _, c := range []struct {
+		name, version string
+		rows          []Affected
+		would         string
+		cause         GateCause
+	}{
+		{"past the fix of its own minor line", "8.19.20", minor, "not_affected", ""},
+		{"a minor line between two rows' lines", "9.1.5", minor, "undecided", CauseLineNotStated},
+		{"past the fix of a later minor line", "9.3.9", minor, "not_affected", ""},
+		{"past the fix of a major line", "140.20.0", major, "not_affected", ""},
+		{"a major line past a range that has no start", "115.50.0", major, "not_affected", ""},
+		{"a line between a range with no start and the next start", "12.2.1", gaps, "undecided", CauseLineNotStated},
+	} {
+		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",
+			Version: c.version, Source: "agent", CPE: "cpe:2.3:a:acme:search_server:" + c.version + ":*:*:*:*:*:*:*"}}}
+		v := Vuln{CVE: "CVE-2026-1002", NVDAnswered: true, Origin: RangeNVD, Affected: c.rows}
+		in := swInfoOn(a.Software[0], a)
+		g := rangeProofs(in, v, keyIDs(v))
+		would, cause, _ := gateWould(a, a.Software[0], in, v, []*gateShadow{g})
+		if would != c.would || cause != c.cause {
+			t.Errorf("%s (%s): gate %s (%s), want %s (%s)", c.name, c.version, would, cause, c.would, c.cause)
+		}
 	}
 }

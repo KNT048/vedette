@@ -2,14 +2,16 @@ package feeds
 
 import (
 	"database/sql"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 )
 
 // The release lines come from the same products/full answer as the line support: every product it names by a CPE of an application or
-// an operating system, under each CPE (2.3 name or 2.2 URI, read alike), each line with a name and a release day. A line two products
-// name under one CPE keeps the earlier day; a hardware CPE, a line with no day and a product with no CPE give none.
+// an operating system, under each CPE (2.3 name or 2.2 URI, read alike), each line with a name and a release day. A CPE two products
+// name (a core and its community package, numbered differently) is ambiguous and gives none; a hardware CPE, a line with no day and
+// a product with no CPE give none either.
 func TestParseEOL_ReleaseLinesOfProductsNamedByCPE(t *testing.T) {
 	t.Parallel()
 	cat, err := lineCat()
@@ -25,7 +27,7 @@ func TestParseEOL_ReleaseLinesOfProductsNamedByCPE(t *testing.T) {
 	}
 	want := []releaseLine{
 		{Vendor: "acme", Product: "widget_server", Line: "160", Released: "2026-11-10"},
-		{Vendor: "acme", Product: "widget_server", Line: "157", Released: "2026-08-11"},
+		{Vendor: "acme", Product: "widget_server", Line: "157", Released: "2026-08-18"},
 		{Vendor: "acme", Product: "widget_server", Line: "17.5", Released: "2026-05-05"},
 	}
 	if !slices.Equal(rel, want) {
@@ -86,7 +88,7 @@ func TestReleaseLinesPull(t *testing.T) {
 	}
 	lines := got[ProductKey{Vendor: "acme", Product: "widget_server"}]
 	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
-	want := []ReleaseLine{{"157", day("2026-08-11")}, {"160", day("2026-11-10")}, {"17.5", day("2026-05-05")}}
+	want := []ReleaseLine{{"157", day("2026-08-18")}, {"160", day("2026-11-10")}, {"17.5", day("2026-05-05")}}
 	if len(got) != 1 || !slices.Equal(lines, want) {
 		t.Errorf("release lines %+v, want acme widget_server's %+v", got, want)
 	}
@@ -111,29 +113,31 @@ func TestReleaseLinesPull(t *testing.T) {
 	}
 }
 
-// FixBounds: per CVE and product, the earliest last update of a source whose rows of the product state a fix. NVD's rows are bounded
-// by NVD's last modification, a CVE record's by the time the box's copy was current; a row with no fix, a record waiting for its next
-// read and a CVE no row states a fix for bound nothing.
-func TestFixBounds_EarliestSourceThatStatesAFix(t *testing.T) {
+// FixBounds: per CVE and product, every fix its sources state and the latest update time of those sources (each row counts with its
+// own source's time). NVD's rows are dated by NVD's last modification, the product's own CNA's by the time the box's copy of the record
+// was current. A fix the vendor's CNA raised after NVD's last change is dated by the record, not by NVD's older time: line 159, first
+// released between the two, came before the only fix that covers it. A record waiting for its next read and an open row bound nothing.
+func TestFixBounds_LatestSourceOfAnyFixRead(t *testing.T) {
 	t.Parallel()
 	db := migratedDB(t)
 	write(t, db, func(tx *sql.Tx) error {
 		for _, q := range []string{
-			`INSERT INTO feeds_cve (cve, modified, record_at, updated_at) VALUES ('CVE-2026-100758', '2026-10-13T08:00:00.000Z', '2026-10-20T00:00:00.000Z', '2026-11-01T00:00:00.000Z')`,
-			`INSERT INTO feeds_cve (cve, modified, record_at, updated_at) VALUES ('CVE-2026-100759', '2026-10-13T08:00:00.000Z', '2026-09-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z')`,
-			`INSERT INTO feeds_cve (cve, modified, record_at, updated_at) VALUES ('CVE-2026-100760', '2026-10-13T08:00:00.000Z', '` + recordWaiting + `', '2026-11-01T00:00:00.000Z')`,
+			`INSERT INTO feeds_cve (cve, modified, record_at, assigner, updated_at) VALUES ('CVE-2026-100758', '2026-10-13T08:00:00.000Z', '2026-10-20T00:00:00.000Z', 'acme', '2026-11-01T00:00:00.000Z')`,
+			`INSERT INTO feeds_cve (cve, modified, record_at, assigner, updated_at) VALUES ('CVE-2026-100759', '2026-09-01T00:00:00.000Z', '2026-11-20T00:00:00.000Z', 'acme', '2026-11-01T00:00:00.000Z')`,
+			`INSERT INTO feeds_cve (cve, modified, record_at, assigner, updated_at) VALUES ('CVE-2026-100760', '2026-10-13T08:00:00.000Z', '` + recordWaiting + `', 'acme', '2026-11-01T00:00:00.000Z')`,
 			`INSERT INTO feeds_cve (cve, modified, updated_at) VALUES ('CVE-2026-100761', '2026-10-13T08:00:00.000Z', '2026-11-01T00:00:00.000Z')`,
-			// 100758: NVD states fixes of acme widget_server, and one row of another product with no end
-			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "", "157.0.0", ""),
-			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "", "153.4.0", ""),
+			// 100758: NVD states fixes of acme widget_server, and one row of another product with no end (that product has no bound)
+			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", widgetCPE, "", "157.0.0", ""),
+			rangeSQL("CVE-2026-100758", "nvd", "acme", "widget_server", widgetCPE, "", "153.4.0", ""),
 			rangeSQL("CVE-2026-100758", "nvd", "example", "mail_gateway", "cpe:2.3:a:example:mail_gateway:*:*:*:*:*:*:*:*", "", "", ""),
-			// 100759: the CNA's record states the fix too, read earlier than NVD's last change: its time is the bound
-			rangeSQL("CVE-2026-100759", "nvd", "acme", "widget_server", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "", "157.0.0", ""),
-			rangeSQL("CVE-2026-100759", "cna", "acme", "widget_server", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "", "", "157.0.0"),
-			// 100760: a record waiting for its next read bounds nothing
-			rangeSQL("CVE-2026-100760", "cna", "acme", "widget_server", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "", "157.0.0", ""),
+			// 100759: NVD's fix below 150.0 (last changed 1 Sep); the vendor's record raised the fix of 150 to 158.0.2 (read 20 Nov)
+			rangeSQL("CVE-2026-100759", "nvd", "acme", "widget_server", widgetCPE, "", "150.0", ""),
+			rangeSQL("CVE-2026-100759", "cna", "acme", "widget_server", widgetCPE, "150.0", "158.0.2", ""),
+			// 100760: a record waiting for its next read dates nothing, so NVD's fix alone is no bound for the product either
+			rangeSQL("CVE-2026-100760", "nvd", "acme", "widget_server", widgetCPE, "", "157.0.0", ""),
+			rangeSQL("CVE-2026-100760", "cna", "acme", "widget_server", widgetCPE, "", "157.0.0", ""),
 			// 100761: no fix stated
-			rangeSQL("CVE-2026-100761", "nvd", "acme", "widget_server", "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "150", "", ""),
+			rangeSQL("CVE-2026-100761", "nvd", "acme", "widget_server", widgetCPE, "150", "", ""),
 		} {
 			if _, err := tx.ExecContext(t.Context(), q); err != nil {
 				return err
@@ -147,18 +151,85 @@ func TestFixBounds_EarliestSourceThatStatesAFix(t *testing.T) {
 	}
 	ts := func(s string) time.Time { x, _ := parseTS(s); return x }
 	want := map[string][]FixBound{
-		"CVE-2026-100758": {{Vendor: "acme", Product: "widget_server", Origin: OriginNVD, At: ts("2026-10-13T08:00:00.000Z")}},
-		"CVE-2026-100759": {{Vendor: "acme", Product: "widget_server", Origin: OriginCNA, At: ts("2026-09-01T00:00:00.000Z")}},
+		"CVE-2026-100758": {{Vendor: "acme", Product: "widget_server", Origin: OriginNVD, At: ts("2026-10-13T08:00:00.000Z"), Fixes: []string{"153.4.0", "157.0.0"}}},
+		"CVE-2026-100759": {{Vendor: "acme", Product: "widget_server", Origin: OriginCNA, At: ts("2026-11-20T00:00:00.000Z"), Fixes: []string{"150.0", "158.0.2"}}},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("bounds %+v, want %+v", got, want)
 	}
 	for cve, w := range want {
-		if !slices.Equal(got[cve], w) {
+		if !slices.EqualFunc(got[cve], w, func(a, b FixBound) bool {
+			return a.Vendor == b.Vendor && a.Product == b.Product && a.Origin == b.Origin && a.At.Equal(b.At) && slices.Equal(a.Fixes, b.Fixes)
+		}) {
 			t.Errorf("%s: %+v, want %+v", cve, got[cve], w)
 		}
 	}
 }
+
+// When unsure, no bound: next to NVD's fixed row of the product, any row of it that states no fix, that the generic comparison does
+// not read, that a source other than the vendor's states, or whose source has no time leaves the product with none. A CVE record's
+// row under a name the catalogue does not know counts for the product it may spell another way (same vendor or same product name).
+func TestFixBounds_NoBoundWhenARowIsUnsure(t *testing.T) {
+	t.Parallel()
+	db := migratedDB(t)
+	type row struct{ origin, vendor, product, cpe, endExcl, fixed, versionType, defaultStatus string }
+	cases := []struct {
+		name, assigner, modified string
+		extra                    row
+		bounded                  bool
+	}{
+		{"the vendor's own record states the fix too", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", "", "unaffected"}, true},
+		{"a third-party CNA's row", "examplesec", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", "", "unaffected"}, false},
+		{"an ADP's row", "acme", "2026-10-13T08:00:00.000Z", row{"adp", "acme", "widget_server", widgetCPE, "157.0.0", "", "", ""}, false},
+		{"the vendor's open row under its own spelling", "acmecorp", "2026-10-13T08:00:00.000Z", row{"cna", "AcmeCorp", "Widget Server", "", "", "", "", "unaffected"}, false},
+		{"the vendor's fixed row under its own spelling", "acmecorp", "2026-10-13T08:00:00.000Z", row{"cna", "AcmeCorp", "Widget Server", "", "157.0.0", "", "", "unaffected"}, true},
+		{"a row kept in the vendor's notation", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", "vendor:custom", "unaffected"}, false},
+		{"a row the record reader lost", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", LostNotation, "unaffected"}, false},
+		{"an entry that calls every unlisted version affected", "acme", "2026-10-13T08:00:00.000Z", row{"cna", "acme", "widget_server", widgetCPE, "157.0.0", "", "", "affected"}, false},
+		{"NVD gives no last modification", "acme", "", row{}, false},
+	}
+	var cves []string
+	write(t, db, func(tx *sql.Tx) error {
+		for i, c := range cases {
+			cve := fmt.Sprintf("CVE-2026-1009%02d", i)
+			cves = append(cves, cve)
+			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, modified, record_at, assigner, updated_at) VALUES (?, nullif(?, ''), '2026-10-20T00:00:00.000Z', ?, '2026-11-01T00:00:00.000Z')`,
+				cve, c.modified, c.assigner); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(t.Context(), rangeSQL(cve, "nvd", "acme", "widget_server", widgetCPE, "150.0", "157.0.0", "")); err != nil {
+				return err
+			}
+			if r := c.extra; r.origin != "" {
+				if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, fixed, version_type, default_status)
+VALUES (?, ?, 'a', ?, ?, ?, '150.0', '', '', ?, ?, ?, ?)`, cve, r.origin, r.vendor, r.product, r.cpe, r.endExcl, r.fixed, r.versionType, r.defaultStatus); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	got, err := NewStore(db).FixBounds(t.Context(), cves)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range cases {
+		var b *FixBound
+		for _, x := range got[cves[i]] {
+			if x.Vendor == "acme" && x.Product == "widget_server" {
+				b = &x
+			}
+		}
+		if (b != nil) != c.bounded {
+			t.Errorf("%s: bound %+v, want one: %v", c.name, b, c.bounded)
+		}
+		if b != nil && (!b.At.Equal(time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)) || b.Origin != OriginCNA) {
+			t.Errorf("%s: bound %+v, want the record's later time", c.name, *b)
+		}
+	}
+}
+
+const widgetCPE = "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*"
 
 // rangeSQL is an insert of one affected row: a start, an excluded end and a fixed release ("" for none).
 func rangeSQL(cve, origin, vendor, product, cpe, start, endExcl, fixed string) string {

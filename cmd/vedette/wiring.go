@@ -687,8 +687,9 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 
 // withReleases adds to each entry of vulns what findings' closing gate reads for a release line first released after the fix
 // (findings lineAfterFix): the release lines of the products its rows name (feeds ReleaseLines: one slice per product, shared by
-// every entry that names it) and, for an entry with some, the bounds of the fixes its sources state (feeds FixBounds). An entry whose
-// rows name no dated product gets neither.
+// every entry that names it) and, for an entry with some, the fixes its sources state with the bound of their time (feeds FixBounds:
+// none for a product a row of which is open, unreadable, a third party's or undated). An entry whose rows name no dated product gets
+// neither.
 func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) error {
 	asked := map[string]feeds.ProductKey{} // by productid.NormKey
 	named := make([][]string, len(vulns))  // per entry, the products its rows name
@@ -743,7 +744,8 @@ func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) 
 	}
 	for i := range vulns {
 		for _, b := range bounds[vulns[i].CVE] {
-			vulns[i].FixBounds = append(vulns[i].FixBounds, findings.FixBound{Product: findings.ProductRef{Vendor: b.Vendor, Product: b.Product}, At: b.At, Origin: b.Origin})
+			vulns[i].FixBounds = append(vulns[i].FixBounds, findings.FixBound{Product: findings.ProductRef{Vendor: b.Vendor, Product: b.Product}, At: b.At, Origin: b.Origin,
+				Fixes: b.Fixes})
 		}
 	}
 	return nil

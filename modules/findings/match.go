@@ -256,21 +256,23 @@ type Vuln struct {
 	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
 	// finding; of any other it is a decided pair with no finding (exploited).
 	Signalled bool
-	// FixBounds are, per product whose rows state a fix (an excluded end, or a fixed release a CVE record names), the latest day that
-	// fix can have been stated (feeds FixBounds); empty when no source states one. Releases are the release lines of the products the
-	// rows name, with the day each was first released (feeds ReleaseLines); their Lines slices are shared between entries: read only.
-	// The closing gate's shadow reads both (lineAfterFix): a release line first released after the fix is not affected.
+	// FixBounds are, per product every row of which states a fix from the vendor's own source (NVD, or the product's own CNA), those
+	// fixes and the latest time any of them can have been stated (feeds FixBounds); a product with any other row (open, unreadable,
+	// a third party's, undated) has none. Releases are the release lines of the products the rows name, with the day each was first
+	// released (feeds ReleaseLines); their Lines slices are shared between entries: read only. The closing gate's shadow reads both
+	// (lineAfterFix): a release line first released after the fix is not affected.
 	FixBounds []FixBound
 	Releases  []ProductReleases
 }
 
-// FixBound is an upper bound on when a fix for a CVE existed: the last update of a source whose rows of Product state a fix (NVD's last
-// modification of the CVE, or the time the box's copy of the CVE record was current), the earliest of them. Origin is that source's
-// (RangeNVD, RangeCNA or RangeADP).
+// FixBound is, for Product, every fix the CVE's sources state (Fixes) and an upper bound on when the last of those statements was made
+// (At: the latest update time of the sources whose rows of the product state them: NVD's last modification of the CVE, or the time
+// the box's copy of the CVE record was current). Origin is the source of that time (RangeNVD or RangeCNA).
 type FixBound struct {
 	Product ProductRef
 	At      time.Time
 	Origin  string
+	Fixes   []string
 }
 
 // ReleaseLine is one release line of a product ("160", "17.5") and the day it was first released.

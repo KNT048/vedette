@@ -36,7 +36,8 @@ func widgetVuln(extra ...Affected) Vuln {
 		{CPE: widgetCPE, Range: VersionRange{StartIncl: "154.0", EndExcl: "157.0.0"}},
 	}, extra...)
 	return Vuln{CVE: "CVE-2026-100758", Affected: rows, NVDAnswered: true,
-		FixBounds: []FixBound{{Product: widgetRef, At: time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC), Origin: RangeNVD}},
+		FixBounds: []FixBound{{Product: widgetRef, At: time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC), Origin: RangeNVD,
+			Fixes: []string{"115.42.0", "140.17.0", "153.4.0", "157.0.0"}}},
 		Releases: []ProductReleases{{Product: widgetRef, Lines: []ReleaseLine{
 			{Line: "157", Released: day("2026-08-18")}, {Line: "158", Released: day("2026-09-15")}, {Line: "159"},
 			{Line: "160", Released: day("2026-11-10")}, {Line: "17.5", Released: day("2026-11-03")},
@@ -112,6 +113,17 @@ func TestLineAfterFix_Held(t *testing.T) {
 		{"a row of the product only names its last affected release", "160.0.1", func() Vuln {
 			return widgetVuln(Affected{CPE: widgetCPE, Range: VersionRange{StartIncl: "100.0", EndIncl: "100.9"}})
 		}},
+		{"a source states a fix past the line's first release in a row the matcher does not read", "160.0.1", func() Vuln {
+			v := widgetVuln()
+			v.FixBounds[0].Fixes = append(v.FixBounds[0].Fixes, "160.0.2")
+			return v
+		}},
+		{"a bound that holds no fix", "160.0.1", func() Vuln { v := widgetVuln(); v.FixBounds[0].Fixes = nil; return v }},
+		{"a second bound of the product is later than the line", "160.0.1", func() Vuln {
+			v := widgetVuln()
+			v.FixBounds = append(v.FixBounds, FixBound{Product: widgetRef, At: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Origin: RangeCNA, Fixes: []string{"157.0.0"}})
+			return v
+		}},
 	} {
 		out, d := gateOf(t, widgetAsset(c.version), c.v())
 		if out != outNotAffected && out != outRuledOut {
@@ -168,7 +180,7 @@ func TestLineAfterFix_TwoNumberLineFromTheRecord(t *testing.T) {
 			{CPE: gwCPE, Range: VersionRange{StartIncl: "16.0", EndExcl: "16.4.2"}},
 			{CPE: gwCPE, Range: VersionRange{StartIncl: "17.0", EndExcl: "17.2.3"}},
 		},
-		FixBounds: []FixBound{{Product: gw, At: time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC), Origin: RangeCNA}},
+		FixBounds: []FixBound{{Product: gw, At: time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC), Origin: RangeCNA, Fixes: []string{"16.4.2", "17.2.3"}}},
 		Releases: []ProductReleases{{Product: gw, Lines: []ReleaseLine{
 			{Line: "17", Released: day("2025-01-14")}, {Line: "17.5", Released: day("2026-10-06")}, {Line: "16", Released: day("2024-02-01")},
 		}}}}
@@ -206,6 +218,57 @@ func TestLineAfterFix_RuledOutCarriesTheProof(t *testing.T) {
 	}
 	if g := shadowRuledOut(in, widgetVuln(), nil, true); g == nil || g.producer != prodRuledOutNoProof {
 		t.Errorf("a Windows row: shadow %+v", g)
+	}
+}
+
+// Two sources state the fixes of the product: NVD's row below 150.0 (NVD's last change 1 Sep) and the vendor's record raising the fix
+// of line 150 to 158.0.2 (read 20 Nov). The bound is the later time, by which every fix read was stated: line 159, first released on
+// 1 Oct between the two, came before the only fix that covers it and is held; released after 20 Nov, it came with it.
+func TestLineAfterFix_TwoSourcesTheLatestBounds(t *testing.T) {
+	t.Parallel()
+	const exCPE = "cpe:2.3:a:example:relay_server:*:*:*:*:*:*:*:*"
+	ex := ProductRef{Vendor: "example", Product: "relay_server"}
+	vuln := func(released string) Vuln {
+		return Vuln{CVE: "CVE-2026-100901", NVDAnswered: true,
+			Affected: []Affected{
+				{CPE: exCPE, Range: VersionRange{EndExcl: "150.0"}},
+				{CPE: exCPE, Range: VersionRange{StartIncl: "150.0", EndExcl: "158.0.2"}, AffectedOnly: true, VendorCNA: true},
+			},
+			FixBounds: []FixBound{{Product: ex, At: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Origin: RangeCNA, Fixes: []string{"150.0", "158.0.2"}}},
+			Releases:  []ProductReleases{{Product: ex, Lines: []ReleaseLine{{Line: "158", Released: day("2026-08-04")}, {Line: "159", Released: day(released)}}}}}
+	}
+	a := Asset{ID: "a-1", Name: "relay01", Software: []Software{{ID: "s-1", Display: "Example Relay Server", Vendor: "Example", Product: "Relay Server", Version: "159.0.1"}}}
+	in := swInfoOn(a.Software[0], a)
+	if ps, _ := lineAfterFix(in, vuln("2026-10-01"), nil); len(ps) != 0 {
+		t.Errorf("line 159 released before the later source stated the fix: proofs %+v", ps)
+	}
+	v := vuln("2026-10-01")
+	v.FixBounds = []FixBound{{Product: ex, At: time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), Origin: RangeNVD, Fixes: []string{"150.0"}}, v.FixBounds[0]}
+	if ps, _ := lineAfterFix(in, v, nil); len(ps) != 0 {
+		t.Errorf("one bound per source: the earlier one closed the line: %+v", ps)
+	}
+	ps, _ := lineAfterFix(in, vuln("2026-11-25"), nil)
+	if len(ps) != 1 || ps[0].Src.Format != FormatCVE5 || ps[0].Scope.Versions.Ranges[0] != (Span{From: "159", To: "160"}) {
+		t.Errorf("line 159 released after every fix was stated: proofs %+v", ps)
+	}
+}
+
+// A pre-release build ships before its line's first release, possibly before the fix: the line's day never proves it. A release's own
+// words (an extended support build) are the line.
+func TestLineAfterFix_PreReleaseNeverProved(t *testing.T) {
+	t.Parallel()
+	for _, ver := range []string{"160.0b1", "160.0a1", "160.0.0-rc0", "160.0.1-rc1", "160.0.1-beta.2", "160.0.1-alpha", "160.0.1.dev3",
+		"160.0-preview1", "160.0.1-nightly", "160.0.1-SNAPSHOT"} {
+		a := widgetAsset(ver)
+		if ps, _ := lineAfterFix(swInfoOn(a.Software[0], a), widgetVuln(), nil); len(ps) != 0 {
+			t.Errorf("%s: proofs %+v", ver, ps)
+		}
+	}
+	for _, ver := range []string{"160.0.1", "160.0.1esr"} {
+		a := widgetAsset(ver)
+		if ps, _ := lineAfterFix(swInfoOn(a.Software[0], a), widgetVuln(), nil); len(ps) != 1 {
+			t.Errorf("%s: proofs %+v, want the line's", ver, ps)
+		}
 	}
 }
 

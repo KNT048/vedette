@@ -2,6 +2,7 @@ package main
 
 import (
 	"database/sql"
+	"slices"
 	"testing"
 	"time"
 
@@ -9,8 +10,8 @@ import (
 )
 
 // The match set carries what the closing gate reads for a release line first released after the fix: the release lines of the
-// products an entry's rows name (one slice per product, shared by the entries that name it) and the bound of the fixes its sources
-// state; an entry whose rows name no dated product carries neither.
+// products an entry's rows name (one slice per product, shared by the entries that name it) and the fixes its sources state with
+// the bound of their time; an entry whose rows name no dated product carries neither.
 func TestMatchSet_CarriesReleaseLinesAndFixBounds(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
@@ -65,6 +66,7 @@ func TestMatchSet_CarriesReleaseLinesAndFixBounds(t *testing.T) {
 		by[v.CVE] = v
 	}
 	bound := time.Date(2026, 10, 13, 8, 0, 0, 0, time.UTC)
+	fixes := map[string][]string{"CVE-2026-100758": {"153.4.0", "157.0.0"}, "CVE-2026-100759": {"140.17.0"}}
 	for _, cve := range []string{"CVE-2026-100758", "CVE-2026-100759"} {
 		v, ok := by[cve]
 		if !ok {
@@ -73,7 +75,7 @@ func TestMatchSet_CarriesReleaseLinesAndFixBounds(t *testing.T) {
 		if len(v.Releases) != 1 || len(v.Releases[0].Lines) != 2 || v.Releases[0].Product != (findings.ProductRef{Vendor: "acme", Product: "widget_server"}) {
 			t.Errorf("%s: release lines %+v", cve, v.Releases)
 		}
-		if len(v.FixBounds) != 1 || !v.FixBounds[0].At.Equal(bound) || v.FixBounds[0].Origin != findings.RangeNVD {
+		if len(v.FixBounds) != 1 || !v.FixBounds[0].At.Equal(bound) || v.FixBounds[0].Origin != findings.RangeNVD || !slices.Equal(v.FixBounds[0].Fixes, fixes[cve]) {
 			t.Errorf("%s: fix bounds %+v", cve, v.FixBounds)
 		}
 	}

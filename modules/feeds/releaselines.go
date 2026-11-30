@@ -24,29 +24,38 @@ type releaseLine struct {
 }
 
 // eolReleaseLines is, for every product of f that names a CPE of an application or an operating system, each release line with a
-// name and a release day, under each CPE's vendor and product. Two products naming one CPE and line keep the earlier day.
+// name and a release day, under each CPE's vendor and product. A CPE two products name is ambiguous and gives none: endoflife.date
+// files one CPE under two products when they number their lines differently (a community package and its core, a product and its
+// fork: ansible and ansible-core, varnish and vinyl-cache), so a line name under it does not say which numbering, nor which day.
 func eolReleaseLines(f eolFile) []releaseLine {
-	at := map[[3]string]int{}
-	var out []releaseLine
-	for _, p := range f.Result {
-		var keys [][2]string
+	owners := map[[2]string]int{} // CPE vendor and product -> the products naming it
+	keysOf := make([][][2]string, len(f.Result))
+	for i, p := range f.Result {
 		for _, id := range p.Identifiers {
 			if id.Type != "cpe" {
 				continue
 			}
-			if v, pr, ok := cpeVendorProduct(id.ID); ok && !slices.Contains(keys, [2]string{v, pr}) {
-				keys = append(keys, [2]string{v, pr})
+			if v, pr, ok := cpeVendorProduct(id.ID); ok && !slices.Contains(keysOf[i], [2]string{v, pr}) {
+				keysOf[i] = append(keysOf[i], [2]string{v, pr})
+				owners[[2]string{v, pr}]++
 			}
 		}
+	}
+	at := map[[3]string]int{}
+	var out []releaseLine
+	for i, p := range f.Result {
 		for _, r := range p.Releases {
 			line := strings.TrimSpace(r.Name)
 			if line == "" || len(line) > 40 || !isDay(r.ReleaseDate) {
 				continue
 			}
-			for _, k := range keys {
+			for _, k := range keysOf[i] {
+				if owners[k] != 1 {
+					continue
+				}
 				id := [3]string{k[0], k[1], line}
-				if i, ok := at[id]; ok {
-					out[i].Released = min(out[i].Released, r.ReleaseDate)
+				if j, ok := at[id]; ok { // a product naming a line twice keeps the earlier day
+					out[j].Released = min(out[j].Released, r.ReleaseDate)
 					continue
 				}
 				at[id] = len(out)
@@ -186,20 +195,34 @@ GROUP BY r.vendor, r.product, r.line ORDER BY r.vendor, r.product, r.line`, stri
 	return out, nil
 }
 
-// FixBound is an upper bound on when a fix for a CVE existed: a source's rows of the product state a fix (an excluded end, or a fixed
-// release a CVE record names), and the source is no older than At. Origin is the source of the earliest bound: OriginNVD (At: NVD's
-// last modification of the CVE, feeds_cve.modified), or OriginCNA or OriginADP (At: the time the box's copy of the CVE record was
-// current, feeds_cve.record_at: when the box read it, or the time the CVE Program's archive it came from was current; a record waiting
-// for its next read gives none). Either is the time of a source that already stated the fix, so the fix existed by then; record_at is
-// coarser (a later read of an unchanged record moves it later), never earlier than the statement.
+// FixBound is, for one product of a CVE, every fix the CVE's sources state for it and an upper bound on when the last of those
+// statements was made: once a vendor shipped a fix, every release it ships after it contains it. At is the latest of the update times
+// of the sources whose rows of the product are read (each row counts with its own source's time): NVD's last modification of the CVE
+// (feeds_cve.modified) for NVD's rows, the time the box's copy of the CVE record was current (feeds_cve.record_at: when the box read
+// it, or the time the CVE Program's archive it came from was current) for the record's rows. Either is no earlier than the statement
+// it dates; record_at is coarser (a later read of an unchanged record moves it later). Origin is the source of the latest time
+// (OriginNVD or OriginCNA). Fixes are the fixed releases the rows state (an excluded end, or a fixed release the record names past
+// the row's end), each once.
 type FixBound struct {
 	Vendor, Product, Origin string
 	At                      time.Time
+	Fixes                   []string
 }
 
-// FixBounds is, per CVE of cves, the earliest FixBound of each product a row states a fix for, the product named as the matcher reads
-// the row (its CPE's vendor and product; a record row without a CPE by the catalogue's name for it, and its own). A row the generic
-// comparison does not read (recordSkipped) bounds nothing. CVEs no row states a fix for are absent.
+// FixBounds is, per CVE of cves, the FixBound of each product whose every row states a fix, from a source trusted to state the
+// vendor's fixes and with a known update time. The rows of a product are all of the CVE's rows that name it as the matcher reads them
+// (fixNames: its CPE's vendor and product, a record row without a CPE by the catalogue's name for it and its own), whatever source
+// and notation they come in, and a record row of a name the catalogue does not know (MatchName) that shares the product's vendor or
+// product name (fixAttributed: the record may spell the product its own way). A product has no bound, so the closing gate proves
+// nothing for it, when any of its rows:
+//   - states no fix: an open end, a last affected release with no fix, an exact version, no version at all, a record entry that calls
+//     every version it does not list affected;
+//   - is one the generic comparison does not read: kept in the vendor's notation, lost by the record reader, a product with its own
+//     version scheme or a vendor whose versions findings compares with rules of its own (recordSkipped), limited to some models;
+//   - comes from a source that is not the vendor's: an ADP's, or a CNA's other than the product's own (VendorCNA);
+//   - has no update time: no lastModified from NVD, no record time, or a record waiting for its next read.
+//
+// CVEs with no bound are absent.
 func (s *Store) FixBounds(ctx context.Context, cves []string) (map[string][]FixBound, error) {
 	out := map[string][]FixBound{}
 	for chunk := range slices.Chunk(cves, 400) {
@@ -207,43 +230,129 @@ func (s *Store) FixBounds(ctx context.Context, cves []string) (map[string][]FixB
 		if err != nil {
 			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
 		}
-		q, err := s.db.Reader().QueryContext(ctx, `SELECT r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed,
-ifnull(c.modified, ''), ifnull(c.record_at, '') FROM feeds_cve_range r JOIN feeds_cve c ON c.cve = r.cve
-WHERE r.cve IN (SELECT value FROM json_each(?)) AND (r.end_excl <> '' OR r.fixed <> '') ORDER BY r.cve, r.id`, string(list))
+		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?))`, string(list))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
+		}
+		times := map[string][2]string{} // CVE -> NVD's last modification, the record's time
+		q, err := s.db.Reader().QueryContext(ctx, `SELECT cve, ifnull(modified, ''), ifnull(record_at, '') FROM feeds_cve WHERE cve IN (SELECT value FROM json_each(?))`, string(list))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
 		}
 		for q.Next() {
-			var r Range
-			var modified, recordAt string
-			if err := q.Scan(&r.CVE, &r.Origin, &r.Part, &r.Vendor, &r.Product, &r.CPE, &r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl, &r.Fixed, &modified, &recordAt); err != nil {
+			var cve, modified, recordAt string
+			if err := q.Scan(&cve, &modified, &recordAt); err != nil {
 				_ = q.Close()
 				return nil, fmt.Errorf("feeds: fix bounds: %w", err)
 			}
-			if recordSkipped(r) {
-				continue
-			}
-			when := recordAt
-			switch {
-			case r.Origin == OriginNVD:
-				when = modified
-			case recordAt == recordWaiting: // the stored record is older than the source's and its read time is not known
-				continue
-			}
-			at, err := parseTS(when)
-			if when == "" || err != nil || at.IsZero() {
-				continue
-			}
-			for _, name := range fixNames(r) {
-				out[r.CVE] = addBound(out[r.CVE], FixBound{Vendor: name[0], Product: name[1], Origin: r.Origin, At: at})
-			}
+			times[cve] = [2]string{modified, recordAt}
 		}
 		_ = q.Close()
 		if err := q.Err(); err != nil {
 			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
 		}
+		for _, per := range groupByCVE(rows) {
+			if bs := fixBoundsOf(per, times[per[0].CVE]); len(bs) > 0 {
+				out[per[0].CVE] = bs
+			}
+		}
 	}
 	return out, nil
+}
+
+// fixBoundsOf is FixBounds of one CVE's rows, with its NVD and record times.
+func fixBoundsOf(rows []Range, times [2]string) []FixBound {
+	type group struct {
+		b       FixBound
+		blocked bool
+	}
+	var groups []*group
+	byKey := map[string]*group{} // productid.NormKey -> group
+	add := func(g *group, r Range) {
+		if g.blocked {
+			return
+		}
+		fix, at, ok := rowFix(r, times)
+		if !ok {
+			g.blocked = true
+			return
+		}
+		if !slices.Contains(g.b.Fixes, fix) {
+			g.b.Fixes = append(g.b.Fixes, fix)
+		}
+		if g.b.At.IsZero() || at.After(g.b.At) {
+			g.b.At, g.b.Origin = at, r.Origin
+		}
+	}
+	var unknown []Range // record rows of a name the catalogue does not know
+	for _, r := range rows {
+		names := fixNames(r)
+		if len(names) == 0 {
+			continue // no product named: no product's bound to speak for
+		}
+		for _, n := range names {
+			k := productid.NormKey(n[0], n[1])
+			g, ok := byKey[k]
+			if !ok {
+				g = &group{b: FixBound{Vendor: n[0], Product: n[1]}}
+				byKey[k] = g
+				groups = append(groups, g)
+			}
+			add(g, r)
+		}
+		if r.Origin != OriginNVD && r.CPE == "" && len(names) == 1 {
+			unknown = append(unknown, r)
+		}
+	}
+	for _, r := range unknown {
+		own := productid.NormKey(r.Vendor, r.Product)
+		for _, g := range groups {
+			if productid.NormKey(g.b.Vendor, g.b.Product) != own && fixAttributed(r, g.b.Vendor, g.b.Product) {
+				add(g, r)
+			}
+		}
+	}
+	var out []FixBound
+	for _, g := range groups {
+		if !g.blocked && len(g.b.Fixes) > 0 {
+			slices.Sort(g.b.Fixes)
+			out = append(out, g.b)
+		}
+	}
+	return out
+}
+
+// rowFix is the fix row r states and the update time of its source; ok is false when the row states no fix, is one the generic
+// comparison does not read, comes from a source that is not the vendor's, or its source's time is not known (FixBounds). A record row
+// of an entry whose unlisted versions are affected (defaultStatus "affected") states no fix for a line it does not list.
+func rowFix(r Range, times [2]string) (fix string, at time.Time, ok bool) {
+	if !r.Generic() || r.Lost() || recordSkipped(r) || r.ModelLimited() || r.DefaultStatus == DefaultAffected {
+		return "", time.Time{}, false
+	}
+	when := times[0]
+	switch {
+	case r.Origin == OriginNVD:
+		fix = r.EndExcl
+	case r.Origin == OriginCNA && r.VendorCNA && times[1] != recordWaiting:
+		fix, when = cmp.Or(r.LineFix(), r.EndExcl), times[1]
+	default: // an ADP's row, another CNA's, a record waiting for its next read
+		return "", time.Time{}, false
+	}
+	if fix == "" || when == "" {
+		return "", time.Time{}, false
+	}
+	t, err := parseTS(when)
+	if err != nil || t.IsZero() {
+		return "", time.Time{}, false
+	}
+	return fix, t, true
+}
+
+// fixAttributed says record row r, of a name the catalogue does not know, may speak of the product vendor and product name: it shares
+// the vendor ("AcmeCorp" and "acmecorp") or the product without the vendor's name in front ("Widget Server" and "widget_server").
+func fixAttributed(r Range, vendor, product string) bool {
+	return productid.NormVendor(r.Vendor) == productid.NormVendor(vendor) ||
+		productid.NormProduct(r.Product, r.Vendor) == productid.NormProduct(product, vendor)
 }
 
 // fixNames is the product a row names as the matcher reads it: its CPE's vendor and product, or for a record row without a CPE the
@@ -261,18 +370,4 @@ func fixNames(r Range) [][2]string {
 		out = append(out, [2]string{r.Vendor, r.Product})
 	}
 	return out
-}
-
-// addBound keeps b in bs, the earliest bound per product.
-func addBound(bs []FixBound, b FixBound) []FixBound {
-	k := productid.NormKey(b.Vendor, b.Product)
-	for i, x := range bs {
-		if productid.NormKey(x.Vendor, x.Product) == k {
-			if b.At.Before(x.At) {
-				bs[i] = b
-			}
-			return bs
-		}
-	}
-	return append(bs, b)
 }

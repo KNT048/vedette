@@ -482,10 +482,11 @@ func leadingNumbers(ver string, n int) []uint64 {
 
 // A release line first released after the fix. Once a vendor has shipped a fix for a CVE, every release it ships after that fix
 // contains it; with no fix shipped, no release is fixed. No dataset gives the day a fix itself shipped, so the bound is a safe upper
-// one: a fix a source states existed by that source's last update (FixBound: NVD's last modification of the CVE, or the time the
-// box's copy of the CVE record was current). A release line whose first release (the release-date source, by the product's CPE) is
-// after that bound came with the fix. A line first released before it (an older line, a parallel branch the rows do not list) proves
-// nothing, nor does a CVE any row of which states no fix.
+// one: a fix a source states existed by that source's last update (NVD's last modification of the CVE, or the time the box's copy of
+// the CVE record was current), and every fix of the product by the latest of those (FixBound). A release line whose first release (the
+// release-date source, by the product's CPE) is after that bound came with every fix. A line first released before it (an older line,
+// a parallel branch the rows do not list) proves nothing, nor does a product a row of which states no fix, or is one the gate cannot
+// read or trust: when unsure, no proof.
 
 // releaseDateSource names where the release days come from, in a proof's reference and note.
 const releaseDateSource = "endoflife.date"
@@ -497,14 +498,16 @@ const releaseDayLead = 14 * time.Hour
 // lineAfterFix is, for each product the line's own rows name (as rangeProofs reads them: the line's own names, rows of the
 // installation's edition and system), a not-affected proof of kind ProofReleasedAfterFix about the installed version's release line,
 // when every fact holds:
-//   - the product's release lines name the version's line: the longest line name that is the version or a dot-separated prefix of
-//     it ("160" of 160.0.1, "17.5" of 17.5.1), with its first release day, its name dotted numbers;
-//   - a source of the CVE's rows states a fix for the product (FixBounds), and the line was first released after the earliest such
-//     bound on any time zone's reading of its release day;
-//   - every row of the product states a fix (an excluded end, or a fixed release a CVE record names past the row's end) at or below
-//     the line's first release: an open-ended row, an exact version, a last affected release with no fix stated, or a row the reader
-//     lost means no stated fix covers the CVE, and a fix past the line's first release is a statement about the line itself (the
-//     ranges proofs read it).
+//   - the version is a release, not a pre-release build (notPlainRelease), and the product's release lines name its line: the longest line
+//     name that is the version or a dot-separated prefix of it ("160" of 160.0.1, "17.5" of 17.5.1), with its first release day, its
+//     name dotted numbers;
+//   - the product has a fix bound (FixBounds: every row of the product, in every source and notation, states a fix from NVD or the
+//     product's own CNA, each source with a known update time), and the line was first released after it (the latest update time of
+//     the sources of those fixes) on any time zone's reading of its release day;
+//   - every fix the bound holds, and every row of the product the matcher reads, states a fix (an excluded end, or a fixed release a
+//     CVE record names past the row's end) at or below the line's first release: an open-ended row, an exact version, a last affected
+//     release with no fix stated, or a row the reader lost means no stated fix covers the CVE, and a fix past the line's first
+//     release is a statement about the line itself (the ranges proofs read it).
 //
 // The proof speaks for the line ([line, next line)), the vendor's own builds, every platform. products are the products proved.
 func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
@@ -549,16 +552,32 @@ func afterFixProof(v Vuln, p ProductRef, ver string) (Proof, bool) {
 	if !ok {
 		return Proof{}, false
 	}
-	var bound FixBound
+	if notPlainRelease(ver) {
+		return Proof{}, false
+	}
+	var bound FixBound // the latest of the product's bounds, with every fix any of them states
+	var fixes []string
 	for _, b := range v.FixBounds {
-		if b.Product.same(p) && !b.At.IsZero() && (bound.At.IsZero() || b.At.Before(bound.At)) {
+		if !b.Product.same(p) {
+			continue
+		}
+		if b.At.IsZero() || len(b.Fixes) == 0 {
+			return Proof{}, false
+		}
+		if bound.At.IsZero() || b.At.After(bound.At) {
 			bound = b
 		}
+		fixes = append(fixes, b.Fixes...)
 	}
 	if bound.At.IsZero() || !line.Released.Add(-releaseDayLead).After(bound.At) {
 		return Proof{}, false
 	}
-	fixes := 0
+	for _, fix := range fixes { // every fix a source states for the product, in every row it has
+		if o, ok := compareBound(fix, line.Line); !ok || o > 0 {
+			return Proof{}, false
+		}
+	}
+	rows := 0
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || !cpeProduct(c).same(p) {
@@ -571,9 +590,9 @@ func afterFixProof(v Vuln, p ProductRef, ver string) (Proof, bool) {
 		if o, ok := compareBound(fix, line.Line); !ok || o > 0 {
 			return Proof{}, false
 		}
-		fixes++
+		rows++
 	}
-	if fixes == 0 {
+	if rows == 0 {
 		return Proof{}, false
 	}
 	f, pub := FormatNVDCPE, cmp.Or(bound.Origin, RangeNVD)
@@ -586,6 +605,18 @@ func afterFixProof(v Vuln, p ProductRef, ver string) (Proof, bool) {
 			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: line.Line, To: next}}}},
 		Note: fmt.Sprintf("Release line %s was first released on %s (%s), after the fix %s states existed (by %s).", line.Line,
 			line.Released.Format(time.DateOnly), releaseDateSource, pub, bound.At.UTC().Format(time.DateOnly))}, true
+}
+
+// notPlainRelease says ver is not plainly a release: it carries letters other than a release's own words (releaseWord: "esr", "lts",
+// "ga"). An alpha, beta, release candidate, preview, nightly or dev build ("160.0b1", "159.0.1-rc1", "2.5.0.dev3") ships before the
+// line's first release and may be built before the fix, so the line's day says nothing about it; an unknown tail is read the same way.
+func notPlainRelease(ver string) bool {
+	for _, w := range strings.FieldsFunc(strings.ToLower(ver), func(r rune) bool { return r < 'a' || r > 'z' }) {
+		if !releaseWord[w] {
+			return true
+		}
+	}
+	return false
 }
 
 // releaseLineOf is the release line of version ver among p's lines: the longest line name that is ver or a dot-separated prefix of

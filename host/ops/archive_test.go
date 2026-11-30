@@ -204,4 +204,26 @@ func TestRetention(t *testing.T) {
 	if kept := ops.Retain(k2, []int{1, 2, 3, 4, 5, 6, 7, 8}); !slices.Equal(kept, []int{7, 6, 5, 3, 2, 1}) {
 		t.Errorf("want the newest 3 of each pool: %v", kept)
 	}
+	// scheduled has a pool of 7 of its own: the newest scheduled backups never push out the older manual or pre_* ones.
+	var k3 []string
+	var m3 []int
+	for i := range 3 {
+		k3, m3 = append(k3, "manual", "pre_update"), append(m3, i, i)
+	}
+	for i := range 9 {
+		k3, m3 = append(k3, "scheduled"), append(m3, 100+i)
+	}
+	kept = ops.Retain(k3, m3)
+	sched := 0
+	for _, i := range kept {
+		if k3[i] == "scheduled" {
+			sched++
+			if m3[i] < 102 {
+				t.Errorf("a scheduled backup older than the 7 newest was kept: %d", m3[i])
+			}
+		}
+	}
+	if sched != 7 || len(kept) != 13 {
+		t.Errorf("want 7 scheduled and every other backup: %d scheduled of %d kept", sched, len(kept))
+	}
 }

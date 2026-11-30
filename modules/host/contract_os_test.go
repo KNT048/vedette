@@ -1239,8 +1239,8 @@ func TestContract_Backup_SecretsAndPreKinds(t *testing.T) {
 	if _, _, err := e.h.Client.DownloadBackup(context.Background(), withKey.BackupID); !client.IsCode(err, api.CodeContainsSecrets) {
 		t.Fatalf("download with secrets: %v", err)
 	}
-	// pre_* kinds force secrets even when the client says false, and never download.
-	for _, kind := range []string{"pre_update", "pre_os_update", "pre_restore"} {
+	// pre_* and scheduled kinds force secrets even when the client says false, and never download.
+	for _, kind := range []string{"pre_update", "pre_os_update", "pre_restore", "scheduled"} {
 		res := result[api.BackupResult](t, e.ok(t, "backup.create", api.BackupCreateArgs{Snapshot: e.snap(), Kind: kind, IncludeSecrets: false}))
 		if f := readBackupFiles(t, e, res.BackupID); len(f["vedette.key"]) == 0 {
 			t.Errorf("%s has no key", kind)

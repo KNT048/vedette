@@ -18,7 +18,7 @@ import (
 func TestContract_BackupPurge_DeletesEveryArchiveAndTheIndexAndFollowsNoLink(t *testing.T) {
 	t.Parallel()
 	e := startUpd(t)
-	for _, kind := range []string{"manual", "pre_update", "pre_os_update", "pre_restore"} {
+	for _, kind := range []string{"manual", "scheduled", "pre_update", "pre_os_update", "pre_restore"} {
 		e.clock.Advance(time.Minute)
 		e.ok(t, api.CmdBackupCreate, api.BackupCreateArgs{Kind: kind, Snapshot: e.snap()})
 	}
@@ -77,7 +77,7 @@ func TestContract_BackupPurge_DeletesEveryArchiveAndTheIndexAndFollowsNoLink(t *
 	if snaps, _ := os.ReadDir(filepath.Join(e.m.CoreData, "snapshots")); len(snaps) != len(snapsBefore) || len(snaps) == 0 {
 		t.Errorf("core's snapshots/ changed: %d -> %d", len(snapsBefore), len(snaps))
 	}
-	if res := result[api.BackupPurgeResult](t, r); res.Deleted != 4 {
+	if res := result[api.BackupPurgeResult](t, r); res.Deleted != 5 {
 		t.Fatalf("deleted %d", res.Deleted)
 	}
 	ents, _ := os.ReadDir(dir)
@@ -100,7 +100,7 @@ func TestContract_BackupPurge_DeletesEveryArchiveAndTheIndexAndFollowsNoLink(t *
 	if e.m.DB() != coreBefore {
 		t.Fatal("core_data was touched")
 	}
-	if n := e.notes(t, "backups_purged"); len(n) != 1 || n[0]["deleted"] != float64(4) {
+	if n := e.notes(t, "backups_purged"); len(n) != 1 || n[0]["deleted"] != float64(5) {
 		t.Fatalf("notes %v", n)
 	}
 	// Purging an empty store is a success with zero; the store itself stays usable: os.install's

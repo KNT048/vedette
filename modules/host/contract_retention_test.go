@@ -135,6 +135,50 @@ func TestContract_Backup_RestoresHaveTheirOwnRetentionGroup(t *testing.T) {
 	}
 }
 
+// scheduled has a retention group of its own: a week of daily copies is kept, and however many scheduled backups the
+// box makes, they never push out a manual or a pre_* backup (nor do those push out a scheduled one).
+func TestContract_Backup_ScheduledBackupsKeepTheNewestSevenAndTouchNoOtherKind(t *testing.T) {
+	t.Parallel()
+	e := startUpd(t)
+	e.m.InstallUnit(api.ServiceCore, d1, true)
+	e.m.SetRunning(api.ServiceCore, true)
+	e.m.WriteDB("db: good")
+	mk := func(kind string) string {
+		e.clock.Advance(time.Minute)
+		return result[api.BackupResult](t, e.ok(t, api.CmdBackupCreate, api.BackupCreateArgs{Kind: kind, Snapshot: e.snap()})).BackupID
+	}
+	manual, preOS := mk("manual"), mk("pre_os_update")
+	var sched []string
+	for range 9 {
+		sched = append(sched, mk("scheduled"))
+	}
+	ids := e.listed(t)
+	for _, id := range append([]string{manual, preOS}, sched[2:]...) {
+		if !slices.Contains(ids, id) {
+			t.Fatalf("%s was dropped: %v", id, ids)
+		}
+	}
+	if slices.Contains(ids, sched[0]) || slices.Contains(ids, sched[1]) || len(ids) != 9 {
+		t.Fatalf("want the 2 oldest scheduled gone and 9 kept: %v", ids)
+	}
+	if _, err := os.Stat(e.archive(sched[0])); !os.IsNotExist(err) {
+		t.Fatalf("the archive of a dropped scheduled backup is still there: %v", err)
+	}
+	// ten manual backups later every scheduled backup is still there, and the oldest manual one went
+	for range 10 {
+		mk("manual")
+	}
+	ids = e.listed(t)
+	for _, id := range append([]string{preOS}, sched[2:]...) {
+		if !slices.Contains(ids, id) {
+			t.Fatalf("after ten manual backups %s was dropped: %v", id, ids)
+		}
+	}
+	if slices.Contains(ids, manual) {
+		t.Fatalf("the oldest manual backup was kept beyond 10: %v", ids)
+	}
+}
+
 // The backup of core's journal is kept too (the revert after a failed or interrupted start). The realistic
 // case: the journal says unrecoverable, the person runs backup.restore, and the pre_restore backup that
 // restore makes must not push the journal's backup out.

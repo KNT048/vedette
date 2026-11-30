@@ -46,7 +46,7 @@ func (h *FeedHandlers) FeedsPutFeedsSourcesID(ctx context.Context, req *oas.Feed
 	var row sourceRow
 	var rematch []string  // The CVEs a distribution feed turned on or off decides
 	distroSwitch := false // a distribution feed was turned on or off
-	err = h.s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, h.s.DB, func(tx *sql.Tx) error {
 		rematch, distroSwitch = nil, false
 		cur, err := sourceTx(ctx, tx, params.ID)
 		if errors.Is(err, ErrNotFound) {
@@ -314,7 +314,7 @@ func (h *FeedHandlers) FeedsPostFeedsCustom(ctx context.Context, req *oas.FeedsP
 		return nil, err
 	}
 	var row sourceRow
-	err = h.s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, h.s.DB, func(tx *sql.Tx) error {
 		if err := checkCustom(ctx, tx, &in, nil, h.s.boxAddrs()); err != nil {
 			return err
 		}
@@ -347,7 +347,7 @@ func (h *FeedHandlers) FeedsPutFeedsCustomID(ctx context.Context, req *oas.Feeds
 		return nil, err
 	}
 	var out sourceRow
-	err = h.s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, h.s.DB, func(tx *sql.Tx) error {
 		prev, err := sourceTx(ctx, tx, params.ID)
 		if errors.Is(err, ErrNotFound) || (err == nil && prev.Builtin) {
 			return noSuchFeed()
@@ -398,7 +398,7 @@ func (h *FeedHandlers) FeedsDeleteFeedsCustomID(ctx context.Context, params oas.
 	if err != nil {
 		return err
 	}
-	return h.s.DB.Write(ctx, func(tx *sql.Tx) error {
+	return writeDB(ctx, h.s.DB, func(tx *sql.Tx) error {
 		prev, err := sourceTx(ctx, tx, params.ID)
 		if errors.Is(err, ErrNotFound) || (err == nil && prev.Builtin) {
 			return apierr.New(http.StatusNotFound, apierr.CodeNotFound, "No such feed (built-in feeds cannot be deleted).")

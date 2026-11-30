@@ -240,7 +240,7 @@ func (s *Store) setKEVWatch(ctx context.Context, w kevWatchState) error {
 		}
 		return store.FormatTS(*t)
 	}
-	return s.db.Write(ctx, func(tx *sql.Tx) error {
+	return writeDB(ctx, s.db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `UPDATE feeds_source SET stale_watch_from = ?, stale_alerted_at = ?, stale_failed_since = ?, stale_failed_checks = ? WHERE id = ?`,
 			ts(w.From), ts(w.Alerted), ts(w.FailedSince), w.FailedChecks, kevFeedID); err != nil {
 			return fmt.Errorf("feeds: keep the watch of the CISA list: %w", err)

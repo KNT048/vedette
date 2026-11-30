@@ -276,3 +276,45 @@ func TestWiringPinnedEntriesAreKeptUntilAPull(t *testing.T) {
 		t.Fatalf("after a pull the kept read still answers the old entries:\n got %+v\nwant %+v", got, want)
 	}
 }
+
+// A CVE the catalogue does not hold is kept as absent; with no stamp moving (a write outside the feeds module's writes, as only a test
+// makes) the kept answers are read again once pinnedTTL has passed.
+func TestWiringPinnedEntriesExpire(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	const cve = "CVE-2026-90131"
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{now: func() time.Time { return now }}}
+	read := func() []findings.Vuln {
+		t.Helper()
+		vs, err := feed.MatchSet(ctx, findings.NewMatchScope(nil, []string{cve}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return vs
+	}
+	if vs := read(); len(vs) != 0 {
+		t.Fatalf("%s is not in the catalogue, got %+v", cve, vs)
+	}
+	err = s.d.DB.Write(ctx, func(tx *sql.Tx) error { // not through feeds: no stamp moves
+		if err := seedNVD(ctx, tx, cve, now.AddDate(0, -2, 0), 7.5); err != nil {
+			return err
+		}
+		return seedRange(ctx, tx, cve, "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.4.0")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if vs := read(); len(vs) != 0 {
+		t.Fatalf("within pinnedTTL the kept answer (absent) changed: %+v", vs)
+	}
+	now = now.Add(pinnedTTL)
+	if vs := read(); len(vs) != 1 || vs[0].CVE != cve || len(vs[0].Affected) == 0 {
+		t.Fatalf("after pinnedTTL %s is read again with its range, got %+v", cve, vs)
+	}
+}

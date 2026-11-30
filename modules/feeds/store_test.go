@@ -4,6 +4,9 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -458,5 +461,50 @@ func TestPullStampChangesWithAnyPull(t *testing.T) {
 	}
 	if b, _ := s.MatchStamp(t.Context()); b != m {
 		t.Fatalf("a line source's pull moved MatchStamp too: the test no longer shows why PullStamp exists")
+	}
+}
+
+// A page of a pull is committed before the pull's outcome, and a pull that pauses records no outcome: the write itself moves the pull
+// stamp, so what findings keeps per stamp is read again at its next call.
+func TestPullStampMovesWithAWriteBeforeAnyOutcome(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	a, err := s.PullStamp(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = writeDB(t.Context(), db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_cve (cve, description, updated_at) VALUES ('CVE-2026-90121', 'A page of a paused pull.', '2026-11-20T00:00:00.000Z')`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := s.PullStamp(t.Context()); b == a {
+		t.Fatalf("a committed write left the pull stamp at %q", a)
+	}
+}
+
+// Every write of this package goes through writeDB, so none can change the catalogue without moving the pull stamp.
+func TestFeedsWritesGoThroughWriteDB(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct := regexp.MustCompile(`\.Write\(\w+, func\(tx \*sql\.Tx\)|\.Writer\(\)|\.BeginTx\(`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if direct.MatchString(line) && !strings.Contains(line, "db.Write(ctx, fn)") && !strings.Contains(line, "Reader().BeginTx(") {
+				t.Errorf("%s:%d writes without writeDB: %s", f, i+1, strings.TrimSpace(line))
+			}
+		}
 	}
 }

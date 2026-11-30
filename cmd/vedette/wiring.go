@@ -395,6 +395,15 @@ type vulnCache struct {
 	pinnedStamp string
 	pinnedAt    time.Time
 	pinned      map[string]*findings.Vuln
+	now         func() time.Time // the clock of pinnedTTL; nil: time.Now
+}
+
+// clipVuln caps each slice of an entry at its length, so a caller's append makes a copy and never writes into an array a kept entry
+// shares with other callers.
+func clipVuln(v findings.Vuln) findings.Vuln {
+	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
+	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
+	return v
 }
 
 // pinnedTTL bounds how long an entry read for pinned CVEs is kept when no pull moved the stamps: the line sources' support ends and
@@ -571,8 +580,12 @@ func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings
 	if err != nil {
 		return nil, err
 	}
-	stamp, now := ms+"\x00"+ps, time.Now()
 	c := a.cache
+	now := time.Now()
+	if c.now != nil {
+		now = c.now()
+	}
+	stamp := ms + "\x00" + ps
 	c.mu.Lock()
 	if c.pinned == nil || c.pinnedStamp != stamp || now.Sub(c.pinnedAt) >= pinnedTTL || now.Before(c.pinnedAt) {
 		c.pinned, c.pinnedStamp, c.pinnedAt = map[string]*findings.Vuln{}, stamp, now
@@ -597,7 +610,8 @@ func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings
 		}
 		for i := range read {
 			if _, asked := view[read[i].CVE]; asked {
-				view[read[i].CVE] = &read[i]
+				v := clipVuln(read[i])
+				view[read[i].CVE] = &v
 			}
 		}
 		c.mu.Lock()

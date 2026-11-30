@@ -179,6 +179,22 @@ describe('CveList', () => {
     expect(screen.queryByText(/Critical|not scored/)).toBeNull()
   })
 
+  it('never more than eight shown even when all are High; first 0 shows only the counts, no empty list, and "Show N CVEs"', async () => {
+    const u = userEvent.setup()
+    const high = Array.from({ length: 12 }, (_, i) => ({ cve: `CVE-2025-${String(2000 + i)}`, severity: sev('high', 7.5) }))
+    const { unmount } = inRouter(<CveList items={high} label="CVEs" />)
+    expect(screen.getAllByRole('link')).toHaveLength(8)
+    expect(screen.getByRole('button', { name: '+4 High' })).toBeInTheDocument()
+    unmount()
+    inRouter(<CveList first={0} items={items} label="CVEs of the fix" />)
+    expect(screen.getByText('1 Critical · 1 High · 1 Medium · 1 Low · 1 not scored yet')).toBeInTheDocument()
+    expect(screen.queryByRole('list')).toBeNull()
+    await u.click(screen.getByRole('button', { name: 'Show 5 CVEs' }))
+    const list = screen.getByRole('list', { name: 'CVEs of the fix' })
+    expect(within(list).getAllByRole('link')).toHaveLength(5)
+    expect(within(list).getByRole('link', { name: 'CVE-2024-0001' })).toHaveFocus()
+  })
+
   it('rows with the status and an action of each CVE; all of them on paper', () => {
     inRouter(<CveList rows showStatus all label="CVEs" items={[{ cve: 'CVE-2024-0009', id: 'f9', status: 'exploited', severity: sev('low', 3) }]}
       action={(i) => <button type="button">Mark {i.id} as handled</button>} />)

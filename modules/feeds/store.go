@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/knt048/vedette/core/orgtime"
@@ -52,6 +53,19 @@ type Store struct {
 
 // NewStore wraps a migrated database.
 func NewStore(db *store.DB) *Store { return &Store{db: db} }
+
+// writes counts the committed writes of this package (writeDB), in this process: PullStamp carries it, so a cache of catalogue reads
+// keyed on PullStamp drops what it holds after any write, a page of a pull that pauses before its outcome included.
+var writes atomic.Uint64
+
+// writeDB is db.Write for every write of this package (TestFeedsWritesGoThroughWriteDB): a committed write moves writes.
+func writeDB(ctx context.Context, db *store.DB, fn func(tx *sql.Tx) error) error {
+	err := db.Write(ctx, fn)
+	if err == nil {
+		writes.Add(1)
+	}
+	return err
+}
 
 // sourceRow is one feeds_source row.
 type sourceRow struct {
@@ -202,7 +216,7 @@ func sourceTx(ctx context.Context, tx *sql.Tx, id string) (sourceRow, error) {
 // the admin chose (enabled, schedule, a mirror address) while name, format, license and the default address
 // follow the code. A feed whose address is still its old default moves to the new default.
 func (s *Store) SeedBuiltins(ctx context.Context, now time.Time) error {
-	return s.db.Write(ctx, func(tx *sql.Tx) error {
+	return writeDB(ctx, s.db, func(tx *sql.Tx) error {
 		for _, b := range BuiltinSources() {
 			_, err := tx.ExecContext(ctx, `INSERT INTO feeds_source (id, builtin, name, kind, format, url, default_url, enabled, license, created_at)
 VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -449,7 +463,7 @@ func applyIOCs(ctx context.Context, db *store.DB, now time.Time, src sourceRow, 
 	for i, chunk := 0, 0; i == 0 || i < len(recs); chunk++ {
 		end := min(i+iocChunkRows, len(recs))
 		part := recs[i:end]
-		err = db.Write(ctx, func(tx *sql.Tx) error {
+		err = writeDB(ctx, db, func(tx *sql.Tx) error {
 			ok, err := live(tx)
 			if err != nil || !ok {
 				stale = !ok
@@ -483,7 +497,7 @@ func applyIOCs(ctx context.Context, db *store.DB, now time.Time, src sourceRow, 
 		i = end
 	}
 	for last := false; !last; {
-		err = db.Write(ctx, func(tx *sql.Tx) error {
+		err = writeDB(ctx, db, func(tx *sql.Tx) error {
 			ok, err := live(tx)
 			if err != nil || !ok {
 				stale = !ok
@@ -834,7 +848,7 @@ WHERE id = ?`,
 // maintain applies the retention rules: fetch log rows older than 90 days go (the newest ok row of each feed
 // stays), indicators no feed lists for 30 days go.
 func (s *Store) maintain(ctx context.Context, now time.Time) error {
-	return s.db.Write(ctx, func(tx *sql.Tx) error {
+	return writeDB(ctx, s.db, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_fetch_log WHERE started_at < ? AND id NOT IN (
 SELECT l.id FROM feeds_fetch_log l WHERE l.status = 'ok' AND l.started_at = (
   SELECT max(m.started_at) FROM feeds_fetch_log m WHERE m.source_id = l.source_id AND m.status = 'ok'))`, store.FormatTS(now.Add(-fetchLogKeep))); err != nil {

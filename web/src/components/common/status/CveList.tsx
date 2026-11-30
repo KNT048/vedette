@@ -54,7 +54,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
   return (
     <div className={cn('grid gap-1', className)}>
       {counts ? <p className="text-meta text-muted">{counts}</p> : null}
-      <ul ref={list} aria-label={label} className={rows ? 'grid gap-1' : 'flex flex-wrap gap-x-3 gap-y-1'}>
+      {shown.length ? <ul ref={list} aria-label={label} className={rows ? 'grid gap-1' : 'flex flex-wrap gap-x-3 gap-y-1'}>
         {shown.map((i) => (
           <li key={`${i.cve}-${i.id ?? ''}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link to={i.to ?? `/cve/${encodeURIComponent(i.cve)}`} onClick={(e: MouseEvent) => e.stopPropagation()}
@@ -67,7 +67,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
               : null}
           </li>
         ))}
-      </ul>
+      </ul> : null}
       {!all && hidden.length ? (
         <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }} aria-expanded={open}
           className="w-fit text-meta font-medium text-accent underline-offset-4 hover:underline">

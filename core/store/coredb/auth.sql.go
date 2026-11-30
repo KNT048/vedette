@@ -745,6 +745,23 @@ func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) (i
 	return result.RowsAffected()
 }
 
+const revokeSessionsStartedBy = `-- name: RevokeSessionsStartedBy :execrows
+UPDATE core_session SET revoked_at = ?1 WHERE revoked_at IS NULL AND started_at <= ?2
+`
+
+type RevokeSessionsStartedByParams struct {
+	RevokedAt *string
+	Cutoff    string
+}
+
+func (q *Queries) RevokeSessionsStartedBy(ctx context.Context, arg RevokeSessionsStartedByParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeSessionsStartedBy, arg.RevokedAt, arg.Cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setEmailCodeTries = `-- name: SetEmailCodeTries :exec
 UPDATE core_email_code SET tries = ? WHERE user_id = ?
 `

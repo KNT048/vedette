@@ -495,7 +495,23 @@ func (h *OSHandlers) settleRestore(ctx context.Context, run api.Run) error {
 		if err := h.putSetting(ctx, tx, keyRestore, rec, "system"); err != nil {
 			return err
 		}
-		if err := h.audit.Append(ctx, tx, audit.Entry{User: rec.User, Action: "data.restore_done", Target: rec.BackupID, Detail: cutAtRune(detail, auditMaxDetail)}); err != nil {
+		d := detail
+		if rec.Status == "done" {
+			// A restore is a credential event: the sessions the restored database brought back all started before the restore
+			// did (a reverted run put back the data of that moment, whose sessions are the ones in use, so those stay).
+			n, err := h.auth.Sessions.RevokeStartedBy(ctx, tx, run.StartedAt)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				word := "sessions"
+				if n == 1 {
+					word = "session"
+				}
+				d += fmt.Sprintf("; %d sign-in %s from the backup ended", n, word)
+			}
+		}
+		if err := h.audit.Append(ctx, tx, audit.Entry{User: rec.User, Action: "data.restore_done", Target: rec.BackupID, Detail: cutAtRune(d, auditMaxDetail)}); err != nil {
 			return err
 		}
 		if rec.Status == "done" && run.Actor == setupActor {

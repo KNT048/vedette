@@ -133,6 +133,9 @@ UPDATE core_session SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked
 -- name: RevokeAllSessions :execrows
 UPDATE core_session SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL;
 
+-- name: RevokeSessionsStartedBy :execrows
+UPDATE core_session SET revoked_at = sqlc.arg(revoked_at) WHERE revoked_at IS NULL AND started_at <= sqlc.arg(cutoff);
+
 -- name: ListSessions :many
 SELECT id, user_id, device, ip, started_at, last_seen, expires_at
 FROM core_session

@@ -335,6 +335,17 @@ func (s *Sessions) RevokeAllForUser(ctx context.Context, tx *sql.Tx, userID stri
 	return int(n), nil
 }
 
+// RevokeStartedBy ends, inside the caller's transaction, every live session of every user that started at or before cutoff, and
+// returns how many ended. A restore uses it with the time the restore started: the sessions a restored database brings back are
+// all older than that, and anyone who signed in on the restored data since is not. The caller writes the audit row.
+func (s *Sessions) RevokeStartedBy(ctx context.Context, tx *sql.Tx, cutoff time.Time) (int, error) {
+	n, err := coredb.New(tx).RevokeSessionsStartedBy(ctx, coredb.RevokeSessionsStartedByParams{RevokedAt: ptr(store.FormatTS(s.now())), Cutoff: store.FormatTS(cutoff)})
+	if err != nil {
+		return 0, fmt.Errorf("auth: revoke restored sessions: %w", err)
+	}
+	return int(n), nil
+}
+
 // Replace ends every live session of userID inside the caller's transaction and, when currentID is the
 // session the caller acts from, starts a new one for the same browser (same device text and address) and
 // returns its tokens; with an empty currentID nothing new is made and Issued is zero. It is how a password

@@ -245,7 +245,17 @@ func selectFindings(ctx context.Context, q querier, whereOrder string, args ...a
 
 // findingsOf returns the findings of one device, or of every device when assetID is "".
 func findingsOf(ctx context.Context, q querier, assetID string) ([]Finding, error) {
-	return queryFindings(ctx, q, `(?1 = '' OR asset_id = ?1)`, assetID)
+	return queryFindings(ctx, q, eqOrAll("asset_id", "?1", assetID), assetID)
+}
+
+// eqOrAll is the condition "col = param" when v is set, else one that holds for every row ("param = ”", which keeps the parameter
+// bound). SQLite plans a statement before it sees the value, so "(param = ” OR col = param)" reads the whole table even for one value:
+// every device of a match pass read every finding and question of the box (TestNoFilterReadsTheWholeTableForOneValue).
+func eqOrAll(col, param, v string) string {
+	if v == "" {
+		return param + " = ''"
+	}
+	return col + " = " + param
 }
 
 // writeFinding inserts a new finding or updates the row, and appends its events.
@@ -366,7 +376,7 @@ func scanQuestion(s scanner) (Question, error) {
 
 // questionsOf returns the questions of one device, or of every device when assetID is "", the most CVEs first.
 func questionsOf(ctx context.Context, q querier, assetID string) ([]Question, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE (?1 = '' OR asset_id = ?1)
+	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE `+eqOrAll("asset_id", "?1", assetID)+`
 		ORDER BY asset_id, cves DESC, kind, ifnull(cve, ''), rowid`, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading questions: %w", err)

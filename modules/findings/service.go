@@ -349,7 +349,7 @@ func (s *Service) List(ctx context.Context, assetID string) ([]Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.records(ctx, q, fs, "(?1 = '' OR f.asset_id = ?1)", assetID)
+	return s.records(ctx, q, fs, eqOrAll("f.asset_id", "?1", assetID), assetID)
 }
 
 // Finding returns one finding, or an error wrapping ErrNotFound.

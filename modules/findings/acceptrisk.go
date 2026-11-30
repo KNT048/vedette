@@ -45,7 +45,7 @@ func (s *Service) AcceptRiskQuestions(ctx context.Context, device, software, que
 			return err
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question
-			WHERE answer IS NULL AND kind <> ?1 AND asset_id = ?2 AND (?3 = '' OR software_id = ?3) AND (?4 = '' OR id = ?4) ORDER BY asked_at, id`,
+			WHERE answer IS NULL AND kind <> ?1 AND asset_id = ?2 AND `+eqOrAll("software_id", "?3", software)+` AND `+eqOrAll("id", "?4", question)+` ORDER BY asked_at, id`,
 			string(QuestionNothingToCheck), device, software, question)
 		if err != nil {
 			return fmt.Errorf("findings: reading the questions to accept: %w", err)

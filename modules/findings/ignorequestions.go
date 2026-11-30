@@ -28,7 +28,7 @@ func (s *Service) IgnoreQuestions(ctx context.Context, device, software, note, u
 	n := 0
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, _ func(string, any)) error {
 		res, err := tx.ExecContext(ctx, `UPDATE fnd_question SET answer = ?1, answered_by = ?2, answered_at = ?3
-			WHERE answer IS NULL AND kind <> ?4 AND asset_id = ?5 AND (?6 = '' OR software_id = ?6)`,
+			WHERE answer IS NULL AND kind <> ?4 AND asset_id = ?5 AND `+eqOrAll("software_id", "?6", software),
 			AnswerNotAffected, user, store.FormatTS(now), string(QuestionNothingToCheck), device, software)
 		if err != nil {
 			return fmt.Errorf("findings: ignoring questions: %w", err)

@@ -82,7 +82,7 @@ func officeLines(t *testing.T) (*env, map[string]string) {
 		cause[c.v.CVE] = c.cause
 	}
 	const admin = "admin@example.test"
-	pc := Asset{ID: "pc-01", Name: "DESKTOP-55UKKFV", OS: "Microsoft Windows 11 Pro", AgentOS: "Microsoft Windows 11 Pro", Software: []Software{
+	pc := Asset{ID: "pc-01", Name: "DESKTOP-0A1B2C3", OS: "Microsoft Windows 11 Pro", AgentOS: "Microsoft Windows 11 Pro", Software: []Software{
 		{ID: "s-tb", Display: "Mozilla Thunderbird (x64 en-US)", Vendor: "Mozilla", Product: "Thunderbird", Version: "115.9.0", Source: "agent"},
 		{ID: "s-sql", Display: "Microsoft SQL Server 2022 (64-bit)", Vendor: "Microsoft", Product: "SQL Server", Version: "16.0.1000.6", Source: "agent",
 			KevKeys: []string{"microsoft|sql server"}},

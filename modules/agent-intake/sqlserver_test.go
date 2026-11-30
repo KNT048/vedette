@@ -9,7 +9,7 @@ import (
 	"github.com/knt048/vedette/core/observe"
 )
 
-// labSQL is the SQL Server part of DESKTOP-55UKKFV's programs list as osquery gives it: the release's own
+// labSQL is the SQL Server part of DESKTOP-0A1B2C3's programs list as osquery gives it: the release's own
 // Uninstall entry without a version and its 13 components at the RTM build, among other Microsoft rows that are not of the release.
 func labSQL() []row {
 	r := func(name, version string) row {

@@ -9,7 +9,7 @@ import (
 	"github.com/knt048/vedette/modules/inventory"
 )
 
-// End to end, a test box's DESKTOP-55UKKFV: CISA's two "Microsoft | SQL Server" entries with NVD's ranges as the test box holds them
+// End to end, DESKTOP-0A1B2C3, a Windows 11 Pro machine: CISA's two "Microsoft | SQL Server" entries with NVD's ranges as a box holds them
 // (SQL Server 2012 to 2017 only). The release's own row without a version is "Needs your input" for both; with the version the
 // agent now gives it (the components' 16.0.1000.6, or the setup registry's PatchLevel after an update) the list drops it and NVD's
 // ranges decide both CVEs: no finding on SQL Server 2022.
@@ -48,11 +48,11 @@ func TestSQLServerVersionLeavesNeedsYourInput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := s.d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "DESKTOP-55UKKFV", OS: "Microsoft Windows 11 Pro"})
+	id, err := s.d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "DESKTOP-0A1B2C3", OS: "Microsoft Windows 11 Pro"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// report is the agent's SQL Server rows as agent-intake maps DESKTOP-55UKKFV's programs (the tests in `../../modules/agent-intake/sqlserver_test.go`, `../../modules/findings/sqlserver_test.go`): the release's own
+	// report is the agent's SQL Server rows as agent-intake maps DESKTOP-0A1B2C3's programs (the tests in `../../modules/agent-intake/sqlserver_test.go`, `../../modules/findings/sqlserver_test.go`): the release's own
 	// row, then the components that are not keyed to the product.
 	report := func(version string) {
 		t.Helper()

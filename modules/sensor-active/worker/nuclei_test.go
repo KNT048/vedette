@@ -437,12 +437,20 @@ func TestNucleiProcessGroupDiesWhenItMust(t *testing.T) {
 		j := r.job(id1)
 		j.TimeoutS = 1
 		r.core.push(j)
-		pid, child := r.nu.PID(t, "nuclei.pid"), r.nu.PID(t, "child.pid")
+		// The deadline is one second of real time from the job's start: on a loaded machine it can pass before nuclei or its child
+		// starts, and then nothing runs at all. Whatever of the group did start dies (and the fake's cleanup fails the test on any
+		// process of it left alive).
 		got := r.core.next(t)
 		if got.res.Status != "stopped" || got.res.Reason != "deadline" {
 			t.Fatalf("result = %+v", got.res)
 		}
-		gone(t, r, pid, child)
+		for _, name := range []string{"nuclei.pid", "child.pid"} {
+			if pid, ok := r.nu.Started(name); ok {
+				waitFor(t, "the "+name+" process to die", func() bool { return !r.nu.Alive(pid) })
+			} else {
+				t.Logf("the deadline passed before %s was written", name)
+			}
+		}
 	})
 	t.Run("lease", func(t *testing.T) {
 		t.Parallel()

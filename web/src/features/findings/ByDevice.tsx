@@ -52,7 +52,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
       actions={<Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
         onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button>}>
       {open ? <div id={panel}><CveList rows showStatus label={t('byDevice.cvesOf', { fix: what })}
-        items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, urgency: f.urgency, verification: f.verification, to: `/findings/${encodeURIComponent(f.id)}` }))}
+        items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, urgency: f.urgency, verification: f.verification, held: f.held, to: `/findings/${encodeURIComponent(f.id)}` }))}
         action={(i) => (
           <>
             {i.id && aiIds.has(i.id) ? <AiFoundMark id={i.id} cve={i.cve} /> : null}

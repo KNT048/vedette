@@ -188,17 +188,39 @@ func TestCredit_EverySourceAndEveryWayAFlawGoesAway(t *testing.T) {
 }
 
 // A person who corrects the version a source read (a wrong reading, not an update) earns no credit: nothing changed on the device.
+//
+// The corrected version is a fact about the version, not the flaw: like a source's newer reading, it closes the finding only when the
+// closing gate proves the corrected version not affected, and holds it open otherwise, on an exploited CVE too.
 func TestCredit_APersonsCorrectionIsNoUpdate(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
-	sw := Software{ID: "s-1", Display: "App", Vendor: "Acme", Product: "App", Version: "1.0", Source: "nmap", SeenAt: t0}
-	a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
-	e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
-	a.Software[0].Source, a.Software[0].ReportedSource, a.Software[0].Version = "manual", "nmap", "2.0" // a person's entry over the banner
-	e.matchPass(t, a, MatchResult{})
-	fs, _ := e.svc.Findings(t.Context(), "a-1")
-	if len(fs) != 1 || fs[0].Resolution != ResolutionNotRelevant || fs[0].Via != ViaDataCorrected {
-		t.Fatalf("%+v", fs)
+	for _, c := range []struct {
+		name string
+		now  Vuln
+		want string
+	}{
+		{"the rows state the fix the corrected version has", creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "2.0"}), "not_relevant/data_corrected"},
+		{"nothing states the corrected version not affected", creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "1.5"}, VersionRange{StartIncl: "3.0", EndExcl: "3.2"}), "held"},
+		{"no data", Vuln{CVE: "CVE-2026-1001"}, "held"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			sw := Software{ID: "s-1", Display: "App", Vendor: "Acme", Product: "App", Version: "1.0", Source: "nmap", SeenAt: t0}
+			a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
+			e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "2.0"}))
+			a.Software[0].Source, a.Software[0].ReportedSource, a.Software[0].Version = "manual", "nmap", "2.0" // a person's entry over the banner
+			e.matchPass(t, a, MatchResult{}, c.now)
+			f := e.only(t)
+			if c.want == "held" {
+				if f.State != StateOpen || !f.Detected || f.held() == "" || e.heldEvents(t, f.ID) != 1 {
+					t.Fatalf("%s detected %v held %q, want held open with the gate's cause", f.State, f.Detected, f.held())
+				}
+				return
+			}
+			if got := string(f.Resolution) + "/" + string(f.Via); got != c.want || f.ResolvedBy != SystemUser {
+				t.Fatalf("%s by %s, want %s by Vedette (no patch credit)", got, f.ResolvedBy, c.want)
+			}
+		})
 	}
 }
 

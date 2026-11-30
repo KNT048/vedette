@@ -40,7 +40,9 @@ func storedLine(id string) string {
 //   - every match (and every other line the entry matches, Match.Lines) is detected on its (CVE, software line): created, or
 //     detected again;
 //   - every finding of the device that was detected until now, whose CVE is in vulns and that this match no longer detects, goes
-//     away the way the data says (goneVia): a safe check's proof or a person's confirmation holds against data alone (Transition);
+//     away the way the data says (goneVia) when the closing gate proves it gone or for an exit that is not data, else it is held open
+//     (gateGoneOf, M-3a): a safe check's proof or a person's confirmation holds against data alone (Transition); a close Vedette made
+//     before the gate decided closes is asked of the gate once (recheck);
 //   - the device's questions become those of qm (the match of the whole list).
 //
 // shadow: m is a match that recorded the closing gate's shadow; each finding it closes as gone then records the gate's answer too.
@@ -120,7 +122,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	// proposal (checkedDetections); the other questions stay questions
 	qs := deviceQuestions(a, qm)
 	keyQuestions(qs, lines, byCVE)
-	dets, qs, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
+	dets, qs, personSaid, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
 	if err != nil {
 		return res, err
 	}
@@ -163,18 +165,33 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 	}
 	for _, f := range existing {
-		// open means detected: an open finding the match no longer detects (one reopened before Transition closed such a reopen) closes
-		// now, also when the pass no longer reads its CVE (it left the catalogue)
-		stale := f.State == StateOpen && !f.Detected
-		if seen[lineKey(f.CVE, f.SoftwareID)] || !judged[f.CVE] && !stale || !f.Detected && !stale {
+		k := lineKey(f.CVE, f.SoftwareID)
+		if seen[k] {
 			continue
 		}
-		via, from, to, by, corrected := goneVia(a, lines, f, proofs) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		if f.recheck() {
+			// closed by Vedette on data before the closing gate decided closes (Evidence.Recheck): asked of the gate once
+			if err := s.recheck(ctx, tx, a, lines, byCVE, vulns, judged, f, personSaid[k] && aiOpened(f), now, emit); err != nil {
+				return res, err
+			}
+			continue
+		}
+		// open means detected: an open finding the match no longer detects (one reopened before Transition closed such a reopen) is
+		// judged now, also when the pass no longer reads its CVE (it left the catalogue)
+		stale := f.State == StateOpen && !f.Detected
+		if !f.Detected && !stale {
+			continue
+		}
+		how := goneVia(a, lines, f, proofs) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		if !judged[f.CVE] && !stale && (f.held() == "" || how.via != ViaSoftwareRemoved && how.via != ViaNotInstalled) {
+			// a CVE this pass does not read decides nothing; a held finding still ends when its software goes from the device
+			continue
+		}
 		// only the closing gate closes on data: a finding that went away for no reason on the device or a person's word closes only
 		// when the gate proves the pair not affected; else it is held open with the gate's cause
-		g := gateGoneOf(a, lines, byCVE, vulns, f, via, corrected, now)
-		tr := Trigger{Kind: TrGone, At: now, Via: via, FromVersion: from, ToVersion: to, Actor: by, Corrected: corrected,
-			Note: proofReason(via, proofs[lineKey(f.CVE, f.SoftwareID)])}
+		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || personSaid[k] && aiOpened(f), now)
+		tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected,
+			Note: proofReason(how.via, proofs[k])}
 		if g.would == gateWouldHeld {
 			tr = Trigger{Kind: TrHeld, At: now, Cause: GateCause(g.cause)}
 		}
@@ -198,6 +215,27 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	}
 	res.Questions = n
 	return res, nil
+}
+
+// recheck is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
+// (Evidence.Recheck): when this pass reads its CVE, a pair still on a line of the device that the gate does not prove not affected opens
+// again, held by the gate's cause; one the gate proves, or whose line is gone, stays closed (TrRecheck). A pass that does not read the
+// CVE leaves the mark for one that does. personSaid: a person's word on the AI's reading the finding rested on ended it (an exit).
+func (s *Service) recheck(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, vulns []Vuln, judged map[string]bool,
+	f Finding, personSaid bool, now time.Time, emit func(string, any)) error {
+	if !judged[f.CVE] {
+		return nil
+	}
+	var cause GateCause
+	if _, ok := lines[f.SoftwareID]; ok && f.SoftwareID != "" {
+		if g := gateGoneOf(a, lines, byCVE, vulns, f, ViaDataCorrected, personSaid, now); g.would == gateWouldHeld {
+			cause = GateCause(g.cause)
+		}
+	}
+	if _, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrRecheck, At: now, Cause: cause}, emit); err != nil {
+		return fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
+	}
+	return nil
 }
 
 // line is a software line of a device as the match reads it now: its effective reading.
@@ -301,23 +339,25 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //     (they updated the software and said so), unless the reading is a person's correction of what a source reads (a wrong version
 //     corrected, nothing changed on the device): data_corrected, corrected;
 //   - the distribution's fixed package release proves it: distro_fixed;
-//   - a person said the software is not the product the AI chose for it ("Not this product"): data_corrected, corrected, by that person;
+//   - a person said the software is not the product the AI chose for it ("Not this product"): data_corrected, corrected, by that person,
+//     rejected (the one correction that is about the CVE's product, not the version: gateGoneOf takes it as a person's word);
 //   - anything else (range data changed, an answer about the platform): data_corrected.
-func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match) (via Via, from, to, by string, corrected bool) {
+func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match) goneHow {
 	l, ok := lines[f.SoftwareID]
 	if !ok {
 		for _, ni := range a.NotInstalled {
 			if ni.ID == f.SoftwareID && f.SoftwareID != "" {
-				return ViaNotInstalled, "", "", ni.MarkedBy, false
+				return goneHow{via: ViaNotInstalled, by: ni.MarkedBy}
 			}
 		}
 		if f.SoftwareID != "" {
-			return ViaSoftwareRemoved, "", "", "", false
+			return goneHow{via: ViaSoftwareRemoved}
 		}
-		return ViaDataCorrected, "", "", "", false
+		return goneHow{via: ViaDataCorrected}
 	}
 	if by := identityRejectedBy(a, f); by != "" {
-		return ViaDataCorrected, "", "", by, true // a person's correction of the AI's identification: theirs, not Vedette's
+		// a person's correction of the AI's identification: theirs, not Vedette's
+		return goneHow{via: ViaDataCorrected, by: by, corrected: true, rejected: true}
 	}
 	cur, pkg := l.reading.Version, false
 	// a line with a package release is matched on it (detectionOf, scanLine): whatever the basis, except the device's version read
@@ -328,14 +368,24 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match)
 	}
 	if moved(f.MatchedVersion, cur, pkg) {
 		if l.sw.Source == "manual" && l.sw.ReportedSource != "" {
-			return ViaDataCorrected, "", "", "", true // a person corrected what a source reads
+			return goneHow{via: ViaDataCorrected, corrected: true} // a person corrected what a source reads
 		}
-		return ViaVersionMoved, f.MatchedVersion, cur, enteredBy(l.sw), false // a person's own entry moved: handled by them
+		return goneHow{via: ViaVersionMoved, from: f.MatchedVersion, to: cur, by: enteredBy(l.sw)} // a person's own entry moved: handled by them
 	}
 	if p, ok := proofs[lineKey(f.CVE, f.SoftwareID)]; ok && p.pkgFixed {
-		return ViaDistroFixed, "", "", "", false
+		return goneHow{via: ViaDistroFixed}
 	}
-	return ViaDataCorrected, "", "", "", false
+	return goneHow{via: ViaDataCorrected}
+}
+
+// goneHow is how a finding the match no longer detects went away (goneVia): via, the versions of a version_moved, the person it is
+// theirs (by), corrected (the line reads a person's correction: Trigger.Corrected) and rejected (a person rejected the product the
+// finding rests on: an exit, never asked of the closing gate). A person's correction of the version is a fact about the version, like
+// a source's newer reading: the gate decides what it means for the CVE.
+type goneHow struct {
+	via                 Via
+	from, to, by        string
+	corrected, rejected bool
 }
 
 // enteredBy is the person who entered the version of a line that is a person's entry ("" for a source's reading, or when not known).

@@ -46,7 +46,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   checked and not affected has no row; a pair Vedette cannot decide is a `fnd_question`, never a finding.
 - **M-2 Three facts, one writer each.** Detection (`detected` … `evidence`) is written by the match pass and safe checks; handling
   (`state` … `to_version`) only through `Transition`; urgency (`urgency`, `urgency_at`) only by the urgency pass. `evidence` and
-  event `detail` are for display; no logic reads them.
+  event `detail` are for display; no logic reads them, except the closing gate's two stored-only marks in `evidence` (`held`, `recheck`,
+  M-3a), which the API never sends as evidence.
 - **M-3 One state machine.** `Transition(finding, trigger)` is total over every state and trigger and returns the row and the
   events to append; `TestTransition_EveryStateAndTrigger` covers the whole table. In short: a detection creates or detects again; a finding
   Vedette closed opens when detected again; a person's `patched` opens on a reading newer than their mark (`still_detected`);
@@ -70,6 +71,21 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   it back, also on a finding that rests on an entered version; the two are told apart by the newest `confirmed` event (Vedette's for
   the entry, `Finding.byEntry`), no column of their own. `TestMatch_EnteredVersionIsThePersonsWord`,
   `TestMatch_OwnConfirmOnEnteredVersionHolds`.
+- **M-3a Only the closing gate closes on data.** A finding the match no longer detects closes on data only when the closing gate,
+  asked with what the steps of its pair state (`gateGoneOf`, `gateStepsOf`), proves the pair not affected (`version_moved` with the
+  gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not
+  installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
+  (`checkedDetections` personSaid). A person's correction of a source's version is a fact about the version, decided by the gate like a
+  source's newer reading; a finding the AI's reading opened that went any other way (the version moved past the AI's bounds, the check
+  settled, the matcher decides the pair) is asked of the gate too: the AI never closes. Otherwise the finding is held: it stays open
+  and detected with the gate's cause (`Evidence.Held`, `TrHeld`, one `held` event per new cause; a detection clears it), and a held
+  finding whose CVE the pass no longer reads still ends when its software goes. An accepted risk whose last day is over and that
+  nothing detects opens held (`no_proof`) for the next match to ask the gate. Closes Vedette made as `data_corrected` before this rule
+  (migration 0009 marks them, `Evidence.Recheck`) are asked of the gate once by the next pass that reads their CVE (`TrRecheck`): held
+  open again unless the gate proves them gone or their line is gone; a person's reopen of one before that opens it held. "Mark
+  patched" on a held finding needs no "anyway" (the data no longer shows the version). The cause is `View.held` and `CveRow.held`
+  (`HeldCause`; the finding page's and list rows' held line, `HeldLine`), and Home counts held findings by cause (`Overview.held`).
+  `TestReconcile_AFindingNothingProvesGoneIsHeld`, `TestHeld_*`, `TestCredit_APersonsCorrectionIsNoUpdate`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);

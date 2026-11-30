@@ -231,6 +231,20 @@ func sortedBlockers(bl []Blocker) []Blocker {
 	return out
 }
 
+// HeldCauses are the closing gate's causes a finding can be held open by, as the API names them (contract.ts HeldCause; each has a
+// label in web/src/locales/en/common.json held.cause). heldCause maps any other to no_proof.
+var HeldCauses = []GateCause{CauseOtherInstallation, CauseConflict, CauseLostRow, CauseRowUnread, CauseDistroTriage, CauseRecordClash,
+	CauseProductUnproved, CauseOriginOtherBuild, CauseLineNotStated, CauseSchemeMismatch, CausePlatformUnknown, CauseVersionUnreadable,
+	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule}
+
+// heldCause is c as the API names it: one of HeldCauses.
+func heldCause(c GateCause) GateCause {
+	if slices.Contains(HeldCauses, c) {
+		return c
+	}
+	return CauseNoProof
+}
+
 // HeldWords says why a finding the match no longer detects is held open (TrHeld): nothing in the data proves it gone, and what the
 // closing gate found instead, as the finding's history says it.
 func HeldWords(c GateCause) string {

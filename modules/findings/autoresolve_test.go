@@ -165,7 +165,8 @@ func TestAutoResolve_AVersionCorrectionClosesAPersonConfirmedFinding(t *testing.
 		e := newEnv(t)
 		sw := Software{ID: "s-1", Display: "App", Vendor: "Acme", Product: "App", Version: "1.0", Source: "nmap", SeenAt: t0}
 		a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
-		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+		fixedIn2 := creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "2.0"}) // the corrected version is past the stated fix: the gate proves it
+		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, fixedIn2)
 		id := e.only(t).ID
 		switch verified {
 		case VerifiedPerson:
@@ -185,7 +186,7 @@ func TestAutoResolve_AVersionCorrectionClosesAPersonConfirmedFinding(t *testing.
 		fixed.Version, fixed.Source, fixed.ReportedSource = "2.0", "manual", "nmap"
 		fixed.Correction = "ben@example.com corrected App 1.0 (nmap) to App 2.0 on 23 Nov 2026"
 		a.Software = []Software{fixed}
-		e.matchPass(t, a, MatchResult{})
+		e.matchPass(t, a, MatchResult{}, fixedIn2)
 		f := e.only(t)
 		switch {
 		case verified == VerifiedPerson && (f.State != StateHandled || f.Resolution != ResolutionNotRelevant || f.Via != ViaDataCorrected):

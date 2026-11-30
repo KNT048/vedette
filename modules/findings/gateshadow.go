@@ -576,9 +576,9 @@ type gateCount struct {
 }
 
 // gateGone is the closing gate's answer for a finding the match no longer detects: via is how it went away (goneVia); would is exit
-// (a change on the device or a person's word: removed, not installed, a person's correction, the AI's reading a person rejected, or a
-// version moved to one the gate proves not affected), not_affected (the gate proves the pair not affected) or held (nothing proves it
-// gone: the finding stays open, with cause).
+// (a change on the device or a person's word: removed, not installed, a person's "Not this product", a person's answer or rejection of
+// the AI's reading a finding of the AI's rests on, or a version moved to one the gate proves not affected), not_affected (the gate
+// proves the pair not affected) or held (nothing proves it gone: the finding stays open, with cause).
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
 	exploited                                      bool
@@ -622,16 +622,19 @@ func exploitedRank(b bool) int {
 const gateGoneMax = 500
 
 // gateGoneOf is the gate's answer for finding f of device a that the match no longer detects and goneVia says went away through via
-// (corrected: a person's correction of the line or of its product), from what the steps of its pair state (gateStepsOf; winList: the
-// device's whole list of entries, from which a Windows build's month is read). An identity rule is not a proof about this product: held.
-func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, corrected bool, now time.Time) gateGone {
+// (personSaid: a person's word about the pair, not the version, made it go: their "Not this product", or their answer or rejection of
+// the AI's reading the finding rests on), from what the steps of its pair state (gateStepsOf; winList: the device's whole list of
+// entries, from which a Windows build's month is read). A person's correction of the version is not such a word: the gate decides what
+// the corrected version means, as for a source's newer reading. A finding the AI's reading opened that went another way (the version
+// moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
+// identity rule is not a proof about this product: held.
+func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, now time.Time) gateGone {
 	v, ok := vulns[f.CVE]
 	if !ok {
 		v = Vuln{CVE: f.CVE}
 	}
 	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
-	// a reading the AI opened went because a person rejected it (the AI never closes its own: lineReading.held): the person's word
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || corrected || f.RangeOrigin == RangeAIRead {
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || personSaid {
 		g.would = gateWouldExit
 		return g
 	}
@@ -651,6 +654,12 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(cause, CauseNoProof))
 	}
 	return g
+}
+
+// aiOpened says finding f rests on the AI's reading of the line, or on a person's answer to it: a person's word on that reading (an
+// answer, a rejection) ends it.
+func aiOpened(f Finding) bool {
+	return f.RangeOrigin == RangeAIRead || f.RangeOrigin == RangeAIConfirmed
 }
 
 // gateStepsOf is what the steps that proved CVE v not affected on line of device a state, every reading of the line's: the device's

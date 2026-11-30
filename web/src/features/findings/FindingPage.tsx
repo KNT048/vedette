@@ -245,7 +245,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
         meta={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
             {/* the status lines every list says for this finding (its View); the older row's badge only until the view has loaded */}
-            {view.data ? <FindingStatusLines value={{ status: view.data.status, urgency: view.data.urgency, verification: view.data.verification }} /> : <FindingStatus f={f} />}
+            {view.data ? <FindingStatusLines value={{ status: view.data.status, urgency: view.data.urgency, verification: view.data.verification, held: view.data.held }} /> : <FindingStatus f={f} />}
             {/* open again after a handling: why, and who when a person's version change did it */}
             {view.data?.reopened ? <ReopenedLine reopened={view.data.reopened} version={view.data.software?.version} proOnly={view.data.fix.channel === 'ubuntu_pro'} /> : null}
             {/* confirmed by a person from an AI proposal: the check it rests on, behind the info icon */}

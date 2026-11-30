@@ -375,6 +375,10 @@ type Evidence struct {
 	// Held is, on an open finding the match no longer detects that nothing proves gone, the closing gate's cause (GateCause): the
 	// finding stays open and listed until the data detects it again (cleared then), proves it gone, or a person handles it (TrHeld).
 	Held GateCause `json:",omitempty"`
+	// Recheck is, on a finding Vedette closed as data_corrected before the closing gate decided such closes (migration 0009 marks
+	// them), the closing gate's one look still to come: the next match that reads its CVE asks the gate and opens it, held, unless the
+	// gate proves it gone (TrRecheck). Stored only.
+	Recheck bool `json:",omitempty"`
 }
 
 // IdentityNote is the identification a finding rests on when the line's own names do not reach the CVE (Evidence.Identity).

@@ -282,6 +282,13 @@ export const Reopened = z.object({
   at: iso.describe('still_detected, detected_again: the time of the reading; acceptance_expired: when it reopened'),
   by: z.string().nullable().describe('detected_again: the person whose version entry made it detected again (they set the version back); null when a source\'s reading did, and for the other reasons'),
 }).describe('An open finding that was handled before: the line that says why it is open again')
+export const HeldCause = z.enum(['other_installation', 'conflict_may_cover', 'lost_row', 'row_unread', 'distro_triage', 'record_conflict', 'product_unproved',
+  'origin_other_build', 'line_not_stated', 'scheme_mismatch', 'platform_unknown', 'version_unreadable', 'kind_not_allowed', 'exploited_kind', 'no_proof', 'identity_rule'])
+  .describe('Why the closing gate does not prove a finding gone: other_installation = the only statement is about another installation of the product; conflict_may_cover = a statement still says this version may be affected; lost_row, row_unread = a statement about the product could not be read; distro_triage = the distribution is still assessing the CVE for the package; record_conflict = two records disagree; product_unproved = the statement names a product the software is not identified as; origin_other_build = the statement is about another build (the vendor\'s or a distribution\'s); line_not_stated = no statement names this release line; scheme_mismatch = the statement numbers versions differently; platform_unknown = the statement is limited to platforms the device does not state; version_unreadable = the installed version cannot be compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a naming rule says the CVE is about another product')
+export const Held = z.object({
+  cause: HeldCause,
+  at: iso.describe('When it was held, or its cause last changed'),
+}).describe('An open finding the data no longer detects that nothing proves gone: Vedette keeps it open (only a stated fix or a person closes it) and says why')
 export const Fix = z.object({
   key: z.string().min(1).max(400).describe('The "By fix" group (the same key on every device the same fix applies to); opaque'),
   kind: FixKind,
@@ -300,6 +307,7 @@ export const CveRow = z.object({
   safe_check: z.boolean().describe('A safe check exists for the CVE and can reach the device: a vulnerability check of the device can confirm it, rule it out, or see whether a fix holds'),
   urgency: Urgency.describe('The same urgency and reasons as the finding\'s View: the reasons line under the status'),
   verification: Verification.describe('The same verification as the finding\'s View: the confirmation line under the status'),
+  held: Held.nullable().describe('The same as the finding\'s View: the held line under the status'),
   ai: z.boolean().describe('The finding rests on the AI\'s reading of the vendor\'s statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not right?". Not set for an AI proposal a person confirmed'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const SeverityCounts = z.object({
@@ -562,6 +570,7 @@ export const View = z.object({
   verification: Verification,
   handled: Handled.nullable().describe('null while open'),
   reopened: Reopened.nullable().describe('null unless the finding is open again after a handling'),
+  held: Held.nullable().describe('null unless the finding is open and held: the data no longer detects it and nothing proves it gone'),
   fix: Fix,
   same_cve: z.array(z.object({ id: z.string(), software: SoftwareRef.nullable(), status: StatusCode })).describe('The other findings of this CVE on this device (another software line, as Java 8 beside Java 21): handling the CVE from this page acts on them too and says how many'),
   first_seen: iso,
@@ -719,6 +728,7 @@ export const Overview = z.object({
     affected: StatusCounts.describe('Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device\'s): "3 open findings on 1 device"'),
   }),
   possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),
+  held: z.array(z.object({ cause: HeldCause, count: z.number().int().min(1) })).describe('Of the open findings (devices not ignored), those held open because nothing proves them gone, by cause, the most first; empty when none'),
   input: z.number().int().min(0).describe('Devices that wait for an answer in Needs your input: one per device card or device not added that has findings; the one card of devices not added with no finding is a review and is not counted'),
   first: z.array(FirstItem).max(FIRST_TOP).describe('Fix first: the most urgent fix blocks across devices, then the most findings'),
   trend: z.array(z.number().int().min(0)).length(TREND_DAYS).describe('Open findings at the end of each of the last 30 days of the organization time zone, oldest first; the last is now'),

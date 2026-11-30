@@ -151,6 +151,27 @@
     "still_detected_pro": "Reopened: a reading newer than the patched mark still shows the affected version; only Ubuntu Pro (ESM) has the fixed package ({{date}})",
     "acceptance_expired": "Reopened: the accepted risk ended ({{date}})"
   },
+  "held": {
+    "line": "Held open: Vedette no longer detects it, but {{why}} ({{date}})",
+    "cause": {
+      "other_installation": "the only fix statement is about another installation",
+      "conflict_may_cover": "a statement still says this version may be affected",
+      "lost_row": "a statement about the product could not be read",
+      "row_unread": "a statement about the product could not be read",
+      "distro_triage": "the distribution is still assessing it",
+      "record_conflict": "two records about the product disagree",
+      "product_unproved": "the fix statement names another product",
+      "origin_other_build": "the fix statement is about another build",
+      "line_not_stated": "no fix is stated for this release line",
+      "scheme_mismatch": "the fix statement numbers versions differently",
+      "platform_unknown": "the fix statement depends on a platform this device does not state",
+      "version_unreadable": "the installed version cannot be compared",
+      "kind_not_allowed": "the source cannot prove this kind of fix",
+      "exploited_kind": "an exploited flaw needs a stated fix",
+      "no_proof": "nothing states this version is not affected",
+      "identity_rule": "only a naming rule says it is another product"
+    }
+  },
   "handled": {
     "vedette": "Vedette",
     "line": "{{status}} by {{by}} ({{date}})",

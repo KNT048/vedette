@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { FINDING_STATUSES, type FindingStatusCode } from '@/lib/statusCodes'
-import type { Urgency, Verification } from '@/features/findings/types'
+import type { Held, Urgency, Verification } from '@/features/findings/types'
 import { FindingStatusLines } from './FindingStatusLines'
 import { SeverityBadge } from './SeverityBadge'
 import { StatusBadge } from './StatusBadge'
@@ -14,7 +14,7 @@ import { asSeverity, BANDS, severityRank, type Band, type SeverityValue } from '
  *  the row in `rows` mode with its status, as on the finding's page. */
 export type CveItem = {
   cve: string; id?: string; severity?: SeverityValue | Band | null; status?: FindingStatusCode; to?: string
-  urgency?: Pick<Urgency, 'reasons' | 'internet'>; verification?: Verification
+  urgency?: Pick<Urgency, 'reasons' | 'internet'>; verification?: Verification; held?: Held | null
 }
 
 /** How many CVEs show before "+N more": the most severe first, and never more than this many even when all are Critical or High (a
@@ -63,7 +63,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
             {showStatus && i.status ? <StatusBadge code={i.status} /> : null}
             {action ? action(i) : null}
             {rows && showStatus && i.status && (i.urgency || i.verification)
-              ? <FindingStatusLines badge={false} className="basis-full" value={{ status: i.status, urgency: i.urgency, verification: i.verification }} />
+              ? <FindingStatusLines badge={false} className="basis-full" value={{ status: i.status, urgency: i.urgency, verification: i.verification, held: i.held }} />
               : null}
           </li>
         ))}

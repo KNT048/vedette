@@ -124,10 +124,6 @@ func (v Verified) Valid() bool { return v == VerifiedNo || v.rank() > 0 }
 // report is judged again at every match.
 func (v Verified) sticky() bool { return v == VerifiedScan || v == VerifiedPerson }
 
-// proofHolds reports whether f's confirmation is one the match pass never takes back (Verified.sticky): a safe check's, or a person's
-// own Confirm or answer, whatever the finding rests on. Vedette's confirmation on the version a person entered (byEntry) is judged
-// again at every match, like the device's own report: the person stated the version, the ranges decide the flaw, so a correction of
-// the ranges closes it.
 // held is the closing gate's cause an open finding is held by (Evidence.Held, TrHeld); "" when it is not held.
 func (f Finding) held() GateCause {
 	if f.Evidence == nil {
@@ -136,6 +132,13 @@ func (f Finding) held() GateCause {
 	return f.Evidence.Held
 }
 
+// recheck says the closing gate still has to look once at this close Vedette made on data alone (Evidence.Recheck).
+func (f Finding) recheck() bool { return f.Evidence != nil && f.Evidence.Recheck }
+
+// proofHolds reports whether f's confirmation is one the match pass never takes back (Verified.sticky): a safe check's, or a person's
+// own Confirm or answer, whatever the finding rests on. Vedette's confirmation on the version a person entered (byEntry) is judged
+// again at every match, like the device's own report: the person stated the version, the ranges decide the flaw, so a correction of
+// the ranges closes it.
 func (f Finding) proofHolds() bool {
 	return f.Verified.sticky() && (f.Verified != VerifiedPerson || !f.byEntry)
 }

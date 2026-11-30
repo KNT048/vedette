@@ -211,6 +211,13 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		{"a later minor after a range with no start", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
 		{"past the fix of a range with no start, its own minor", "11.0.12", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "not_affected", ""},
 		{"a line between a range with no start and the next start", "12.2.1", []Affected{upTo("11.0.0"), row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}, "undecided", CauseLineNotStated},
+		// rows that name lines by their major (every range spans majors) and a next row from the next major: the fix holds on its major
+		{"lines by major: past the fix on its own major", "153.8.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
+		{"lines by major: a range with no start up to the next major", "115.50.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0")}, "not_affected", ""},
+		{"lines by major: past the last row, its own minor", "157.0.5", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
+		{"lines by major: past the last row, a later minor", "157.3.1", []Affected{row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "undecided", CauseLineNotStated},
+		{"one range inside a major: no lines by major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.0.0", "16.4.5"), row("17.0.0", "17.0.2")}, "undecided", CauseLineNotStated},
+		{"lines by major, a gap below a next start inside the major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
 	} {
 		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",
 			Version: c.version, Source: "agent", CPE: "cpe:2.3:a:acme:search_server:" + c.version + ":*:*:*:*:*:*:*"}}}
@@ -222,10 +229,10 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 			t.Errorf("%s (%s): gate %s (%s), want %s (%s)", c.name, c.version, would, cause, c.would, c.cause)
 		}
 	}
-	if got := fixEnd("8.19.19", []string{"9.3.0", "next"}, true); got != "8.20" {
+	if got := fixEnd("8.19.19", []string{"9.3.0", "next"}, true, false); got != "8.20" {
 		t.Errorf("an unordered start: the fix's own line, got %q", got)
 	}
-	if got := fixEnd("8.19.19", []string{"v-next"}, true); got != "8.20" {
+	if got := fixEnd("8.19.19", []string{"v-next"}, true, false); got != "8.20" {
 		t.Errorf("only an unordered start: got %q", got)
 	}
 }

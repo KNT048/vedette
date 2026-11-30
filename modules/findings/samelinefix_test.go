@@ -157,3 +157,38 @@ func TestGate_AnAffectedRowStillCoversEveryPlatform(t *testing.T) {
 		t.Errorf("gate %s (%s), want affected on Windows", d.State, d.Cause)
 	}
 }
+
+// A fix that is a patch of a minor's first release, written with a fourth number or a suffix (6.3.0.2, 16.4.0-2), is a fix on that
+// minor's maintenance branch, as 11.2.9 is: a later minor of the line may have shipped before it, exploited or not.
+func TestSameLineFix_APatchOfAMinorsFirstReleaseProvesNoLaterMinor(t *testing.T) {
+	t.Parallel()
+	lines := func(names ...string) []ProductReleases {
+		pr := ProductReleases{Product: widgetRef}
+		for _, n := range names {
+			pr.Lines = append(pr.Lines, ReleaseLine{Line: n, Released: day("2026-01-06")})
+		}
+		return []ProductReleases{pr}
+	}
+	for _, tc := range []struct {
+		name, version string
+		rel           []ProductReleases
+		rows          []VersionRange
+	}{
+		{"a fourth number", "6.4.0", lines("2.5", "6", "7"), []VersionRange{{StartIncl: "2.0.0", EndExcl: "2.5.33"}, {EndExcl: "6.3.0.2"},
+			{StartIncl: "7.0.0", EndExcl: "7.0.1"}}},
+		{"a suffix", "16.5.1", lines("15", "16", "17"), []VersionRange{{EndExcl: "16.4.0-2"}, {StartIncl: "17.0.0", EndExcl: "17.1.0"}}},
+	} {
+		for _, exploited := range []bool{false, true} {
+			v := Vuln{CVE: "CVE-2099-0505", NVDAnswered: true, Published: uncNew, Releases: tc.rel}
+			for _, r := range tc.rows {
+				v.Affected = append(v.Affected, Affected{CPE: widgetCPE, Range: r})
+			}
+			if exploited {
+				v.Vendor, v.Product = "Acme", "Widget Server"
+			}
+			if out, d := gateOf(t, widgetAsset(tc.version), v); d.State == GateNotAffected {
+				t.Errorf("%s (exploited %v): matcher %v, gate closes by %+v", tc.name, exploited, out, d.By)
+			}
+		}
+	}
+}

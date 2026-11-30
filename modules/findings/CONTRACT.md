@@ -878,8 +878,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   across lines, never on a line the data does not name: no hand table names a line. It never closes a version the release-line rule
   holds undecided on the same rows (`TestGateShadow_AFixHoldsOnItsOwnLine` runs every case again with the lines named by major and by
   two numbers): never when two rows start inside the line on different minors (the vendor patches minors in parallel) or a row starts
-  at the fix; and on a later minor than the fix's only for a fix that is a release of the line itself (x.y.0, as 153.3.0), from a row
-  that does not start inside the line, below a later row's start: never past a patch fix (11.3.2 past 11.2.9; 11.1.2 past 11.0.9), a
+  at the fix; and on a later minor than the fix's only for a fix that is a release of the line itself (exactly three numbers ending in 0, as 153.3.0), from a row
+  that does not start inside the line, below a later row's start: never past a patch fix (11.3.2 past 11.2.9; 11.1.2 past 11.0.9; 6.4.0 past 6.3.0.2 or a suffix as 16.4.0-2), a
   two-number fix (15.20 past 15.19), a row spanning the line's first minor (16.4.2 past 16.0.0 to 16.1.0) or every row (157.3.1 past
   rows up to 157.0.0). `TestSameLineFix_*`.
   A pair every reading of the record decides not affected (`everyReading`) is read by the gate only from the statement its readings

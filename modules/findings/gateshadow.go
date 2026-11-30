@@ -572,8 +572,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 //
 // A version on a later minor of the line than the fix's (two numbers) is proved only where the fix is a release of the line itself,
 // as Firefox ESR 153.3.0 is (its minors count the line's releases), and the rows bound the line from above:
-//   - a fix that is a patch of its minor (11.2.9, 11.0.9: a third number above 0) is a fix on that minor's maintenance branch, and a
-//     two-number fix (15.19) may be a minor line of its own: a later minor (11.3.2, 15.20) may have shipped before it;
+//   - a fix that is a patch of its minor (11.2.9, 11.0.9: a third number above 0; 6.3.0.2, 16.4.0-2: a fourth number or a suffix
+//     after x.y.0) is a fix on that minor's maintenance branch, and a two-number fix (15.19) may be a minor line of its own: a later
+//     minor (11.3.2, 6.4.0, 15.20) may have shipped before it. Only a fix of exactly three numbers ending in 0 is a release of the line;
 //   - a fix row that starts inside the line (16.0.0 to 16.1.0) speaks for the minors it spans, not for the later ones (16.4.2);
 //   - past every row (no row starts above the fix: 157.3.1 past rows up to 157.0.0), the release-line rule holds a fix to its own
 //     two-number line whatever the lines are named, so this proof does too.
@@ -598,7 +599,7 @@ func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSou
 	next := nextStart(fix, starts)
 	if lineOfVersion(ver) != lineOfVersion(fix) { // a later minor of the line than the fix's
 		n := leadingNumbers(fix, 3)
-		if len(n) < 3 || n[2] > 0 || next == "" || startsOnLine(v.Releases, ref, line, rangeStarts(r)) {
+		if len(n) < 3 || fix != fmt.Sprintf("%d.%d.0", n[0], n[1]) || next == "" || startsOnLine(v.Releases, ref, line, rangeStarts(r)) {
 			return Proof{}, false
 		}
 	}

@@ -167,12 +167,23 @@ func (m *Manager) launch(s starting) {
 		return // the row stays running: the next start recovers it
 	}
 	ctx, cancel := context.WithCancelCause(context.WithValue(m.base, idKey{}, s.id))
-	m.live[s.id] = cancel
+	ex := &executor{cancel: cancel}
+	m.live[s.id] = ex
 	m.runs.Add(1)
 	m.mu.Unlock()
+	// leave takes this execution out of the live map, and only this one: once its end is recorded the run may be queued and started
+	// again (by its own Ended, or by anyone) before this goroutine returns, and the new execution's entry must stay for Stop to find.
+	leave := func() {
+		m.mu.Lock()
+		if m.live[s.id] == ex {
+			delete(m.live, s.id)
+		}
+		m.mu.Unlock()
+	}
 	go func() {
 		defer m.runs.Done()
 		defer cancel(nil)
+		defer leave()
 		// A stop that came between the start and this point found no executor and recorded the end itself.
 		var st Status
 		if err := m.cfg.DB.Reader().QueryRowContext(ctx, `SELECT status FROM core_run WHERE id = ?`, s.id).Scan(&st); err == nil && !st.Live() {
@@ -181,24 +192,36 @@ func (m *Manager) launch(s starting) {
 		x := &Exec{m: m, id: s.id, Resumed: s.resumed}
 		res, err := m.execute(ctx, s.kind, x)
 		res.NotBegun = res.NotBegun && !s.resumed // a run that began before keeps its start
-		// The executor leaves the live map only once its end is recorded: a stop in between finds it (and its stopping row is
-		// then ended by finish) instead of recording a stop over work that finished.
-		defer func() {
-			m.mu.Lock()
-			delete(m.live, s.id)
-			m.mu.Unlock()
-		}()
 		if errors.Is(context.Cause(ctx), errShutdown) {
 			return // left running on purpose: Recover records it at the next start
 		}
-		if ferr := m.finish(context.WithoutCancel(ctx), s.id, res, err, errors.Is(context.Cause(ctx), errStopAsked)); ferr != nil {
+		// The executor leaves the live map only once its end is recorded: a stop in between finds it (and its stopping row is
+		// then ended by finish) instead of recording a stop over work that finished.
+		ferr := m.finish(context.WithoutCancel(ctx), s.id, res, err, errors.Is(context.Cause(ctx), errStopAsked))
+		leave()
+		if ferr != nil {
 			m.cfg.Log.Error("runs: could not record the end of a run", "run", s.id, "error", ferr)
+		} else if s.kind.Ended != nil {
+			m.callEnded(context.WithoutCancel(ctx), s.kind, s.id)
 		}
 		if m.ended != nil {
 			m.ended(s.id)
 		}
 		m.Kick()
 	}()
+}
+
+// executor is one execution of a run in this process, as the live map holds it.
+type executor struct{ cancel context.CancelCauseFunc }
+
+// callEnded calls the kind's Ended and turns a panic into a log line: it runs on the run's goroutine, outside execute's recover.
+func (m *Manager) callEnded(ctx context.Context, k Kind, id string) {
+	defer func() {
+		if p := recover(); p != nil {
+			m.cfg.Log.ErrorContext(ctx, "runs: the end hook of a run panicked", "run", id, "kind", k.key(), "panic", p, "stack", string(debug.Stack()))
+		}
+	}()
+	k.Ended(ctx, id)
 }
 
 // execute calls the kind's Run and turns a panic into a failure.

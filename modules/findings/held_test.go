@@ -111,14 +111,11 @@ func TestReconcile_AFindingNothingProvesGoneIsHeld(t *testing.T) {
 	})
 }
 
-// widgetCVE and widgetCPE are the CVE and product of the held tests: Acme Widget Server, a product no audit names.
-const (
-	widgetCVE = "CVE-2026-1001"
-	widgetCPE = "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*"
-)
+// widgetCVE is the CVE of the held tests, on Acme Widget Server (widgetCPE), a product no audit names.
+const widgetCVE = "CVE-2026-1001"
 
-// widgetVuln is widgetCVE with NVD's rows for Acme Widget Server; exploited, as an exploited list names it.
-func widgetVuln(exploited bool, rows ...VersionRange) Vuln {
+// heldVuln is widgetCVE with NVD's rows for Acme Widget Server; exploited, as an exploited list names it.
+func heldVuln(exploited bool, rows ...VersionRange) Vuln {
 	v := Vuln{CVE: widgetCVE, NVDAnswered: true}
 	for _, r := range rows {
 		v.Affected = append(v.Affected, Affected{CPE: widgetCPE, Range: r})
@@ -160,8 +157,8 @@ func TestHeld_RemovedSoftwareEndsAHeldFindingWhoseCVELeftTheSet(t *testing.T) {
 	t.Parallel()
 	for _, exploited := range []bool{false, true} {
 		e, a := widgetWorld(t)
-		widgetPass(t, e, a, widgetVuln(exploited, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
-		if f := widgetPass(t, e, a, widgetVuln(exploited, widgetOtherLines...)); f.held() == "" {
+		widgetPass(t, e, a, heldVuln(exploited, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
+		if f := widgetPass(t, e, a, heldVuln(exploited, widgetOtherLines...)); f.held() == "" {
 			t.Fatalf("exploited %v, setup: %+v, want held", exploited, f)
 		}
 		if f := widgetPass(t, e, a); f.State != StateOpen || f.held() == "" {
@@ -180,8 +177,8 @@ func TestHeld_RemovedSoftwareEndsAHeldFindingWhoseCVELeftTheSet(t *testing.T) {
 func TestHeld_MarkPatchedNeedsNoConfirmation(t *testing.T) {
 	t.Parallel()
 	e, a := widgetWorld(t)
-	widgetPass(t, e, a, widgetVuln(true, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
-	f := widgetPass(t, e, a, widgetVuln(true, widgetOtherLines...))
+	widgetPass(t, e, a, heldVuln(true, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
+	f := widgetPass(t, e, a, heldVuln(true, widgetOtherLines...))
 	if f.held() == "" {
 		t.Fatalf("setup: %+v", f)
 	}
@@ -283,11 +280,11 @@ func TestHeld_AnOlderDataCloseIsAskedOfTheGateOnce(t *testing.T) {
 	for _, exploited := range []bool{false, true} {
 		t.Run(map[bool]string{false: "not exploited", true: "exploited"}[exploited], func(t *testing.T) {
 			t.Parallel()
-			nothing := widgetVuln(exploited, widgetOtherLines...)                               // states no fix on the 3.2 line
-			proves := widgetVuln(exploited, VersionRange{StartIncl: "3.2.0", EndExcl: "3.2.3"}) // fixed in 3.2.3 on its line
+			nothing := heldVuln(exploited, widgetOtherLines...)                               // states no fix on the 3.2 line
+			proves := heldVuln(exploited, VersionRange{StartIncl: "3.2.0", EndExcl: "3.2.3"}) // fixed in 3.2.3 on its line
 			setup := func(t *testing.T) (*env, *Asset) {
 				e, a := widgetWorld(t)
-				widgetPass(t, e, a, widgetVuln(exploited, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
+				widgetPass(t, e, a, heldVuln(exploited, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
 				legacy(t, e)
 				return e, a
 			}
@@ -346,8 +343,8 @@ func TestHeld_AnOlderDataCloseIsAskedOfTheGateOnce(t *testing.T) {
 func TestHeld_TheCauseIsShownAndCountedOnHome(t *testing.T) {
 	t.Parallel()
 	e, a := widgetWorld(t)
-	widgetPass(t, e, a, widgetVuln(true, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
-	f := widgetPass(t, e, a, widgetVuln(true, widgetOtherLines...))
+	widgetPass(t, e, a, heldVuln(true, VersionRange{StartIncl: "3.0", EndExcl: "3.3"}))
+	f := widgetPass(t, e, a, heldVuln(true, widgetOtherLines...))
 	if f.held() == "" {
 		t.Fatalf("setup: %+v", f)
 	}

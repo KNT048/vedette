@@ -23,11 +23,12 @@ func keepStatements(tx *sql.Tx) func() {
 	return func() { kept.Delete(tx) }
 }
 
-// execKept runs query in tx, with the statement tx keeps (prepared on its first use) inside a service write, else as a plain exec.
-func execKept(ctx context.Context, tx *sql.Tx, query string, args ...any) (sql.Result, error) {
+// execKept runs query in tx, with the statement tx keeps inside a service write, else as a plain exec.
+func execKept(ctx context.Context, tx *sql.Tx, query string, args ...any) error {
 	v, ok := kept.Load(tx)
 	if !ok {
-		return tx.ExecContext(ctx, query, args...)
+		_, err := tx.ExecContext(ctx, query, args...)
+		return err
 	}
 	ts := v.(*txStatements)
 	ts.mu.Lock()
@@ -36,10 +37,11 @@ func execKept(ctx context.Context, tx *sql.Tx, query string, args ...any) (sql.R
 		var err error
 		if st, err = tx.PrepareContext(ctx, query); err != nil {
 			ts.mu.Unlock()
-			return nil, err
+			return err
 		}
 		ts.m[query] = st
 	}
 	ts.mu.Unlock()
-	return st.ExecContext(ctx, args...)
+	_, err := st.ExecContext(ctx, args...)
+	return err
 }

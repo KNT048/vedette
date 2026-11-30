@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
-import { useModuleEnabled } from '@/lib/modules'
+import { useInstallKind, useModuleEnabled } from '@/lib/modules'
 import { ApproverIdentities } from '@/features/response/ApproverIdentities'
 import { toast } from 'sonner'
 import { PageHeader, Section, KeyValue, Notice } from '@/components/common/PageHeader'
@@ -92,6 +92,7 @@ function TwoFactor({ a }: { a: Account }) {
   const [code, setCode] = useState('')
   const [codeErr, setCodeErr] = useState<string | null>(null)
   const [askOff, setAskOff] = useState(false)
+  const installKind = useInstallKind()
   const [pw, setPw] = useState('')
   const [pwErr, setPwErr] = useState<string | null>(null)
   // The current password, asked once on the choice screen and sent with either start call (and with "send a new code").
@@ -143,7 +144,10 @@ function TwoFactor({ a }: { a: Account }) {
                 <p className="text-meta text-muted">{t('account.twofa.lostAdmin')}</p>
                 <InfoTip topic={t('account.twofa.lostAdminCommand')}>{t('account.twofa.lostAdminInfo')}</InfoTip>
               </div>
-              <CodeBlock label={t('account.twofa.lostAdminCommand')} code={`sudo podman exec vedette-core /vedette reset-admin ${shellQuote(a.user.email)}`} wrapOnPhone />
+              {installKind ? (
+                <CodeBlock label={t('account.twofa.lostAdminCommand')} code={`${installKind === 'container' ? 'docker' : 'sudo podman'} exec vedette-core /vedette reset-admin ${shellQuote(a.user.email)}`} wrapOnPhone />
+              ) : null}
+              {installKind === 'container' ? <p className="text-meta text-muted">{t('account.twofa.lostAdminPodman')}</p> : null}
             </div>
           ) : <p className="text-meta text-muted">{t('account.twofa.lostUser')}</p>}
           <div><Button variant="danger" onClick={() => { setPw(''); setPwErr(null); setAskOff(true) }}>{t('account.twofa.turnOff')}</Button></div>

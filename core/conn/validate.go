@@ -60,7 +60,6 @@ var (
 	userRE          = regexp.MustCompile(`^[^\s\p{Z}:\p{Cc}\p{Cf}]{1,64}$`)
 	sshTargetRE     = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}(:\d{1,5})?$`)
 	hostNameRE      = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9._-]*[a-zA-Z0-9])?$`)
-	numericHost     = regexp.MustCompile(`(?i)^(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+))*$`)
 	typedHostRE     = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*://(?:[^/@?#]*@)?(\[[^\]]*\]|[^/:?#]*)`)
 	sshPortSufRE    = regexp.MustCompile(`:\d{1,5}$`)
 	encodedSlashDot = regexp.MustCompile(`(?i)%(2f|5c|2e)`)
@@ -278,7 +277,7 @@ func checkTarget(target string, ssh bool, box []netip.Prefix) *apierr.Error {
 			return refusal(why)
 		}
 		norm := strings.ToLower(u.Hostname())
-		if !strings.Contains(norm, ":") && !numericHost.MatchString(norm) && !hostNameRE.MatchString(norm) {
+		if !strings.Contains(norm, ":") && !netguard.NumericHost(norm) && !hostNameRE.MatchString(norm) {
 			return bad("invalid_target", notValid, "target")
 		}
 		host = norm
@@ -331,12 +330,11 @@ func refusedHost(raw string, box []netip.Prefix) string {
 		}
 		return refusedAddr(a, box)
 	}
-	if numericHost.MatchString(h) {
-		a, err := netip.ParseAddr(h)
-		if err != nil || !a.Is4() {
+	if netguard.NumericHost(h) {
+		if netguard.NonStandardNumericHost(h) {
 			return "a numeric host name written in a non-standard way (use the usual dotted form, like 192.168.10.1)"
 		}
-		return refusedAddr(a, box)
+		return refusedAddr(netip.MustParseAddr(h), box)
 	}
 	return ""
 }

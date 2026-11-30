@@ -23,6 +23,8 @@ import (
 //   - a background job (actor "system") that runs on exactly the same input more than RepeatLimit times a day is refused for the rest
 //     of the day: that is a retry, a restart or a scheduler going round, not new work (counted in ai_run_key, so a restart does not
 //     reset it);
+//   - the questions of one Ask conversation together stop at ConversationLimit tokens: a follow-up past it is refused, and one that
+//     would pass it is cut by its run meter (the smaller of the run limit and what the conversation has left);
 //   - when the whole box used more than HourlyLimit tokens in the last hour, background jobs pause until an administrator resumes
 //     them, and the alert channels say so once; what a person asks still runs, within the run limit.
 //
@@ -33,7 +35,10 @@ const (
 	DefaultRunLimit    = 1_000_000
 	DefaultRepeatLimit = 5
 	DefaultHourlyLimit = 5_000_000
-	maxRepeatLimit     = 1_000
+	// DefaultConversationLimit is the tokens of one Ask conversation's questions together: a few questions with tools each, well
+	// above what a conversation of AskTurns ordinary questions uses, and a bound on one that is long and heavy.
+	DefaultConversationLimit = 3_000_000
+	maxRepeatLimit           = 1_000
 )
 
 // ErrRunLimit means a run of a job reached the most tokens one run may use: nothing more is sent for it.
@@ -41,9 +46,11 @@ var ErrRunLimit = errors.New("ai: this run used the most tokens one run may use"
 
 // runMeter counts the tokens of one run, across every request it sends.
 type runMeter struct {
-	mu    sync.Mutex
-	limit int
-	spent int
+	mu       sync.Mutex
+	limit    int
+	spent    int
+	spentIn  int
+	spentOut int
 }
 
 type runMeterKey struct{}
@@ -81,6 +88,7 @@ func (m *runMeter) add(tokensIn, tokensOut int) {
 	}
 	m.mu.Lock()
 	m.spent = satAdd(m.spent, satAdd(max(tokensIn, 0), max(tokensOut, 0)))
+	m.spentIn, m.spentOut = satAdd(m.spentIn, max(tokensIn, 0)), satAdd(m.spentOut, max(tokensOut, 0))
 	m.mu.Unlock()
 }
 

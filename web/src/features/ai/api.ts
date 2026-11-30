@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
+import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
 
 /** enabled false: not asked (the AI module is off, so /ai/config is 404). */
 export const useAiConfig = (enabled = true) => useQuery({ queryKey: ['ai', 'config'], queryFn: () => api.get<AiConfigView>('/ai/config'), enabled })
@@ -47,11 +47,20 @@ export const fetchSuggestion = (internalOnly: boolean) => api.get<Assignments>(`
 /** enabled false (every read below): not asked while the AI module is off, when its routes are 404 (S-CORE-9). */
 export const useUsage = (enabled = true) => useQuery({ queryKey: ['ai', 'usage'], queryFn: () => api.get<Usage>('/ai/usage'), enabled })
 export const useRuns = () => useQuery({ queryKey: ['ai', 'runs'], queryFn: () => api.get<{ items: AiRun[] }>('/ai/runs') })
-export const useAsks = (enabled = true) => useQuery({ queryKey: ['ai', 'asks'], queryFn: () => api.get<{ items: AskResult[] }>('/ai/asks'), enabled })
+/** The signed-in person's own conversations, the most recently used first (S-AI-5). */
+export const useConversations = (enabled = true) => useQuery({ queryKey: ['ai', 'conversations'], queryFn: () => api.get<{ items: Conversation[] }>('/ai/conversations'), enabled })
+export const useConversation = (id: string | null) =>
+  useQuery({ queryKey: ['ai', 'conversations', id], queryFn: () => api.get<ConversationDetail>(`/ai/conversations/${encodeURIComponent(id!)}`), enabled: !!id })
 
+/** A question, as a new conversation or the next turn of one (conversation_id). */
 export function useAsk() {
   const done = useInvalidateAi()
-  return useMutation({ mutationFn: (question: string) => api.post<AskResult>('/ai/ask', { question }), onSettled: done })
+  return useMutation({ mutationFn: (b: { question: string; conversation_id?: string }) => api.post<AskResult>('/ai/ask', b), onSettled: done })
+}
+
+export function useDeleteConversation() {
+  const done = useInvalidateAi()
+  return useMutation({ mutationFn: (id: string) => api.del<{ deleted: number }>(`/ai/conversations/${encodeURIComponent(id)}`), onSuccess: done })
 }
 
 export const useCveCached = (cve: string) =>

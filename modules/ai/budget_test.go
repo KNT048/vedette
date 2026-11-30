@@ -2,6 +2,7 @@ package ai_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -402,6 +403,11 @@ func TestAnyBudgetOrUnlimited(t *testing.T) {
 	if got := a.want("PUT", "/ai/config", "admin", huge, 200, ""); got["monthly_budget"] != float64(5_000_000_000_000) {
 		t.Fatalf("a very large budget = %v", got["monthly_budget"])
 	}
+	// the largest a browser keeps exact is taken, one more is not
+	if got := a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":9007199254740991,"redact_pii":true}`, 200, ""); got["monthly_budget"] != float64(1<<53-1) {
+		t.Fatalf("the largest budget = %v", got["monthly_budget"])
+	}
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":9007199254740992,"redact_pii":true}`, 400, "")
 	id := a.addProfile(strings.Replace(cloudBody("Claude", keyA), `"monthly_budget":60000`, `"monthly_budget":1000`, 1))["id"].(string)
 	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"explain-finding": {id, ""}}), 200, "")
 	a.fake.setAnswer(goodExplain)
@@ -451,5 +457,21 @@ func TestAnyBudgetOrUnlimited(t *testing.T) {
 	}
 	if !strings.Contains(raw, `"budget":0`) || !strings.Contains(raw, `"monthly_budget":150000000`) {
 		t.Fatalf("stored config = %s", raw)
+	}
+}
+
+// A stored setting is read over the defaults: "budget" when it is there (0 = unlimited), else "monthly_budget" of an earlier
+// release, else the default stays.
+func TestStoredBudgetIsReadOverTheDefault(t *testing.T) {
+	for raw, want := range map[string]int{
+		`{"tier":"med","redact_pii":true}`:                                                   ai.DefaultMonthlyBudget,
+		`{"tier":"med","redact_pii":true,"monthly_budget":250000}`:                           250_000,
+		`{"tier":"med","redact_pii":true,"monthly_budget":150000000,"budget":0}`:             0,
+		`{"tier":"med","redact_pii":true,"monthly_budget":150000000,"budget":5000000000000}`: 5_000_000_000_000,
+	} {
+		s := ai.DefaultSettings()
+		if err := json.Unmarshal([]byte(raw), &s); err != nil || s.MonthlyBudget != want {
+			t.Errorf("%s: budget %d %v, want %d", raw, s.MonthlyBudget, err, want)
+		}
 	}
 }

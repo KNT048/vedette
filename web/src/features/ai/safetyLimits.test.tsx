@@ -13,6 +13,7 @@ describe('ai: safety limits (S-AI-4)', () => {
     renderApp('/settings/ai')
     const form = await screen.findByRole('form', { name: 'Safety limits' })
     expect(within(form).getByLabelText('Tokens a run')).toHaveValue(1_000_000)
+    expect(within(form).getByLabelText('Tokens a conversation')).toHaveValue(3_000_000)
     expect(within(form).getByLabelText('Runs a day')).toHaveValue(5)
     expect(within(form).getByLabelText('Tokens an hour')).toHaveValue(5_000_000)
     const run = within(form).getByLabelText('Tokens a run')
@@ -25,7 +26,7 @@ describe('ai: safety limits (S-AI-4)', () => {
     await user.click(within(form).getByRole('switch', { name: 'Runs a day on the same input' }))
     expect(within(form).queryByLabelText('Runs a day')).toBeNull()
     await user.click(within(form).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(aiLimitsStore.get()).toMatchObject({ run_limit: 40_000_000, repeat_limit: null, hourly_limit: 5_000_000 }))
+    await waitFor(() => expect(aiLimitsStore.get()).toMatchObject({ run_limit: 40_000_000, conversation_limit: 3_000_000, repeat_limit: null, hourly_limit: 5_000_000 }))
     expect(aiConfigStore.get().monthly_budget).toBeNull() // saving the limits keeps the budget as it is
   })
 

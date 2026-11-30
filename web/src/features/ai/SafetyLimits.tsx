@@ -12,10 +12,10 @@ import { useResumeBackground, useSaveConfig } from './api'
 import { ActionError } from './parts'
 import type { AiConfigView } from './types'
 
-const LIMITS = ['run_limit', 'repeat_limit', 'hourly_limit'] as const
+const LIMITS = ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const
 type LimitKey = (typeof LIMITS)[number]
-const DEFAULTS: Record<LimitKey, number> = { run_limit: 1_000_000, repeat_limit: 5, hourly_limit: 5_000_000 }
-const MAX: Record<LimitKey, number> = { run_limit: Number.MAX_SAFE_INTEGER, repeat_limit: 1000, hourly_limit: Number.MAX_SAFE_INTEGER }
+const DEFAULTS: Record<LimitKey, number> = { run_limit: 1_000_000, conversation_limit: 3_000_000, repeat_limit: 5, hourly_limit: 5_000_000 }
+const MAX: Record<LimitKey, number> = { run_limit: Number.MAX_SAFE_INTEGER, conversation_limit: Number.MAX_SAFE_INTEGER, repeat_limit: 1000, hourly_limit: Number.MAX_SAFE_INTEGER }
 
 /**
  * S-AI-4: the safety limits against AI spending that never stops (modules/ai guards.go). They hold whatever the monthly budget is,
@@ -26,8 +26,8 @@ export function SafetyLimits({ cfg }: { cfg: AiConfigView }) {
   const { t } = useTranslation('ai')
   const admin = useCan('admin')
   const save = useSaveConfig()
-  const [on, setOn] = useState<Record<LimitKey, boolean>>({ run_limit: cfg.run_limit != null, repeat_limit: cfg.repeat_limit != null, hourly_limit: cfg.hourly_limit != null })
-  const [val, setVal] = useState<Record<LimitKey, string>>({ run_limit: String(cfg.run_limit ?? DEFAULTS.run_limit), repeat_limit: String(cfg.repeat_limit ?? DEFAULTS.repeat_limit), hourly_limit: String(cfg.hourly_limit ?? DEFAULTS.hourly_limit) })
+  const [on, setOn] = useState<Record<LimitKey, boolean>>(() => Object.fromEntries(LIMITS.map((k) => [k, cfg[k] != null])) as Record<LimitKey, boolean>)
+  const [val, setVal] = useState<Record<LimitKey, string>>(() => Object.fromEntries(LIMITS.map((k) => [k, String(cfg[k] ?? DEFAULTS[k])])) as Record<LimitKey, string>)
   const [errs, setErrs] = useState<Partial<Record<LimitKey, string>>>({})
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   function submit(e: React.FormEvent) {
@@ -47,7 +47,7 @@ export function SafetyLimits({ cfg }: { cfg: AiConfigView }) {
     <form id="ai-limits" onSubmit={submit} noValidate aria-label={t('limits.title')}>
       <Section title={t('limits.title')} description={t('limits.description')} info={t('limits.info')} stories={['S-AI-4']}>
         {cfg.paused ? <PausedNotice cfg={cfg} /> : null}
-        <div className="grid gap-5 sm:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2">
           {LIMITS.map((k) => (
             <div key={k} className="grid content-start gap-2">
               <div className="flex items-start gap-3">

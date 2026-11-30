@@ -3,6 +3,8 @@
 // hash-chained activity log. It has no HTTP, no database and no scheduler; the module wiring connects it to core.
 package ai
 
+import "strconv"
+
 // Job is one of the eleven AI jobs (INV-2).
 type Job string
 
@@ -115,6 +117,14 @@ const (
 
 // ValidMonthlyBudget reports whether n is allowed as a set shared budget or a set per-profile limit (0, none, is checked apart).
 func ValidMonthlyBudget(n int) bool { return n >= MinMonthlyBudget && n <= MaxMonthlyBudget }
+
+// budgetText is a budget for the audit log: its number, or "unlimited".
+func budgetText(n int) string {
+	if n <= 0 {
+		return "unlimited"
+	}
+	return strconv.Itoa(n)
+}
 
 // budgetOrNil is a budget as the API shows it: null for unlimited (0).
 func budgetOrNil(n int) *int {

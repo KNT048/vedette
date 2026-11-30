@@ -231,8 +231,9 @@ export const TemplateList = z.object({ items: z.array(Template) })
 // ---- Block list ----
 export const BlockEntry = z.object({ value: z.string(), source: z.string(), reason: z.string(), added_at: iso, expires_at: iso.nullable() })
 export const Blocklist = z.object({
-  url: z.string().describe('Tokenised LAN address your firewall pulls'), token_last4: z.string(), entries: z.array(BlockEntry),
+  url: z.string().describe('Tokenised LAN address your firewall pulls; empty when token_lost'), token_last4: z.string(), entries: z.array(BlockEntry),
   last_fetch: z.object({ at: iso, from: z.string() }).nullable(),
+  token_lost: z.boolean().describe('The token was sealed under another master key (a backup restored without its decryption key): no url, the firewall keeps pulling the address that ends in token_last4 until Regenerate'),
 })
 
 // ---- Log ----

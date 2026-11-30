@@ -176,17 +176,18 @@ type ConfigView struct {
 	ResearchUsedMonth int                         `json:"research_used_month"`
 	ResearchEstimates map[string]ResearchEstimate `json:"research_estimates"`
 	// The safety limits (guards.go), null = off, the tokens of the last hour and the pause of background jobs (null while they run).
-	RunLimit       *int       `json:"run_limit"`
-	RepeatLimit    *int       `json:"repeat_limit"`
-	HourlyLimit    *int       `json:"hourly_limit"`
-	LastHourTokens int        `json:"last_hour_tokens"`
-	Paused         *PauseView `json:"paused"`
+	RunLimit          *int       `json:"run_limit"`
+	RepeatLimit       *int       `json:"repeat_limit"`
+	HourlyLimit       *int       `json:"hourly_limit"`
+	ConversationLimit *int       `json:"conversation_limit"`
+	LastHourTokens    int        `json:"last_hour_tokens"`
+	Paused            *PauseView `json:"paused"`
 }
 
 // Config returns the settings. Tier is the configured level (the monthly budget never lowers it).
 func (s *Service) Config(ctx context.Context) ConfigView {
 	sn := s.snap.Load()
-	v := ConfigView{RunLimit: budgetOrNil(sn.cfg.RunLimit), RepeatLimit: budgetOrNil(sn.cfg.RepeatLimit), HourlyLimit: budgetOrNil(sn.cfg.HourlyLimit), Paused: s.pauseView(ctx),
+	v := ConfigView{RunLimit: budgetOrNil(sn.cfg.RunLimit), RepeatLimit: budgetOrNil(sn.cfg.RepeatLimit), HourlyLimit: budgetOrNil(sn.cfg.HourlyLimit), ConversationLimit: budgetOrNil(sn.cfg.ConversationLimit), Paused: s.pauseView(ctx),
 		Tier: s.meter.Tier(), MonthlyBudget: budgetOrNil(sn.cfg.MonthlyBudget), MonthUsed: s.meter.Used(), RenewsOn: s.meter.Renews().Format("2006-01-02"), RedactPII: s.redactPII(),
 		TierEstimates: map[Tier]*int{}, JobsReady: make(map[string]bool, len(Jobs()))}
 	for _, p := range sn.profiles {
@@ -241,7 +242,7 @@ func (s *Service) SetConfig(ctx context.Context, who string, in Settings) (Confi
 		if err := saveHookSwitch(ctx, tx, HookBlockPII, in.RedactPII); err != nil {
 			return err
 		}
-		return s.auditTx(ctx, tx, who, "ai.config", "tier", fmt.Sprintf("tier=%s, monthly_budget=%d, redact_pii=%t, auto_read=%t, daily_reads=%d, research_mode=%s, research_share=%d", in.Tier, in.MonthlyBudget, in.RedactPII,
+		return s.auditTx(ctx, tx, who, "ai.config", "tier", fmt.Sprintf("tier=%s, monthly_budget=%s, redact_pii=%t, auto_read=%t, daily_reads=%d, research_mode=%s, research_share=%d", in.Tier, budgetText(in.MonthlyBudget), in.RedactPII,
 			!in.AutoReadOff, in.dailyReads(), cmpStr(in.ResearchMode, ResearchBalanced), in.researchShare()))
 	})
 	if err != nil {

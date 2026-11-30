@@ -95,7 +95,8 @@ type sealedCA struct {
 // read looks at the sealed CA rows, newest first, and takes the first that decrypts under this master key. A row that does not
 // decrypt (a wrong or regenerated master key) is never overwritten (M1): a new CA is sealed in a row of its own, and putting the
 // right key back finds the old CA again, since the newer row does not decrypt under it. A row that decrypts but does not parse or
-// cannot cover a new leaf is replaced in place. Only a database failure is an error.
+// cannot cover a new leaf is replaced in place. A row of another key version is not a lost CA (secrets.IsWrongKey is the only
+// "lost"): it is an error, so a rollback never gives enrolled agents a new CA. Otherwise only a database failure is an error.
 func (s *boxCAStore) read(ctx context.Context, q coredb.DBTX, now time.Time) (sealedCA, error) {
 	// ponytail: a hand-written query (sqlc's GetSecretIDByPurpose takes the oldest row); move it to core/store/queries if a second caller needs it.
 	rows, err := q.QueryContext(ctx, `SELECT id FROM core_secret WHERE purpose = ? ORDER BY created_at DESC, id DESC`, boxCAPurpose)
@@ -117,8 +118,10 @@ func (s *boxCAStore) read(ctx context.Context, q coredb.DBTX, now time.Time) (se
 	for _, id := range ids {
 		plain, err := s.op.Open(ctx, q, id)
 		switch {
-		case errors.Is(err, secrets.ErrDecrypt):
+		case secrets.IsWrongKey(err):
 			continue
+		case errors.Is(err, secrets.ErrDecrypt): // another key version (a newer core's row, after a rollback): not lost, never replaced
+			return sealedCA{}, fmt.Errorf("tls: box CA: row %s was sealed under another key version; it is kept, start the version of Vedette that wrote it", id)
 		case err != nil:
 			return sealedCA{}, fmt.Errorf("tls: box CA: %w", err)
 		}

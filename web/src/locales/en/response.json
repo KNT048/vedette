@@ -363,6 +363,8 @@
     "pushTitle": "Push instead of pull",
     "pushBody": "When the firewall cannot fetch a list, Vedette can change it through a connection.",
     "pushBodyInfo": "It uses an API or SSH connection (Settings → Connections) with the action Block an IP address on the office firewall. Push needs a write credential on the firewall, so it needs your approval each time unless you set the rule to automatic.",
+    "lostTitle": "This box cannot show the block list address",
+    "lostBody": "It was restored without the decryption key, so the address your firewall uses (token ending in {{last4}}) cannot be read here. The firewall keeps pulling it and the list below stays in force. Regenerate the token to see a new address, then paste it into the firewall.",
     "regenerateTitle": "Regenerate the token?",
     "regenerateBody": "The current address stops working at once; update it on your firewall.",
     "regenerated": "New token created"

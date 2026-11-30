@@ -15,6 +15,71 @@ import (
 	"github.com/ogen-go/ogen/validate"
 )
 
+// AiDeleteAiConversationsIDParams is parameters of ai_delete_ai_conversations_id operation.
+type AiDeleteAiConversationsIDParams struct {
+	ID string
+}
+
+func unpackAiDeleteAiConversationsIDParams(packed middleware.Parameters) (params AiDeleteAiConversationsIDParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeAiDeleteAiConversationsIDParams(args [1]string, argsEscaped bool, r *http.Request) (params AiDeleteAiConversationsIDParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // AiDeleteAiHooksIDParams is parameters of ai_delete_ai_hooks_id operation.
 type AiDeleteAiHooksIDParams struct {
 	ID string
@@ -631,6 +696,71 @@ func decodeAiGetAiAssignmentsSuggestionParams(args [0]string, argsEscaped bool, 
 		return params, &ogenerrors.DecodeParamError{
 			Name: "internal_only",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// AiGetAiConversationsIDParams is parameters of ai_get_ai_conversations_id operation.
+type AiGetAiConversationsIDParams struct {
+	ID string
+}
+
+func unpackAiGetAiConversationsIDParams(packed middleware.Parameters) (params AiGetAiConversationsIDParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeAiGetAiConversationsIDParams(args [1]string, argsEscaped bool, r *http.Request) (params AiGetAiConversationsIDParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
 			Err:  err,
 		}
 	}

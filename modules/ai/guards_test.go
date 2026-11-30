@@ -2,6 +2,7 @@ package ai_test
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -166,5 +167,34 @@ func TestBackgroundJobsPauseAtTheHourlyLimitUntilResumed(t *testing.T) {
 	rows := strings.Join(a.auditRows(), "\n")
 	if strings.Count(rows, "ai.pause") != 1 || strings.Count(rows, "ai.resume") != 1 {
 		t.Fatalf("audit = %s", rows)
+	}
+}
+
+// The questions of one conversation stop together at conversation_limit: a follow-up runs with what the conversation has left, and
+// once it is used a follow-up is refused before anything is sent; a new conversation runs. On an unlimited box too.
+func TestAConversationStopsAtItsLimit(t *testing.T) {
+	a := newAskAPI(t)
+	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":null,"redact_pii":true,"conversation_limit":2000}`, 200, "")
+	a.fake.setUsage(1200, 300) // 1,500 tokens a request
+	a.fake.play(turn{text: answer2})
+	conv := a.askIn("operator", "", "Which machines still expose RDP?", 200, "")["conversation_id"].(string)
+	// 1,500 used, 500 left: the follow-up's first request goes, its next one would pass what is left
+	c := call("list_findings", `{}`)
+	a.fake.play(turn{calls: []provider.ToolCall{c}}, turn{text: "Never reached."})
+	a.askIn("operator", conv, "Which of those has findings?", 409, "run_limit")
+	// the stopped question is a turn of the conversation, with no answer, the limit's sentence and the tokens it spent
+	turns := list(a.want("GET", "/ai/conversations/"+conv, "operator", "", 200, "")["turns"])
+	if last := turns[len(turns)-1].(map[string]any); len(turns) != 2 || last["model"] != "" || !strings.Contains(fmt.Sprint(last["answer"]), "one run may use at most 500") || last["tokens"].(map[string]any)["input"] != float64(1200) {
+		t.Fatalf("turns = %v", turns)
+	}
+	a.fake.play(turn{text: "SRV-AD."})
+	calls := a.fake.total()
+	m := a.askIn("operator", conv, "And which is the domain server?", 409, "conversation_limit")
+	if msg, _ := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "one conversation may use at most 2,000") || a.fake.total() != calls {
+		t.Fatalf("refusal = %q, sent %d", msg, a.fake.total()-calls)
+	}
+	a.askIn("operator", "", "Which devices are not approved yet?", 200, "") // a new conversation
+	if got := a.want("GET", "/ai/config", "viewer", "", 200, ""); got["conversation_limit"] != float64(2000) {
+		t.Fatalf("conversation limit = %v", got["conversation_limit"])
 	}
 }

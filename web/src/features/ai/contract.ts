@@ -49,6 +49,7 @@ export const AiConfigView = z.object({
   run_limit: z.number().int().nullable().describe('Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 1,000,000'),
   repeat_limit: z.number().int().nullable().describe('Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5'),
   hourly_limit: z.number().int().nullable().describe('Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000'),
+  conversation_limit: z.number().int().nullable().describe('Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409 conversation_limit (start a new one). null = off. Default 3,000,000'),
   last_hour_tokens: z.number().int().describe('Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit counts'),
   paused: z.object({ at: iso, tokens: z.number().int(), limit: z.number().int() }).nullable().describe('Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null while they run'),
   research_used_month: z.number().int().min(0).describe('Tokens the research of CVEs spent this calendar month (every layer, answered or not)'),
@@ -59,7 +60,8 @@ export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().i
   research_mode: ResearchMode.optional().describe('Absent: unchanged'), research_share: z.number().int().min(1).max(100).optional().describe('Absent: unchanged'),
   run_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
   repeat_limit: z.number().int().min(1).max(1000).nullable().optional().describe('Absent: unchanged; null: off'),
-  hourly_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off') })
+  hourly_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
+  conversation_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off') })
 
 export const Usage = z.object({
   tier: AiTier, monthly_budget: z.number().nullable().describe('null = unlimited'),
@@ -97,11 +99,17 @@ export const AskHookHit = HookHit.extend({
   tool: z.string().optional().describe('The tool of a tool_call or tool_result step'),
 })
 export const AskResult = z.object({
-  id: z.string(), question: z.string(), asked_at: iso, answer: z.array(z.string()), table: AskTable.nullable(),
+  id: z.string(), conversation_id: z.string().describe('The conversation this question belongs to; a question asked before conversations is one of its own'),
+  question: z.string(), asked_at: iso, answer: z.array(z.string()), table: AskTable.nullable(),
   tool_calls: z.array(ToolCall), citations: z.array(Citation), model: z.string(), profile: z.string(), tokens: Tokens,
   hooks: z.array(AskHookHit).describe('Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did'),
   memories_suggested: z.number().int().min(0).describe('memories the AI suggested with this answer (0 when read back); they wait for an administrator (S-AI-7)'),
 })
+export const Conversation = z.object({
+  id: z.string(), title: z.string().describe('The first question as stored (hidden or masked by the hooks), cut to 80 characters'),
+  started_at: iso, updated_at: iso, turns: z.number().int().min(1).describe('Questions in the conversation; at most 30'),
+})
+export const ConversationDetail = z.object({ id: z.string(), title: z.string(), turns: z.array(AskResult).describe('Oldest first') })
 export const AnswerKey = z.enum(['affected', 'fix', 'workaround', 'urgency'])
   .describe('affected = Am I affected? (yes, no or needs a check, with the evidence: versions, who or what confirmed it, a condition from the record); fix = How do I fix it? (the exact fixed release with a direct link); workaround = What if I cannot patch yet? (the workaround with its link, or "none published"); urgency = How urgent? (who says it is exploited, the attack conditions, the privileges)')
 export const Answer = z.object({
@@ -183,8 +191,10 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/runs', summary: 'Log of AI calls (sent content is not stored)', stories: ['S-AI-4'], role: 'viewer', response: z.object({ items: z.array(AiRun) }) },
   { method: 'get', path: '/ai/ask/connections', summary: 'Connections outside the network that Ask may use, each only after an administrator allows it', stories: ['S-AI-5'], role: 'admin', response: AskConnectionsView },
   { method: 'put', path: '/ai/ask/connections/{id}', summary: 'Allow or forbid Ask to use one connection outside the network', stories: ['S-AI-5'], role: 'admin', params: z.object({ id: z.string() }), body: z.object({ allowed: z.boolean() }), response: AskConnection },
-  { method: 'get', path: '/ai/asks', summary: 'Recent "Ask your data" questions', stories: ['S-AI-5'], role: 'viewer', response: z.object({ items: z.array(AskResult) }) },
-  { method: 'post', path: '/ai/ask', summary: 'Ask about my data; the AI uses read-only tools', stories: ['S-AI-5', 'S-AI-6'], role: 'operator', body: z.object({ question: z.string().min(3).max(500) }), response: AskResult },
+  { method: 'get', path: '/ai/conversations', summary: 'The signed-in person\'s own "Ask your data" conversations, the most recently used first (the box keeps the last 50 of each person)', stories: ['S-AI-5'], role: 'viewer', response: z.object({ items: z.array(Conversation) }) },
+  { method: 'get', path: '/ai/conversations/{id}', summary: 'One of the signed-in person\'s conversations with its questions and answers; another person\'s answers 404 conversation_not_found', stories: ['S-AI-5'], role: 'viewer', params: z.object({ id: z.string() }), response: ConversationDetail },
+  { method: 'delete', path: '/ai/conversations/{id}', summary: 'Remove one of the signed-in person\'s conversations and its answers (the activity log keeps its rows)', stories: ['S-AI-5'], role: 'operator', params: z.object({ id: z.string() }), response: z.object({ deleted: z.number().int() }) },
+  { method: 'post', path: '/ai/ask', summary: 'Ask about my data; the AI uses read-only tools. With conversation_id the question follows that conversation of the same person: its earlier answered turns (newest first, up to 10 and about 3,000 tokens) go with it as data. 409 conversation_full past 30 questions', stories: ['S-AI-5', 'S-AI-6'], role: 'operator', body: z.object({ question: z.string().min(3).max(500), conversation_id: z.string().min(1).max(96).optional() }), response: AskResult },
   { method: 'get', path: '/ai/activity', summary: 'AI activity log: every AI call with hooks, tools, hashes and result; filter by job, result and date. Entries cannot be edited or deleted', stories: ['S-AI-8'], role: 'operator', query: z.object({ job: z.string().optional(), result: ActivityResult.optional(), from: iso.optional(), to: iso.optional() }), response: ActivityList },
   { method: 'get', path: '/ai/activity/verify', summary: 'Check the hash chain of the activity log: intact, or the first broken entry', stories: ['S-AI-8'], role: 'operator', response: ActivityVerify },
   { method: 'get', path: '/ai/activity/settings', summary: 'Activity log retention (days)', stories: ['S-AI-8'], role: 'admin', response: ActivitySettings },

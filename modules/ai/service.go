@@ -52,6 +52,8 @@ type Settings struct {
 	RunLimit    int `json:"run_limit"`    // the most tokens one run of a job may use, every turn, tool call and retry of it together
 	RepeatLimit int `json:"repeat_limit"` // how many times a day a background job may run on the same input
 	HourlyLimit int `json:"hourly_limit"` // tokens in the last hour, all jobs, past which background jobs pause until resumed
+	// ConversationLimit is the most tokens the questions of one Ask conversation may use together.
+	ConversationLimit int `json:"conversation_limit"`
 }
 
 // settingsJSON is Settings as stored, without its methods.
@@ -79,7 +81,9 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 		return err //nolint:wrapcheck // encoding/json's own error
 	}
 	*s = Settings(v.settingsJSON)
-	s.MonthlyBudget = v.Legacy
+	if v.Legacy != 0 { // neither key: the budget stays as it was (the default)
+		s.MonthlyBudget = v.Legacy
+	}
 	if v.Budget != nil {
 		s.MonthlyBudget = *v.Budget
 	}
@@ -114,7 +118,7 @@ func (s *Service) hookTimeout() time.Duration {
 // DefaultSettings is what a fresh box starts with. The budget is 6,000,000 tokens a month (the earlier 200,000 a day times 30):
 // a few dollars with a Haiku-class model, and no single day of an incident is cut short by a daily cap.
 func DefaultSettings() Settings {
-	return Settings{Tier: TierMed, MonthlyBudget: DefaultMonthlyBudget, RedactPII: true, RunLimit: DefaultRunLimit, RepeatLimit: DefaultRepeatLimit, HourlyLimit: DefaultHourlyLimit}
+	return Settings{Tier: TierMed, MonthlyBudget: DefaultMonthlyBudget, RedactPII: true, RunLimit: DefaultRunLimit, RepeatLimit: DefaultRepeatLimit, HourlyLimit: DefaultHourlyLimit, ConversationLimit: DefaultConversationLimit}
 }
 
 func (s Settings) validate() error {
@@ -130,7 +134,7 @@ func (s Settings) validate() error {
 	if s.ResearchMode != "" && !ValidResearchMode(s.ResearchMode) {
 		return perr("invalid_research_mode", "Pick a research mode: economy, balanced or thorough.")
 	}
-	if s.RunLimit < 0 || s.RunLimit > MaxMonthlyBudget || s.HourlyLimit < 0 || s.HourlyLimit > MaxMonthlyBudget {
+	if s.RunLimit < 0 || s.RunLimit > MaxMonthlyBudget || s.HourlyLimit < 0 || s.HourlyLimit > MaxMonthlyBudget || s.ConversationLimit < 0 || s.ConversationLimit > MaxMonthlyBudget {
 		return perr("invalid_limit", "A token limit must be a whole number of tokens of at least 1, or off.")
 	}
 	if s.RepeatLimit < 0 || s.RepeatLimit > maxRepeatLimit {

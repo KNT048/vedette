@@ -184,30 +184,33 @@ func TestGateShadow_NextStartReadsBuildTails(t *testing.T) {
 	}
 }
 
-// A fix holds on its own release line: on branched rows it never reaches a line between it and the next row's start that no row
-// names (such a line may have shipped before the fix, beside the fixed one). The line is as wide as the rows name it: two numbers for
-// ranges inside a minor line, the major for ranges that span majors.
+// A fix holds on its own release line, its first two numbers: on branched rows it never reaches a line between it and the next row's
+// start that no row names, nor a newer line past the last row (such a line may have shipped before the fix, beside the fixed one). Rows
+// do not tell a product whose lines are majors from one that keeps minors in parallel, so a major's later minor stays undecided too.
 func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 	t.Parallel()
 	const cpe = "cpe:2.3:a:acme:search_server:*:*:*:*:*:*:*:*"
 	row := func(from, to string) Affected {
 		return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}}
 	}
-	minor := []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8"), row("9.4.0", "9.4.4")}
-	major := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "115.42.0"}}, row("116.0", "140.17.0"), row("141.0.0", "153.4.0")}
-	gaps := []Affected{{CPE: cpe, Range: VersionRange{EndExcl: "11.0.0"}}, row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}
+	upTo := func(to string) Affected { return Affected{CPE: cpe, Range: VersionRange{EndExcl: to}} }
 	for _, c := range []struct {
 		name, version string
 		rows          []Affected
 		would         string
 		cause         GateCause
 	}{
-		{"past the fix of its own minor line", "8.19.20", minor, "not_affected", ""},
-		{"a minor line between two rows' lines", "9.1.5", minor, "undecided", CauseLineNotStated},
-		{"past the fix of a later minor line", "9.3.9", minor, "not_affected", ""},
-		{"past the fix of a major line", "140.20.0", major, "not_affected", ""},
-		{"a major line past a range that has no start", "115.50.0", major, "not_affected", ""},
-		{"a line between a range with no start and the next start", "12.2.1", gaps, "undecided", CauseLineNotStated},
+		{"past the fix of its own minor line", "8.19.20", []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8")}, "not_affected", ""},
+		{"a minor line between two rows' lines", "9.1.5", []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8")}, "undecided", CauseLineNotStated},
+		{"a gap minor next to a row spanning minors", "9.2.5", []Affected{row("9.0.0", "9.1.4"), row("9.3.0", "9.3.8")}, "undecided", CauseLineNotStated},
+		{"a gap minor, rows from a major's first release", "16.5.2", []Affected{row("16.0.0", "16.4.5"), row("16.6.0", "16.6.2")}, "undecided", CauseLineNotStated},
+		{"a newer minor past the last row", "11.3.2", []Affected{row("10.0.0", "10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"a newer minor, rows spanning majors", "17.1.3", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
+		{"past the fix of the last row's own minor", "17.0.5", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "not_affected", ""},
+		{"a newer minor next to a range with no start", "8.20.3", []Affected{upTo("8.19.19"), row("9.0.0", "9.2.4"), row("9.4.0", "9.4.4")}, "undecided", CauseLineNotStated},
+		{"a later minor after a range with no start", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
+		{"past the fix of a range with no start, its own minor", "11.0.12", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "not_affected", ""},
+		{"a line between a range with no start and the next start", "12.2.1", []Affected{upTo("11.0.0"), row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}, "undecided", CauseLineNotStated},
 	} {
 		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",
 			Version: c.version, Source: "agent", CPE: "cpe:2.3:a:acme:search_server:" + c.version + ":*:*:*:*:*:*:*"}}}
@@ -218,5 +221,11 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		if would != c.would || cause != c.cause {
 			t.Errorf("%s (%s): gate %s (%s), want %s (%s)", c.name, c.version, would, cause, c.would, c.cause)
 		}
+	}
+	if got := fixEnd("8.19.19", []string{"9.3.0", "next"}, true); got != "8.20" {
+		t.Errorf("an unordered start: the fix's own line, got %q", got)
+	}
+	if got := fixEnd("8.19.19", []string{"v-next"}, true); got != "8.20" {
+		t.Errorf("only an unordered start: got %q", got)
 	}
 }

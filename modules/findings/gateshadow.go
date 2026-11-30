@@ -309,25 +309,20 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		}
 		rows = append(rows, row{af, ref})
 		r := af.Range
+		if lines[ref] == nil {
+			lines[ref] = map[string]bool{}
+		}
 		for _, st := range []string{r.StartIncl, r.StartExcl} {
 			if st != "" && st != "0" {
 				starts[ref] = append(starts[ref], st)
-				if lines[ref] == nil {
-					lines[ref] = map[string]bool{}
-				}
 				lines[ref][lineOfVersion(st)] = true
 			}
 		}
+		if st := cmp.Or(r.StartIncl, r.StartExcl); (st == "" || st == "0") && cmp.Or(r.EndExcl, r.EndIncl) != "" {
+			lines[ref][lineOfVersion(cmp.Or(r.EndExcl, r.EndIncl))] = true // a range with no start is on its end's line
+		}
 		if ver, ok := c.Version.Literal(); ok && r.IsZero() && ver != "" && ver != "*" && ver != "-" {
 			starts[ref] = append(starts[ref], ver)
-		}
-	}
-	// width is how many leading numbers name a release line in each product's rows: the fewest a range's start and end share (8.19.0 to
-	// 8.19.19: 2), 1 when no range stays inside a line (116.0 to 140.17.0 spans majors: the major is the line)
-	width := map[ProductRef]int{}
-	for _, x := range rows {
-		if n := sharedNumbers(cmp.Or(x.af.Range.StartIncl, x.af.Range.StartExcl), cmp.Or(x.af.Range.EndExcl, x.af.Range.EndIncl)); n > 0 && (width[x.ref] == 0 || n < width[x.ref]) {
-			width[x.ref] = n
 		}
 	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
@@ -369,11 +364,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
-		n := sharedNumbers(span.From, span.To) // the fix's own line: as the range names it, else as the product's rows do
-		if n == 0 {
-			n = max(width[ref], 1)
-		}
-		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], len(lines[ref]) > 1, n)}}}
+		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], len(lines[ref]) > 1)}}}
 		g.proofs = append(g.proofs, fix)
 	}
 	for ref, l := range listed {
@@ -388,24 +379,32 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 }
 
 // fixEnd is where a fix at end stops holding. On rows of one line of releases: at the lowest start or listed version above it
-// (nextStart), past every row nowhere. On branched rows also at the end of the fix's own release line (its first n numbers): a fix
-// on one line says nothing about a line between it and the next row's start, which may have shipped before the fix (8.19.19 does not
-// cover 9.1.5 below a row from 9.3.0; 9.1 shipped beside 8.19).
-func fixEnd(end string, starts []string, branched bool, n int) string {
+// (nextStart), past every row nowhere. On branched rows also at the end of the fix's own release line, its first two numbers: a fix on
+// one line says nothing about another line, which may have shipped before the fix (8.19.19 does not cover 9.1.5 below a row from
+// 9.3.0, nor 11.3.2 past a row ending at 11.2.9). Rows do not tell a product whose lines are majors from one that keeps several minors
+// of a major in parallel, so the narrower line is read. When the fix's line and the next start cannot be ordered, the fix holds
+// nowhere: an empty span.
+func fixEnd(end string, starts []string, branched bool) string {
 	next := nextStart(end, starts)
 	if !branched {
 		return next
 	}
-	if own := nextLineAt(end, n); next == "" {
+	own := nextLineAt(end, 2)
+	if next == "" {
 		return own
-	} else if c, ok := compareBound(own, next); ok && c < 0 {
+	}
+	c, ok := compareBound(own, next)
+	switch {
+	case !ok:
+		return end
+	case c < 0:
 		return own
 	}
 	return next
 }
 
-// nextLineAt is the first release of the line after ver's, a line being ver's first n numbers ("8.20" after "8.19.19" with n 2, "141"
-// after "140.17.0" with n 1); ver itself when it has no number (an empty span).
+// nextLineAt is the first release of the line after ver's, a line being ver's first n numbers ("8.20" after "8.19.19" with n 2); ver
+// itself when it has no number (an empty span).
 func nextLineAt(ver string, n int) string {
 	nums := leadingNumbers(ver, n)
 	if len(nums) == 0 {

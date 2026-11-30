@@ -72,6 +72,17 @@ func TestPlanErrorStopsTheRunOnlyWhenTheAIIsUnavailable(t *testing.T) {
 	}
 }
 
+// A safety limit of the ai module is about this finding only, and the finding's status says which limit stopped it.
+func TestPlanErrorNamesTheSafetyLimitThatStoppedAPlan(t *testing.T) {
+	for _, code := range []string{"repeat_limit", "run_limit"} {
+		err := planError(apierr.New(429, code, "This job ran 5 times today on the same input."), nil)
+		var refused interface{ PlanReason() string }
+		if errors.Is(err, response.ErrPlanUnavailable) || !errors.As(err, &refused) || refused.PlanReason() != "This job ran 5 times today on the same input." {
+			t.Fatalf("%s: %v", code, err)
+		}
+	}
+}
+
 type liveUsers struct{}
 
 func (liveUsers) Lookup(context.Context, string) (response.User, bool, error) {

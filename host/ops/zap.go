@@ -359,7 +359,7 @@ func isZapPodmanArgv(args []string) bool {
 // with its work folder under this state directory.
 func validatePodmanIn(stateDir string) func([]string) error {
 	return func(args []string) error {
-		if isZapRunArgv(stateDir, args) || isZapActiveArgv(stateDir, args) || isGreenbonePodmanArgv(args) { // OpenVAS: greenbone.go
+		if isZapRunArgv(stateDir, args) || isZapActiveArgv(stateDir, args) || isGreenbonePodmanArgv(stateDir, args) { // OpenVAS: greenbone.go
 			return nil
 		}
 		return validatePodman(args)

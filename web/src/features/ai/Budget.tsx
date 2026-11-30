@@ -6,6 +6,7 @@ import { fmtDate, fmtNumber } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useMe } from '@/lib/session'
 import { useAiConfig, useProfiles } from './api'
+import { PausedNotice } from './SafetyLimits'
 
 /** The share of a monthly budget used, rounded down, as the box counts it (80 % warns, 100 % stops). */
 export const budgetPct = (used: number, budget: number) => (budget > 0 ? Math.floor((used * 100) / budget) : 0)
@@ -58,10 +59,15 @@ function useBudgetLines(on: boolean, only?: 'profiles'): Line[] | null {
 export function AiBudgetPrompt({ only, className = 'mb-6' }: { only?: 'profiles'; className?: string }) {
   const on = useModuleEnabled('ai') === true
   const lines = useBudgetLines(on, only)
+  const cfg = useAiConfig(on)
   const { data: me } = useMe()
-  if (!lines || lines.length === 0) return null
+  // Background jobs paused by the hourly safety limit: said on Home, with the button that resumes them (Settings says it in its section)
+  const paused = !only && cfg.data?.paused ? <PausedNotice cfg={cfg.data} className={lines?.length ? 'mb-2' : className} /> : null
+  if (!lines || lines.length === 0) return paused
   const admin = me?.role === 'admin'
   return (
+    <>
+    {paused}
     <div role={lines.some((l) => l.stop) ? 'alert' : 'status'} className={`grid gap-2 ${className}`}>
       {lines.map((l) => (
         <Notice key={l.key} tone={l.stop ? 'danger' : 'warn'} className="mb-0" title={l.title} info={l.info}
@@ -70,5 +76,6 @@ export function AiBudgetPrompt({ only, className = 'mb-6' }: { only?: 'profiles'
         </Notice>
       ))}
     </div>
+    </>
   )
 }

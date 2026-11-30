@@ -202,6 +202,7 @@ type Reservation struct {
 	profile string
 	tokens  int
 	done    bool
+	run     *runMeter // the run the call belongs to (guards.go): its tokens count there too
 }
 
 // Reserve is the check before a call and the first half of metering. Under one lock it refuses the call when the shared budget is
@@ -244,6 +245,7 @@ func (r *Reservation) Settle(tokensIn, tokensOut int) {
 		r.m.pendProf[r.profile] = max(r.m.pendProf[r.profile]-r.tokens, 0)
 	}
 	r.m.add(r.profile, tokensIn, tokensOut)
+	r.run.add(tokensIn, tokensOut)
 }
 
 // Cancel releases the hold without counting anything (the call never reached the provider).

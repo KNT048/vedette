@@ -26,6 +26,7 @@ import { ActionError } from './parts'
 import { AskConnectionsSection } from './AskConnections'
 import { AiBudgetPrompt, BudgetUse, budgetPct } from './Budget'
 import { ResearchForm } from './ResearchSettings'
+import { SafetyLimits } from './SafetyLimits'
 import type { AiConfigView, AiJob, AiProfile, AiTier, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
 
 const RulesTab = lazy(() => import('./harness/RulesTab'))
@@ -109,6 +110,7 @@ function ProfilesTab({ cfg }: { cfg: AiConfigView }) {
       <QueryState query={profiles}>{(p) => <ProfilesSection profiles={p.items} assign={assign.data} />}</QueryState>
       <QueryState query={assign}>{(a) => <AssignSection profiles={profiles.data?.items ?? []} assign={a} />}</QueryState>
       <TierForm key={`${cfg.tier}|${cfg.monthly_budget}|${cfg.redact_pii}`} cfg={cfg} />
+      <SafetyLimits key={`${cfg.run_limit}|${cfg.conversation_limit}|${cfg.repeat_limit}|${cfg.hourly_limit}`} cfg={cfg} />
       <ResearchForm key={`${cfg.auto_read}|${cfg.daily_reads}|${cfg.research_mode}|${cfg.research_share}`} cfg={cfg} />
       <AskConnectionsSection />
       <RetentionForm />

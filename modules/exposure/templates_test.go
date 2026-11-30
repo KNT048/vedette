@@ -166,7 +166,7 @@ func TestContract_INV23_JobSizeAndWhoGetsOne(t *testing.T) {
 		vulns = append(vulns, VulnRow{IP: ipA, Port: 80, CVE: fmt.Sprintf("CVE-2021-%04d", 1000+i)})
 	}
 	vulns = append(vulns, VulnRow{IP: ipA, Port: 9999, CVE: "CVE-2021-9999"}) // not an identified port: no job
-	jobs, skipped := buildJobs(ip, []ServiceRow{{IP: ipA, Port: 80, Name: "https"}}, vulns)
+	jobs, skipped := buildJobs(ip, []ServiceRow{{IP: ipA, Port: 80, Name: "https"}}, vulns, nil)
 	if len(jobs) != 3 || skipped != 0 || len(jobs[0].CVEs) != TemplatesPerJob || len(jobs[2].CVEs) != 6 || jobs[0].Scheme != "https" {
 		t.Fatalf("jobs = %+v", jobs)
 	}
@@ -363,7 +363,7 @@ func TestContract_INV23_MatchSurvivesTheCapAndSkippedJobsAreSaid(t *testing.T) {
 	for i := 0; i < TemplatesPerJob*maxTemplateJobs+5; i++ {
 		vulns = append(vulns, VulnRow{IP: ipA, Port: 80, CVE: fmt.Sprintf("CVE-2022-%05d", i)})
 	}
-	jobs, skipped := buildJobs(netip.MustParseAddr(ipA), []ServiceRow{{IP: ipA, Port: 80, Name: "http"}}, vulns)
+	jobs, skipped := buildJobs(netip.MustParseAddr(ipA), []ServiceRow{{IP: ipA, Port: 80, Name: "http"}}, vulns, nil)
 	if len(jobs) != maxTemplateJobs || skipped != 5 {
 		t.Fatalf("jobs = %d, skipped = %d", len(jobs), skipped)
 	}
@@ -451,5 +451,36 @@ func TestTemplatesCoveredOnlyNoMatchResults(t *testing.T) {
 	}})
 	if !slices.Equal(got, []string{ipA + ":80|CVE-2021-41773"}) {
 		t.Fatalf("covered %q", got)
+	}
+}
+
+// A port nmap could not name ("ssl/unknown": FortiGate's admin page on 11443, recorded on the test box 2026-11-30) whose page
+// request in the same scan got an HTTP answer is a web port for the templates, as it is for ZAP: https with TLS or a certificate,
+// http without. No HTTP answer, another address or another port: unchanged.
+func TestSchemeForAWebPortNmapCouldNotName(t *testing.T) {
+	t.Parallel()
+	svc := ServiceRow{IP: ipA, Port: 11443, Name: "ssl/unknown"}
+	tests := []struct {
+		name  string
+		svc   ServiceRow
+		ports []PortRow
+		want  string
+	}{
+		{"TLS port with an HTTP answer", svc, []PortRow{{IP: ipA, Port: 11443, HTTP: true}}, "https"},
+		{"a certificate and a title", ServiceRow{IP: ipA, Port: 8090, Name: "unknown"}, []PortRow{{IP: ipA, Port: 8090, Title: "Login", CertNames: []string{"fw"}}}, "https"},
+		{"plain port with a Server header", ServiceRow{IP: ipA, Port: 8090, Name: "unknown"}, []PortRow{{IP: ipA, Port: 8090, Server: "Boa"}}, "http"},
+		{"no HTTP answer", svc, []PortRow{{IP: ipA, Port: 11443}}, ""},
+		{"another port", svc, []PortRow{{IP: ipA, Port: 443, HTTP: true}}, ""},
+		{"another address", svc, []PortRow{{IP: "198.51.100.7", Port: 11443, HTTP: true}}, ""},
+		{"nmap's name wins", ServiceRow{IP: ipA, Port: 8080, Name: "http"}, []PortRow{{IP: ipA, Port: 8080, HTTP: true, CertNames: []string{"x"}}}, "http"},
+	}
+	for _, tc := range tests {
+		if got := schemeFor(tc.svc, tc.ports); got != tc.want {
+			t.Errorf("%s: schemeFor = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	jobs, _ := buildFullJobs(netip.MustParseAddr(ipA), []ServiceRow{svc}, nil, []PortRow{{IP: ipA, Port: 11443, HTTP: true}})
+	if len(jobs) != 1 || jobs[0].Scheme != "https" {
+		t.Fatalf("full jobs = %+v", jobs)
 	}
 }

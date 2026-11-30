@@ -60,6 +60,7 @@ func TestBoxZone_TheStartAlignsTheOperatingSystemOnceAndOnlyWhenItDiffers(t *tes
 		t.Fatalf("general = %s", g.Raw)
 	}
 	// A restart with the two equal: nothing runs, nothing is audited.
+	h.Close()
 	h2 := e.newHandlers(t, e.gate, 0)
 	eventuallyOS(t, "the second start looks", func() bool { return h2.ZoneAlignedForTest() })
 	if n := e.timedatectlCalls(); n != 1 {

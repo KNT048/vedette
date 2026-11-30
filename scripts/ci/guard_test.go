@@ -335,6 +335,17 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 		!strings.Contains(code, `make test-go-shard SHARD=${{ matrix.shard }} RACE="$RACE" SKIPTESTS="$SKIPTESTS"`) {
 		t.Errorf("go-test must use -race and run the skip list in the daily run only (%d RACE/SKIPTESTS settings)", got)
 	}
+	// Only the schedule files the flaky issue: a manual daily run (any branch) tests the same way but never writes an issue, and no
+	// other job may write issues.
+	flaky := code[strings.Index(code, "\n  flaky:\n")+1:]
+	flaky = flaky[:regexp.MustCompile(`\n  [a-z]`).FindStringIndex(flaky)[0]]
+	if cond := regexp.MustCompile(`(?m)^    if: (.*)$`).FindStringSubmatch(flaky); cond == nil ||
+		!strings.HasPrefix(cond[1], "always() && github.event_name == 'schedule' && ") || strings.Contains(cond[1], "inputs.") {
+		t.Errorf("the flaky job must run only in the schedule: if = %v", cond)
+	}
+	if n := strings.Count(code, "issues: write"); n != 1 || !strings.Contains(flaky, "issues: write") {
+		t.Errorf("only the flaky job may write issues (%d jobs ask for it)", n)
+	}
 	if !regexp.MustCompile(`(?m)^SKIPTESTS \?= 1$`).MatchString(mk) ||
 		len(regexp.MustCompile(`(?m)^\t.*go test \$\(RACE\) .*-skip "\$\$skip"`).FindAllString(mk, -1)) != 2 {
 		t.Error("make test-go-shard must skip the skip list by default (SKIPTESTS ?= 1) in both go test calls")

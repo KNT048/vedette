@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -936,12 +937,12 @@ func TestFillNoteWritesTheNoteOfAnEndedStepOnce(t *testing.T) {
 }
 
 // A kind's Ended is called once the run's end, or its wait, is recorded: what it reads of the run is what the run left, never the
-// running row of the moment before.
+// running row of the moment before. A stopped run is recorded as stopped before it.
 func TestEndedReadsTheRecordedEnd(t *testing.T) {
 	t.Parallel()
 	b := newBox(t)
 	g := newGated()
-	seen := make(chan run.Status, 4)
+	seen := make(chan run.Status, 8)
 	k := g.kind("scan", "probe", "nmap", true)
 	var p *process
 	k.Ended = func(ctx context.Context, id string) {
@@ -953,13 +954,77 @@ func TestEndedReadsTheRecordedEnd(t *testing.T) {
 	}
 	p = b.process(nil, k)
 	p.start(t)
-	for _, want := range []run.Result{{Status: run.Waiting, WaitingFor: "the lane"}, {Status: run.Done}} {
+	for _, want := range []run.Status{run.Waiting, run.Done, run.Failed, run.Stopped} {
 		id := create(t, p, spec("scan", "probe", "x"))
 		g.waitStarted(t)
-		g.release <- want
-		p.waitEnded(t, id)
-		if got := <-seen; got != want.Status {
-			t.Fatalf("Ended read %s, want the recorded %s", got, want.Status)
+		if want == run.Stopped {
+			if err := p.Stop(t.Context(), id, "ann@example.com", ""); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			g.release <- run.Result{Status: want, WaitingFor: "the lane", Error: "it broke"}
 		}
+		p.waitEnded(t, id)
+		if got := <-seen; got != want {
+			t.Fatalf("Ended read %s, want the recorded %s", got, want)
+		}
+	}
+}
+
+// Ended may queue its own run again, and the dispatcher may start it before the first execution's goroutine has returned: the new
+// execution stays the one a stop finds, so the stop cancels its work and records it stopped, never done over a scan that goes on.
+func TestARunEndedQueuesAgainIsStillStoppedByItsNewExecution(t *testing.T) {
+	t.Parallel()
+	b := newBox(t)
+	g := newGated()
+	k := g.kind("scan", "probe", "nmap", true)
+	var p *process
+	var once atomic.Bool
+	relaunched := make(chan *run.Exec, 1)
+	k.Ended = func(ctx context.Context, id string) {
+		if once.Swap(true) {
+			return
+		}
+		if err := p.ResumeWaiting(ctx, id); err != nil {
+			t.Error(err)
+			return
+		}
+		relaunched <- g.waitStarted(t) // the new execution starts while this one is still in its end hook
+	}
+	p = b.process(nil, k)
+	p.start(t)
+	id := create(t, p, spec("scan", "probe", "x"))
+	g.waitStarted(t)
+	g.release <- run.Result{Status: run.Waiting, WaitingFor: "the worker"}
+	<-relaunched
+	p.waitEnded(t, id) // the first execution's goroutine is done
+	if err := p.Stop(t.Context(), id, "ann@example.com", ""); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := p.Read(t.Context(), id); err != nil || (r.Status != run.Stopping && r.Status != run.Stopped) {
+		g.release <- run.Result{Status: run.Partial} // the execution the stop did not find ends only when told
+		p.waitEnded(t, id)
+		t.Fatalf("the stop found no execution: it recorded %s (%v) while the work went on | %s", r.Status, err, b.logText(p, id))
+	}
+	p.waitEnded(t, id) // the second execution saw the stop and ended
+	if r, err := p.Read(t.Context(), id); err != nil || r.Status != run.Stopped {
+		t.Fatalf("the stopped run: %s (%v), want stopped | %s", r.Status, err, b.logText(p, id))
+	}
+}
+
+// A panic in a kind's Ended is logged; the box goes on and the next run of the lane starts.
+func TestAPanicInEndedIsLogged(t *testing.T) {
+	t.Parallel()
+	b := newBox(t)
+	g := newGated()
+	k := g.kind("scan", "probe", "nmap", true)
+	k.Ended = func(context.Context, string) { panic("a bug in the hook") }
+	p := b.process(nil, k)
+	p.start(t)
+	for range 2 {
+		id := create(t, p, spec("scan", "probe", "x"))
+		g.waitStarted(t)
+		g.release <- run.Result{Status: run.Done}
+		p.waitEnded(t, id)
 	}
 }

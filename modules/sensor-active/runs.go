@@ -142,6 +142,8 @@ func (s *Service) stopForModuleOff(ctx context.Context, id string) {
 //   - The pass that gave way to this run goes on after it (resumeYielded). A pass marks itself as one that gave way before it reads
 //     the lane (resumePersonsPass), so either that read sees this run ended or this sees the mark.
 func (s *Service) runEnded(ctx context.Context, id string) {
+	ctx, cancel := context.WithTimeout(ctx, workerReportedFor) // the box's Close waits for it, like the worker's report
+	defer cancel()
 	if st, err := s.inv.Settings(ctx); err == nil && st.allowed() == nil && s.available(ctx) == nil {
 		s.resumePersonsChecks(ctx)
 		s.resumePersonsPass(ctx)

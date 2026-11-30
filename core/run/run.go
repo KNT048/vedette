@@ -97,8 +97,10 @@ type Kind struct {
 	// the lane go soon. The dispatcher calls it after the transaction that saw the queued run, so that run is committed and every check
 	// the holder makes from then on sees it. It is called again at every dispatch while both stay so: it must be cheap and safe to repeat.
 	GiveWay func(ctx context.Context, id string)
-	// Ended, when set, is called on the run's goroutine once its end (or its wait) is recorded, never when the box stops it: what that
-	// end lets go on next (the work that gave way to it) reads the recorded state. It must not block for long.
+	// Ended, when set, is called on the run's goroutine once its end (or its wait) is recorded, so what that end lets go on next (the
+	// work that gave way to it) reads the recorded state. It is not called when the end could not be recorded, nor for a run the box's
+	// shutdown cut short (the next start recovers it). It may queue the same run again. A panic in it is logged. It must not block for
+	// long: Close waits for it.
 	Ended func(ctx context.Context, id string)
 	// Run does the work. It ends when ctx ends (a stop, or the box stopping) and returns how the run ended. An error makes
 	// the run failed with the error's text, so the text must be fit for the person who reads the run page.
@@ -162,7 +164,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	kinds   map[string]Kind
-	live    map[string]context.CancelCauseFunc // the runs this process executes, by id
+	live    map[string]*executor // the runs this process executes, by id
 	started bool
 	closed  bool
 	base    context.Context
@@ -185,7 +187,7 @@ func New(cfg Config) (*Manager, error) {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	return &Manager{cfg: cfg, kinds: map[string]Kind{}, live: map[string]context.CancelCauseFunc{}, kick: make(chan struct{}, 1)}, nil
+	return &Manager{cfg: cfg, kinds: map[string]Kind{}, live: map[string]*executor{}, kick: make(chan struct{}, 1)}, nil
 }
 
 // Register adds a kind of run. Call it before Start: the restart recovery resumes only the kinds it knows.

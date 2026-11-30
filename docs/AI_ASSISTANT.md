@@ -68,9 +68,12 @@ is always shown as confirmed; an AI answer never is.
 
 - The administrator picks a level, which is never changed automatically: **minimum** (about 10,000 tokens a day; a short log digest),
   **medium** (the default, about 60,000; a full digest), **maximum** (depends on the alerts; the digest can call `log-investigate`).
-- A **monthly token budget** is shared by all profiles (default 6,000,000 tokens, from 1,000 to 150,000,000), and each profile can have
-  its own. Below the budget every call goes through; at 100 % calls are refused until the month renews, or move to the fallback when
-  only a profile's own budget is spent. No money is shown; set a spending limit in the provider's console as well.
+- A **monthly token budget** is shared by all profiles (default 6,000,000 tokens; any number you choose, or unlimited, and then only your
+  AI provider's own limits apply while Vedette still counts the tokens). A profile may also have
+  its own, lower limit (off by default), for example to keep a paid provider below the box's budget. Below the budgets every call goes
+  through; at 100 % of the box's budget calls are refused until the month renews; when only a profile's own limit is spent, its jobs move
+  to the fallback profile, or stop. Home names the limit that stops the AI and links to it: raising the box's budget does not lift a
+  profile's own limit. No money is shown; set a spending limit in the provider's console as well.
 
 ## 5. Guardrails
 

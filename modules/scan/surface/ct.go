@@ -24,8 +24,8 @@ const (
 	maxNames   = 300      // distinct names of one domain, the domain itself included
 )
 
-// ErrCT means the certificate-transparency search gave no usable answer (down, slow, not JSON). The scan stops: a snapshot
-// without the subdomains would say they are gone.
+// ErrCT means the certificate-transparency search gave no usable answer (down, slow, not JSON). A domain scan does not stop for it:
+// it goes on with the names it can still get (knownNames) and says so (Result.CTDown).
 var ErrCT = errors.New("surface: the certificate-transparency search did not answer")
 
 // ErrTooManyNames means the domain has more names in the CT logs than one scan reads (maxNames, or an answer over maxCTBody).
@@ -148,4 +148,32 @@ func parseCTScope(body []byte, domain string, limit int, scans func(string) bool
 	delete(seen, domain)
 	names := slices.Sorted(maps.Keys(seen))
 	return append([]string{domain}, names...), slices.Sorted(maps.Keys(other)), nil
+}
+
+// knownNames stands in for the certificate search when it gives no answer: the names earlier scans of the target listed
+// (Names.Known, newest first), split as parseCTScope splits an answer. They are untrusted in the same way: only valid names under the
+// domain are kept. At most maxNames-1 names the scan probes are kept (the newest), so names that stopped resolving long ago never
+// push a scan over maxNames on their own; the others are returned apart, at most maxNames of them.
+func knownNames(domain string, known []KnownName, scans func(string) bool) (names, skipped []string) {
+	seen := map[string]bool{domain: true}
+	for _, k := range known {
+		n := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(k.Name)), ".")
+		switch {
+		case seen[n] || len(n) > 253 || !nameRE.MatchString(n) || !strings.HasSuffix(n, "."+domain):
+			continue
+		case scans == nil || scans(n):
+			if len(names) >= maxNames-1 {
+				continue
+			}
+			names = append(names, n)
+		case len(skipped) < maxNames:
+			skipped = append(skipped, n)
+		default:
+			continue
+		}
+		seen[n] = true
+	}
+	slices.Sort(names)
+	slices.Sort(skipped)
+	return append([]string{domain}, names...), skipped
 }

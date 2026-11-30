@@ -14,7 +14,7 @@ import { AskChat } from './AskChat'
 import ActivityPanel from './ActivityPanel'
 import ResearchUsage from './ResearchUsage'
 import { useAiGate } from './parts'
-import { budgetPct } from './Budget'
+import { AiBudgetPrompt, budgetPct } from './Budget'
 import type { AiRun, Usage } from './types'
 
 export default function AssistantPage() {
@@ -28,7 +28,7 @@ export default function AssistantPage() {
   // Not connected, or the key lost: the empty screen of the Ask tab already says so, the header only names the page.
   const status = gate.state === 'off' ? t('page.titleOff')
     : gate.state === 'unconfigured' ? null
-      : u ? t('page.title', { used: fmtNumber(u.month.total), cap: fmtNumber(u.monthly_budget) }) : null
+      : u ? (u.monthly_budget == null ? t('page.titleUnlimited', { used: fmtNumber(u.month.total) }) : t('page.title', { used: fmtNumber(u.month.total), cap: fmtNumber(u.monthly_budget) })) : null
   const tabs: PageTab[] = [{ id: 'ask', label: t('page.tabAsk'), panel: <AskChat q={q} setQ={setQ} /> }]
   // AI not connected and never run: a 0/cap gauge and an empty log only add noise; the empty screen in the Ask tab already says what to do.
   // While loading the Usage tab is still there: the tab count changing 1 → 2 would rebuild the Ask tab and lose what the user is typing.
@@ -39,7 +39,7 @@ export default function AssistantPage() {
     <>
       <PageHeader title={t('common:shell.assistant')} info={t('page.info')} meta={<>{status}{cfg.data?.configured ? ` ${t('page.meta', { tier: t(`settings.tier.${cfg.data.tier}.name`) })}` : ''}</>} stories={['S-AI-4', 'S-AI-5', 'S-AI-6', 'S-AI-8']} />
       {/* S-UI-1: the meter is a KPI only when a person acts on it (80 % of the month's budget or more); below that the title already says it. */}
-      {on && u && budgetPct(u.month.total, u.monthly_budget) >= 80 ? (
+      {on && u && u.monthly_budget != null && budgetPct(u.month.total, u.monthly_budget) >= 80 ? (
         <KpiStrip label={t('page.kpiLabel')} items={[{ value: `${fmtNumber(u.month.total)} / ${fmtNumber(u.monthly_budget)}`, label: t('page.kpiTokens'), to: '?tab=usage' }]} />
       ) : null}
       <PageTabs label={t('page.tabs')} tabs={tabs} />
@@ -54,24 +54,30 @@ function Meter({ query, renews }: { query: { data: Usage | undefined; error: unk
     <Section title={t('meter.title')} description={t('meter.description')} info={<><p>{t('meter.callsNote')}</p><p>{t('meter.noDowngradesInfo')}</p></>} stories={['S-AI-4']}>
       <QueryState query={query}>
         {(u) => {
-          // The bar is this month against the monthly budget (the box's count, rounded down like its 80 % and 100 % alerts)
-          const pct = Math.min(100, budgetPct(u.month.total, u.monthly_budget))
+          // The bar is this month against the monthly budget (the box's count, rounded down like its 80 % and 100 % alerts); an unlimited
+          // box has no bar, only its count and who limits it (the provider)
+          const cap = u.monthly_budget
+          const pct = cap == null ? 0 : Math.min(100, budgetPct(u.month.total, cap))
           const date = fmtDate(renews)
-          const tone = u.month.total >= u.monthly_budget ? 'bg-danger' : pct >= 80 ? 'bg-warn' : 'bg-accent'
+          const over = cap != null && u.month.total >= cap
+          const tone = over ? 'bg-danger' : pct >= 80 ? 'bg-warn' : 'bg-accent'
           return (
             <div className="grid gap-5">
               <Card className="grid gap-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm">{t('meter.today', { used: fmtNumber(u.month.total), cap: fmtNumber(u.monthly_budget) })}</p>
+                  <p className="text-sm">{cap == null ? t('meter.todayUnlimited', { used: fmtNumber(u.month.total) }) : t('meter.today', { used: fmtNumber(u.month.total), cap: fmtNumber(cap) })}</p>
                   <p className="text-meta text-muted">{t('meter.tier', { tier: t(`settings.tier.${u.tier}.name`) })}</p>
                 </div>
-                <div role="progressbar" aria-label={t('meter.barLabel')} aria-valuemin={0} aria-valuemax={u.monthly_budget} aria-valuenow={Math.min(u.month.total, u.monthly_budget)} aria-valuetext={t('meter.percent', { pct })} className="h-2 overflow-hidden rounded-full bg-sunken">
-                  <div className={`h-full ${tone}`} style={{ width: `${pct}%` }} />
-                </div>
+                {cap == null ? <p className="text-meta text-muted">{t('meter.unlimited')}</p> : (
+                  <div role="progressbar" aria-label={t('meter.barLabel')} aria-valuemin={0} aria-valuemax={cap} aria-valuenow={Math.min(u.month.total, cap)} aria-valuetext={t('meter.percent', { pct })} className="h-2 overflow-hidden rounded-full bg-sunken">
+                    <div className={`h-full ${tone}`} style={{ width: `${pct}%` }} />
+                  </div>
+                )}
                 <p className="text-meta text-muted">{t('meter.split', { input: fmtNumber(u.today.input), output: fmtNumber(u.today.output), month: fmtNumber(u.month.total), date })}</p>
-                {pct >= 80 ? <p className={`text-sm ${u.month.total >= u.monthly_budget ? 'text-danger' : 'text-warn'}`}>{u.month.total >= u.monthly_budget ? t('meter.over', { date }) : t('meter.near')}</p> : null}
+                {pct >= 80 ? <p className={`text-sm ${over ? 'text-danger' : 'text-warn'}`}>{over ? t('meter.over', { date }) : t('meter.near')}</p> : null}
                 {pct >= 80 && admin ? <Link to="/settings/ai#ai-cap" className="text-sm font-medium text-accent underline underline-offset-4">{t('budget.home.raise')}</Link> : null}
               </Card>
+              <AiBudgetPrompt only="profiles" className="" />
               <DataTable urlKey="ai-usage-skills" caption={t('meter.skillCaption')} data={u.by_skill} pageSize={20}
                 columns={[
                   { id: 'skill', header: t('meter.col.skill'), accessorFn: (r: Usage['by_skill'][number]) => t(`skill.${r.skill}`, { defaultValue: r.skill }) },

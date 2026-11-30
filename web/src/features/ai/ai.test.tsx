@@ -268,7 +268,7 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     expect(scheduledProfileStop('response-plan')).toBeNull() // the fallback still has room
     aiProfilesStore.update((l) => l.map((p) => (p.id === 'p-ollama' ? { ...p, monthly_budget: 1000 } : p))) // its sample calls of this month pass 1,000
     expect(scheduledPause()).toBeNull()
-    expect(scheduledProfileStop('response-plan')).toMatch(/^The monthly budget of the AI profile Company Ollama server is used up and no other profile could take response plans, so nothing was sent\./)
+    expect(scheduledProfileStop('response-plan')).toMatch(/^The AI profile Company Ollama server has used its own monthly limit of 1,000 tokens and no other profile could take response plans, so nothing was sent\. This is the profile's own limit, not the box's monthly AI budget/)
   })
 
   it('Home warns at 80 % and says when the budget is used up; a profile near its own budget is named', async () => {
@@ -288,7 +288,36 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     renderApp('/')
     expect(await screen.findByText("This month's AI budget is used up")).toBeInTheDocument()
     expect(screen.getByText(/Every AI job .* is stopped until the budget renews on/)).toBeInTheDocument()
-    expect(screen.getByText('The AI profile Claude Sonnet is at 90 % of its monthly budget')).toBeInTheDocument()
+    expect(screen.getByText('The AI profile Claude Sonnet is at 90 % of its own monthly limit')).toBeInTheDocument()
+  })
+
+  it("a profile's own limit that stops the AI is named on Home, and its button opens that profile on the limit: off, the AI runs at once", async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    aiConfigStore.update((c) => ({ ...c, monthly_budget: 100_000_000 })) // the box's budget has room (as after raising it to 20M)
+    aiRunsStore.set([])
+    aiAssignStore.update((a) => ({ ...a, jobs: { ...a.jobs, 'cve-news': { primary: 'p-haiku', fallback: null } } }))
+    aiProfilesStore.update((l) => l.map((p) => (p.id === 'p-haiku' ? { ...p, monthly_budget: 6_000_000 } : p)))
+    spend(13_013_702, 'Claude Haiku')
+    const stopped = await api('/ai/cve/CVE-2022-27593/news', { method: 'POST' })
+    expect(stopped.status).toBe(429)
+    expect(((await stopped.json()) as { error: { message: string } }).error.message).toMatch(/^The AI profile Claude Haiku has used its own monthly limit of 6,000,000 tokens .* not the box's monthly AI budget/)
+    const user = userEvent.setup()
+    renderApp('/')
+    expect(await screen.findByText('The AI profile Claude Haiku has used its own monthly limit')).toBeInTheDocument()
+    expect(screen.getByText(/Raising the box's AI budget does not lift this limit/)).toBeInTheDocument()
+    expect(screen.queryByText("This month's AI budget is used up")).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: "Change Claude Haiku's limit" }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Claude Haiku' })
+    expect(screen.getByText('The AI profile Claude Haiku has used its own monthly limit')).toBeInTheDocument() // Settings says it under the box's budget
+    const own = within(dialog).getByRole('switch', { name: 'Give this profile its own monthly limit' })
+    expect(own).toBeChecked()
+    expect(within(dialog).getByRole('spinbutton', { name: /Own monthly limit/ })).toHaveValue(6_000_000)
+    await user.click(own)
+    expect(within(dialog).queryByRole('spinbutton', { name: /Own monthly limit/ })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(aiProfilesStore.get().find((p) => p.id === 'p-haiku')?.monthly_budget).toBeNull())
+    expect((await api('/ai/cve/CVE-2022-27593/news', { method: 'POST' })).status).toBe(200) // no restart, no wait
+    await waitFor(() => expect(screen.queryByText('The AI profile Claude Haiku has used its own monthly limit')).not.toBeInTheDocument()) // Settings showed it under the box's budget
   })
 
   it('Home says nothing about the budget under 80 % or with the AI module off', async () => {
@@ -762,21 +791,44 @@ describe('ai: settings, job routing and privacy rule', () => {
 })
 
 describe('ai: settings, token level and global cap (S-AI-4)', () => {
-  it('changes level and cap, saves; a cap outside the range is caught at the field', async () => {
+  it('changes level and cap, saves; any whole number is a budget, however large; a cap that is not one is caught at the field', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const cap = await screen.findByLabelText('Monthly AI budget for all profiles together (tokens)')
     await userEvent.clear(cap)
-    await userEvent.type(cap, '50')
+    await userEvent.type(cap, '0')
     await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('The budget must be a whole number from 1,000 to 150,000,000.')).toBeInTheDocument()
+    expect(await screen.findByText('The budget must be a whole number of tokens, at least 1.')).toBeInTheDocument()
     expect(cap).toBeInvalid()
     await userEvent.clear(cap)
-    await userEvent.type(cap, '90000')
+    await userEvent.type(cap, '5000000000000') // five trillion: no upper bound
     await userEvent.click(screen.getByRole('radio', { name: /Maximum/ }))
     await userEvent.click(screen.getByRole('switch', { name: 'Mask personal information before sending' }))
     await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 90000, redact_pii: false }))
+    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 5_000_000_000_000, redact_pii: false }))
+  })
+  it('unlimited: the switch off saves no budget; nothing warns or stops for it, the tokens are still counted and the provider is named as the limit', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    aiConfigStore.update((c) => ({ ...c, monthly_budget: 1000 }))
+    aiRunsStore.set([])
+    spend(5000) // far past a budget of 1,000
+    const user = userEvent.setup()
+    const v = renderUi(<AiSettings />)
+    await v.ready
+    const form = await screen.findByRole('form', { name: 'Token level' })
+    await user.click(within(form).getByRole('switch', { name: "Limit the AI's tokens each month" }))
+    expect(within(form).queryByLabelText('Monthly AI budget for all profiles together (tokens)')).toBeNull()
+    expect(within(form).getByText(/^Unlimited: Vedette stops nothing; only your AI provider's own limits apply/)).toBeInTheDocument()
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(aiConfigStore.get().monthly_budget).toBeNull())
+    v.unmount()
+    renderApp('/')
+    expect(await screen.findByRole('search')).toBeInTheDocument()
+    expect(screen.queryByText(/This month's AI budget/)).toBeNull()
+    expect((await api('/ai/cve/CVE-2022-27593/news', { method: 'POST' })).status).toBe(200) // nothing stops it
+    renderApp('/assistant?tab=usage')
+    expect(await screen.findByText(/No monthly budget: Vedette stops nothing for it, only your AI provider's own limits apply/)).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar', { name: /tokens/i })).toBeNull()
   })
   it('research of CVEs: on by default with its calls a day; off and a new number are saved; out of range is caught', async () => {
     const v = renderUi(<AiSettings />)

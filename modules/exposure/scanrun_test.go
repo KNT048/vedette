@@ -78,7 +78,7 @@ func TestScanRun_StartReturnsAtOnceAndStopSavesNothing(t *testing.T) {
 func TestScanRun_FailureShowsTheErrorAndSavesNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	e.svc.SetRunner(&fakeRunner{err: ErrCTDown})
+	e.svc.SetRunner(&fakeRunner{err: ErrDNSDown})
 	v := scanReady(t, e)
 	run, err := e.svc.StartScan(e.ctx(), Actor{Email: "operator@acme.example"}, v.ID, "")
 	if err != nil {
@@ -86,7 +86,7 @@ func TestScanRun_FailureShowsTheErrorAndSavesNothing(t *testing.T) {
 	}
 	e.waitScan(run.ID)
 	got := e.svc.CurrentScan(e.ctx())
-	if got.ID != run.ID || got.Status != RunFailed || got.Error == nil || !strings.Contains(got.Error.Message, "crt.sh") {
+	if got.ID != run.ID || got.Status != RunFailed || got.Error == nil || !strings.Contains(got.Error.Message, "DNS resolver") {
 		t.Fatalf("failed run = %+v", got)
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'exposure.scan' AND detail LIKE 'not done: unreachable:%'`); n != 1 {

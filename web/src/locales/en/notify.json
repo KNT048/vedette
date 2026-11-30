@@ -560,6 +560,13 @@
       "intrusion": "Intrusion alerts"
     },
     "kindFilter": "Filter by kind",
+    "allKinds": {
+      "button": "Kinds in All",
+      "leftOut_one": "{{count}} not in All kinds",
+      "leftOut_other": "{{count}} not in All kinds",
+      "label": "Show in All kinds",
+      "every": "Showing every kind"
+    },
     "notSent": "Not sent",
     "sentAt": "{{channel}} {{time}}",
     "sentFailed": "{{channel}} failed",
@@ -882,7 +889,7 @@
   "summary": {
     "title": "Daily summary",
     "description": "Only findings exploited in the wild send an alert; the rest is in the daily summary.",
-    "descriptionInfo": "Once a day, at the time you set, every channel that is on gets one message: the findings with a public exploit or critical on an edge device, the new findings with no sign of exploitation, the answers of your AI waiting for review and the tokens its research used. Nothing new, no message. A finding that becomes exploited in the wild still alerts at once. Incidents (a decoy touched, an intrusion alert, a bad connection, an odd log) are not findings: they alert as before.",
+    "descriptionInfo": "Once a day, at the time you set, every channel that is on gets one message: the findings with a public exploit or critical on an edge device, the new findings with no sign of exploitation, the incidents and findings your alert triggers held back, the answers of your AI waiting for review and the tokens its research used. Nothing new, no message. A finding that becomes exploited in the wild still alerts at once. Incidents (a decoy touched, an intrusion alert, a bad connection, an odd log) are not findings: they alert as before, by your alert triggers.",
     "scheduleName": "the daily summary"
   }
 }

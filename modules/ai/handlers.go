@@ -57,9 +57,32 @@ func (h *AIHandlers) AiPutAiConfig(ctx context.Context, req *oas.AiPutAiConfigRe
 	if err != nil {
 		return nil, err
 	}
-	in := Settings{Tier: Tier(req.Tier), MonthlyBudget: req.MonthlyBudget, RedactPII: req.RedactPii}
+	in := Settings{Tier: Tier(req.Tier), RedactPII: req.RedactPii}
+	if n, ok := req.MonthlyBudget.Get(); ok { // null: unlimited (0)
+		if n < MinMonthlyBudget {
+			return nil, mapErr(perr("invalid_cap", "The monthly AI budget must be a whole number of tokens of at least 1, or unlimited."))
+		}
+		in.MonthlyBudget = n
+	}
 	cur := h.svc.snap.Load().cfg // the automatic reading's settings stay as saved unless the request names them
 	in.AutoReadOff, in.DailyReads, in.ResearchMode, in.ResearchShare = cur.AutoReadOff, cur.DailyReads, cur.ResearchMode, cur.ResearchShare
+	in.RunLimit, in.RepeatLimit, in.HourlyLimit, in.ConversationLimit = cur.RunLimit, cur.RepeatLimit, cur.HourlyLimit, cur.ConversationLimit // absent: unchanged; null: off
+	for _, l := range []struct {
+		v   oas.OptNilInt
+		dst *int
+	}{{req.RunLimit, &in.RunLimit}, {req.RepeatLimit, &in.RepeatLimit}, {req.HourlyLimit, &in.HourlyLimit}, {req.ConversationLimit, &in.ConversationLimit}} {
+		if !l.v.Set {
+			continue
+		}
+		if n, ok := l.v.Get(); ok {
+			if n < 1 {
+				return nil, mapErr(perr("invalid_limit", "A safety limit must be a whole number of at least 1, or off."))
+			}
+			*l.dst = n
+		} else {
+			*l.dst = 0
+		}
+	}
 	if v, ok := req.AutoRead.Get(); ok {
 		in.AutoReadOff = !v
 	}
@@ -139,6 +162,18 @@ func (h *AIHandlers) AiDeleteAiProfilesID(ctx context.Context, params oas.AiDele
 	return convert[oas.AiDeleteAiProfilesIDOK](struct {
 		ClearedJobs []Job `json:"cleared_jobs"`
 	}{cleared})
+}
+
+// AiPostAiPauseResume implements POST /ai/pause/resume (admin): background jobs paused by the hourly limit run again.
+func (h *AIHandlers) AiPostAiPauseResume(ctx context.Context) (*oas.AiPostAiPauseResumeOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.svc.ResumeBackground(ctx, who); err != nil {
+		return nil, err
+	}
+	return &oas.AiPostAiPauseResumeOK{Resumed: true}, nil
 }
 
 // AiPostAiProfilesTest implements POST /ai/profiles/test (admin).

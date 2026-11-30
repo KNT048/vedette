@@ -26,7 +26,8 @@
     "tabAsk": "Ask",
     "tabUsage": "Usage",
     "kpiLabel": "AI usage at a glance",
-    "kpiTokens": "tokens used this month"
+    "kpiTokens": "tokens used this month",
+    "titleUnlimited": "{{used}} tokens used this month, no monthly budget. The AI only reads data and changes nothing."
   },
   "skill": {
     "ask-my-data": "Ask your data",
@@ -83,7 +84,8 @@
       "answer": "on the answer:"
     },
     "hooksHint": "Rephrase the question to need other data. An administrator can adjust the hooks in Settings, AI assistant, Hooks.",
-    "hooksLink": "Open the hooks"
+    "hooksLink": "Open the hooks",
+    "limitStopped": "The AI did not finish: a safety limit stopped it"
   },
   "meter": {
     "title": "Token meter",
@@ -112,7 +114,9 @@
       "caption": "Tokens the research of CVEs used on each of the last 14 days",
       "none": "No research yet in the last 14 days.",
       "day": "{{day}}: {{tokens}} tokens"
-    }
+    },
+    "todayUnlimited": "This month: {{used}} tokens",
+    "unlimited": "No monthly budget: Vedette stops nothing for it, only your AI provider's own limits apply."
   },
   "runs": {
     "title": "AI run log",
@@ -178,13 +182,13 @@
       "estimateMax": "Depends on how many tool calls the AI makes; the monthly budget below is the limit."
     },
     "cap": "Monthly AI budget for all profiles together (tokens)",
-    "capHint": "From 1,000 to 150,000,000 tokens a month; default 6,000,000.",
-    "capInfo": "Each profile also has its own budget. Set a spend limit in your provider's console too: Vedette counts tokens, not money.",
+    "capHint": "Any whole number of tokens; default 6,000,000.",
+    "capInfo": "This budget covers every AI job: at 80 % Home warns and response plans pause, at 100 % every AI job stops until it renews. Switch it off for no budget at all: Vedette then stops nothing and only your AI provider's own limits apply (set a spend limit in the provider's console: Vedette counts tokens, not money). A profile can also have its own limit (AI profiles, Edit), which stops that profile's jobs even when this budget has room.",
     "redact": "Mask personal information before sending",
     "redactHint": "Masks emails, phone numbers and device secrets before sending.",
     "redactInfo": "This is the Block personal data hook: it masks email addresses and phone numbers, and stops a call whose text holds an ID number, before anything is sent. It also masks device secrets that come with their marker in configurations, log lines and tool results (passwords, password hashes, SNMP communities, keys). A password or token in free text is not caught; add a hook for those.",
     "err": {
-      "cap": "The budget must be a whole number from 1,000 to 150,000,000."
+      "cap": "The budget must be a whole number of tokens, at least 1."
     },
     "askConn": {
       "title": "Connections outside your network in Ask",
@@ -241,8 +245,12 @@
       "perCveMeasured": "On this box: about {{tokens}} tokens per CVE (last 30 days)",
       "shareInfo": "A person's Research deeper is held only by the monthly budget itself, not by this share.",
       "dailyInfo": "Identifying software counts here too, at most half of it; a call that failed after it was sent counts. It also pauses with other background jobs at 80 % of the monthly budget.",
-      "unitPercent": "%"
-    }
+      "unitPercent": "%",
+      "shareUnlimited": "This month: {{used}} tokens used. The AI budget is unlimited, so there is no share: the automatic research is held by its calls a day only."
+    },
+    "capOn": "Limit the AI's tokens each month",
+    "capOnHint": "Vedette stops every AI job when this budget is used up.",
+    "capOffHint": "Unlimited: Vedette stops nothing; only your AI provider's own limits apply. Tokens are still counted."
   },
   "cve": {
     "askTitle": "Ask my AI",
@@ -437,7 +445,7 @@
       "opencodeHint": "Create a key in the OpenCode Console (pay as you go).",
       "opencodeInfo": "OpenCode Console, pay as you go. Create a key in the OpenCode Console. This preset uses the open models over Chat Completions (for example glm-5.3-flash); Claude, Gemini and GPT models there use other API styles and are not offered here.",
       "advanced": "Advanced",
-      "advancedHint": "The preset filled the server address; the budget limits this profile.",
+      "advancedHint": "The preset filled the server address. An own monthly limit is optional.",
       "advancedCustom": "Enter the address of the server and the API style it speaks.",
       "notEncrypted": "Not encrypted: anyone on your network can read the key and data.",
       "notEncryptedInfo": "http:// sends the key and the data in the clear, so anyone on your network can read them. Use it only on a network you control.",
@@ -452,9 +460,12 @@
       "location_cloud": "A provider's cloud service. Data sent to it leaves your network.",
       "cloudOnly": "Anthropic, OpenAI, Gemini and OpenCode run in the cloud only.",
       "cloudOnlyInfo": "Choose OpenAI-compatible or Custom for a server on your own network.",
-      "cap": "Monthly budget for this profile (tokens)",
-      "capHint": "From 1,000 to 150,000,000.",
-      "capInfo": "When the budget is used up, its jobs move to their fallback profile, or stop when they have none.",
+      "own": "Give this profile its own monthly limit",
+      "ownHint": "Off: the profile uses the box's monthly AI budget alone.",
+      "ownInfo": "An own limit keeps one profile, such as a paid cloud provider, below the box's budget. When it is used up, its jobs move to their fallback profile, or stop when they have none, even if the box's budget has room.",
+      "cap": "Own monthly limit (tokens)",
+      "capHint": "Any whole number of tokens.",
+      "capInfo": "When the limit is used up, its jobs move to their fallback profile, or stop when they have none.",
       "ack": "I understand the data for tasks assigned to this profile will be sent to {{host}}.",
       "ackNoHost": "I understand the data for tasks assigned to this profile will be sent to the server address above.",
       "ackNeeded": "{{button}} stays off until you tick the box above: it confirms you know where the data goes."
@@ -470,7 +481,7 @@
       "keyMoved": "Changing the address needs the API key entered again.",
       "keyLost": "The saved key was not restored with the backup. Enter the key again.",
       "keyShape": "The key is too short or contains spaces. Copy the whole key again from the provider's console.",
-      "cap": "The budget must be a whole number from 1,000 to 150,000,000."
+      "cap": "The limit must be a whole number of tokens, at least 1."
     }
   },
   "assign": {
@@ -833,6 +844,7 @@
   },
   "budget": {
     "use": "{{used}} of {{budget}} tokens ({{pct}} %)",
+    "useNoLimit": "{{used}} tokens, no own limit",
     "home": {
       "boxWarnTitle": "This month's AI budget is at {{pct}} %",
       "boxWarn": "{{used}} of {{budget}} tokens used; response plans are paused to save the rest.",
@@ -840,14 +852,60 @@
       "boxStopTitle": "This month's AI budget is used up",
       "boxStop": "{{used}} of {{budget}} tokens used; every AI job is stopped until {{date}}.",
       "boxStopInfo": "{{used}} of {{budget}} tokens used. Every AI job (explanations, Ask your data, log digests, reports, response plans) is stopped until the budget renews on {{date}}.",
-      "profileWarnTitle": "The AI profile {{name}} is at {{pct}} % of its monthly budget",
+      "profileWarnTitle": "The AI profile {{name}} is at {{pct}} % of its own monthly limit",
       "profileWarn": "{{used}} of {{budget}} tokens used; at 100 % its jobs fall back or stop.",
-      "profileWarnInfo": "{{used}} of {{budget}} tokens used. At 100 % its jobs move to their fallback profile, or stop when they have none, until {{date}}.",
-      "profileStopTitle": "The AI profile {{name}} has used its monthly budget",
-      "profileStop": "{{used}} of {{budget}} tokens used; its jobs fall back or stop until {{date}}.",
-      "profileStopInfo": "{{used}} of {{budget}} tokens used. Its jobs go to their fallback profile, or are stopped when they have none, until {{date}}.",
+      "profileWarnInfo": "{{used}} of {{budget}} tokens used. This is the profile's own limit, separate from the box's monthly AI budget of {{box}} tokens. At 100 % its jobs move to their fallback profile, or stop when they have none, until {{date}}.",
+      "profileStopTitle": "The AI profile {{name}} has used its own monthly limit",
+      "profileStop": "{{used}} of {{budget}} tokens used; its jobs fall back or stop until {{date}}. Raising the box's AI budget does not lift this limit.",
+      "profileStopInfo": "{{used}} of {{budget}} tokens used. This is the profile's own limit, separate from the box's monthly AI budget of {{box}} tokens. Its jobs go to their fallback profile, or are stopped when they have none, until {{date}}. Raise the limit or remove it so the profile uses the box's budget alone.",
       "raise": "Raise the AI budget",
-      "askAdmin": "An administrator can raise the budget in Settings, AI assistant."
+      "raiseProfile": "Change {{name}}'s limit",
+      "askAdmin": "An administrator can raise the budget in Settings, AI assistant.",
+      "askAdminProfile": "An administrator can raise or remove this profile's own limit in Settings, AI assistant."
+    },
+    "useUnlimited": "{{used}} tokens, unlimited"
+  },
+  "limits": {
+    "title": "Safety limits",
+    "description": "Stop AI spending that never ends, whatever the monthly budget is.",
+    "info": "These limits hold also when the monthly budget is unlimited. They stop a run that keeps calling the AI, a background job that keeps running on the same input, and a burst of spending in one hour. The defaults are about ten times what a busy box uses: one research of a CVE used at most about 700,000 tokens, and a busy hour about 2,500,000.",
+    "off": "Off: no limit.",
+    "lastHour": "The last hour: {{n}} tokens.",
+    "run_limit": {
+      "name": "Tokens one run may use",
+      "field": "Tokens a run",
+      "hint": "Default 2,000,000. One question with all its steps, or one background job.",
+      "info": "A run that reaches this stops and says so; the tokens it used are in the AI activity log. A question a person asks is limited too.",
+      "err": "Enter a whole number of tokens, at least 1."
+    },
+    "conversation_limit": {
+      "name": "Tokens one conversation may use",
+      "field": "Tokens a conversation",
+      "hint": "Default 3,000,000. All the questions of one Ask conversation.",
+      "info": "Past this a conversation takes no more questions: start a new one. A question that would pass it stops when the conversation's tokens are used.",
+      "err": "Enter a whole number of tokens, at least 1."
+    },
+    "repeat_limit": {
+      "name": "Runs a day on the same input",
+      "field": "Runs a day",
+      "hint": "Default 5. Background jobs only.",
+      "info": "A background job that runs again and again on exactly the same input (a retry, a restart or a schedule going round) is stopped for the rest of the day. What a person asks is not counted.",
+      "err": "Enter a whole number from 1 to 1,000."
+    },
+    "hourly_limit": {
+      "name": "Tokens an hour before background jobs pause",
+      "field": "Tokens an hour",
+      "hint": "Default 5,000,000. The whole box.",
+      "info": "Past this in one hour, background jobs (research, automatic reading, response plans) pause until an administrator resumes them, and the alert channels say so. Questions a person asks still run.",
+      "err": "Enter a whole number of tokens, at least 1."
+    },
+    "paused": {
+      "title": "Background AI jobs are paused",
+      "body": "The box used {{tokens}} AI tokens in an hour, more than the hourly limit of {{limit}}, so background jobs stopped at {{at}}. Questions a person asks still run.",
+      "info": "Check the AI activity log for what kept calling the AI. Resuming counts the hourly limit again from now.",
+      "resume": "Resume background jobs",
+      "resumed": "Background AI jobs resumed",
+      "askAdmin": "An administrator can resume them in Settings, AI assistant, Safety limits."
     }
   },
   "chat": {
@@ -876,5 +934,6 @@
     "fullBody": "Start a new conversation to ask more; this one stays in the list.",
     "gone": "This conversation is not here",
     "goneBody": "It was removed, or it belongs to another person. Start a new conversation."
+
   }
 }

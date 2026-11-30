@@ -78,7 +78,7 @@ export function audit(action: string, target: string, detail?: string) {
 }
 
 // BYOK AI (S-AI-1/4): the shared configuration and token gauge; the ai module owns the UI/endpoints; other modules read it to know whether "Ask my AI" is usable.
-export interface AiConfig { configured: boolean; provider: 'anthropic' | 'openai' | 'gemini' | 'openai-compatible'; base_url: string; model: string; key_last4: string | null; tier: 'min' | 'med' | 'max'; monthly_budget: number; redact_pii: boolean }
+export interface AiConfig { configured: boolean; provider: 'anthropic' | 'openai' | 'gemini' | 'openai-compatible'; base_url: string; model: string; key_last4: string | null; tier: 'min' | 'med' | 'max'; /** null = unlimited */ monthly_budget: number | null; redact_pii: boolean }
 export const aiConfigStore = collection<AiConfig>('ai_config', () => ({ configured: true, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: '7Qk2', tier: 'med', monthly_budget: 1_800_000, redact_pii: true }),
   () => ({ configured: false, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: '', key_last4: null, tier: 'min', monthly_budget: 300_000, redact_pii: true }))
 export interface AiRun { id: string; ts: string; skill: string; model: string; tokens_in: number; tokens_out: number; status: 'ok' | 'schema_error' | 'capped' | 'failed'; target?: string; /** The name of the AI profile that answered (added later, optional) */ profile?: string; /** true when the primary profile failed, was over its cap or was not allowed, so the fallback profile ran */ fallback?: boolean }
@@ -103,14 +103,15 @@ export interface AiProfile {
   base_url: string; model: string; key_last4: string | null
   /** internal = runs inside the company network, data does not leave the network; cloud = a cloud provider */
   location: 'internal' | 'cloud'
-  monthly_budget: number
+  /** The profile's own monthly limit; null = none (the box's budget alone limits it) */
+  monthly_budget: number | null
 }
 export const aiProfileUsable = (p: AiProfile) => p.key_last4 !== null || p.location === 'internal'
-const P = (id: string, name: string, kind: AiProfile['kind'], api_style: AiProfile['api_style'], base_url: string, model: string, key_last4: string | null, location: AiProfile['location'], monthly_budget: number): AiProfile => ({ id, name, kind, api_style, base_url, model, key_last4, location, monthly_budget })
+const P = (id: string, name: string, kind: AiProfile['kind'], api_style: AiProfile['api_style'], base_url: string, model: string, key_last4: string | null, location: AiProfile['location'], monthly_budget: number | null): AiProfile => ({ id, name, kind, api_style, base_url, model, key_last4, location, monthly_budget })
 export const aiProfilesStore = collection<AiProfile[]>('ai_profiles', () => [
   P('p-haiku', 'Claude Haiku', 'anthropic', 'anthropic', 'https://api.anthropic.com', 'claude-haiku-5-5', '7Qk2', 'cloud', 1_800_000),
   P('p-sonnet', 'Claude Sonnet', 'anthropic', 'anthropic', 'https://api.anthropic.com', 'claude-sonnet-5-5', '7Qk2', 'cloud', 900_000),
-  P('p-ollama', 'Company Ollama server', 'openai-compatible', 'openai', 'http://192.168.10.40:11434/v1', 'qwen3:8b', null, 'internal', 9_000_000),
+  P('p-ollama', 'Company Ollama server', 'openai-compatible', 'openai', 'http://192.168.10.40:11434/v1', 'qwen3:8b', null, 'internal', null),
 ], () => [])
 export type AiAssign = Record<AiJob, { primary: string | null; fallback: string | null }>
 const noAssign = (): AiAssign => Object.fromEntries(AI_JOBS.map((j) => [j.id, { primary: null, fallback: null }])) as AiAssign

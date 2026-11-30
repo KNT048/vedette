@@ -194,7 +194,8 @@ function Answer({ r }: { r: AskResult }) {
   // Only a stopped question means the AI was not asked; a stopped answer means it answered and the answer was held back. A tool result
   // a hook held back is not either: the AI answered without it (beta 0.1.0-beta.1 item 19).
   const stopped = (step: string) => hooks.some((h) => h.step === step && h.action !== 'mask')
-  const refused = stopped('question') ? 'refused' : stopped('answer') ? 'answerHeld' : null
+  // no model and no hook: a safety limit stopped the question partway through (modules/ai keepStoppedTurn); its sentence is the answer
+  const refused = stopped('question') ? 'refused' : stopped('answer') ? 'answerHeld' : !r.model ? 'limitStopped' : null
   const blocked = hooks.some((h) => h.action !== 'mask')
   return (
     <div className="grid gap-4" aria-label={t('ask.answerFor', { q: r.question })} role="region">

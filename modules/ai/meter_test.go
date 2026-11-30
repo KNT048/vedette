@@ -11,15 +11,15 @@ import (
 
 func TestContract_INV4_TokenMeterMonthlyBudget(t *testing.T) {
 	t.Parallel()
-	// Budget range for the shared budget and for a profile (1,000..150,000,000 tokens a month).
-	for n, ok := range map[int]bool{0: false, 999: false, 1000: true, 6_000_000: true, 150_000_000: true, 150_000_001: false, -5: false} {
+	// A set budget is any whole number of tokens of at least 1 that a browser keeps exact; 0 (unlimited, none) is checked apart.
+	for n, ok := range map[int]bool{0: false, 1: true, 999: true, 6_000_000: true, 150_000_001: true, 1<<53 - 1: true, 1 << 53: false, -5: false} {
 		if ValidMonthlyBudget(n) != ok {
 			t.Errorf("ValidMonthlyBudget(%d) != %v", n, ok)
 		}
 	}
 	c := startClock()
-	if _, err := NewMeter(MeterConfig{Clock: c.now, Location: time.UTC, GlobalCap: 999, Tier: TierMed}); err == nil {
-		t.Error("budget below 1000 accepted")
+	if _, err := NewMeter(MeterConfig{Clock: c.now, Location: time.UTC, GlobalCap: -1, Tier: TierMed}); err == nil {
+		t.Error("a negative budget accepted")
 	}
 	if _, err := NewMeter(MeterConfig{Clock: c.now, Location: time.UTC, GlobalCap: 5000, Tier: "huge"}); err == nil {
 		t.Error("unknown level accepted")
@@ -183,7 +183,7 @@ func TestMeterSeedAndSetConfig(t *testing.T) {
 	if m.Used() != 1100 || m.ProfileUsed("a") != 700 || m.ProfileUsed("neg") != 0 {
 		t.Fatalf("seed: %d", m.Used())
 	}
-	if err := m.SetConfig(TierMax, 10); err == nil {
+	if err := m.SetConfig(TierMax, -10); err == nil {
 		t.Fatal("bad cap accepted")
 	}
 	if err := m.SetConfig(TierMax, 5000); err != nil || m.Tier() != TierMax {
@@ -231,8 +231,8 @@ func TestProfileValidate(t *testing.T) {
 		"short key":         {mut(func(p *Profile) { p.APIKey = provider.NewSecret("short") }), "invalid_key"},
 		"key with space":    {mut(func(p *Profile) { p.APIKey = provider.NewSecret("sk-abc def-123456") }), "invalid_key"},
 		"cloud without key": {mut(func(p *Profile) { p.APIKey = provider.Secret{} }), "key_required"},
-		"cap too low":       {mut(func(p *Profile) { p.MonthlyBudget = 999 }), "invalid_cap"},
-		"cap too high":      {mut(func(p *Profile) { p.MonthlyBudget = 150_000_001 }), "invalid_cap"},
+		"cap negative":      {mut(func(p *Profile) { p.MonthlyBudget = -1 }), "invalid_cap"},
+		"cap not exact":     {mut(func(p *Profile) { p.MonthlyBudget = 1 << 53 }), "invalid_cap"},
 	}
 	for name, c := range cases {
 		err := c.p.Validate()

@@ -148,14 +148,14 @@ func TestContract_INV12_ScanGate(t *testing.T) {
 	if n := e.writtenScans(); n != 1 {
 		t.Fatalf("%d scans wrote rows", n)
 	}
-	// the runner's own refusals reach the person as they are, and leave no snapshot either: the module is off, the
-	// certificate-transparency search did not answer
+	// the runner's own refusals reach the person as they are, and leave no snapshot either: the module is off, the box's DNS
+	// resolver did not answer
 	e.advance(ScanEvery)
 	run.err = ErrScanOff
 	_, err = e.svc.Scan(e.ctx(), "operator@acme.example", v.ID)
 	wantAPI(t, err, 409, "module_off")
 	e.advance(ScanEvery)
-	run.err = fmt.Errorf("%w (crt.sh answered 502)", ErrCTDown)
+	run.err = fmt.Errorf("%w (server misbehaving)", ErrDNSDown)
 	_, err = e.svc.Scan(e.ctx(), "operator@acme.example", v.ID)
 	wantAPI(t, err, 502, "unreachable")
 	if n := e.writtenScans(); n != 1 || len(e.pub.names()) != len(evs) {

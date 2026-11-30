@@ -293,10 +293,19 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		if err := s.scheduledPause(ctx, spec.Job); err != nil {
 			return JobResult{}, err // a scheduled job past its share of the budget: nothing attempted, no row
 		}
+		if err := s.checkHourly(ctx, spec.Job); err != nil {
+			return JobResult{}, err // background jobs paused by the hourly limit: nothing attempted, no row
+		}
 	}
 	if err := s.checkFuse(ctx, spec.Job); err != nil {
 		return JobResult{}, err // the runaway fuse: nothing was attempted, the trip is in the audit log
 	}
+	if spec.Actor == "system" {
+		if err := s.checkRepeat(ctx, spec); err != nil {
+			return JobResult{}, err // the same input again past the day's limit: nothing attempted, the first refusal is in the audit log
+		}
+	}
+	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit) // every request of this run, together, stays under the run limit
 	trigger := "user:" + spec.Actor
 	if spec.Actor == "system" {
 		trigger = "system:schedule"
@@ -607,6 +616,18 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 	}
 	var ue *UnavailableError
 	switch {
+	case errors.Is(err, ErrRunLimit):
+		// a run that kept going past the run limit: the requests it sent keep their row, with their tokens, and it says why it stopped
+		m := runMeterOf(ctx)
+		s.nameLastProfile(&entry, res)
+		if entry.TokensIn+entry.TokensOut == 0 { // one request at a time through the router: its usage, the cut answer's retry included
+			entry.TokensIn, entry.TokensOut = res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+		}
+		entry.Summary, entry.Outcome = fmt.Sprintf("Stopped: this run used %s tokens, the most one run may use.", number(m.spent)), OutcomeCapped
+		if rerr := s.record(ctx, entry); rerr != nil {
+			return rerr
+		}
+		return runLimitStop(m.limit, m.spent)
 	case errors.Is(err, errAskDeadline), errors.Is(err, ErrBadOutput) && spec.tools != nil:
 		// the question ran out of time, or the model kept asking for tools and never answered: the calls that were made keep their row
 		s.nameLastProfile(&entry, res)
@@ -666,13 +687,13 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		// the same with a profile's own cap: no other profile could take the next turn
 		s.nameLastProfile(&entry, res)
 		name := profileCappedLast(res)
-		entry.Summary = fmt.Sprintf("Stopped: the profile's own monthly budget ran out partway through, after %s tokens; no answer.", number(spentTokens(res)))
+		entry.Summary = fmt.Sprintf("Stopped: the profile's own monthly limit ran out partway through, after %s tokens; no answer.", number(spentTokens(res)))
 		entry.Outcome = OutcomeCapped
 		if rerr := s.record(ctx, entry); rerr != nil {
 			return rerr
 		}
-		return s.budgetReached(fmt.Sprintf("The AI did not finish: the monthly budget of the profile %s ran out partway through (this request used %s tokens before it stopped), so there is no answer. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on %s.",
-			name, number(spentTokens(res)), s.renewDay()))
+		return s.budgetReached(fmt.Sprintf("The AI did not finish: the AI profile %s reached its own monthly limit%s partway through (this request used %s tokens before it stopped), so there is no answer. %s",
+			name, s.ownLimitOf(name), number(spentTokens(res)), s.ownLimitWayOut(true)))
 	case errors.Is(err, ErrCapped):
 		entry.Summary, entry.Outcome = capSummary, OutcomeCapped
 		if rerr := s.record(ctx, entry); rerr != nil {
@@ -712,10 +733,31 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 	return err
 }
 
-// profileBudgetStop is the 429 text of a call nothing could take because the profile's own monthly budget is used up and it has no fallback.
+// profileBudgetStop is the 429 text of a call nothing could take because the profile's own monthly limit is used up and it has no
+// fallback. It names that limit and says the box's budget is not what stopped the call: raising the box's budget does not help.
 func (s *Service) profileBudgetStop(name string, job Job) string {
-	return fmt.Sprintf("The monthly budget of the AI profile %s is used up and no other profile could take %s, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on %s.",
-		name, job.Name(), s.renewDay())
+	return fmt.Sprintf("The AI profile %s has used its own monthly limit%s and no other profile could take %s, so nothing was sent. %s",
+		name, s.ownLimitOf(name), job.Name(), s.ownLimitWayOut(true))
+}
+
+// ownLimitOf is " of N tokens" for the profile of that name with an own monthly limit, "" otherwise (the profile was removed meanwhile).
+func (s *Service) ownLimitOf(name string) string {
+	for _, p := range s.snap.Load().profiles {
+		if p.Name == name && p.MonthlyBudget > 0 {
+			return " of " + number(p.MonthlyBudget) + " tokens"
+		}
+	}
+	return ""
+}
+
+// ownLimitWayOut is the sentence that follows a profile's own limit being used up: which control lifts it, and when it renews. The box's
+// budget is named only to say it is not this limit, since raising it is what an administrator tries first.
+func (s *Service) ownLimitWayOut(fallback bool) string {
+	alt := ""
+	if fallback {
+		alt = ", or add a fallback profile"
+	}
+	return fmt.Sprintf("This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit)%s. It renews on %s.", alt, s.renewDay())
 }
 
 // retrySent reports whether a second request of a cut answer reached the provider (ai_activity.retried).
@@ -745,6 +787,10 @@ func (s *Service) retryFailed(ctx context.Context, spec JobSpec, entry ActivityE
 	cut := fmt.Sprintf("The AI's answer was cut off at the output limit (%s tokens)", number(spec.MaxTokens))
 	var out error
 	switch {
+	case errors.Is(a.Err, ErrRunLimit):
+		m := runMeterOf(ctx)
+		entry.Summary, entry.Outcome = "The answer was cut off at the output limit; the run limit left no room to ask again.", OutcomeCapped
+		out = runLimitStop(m.limit, m.spent)
 	case errors.Is(a.Err, ErrBudgetHeld), errors.Is(a.Err, ErrProfileHeld):
 		entry.Summary = "The answer was cut off at the output limit; other AI calls were holding the rest of the budget, so it was not asked again."
 		out = s.budgetHeld(cut)
@@ -752,8 +798,8 @@ func (s *Service) retryFailed(ctx context.Context, spec JobSpec, entry ActivityE
 		entry.Summary = "The answer was cut off at the output limit; this month's AI budget left no room to ask again."
 		out = s.budgetReached(fmt.Sprintf("%s and was not asked again, because %s", cut, s.budgetStop()))
 	case errors.Is(a.Err, ErrProfileCapped):
-		entry.Summary = "The answer was cut off at the output limit; the profile's own monthly budget left no room to ask again."
-		out = s.budgetReached(fmt.Sprintf("%s, and the monthly budget of the profile %s is used up, so it was not asked again. An administrator can raise the profile's budget in Settings, AI assistant; it renews on %s.", cut, a.Profile, s.renewDay()))
+		entry.Summary = "The answer was cut off at the output limit; the profile's own monthly limit left no room to ask again."
+		out = s.budgetReached(fmt.Sprintf("%s, and the AI profile %s has used its own monthly limit%s, so it was not asked again. %s", cut, a.Profile, s.ownLimitOf(a.Profile), s.ownLimitWayOut(false)))
 	default:
 		entry.Summary = "The answer was cut off at the output limit, and asking again with a higher limit failed."
 		out = providerFailure(spec.Job, CallResult{Attempts: []Attempt{a}})

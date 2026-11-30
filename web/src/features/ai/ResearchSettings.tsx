@@ -38,8 +38,10 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
   const [daily, setDaily] = useState(String(cfg.daily_reads))
   const [errs, setErrs] = useState<{ share?: string; daily?: string }>({})
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
-  const allowed = Math.floor((cfg.monthly_budget * cfg.research_share) / 100)
-  const left = Math.max(0, allowed - cfg.research_used_month)
+  // An unlimited box has no share: the automatic research is held by its daily number of calls only (modules/ai research.go)
+  const unlimited = cfg.monthly_budget == null
+  const allowed = unlimited ? 0 : Math.floor((cfg.monthly_budget! * cfg.research_share) / 100)
+  const left = unlimited ? 1 : Math.max(0, allowed - cfg.research_used_month)
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const s = Number(share)
@@ -89,7 +91,7 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
                 disabled={!admin || !on} aria-invalid={errs.share ? true : undefined} aria-describedby={errs.share ? 'ai-research-share-error' : 'ai-research-share-hint'} />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">{t('settings.research.unitPercent')}</span>
             </div>
-            <p className={`text-meta ${left === 0 ? 'text-warn' : ''}`}>{t('settings.research.shareUse', { used: fmtNumber(cfg.research_used_month), allowed: fmtNumber(allowed), left: fmtNumber(left) })}</p>
+            <p className={`text-meta ${left === 0 ? 'text-warn' : ''}`}>{unlimited ? t('settings.research.shareUnlimited', { used: fmtNumber(cfg.research_used_month) }) : t('settings.research.shareUse', { used: fmtNumber(cfg.research_used_month), allowed: fmtNumber(allowed), left: fmtNumber(left) })}</p>
             {left === 0 ? <p role="status" className="text-meta text-warn">{t('settings.research.shareOver', { date: fmtDate(cfg.renews_on) })}</p> : null}
           </Field>
           <Field label={t('settings.research.daily')} htmlFor="ai-daily-reads" hint={t('settings.research.dailyHint')} info={t('settings.research.dailyInfo')} error={errs.daily}>

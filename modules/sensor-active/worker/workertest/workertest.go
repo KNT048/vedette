@@ -154,6 +154,12 @@ func (n *Nuclei) PID(t testing.TB, name string) int {
 	return pid
 }
 
+// Started is the pid in the pid file of name if the run got that far, without waiting for it.
+func (n *Nuclei) Started(name string) (int, bool) {
+	pid, err := strconv.Atoi(strings.TrimSpace(n.read(name)))
+	return pid, err == nil
+}
+
 var (
 	psOnce   sync.Once
 	psRunner *exec.Runner

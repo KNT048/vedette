@@ -490,7 +490,8 @@ func TestEveryMutationIsAudited(t *testing.T) {
 
 // A hostile file costs time in proportion to its size, never more: the parser reads each byte once, a product cell longer than a
 // label is refused before the catalog is searched (prepareRow, proved with no catalog at all in csv_internal_test.go), and a
-// label-sized product costs one pass over the catalog. Both refusals happen before the write transaction (SYS-6).
+// label-sized product costs one pass over the catalog. Both refusals happen before the write transaction (SYS-6). The cost of the
+// search itself is held by allocation counts in TestCatalogCostIsBoundedByAllocations, not by a clock.
 func TestImportDoesNotBurnCPUOnHostileCells(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

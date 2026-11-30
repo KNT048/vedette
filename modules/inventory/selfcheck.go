@@ -15,11 +15,13 @@ func init() {
 		Name:  "inventory.chosen_observation_is_the_devices_own",
 		Query: `SELECT count(*) FROM (SELECT a.id FROM inv_asset a WHERE a.kind_obs_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv_observation o WHERE o.id = a.kind_obs_id AND o.asset_id = a.id) UNION ALL SELECT a.id FROM inv_asset a WHERE a.hostname_obs_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv_observation o WHERE o.id = a.hostname_obs_id AND o.asset_id = a.id) UNION ALL SELECT a.id FROM inv_asset a WHERE a.mac_obs_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv_observation o WHERE o.id = a.mac_obs_id AND o.asset_id = a.id) UNION ALL SELECT a.id FROM inv_asset a WHERE a.vendor_obs_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv_observation o WHERE o.id = a.vendor_obs_id AND o.asset_id = a.id) UNION ALL SELECT a.id FROM inv_asset a WHERE a.model_obs_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv_observation o WHERE o.id = a.model_obs_id AND o.asset_id = a.id) UNION ALL SELECT a.id FROM inv_asset a WHERE a.os_obs_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM inv_observation o WHERE o.id = a.os_obs_id AND o.asset_id = a.id))`,
 	})
-	// One software line per device, product and release train.
+	// One software line per device, product, release train and installation (INV-54).
 	selfcheck.Register(selfcheck.Invariant{
-		Name:  "inventory.one_line_per_product_and_train",
-		Query: `SELECT count(*) FROM (SELECT 1 FROM inv_software GROUP BY asset_id, product_key, line HAVING count(*) > 1)`,
+		Name:  "inventory.one_line_per_installation",
+		Query: `SELECT count(*) FROM (SELECT 1 FROM inv_software GROUP BY asset_id, product_key, line, install HAVING count(*) > 1)`,
 	})
+	// A line is one installation: its readings are of at most one known installation, so no build hides on another build's line.
+	selfcheck.Register(selfcheck.Invariant{Name: "inventory.line_is_one_installation", Count: countLines(storedLine.installBreak)})
 	// A line's stored value, state and "differs" flag are what Resolve says of its readings (the whole resolver rule, INV-52).
 	selfcheck.Register(selfcheck.Invariant{Name: "inventory.line_value_is_the_resolvers", Count: countLines(storedLine.resolveBreak)})
 	// Every reading of a line with a release is of the line's train (the catalogue's train rule): a reading of another train is a
@@ -52,6 +54,7 @@ type storedLine struct {
 	id, asset, state, marked, source, version, pkg, key, line string
 	differs                                                   bool
 	readings                                                  []Reading
+	metas                                                     []string // each reading's pkg_meta, in readings' order
 }
 
 // resolveBreak says how a line that is not removed differs from what Resolve says of its readings; "" when it agrees. A removed
@@ -67,6 +70,22 @@ func (l storedLine) resolveBreak() string {
 	}
 	return fmt.Sprintf("line %s stores %s %s %q %q differs %v, the resolver says %s %s %q %q differs %v (an entry lapsed: %v)", l.id, l.state, l.source,
 		l.version, l.pkg, l.differs, res.State, res.Effective.Source, res.Effective.Version, res.Effective.PkgVersion, res.Differs, res.Lapsed != nil)
+}
+
+// installBreak says which two readings of a line are of two known installations (installOf); "" when they are of one or none known.
+func (l storedLine) installBreak() string {
+	first := ""
+	for i, rd := range l.readings {
+		k := installOf(rd.Source, rd.Packaged, l.metas[i])
+		switch {
+		case k == "" || k == first:
+		case first == "":
+			first = k
+		default:
+			return fmt.Sprintf("line %s holds a reading of %q and its %s reading %q of %q", l.id, first, rd.Source, rd.Version, k)
+		}
+	}
+	return ""
 }
 
 // trainBreak says which reading of a line is of another release train than the line; "" when every reading with a release is of
@@ -154,19 +173,20 @@ func storedLinePage(ctx context.Context, tx *sql.Tx, after string, size int) ([]
 	if err != nil {
 		return nil, err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT `+readingCols+`, r.software_id FROM inv_software_reading r WHERE r.software_id IN (SELECT value FROM json_each(?))
+	rows, err = tx.QueryContext(ctx, `SELECT `+readingCols+`, r.software_id, ifnull(r.pkg_meta, '') FROM inv_software_reading r WHERE r.software_id IN (SELECT value FROM json_each(?))
 		ORDER BY r.software_id, r.source, r.instance, r.addr_id`, string(list))
 	if err != nil {
 		return nil, fmt.Errorf("inventory: check software readings: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var id string
-		r, err := scanReading(rows, &id)
+		var id, meta string
+		r, err := scanReading(rows, &id, &meta)
 		if err != nil {
 			return nil, fmt.Errorf("inventory: check software readings: %w", err)
 		}
 		page[at[id]].readings = append(page[at[id]].readings, r)
+		page[at[id]].metas = append(page[at[id]].metas, meta)
 	}
 	return page, rows.Err()
 }

@@ -192,6 +192,7 @@ var seedsInvRows = map[string]bool{
 	"../../cmd/vedette/merge_count_test.go":               true,
 	"../../cmd/vedette/addresses_count_test.go":           true, // the count test of merging and splitting a device's interfaces
 	"../../cmd/vedette/devicelifecycle_test.go":           true,
+	"../../cmd/vedette/installsplit_test.go":              true, // plants who built two packages an earlier build kept on one line, then checks the findings follow each build
 	"../../cmd/vedette/softwareline_fixture_test.go":      true,
 	"../../cmd/vedette/splitfindings_test.go":             true, // checks every finding of a split device points at a line of its own device
 	"../../cmd/vedette/versionentry_matrix_test.go":       true, // reads the line, its history and its device's MAC to check what a person's entry did

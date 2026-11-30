@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { useMe } from '@/lib/session'
-import { navItems, type NavGroup, type NavItem } from './feature'
+import { navItems, type NavGroup } from './feature'
 
 /** The collapsible groups, in order. Each entry names its place (`group`) in its feature's index.tsx; `pinned` entries (Home,
  *  Findings, Incidents) are always visible and never in a group. Incidents is pinned (UI.md §2, decided 2026-11-16): "the alert

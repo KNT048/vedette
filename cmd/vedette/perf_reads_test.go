@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os"
+	"runtime"
 	"runtime/pprof"
 	"strings"
 	"testing"
@@ -101,6 +102,30 @@ func TestPerfReads(t *testing.T) {
 			fn   func() (any, error)
 		}{"match-" + id, func() (any, error) { return svc.OnMatchChanged(ctx, id) }})
 	}
+	heap := func() uint64 {
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapInuse
+	}
+	before := heap()
+	defer func() { // what the kept entries and records hold once every route ran (the caches stay reachable through feed and checker)
+		after := heap()
+		feed.cache.mu.Lock()
+		pinned := len(feed.cache.pinned)
+		feed.cache.mu.Unlock()
+		checker.records.mu.Lock()
+		records := len(checker.records.m)
+		checker.records.mu.Unlock()
+		feed.cache.mu.Lock()
+		feed.cache.pinned = nil
+		feed.cache.mu.Unlock()
+		checker.records.mu.Lock()
+		checker.records.m = nil
+		checker.records.mu.Unlock()
+		dropped := heap()
+		t.Logf("heap in use %d MB before, %d MB after (%d MB without the %d pinned entries and %d records kept)", before>>20, after>>20, dropped>>20, pinned, records)
+	}()
 	for _, r := range routes {
 		if f := os.Getenv("VEDETTE_PERF_ONLY"); f != "" && !strings.HasPrefix(r.name, f) {
 			continue

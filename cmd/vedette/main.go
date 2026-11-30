@@ -312,8 +312,9 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 	if err := migrateAll(ctx, db, wired); err != nil {
 		return err
 	}
-	// logs.db: the volume of the logs module (received lines), a database of its own with its own writer, next to the main one.
-	logsDB, err := store.Open(ctx, filepath.Join(filepath.Dir(o.db), "logs.db"), log)
+	// logs.db: the volume of the logs module (received lines), a database of its own with its own writer, next to the main one. A new
+	// file is incremental, so the purge hands the space of deleted lines back to the disk a step at a time (store.OpenIncremental).
+	logsDB, err := store.OpenIncremental(ctx, filepath.Join(filepath.Dir(o.db), "logs.db"), log)
 	if err != nil {
 		return err
 	}

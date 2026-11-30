@@ -43501,6 +43501,149 @@ func (s *Server) handleLogsPutLogsSourcesIDRequest(args [1]string, argsEscaped b
 	}
 }
 
+// handleLogsPutLogsStorageLimitRequest handles logs_put_logs_storage_limit operation.
+//
+// Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or
+// null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest
+// lines down to 90% of it. 400 bad_storage_limit.
+//
+// PUT /logs/storage-limit
+func (s *Server) handleLogsPutLogsStorageLimitRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: LogsPutLogsStorageLimitOperation,
+			ID:   "logs_put_logs_storage_limit",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, LogsPutLogsStorageLimitOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeLogsPutLogsStorageLimitRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *LogsPutLogsStorageLimitOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    LogsPutLogsStorageLimitOperation,
+			OperationSummary: "Change the storage limit of the kept logs (every sender together): 1 GB to 100,000 GB in bytes, or null for no limit (the disk floor still applies). A limit under what the logs use deletes the oldest lines down to 90% of it. 400 bad_storage_limit",
+			OperationID:      "logs_put_logs_storage_limit",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *LogsPutLogsStorageLimitReq
+			Params   = struct{}
+			Response = *LogsPutLogsStorageLimitOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.LogsPutLogsStorageLimit(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.LogsPutLogsStorageLimit(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeLogsPutLogsStorageLimitResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleNotifyDeleteNotifyChannelsTypeRequest handles notify_delete_notify_channels_type operation.
 //
 // Delete the saved configuration and secret of a channel.

@@ -64,8 +64,9 @@ func isControl(r rune) bool {
 // main database, so a flood never waits for the core writer and never holds it. Lines of a source that is not declared
 // are dropped and counted (FORBID-5). At most MaxBatch lines (ErrBatchTooLarge). A line's time is its receive time,
 // receive time, and one outside [now - retention, now] (zero, in the future, older than the retention) is now: a line
-// dated on the retention boundary would be deleted by the next purge. When the stored bytes pass
-// MaxEventBytes the purge job is woken (at most one purge at a time, in the job); Ingest never waits for it.
+// dated on the retention boundary would be deleted by the next purge. When the pages logs.db uses pass the bound (the
+// storage limit, or the disk room: limits, read from a cache) the purge job is woken (at most one purge at a time, in the job); Ingest
+// never waits for it.
 func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error) {
 	var res IngestResult
 	if len(lines) > MaxBatch {
@@ -112,7 +113,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	}
 	sigs := s.tally(known, senders, keep, s.neverCounted(ctx))
 	hits, _ := s.matchIOC(ctx, sigs.conns, names) // before the transaction: the writer is not held while the feeds are read
-	var stored int64
+	var size pages
 	var fresh []iocRow
 	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		fresh = fresh[:0]
@@ -128,7 +129,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 				return fmt.Errorf("logs: storing a line: %w", err)
 			}
 		}
-		if err := tx.QueryRowContext(ctx, `UPDATE logs_volume SET line_bytes = line_bytes + ? WHERE id = 1 RETURNING line_bytes`, added).Scan(&stored); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET line_bytes = line_bytes + ? WHERE id = 1`, added); err != nil { // an older binary reads it
 			return fmt.Errorf("logs: counting bytes: %w", err)
 		}
 		for k, n := range buckets {
@@ -144,7 +145,11 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		if err := s.storeSignatures(ctx, tx, sigs); err != nil {
 			return err
 		}
-		return s.storeIOC(ctx, tx, hits, &fresh)
+		if err := s.storeIOC(ctx, tx, hits, &fresh); err != nil {
+			return err
+		}
+		size, err = measure(ctx, tx) // two PRAGMAs of the transaction: no scan
+		return err
 	})
 	if err != nil {
 		return IngestResult{}, err
@@ -160,7 +165,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		s.cfg.Received(ctx, out)
 	}
 	res.Stored = len(keep)
-	if stored > s.maxBytes {
+	if s.overBound(ctx, size) {
 		s.startPurge()
 	}
 	return res, nil

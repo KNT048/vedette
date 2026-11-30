@@ -1,7 +1,6 @@
 package logs
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -435,25 +434,31 @@ func TestIngestNeverWaitsForTheCoreWriter(t *testing.T) {
 	}
 }
 
-// A purge works in chunks, honours its context, and respects the byte bound on stored lines whatever the retention: it
-// removes the oldest lines until 90% of the bound is left, and the counter says what the table holds.
+// A purge works in chunks, honours its context, and respects the storage limit whatever the retention: it removes the oldest
+// lines until the pages logs.db uses are at most 90% of the limit, and the line counter an older binary reads still says what the
+// table holds.
 func TestPurgeChunksCapAndContext(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, t0, slices.Repeat([]string{"0123456789"}, 500)...)); err != nil { // 5,000 bytes
+	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, t0, slices.Repeat([]string{strings.Repeat("0123456789", 100)}, 500)...)); err != nil { // 500 KB
 		t.Fatal(err)
 	}
-	e.svc.maxBytes, e.svc.chunk = 4000, 100 // down to 3,600: two chunks of 1,000 bytes
+	limit := e.used() * 6 / 10
+	e.limit(limit)
+	e.svc.chunk = 20
 	res, err := e.svc.Purge(t.Context())
-	if err != nil || res.Over != 200 || res.Expired != 0 {
+	if err != nil || res.Over == 0 || res.Over >= 500 || res.Expired != 0 {
 		t.Fatalf("over the bound: %+v %v", res, err)
 	}
-	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 300 || count(t, e.vol, `SELECT min(id) FROM logs_events`) != 201 {
+	if used := e.used(); used > limit-limit/10 {
+		t.Fatalf("%d bytes used after the purge, want at most %d (90%% of the limit)", used, limit-limit/10)
+	}
+	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 500-res.Over || count(t, e.vol, `SELECT min(id) FROM logs_events`) != res.Over+1 {
 		t.Fatal("the oldest lines must go first")
 	}
-	if got, want := count(t, e.vol, `SELECT line_bytes FROM logs_volume`), count(t, e.vol, `SELECT sum(length(line)) FROM logs_events`); got != want || got != 3000 {
-		t.Fatalf("the byte counter says %d, the lines hold %d, want 3000", got, want)
+	if got, want := count(t, e.vol, `SELECT line_bytes FROM logs_volume`), count(t, e.vol, `SELECT sum(length(line)) FROM logs_events`); got != want {
+		t.Fatalf("the byte counter says %d, the lines hold %d", got, want)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -614,18 +619,55 @@ func TestContract_INV4_PurgeBoundaryIsStrict(t *testing.T) {
 	}
 }
 
-func (e *env) bulk(sourceID string, n int, ts time.Time) {
+func (e *env) bulk(sourceID string, n int, ts time.Time) { e.bulkSized(sourceID, n, 1, ts) }
+
+// bulkSized stores n lines of size bytes each, as an earlier process would have (not through Ingest), counter included.
+func (e *env) bulkSized(sourceID string, n, size int, ts time.Time) {
 	e.t.Helper()
 	err := e.vol.Write(e.t.Context(), func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(e.t.Context(), `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?) INSERT INTO logs_events (ts, source_id, line) SELECT ?, ?, 'l' FROM c`, n, store.FormatTS(ts), sourceID); err != nil {
+		if _, err := tx.ExecContext(e.t.Context(), `WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < ?) INSERT INTO logs_events (ts, source_id, line) SELECT ?, ?, substr('l' || hex(zeroblob(?)), 1, ?) FROM c`, n, store.FormatTS(ts), sourceID, size, size); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_volume SET line_bytes = line_bytes + ?`, n) // each line is one byte
+		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_volume SET line_bytes = line_bytes + ?`, n*size)
 		return err
 	})
 	if err != nil {
 		e.t.Fatal(err)
 	}
+}
+
+// used is what the storage limit counts: the pages logs.db uses, in bytes.
+func (e *env) used() int64 {
+	e.t.Helper()
+	p, err := measure(e.t.Context(), e.vol.Reader())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return p.used
+}
+
+// limit sets the storage limit in the main database as it is (no validation: a test needs limits of kilobytes; 0 = no limit), and
+// makes the service read it again.
+func (e *env) limit(n int64) {
+	e.t.Helper()
+	var v any
+	if n > 0 {
+		v = n
+	}
+	if err := e.cfg.Write(e.t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.t.Context(), `UPDATE logs_retention SET max_bytes = ?`, v)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	e.svc.spaceMu.Lock()
+	e.svc.space = spaceCache{}
+	e.svc.spaceMu.Unlock()
+}
+
+// kb is n lines of 1,000 bytes for Ingest.
+func kb(source string, at time.Time, n int) []Line {
+	return lines(source, at, slices.Repeat([]string{strings.Repeat("0123456789", 100)}, n)...)
 }
 
 // A purge of 25,000 lines is three transactions of at most 10,000 (the writer is free between them), and a cancelled
@@ -781,18 +823,19 @@ func TestPurgeKeepsLiveMarksAndAuditsTheCapAlone(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "1", "2", "3", "4", "5")); err != nil {
+	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil {
 		t.Fatal(err)
 	}
-	e.svc.maxBytes, e.svc.chunk = 3, 1 // five bytes of lines, one line per chunk: two lines go
+	e.limit(e.used() - 20_000)
+	e.svc.chunk = 1 // one line per chunk
 	chunks := 0
 	e.svc.afterChunk = func() { chunks++ }
 	res, err := e.svc.Purge(t.Context())
-	if err != nil || res.Over != 2 || res.Expired != 0 {
+	if err != nil || res.Over == 0 || res.Over == 100 || res.Expired != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if chunks != 2 { // L-6: the expired step must not run (even an empty delete is a transaction) when nothing is expired
-		t.Fatalf("%d delete transactions, want 2 (the two over-bound chunks only)", chunks)
+	if chunks != res.Over { // L-6: the expired step must not run (even an empty delete is a transaction) when nothing is expired
+		t.Fatalf("%d delete transactions, want %d (the over-bound chunks only)", chunks, res.Over)
 	}
 	if count(t, e.vol, `SELECT count(*) FROM logs_source_seen WHERE source_id = ?`, s.ID) != 1 {
 		t.Fatal("the mark of a source that exists was dropped")
@@ -888,7 +931,8 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	e.svc.maxBytes = 1000
+	limit := e.used() + 60_000
+	e.limit(limit)
 	stop, passes := e.runJob()
 	if e.pass(passes) != true {
 		t.Fatal("the first iteration did not run")
@@ -902,8 +946,8 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	<-held
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	for range 5 { // 5 x 500 bytes: over the bound from the third batch on
-		if res, err := e.svc.Ingest(ctx, lines(s.ID, *e.clock, slices.Repeat([]string{"0123456789"}, 50)...)); err != nil || res.Stored != 50 {
+	for range 5 { // 5 x 50 KB: over the bound from the second batch on
+		if res, err := e.svc.Ingest(ctx, kb(s.ID, *e.clock, 50)); err != nil || res.Stored != 50 {
 			close(release)
 			<-done
 			t.Fatalf("ingest while a purge waits for the core writer: %+v %v", res, err)
@@ -914,8 +958,8 @@ func TestIngestKicksOneBackgroundPurgeWhenOverTheByteBound(t *testing.T) {
 	if !e.pass(passes) {
 		t.Fatal("the kick did not run a purge")
 	}
-	if left := count(t, e.vol, `SELECT line_bytes FROM logs_volume`); left > 900 {
-		t.Fatalf("%d bytes left after the purge, want at most 900 (90%% of the bound)", left)
+	if used := e.used(); used > limit-limit/10 {
+		t.Fatalf("%d bytes used after the purge, want at most %d (90%% of the bound)", used, limit-limit/10)
 	}
 	if err := stop(); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run returned %v after its context ended", err)
@@ -932,8 +976,7 @@ func TestIngestUnderTheByteBoundStartsNoPurge(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	e.svc.maxBytes = 1000
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, t0, "a", "b")); err != nil {
+	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, t0, "a", "b")); err != nil { // the default limit, 4 GB
 		t.Fatal(err)
 	}
 	if len(e.svc.kick) != 0 || count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action LIKE 'logs.purge%'`) != 0 {
@@ -1067,14 +1110,14 @@ func TestPurgeDoesNotDeleteMoreThanTheBoundNeeds(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, slices.Repeat([]string{"0123456789"}, 100)...)); err != nil { // 1,000 bytes, to expire
+	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil { // 100 KB, to expire
 		t.Fatal(err)
 	}
 	e.advance(40 * 24 * time.Hour)
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, slices.Repeat([]string{"0123456789"}, 100)...)); err != nil { // 1,000 fresh bytes
+	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 100)); err != nil { // 100 KB fresh
 		t.Fatal(err)
 	}
-	e.svc.maxBytes = 1500 // 2,000 stored is over; the expired 1,000 alone leaves 1,000, under 1,350
+	e.limit(e.used() * 8 / 10) // over; the expired half alone leaves about 55% of it, under 72%
 	res, err := e.svc.Purge(t.Context())
 	if err != nil || res.Expired != 100 || res.Over != 0 {
 		t.Fatalf("%+v %v, want 100 expired and nothing over", res, err)
@@ -1084,49 +1127,21 @@ func TestPurgeDoesNotDeleteMoreThanTheBoundNeeds(t *testing.T) {
 	}
 }
 
-// M-C: a counter that is too high (lines the counter never saw leave) is recomputed from the rows when the over-bound step runs
-// out of lines and is still over; the first run of the job after a start recomputes it too.
-func TestPurgeResyncsAnOvercountedCounter(t *testing.T) {
+// The line counter of logs_volume is kept for an older binary only: a counter that is far too high deletes nothing, the bound is the
+// pages logs.db uses.
+func TestPurgeIgnoresTheLineCounter(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
 	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "0123456789", "0123456789")); err != nil {
 		t.Fatal(err)
 	}
-	set := func(n int) {
-		t.Helper()
-		if err := e.vol.Write(t.Context(), func(tx *sql.Tx) error {
-			_, err := tx.ExecContext(t.Context(), `UPDATE logs_volume SET line_bytes = ?`, n)
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
+	e.exec(e.vol, `UPDATE logs_volume SET line_bytes = 1000000000000`)
+	if res, err := e.svc.Purge(t.Context()); err != nil || res != (PurgeResult{}) {
+		t.Fatalf("%+v %v, want nothing deleted", res, err)
 	}
-	set(1_000_000)
-	e.svc.maxBytes = 100
-	var logged bytes.Buffer
-	e.svc.cfg.Log = slog.New(slog.NewTextHandler(&logged, nil))
-	if _, err := e.svc.Purge(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(logged.String(), "recomputed") || !strings.Contains(logged.String(), "counter=999980") { // L4, L3: the Warn fires and says the wrong value
-		t.Fatalf("no Warn with the wrong counter: %q", logged.String())
-	}
-	if got, want := count(t, e.vol, `SELECT line_bytes FROM logs_volume`), count(t, e.vol, `SELECT coalesce(sum(length(line)), 0) FROM logs_events`); got != want {
-		t.Fatalf("counter %d after the purge, rows hold %d: not recomputed", got, want)
-	}
-	e.svc.maxBytes = MaxEventBytes
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "0123456789", "0123456789")); err != nil {
-		t.Fatal(err)
-	}
-	set(1_000_000)
-	stop, passes := e.runJob()
-	e.pass(passes)
-	if err := stop(); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	if got := count(t, e.vol, `SELECT line_bytes FROM logs_volume`); got != 20 {
-		t.Fatalf("counter %d after the first run of the job, want 20", got)
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_events`); n != 2 {
+		t.Fatalf("%d lines left, want 2", n)
 	}
 }
 
@@ -1149,8 +1164,8 @@ func TestKickedPurgesStartAMinuteApart(t *testing.T) {
 		e := newEnv(t)
 		e.svc.now = time.Now // the bubble's clock: the timers and the gap agree
 		s := e.add("FW", "192.168.10.1")
-		e.svc.maxBytes = 1000
-		big := func() []Line { return lines(s.ID, time.Now(), slices.Repeat([]string{"0123456789"}, 150)...) } // 1,500 bytes: over on its own
+		e.limit(e.used() + 50_000)
+		big := func() []Line { return kb(s.ID, time.Now(), 150) } // 150 KB: over on its own
 		started := func() int {
 			return count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = 'logs.purge_started'`)
 		}
@@ -1206,9 +1221,9 @@ func TestTheLoopSurvivesAPurgeError(t *testing.T) {
 	}
 }
 
-// H1: a recount that fails (a full disk, here the table is gone) skips the pass and does not end the loop: the flood guard
-// stays on, and the next kick retries the recount.
-func TestTheLoopSurvivesAFailedRecount(t *testing.T) {
+// H1: a pass that fails on logs.db (a full disk; here the table the deletes count in is gone) does not end the loop: the flood
+// guard stays on, and the next kick purges.
+func TestTheLoopSurvivesAFailedPassOnTheVolume(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
@@ -1220,10 +1235,10 @@ func TestTheLoopSurvivesAFailedRecount(t *testing.T) {
 	e.advance(time.Minute)
 	e.svc.startPurge()
 	if !e.pass(passes) {
-		t.Fatal("the kick after the failed recount was not run")
+		t.Fatal("the kick after the failed pass was not run")
 	}
 	if n := count(t, e.vol, `SELECT count(*) FROM logs_events`); n != 0 {
-		t.Fatalf("%d lines left, want 0: the recount was not retried", n)
+		t.Fatalf("%d lines left, want 0: the purge was not retried", n)
 	}
 	if err := stop(); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run returned %v, want the context error and nothing earlier", err)
@@ -1237,7 +1252,7 @@ func TestTheLoopSurvivesAPanic(t *testing.T) {
 	s := e.add("FW", "192.168.10.1")
 	e.bulk(s.ID, 5, e.clock.Add(-60*24*time.Hour))
 	boom := true
-	e.svc.afterSum = func() {
+	e.svc.afterStart = func() {
 		if boom {
 			boom = false
 			panic("boom")
@@ -1282,8 +1297,9 @@ func TestAnOverBoundVolumeIsPurgedWhileTheModuleIsOff(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	e.svc.maxBytes = 1000
-	e.bulk(s.ID, 1500, *e.clock) // 1,500 one-byte lines and a counter of 1,500: over the bound, and the counter is right
+	e.bulkSized(s.ID, 1500, 1000, *e.clock) // 1,500 lines of 1,000 bytes
+	limit := e.used() / 2
+	e.limit(limit)
 	sched := jobs.New(slog.New(slog.DiscardHandler), offGate{}, func() time.Time { return *e.clock })
 	for _, j := range Jobs(e.svc) {
 		if err := sched.Add(j); err != nil {
@@ -1299,11 +1315,8 @@ func TestAnOverBoundVolumeIsPurgedWhileTheModuleIsOff(t *testing.T) {
 	}
 	cancel()
 	<-done
-	if left := count(t, e.vol, `SELECT line_bytes FROM logs_volume`); left > 900 {
-		t.Fatalf("%d bytes left, want at most 900", left)
-	}
-	if n := count(t, e.vol, `SELECT count(*) FROM logs_events`); n > 900 {
-		t.Fatalf("%d lines left, want at most 900", n)
+	if used := e.used(); used > limit-limit/10 {
+		t.Fatalf("%d bytes used, want at most %d", used, limit-limit/10)
 	}
 }
 
@@ -1344,7 +1357,7 @@ func TestIngestNeverBlocksOnTheKick(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	s := e.add("FW", "192.168.10.1")
-	e.svc.maxBytes = 10
+	e.limit(1) // every batch is over
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	for range 5 {
@@ -1357,149 +1370,6 @@ func TestIngestNeverBlocksOnTheKick(t *testing.T) {
 	}
 	if count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action LIKE 'logs.purge%'`) != 0 {
 		t.Fatal("a purge ran without a job")
-	}
-}
-
-// M1/M-D: the first iteration of the loop recounts the byte counter before it deletes anything: a counter that is too high
-// must not make it delete lines that are there.
-func TestTheFirstIterationResyncsBeforeItDeletes(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "0123456789", "0123456789")); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.vol.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `UPDATE logs_volume SET line_bytes = 5000`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	e.svc.maxBytes = 1000 // the lines are 20 bytes: not over; the counter says 5,000
-	stop, passes := e.runJob()
-	e.pass(passes)
-	_ = stop()
-	if n := count(t, e.vol, `SELECT count(*) FROM logs_events`); n != 2 {
-		t.Fatalf("%d lines left, want 2: the purge trusted a counter that was not checked", n)
-	}
-	if got := count(t, e.vol, `SELECT line_bytes FROM logs_volume`); got != 20 {
-		t.Fatalf("counter %d, want 20", got)
-	}
-}
-
-// N1: a batch committed between the last chunk and the end of the over-bound step is not drift: no warning, no recount.
-func TestPurgeOverBoundStopIsNotDriftWhenIngestCommitsMeanwhile(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	s := e.add("FW", "192.168.10.1")
-	var logged bytes.Buffer
-	e.svc.cfg.Log = slog.New(slog.NewTextHandler(&logged, nil))
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "1", "2", "3", "4", "5")); err != nil {
-		t.Fatal(err)
-	}
-	e.svc.maxBytes, e.svc.chunk = 3, 1 // keep 3: two chunks, the second one reaches it
-	calls := 0
-	e.svc.afterChunk = func() {
-		if calls++; calls == 2 { // right after the chunk that met the target
-			if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "x")); err != nil {
-				t.Error(err)
-			}
-		}
-	}
-	if res, err := e.svc.Purge(t.Context()); err != nil || res.Over != 2 {
-		t.Fatalf("%+v %v", res, err)
-	}
-	if logged.Len() != 0 {
-		t.Fatalf("a normal stop was taken for drift: %s", logged.String())
-	}
-}
-
-// N2: the recount of the first job run reads the sum and the counter in one read transaction (the writer of logs.db is free
-// while the sum runs) and then applies only the difference, so a batch committed meanwhile is not lost.
-func TestFirstJobRunRecountsWithoutHoldingTheWriter(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "0123456789", "0123456789")); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.vol.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `UPDATE logs_volume SET line_bytes = 1000`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	ran := false
-	e.svc.afterSum = func() { // the sum is known and the reader is still open: the writer must be free
-		ran = true
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-		defer cancel()
-		if _, err := e.svc.Ingest(ctx, lines(s.ID, *e.clock, "hello")); err != nil {
-			t.Errorf("ingest while the recount sums: %v", err)
-		}
-	}
-	stop, passes := e.runJob()
-	e.pass(passes)
-	if err := stop(); !errors.Is(err, context.Canceled) {
-		t.Fatal(err)
-	}
-	if !ran {
-		t.Fatal("the sum was not read in a read transaction of its own")
-	}
-	if got := count(t, e.vol, `SELECT line_bytes FROM logs_volume`); got != 25 {
-		t.Fatalf("counter %d, want 25 (20 recounted + 5 ingested meanwhile)", got)
-	}
-}
-
-// The last chunk deletes exactly chunk lines, the next one finds none: the over-counted counter is still recomputed.
-func TestPurgeResyncsWhenTheLastChunkIsExactlyFull(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "1", "2")); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.vol.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `UPDATE logs_volume SET line_bytes = 1000000`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	e.svc.maxBytes, e.svc.chunk = 1, 2
-	if res, err := e.svc.Purge(t.Context()); err != nil || res.Over != 2 {
-		t.Fatalf("%+v %v", res, err)
-	}
-	if got := count(t, e.vol, `SELECT line_bytes FROM logs_volume`); got != 0 {
-		t.Fatalf("counter %d with no lines left, want 0", got)
-	}
-}
-
-// An over-counted counter must not make the first purge after a start delete real lines: the purge that Ingest starts
-// recounts first, like the job does.
-func TestFirstPurgeStartedByIngestRecountsBeforeDeleting(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	s := e.add("FW", "192.168.10.1")
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "0123456789", "0123456789")); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.vol.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(t.Context(), `UPDATE logs_volume SET line_bytes = 1000000`)
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	e.svc.maxBytes = 100 // the real lines (21 bytes) are far under it
-	if _, err := e.svc.Ingest(t.Context(), lines(s.ID, *e.clock, "x")); err != nil {
-		t.Fatal(err)
-	}
-	e.advance(time.Minute)
-	stop, passes := e.runJob() // the kick is buffered: the first iteration recounts and purges, and the kick then falls inside the minute gap and is deferred (ran false): nothing is deleted
-	e.pass(passes)
-	e.pass(passes)
-	_ = stop()
-	if n := count(t, e.vol, `SELECT count(*) FROM logs_events`); n != 3 {
-		t.Fatalf("%d lines left, want 3: real lines were deleted on a wrong counter", n)
 	}
 }
 

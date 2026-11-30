@@ -328,6 +328,7 @@ var operationRolesSession = map[string][]string{
 	LogsPutLogsRetentionOperation:                            []string{},
 	LogsPutLogsSiemOperation:                                 []string{},
 	LogsPutLogsSourcesIDOperation:                            []string{},
+	LogsPutLogsStorageLimitOperation:                         []string{},
 	NotifyDeleteNotifyChannelsTypeOperation:                  []string{},
 	NotifyDeleteNotifyZaloLoginOperation:                     []string{},
 	NotifyGetNotifyAlertsIDTargetOperation:                   []string{},

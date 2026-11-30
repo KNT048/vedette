@@ -194,6 +194,9 @@ func (m *Manager) launch(s starting) {
 		if ferr := m.finish(context.WithoutCancel(ctx), s.id, res, err, errors.Is(context.Cause(ctx), errStopAsked)); ferr != nil {
 			m.cfg.Log.Error("runs: could not record the end of a run", "run", s.id, "error", ferr)
 		}
+		if s.kind.Ended != nil {
+			s.kind.Ended(context.WithoutCancel(ctx), s.id)
+		}
 		if m.ended != nil {
 			m.ended(s.id)
 		}

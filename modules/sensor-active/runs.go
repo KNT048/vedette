@@ -76,6 +76,7 @@ func (s *Service) registerKinds() error {
 		{Module: ModuleID, Name: RunService, Lane: laneNmap, Run: s.runOf(nil)},
 	}
 	for _, k := range kinds {
+		k.Ended = s.runEnded
 		if err := s.runs.Register(k); err != nil {
 			return err
 		}
@@ -88,7 +89,6 @@ func (s *Service) registerKinds() error {
 func (s *Service) runOf(self workFunc) func(ctx context.Context, x *run.Exec) (run.Result, error) {
 	return func(ctx context.Context, x *run.Exec) (res run.Result, err error) {
 		defer func() { s.tell(x.ID(), outcome{res, err}) }()
-		defer s.resumeYielded(context.WithoutCancel(ctx), x.ID()) // a pass that gave way to this run goes on after it
 		s.mu.Lock()
 		p := s.pend[x.ID()]
 		delete(s.pend, x.ID())
@@ -136,12 +136,26 @@ func (s *Service) stopForModuleOff(ctx context.Context, id string) {
 	}
 }
 
+// runEnded is every kind's Ended: it runs once a run's end, or its wait, is recorded, so what it reads is what the run left.
+//   - A person's check or pass that recorded a wait for the scan worker after the worker had reported goes on: the report found it
+//     still running and passed it by (workerReported), and nothing else wakes it before the next tick.
+//   - The pass that gave way to this run goes on after it (resumeYielded). A pass marks itself as one that gave way before it reads
+//     the lane (resumePersonsPass), so either that read sees this run ended or this sees the mark.
+func (s *Service) runEnded(ctx context.Context, id string) {
+	if st, err := s.inv.Settings(ctx); err == nil && st.allowed() == nil && s.available(ctx) == nil {
+		s.resumePersonsChecks(ctx)
+		s.resumePersonsPass(ctx)
+	}
+	s.resumeYielded(ctx, id)
+}
+
 // resumeYielded queues again the pass that gave way to other work in the nmap lane (sweepMayGoOn), once the run that ends now was the
 // last one waiting for the lane and the pass may go on now: in the window, or within the hour of a person's sweep or of a new box's
-// first pass. Outside them the pass keeps waiting for the window (the window's driver resumes it then).
+// first pass. Outside them the pass keeps waiting for the window (the window's driver resumes it then). It is every kind's Ended, so it
+// reads the state the ending run recorded; the pass's own recorded wait counts too (the work it gave way to may have ended first).
 func (s *Service) resumeYielded(ctx context.Context, ending string) {
 	sw, err := s.liveRun(ctx, RunSweep)
-	if err != nil || sw == nil || sw.Status != run.Waiting || sw.ID == ending || !s.isYielded(sw.ID) {
+	if err != nil || sw == nil || sw.Status != run.Waiting || !s.isYielded(sw.ID) {
 		return
 	}
 	if other, _, err := s.laneBusy(ctx, ending); err != nil || other != "" {

@@ -97,6 +97,9 @@ type Kind struct {
 	// the lane go soon. The dispatcher calls it after the transaction that saw the queued run, so that run is committed and every check
 	// the holder makes from then on sees it. It is called again at every dispatch while both stay so: it must be cheap and safe to repeat.
 	GiveWay func(ctx context.Context, id string)
+	// Ended, when set, is called on the run's goroutine once its end (or its wait) is recorded, never when the box stops it: what that
+	// end lets go on next (the work that gave way to it) reads the recorded state. It must not block for long.
+	Ended func(ctx context.Context, id string)
 	// Run does the work. It ends when ctx ends (a stop, or the box stopping) and returns how the run ended. An error makes
 	// the run failed with the error's text, so the text must be fit for the person who reads the run page.
 	Run func(ctx context.Context, x *Exec) (Result, error)

@@ -934,3 +934,32 @@ func TestFillNoteWritesTheNoteOfAnEndedStepOnce(t *testing.T) {
 	p.waitEnded(t, id)
 	b.invariantsHold()
 }
+
+// A kind's Ended is called once the run's end, or its wait, is recorded: what it reads of the run is what the run left, never the
+// running row of the moment before.
+func TestEndedReadsTheRecordedEnd(t *testing.T) {
+	t.Parallel()
+	b := newBox(t)
+	g := newGated()
+	seen := make(chan run.Status, 4)
+	k := g.kind("scan", "probe", "nmap", true)
+	var p *process
+	k.Ended = func(ctx context.Context, id string) {
+		r, err := p.Read(ctx, id)
+		if err != nil {
+			t.Error(err)
+		}
+		seen <- r.Status
+	}
+	p = b.process(nil, k)
+	p.start(t)
+	for _, want := range []run.Result{{Status: run.Waiting, WaitingFor: "the lane"}, {Status: run.Done}} {
+		id := create(t, p, spec("scan", "probe", "x"))
+		g.waitStarted(t)
+		g.release <- want
+		p.waitEnded(t, id)
+		if got := <-seen; got != want.Status {
+			t.Fatalf("Ended read %s, want the recorded %s", got, want.Status)
+		}
+	}
+}

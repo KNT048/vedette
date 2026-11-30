@@ -92,8 +92,10 @@ function Body() {
     <Section id="declared-software" title={t('declaredPage.title')} description={t('declaredPage.description')} info={<><p>{t('declaredPage.info')}</p><p>{t('declaredPage.info2')}</p></>} stories={['S-INV-2']}
       actions={<Button variant="primary" disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('declaredPage.add')}</Button>}>
       <QueryState query={q}>
-        {() => (rows.length ? (
+        {() => (
+          // none yet: the empty state under the list's search; Add stays in the section's header
           <DataTable urlKey="declared-software" caption={t('declaredPage.caption')} data={rows} columns={columns} initialSort={[{ id: 'name', desc: false }]}
+            empty={<EmptyState title={t('declaredPage.empty')} info={t('declaredPage.emptyInfo')}>{t('declaredPage.emptyBody')}</EmptyState>}
             filterPlaceholder={rows.length > 10 ? t('declaredPage.search') : undefined}
             mobileRow={(r) => (
               <div className="grid gap-1">
@@ -110,12 +112,7 @@ function Body() {
                 </span>
               </div>
             )} />
-        ) : (
-          <EmptyState title={t('declaredPage.empty')} info={t('declaredPage.emptyInfo')}
-            action={<Button variant="primary" disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('declaredPage.add')}</Button>}>
-            {t('declaredPage.emptyBody')}
-          </EmptyState>
-        ))}
+        )}
       </QueryState>
       <AddDeviceDialog open={adding} onOpenChange={setAdding} declared />
       {editing?.sw ? <VersionDialog key={editing.d.id} sw={editing.sw} assetId={editing.d.id} onClose={() => setEditing(null)} /> : null}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { isValidElement, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
@@ -38,6 +38,8 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   filterPlaceholder?: string
   onRowClick?: (row: T) => void
   rowTone?: (row: T) => 'danger' | 'warn' | undefined
+  /** "Nothing yet". Text is drawn in the table's body; an element (an EmptyState) takes the table's place, under the toolbar, which
+   *  stays: a list never trades its search, filters and actions for its empty state (docs/UI.md §5, §6). */
   empty?: ReactNode
   /** docs/UI.md §6: shown instead of `empty` when filters hide every row, the table's own text filter or the page's (`filtered`).
    *  Default: "No rows match these filters." and a "Clear filters" button. */
@@ -127,9 +129,10 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const setSize = (n: number) => list.set({ size: n === pageSize ? undefined : n, page: 0 })
   const sizeChanged = list.size !== undefined && list.size !== pageSize
   const paged = pages > 1 || sizeChanged
-  // Every list with rows has a search box (and keeps it while a search is on, also when nothing matches): a person finds the search
-  // in the same place on every list, however long it is. A list the server pages searches on the server, with the page's own box.
-  const showSearch = !server && search && (data.length > 0 || !!list.q)
+  // Every list has its search box, also when it is empty or nothing matches: a person finds the search in the same place on every
+  // list, however long it is, and the toolbar does not jump when the last row goes. A list the server pages searches on the server,
+  // with the page's own box.
+  const showSearch = !server && search
   const noMatch = filtered || (data.length > 0 && !!filter)
   const clear = () => { list.set({ q: '', page: 0 }); onClearFilters?.() }
   const none = noMatch
@@ -144,6 +147,8 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const narrow = useNarrow()
   const rowItem = listRow ?? mobileRow
   const asList = !!listRow || (!!mobileRow && narrow)
+  // Nothing exists yet and the page gave an empty state of its own: it stands in the table's place, under the toolbar
+  const blank = rows.length === 0 && !noMatch && isValidElement(empty)
   const sortable = sortSelect ? table.getAllLeafColumns().filter((c) => c.getCanSort() && typeof c.columnDef.header === 'string') : []
 
   return (
@@ -162,15 +167,15 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
           {toolbar}
         </ListToolbar>
       ) : null}
-      {summary ? <ListSummary id={urlKey ?? listKey(caption)}>{summary}</ListSummary> : null}
-      {sortable.length > 0 ? (
+      {summary && !blank ? <ListSummary id={urlKey ?? listKey(caption)}>{summary}</ListSummary> : null}
+      {sortable.length > 0 && !blank ? (
         <Select className="w-full sm:w-auto sm:max-w-64" aria-label={t('table.sortBy')} value={sorting[0]?.id ?? ''}
           onChange={(e) => { const c = table.getColumn(e.target.value); setSorting(c ? [{ id: c.id, desc: c.getFirstSortDir() === 'desc' }] : []) }}>
           {sorting.length === 0 ? <option value="">{t('table.sortBy')}</option> : null}
           {sortable.map((c) => <option key={c.id} value={c.id}>{t('table.sortOption', { column: c.columnDef.header as string })}</option>)}
         </Select>
       ) : null}
-      {asList && rowItem ? (
+      {blank ? empty : asList && rowItem ? (
         <ul aria-label={caption} className="grid divide-y divide-rule rounded-md border border-rule bg-surface">
           {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r) => {
             const tone = rowTone?.(r.original)

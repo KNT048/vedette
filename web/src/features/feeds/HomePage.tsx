@@ -140,8 +140,13 @@ function HotBoard({ noDevices, win, setWin }: { noDevices: boolean; win: HotWind
       }>
       <KevFreshness latest={hot.data?.latest ?? null} />
       <QueryState query={hot}>
-        {(d) => d.rows.length ? (
-          <DataTable urlKey="hot-cves" caption={t('hot.title')} data={d.rows} columns={columns} onRowClick={(r) => navigate(`/cve/${r.cves[0]!.cve}`)} rowTone={(r) => (r.you_have === 'yes' ? 'danger' : undefined)}
+        {(d) => (
+          <DataTable urlKey="hot-cves" caption={t('hot.title')} data={d.rows} columns={columns}
+            empty={notice ? <div className="rounded-md border border-dashed border-rule bg-surface px-6 py-8"><p className="font-medium">{notice}</p></div> : (
+              <EmptyState title={t('hot.empty', { window: win === '24h' ? t('hot.24h') : t('hot.7d') })}>
+                {d.latest ? t('hot.emptyLatest', { date: fmtDate(d.latest.date_added), product: d.latest.display }) : null}
+              </EmptyState>
+            )} onRowClick={(r) => navigate(`/cve/${r.cves[0]!.cve}`)} rowTone={(r) => (r.you_have === 'yes' ? 'danger' : undefined)}
             mobileRow={(r) => (
               <div className="grid gap-1.5">
                 <div className="flex items-start justify-between gap-3">
@@ -156,14 +161,6 @@ function HotBoard({ noDevices, win, setWin }: { noDevices: boolean; win: HotWind
                 </div>
               </div>
             )} />
-        ) : (
-          notice ? (
-            <div className="rounded-md border border-dashed border-rule bg-surface px-6 py-8"><p className="font-medium">{notice}</p></div>
-          ) : (
-            <EmptyState title={t('hot.empty', { window: win === '24h' ? t('hot.24h') : t('hot.7d') })}>
-              {d.latest ? t('hot.emptyLatest', { date: fmtDate(d.latest.date_added), product: d.latest.display }) : null}
-            </EmptyState>
-          )
         )}
       </QueryState>
     </Section>

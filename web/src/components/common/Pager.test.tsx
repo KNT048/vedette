@@ -8,6 +8,7 @@ import { expectNoA11yViolations } from '@/test/render'
 import { DataTable, type ColumnDef } from './DataTable'
 import { ListSearch, Pager, pageItems, pageSizes } from './Pager'
 import { listKey } from './listParams'
+import { EmptyState } from './States'
 
 describe('pageItems', () => {
   it('lists every page up to 7, else the ends, the current page and its neighbours with gaps of one page filled', () => {
@@ -152,11 +153,37 @@ describe('DataTable: search and pages', () => {
     expect(screen.getByLabelText('Rows per page')).toHaveValue('100')
   })
 
-  it('a short list has the search but no pager, an empty one neither; a page with its own search turns the box off', () => {
+  it('a short list has the search but no pager, an empty one too; a page with its own search turns the box off', () => {
     inRouter('/list', <><DataTable caption="Few" data={rows.slice(0, 10)} columns={cols} /><DataTable caption="None" data={[]} columns={cols} /><DataTable caption="Packages" data={rows} columns={cols} search={false} /></>)
-    expect(screen.getAllByRole('searchbox').map((b) => b.getAttribute('aria-label'))).toEqual(['Search Few'])
+    expect(screen.getAllByRole('searchbox').map((b) => b.getAttribute('aria-label'))).toEqual(['Search Few', 'Search None'])
+    expect(screen.queryByRole('navigation', { name: /None/ })).toBeNull()
     expect(screen.queryByRole('navigation', { name: /Few/ })).toBeNull()
     expect(screen.getByRole('navigation', { name: 'Pages of Packages, above the list' })).toBeInTheDocument()
+  })
+
+  it('an empty list keeps its toolbar: search, filters and actions stay above the empty state that takes the table\'s place', async () => {
+    const user = userEvent.setup()
+    const Page = () => {
+      const [kind, setKind] = useState('all')
+      return <DataTable caption="Hits" data={[]} columns={cols} summary="0 hits" filtered={kind !== 'all'} onClearFilters={() => setKind('all')}
+        toolbar={<button type="button" onClick={() => setKind('web')}>Only web</button>} actions={<button type="button">Add hit</button>}
+        empty={<EmptyState title="No hits yet">A touch on a trap shows here.</EmptyState>} />
+    }
+    inRouter('/list', <Page />)
+    expect(screen.getByRole('searchbox', { name: 'Search Hits' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Only web' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add hit' })).toBeInTheDocument()
+    expect(screen.getByText('No hits yet')).toBeInTheDocument()
+    // nothing yet: the empty state stands alone, without empty column headers or a "0 hits" line
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByText('0 hits')).toBeNull()
+    // a filter that finds nothing is text in the table, with the way back
+    await user.click(screen.getByRole('button', { name: 'Only web' }))
+    expect(screen.queryByText('No hits yet')).toBeNull()
+    expect(screen.getByRole('table')).toHaveTextContent('No rows match these filters.')
+    expect(screen.getByRole('searchbox', { name: 'Search Hits' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByText('No hits yet')).toBeInTheDocument()
   })
 
   it('a list of cards (list={…}) has the same search and pager as a table', async () => {

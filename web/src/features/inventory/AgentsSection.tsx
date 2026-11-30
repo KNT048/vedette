@@ -487,7 +487,7 @@ export function AgentsSection() {
                       <Button onClick={() => setCreating(true)}><Plus />{t('agents.create')}</Button>
                     </div>
                   </div>
-                  {d.tokens.length ? <DataTable urlKey="agent-tokens" caption={t('agents.caption')} data={d.tokens} columns={columns} /> : <EmptyState title={t('agents.empty')}>{t('agents.emptyBody')}</EmptyState>}
+                  <DataTable urlKey="agent-tokens" caption={t('agents.caption')} data={d.tokens} columns={columns} empty={<EmptyState title={t('agents.empty')}>{t('agents.emptyBody')}</EmptyState>} />
                 </div>
                 {d.tokens.length ? <MachinesTable nodes={d.nodes} box={d.server_url} /> : null}
                 {/* The packages are one folded line at the bottom: the install command downloads the right one by itself. */}

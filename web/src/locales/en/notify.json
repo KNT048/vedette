@@ -560,6 +560,13 @@
       "intrusion": "Intrusion alerts"
     },
     "kindFilter": "Filter by kind",
+    "allKinds": {
+      "button": "Kinds in All",
+      "leftOut_one": "{{count}} not in All kinds",
+      "leftOut_other": "{{count}} not in All kinds",
+      "label": "Show in All kinds",
+      "every": "Showing every kind"
+    },
     "notSent": "Not sent",
     "sentAt": "{{channel}} {{time}}",
     "sentFailed": "{{channel}} failed",

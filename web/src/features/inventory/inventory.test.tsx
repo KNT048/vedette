@@ -1575,7 +1575,7 @@ describe('inventory: agents (S-INV-4)', () => {
       pkgs.filter((p) => p.platform === 'linux').map((p) => [`/api/v1/install/osquery/${p.file}`, p.file]))
     const amd = within(dialog).getByRole('link', { name: `Download osquery_${OSQUERY_VERSION}-1.linux_amd64.deb` }).closest('tr')!
     expect(amd).toHaveTextContent('Debian, Ubuntu · x86_64')
-    expect(amd).toHaveTextContent('30.6 MB')
+    expect(amd).toHaveTextContent('29.9 MB')
     expect(amd).toHaveTextContent(pkgs[0]!.sha256)
     expect(within(dialog).queryByText(/osquery\.io|choco/)).not.toBeInTheDocument()
     expect(within(dialog).queryByText(/has no copy of the osquery packages/)).not.toBeInTheDocument()

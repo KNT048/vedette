@@ -16,6 +16,7 @@ import { Bot, CircleHelp, ExternalLink, MoreHorizontal, ShieldCheck, type Lucide
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { Notice } from '@/components/common/PageHeader'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { SeverityBadge, StatusBadge } from '@/components/common/status'
@@ -515,7 +516,7 @@ function IgnoreDialog({ device, line, count, onClose }: { device: DeviceRef; lin
   const ignore = useIgnoreQuestions()
   const words = { device: device.name, software: line?.name ?? '', count }
   return (
-    <AskDialog title={line ? t('possible.bulk.lineTitle', words) : t('possible.bulk.deviceTitle', words)} description={t('possible.bulk.body', words)} submit={t('possible.bulk.submit')}
+    <AskDialog title={line ? t('possible.bulk.lineTitle', words) : t('possible.bulk.deviceTitle', words)} description={t('possible.bulk.body', words)} info={t('possible.bulk.bodyInfo', words)} submit={t('possible.bulk.submit')}
       done={line ? t('possible.bulk.lineDone', words) : t('possible.bulk.deviceDone', words)} onClose={onClose}
       fields={[{ name: 'note', label: t('possible.answer.not_affectedNote'), min: 3, max: 500, long: true }]}
       onSend={(v) => ignore.mutateAsync({ device: device.id, software: line?.id, note: v.note! })} />
@@ -881,7 +882,7 @@ function DistroPending({ rows, exploited, withDevice = false }: { rows: Possible
       </ExpandToggle>
       {open ? (
         <div id="possible-distro-pending" className="grid gap-1 sm:pl-6">
-          <p className="text-meta text-muted">{t('possible.distroPending.body')}</p>
+          <InfoLine className="text-meta text-muted" topic={t('possible.distroPending.caption')} info={t('possible.distroPending.body')}>{t('possible.distroPending.line')}</InfoLine>
           <RowList label={t('possible.distroPending.caption')}>
             {lines.map((l) => {
               const name = nameOf(l.software, t('possible.theSoftware'))
@@ -913,7 +914,7 @@ function OlderBuilds({ rows, withDevice = false }: { rows: PossibleRow[]; withDe
       </ExpandToggle>
       {open ? (
         <div id="possible-older-builds" className="grid gap-1 sm:pl-6">
-          <p className="text-meta text-muted">{t('possible.olderBuild.body')}</p>
+          <InfoLine className="text-meta text-muted" topic={t('possible.olderBuild.caption')} info={t('possible.olderBuild.body')}>{t('possible.olderBuild.line')}</InfoLine>
           <RowList label={t('possible.olderBuild.caption')}>
             {lines.map((l) => {
               const name = nameOf(l.software, t('possible.theSoftware'))

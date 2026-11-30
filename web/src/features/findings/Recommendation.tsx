@@ -7,6 +7,7 @@ import { CodeBlock } from '@/components/common/CodeBlock'
 import { AiBlock } from '@/components/common/AiBlock'
 import { Chip } from '@/components/common/StatusChip'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -308,7 +309,7 @@ export function AiOutput({ r }: { r: AiResult }) {
       {r.configs?.length ? <div className="grid gap-2"><p className="text-sm font-medium">{t('ai.configsTitle')}</p><Steps steps={r.configs} caution={t('ai.configCaution')} /></div> : null}
       {/* #897 r1 H1: when no configuration helps (a local flaw, no open port serves it), the AI says why instead of inventing rules */}
       {r.no_config_reason && !r.answers?.length ? <div className="grid gap-1"><p className="text-sm font-medium">{t(r.configs?.length ? 'ai.noteTitle' : 'ai.noConfigTitle')}</p><p>{r.no_config_reason}</p></div> : null}
-      {r.shortened ? <p className="text-meta text-muted">{t('ai.shortened')}</p> : null}
+      {r.shortened ? <InfoLine className="text-meta text-muted" info={t('ai.shortened')}>{t('ai.shortenedLine')}</InfoLine> : null}
     </AiBlock>
   )
 }

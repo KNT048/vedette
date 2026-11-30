@@ -21,9 +21,10 @@ func TestFindingsReconcileJobAndDeviceList(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	jobs := findingsJobs(*s.d)
-	if len(jobs) != 6 || jobs[0].Module != "findings" || jobs[0].Name != "reconcile" || jobs[1].Name != findings.UrgencyJob ||
+	if len(jobs) != 7 || jobs[0].Module != "findings" || jobs[0].Name != "reconcile" || jobs[1].Name != findings.UrgencyJob ||
 		jobs[2].Name != findings.ResearchJob || jobs[3].Module != "findings" || jobs[3].Name != "reach-audit" ||
-		jobs[4].Name != "community-share" || jobs[5].Name != "community-feed" || jobs[5].Module != "findings" {
+		jobs[4].Name != "community-share" || jobs[5].Name != "community-feed" || jobs[5].Module != "findings" ||
+		jobs[6].Name != "warm-reads" || jobs[6].Module != "findings" {
 		t.Fatalf("jobs = %+v", jobs)
 	}
 	var want []string

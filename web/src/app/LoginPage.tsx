@@ -60,6 +60,8 @@ export default function LoginPage() {
         if (d.method === 'email') cooldown.start(d.resend_after ?? 60)
         return
       }
+      // Not signed in and no code step: never treat it as a session.
+      if (!r.ok) { setError(t('error.unknown')); return }
       qc.removeQueries({ queryKey: ['me'] }) // /me was cached as "not signed in"; drop it entirely so the target page waits for fresh data instead of bouncing back to /login
       await qc.invalidateQueries()
       navigate(safeNext(params.get('next')), { replace: true })

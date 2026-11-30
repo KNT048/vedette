@@ -160,7 +160,7 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
   }
   const Actions = (p: AiProfile) => (
     <span className="flex flex-wrap gap-2">
-      <Button size="sm" onClick={() => runTest(p)} disabled={!admin || test.isPending} busy={test.isPending && test.variables?.id === p.id} busyLabel={t('common:busy.testing')} title={reason} aria-label={t('profiles.testNamed', { name: p.name })}>{t('profiles.test')}</Button>
+      <Button ai size="sm" onClick={() => runTest(p)} disabled={!admin || test.isPending} busy={test.isPending && test.variables?.id === p.id} busyLabel={t('common:busy.testing')} title={reason} aria-label={t('profiles.testNamed', { name: p.name })}>{t('profiles.test')}</Button>
       <Button size="sm" onClick={() => setEdit(p)} disabled={!admin} title={reason} aria-label={t('profiles.editNamed', { name: p.name })}>{t('profiles.edit')}</Button>
       <Button size="sm" onClick={() => setDel(p)} disabled={!admin} title={reason} aria-label={t('profiles.removeNamed', { name: p.name })}>{t('profiles.remove')}</Button>
     </span>
@@ -408,7 +408,7 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
           {save.error && !serverField(save.error) ? <ActionError error={save.error} /> : null}
           <DialogFooter>
             <DialogClose asChild><Button type="button">{t('common:cancel')}</Button></DialogClose>
-            <Button type="button" onClick={runTest} disabled={save.isPending} busy={test.isPending} busyLabel={t('common:busy.testing')}>{t('profiles.test')}</Button>
+            <Button ai type="button" onClick={runTest} disabled={save.isPending} busy={test.isPending} busyLabel={t('common:busy.testing')}>{t('profiles.test')}</Button>
             <Button type="submit" variant="primary" disabled={needAck && !ack} busy={save.isPending} busyLabel={t('common:busy.saving')} aria-describedby={needAck && !ack ? 'pf-ack-why' : undefined}>{profile ? t('common:save') : t('profiles.addConfirm')}</Button>
           </DialogFooter>
         </form>

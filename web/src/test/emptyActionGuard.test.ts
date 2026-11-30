@@ -1,7 +1,7 @@
 // An action, link or banner with nothing to act on is not shown ("Fix by updating the operating system" with no update,
 // "0 fragile devices: see them", "Select all 0"). This guard reads every non-test .tsx under features/, components/ and app/ and
 // fails on a <Link> or <Button> whose label states a count (t('…', { count: x })) when nothing near it checks that count: a
-// `x ? … : null`, `x > 0 && …`, `if (!x) return null`, or a `disabled=` that reads it. A named exception carries
+// `x ? … : null`, `x > 0 && …`, `if (!x) return null` (before the tag, or in it before the label), or a `disabled=` that reads it. A named exception carries
 // `empty-guard: <reason>` in a comment on the tag's line or one of the two lines above it, and is listed in ALLOWED with the same
 // reason and the number of tags it covers (its count expression must match exactly); any other number fails. The KpiStrip draws
 // a 0 as plain text by itself (components/common/PageFrame.tsx). Known limits: a label that writes the number itself
@@ -63,7 +63,9 @@ function scan(files: { file: string; text: string }[]): Hit[] {
       const count = c[1]!.trim()
       const root = count.replace(/^[!(]+/, '').split(/[.?\s([]/)[0]!
       if (/^[A-Z][A-Z0-9_]*$/.test(root)) continue // a constant (days, a limit), not a count of things
-      const before = text.slice(Math.max(0, m.index - WINDOW), m.index)
+      // what comes before the label inside the element (after its opening tag) counts too: a label that is itself conditional (`{n > 0 ? t('x', { count: n }) :
+      // t('y')}`) never states 0
+      const before = text.slice(Math.max(0, m.index - WINDOW), m.index) + ' ' + text.slice(close + 1, m.index + c.index)
       // #936 review r1: what counts as checking it is the count's own chain (`s.open.total`, `s.open`), never a bare one-letter
       // root of a longer chain, and never `x ?? 0` (a default is not a check)
       const chain = count.replace(/^[!(]+/, '').match(/^[A-Za-z_]\w*(?:\??\.\w+)*/)?.[0] ?? root
@@ -119,5 +121,8 @@ describe('empty action guard', () => {
     expect(t(`{s.open.total > 0 ? <Link to="/x">{t('x', { count: s.open.total })}</Link> : null}`)).toEqual([])
     expect(t(`{s?.open ? <Link to="/x">{t('x', { count: s.open.total })}</Link> : null}`)).toEqual([])
     expect(t(`<a href="/x">{t('x', { count: rows.length })}</a>`)).toEqual(['rows.length'])
+    // a label that is itself conditional never states 0; one whose other branch also states the count still does
+    expect(t(`<Button size="sm"><ListFilter />{leftOut > 0 ? t('x.leftOut', { count: leftOut }) : t('x.button')}</Button>`)).toEqual([])
+    expect(t(`<Button>{t('x', { count: n })}{n > 0 ? '!' : ''}</Button>`)).toEqual(['n'])
   })
 })

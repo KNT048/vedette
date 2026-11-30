@@ -324,7 +324,7 @@ export function AskAi({ finding, skill, result, label, hint }: { finding: Findin
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant={result ? 'secondary' : 'primary'} disabled={!usable} busy={ask.isPending} busyLabel={t('ai.running')}
+        <Button ai variant={result ? 'secondary' : 'primary'} disabled={!usable} busy={ask.isPending} busyLabel={t('ai.running')}
           aria-describedby={`ai-hint-${skill} ai-wait-${skill}`} onClick={() => ask.mutate(skill, { onError: (e) => toast.error(errMsg(e)) })}>
           {result ? t('ai.again', { label }) : label}
         </Button>

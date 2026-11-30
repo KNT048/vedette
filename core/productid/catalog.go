@@ -538,9 +538,12 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 	if err := json.Unmarshal(data, &rows); err != nil {
 		return err
 	}
-	var kev []struct{ Vendor, Product string }
+	var kev []kevName
 	if err := json.Unmarshal(kevData, &kev); err != nil {
 		return err
+	}
+	for i := range kev { // read once: curatedKEV matches every curated fragment against every list name
+		kev[i].name = ReadListName(kev[i].Vendor, kev[i].Product)
 	}
 	// the list names a product of the files claims (its key and its kev list) are that product's: a curated row of a neighbour never
 	// gives them to another product ("Edge and Internet Explorer" is Internet Explorer's, "FortiClient EMS" is the EMS server's)
@@ -597,6 +600,12 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 	return nil
 }
 
+// kevName is an exploited-list product and its name read for fragment matching.
+type kevName struct {
+	Vendor, Product string
+	name            ListName
+}
+
 // curatedKEV adds to keys the exploited-list keys a curated row's kev_match fragments name (FragmentMatch: whole words, a list name
 // of several products lands on the ones it names), as the inventory's catalogue reads them. For a product the catalogue
 // files list (own set), only the product's own names are taken: a list name that holds the product's name or is held by it
@@ -604,11 +613,12 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 // neighbour the fragment also reaches (WinRAR for 7-Zip, FortiOS for FortiClient), nor a name another product of the files claims
 // (claimed: "FortiClient EMS", "Edge and Internet Explorer"). Such a product is what agents and scans read, so its keys must name it
 // alone.
-func curatedKEV(keys, match []string, kev []struct{ Vendor, Product string }, own *Product, claimed map[string]string) []string {
+func curatedKEV(keys, match []string, kev []kevName, own *Product, claimed map[string]string) []string {
 	for _, m := range match {
+		f := ParseFragment(m)
 		for _, k := range kev {
 			kk := Key(k.Vendor, k.Product)
-			if !FragmentMatch(m, k.Vendor, k.Product) || slices.Contains(keys, kk) {
+			if !f.Names(k.name) || slices.Contains(keys, kk) {
 				continue
 			}
 			if own != nil && (!ownName(own.Product, own.Vendor, k.Product) || claimed[kk] != "" && claimed[kk] != own.ID) {

@@ -255,12 +255,20 @@ func TestCuratedRows_NearMissesAreDecided(t *testing.T) {
 	if err := json.Unmarshal(catalogdata.Curated, &raw); err != nil {
 		t.Fatal(err)
 	}
+	names := make([]productid.ListName, len(kev))
+	for i, k := range kev {
+		names[i] = productid.ReadListName(k.Vendor, k.Product)
+	}
 	for _, r := range raw {
-		for _, k := range kev {
+		frags := make([]productid.Fragment, len(r.KevMatch))
+		for i, f := range r.KevMatch {
+			frags[i] = productid.ParseFragment(f)
+		}
+		for i, k := range kev {
 			named, near := false, false
-			for _, f := range r.KevMatch {
-				named = named || productid.FragmentMatch(f, k.Vendor, k.Product)
-				near = near || productid.NearMiss(f, k.Vendor, k.Product)
+			for _, f := range frags {
+				named = named || f.Names(names[i])
+				near = near || f.NearMiss(names[i])
 			}
 			if key := r.Display + "|" + productid.Key(k.Vendor, k.Product); near && !named && !decided[key] {
 				t.Errorf("%s: the list name %q starts like the row's product but no fragment names it; add a fragment or decide it here", r.Display, productid.Key(k.Vendor, k.Product))
@@ -307,6 +315,10 @@ func TestFragmentMatch_ParityWithTheWeb(t *testing.T) {
 	if err := json.Unmarshal(catalogdata.Curated, &raw); err != nil {
 		t.Fatal(err)
 	}
+	names := make([]productid.ListName, len(kev))
+	for i, k := range kev {
+		names[i] = productid.ReadListName(k.Vendor, k.Product)
+	}
 	seen := map[string]bool{}
 	var lines []string
 	for _, r := range raw {
@@ -315,8 +327,9 @@ func TestFragmentMatch_ParityWithTheWeb(t *testing.T) {
 				continue
 			}
 			seen[f] = true
-			for _, k := range kev {
-				if productid.FragmentMatch(f, k.Vendor, k.Product) {
+			frag := productid.ParseFragment(f)
+			for i, k := range kev {
+				if frag.Names(names[i]) {
 					lines = append(lines, f+" => "+productid.Key(k.Vendor, k.Product))
 				}
 			}

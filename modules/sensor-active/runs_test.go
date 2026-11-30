@@ -325,7 +325,11 @@ func TestRunsScanTheLANNowGoesOnWithTheWaitingPass(t *testing.T) {
 		t.Fatalf("Scan the LAN now made run %s, want the waiting pass %s", m.ID, before[0].ID)
 	}
 	if m.Progress == nil || m.Progress.Message == nil || !strings.HasPrefix(*m.Progress.Message, "Goes on with the pass that was waiting, from where it stopped (64 of 4,094 addresses done)") {
-		t.Fatalf("the answer says plainly that the old pass goes on: %+v", m.Progress)
+		msg := "<none>"
+		if m.Progress != nil && m.Progress.Message != nil {
+			msg = *m.Progress.Message
+		}
+		t.Fatalf("the answer says plainly that the old pass goes on: %q", msg)
 	}
 	waitManual(t, e)
 	after := sweepRuns(e)

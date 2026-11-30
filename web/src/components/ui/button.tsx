@@ -37,21 +37,28 @@ export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonV
   busyLabel?: string
   /**
    * The action spends the customer's AI tokens: the shared AI mark (a sparkle, "Uses AI tokens") goes before its label, and the same
-   * words are its description from a hidden element rendered beside the button (so it is never the only child of an `asChild` parent).
+   * words join its title (its description). With an aria-describedby of its own the button also renders hidden elements beside it,
+   * so it is never the only child of an `asChild` parent.
    */
   ai?: boolean
 }
 
-export function Button({ ai, 'aria-describedby': describedBy, children, ...props }: ButtonProps) {
+export function Button({ ai, 'aria-describedby': describedBy, title, children, ...props }: ButtonProps) {
   const { t } = useTranslation()
-  const noteId = useId()
-  if (!ai) return <ButtonBase aria-describedby={describedBy} {...props}>{children}</ButtonBase>
-  // The mark's words are the button's description (read after its name), from a hidden element beside it, not inside: the name and
-  // the text of the button stay its label
+  const ids = useId()
+  if (!ai) return <ButtonBase aria-describedby={describedBy} title={title} {...props}>{children}</ButtonBase>
+  // The mark's words join the button's title (after its own: why it is locked, how a figure is measured): hover shows it, and a screen
+  // reader reads it as the description, so the button's name and text stay its label and no text is added to the page. A button
+  // that already has a description (aria-describedby) would lose the title's, so there the same words come from hidden elements
+  // beside the button (never inside it) appended to that description.
+  const cost = t('ai.cost')
+  const words = title ? `${title}\n${cost}` : cost
+  if (!describedBy) return <ButtonBase title={words} {...props}><AiCost />{children}</ButtonBase>
   return (
     <>
-      <ButtonBase aria-describedby={[describedBy, noteId].filter(Boolean).join(' ')} {...props}><AiCost />{children}</ButtonBase>
-      <span id={noteId} hidden>{t('ai.cost')}</span>
+      <ButtonBase aria-describedby={[describedBy, title ? `${ids}t` : null, `${ids}c`].filter(Boolean).join(' ')} title={words} {...props}><AiCost />{children}</ButtonBase>
+      {title ? <span id={`${ids}t`} hidden>{title}</span> : null}
+      <span id={`${ids}c`} hidden>{cost}</span>
     </>
   )
 }

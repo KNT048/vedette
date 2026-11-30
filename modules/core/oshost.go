@@ -55,6 +55,8 @@ const (
 	CodeNotAppliance      = "not_appliance"
 	CodeHostUnreachable   = "host_unreachable"
 	CodeHostError         = "host_error"
+	CodeBackupFailed      = "backup_failed"
+	CodeHostOutdated      = "host_outdated" // the helper is older than core and does not know what core asked (a scheduled backup)
 	CodeNoCheckYet        = "no_check_yet"
 	CodeDpkgLocked        = "dpkg_locked"
 	CodeDpkgInconsistent  = "dpkg_inconsistent"
@@ -143,6 +145,9 @@ func mapHostCode(ctx context.Context, log *slog.Logger, code, hostMsg string, re
 	case api.CodeSnapshotRequired, api.CodeSnapshotInvalid, api.CodeDBUnreadable, "key_unreadable":
 		log.ErrorContext(ctx, "vedette-host rejected the snapshot of the data", "code", code, "message", hostMsg)
 		return apierr.New(502, CodeSnapshotRejected, "The helper could not take over a copy of the box's data. Check the box clock and the permissions of the data folder, then try again.")
+	case "backup_failed": // backup.create could not write or store the archive (host/ops backup.go): a disk the helper cannot write
+		log.ErrorContext(ctx, "vedette-host could not make the backup", "message", hostMsg)
+		return apierr.New(502, CodeBackupFailed, "The helper could not write the backup to the box's disk. Check the free space and the disk, then try again; the details are in the box log.")
 	case api.CodeAptFailed, api.CodeStaleCheck:
 		return apierr.New(502, CodeAptFailed, "The package manager failed. See the update output for the reason.")
 	case api.CodeHealthCheckFailed:

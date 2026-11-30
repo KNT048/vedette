@@ -10253,7 +10253,7 @@
     "/core/data/backups": {
       "get": {
         "operationId": "core_get_core_data_backups",
-        "summary": "Backups the operating system helper keeps on this box; 409 not_appliance on a container-only install",
+        "summary": "Backups the operating system helper keeps on this box, and the state of the scheduled backups; 409 not_appliance on a container-only install",
         "tags": [
           "core"
         ],
@@ -10281,11 +10281,12 @@
                             "type": "string",
                             "enum": [
                               "manual",
+                              "scheduled",
                               "pre_os_update",
                               "pre_update",
                               "pre_restore"
                             ],
-                            "description": "manual = Download backup or a backup by hand; pre_os_update / pre_update / pre_restore = taken by the box before an operating system install, a Vedette update or a restore"
+                            "description": "manual = Download backup or a backup by hand; scheduled = taken by the box on its backup schedule (schedule core.backup), with the decryption key, never downloadable; pre_os_update / pre_update / pre_restore = taken by the box before an operating system install, a Vedette update or a restore"
                           },
                           "created_at": {
                             "type": "string",
@@ -10313,10 +10314,84 @@
                         "additionalProperties": false
                       },
                       "description": "Newest first"
+                    },
+                    "scheduled": {
+                      "type": "object",
+                      "properties": {
+                        "last": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "created_at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "size": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Bytes"
+                                }
+                              },
+                              "required": [
+                                "created_at",
+                                "size"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The newest scheduled backup the box keeps; null when there is none yet"
+                        },
+                        "failure": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                                  "description": "When the run ended"
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "description": "Why, in words"
+                                },
+                                "run_id": {
+                                  "type": "string",
+                                  "description": "The run, with its log"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "reason",
+                                "run_id"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest scheduled backup run when it failed (no backup run has worked since); null otherwise"
+                        }
+                      },
+                      "required": [
+                        "last",
+                        "failure"
+                      ],
+                      "additionalProperties": false,
+                      "description": "The scheduled backups (schedule core.backup): the newest one and the latest failure"
                     }
                   },
                   "required": [
-                    "backups"
+                    "backups",
+                    "scheduled"
                   ],
                   "additionalProperties": false
                 }

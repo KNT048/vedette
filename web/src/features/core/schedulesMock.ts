@@ -29,6 +29,7 @@ const OWNERS: Record<string, Owner> = {
   'feeds.source': { module: 'feeds', perSubject: true, adminOnly: true, limits: { freqs: ['interval'], min_every_minutes: 60, windows: ['none'], reason: 'Sources ask clients not to poll more often.' }, defaultOn: true, rule: { freq: 'interval', every_minutes: 60 } },
   'exposure.public_ip': { module: 'exposure', perSubject: false, adminOnly: true, limits: { freqs: ['interval'], min_every_minutes: 5, max_every_minutes: 1440, reason: 'The lookup services rate-limit; a change is found at the next check.' }, defaultOn: true, rule: { freq: 'interval', every_minutes: 15 } },
   'notify.summary': { module: 'notify', perSubject: false, adminOnly: true, limits: { freqs: ['daily'], windows: ['none'], reason: 'The summary covers one day.' }, defaultOn: false, rule: { freq: 'daily', at_time: '08:00' } },
+  'core.backup': { module: 'core', perSubject: false, adminOnly: true, limits: { freqs: ['daily', 'weekly'], windows: ['none'], reason: 'The box keeps the last 7 scheduled backups, so a daily backup covers a week.' }, defaultOn: true, rule: { freq: 'daily', at_time: '03:00' } },
   'agent-intake.wazuh': { module: 'agent-intake', perSubject: false, adminOnly: true, limits: { freqs: ['interval'], min_every_minutes: 5, reason: 'The Wazuh server answers slowly to frequent pulls.' }, defaultOn: true, rule: { freq: 'interval', every_minutes: 15 } },
 }
 
@@ -249,7 +250,7 @@ export const schedulesHandlers = [
     const forbidden = editDenied(o); if (forbidden) return forbidden
     const refuse = subjectOf(key).refuse
     if (refuse) return fail(409, 'not_started', refuse)
-    const runId = o.module === 'feeds' || key === 'exposure.public_ip' || key === 'agent-intake.wazuh' ? null : 'run-m1'
+    const runId = o.module === 'feeds' || o.module === 'core' || key === 'exposure.public_ip' || key === 'agent-intake.wazuh' ? null : 'run-m1'
     if (store.get()[key] && runId) store.update((all) => ({ ...all, [key]: { ...all[key]!, last_run_id: runId } }))
     audit('schedule.run_now', key, runId ?? '')
     return HttpResponse.json({ run_id: runId })

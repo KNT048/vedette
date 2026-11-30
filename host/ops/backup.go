@@ -17,21 +17,26 @@ import (
 )
 
 // Retention (spec 6.11): pre_restore has a group of its own, so restores never push out the backups an update or an
-// OS install made, and those never push out the copy that holds the data a restore replaced.
+// OS install made, and those never push out the copy that holds the data a restore replaced. scheduled has its own group
+// too: a week of daily copies, which never pushes out a manual or a pre_* backup.
 const (
 	keepPre        = 3
 	keepPreRestore = 3
 	keepManual     = 10
+	keepScheduled  = 7
 )
 
 var hexIDRE = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 var (
-	backupKinds = []string{"manual", "pre_update", "pre_os_update", "pre_restore"}
-	labelRE     = regexp.MustCompile(`^[\p{L}\p{N} ._:()+@-]{0,64}$`)
+	labelRE = regexp.MustCompile(`^[\p{L}\p{N} ._:()+@-]{0,64}$`)
 )
 
 func isPreKind(kind string) bool { return strings.HasPrefix(kind, "pre_") }
+
+// keptOnBox reports whether a kind of backup is made by the box itself to be restored here: a pre_* or a scheduled backup.
+// It always carries the secrets key when core has one (a restore on this box is then complete), so it never leaves the box.
+func keptOnBox(kind string) bool { return isPreKind(kind) || kind == "scheduled" }
 
 // backupRecord is one entry of backups/index.json. Only archives listed here are served or restored.
 type backupRecord struct {
@@ -93,8 +98,8 @@ func (o *Ops) cmdBackupCreate() server.Command {
 	return server.Define(server.Spec[api.BackupCreateArgs]{
 		Name: api.CmdBackupCreate, Write: true, Timeout: 15 * time.Minute,
 		Validate: func(a *api.BackupCreateArgs) error {
-			if !slices.Contains(backupKinds, a.Kind) {
-				return server.Invalid("kind", "must be manual, pre_update, pre_os_update or pre_restore")
+			if !slices.Contains(api.BackupKinds, a.Kind) {
+				return server.Invalid("kind", "must be manual, scheduled, pre_update, pre_os_update or pre_restore")
 			}
 			if !labelRE.MatchString(a.Label) {
 				return server.Invalid("label", "must be at most 64 letters, digits, spaces or . _ : ( ) + @ -")
@@ -102,8 +107,8 @@ func (o *Ops) cmdBackupCreate() server.Command {
 			if !hexIDRE.MatchString(a.Snapshot) {
 				return server.Invalid("snapshot", "must be the 32 lowercase hex characters of a snapshot core wrote")
 			}
-			if isPreKind(a.Kind) {
-				a.IncludeSecrets = true // a pre_* backup must be restorable, so it carries the key (and is never downloadable)
+			if keptOnBox(a.Kind) {
+				a.IncludeSecrets = true // a pre_* or scheduled backup must be restorable, so it carries the key (and is never downloadable)
 			}
 			return nil
 		},
@@ -111,7 +116,7 @@ func (o *Ops) cmdBackupCreate() server.Command {
 			if err := o.coreFree(); err != nil {
 				return err
 			}
-			return o.backupPreflight(a.Snapshot, a.IncludeSecrets, isPreKind(a.Kind))
+			return o.backupPreflight(a.Snapshot, a.IncludeSecrets, keptOnBox(a.Kind))
 		},
 		Run: func(ctx context.Context, rc *server.RunContext, a api.BackupCreateArgs) (any, error) {
 			if a.Label != "" {
@@ -156,7 +161,7 @@ func (o *Ops) backupPreflight(snapshot string, withKey, keyMayBeAbsent bool) err
 // their own run (the write lock is already held by that run). It reads the snapshot core wrote
 // through descriptors and streams it into the archive: no SQLite, no path of core's tree walked.
 func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind string, withSecrets bool, label, snapshot string) (api.BackupResult, error) {
-	if isPreKind(kind) {
+	if keptOnBox(kind) {
 		withSecrets = true
 	}
 	t, err := o.openCore()
@@ -176,7 +181,7 @@ func (o *Ops) createBackup(ctx context.Context, rc *server.RunContext, kind stri
 			if key, err = io.ReadAll(io.LimitReader(snap.key, snap.keySize)); err != nil || int64(len(key)) != snap.keySize {
 				return api.BackupResult{}, refuse412("key_unreadable", "Core's secrets key cannot be read, so a backup with secrets cannot be made.")
 			}
-		case isPreKind(kind):
+		case keptOnBox(kind):
 			withSecrets = false // no key on this box yet (core never ran); the manifest records that
 		default:
 			return api.BackupResult{}, refuse412("key_unreadable", "Core's snapshot has no secrets key, so a backup with secrets cannot be made.")
@@ -313,8 +318,8 @@ func (o *Ops) referencedBackups() (ref map[string]bool, known bool) {
 }
 
 // retain applies the retention rule to the index and returns the ids to delete: the newest 3
-// pre_update/pre_os_update backups, the newest 3 pre_restore ones, at most 10 manual ones (oldest dropped
-// first). A backup in keep is never dropped and does not count toward the quota; keep is bounded (three ids per service), so the total stays bounded.
+// pre_update/pre_os_update backups, the newest 3 pre_restore ones, the newest 7 scheduled ones, at most 10 manual
+// ones (oldest dropped first); each group counts only its own kinds. A backup in keep is never dropped and does not count toward the quota; keep is bounded (three ids per service), so the total stays bounded.
 // The backup just made (newest) is always kept and does count, even when a clock stepped back makes it
 // look the oldest: it is sorted first, so it is the oldest other backup that ages out. Refusing
 // it instead would stop backup.restore, the way out of core_data_unrecoverable.
@@ -334,10 +339,15 @@ func retain(ix *backupIndex, keep map[string]bool, newest string) []string {
 	slices.SortFunc(ix.Backups, byAge) // newest first
 	var kept []backupRecord
 	var dropped []string
-	pre, preRestore, manual := 0, 0, 0
+	pre, preRestore, scheduled, manual := 0, 0, 0, 0
 	for _, r := range ix.Backups {
 		switch {
 		case keep[r.ID]:
+		case r.Kind == "scheduled":
+			if scheduled++; scheduled > keepScheduled {
+				dropped = append(dropped, r.ID)
+				continue
+			}
 		case r.Kind == "pre_restore":
 			if preRestore++; preRestore > keepPreRestore {
 				dropped = append(dropped, r.ID)
@@ -378,8 +388,9 @@ func (o *Ops) readBackups(context.Context) (any, error) {
 	return out, nil
 }
 
-// downloadable: only backups without secrets that are not pre_* leave the box (spec 6.11).
-func downloadable(r backupRecord) bool { return !isPreKind(r.Kind) && !r.IncludesSecrets }
+// downloadable: only manual backups without secrets leave the box (spec 6.11); a pre_* or scheduled one never does,
+// even one made before core had a key.
+func downloadable(r backupRecord) bool { return !keptOnBox(r.Kind) && !r.IncludesSecrets }
 
 // backupContent is GET /v1/backups/{id}/content: only host-created, indexed, secret-free archives.
 func (o *Ops) backupContent(id string) (server.File, error) {

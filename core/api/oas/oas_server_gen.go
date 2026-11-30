@@ -399,7 +399,8 @@ type Handler interface {
 	CoreGetCoreDataBackup(ctx context.Context) (CoreGetCoreDataBackupOK, error)
 	// CoreGetCoreDataBackups implements core_get_core_data_backups operation.
 	//
-	// Backups the operating system helper keeps on this box; 409 not_appliance on a container-only install.
+	// Backups the operating system helper keeps on this box, and the state of the scheduled backups; 409
+	// not_appliance on a container-only install.
 	//
 	// GET /core/data/backups
 	CoreGetCoreDataBackups(ctx context.Context) (*CoreGetCoreDataBackupsOK, error)

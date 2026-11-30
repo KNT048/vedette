@@ -129,6 +129,7 @@ type deps struct {
 	Inventory          *inventory.Service
 	AgentIntake        *agentintake.Service // osquery intake (S-INV-4): needs the inventory as the sink of devices and software
 	Findings           *findings.Service
+	FindingsFeeds      *findingsFeeds            // the catalogue port findings reads, with its kept lists: the warm-reads job fills them (warmreads.go)
 	FindingHandlers    *findings.FindingHandlers // also carries mitigation's guidance (SetGuidance) and is mitigation's Details
 	MitigationHandlers *mitigation.ActionHandlers
 	Honeypot           *honeypot.Service // the run job, the HTTP handler and the inventory subscription share it

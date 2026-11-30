@@ -296,10 +296,10 @@ func (a findingsInventory) IsIgnored(ctx context.Context, id string) (bool, erro
 	return a.inv.IsIgnored(ctx, id)
 }
 
-// findingsJobs is findings' reconcile job: it heals what a lost event left behind; its KEV reachability audit (reachJob); and the
-// shared research feed (communityJobs).
+// findingsJobs is findings' reconcile job: it heals what a lost event left behind; its KEV reachability audit (reachJob); the
+// shared research feed (communityJobs); and the warm-reads job (warmreads.go).
 func findingsJobs(d deps) []jobs.Job {
-	return append(append(findings.Jobs(d.Findings), reachJob(d)), communityJobs(d)...)
+	return append(append(append(findings.Jobs(d.Findings), reachJob(d)), communityJobs(d)...), warmReadsJob(d))
 }
 
 // communityJobs share the research readings with the relay an administrator set and receive the signed feed (core community.go,
@@ -386,6 +386,10 @@ type vulnCache struct {
 	mu    sync.Mutex
 	stamp string
 	vulns []findings.Vuln // read only once built: the matcher never changes it
+	// reading: closed when the read of readingStamp's list ends. Every list, list page and match of a box asks for the same list
+	// at once after a start or a pull (about 5 s on a small box, several times that while each read its own copy).
+	reading      chan struct{}
+	readingStamp string
 	// productsStamp and products: feeds' RangeProducts as read under that stamp
 	productsStamp string
 	products      []feeds.RangeProduct
@@ -465,26 +469,44 @@ func (a findingsFeeds) CVSS(ctx context.Context, cves []string) (map[string]find
 // those of the CNA's CVE.org record when NVD has none (cve-org). A CVE with neither has none, and findings then
 // cannot decide by version.
 func (a findingsFeeds) Vulns(ctx context.Context) ([]findings.Vuln, error) {
-	stamp := ""
-	if a.cache != nil {
-		var err error
-		if stamp, err = a.st.MatchStamp(ctx); err != nil {
-			return nil, err
-		}
-		a.cache.mu.Lock()
-		v, ok := a.cache.vulns, a.cache.vulns != nil && a.cache.stamp == stamp
-		a.cache.mu.Unlock()
-		if ok {
+	if a.cache == nil {
+		return a.readVulns(ctx)
+	}
+	stamp, err := a.st.MatchStamp(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := a.cache
+	for {
+		c.mu.Lock()
+		if c.vulns != nil && c.stamp == stamp {
+			v := c.vulns
+			c.mu.Unlock()
 			return v, nil
 		}
+		if c.reading != nil && c.readingStamp == stamp { // one read at a time: the callers of the same stamp wait for it
+			ch := c.reading
+			c.mu.Unlock()
+			select {
+			case <-ch:
+				continue // its list, or the next caller reads when it failed
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		ch := make(chan struct{})
+		c.reading, c.readingStamp = ch, stamp
+		c.mu.Unlock()
+		out, err := a.readVulns(ctx)
+		c.mu.Lock()
+		if err == nil { // the stamp was read first: the list is at least as new as it
+			c.stamp, c.vulns = stamp, out
+		}
+		c.reading = nil
+		c.mu.Unlock()
+		close(ch)
+		return out, err
 	}
-	out, err := a.readVulns(ctx)
-	if err == nil && a.cache != nil { // the stamp was read first: the list is at least as new as it
-		a.cache.mu.Lock()
-		a.cache.stamp, a.cache.vulns = stamp, out
-		a.cache.mu.Unlock()
-	}
-	return out, err
 }
 
 func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
@@ -1212,6 +1234,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Findings, err = findings.NewService(cfg); err != nil {
 		return err
 	}
+	d.FindingsFeeds = &feed
 	var gate server.ModuleGate // a nil *modreg.Registry inside the interface would not compare equal to nil
 	if d.Reg != nil {
 		gate = d.Reg

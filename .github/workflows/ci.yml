@@ -26,7 +26,14 @@ on:
     branches: [main]
   schedule:
     - cron: "17 2 * * *" # daily audit on main (SECURITY.md)
+  # A manual run tests everything once; with daily it tests like the daily schedule (-race, twice, shuffled, the slow and
+  # quarantined tests too), so a fix to a flaky test can be checked on its branch the same day. Only the schedule files issues.
   workflow_dispatch:
+    inputs:
+      daily:
+        description: Test like the daily schedule
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -136,7 +143,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ github.event_name == 'schedule' && 50 || 20 }} # the daily run tests everything twice
+    timeout-minutes: ${{ (github.event_name == 'schedule' || inputs.daily) && 50 || 20 }} # the daily run tests everything twice
     strategy:
       fail-fast: false
       matrix:
@@ -164,12 +171,12 @@ jobs:
         env:
           # Only the daily run uses the race detector (4-8x slower: modules/ai 180 s vs 17 s); pull requests and
           # pushes to main test without it, so pull requests reuse main's test cache. A race is caught within a day of its merge.
-          RACE: ${{ github.event_name == 'schedule' && '-race' || '' }}
+          RACE: ${{ (github.event_name == 'schedule' || inputs.daily) && '-race' || '' }}
           # The tests of scripts/ci/skip-tests.txt (slow, quarantined flaky) run only in the daily schedule.
-          SKIPTESTS: ${{ github.event_name != 'schedule' && '1' || '' }}
+          SKIPTESTS: ${{ github.event_name != 'schedule' && !inputs.daily && '1' || '' }}
           # The daily run tests everything twice, uncached, in a shuffled order, to find flaky tests (the flaky job lists them).
           # -shuffle stays off elsewhere: it is not a cacheable flag, so it would turn the test cache off (go help test).
-          GOTESTFLAGS: ${{ github.event_name == 'schedule' && '-count=2 -shuffle=on -timeout=40m' || '' }}
+          GOTESTFLAGS: ${{ (github.event_name == 'schedule' || inputs.daily) && '-count=2 -shuffle=on -timeout=40m' || '' }}
           # A pull request tests the packages it changed and their direct importers; main and the daily run test all.
           CHANGED_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: make test-go-shard SHARD=${{ matrix.shard }} RACE="$RACE" SKIPTESTS="$SKIPTESTS" CHANGED_BASE="$CHANGED_BASE"

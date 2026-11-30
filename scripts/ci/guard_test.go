@@ -324,14 +324,14 @@ func TestTheWorkflowMatchesTheShardsAndTheCache(t *testing.T) {
 		t.Error("ci.yml sets GOFLAGS: flags there reach go test unseen by this guard")
 	}
 	if got := len(regexp.MustCompile(`-count=|-shuffle`).FindAllString(code, -1)); got != 2 ||
-		!strings.Contains(code, "GOTESTFLAGS: ${{ github.event_name == 'schedule' && '-count=2 -shuffle=on -timeout=40m' || '' }}") {
-		t.Errorf("-count and -shuffle (they turn the test cache off) must be set by the daily schedule only (%d settings)", got)
+		!strings.Contains(code, "GOTESTFLAGS: ${{ (github.event_name == 'schedule' || inputs.daily) && '-count=2 -shuffle=on -timeout=40m' || '' }}") {
+		t.Errorf("-count and -shuffle (they turn the test cache off) must be set by the daily run only, scheduled or a manual daily one (%d settings)", got)
 	}
-	// Only the daily run uses -race (main's no-race test cache then serves pull requests). Only the daily run
-	// sets SKIPTESTS empty, so it alone runs the tests of skip-tests.txt.
+	// Only the daily run (the schedule, or a manual run with daily) uses -race; it never saves a cache on a push, so main's
+	// no-race test cache serves pull requests. Only the daily run sets SKIPTESTS empty, so it alone runs the tests of skip-tests.txt.
 	if got := len(regexp.MustCompile(`\b(RACE|SKIPTESTS)\b`).FindAllString(code, -1)); got != 6 ||
-		!strings.Contains(code, "RACE: ${{ github.event_name == 'schedule' && '-race' || '' }}") ||
-		!strings.Contains(code, "SKIPTESTS: ${{ github.event_name != 'schedule' && '1' || '' }}") ||
+		!strings.Contains(code, "RACE: ${{ (github.event_name == 'schedule' || inputs.daily) && '-race' || '' }}") ||
+		!strings.Contains(code, "SKIPTESTS: ${{ github.event_name != 'schedule' && !inputs.daily && '1' || '' }}") ||
 		!strings.Contains(code, `make test-go-shard SHARD=${{ matrix.shard }} RACE="$RACE" SKIPTESTS="$SKIPTESTS"`) {
 		t.Errorf("go-test must use -race and run the skip list in the daily run only (%d RACE/SKIPTESTS settings)", got)
 	}

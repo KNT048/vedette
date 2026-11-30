@@ -9,14 +9,14 @@ import (
 	"github.com/knt048/vedette/modules/inventory"
 )
 
-// On the wire, a test box's DESKTOP-55UKKFV: one programs snapshot with SQL Server 2022's own Uninstall entry (no DisplayVersion),
+// On the wire, DESKTOP-0A1B2C3, a Windows 11 Pro machine: one programs snapshot with SQL Server 2022's own Uninstall entry (no DisplayVersion),
 // its 13 components at 16.0.1000.6 and other programs. Before, the inventory got "Microsoft SQL Server 2022 (64-bit)" with no version
 // and findings asked a person for it. Now the release's row has a version: the components' build from an agent without the setup
 // value, and the instance's PatchLevel (a cumulative update's build) from the setup-registry programs query, which the next snapshot brings.
 func TestContract_SQLServerVersionFromTheMachine(t *testing.T) {
 	w := newWorld(t)
 	_, secret := w.token("pc", 7)
-	key := w.enroll(secret, "DESKTOP-55UKKFV", peerA)
+	key := w.enroll(secret, "DESKTOP-0A1B2C3", peerA)
 	prog := func(name, version string) map[string]string {
 		return map[string]string{"name": name, "version": version, "publisher": "Microsoft Corporation", "install_date": "20261012", "sql_setup": ""}
 	}

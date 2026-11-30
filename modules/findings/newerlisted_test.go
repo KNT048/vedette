@@ -68,7 +68,7 @@ func newerListedOutcome(t *testing.T, s Software, vulns []Vuln) map[string]strin
 	return out
 }
 
-// A test box's DESKTOP-55UKKFV, 2026-11-17: Java 8 Update 491, SQL Server 2022's RsFx Driver and Edge 157 for CVEs NVD lists only at
+// DESKTOP-0A1B2C3, a Windows 11 Pro machine: Java 8 Update 491, SQL Server 2022's RsFx Driver and Edge 157 for CVEs NVD lists only at
 // older exact versions (Java "1.8.0 update401", SQL Server 2000 to 2008, Edge 116 and 117). A list of exact releases without the
 // vendor's word on unlisted versions does not say a later release is not affected: every one stays "could not be checked", never
 // silent, and no verdict either (no finding, nothing "not affected").

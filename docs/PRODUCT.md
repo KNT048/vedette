@@ -65,7 +65,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 
 **Model**
 - Open source, free forever (Apache-2.0). Install it yourself or hire someone to deploy/operate it.
-- Your data stays where you are: inventory, logs and AI keys never leave the device. The box sends no anonymous signal or usage data to the Vedette project; the one exception is the shared research (facts about products the customer's AI researched, never about the box), which goes to a relay only once an administrator sets its address and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
+- Your data stays where you are: inventory and logs stay on the box unless you turn on a flow that sends them, and an AI key goes only to the AI provider you chose. The box sends no anonymous signal or usage data to the Vedette project; the only things that reach the project's servers are the update check (the running version, in the request to GitHub releases) and the shared research (facts about products the customer's AI researched, never about the box), which goes to a relay only once an administrator sets its address and can be turned off; every outbound connection is listed in `PRIVACY.md` and can be turned off in Settings → Privacy. (S-CORE-4)
 - Any amd64 or arm64 machine with 4 GB of memory (8 GB recommended), not in the network path, can be taken out at any time.
 
 ## 5. What we do not do (said plainly to customers)

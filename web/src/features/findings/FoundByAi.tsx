@@ -44,3 +44,10 @@ export function AiFoundMark({ id, cve }: { id: string; cve: string }) {
   if (!check?.reading || check.rejected) return null
   return <FoundByAi check={check} cve={cve} />
 }
+
+/** The chip of a fix that lists findings the AI found ("Found by your AI · 3"): the block or card says so before it is opened. */
+export function AiFoundCount({ count }: { count: number }) {
+  const { t } = useTranslation('findings')
+  if (count <= 0) return null
+  return <Chip tone="accent" icon={Bot} title={t('foundByAi.countTitle', { count })}>{t('foundByAi.count', { count })}</Chip>
+}

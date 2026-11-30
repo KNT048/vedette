@@ -516,6 +516,7 @@ type FixBlockJS struct {
 	Cause    string         `json:"cause"`
 	Severity SeverityCounts `json:"severity"`
 	Findings []cveRowJS     `json:"findings"`
+	AIFound  int            `json:"ai_found"`
 	urgency  int
 }
 
@@ -533,6 +534,9 @@ func block(key string, fx Fix, vs []View) FixBlockJS {
 	for _, v := range vs {
 		b.Severity.add(v)
 		b.Findings = append(b.Findings, cveRow(v))
+		if foundByAI(v.Finding) {
+			b.AIFound++
+		}
 	}
 	return b
 }
@@ -766,6 +770,7 @@ type FixCardJS struct {
 	Devices  int            `json:"devices"`
 	Findings int            `json:"findings"`
 	Severity SeverityCounts `json:"severity"`
+	AIFound  int            `json:"ai_found"`
 	Items    []FixDeviceJS  `json:"items"`
 }
 
@@ -876,6 +881,9 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			Cause: c.Finding.CVE, Devices: len(a.assets), Findings: len(vs)}
 		for _, v := range vs {
 			card.Severity.add(v)
+			if foundByAI(v.Finding) {
+				card.AIFound++
+			}
 		}
 		for _, dvs := range per[a.key] {
 			dc := causeOf(dvs)

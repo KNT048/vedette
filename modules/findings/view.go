@@ -473,12 +473,18 @@ type cveRowJS struct {
 	Check        bool           `json:"safe_check"`
 	Urgency      urgencyJS      `json:"urgency"`
 	Verification verificationJS `json:"verification"`
+	AI           bool           `json:"ai"`
 }
+
+// foundByAI reports whether a finding rests on the AI's reading of the vendor's statement (range origin ai_read): the finding the lists mark
+// "Found by your AI" with its source and "Not right?". A finding a person confirmed from an AI proposal is that person's decision, not
+// marked here.
+func foundByAI(f Finding) bool { return f.RangeOrigin == RangeAIRead }
 
 // cveRow is one CVE of a list with the status lines its finding's page shows: the reasons of its urgency and how it is known.
 func cveRow(v View) cveRowJS {
 	return cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
-		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events)}
+		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), AI: foundByAI(v.Finding)}
 }
 
 type reasonJS struct {

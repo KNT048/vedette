@@ -1,7 +1,7 @@
 // Review AI answers, Not decided and the AI's findings in the lists: what the customer's AI researched about CVEs Vedette could not decide,
 // and the person's quick, safe way to confirm or reject its "not affected" answers. Tokens are counted, never money.
 import { describe, expect, it } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 import { http, HttpResponse } from 'msw'
@@ -212,6 +212,21 @@ describe('Research deeper', () => {
 })
 
 describe('Findings the AI opened, in the lists', () => {
+  it('a closed fix block and the By fix card say how many findings the AI found before they are opened', async () => {
+    renderApp('/devices/a-pc01?tab=findings')
+    const toggles = await screen.findAllByRole('button', { name: /^Show or hide the CVEs of Update Eclipse Temurin JDK 21/ }, T)
+    const block = toggles[0]!.closest('article')!
+    const chip = within(block).getByText(/^(Found by your AI|\d+ found by your AI)$/)
+    const counted = Number(/^\d+/.exec(chip.textContent ?? '')?.[0] ?? 1)
+    expect(within(block).queryByTestId('found-by-ai')).toBeNull() // the rows' marks come with the opened block
+    await userEvent.click(toggles[0]!)
+    await waitFor(() => expect(within(block).getAllByTestId('found-by-ai')).toHaveLength(counted), T) // as many marks as the chip counts
+    cleanup()
+    renderApp('/findings?tab=fix')
+    const cards = await screen.findAllByRole('article', { name: /Update Eclipse Temurin JDK 21/ }, T)
+    expect(cards.some((c) => within(c).queryByText(/^(Found by your AI|\d+ found by your AI)$/))).toBe(true)
+  })
+
   it('By device says "Found by your AI", marks an inferred one, links the page and offers "Not right?"', async () => {
     renderApp('/devices/a-pc01?tab=findings')
     // a fix block is closed on the device page: open the ones that name the AI's findings

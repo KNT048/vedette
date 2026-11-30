@@ -1541,19 +1541,32 @@ type AiGetAiConfigOK struct {
 	// The automatic reading's AI calls a day (default 300); it also stops with scheduled jobs at 80 % of
 	// the monthly budget.
 	DailyReads int `json:"daily_reads"`
+	// Safety limit: tokens of the whole box in the last hour past which background jobs pause (429
+	// ai_paused) until an administrator resumes them; questions a person asks still run. null = off.
+	// Default 5,000,000.
+	HourlyLimit NilInt `json:"hourly_limit"`
 	// Which jobs have a usable, permitted profile.
 	JobsReady AiGetAiConfigOKJobsReady `json:"jobs_ready"`
+	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
+	// counts.
+	LastHourTokens int `json:"last_hour_tokens"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
 	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
 	// providers' own limits apply; tokens are still counted.
 	MonthlyBudget NilInt `json:"monthly_budget"`
+	// Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null
+	// while they run.
+	Paused NilAiGetAiConfigOKPaused `json:"paused"`
 	// The automatic reading's AI calls so far today (box time zone).
 	ReadsToday int  `json:"reads_today"`
 	RedactPii  bool `json:"redact_pii"`
 	// Local date (YYYY-MM-DD) the monthly budgets start again.
 	RenewsOn string `json:"renews_on"`
+	// Safety limit: how many times a day a background job may run on exactly the same input; past it 429
+	// repeat_limit for the rest of the day. null = off. Default 5.
+	RepeatLimit NilInt `json:"repeat_limit"`
 	// Tokens one research takes in each mode, never money.
 	ResearchEstimates AiGetAiConfigOKResearchEstimates `json:"research_estimates"`
 	// How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only;
@@ -1566,8 +1579,11 @@ type AiGetAiConfigOK struct {
 	// is no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
-	ResearchUsedMonth int                 `json:"research_used_month"`
-	Tier              AiGetAiConfigOKTier `json:"tier"`
+	ResearchUsedMonth int `json:"research_used_month"`
+	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
+	// past it the run stops with 409 run_limit. null = off. Default 1,000,000.
+	RunLimit NilInt              `json:"run_limit"`
+	Tier     AiGetAiConfigOKTier `json:"tier"`
 	// Estimated tokens/day per tier (no money). null = depends on alert count.
 	TierEstimates AiGetAiConfigOKTierEstimates `json:"tier_estimates"`
 }
@@ -1587,9 +1603,19 @@ func (s *AiGetAiConfigOK) GetDailyReads() int {
 	return s.DailyReads
 }
 
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiGetAiConfigOK) GetHourlyLimit() NilInt {
+	return s.HourlyLimit
+}
+
 // GetJobsReady returns the value of JobsReady.
 func (s *AiGetAiConfigOK) GetJobsReady() AiGetAiConfigOKJobsReady {
 	return s.JobsReady
+}
+
+// GetLastHourTokens returns the value of LastHourTokens.
+func (s *AiGetAiConfigOK) GetLastHourTokens() int {
+	return s.LastHourTokens
 }
 
 // GetMonthUsed returns the value of MonthUsed.
@@ -1600,6 +1626,11 @@ func (s *AiGetAiConfigOK) GetMonthUsed() int {
 // GetMonthlyBudget returns the value of MonthlyBudget.
 func (s *AiGetAiConfigOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
+}
+
+// GetPaused returns the value of Paused.
+func (s *AiGetAiConfigOK) GetPaused() NilAiGetAiConfigOKPaused {
+	return s.Paused
 }
 
 // GetReadsToday returns the value of ReadsToday.
@@ -1615,6 +1646,11 @@ func (s *AiGetAiConfigOK) GetRedactPii() bool {
 // GetRenewsOn returns the value of RenewsOn.
 func (s *AiGetAiConfigOK) GetRenewsOn() string {
 	return s.RenewsOn
+}
+
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiGetAiConfigOK) GetRepeatLimit() NilInt {
+	return s.RepeatLimit
 }
 
 // GetResearchEstimates returns the value of ResearchEstimates.
@@ -1635,6 +1671,11 @@ func (s *AiGetAiConfigOK) GetResearchShare() int {
 // GetResearchUsedMonth returns the value of ResearchUsedMonth.
 func (s *AiGetAiConfigOK) GetResearchUsedMonth() int {
 	return s.ResearchUsedMonth
+}
+
+// GetRunLimit returns the value of RunLimit.
+func (s *AiGetAiConfigOK) GetRunLimit() NilInt {
+	return s.RunLimit
 }
 
 // GetTier returns the value of Tier.
@@ -1662,9 +1703,19 @@ func (s *AiGetAiConfigOK) SetDailyReads(val int) {
 	s.DailyReads = val
 }
 
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiGetAiConfigOK) SetHourlyLimit(val NilInt) {
+	s.HourlyLimit = val
+}
+
 // SetJobsReady sets the value of JobsReady.
 func (s *AiGetAiConfigOK) SetJobsReady(val AiGetAiConfigOKJobsReady) {
 	s.JobsReady = val
+}
+
+// SetLastHourTokens sets the value of LastHourTokens.
+func (s *AiGetAiConfigOK) SetLastHourTokens(val int) {
+	s.LastHourTokens = val
 }
 
 // SetMonthUsed sets the value of MonthUsed.
@@ -1675,6 +1726,11 @@ func (s *AiGetAiConfigOK) SetMonthUsed(val int) {
 // SetMonthlyBudget sets the value of MonthlyBudget.
 func (s *AiGetAiConfigOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *AiGetAiConfigOK) SetPaused(val NilAiGetAiConfigOKPaused) {
+	s.Paused = val
 }
 
 // SetReadsToday sets the value of ReadsToday.
@@ -1690,6 +1746,11 @@ func (s *AiGetAiConfigOK) SetRedactPii(val bool) {
 // SetRenewsOn sets the value of RenewsOn.
 func (s *AiGetAiConfigOK) SetRenewsOn(val string) {
 	s.RenewsOn = val
+}
+
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiGetAiConfigOK) SetRepeatLimit(val NilInt) {
+	s.RepeatLimit = val
 }
 
 // SetResearchEstimates sets the value of ResearchEstimates.
@@ -1712,6 +1773,11 @@ func (s *AiGetAiConfigOK) SetResearchUsedMonth(val int) {
 	s.ResearchUsedMonth = val
 }
 
+// SetRunLimit sets the value of RunLimit.
+func (s *AiGetAiConfigOK) SetRunLimit(val NilInt) {
+	s.RunLimit = val
+}
+
 // SetTier sets the value of Tier.
 func (s *AiGetAiConfigOK) SetTier(val AiGetAiConfigOKTier) {
 	s.Tier = val
@@ -1732,6 +1798,42 @@ func (s *AiGetAiConfigOKJobsReady) init() AiGetAiConfigOKJobsReady {
 		*s = m
 	}
 	return m
+}
+
+type AiGetAiConfigOKPaused struct {
+	At     time.Time `json:"at"`
+	Limit  int       `json:"limit"`
+	Tokens int       `json:"tokens"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiConfigOKPaused) GetAt() time.Time {
+	return s.At
+}
+
+// GetLimit returns the value of Limit.
+func (s *AiGetAiConfigOKPaused) GetLimit() int {
+	return s.Limit
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiGetAiConfigOKPaused) GetTokens() int {
+	return s.Tokens
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiConfigOKPaused) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *AiGetAiConfigOKPaused) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiGetAiConfigOKPaused) SetTokens(val int) {
+	s.Tokens = val
 }
 
 // Tokens one research takes in each mode, never money.
@@ -8291,6 +8393,20 @@ func (s *AiPostAiMemorySuggestionsIDAcceptOKSource) UnmarshalText(data []byte) e
 // AiPostAiMemorySuggestionsIDRejectNoContent is response for AiPostAiMemorySuggestionsIDReject operation.
 type AiPostAiMemorySuggestionsIDRejectNoContent struct{}
 
+type AiPostAiPauseResumeOK struct {
+	Resumed bool `json:"resumed"`
+}
+
+// GetResumed returns the value of Resumed.
+func (s *AiPostAiPauseResumeOK) GetResumed() bool {
+	return s.Resumed
+}
+
+// SetResumed sets the value of Resumed.
+func (s *AiPostAiPauseResumeOK) SetResumed(val bool) {
+	s.Resumed = val
+}
+
 type AiPostAiProfilesModelsOK struct {
 	// Model ids the provider lists, clean, sorted, at most 300; the box asked the provider and kept only
 	// ids.
@@ -10019,19 +10135,32 @@ type AiPutAiConfigOK struct {
 	// The automatic reading's AI calls a day (default 300); it also stops with scheduled jobs at 80 % of
 	// the monthly budget.
 	DailyReads int `json:"daily_reads"`
+	// Safety limit: tokens of the whole box in the last hour past which background jobs pause (429
+	// ai_paused) until an administrator resumes them; questions a person asks still run. null = off.
+	// Default 5,000,000.
+	HourlyLimit NilInt `json:"hourly_limit"`
 	// Which jobs have a usable, permitted profile.
 	JobsReady AiPutAiConfigOKJobsReady `json:"jobs_ready"`
+	// Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit
+	// counts.
+	LastHourTokens int `json:"last_hour_tokens"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
 	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
 	// providers' own limits apply; tokens are still counted.
 	MonthlyBudget NilInt `json:"monthly_budget"`
+	// Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null
+	// while they run.
+	Paused NilAiPutAiConfigOKPaused `json:"paused"`
 	// The automatic reading's AI calls so far today (box time zone).
 	ReadsToday int  `json:"reads_today"`
 	RedactPii  bool `json:"redact_pii"`
 	// Local date (YYYY-MM-DD) the monthly budgets start again.
 	RenewsOn string `json:"renews_on"`
+	// Safety limit: how many times a day a background job may run on exactly the same input; past it 429
+	// repeat_limit for the rest of the day. null = off. Default 5.
+	RepeatLimit NilInt `json:"repeat_limit"`
 	// Tokens one research takes in each mode, never money.
 	ResearchEstimates AiPutAiConfigOKResearchEstimates `json:"research_estimates"`
 	// How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only;
@@ -10044,8 +10173,11 @@ type AiPutAiConfigOK struct {
 	// is no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
-	ResearchUsedMonth int                 `json:"research_used_month"`
-	Tier              AiPutAiConfigOKTier `json:"tier"`
+	ResearchUsedMonth int `json:"research_used_month"`
+	// Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together);
+	// past it the run stops with 409 run_limit. null = off. Default 1,000,000.
+	RunLimit NilInt              `json:"run_limit"`
+	Tier     AiPutAiConfigOKTier `json:"tier"`
 	// Estimated tokens/day per tier (no money). null = depends on alert count.
 	TierEstimates AiPutAiConfigOKTierEstimates `json:"tier_estimates"`
 }
@@ -10065,9 +10197,19 @@ func (s *AiPutAiConfigOK) GetDailyReads() int {
 	return s.DailyReads
 }
 
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiPutAiConfigOK) GetHourlyLimit() NilInt {
+	return s.HourlyLimit
+}
+
 // GetJobsReady returns the value of JobsReady.
 func (s *AiPutAiConfigOK) GetJobsReady() AiPutAiConfigOKJobsReady {
 	return s.JobsReady
+}
+
+// GetLastHourTokens returns the value of LastHourTokens.
+func (s *AiPutAiConfigOK) GetLastHourTokens() int {
+	return s.LastHourTokens
 }
 
 // GetMonthUsed returns the value of MonthUsed.
@@ -10078,6 +10220,11 @@ func (s *AiPutAiConfigOK) GetMonthUsed() int {
 // GetMonthlyBudget returns the value of MonthlyBudget.
 func (s *AiPutAiConfigOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
+}
+
+// GetPaused returns the value of Paused.
+func (s *AiPutAiConfigOK) GetPaused() NilAiPutAiConfigOKPaused {
+	return s.Paused
 }
 
 // GetReadsToday returns the value of ReadsToday.
@@ -10093,6 +10240,11 @@ func (s *AiPutAiConfigOK) GetRedactPii() bool {
 // GetRenewsOn returns the value of RenewsOn.
 func (s *AiPutAiConfigOK) GetRenewsOn() string {
 	return s.RenewsOn
+}
+
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiPutAiConfigOK) GetRepeatLimit() NilInt {
+	return s.RepeatLimit
 }
 
 // GetResearchEstimates returns the value of ResearchEstimates.
@@ -10113,6 +10265,11 @@ func (s *AiPutAiConfigOK) GetResearchShare() int {
 // GetResearchUsedMonth returns the value of ResearchUsedMonth.
 func (s *AiPutAiConfigOK) GetResearchUsedMonth() int {
 	return s.ResearchUsedMonth
+}
+
+// GetRunLimit returns the value of RunLimit.
+func (s *AiPutAiConfigOK) GetRunLimit() NilInt {
+	return s.RunLimit
 }
 
 // GetTier returns the value of Tier.
@@ -10140,9 +10297,19 @@ func (s *AiPutAiConfigOK) SetDailyReads(val int) {
 	s.DailyReads = val
 }
 
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiPutAiConfigOK) SetHourlyLimit(val NilInt) {
+	s.HourlyLimit = val
+}
+
 // SetJobsReady sets the value of JobsReady.
 func (s *AiPutAiConfigOK) SetJobsReady(val AiPutAiConfigOKJobsReady) {
 	s.JobsReady = val
+}
+
+// SetLastHourTokens sets the value of LastHourTokens.
+func (s *AiPutAiConfigOK) SetLastHourTokens(val int) {
+	s.LastHourTokens = val
 }
 
 // SetMonthUsed sets the value of MonthUsed.
@@ -10153,6 +10320,11 @@ func (s *AiPutAiConfigOK) SetMonthUsed(val int) {
 // SetMonthlyBudget sets the value of MonthlyBudget.
 func (s *AiPutAiConfigOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *AiPutAiConfigOK) SetPaused(val NilAiPutAiConfigOKPaused) {
+	s.Paused = val
 }
 
 // SetReadsToday sets the value of ReadsToday.
@@ -10168,6 +10340,11 @@ func (s *AiPutAiConfigOK) SetRedactPii(val bool) {
 // SetRenewsOn sets the value of RenewsOn.
 func (s *AiPutAiConfigOK) SetRenewsOn(val string) {
 	s.RenewsOn = val
+}
+
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiPutAiConfigOK) SetRepeatLimit(val NilInt) {
+	s.RepeatLimit = val
 }
 
 // SetResearchEstimates sets the value of ResearchEstimates.
@@ -10190,6 +10367,11 @@ func (s *AiPutAiConfigOK) SetResearchUsedMonth(val int) {
 	s.ResearchUsedMonth = val
 }
 
+// SetRunLimit sets the value of RunLimit.
+func (s *AiPutAiConfigOK) SetRunLimit(val NilInt) {
+	s.RunLimit = val
+}
+
 // SetTier sets the value of Tier.
 func (s *AiPutAiConfigOK) SetTier(val AiPutAiConfigOKTier) {
 	s.Tier = val
@@ -10210,6 +10392,42 @@ func (s *AiPutAiConfigOKJobsReady) init() AiPutAiConfigOKJobsReady {
 		*s = m
 	}
 	return m
+}
+
+type AiPutAiConfigOKPaused struct {
+	At     time.Time `json:"at"`
+	Limit  int       `json:"limit"`
+	Tokens int       `json:"tokens"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPutAiConfigOKPaused) GetAt() time.Time {
+	return s.At
+}
+
+// GetLimit returns the value of Limit.
+func (s *AiPutAiConfigOKPaused) GetLimit() int {
+	return s.Limit
+}
+
+// GetTokens returns the value of Tokens.
+func (s *AiPutAiConfigOKPaused) GetTokens() int {
+	return s.Tokens
+}
+
+// SetAt sets the value of At.
+func (s *AiPutAiConfigOKPaused) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *AiPutAiConfigOKPaused) SetLimit(val int) {
+	s.Limit = val
+}
+
+// SetTokens sets the value of Tokens.
+func (s *AiPutAiConfigOKPaused) SetTokens(val int) {
+	s.Tokens = val
 }
 
 // Tokens one research takes in each mode, never money.
@@ -10369,14 +10587,20 @@ type AiPutAiConfigReq struct {
 	AutoRead OptBool `json:"auto_read"`
 	// Absent: unchanged.
 	DailyReads OptInt `json:"daily_reads"`
+	// Absent: unchanged; null: off.
+	HourlyLimit OptNilInt `json:"hourly_limit"`
 	// Any whole number of tokens; null = unlimited.
 	MonthlyBudget NilInt `json:"monthly_budget"`
 	RedactPii     bool   `json:"redact_pii"`
+	// Absent: unchanged; null: off.
+	RepeatLimit OptNilInt `json:"repeat_limit"`
 	// Absent: unchanged.
 	ResearchMode OptAiPutAiConfigReqResearchMode `json:"research_mode"`
 	// Absent: unchanged.
-	ResearchShare OptInt               `json:"research_share"`
-	Tier          AiPutAiConfigReqTier `json:"tier"`
+	ResearchShare OptInt `json:"research_share"`
+	// Absent: unchanged; null: off.
+	RunLimit OptNilInt            `json:"run_limit"`
+	Tier     AiPutAiConfigReqTier `json:"tier"`
 }
 
 // GetAutoRead returns the value of AutoRead.
@@ -10389,6 +10613,11 @@ func (s *AiPutAiConfigReq) GetDailyReads() OptInt {
 	return s.DailyReads
 }
 
+// GetHourlyLimit returns the value of HourlyLimit.
+func (s *AiPutAiConfigReq) GetHourlyLimit() OptNilInt {
+	return s.HourlyLimit
+}
+
 // GetMonthlyBudget returns the value of MonthlyBudget.
 func (s *AiPutAiConfigReq) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
@@ -10399,6 +10628,11 @@ func (s *AiPutAiConfigReq) GetRedactPii() bool {
 	return s.RedactPii
 }
 
+// GetRepeatLimit returns the value of RepeatLimit.
+func (s *AiPutAiConfigReq) GetRepeatLimit() OptNilInt {
+	return s.RepeatLimit
+}
+
 // GetResearchMode returns the value of ResearchMode.
 func (s *AiPutAiConfigReq) GetResearchMode() OptAiPutAiConfigReqResearchMode {
 	return s.ResearchMode
@@ -10407,6 +10641,11 @@ func (s *AiPutAiConfigReq) GetResearchMode() OptAiPutAiConfigReqResearchMode {
 // GetResearchShare returns the value of ResearchShare.
 func (s *AiPutAiConfigReq) GetResearchShare() OptInt {
 	return s.ResearchShare
+}
+
+// GetRunLimit returns the value of RunLimit.
+func (s *AiPutAiConfigReq) GetRunLimit() OptNilInt {
+	return s.RunLimit
 }
 
 // GetTier returns the value of Tier.
@@ -10424,6 +10663,11 @@ func (s *AiPutAiConfigReq) SetDailyReads(val OptInt) {
 	s.DailyReads = val
 }
 
+// SetHourlyLimit sets the value of HourlyLimit.
+func (s *AiPutAiConfigReq) SetHourlyLimit(val OptNilInt) {
+	s.HourlyLimit = val
+}
+
 // SetMonthlyBudget sets the value of MonthlyBudget.
 func (s *AiPutAiConfigReq) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
@@ -10434,6 +10678,11 @@ func (s *AiPutAiConfigReq) SetRedactPii(val bool) {
 	s.RedactPii = val
 }
 
+// SetRepeatLimit sets the value of RepeatLimit.
+func (s *AiPutAiConfigReq) SetRepeatLimit(val OptNilInt) {
+	s.RepeatLimit = val
+}
+
 // SetResearchMode sets the value of ResearchMode.
 func (s *AiPutAiConfigReq) SetResearchMode(val OptAiPutAiConfigReqResearchMode) {
 	s.ResearchMode = val
@@ -10442,6 +10691,11 @@ func (s *AiPutAiConfigReq) SetResearchMode(val OptAiPutAiConfigReqResearchMode) 
 // SetResearchShare sets the value of ResearchShare.
 func (s *AiPutAiConfigReq) SetResearchShare(val OptInt) {
 	s.ResearchShare = val
+}
+
+// SetRunLimit sets the value of RunLimit.
+func (s *AiPutAiConfigReq) SetRunLimit(val OptNilInt) {
+	s.RunLimit = val
 }
 
 // SetTier sets the value of Tier.
@@ -195244,6 +195498,51 @@ func (o NilAiGetAiAsksOKItemsItemTable) Or(d AiGetAiAsksOKItemsItemTable) AiGetA
 	return d
 }
 
+// NewNilAiGetAiConfigOKPaused returns new NilAiGetAiConfigOKPaused with value set to v.
+func NewNilAiGetAiConfigOKPaused(v AiGetAiConfigOKPaused) NilAiGetAiConfigOKPaused {
+	return NilAiGetAiConfigOKPaused{
+		Value: v,
+	}
+}
+
+// NilAiGetAiConfigOKPaused is nullable AiGetAiConfigOKPaused.
+type NilAiGetAiConfigOKPaused struct {
+	Value AiGetAiConfigOKPaused
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiConfigOKPaused) SetTo(v AiGetAiConfigOKPaused) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiConfigOKPaused) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiConfigOKPaused) SetToNull() {
+	o.Null = true
+	var v AiGetAiConfigOKPaused
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiConfigOKPaused) Get() (v AiGetAiConfigOKPaused, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiConfigOKPaused) Or(d AiGetAiConfigOKPaused) AiGetAiConfigOKPaused {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAiGetAiCveIDCachedOKExplain returns new NilAiGetAiCveIDCachedOKExplain with value set to v.
 func NewNilAiGetAiCveIDCachedOKExplain(v AiGetAiCveIDCachedOKExplain) NilAiGetAiCveIDCachedOKExplain {
 	return NilAiGetAiCveIDCachedOKExplain{
@@ -195508,6 +195807,51 @@ func (o NilAiPostAiProfilesOKLastTest) Get() (v AiPostAiProfilesOKLastTest, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiPostAiProfilesOKLastTest) Or(d AiPostAiProfilesOKLastTest) AiPostAiProfilesOKLastTest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPutAiConfigOKPaused returns new NilAiPutAiConfigOKPaused with value set to v.
+func NewNilAiPutAiConfigOKPaused(v AiPutAiConfigOKPaused) NilAiPutAiConfigOKPaused {
+	return NilAiPutAiConfigOKPaused{
+		Value: v,
+	}
+}
+
+// NilAiPutAiConfigOKPaused is nullable AiPutAiConfigOKPaused.
+type NilAiPutAiConfigOKPaused struct {
+	Value AiPutAiConfigOKPaused
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPutAiConfigOKPaused) SetTo(v AiPutAiConfigOKPaused) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPutAiConfigOKPaused) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPutAiConfigOKPaused) SetToNull() {
+	o.Null = true
+	var v AiPutAiConfigOKPaused
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPutAiConfigOKPaused) Get() (v AiPutAiConfigOKPaused, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPutAiConfigOKPaused) Or(d AiPutAiConfigOKPaused) AiPutAiConfigOKPaused {
 	if v, ok := o.Get(); ok {
 		return v
 	}

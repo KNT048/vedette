@@ -1,0 +1,170 @@
+package ai_test
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/modules/ai"
+	"github.com/knt048/vedette/modules/ai/provider"
+)
+
+// planSpec is one background run of the response-plan job on a fixed input; other inputs differ by the question.
+func planSpec(q string) ai.JobSpec {
+	return ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: ai.Instruction(q), MaxTokens: 100}
+}
+
+func apiCode(err error) string {
+	if e, ok := apierr.As(err); ok {
+		return e.Code
+	}
+	return ""
+}
+
+// The safety limits are on by default, shown with their values, and an administrator sets any number or switches one off (null).
+func TestSafetyLimitsDefaultsAndSettings(t *testing.T) {
+	a := newAPI(t)
+	got := a.want("GET", "/ai/config", "viewer", "", 200, "")
+	if got["run_limit"] != float64(ai.DefaultRunLimit) || got["repeat_limit"] != float64(ai.DefaultRepeatLimit) || got["hourly_limit"] != float64(ai.DefaultHourlyLimit) || got["paused"] != nil {
+		t.Fatalf("defaults = %v %v %v %v", got["run_limit"], got["repeat_limit"], got["hourly_limit"], got["paused"])
+	}
+	put := a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"run_limit":40000000,"repeat_limit":null,"hourly_limit":900000000}`, 200, "")
+	if put["run_limit"] != float64(40_000_000) || put["repeat_limit"] != nil || put["hourly_limit"] != float64(900_000_000) || put["monthly_budget"] != nil {
+		t.Fatalf("saved = %v", put)
+	}
+	// a request that does not name them leaves them as they are; 0 is no limit, it is refused (off is null)
+	if p := a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":null,"redact_pii":true}`, 200, ""); p["run_limit"] != float64(40_000_000) || p["repeat_limit"] != nil {
+		t.Fatalf("unchanged = %v", p)
+	}
+	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":null,"redact_pii":true,"run_limit":0}`, 400, "")
+	if back := newAPIOver(a.env).want("GET", "/ai/config", "viewer", "", 200, ""); back["run_limit"] != float64(40_000_000) || back["repeat_limit"] != nil {
+		t.Fatalf("after restart = %v", back)
+	}
+}
+
+// One run stops at the run limit, a person's question too, also on an unlimited box: the turn that would pass it is not sent, the run
+// keeps its row with the tokens it spent, and the person reads why.
+func TestARunStopsAtTheRunLimit(t *testing.T) {
+	a := newAskAPI(t)
+	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":null,"redact_pii":true,"run_limit":2000}`, 200, "")
+	c := call("list_findings", `{}`)
+	a.fake.play(turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{text: "Never reached."})
+	a.fake.setUsage(1200, 300) // each turn 1,500 tokens: the next turn, as estimated, would take the run past 2,000, so it is not sent
+	calls := a.fake.total()
+	m := a.ask("Which of my devices is most at risk?", 409, "run_limit")
+	msg, _ := m["error"].(map[string]any)["message"].(string)
+	if !strings.Contains(msg, "this run used 1,500 tokens, and one run may use at most 2,000") || !strings.Contains(msg, "Safety limits") {
+		t.Fatalf("message = %q", msg)
+	}
+	if sent := a.fake.total() - calls; sent != 1 {
+		t.Fatalf("%d requests sent, want 1", sent)
+	}
+	rows := a.activity()
+	if len(rows) != 1 || rows[0].TokensIn+rows[0].TokensOut != 1500 || !strings.Contains(rows[0].Summary, "the most one run may use") {
+		t.Fatalf("row = %+v", rows)
+	}
+	// off: the same question runs to its answer
+	a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":null,"redact_pii":true,"run_limit":null}`, 200, "")
+	a.fake.play(turn{calls: []provider.ToolCall{c}}, turn{calls: []provider.ToolCall{c}}, turn{text: "FW-HQ first."})
+	a.ask("Which of my devices is most at risk?", 200, "")
+}
+
+// A background job on exactly the same input runs at most repeat_limit times a day, across a restart; another input still runs, a
+// person's run is not counted, and the next day it runs again. The first refusal is in the audit log.
+func TestTheSameBackgroundRunIsRefusedPastTheRepeatLimit(t *testing.T) {
+	a := newAPI(t)
+	id := a.addProfile(cloudBody("Claude", keyA))["id"].(string)
+	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"response-plan": {id, ""}}), 200, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"repeat_limit":3}`, 200, "")
+	a.fake.setAnswer("A plan.")
+	for i := range 3 {
+		a.clock.Add(5 * time.Second)
+		if _, err := a.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ.")); err != nil {
+			t.Fatalf("run %d: %v", i+1, err)
+		}
+	}
+	calls := a.fake.total()
+	restarted := newAPIOver(a.env) // a restart does not forget today's runs
+	if _, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ.")); apiCode(err) != "repeat_limit" {
+		t.Fatalf("the 4th run on the same input: %v", err)
+	}
+	if _, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ.")); apiCode(err) != "repeat_limit" || a.fake.total() != calls {
+		t.Fatalf("refused runs reached the provider or ran: %v", err)
+	}
+	if _, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for NAS-1.")); err != nil {
+		t.Fatalf("another input: %v", err)
+	}
+	person := planSpec("Plan for FW-HQ.")
+	person.Actor = "it@acme.example"
+	if _, err := restarted.svc.RunJob(a.ctx(), person); err != nil {
+		t.Fatalf("a person's run: %v", err)
+	}
+	if n := strings.Count(strings.Join(a.auditRows(), "\n"), "ai.repeat"); n != 1 {
+		t.Fatalf("audit lines = %d, want one", n)
+	}
+	a.clock.Add(24 * time.Hour)
+	if _, err := restarted.svc.RunJob(a.ctx(), planSpec("Plan for FW-HQ.")); err != nil {
+		t.Fatalf("the next day: %v", err)
+	}
+}
+
+// Past the hourly limit background jobs pause (one alert, one audit line), on an unlimited box too; a person's question still runs;
+// an administrator resumes them and they run at once, the hour that paused them not counted again.
+func TestBackgroundJobsPauseAtTheHourlyLimitUntilResumed(t *testing.T) {
+	a := newAPI(t)
+	id := a.addProfile(cloudBody("Claude", keyA))["id"].(string)
+	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"response-plan": {id, ""}, "explain-finding": {id, ""}}), 200, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"hourly_limit":30}`, 200, "")
+	var alerts []sentAlert // the service of the box with its alert channels, over the same settings
+	svc, err := ai.New(a.ctx(), ai.Config{DB: a.db, Secrets: a.sec, Audit: audit.New(a.clock.Now), Log: slog.New(slog.DiscardHandler), Clock: a.clock.Now, Factory: a.fake.factory, Facts: a.facts,
+		Alert: func(_ context.Context, id, title, text string, high bool) error {
+			alerts = append(alerts, sentAlert{id, title, text, high})
+			return nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.fake.setAnswer("A plan.")
+	for i := range 2 { // 17 tokens each (the fake's plan), 34 in the hour
+		a.clock.Add(time.Minute)
+		if _, err := svc.RunJob(a.ctx(), planSpec("Plan number "+string(rune('A'+i)))); err != nil {
+			t.Fatalf("run %d: %v", i+1, err)
+		}
+	}
+	calls := a.fake.total()
+	for range 2 {
+		if _, err := svc.RunJob(a.ctx(), planSpec("Plan number C")); apiCode(err) != "ai_paused" {
+			t.Fatalf("past the hourly limit: %v", err)
+		}
+	}
+	if a.fake.total() != calls || len(alerts) != 1 || !alerts[0].high || !strings.Contains(alerts[0].text, "34 AI tokens in the last hour, more than the hourly limit of 30") {
+		t.Fatalf("calls %d -> %d, alerts = %+v", calls, a.fake.total(), alerts)
+	}
+	got := a.want("GET", "/ai/config", "viewer", "", 200, "")
+	if p, _ := got["paused"].(map[string]any); p == nil || p["tokens"] != float64(34) || p["limit"] != float64(30) {
+		t.Fatalf("paused = %v", got["paused"])
+	}
+	// a person's explanation still runs
+	a.fake.setAnswer(goodExplain)
+	a.explain("CVE-2022-27593", 200, "")
+	// the pause holds an hour later too, until an administrator resumes it
+	a.clock.Add(2 * time.Hour)
+	if _, err := svc.RunJob(a.ctx(), planSpec("Plan number D")); apiCode(err) != "ai_paused" {
+		t.Fatalf("an hour later: %v", err)
+	}
+	a.want("POST", "/ai/pause/resume", "operator", "", 403, "forbidden")
+	a.want("POST", "/ai/pause/resume", "admin", "", 200, "")
+	a.want("POST", "/ai/pause/resume", "admin", "", 409, "not_paused")
+	a.fake.setAnswer("A plan.")
+	if _, err := svc.RunJob(a.ctx(), planSpec("Plan number E")); err != nil {
+		t.Fatalf("after the resume: %v", err)
+	}
+	rows := strings.Join(a.auditRows(), "\n")
+	if strings.Count(rows, "ai.pause") != 1 || strings.Count(rows, "ai.resume") != 1 {
+		t.Fatalf("audit = %s", rows)
+	}
+}

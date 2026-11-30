@@ -115,11 +115,17 @@ const research = collection<{ mode: 'economy' | 'balanced' | 'thorough'; share: 
 const RESEARCH_ESTIMATES = { economy: { tokens: 20_000, measured: false }, balanced: { tokens: 70_000, measured: false }, thorough: { tokens: 200_000, measured: false } }
 /** Today's automatic reads are used up (the possible findings' cause ai_budget). */
 export const autoReadReached = () => { const a = autoReads.get(); return a.on && a.today >= a.daily }
+/** The safety limits (modules/ai guards.go): null = off; the pause of background jobs by the hourly limit, null while they run. */
+export const aiLimitsStore = collection<{ run_limit: number | null; repeat_limit: number | null; hourly_limit: number | null; paused: { at: string; tokens: number; limit: number } | null }>('ai_limits',
+  () => ({ run_limit: 1_000_000, repeat_limit: 5, hourly_limit: 5_000_000, paused: null }))
+const lastHourTokens = () => { const since = Date.now() - 3600_000; return allRuns().filter((r) => new Date(r.ts).getTime() >= since).reduce((n, r) => n + r.tokens_in + r.tokens_out, 0) }
+
 /** The automatic reading runs by itself (Settings, AI assistant). */
 export const autoReadOn = () => autoReads.get().on
 const view = (): AiConfigView => { const c = aiConfigStore.get(); const autoRead = autoReads.get(); return { configured: c.configured, tier: c.tier, monthly_budget: c.monthly_budget, month_used: monthTokens(), renews_on: isoDate(renewsOn()), redact_pii: c.redact_pii, tier_estimates: ESTIMATES, jobs_ready: jobsReady(),
   auto_read: autoRead.on, daily_reads: autoRead.daily, reads_today: Math.min(autoRead.today, autoRead.daily),
-  research_mode: research.get().mode, research_share: research.get().share, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES } }
+  research_mode: research.get().mode, research_share: research.get().share, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES,
+  run_limit: aiLimitsStore.get().run_limit, repeat_limit: aiLimitsStore.get().repeat_limit, hourly_limit: aiLimitsStore.get().hourly_limit, last_hour_tokens: lastHourTokens(), paused: aiLimitsStore.get().paused } }
 
 /** `configured` (shared with other modules) = at least one usable profile; provider/model/key mirror the first usable profile. */
 function syncConfig() {
@@ -337,6 +343,13 @@ export const handlers = [
   ...activityHandlers,
   ...askConnectionHandlers,
   http.get(`${API}/ai/config`, () => guard('viewer') ?? HttpResponse.json(view())),
+  http.post(`${API}/ai/pause/resume`, () => {
+    const denied = guard('admin'); if (denied) return denied
+    if (!aiLimitsStore.get().paused) return fail(409, 'not_paused', 'Background AI jobs are not paused.')
+    aiLimitsStore.update((l) => ({ ...l, paused: null }))
+    audit('ai.resume', 'background', 'Background AI jobs resumed.')
+    return HttpResponse.json({ resumed: true })
+  }),
   http.put(`${API}/ai/config`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
     const b = await body<ConfigInput>(request)
@@ -348,6 +361,12 @@ export const handlers = [
     if (b.research_share !== undefined && (!Number.isInteger(b.research_share) || b.research_share < 1 || b.research_share > 100)) return fail(400, 'invalid_research_share', 'The research share must be a whole percent from 1 to 100.')
     aiConfigStore.update((c) => ({ ...c, tier: b.tier as AiTier, monthly_budget: cap, redact_pii: b.redact_pii !== false }))
     research.update((r) => ({ ...r, mode: b.research_mode ?? r.mode, share: b.research_share ?? r.share }))
+    for (const k of ['run_limit', 'repeat_limit', 'hourly_limit'] as const) {
+      const v = b[k]
+      if (v === undefined) continue
+      if (v !== null && (!Number.isSafeInteger(v) || v < 1 || (k === 'repeat_limit' && v > 1000))) return fail(400, 'invalid_limit', 'A safety limit must be a whole number of at least 1, or off.')
+      aiLimitsStore.update((l) => ({ ...l, [k]: v }))
+    }
     autoReads.update((a) => ({ ...a, on: b.auto_read ?? a.on, daily: b.daily_reads ?? a.daily }))
     const autoRead = autoReads.get()
     audit('ai.config', 'tier', `tier=${b.tier}, monthly_budget=${cap ?? 'unlimited'}, redact_pii=${b.redact_pii !== false}, auto_read=${autoRead.on}, daily_reads=${autoRead.daily}`)

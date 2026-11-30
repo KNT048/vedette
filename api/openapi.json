@@ -1772,6 +1772,85 @@
                       "maximum": 100,
                       "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
+                    "run_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 1,000,000"
+                    },
+                    "repeat_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5"
+                    },
+                    "hourly_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000"
+                    },
+                    "last_hour_tokens": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit counts"
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "tokens": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "tokens",
+                            "limit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null while they run"
+                    },
                     "research_used_month": {
                       "type": "integer",
                       "minimum": 0,
@@ -1831,6 +1910,11 @@
                     "reads_today",
                     "research_mode",
                     "research_share",
+                    "run_limit",
+                    "repeat_limit",
+                    "hourly_limit",
+                    "last_hour_tokens",
+                    "paused",
                     "research_used_month",
                     "research_estimates"
                   ],
@@ -1916,6 +2000,45 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 100
+                  },
+                  "run_limit": {
+                    "description": "Absent: unchanged; null: off",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "repeat_limit": {
+                    "description": "Absent: unchanged; null: off",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "hourly_limit": {
+                    "description": "Absent: unchanged; null: off",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -2064,6 +2187,85 @@
                       "maximum": 100,
                       "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
+                    "run_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 1,000,000"
+                    },
+                    "repeat_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5"
+                    },
+                    "hourly_limit": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000"
+                    },
+                    "last_hour_tokens": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit counts"
+                    },
+                    "paused": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "tokens": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "limit": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "tokens",
+                            "limit"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null while they run"
+                    },
                     "research_used_month": {
                       "type": "integer",
                       "minimum": 0,
@@ -2123,6 +2325,11 @@
                     "reads_today",
                     "research_mode",
                     "research_share",
+                    "run_limit",
+                    "repeat_limit",
+                    "hourly_limit",
+                    "last_hour_tokens",
+                    "paused",
                     "research_used_month",
                     "research_estimates"
                   ],
@@ -5221,6 +5428,50 @@
         "responses": {
           "204": {
             "description": "Done, no content"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/pause/resume": {
+      "post": {
+        "operationId": "ai_post_ai_pause_resume",
+        "summary": "Resume background AI jobs paused by the hourly safety limit (audited); 409 not_paused when they run",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-4"
+        ],
+        "x-min-role": "admin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resumed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "resumed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "default": {
             "description": "Error",

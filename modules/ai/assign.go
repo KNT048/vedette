@@ -175,12 +175,19 @@ type ConfigView struct {
 	ResearchShare     int                         `json:"research_share"`
 	ResearchUsedMonth int                         `json:"research_used_month"`
 	ResearchEstimates map[string]ResearchEstimate `json:"research_estimates"`
+	// The safety limits (guards.go), null = off, the tokens of the last hour and the pause of background jobs (null while they run).
+	RunLimit       *int       `json:"run_limit"`
+	RepeatLimit    *int       `json:"repeat_limit"`
+	HourlyLimit    *int       `json:"hourly_limit"`
+	LastHourTokens int        `json:"last_hour_tokens"`
+	Paused         *PauseView `json:"paused"`
 }
 
 // Config returns the settings. Tier is the configured level (the monthly budget never lowers it).
 func (s *Service) Config(ctx context.Context) ConfigView {
 	sn := s.snap.Load()
-	v := ConfigView{Tier: s.meter.Tier(), MonthlyBudget: budgetOrNil(sn.cfg.MonthlyBudget), MonthUsed: s.meter.Used(), RenewsOn: s.meter.Renews().Format("2006-01-02"), RedactPII: s.redactPII(),
+	v := ConfigView{RunLimit: budgetOrNil(sn.cfg.RunLimit), RepeatLimit: budgetOrNil(sn.cfg.RepeatLimit), HourlyLimit: budgetOrNil(sn.cfg.HourlyLimit), Paused: s.pauseView(ctx),
+		Tier: s.meter.Tier(), MonthlyBudget: budgetOrNil(sn.cfg.MonthlyBudget), MonthUsed: s.meter.Used(), RenewsOn: s.meter.Renews().Format("2006-01-02"), RedactPII: s.redactPII(),
 		TierEstimates: map[Tier]*int{}, JobsReady: make(map[string]bool, len(Jobs()))}
 	for _, p := range sn.profiles {
 		v.Configured = v.Configured || p.Usable()
@@ -200,6 +207,7 @@ func (s *Service) Config(ctx context.Context) ConfigView {
 	v.AutoRead, v.DailyReads, v.ReadsToday = ar.Auto, ar.Daily, min(ar.Used, ar.Daily)
 	v.ResearchMode, v.ResearchShare, v.ResearchEstimates = s.ResearchMode(), sn.cfg.researchShare(), s.ResearchEstimates(ctx)
 	v.ResearchUsedMonth, _ = s.ResearchUsedMonth(ctx)
+	v.LastHourTokens, _ = s.lastHourTokens(ctx) // what the hourly limit counts now; 0 when it cannot be read
 	return v
 }
 

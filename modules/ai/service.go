@@ -46,6 +46,12 @@ type Settings struct {
 	ResearchMode string `json:"research_mode,omitempty"`
 	// ResearchShare is the percent of the monthly budget the automatic research may spend (0: DefaultResearchShare).
 	ResearchShare int `json:"research_share,omitempty"`
+	// The safety limits against a run that never stops (guards.go), each 0 = off, and on by default (DefaultSettings: a setting saved
+	// before they existed keeps the defaults, since a stored value replaces a default only when it is there). They hold whatever the
+	// monthly budget is, also unlimited.
+	RunLimit    int `json:"run_limit"`    // the most tokens one run of a job may use, every turn, tool call and retry of it together
+	RepeatLimit int `json:"repeat_limit"` // how many times a day a background job may run on the same input
+	HourlyLimit int `json:"hourly_limit"` // tokens in the last hour, all jobs, past which background jobs pause until resumed
 }
 
 // settingsJSON is Settings as stored, without its methods.
@@ -108,7 +114,7 @@ func (s *Service) hookTimeout() time.Duration {
 // DefaultSettings is what a fresh box starts with. The budget is 6,000,000 tokens a month (the earlier 200,000 a day times 30):
 // a few dollars with a Haiku-class model, and no single day of an incident is cut short by a daily cap.
 func DefaultSettings() Settings {
-	return Settings{Tier: TierMed, MonthlyBudget: DefaultMonthlyBudget, RedactPII: true}
+	return Settings{Tier: TierMed, MonthlyBudget: DefaultMonthlyBudget, RedactPII: true, RunLimit: DefaultRunLimit, RepeatLimit: DefaultRepeatLimit, HourlyLimit: DefaultHourlyLimit}
 }
 
 func (s Settings) validate() error {
@@ -123,6 +129,12 @@ func (s Settings) validate() error {
 	}
 	if s.ResearchMode != "" && !ValidResearchMode(s.ResearchMode) {
 		return perr("invalid_research_mode", "Pick a research mode: economy, balanced or thorough.")
+	}
+	if s.RunLimit < 0 || s.RunLimit > MaxMonthlyBudget || s.HourlyLimit < 0 || s.HourlyLimit > MaxMonthlyBudget {
+		return perr("invalid_limit", "A token limit must be a whole number of tokens of at least 1, or off.")
+	}
+	if s.RepeatLimit < 0 || s.RepeatLimit > maxRepeatLimit {
+		return perr("invalid_limit", "The runs a day on the same input must be a whole number from 1 to %d, or off.", maxRepeatLimit)
 	}
 	if s.ResearchShare < 0 || s.ResearchShare > maxResearchShare {
 		return perr("invalid_research_share", "The research share must be a whole percent from 1 to %d.", maxResearchShare)

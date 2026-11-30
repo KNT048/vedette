@@ -94,10 +94,11 @@ Extracted **statically** from every call of `fail(`/`refuse(`/the `bad(` functio
 
 Codes built by a validation function with its own table (`response/state.ts` `checkCatalog`: `invalid`, `read_only`; `feeds/parsers.ts`: `too_large`, `bad_config`, `bad_sample`) were added by hand.
 
-#### HTTP 400 (260 codes)
+#### HTTP 400 (261 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
+| `invalid_limit` | 400 | A safety limit must be a whole number of at least 1, or off. | `PUT /ai/config` (`run_limit`, `repeat_limit`, `hourly_limit`) |
 | `allow_required` | 400 | Add at least one entry to the allow-list. Only hosts, addresses or commands on this list. | `POST /core/connections`; `PUT /core/connections/{id}` |
 | `approvals_unsupported` | 400 | This channel cannot take approvals. It sends a link that opens Vedette instead. | module notify (shared validator) |
 | `approvers_required` | 400 | Add at least one approver, or turn off "Approve actions from this channel". | module notify (shared validator) |
@@ -400,10 +401,12 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (119 codes)
+#### HTTP 409 (121 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
+| `not_paused` | 409 | Background AI jobs are not paused. | `POST /ai/pause/resume` |
+| `run_limit` | 409 | The AI did not finish: this run used ${n} tokens, and one run may use at most ${limit}, so Vedette stopped it and sent nothing more. … | module ai: every job, a person's question included (`POST /ai/ask`, explain, news, digest, reports); the safety limit `run_limit` |
 | `ai_paused` | 409 | AI request: AI proposals are paused (${reason}). An admin can resume them. | the AI proposal gate (calls `checkAIPaused`; set by the quality circuit breaker, cleared by `POST /response/ai/resume`) |
 | `ai_unavailable` | 409 | The AI assistant module is off. Turn it on in Settings, Modules. | `POST /findings/{id}/ai`; `POST /ai/cve/{id}/explain` and every AI job call: only when AI is **not usable yet** (module off, no profile, not assigned, privacy rule, skill off, profile does not accept tools). A blocking hook, a truncated answer, a bad format and a provider error have their own codes |
 | `blocked_by_hook` | 409 | The AI was not asked: a hook stopped the question. The text contains an ID number. It was not sent to the AI. Remove the number and ask again. Rephrase and try again; an administrator can adjust the hooks in Settings, AI assistant, Hooks. | `POST /findings/{id}/ai`, `POST /ai/cve/{id}/explain`, `POST /ai/cve/{id}/news`, `POST /ai/ask`, `POST /ai/logs/digest`, `POST /reports/weekly/ai-summary`, `POST /reports/pdpl/ai-summary`: a `before_ai` hook blocks the question or the data that goes with it (the message says which part) or an `after_ai` hook blocks the answer; `POST /ai/ask` returns 200 with the hook in `hooks[].step` instead of this code |
@@ -549,10 +552,12 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `wazuh_auth` | 422 | Wazuh refused the user name or password. Check the read-only API user you created. | module inventory (shared validator) |
 | `wazuh_forbidden` | 422 | Wazuh signed the user in, but it may not read the agents or their inventory. Give its role the agent:read and syscollector:read actions on agent:id:* (the steps above). | `POST /inventory/agents/wazuh/test`, `PUT /inventory/agents/wazuh` (agent-intake) |
 
-#### HTTP 429 (5 codes)
+#### HTTP 429 (7 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
+| `ai_paused` | 429 | Background AI jobs are paused: the box used ${tokens} tokens in an hour, more than the hourly limit of ${limit}, … An administrator can resume them in Settings, AI assistant, Safety limits. | module ai: background jobs (actor system) while paused; `retry_after` 3600 |
+| `repeat_limit` | 429 | The background AI job ${job} already ran ${n} times today on exactly the same input, which looks like a loop, so Vedette stopped it for the rest of the day. Nothing was sent. … | module ai: background jobs (actor system), with `retry_after` to the next day |
 | `budget_reached` | 429 | This month's AI token budget (the box's or a profile's) is used up; the call is not made, or a question whose own turns used it up stops partway and says so. Also a scheduled AI job (response plans) from 80 % of the month's budget spent. With `retry_after` (seconds until the new budget day) and `Retry-After`. | module ai (shared validator) |
 | `rate_limited` | 429 | ${value} was scanned at ${time}. Scan it again after ${time}: at most one scan of a target every 10 minutes. (`POST /exposure/targets/{id}/scan`, backend only) / Too many verification attempts (limit ${MAX_ATTEMPTS_PER_HOUR} per hour). Try again in about ${wait} minute${wait === 1  Also: more than 10 model lists a minute by one admin (`POST /ai/profiles/models`). Also: more than 8 email sign-ins open at once (`POST /notify/email-signin`). | module exposure, response (shared validator) ; `POST /auth/login`; `POST /auth/login/resend-code` (with `retry_after` and `Retry-After`); `GET /core/data/backup` (one download per minute per box, with `retry_after` and `Retry-After`); `POST /core/setup` (wrong setup code); the password of a signed-in user (`/core/account/password`, `/core/account/2fa/{start,email/start,disable}`); `GET /core/logs/export` (backend: one download a minute); agent-intake (with `retry_after` and `Retry-After`): `POST /intake/osquery/{enroll,config,log,status}` when one source fails authentication more than 10 times a minute, or one machine sends more than 6 `config` / 12 `log` a minute, or re-enrols the same (token, `host_identifier`) within 60 seconds; `GET /install/osquery/{file}` when 4 package downloads are already running at once (`Retry-After: 5`); module ai: loop circuit breaker, an AI job called more than 30 times in one minute; the rest of the month's AI budget is currently reserved by another call, not yet used up (with `retry_after` 15) |
 | `resend_too_soon` | 429 | Wait ${wait} seconds before asking for a new code. | module core (shared validator) |

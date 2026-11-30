@@ -208,6 +208,12 @@ type Handler interface {
 	//
 	// POST /ai/memory/suggestions/{id}/reject
 	AiPostAiMemorySuggestionsIDReject(ctx context.Context, params AiPostAiMemorySuggestionsIDRejectParams) error
+	// AiPostAiPauseResume implements ai_post_ai_pause_resume operation.
+	//
+	// Resume background AI jobs paused by the hourly safety limit (audited); 409 not_paused when they run.
+	//
+	// POST /ai/pause/resume
+	AiPostAiPauseResume(ctx context.Context) (*AiPostAiPauseResumeOK, error)
 	// AiPostAiProfiles implements ai_post_ai_profiles operation.
 	//
 	// Add an AI profile: Anthropic, OpenAI, Gemini, OpenAI-compatible or custom.

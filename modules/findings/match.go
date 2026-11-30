@@ -230,6 +230,10 @@ type Vuln struct {
 	// (CVE JSON 5 defaultStatus, feeds UnlistedUnaffected), as CPE names: a release line the rows do not list is then decided by the
 	// vendor's word, not left undecided (unlistedLine).
 	UnlistedUnaffected []string
+	// VendorLists are the rows of those products' lists (feeds UnlistedUnaffected): every version the product's own CNA lists as
+	// affected. Read only by the closing gate (rangeProofs), which states every other version of the product unaffected; the matcher
+	// reads its own rows (Affected).
+	VendorLists []Affected
 	// Origin is who stated Affected: RangeNVD, RangeCNA or RangeADP ("" reads RangesFrom): NVD's when NVD has any, the CVE record's
 	// rows read beside them marked (Affected.AffectedOnly, VendorList); the finding stores it (range_origin), RangeCNA when the record's
 	// rows beside NVD's are what call it affected (recordDecided).

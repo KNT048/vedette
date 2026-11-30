@@ -56,7 +56,8 @@ func Open(ctx context.Context, path string, log *slog.Logger) (*DB, error) {
 // OpenIncremental is Open for a database whose rows come and go in bulk (logs.db): a file it creates gets auto_vacuum =
 // INCREMENTAL, so "PRAGMA incremental_vacuum" can hand the pages that deletes freed back to the filesystem a little at a time,
 // without a VACUUM that rewrites the whole file and holds the writer for minutes. SQLite only takes the setting before the first
-// table: a file that already has tables keeps the mode it was made with (incremental_vacuum is then a no-op).
+// table: a file that already has tables keeps the mode it was made with (incremental_vacuum is then a no-op) until MakeIncremental
+// converts it.
 func OpenIncremental(ctx context.Context, path string, log *slog.Logger) (*DB, error) {
 	return open(ctx, path, log, true)
 }

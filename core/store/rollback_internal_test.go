@@ -48,3 +48,16 @@ func TestLogRollbackQuietsOnlyAnAlreadyEndedTransaction(t *testing.T) {
 		}
 	}
 }
+
+// The conversion to incremental runs only when the filesystem has room for the copy: the file's size and a fifth more, and 1 GB.
+func TestConvertingNeedsRoomForTheCopy(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		file, free int64
+		want       bool
+	}{{4e9, 5_800_000_000, true}, {4e9, 5_799_999_999, false}, {0, 1e9, true}, {1e6, 999_999_999, false}} {
+		if got := roomToConvert(c.file, c.free); got != c.want {
+			t.Errorf("file %d, free %d: %v, want %v", c.file, c.free, got, c.want)
+		}
+	}
+}

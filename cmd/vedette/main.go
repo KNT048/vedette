@@ -313,8 +313,14 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 		return err
 	}
 	// logs.db: the volume of the logs module (received lines), a database of its own with its own writer, next to the main one. A new
-	// file is incremental, so the purge hands the space of deleted lines back to the disk a step at a time (store.OpenIncremental).
-	logsDB, err := store.OpenIncremental(ctx, filepath.Join(filepath.Dir(o.db), "logs.db"), log)
+	// file is incremental, so the purge hands the space of deleted lines back to the disk a step at a time (store.OpenIncremental); a
+	// file made before is converted once here, before anything opens it (a copy of the file: log intake starts after it). Without the
+	// disk room for the copy, or on an error, it stays as it is and the next start tries again.
+	logsPath := filepath.Join(filepath.Dir(o.db), "logs.db")
+	if _, err := store.MakeIncremental(ctx, logsPath, log); err != nil {
+		log.WarnContext(ctx, "logs.db could not be made incremental; it is tried again at the next start", "error", err)
+	}
+	logsDB, err := store.OpenIncremental(ctx, logsPath, log)
 	if err != nil {
 		return err
 	}

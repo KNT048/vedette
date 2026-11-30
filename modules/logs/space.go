@@ -436,8 +436,8 @@ func (s *Service) tellPause(ctx context.Context, l limits) error {
 
 // shrink hands the free pages of logs.db back to the filesystem, vacuumPages at a time, one transaction each (the writer is free between
 // two), once they are at least a tenth of the file (shrinkShare): fewer free pages stay for the next lines, with no vacuum transaction
-// after every small purge. Only a logs.db made incremental shrinks (OpenIncremental); on another file
-// it does nothing.
+// after every small purge. Only an incremental logs.db shrinks (OpenIncremental, or one converted at the start: MakeIncremental); on
+// another file it does nothing.
 func (s *Service) shrink(ctx context.Context) error {
 	var mode int
 	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `PRAGMA auto_vacuum`).Scan(&mode); err != nil {

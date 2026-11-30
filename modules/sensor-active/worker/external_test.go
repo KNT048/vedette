@@ -247,7 +247,7 @@ func TestFullJobStopsWhenTheAddressChangesMidRun(t *testing.T) {
 			}
 			r.core.push(job)
 			waitFor(t, "nmap to start", func() bool { return nm.argvLog() != "" })
-			ticks <- time.Time{} // received by the watcher of this job: the re-check runs now
+			r.core.tick(t, ticks) // received by the watcher of this job: the re-check runs now
 			got := r.core.next(t)
 			if got.res.Status != "stopped" || got.res.Reason != c.reason || got.res.XMLB64 != "" || eg.count() != 1+worker.EgressRounds {
 				t.Fatalf("result = %+v after %d rounds", got.res, eg.count())
@@ -274,7 +274,7 @@ func TestFullJobFinishesWhileTheAddressStays(t *testing.T) {
 	r := start(t, nm, func(cfg *worker.Config) { cfg.Egress, cfg.EgressTicks = eg, ticks })
 	r.core.push(sensorlink.Job{ID: id1, Kind: sensorlink.KindNmap, Shape: "external_full", Rate: nmapargv.FullRate, Targets: []string{"8.8.8.8"}, TimeoutS: 60})
 	waitFor(t, "nmap to start", func() bool { return nm.argvLog() != "" })
-	ticks <- time.Time{}
+	r.core.tick(t, ticks)
 	waitFor(t, "the re-check", func() bool { return eg.count() == 2 })
 	if err := os.WriteFile(filepath.Join(nm.dir, "go"), nil, 0o600); err != nil {
 		t.Fatal(err)

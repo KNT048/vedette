@@ -1,14 +1,18 @@
 package core_test
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/schedule"
+	"github.com/knt048/vedette/host/api"
+	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/core"
 )
 
@@ -123,6 +127,18 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 		t.Fatalf("status after a failure: %s", r.Raw)
 	}
 
+	// still full the next night: the run fails for the same reason, and the administrators, told already, get no new alert
+	failed2, err := e.fire(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fr := e.ended(t, failed2); fr.Status != corerun.Failed {
+		t.Fatalf("second failed run %+v", fr)
+	}
+	if a := e.sentAlerts(); !slices.Equal(a, []string{"core-backup-failed-" + failed}) {
+		t.Fatalf("alerts after the same failure again: %v", a)
+	}
+
 	// the disk has room again: the next backup works and says so once; the one after says nothing
 	e.free.Store(100 << 30)
 	ok, err := e.fire(t)
@@ -132,7 +148,7 @@ func TestScheduledBackupRunFailureAlertsOnceAndTheNextSuccessSaysItWorksAgain(t 
 	if r := e.ended(t, ok); r.Status != corerun.Done {
 		t.Fatalf("run after the failure %+v", r)
 	}
-	want := []string{"core-backup-failed-" + failed, "core-backup-works-" + failed}
+	want := []string{"core-backup-failed-" + failed, "core-backup-works-" + failed2}
 	if a := e.sentAlerts(); !slices.Equal(a, want) {
 		t.Fatalf("alerts after the recovery: %v", a)
 	}
@@ -190,5 +206,79 @@ func TestScheduledBackupIsHeldWhileAnUpdateRuns(t *testing.T) {
 	}
 	if _, err := e.fire(t); err != nil {
 		t.Fatalf("start after the update: %v", err)
+	}
+}
+
+// newScheduledHookEnv wires scheduled backups on a core that talks to a hookHost.
+func newScheduledHookEnv(t *testing.T) (*osEnv, *hookHost) {
+	t.Helper()
+	hh := &hookHost{}
+	e := newOSEnv(t, osOpts{host: hh, scheduled: true})
+	hh.real.Store(e.hh.Client)
+	return e, hh
+}
+
+// A helper older than core refuses the kind it does not know: the run says to update Vedette, not "could not do this", and the
+// same cause the next night sends no second alert.
+func TestScheduledBackupOnAnOlderHelperSaysToUpdateAndAlertsOnce(t *testing.T) {
+	t.Parallel()
+	e, hh := newScheduledHookEnv(t)
+	hh.onBackupCreate = func(ctx context.Context, args api.BackupCreateArgs, requestID, actor string) (api.Run, error) {
+		if args.Kind == "scheduled" {
+			return api.Run{}, &hostclient.Error{Status: 400, Code: api.CodeInvalidArgs, Message: "kind: must be manual, pre_update, pre_os_update or pre_restore"}
+		}
+		return hh.h().BackupCreate(ctx, args, requestID, actor)
+	}
+	var ids []string
+	for range 2 {
+		id, err := e.fire(t)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := e.ended(t, id)
+		if r.Status != corerun.Failed || r.Error == nil || !strings.Contains(*r.Error, "older than Vedette") || !strings.Contains(*r.Error, "Update Vedette") {
+			t.Fatalf("run on an older helper %+v", r)
+		}
+		ids = append(ids, id)
+	}
+	if a := e.sentAlerts(); !slices.Equal(a, []string{"core-backup-failed-" + ids[0]}) {
+		t.Fatalf("alerts: %v", a)
+	}
+	if d := e.snapshotDirs(); len(d) != 0 {
+		t.Errorf("snapshot directories left: %v", d)
+	}
+}
+
+// An update that takes the helper while the database is being copied makes the backup wait for it, not fail: no alert, and the
+// night's backup is made once the update is over.
+func TestScheduledBackupWaitsForAnUpdateThatStartsDuringIt(t *testing.T) {
+	t.Parallel()
+	e, hh := newScheduledHookEnv(t)
+	running := `{"id":"upd-2","action":"apply","component":"software","to":"1.2.0","status":"running","steps":[],"started_at":"2026-11-09T11:59:00Z","user":"system","actor":"system"}`
+	var first atomic.Bool
+	hh.onBackupCreate = func(ctx context.Context, args api.BackupCreateArgs, requestID, actor string) (api.Run, error) {
+		if first.CompareAndSwap(false, true) { // the update took the helper a moment before this backup asked
+			e.setting("core_update_run", running)
+			return api.Run{}, &hostclient.Error{Status: 409, Code: api.CodeBusy, Message: "busy", RunID: "upd-run"}
+		}
+		return hh.h().BackupCreate(ctx, args, requestID, actor)
+	}
+	id, err := e.fire(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eventuallyOS(t, "the run to say it waits for the update", func() bool {
+		d, err := e.runs.Get(t.Context(), id)
+		return err == nil && slices.ContainsFunc(d.Log, func(l corerun.LogLine) bool { return strings.Contains(l.Text, "update is running") })
+	})
+	e.setting("core_update_run", strings.Replace(running, `"running"`, `"done"`, 1))
+	if r := e.ended(t, id); r.Status != corerun.Done {
+		t.Fatalf("run %+v", r)
+	}
+	if a := e.sentAlerts(); len(a) != 0 {
+		t.Fatalf("alerts: %v", a)
+	}
+	if bl, err := e.hh.Client.StateBackups(t.Context()); err != nil || len(bl.Backups) != 1 || bl.Backups[0].Kind != "scheduled" {
+		t.Fatalf("backups = %+v %v", bl, err)
 	}
 }

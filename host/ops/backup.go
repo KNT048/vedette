@@ -29,8 +29,7 @@ const (
 var hexIDRE = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 var (
-	backupKinds = []string{"manual", "scheduled", "pre_update", "pre_os_update", "pre_restore"}
-	labelRE     = regexp.MustCompile(`^[\p{L}\p{N} ._:()+@-]{0,64}$`)
+	labelRE = regexp.MustCompile(`^[\p{L}\p{N} ._:()+@-]{0,64}$`)
 )
 
 func isPreKind(kind string) bool { return strings.HasPrefix(kind, "pre_") }
@@ -99,7 +98,7 @@ func (o *Ops) cmdBackupCreate() server.Command {
 	return server.Define(server.Spec[api.BackupCreateArgs]{
 		Name: api.CmdBackupCreate, Write: true, Timeout: 15 * time.Minute,
 		Validate: func(a *api.BackupCreateArgs) error {
-			if !slices.Contains(backupKinds, a.Kind) {
+			if !slices.Contains(api.BackupKinds, a.Kind) {
 				return server.Invalid("kind", "must be manual, scheduled, pre_update, pre_os_update or pre_restore")
 			}
 			if !labelRE.MatchString(a.Label) {

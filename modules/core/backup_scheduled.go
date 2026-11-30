@@ -97,12 +97,21 @@ func (h *OSHandlers) runScheduledBackup(ctx context.Context, x *corerun.Exec) (c
 	if err != nil {
 		return corerun.Result{}, err
 	}
-	if err := h.waitBackupTurn(ctx, x); err != nil {
-		return corerun.Result{}, err
+	var res api.BackupResult
+	for {
+		if err := h.waitBackupTurn(ctx, x); err != nil {
+			return corerun.Result{}, err
+		}
+		_ = x.Log(ctx, corerun.Info, "Copying the database and the decryption key")
+		res, err = h.scheduledBackup(ctx, r.RequestedBy)
+		h.dlMu.Unlock() // waitBackupTurn took it: no download started while this backup was made
+		// An update, an OS install or a restore that took the helper while the database was being copied is not a failure:
+		// the backup waits for it, as it would have had that work started a moment earlier.
+		if err != nil && ctx.Err() == nil && isBusy(err) && h.heldNow(ctx) {
+			continue
+		}
+		break
 	}
-	defer h.dlMu.Unlock() // waitBackupTurn took it: no download starts while this backup is made
-	_ = x.Log(ctx, corerun.Info, "Copying the database and the decryption key")
-	res, err := h.scheduledBackup(ctx, r.RequestedBy)
 	if err != nil {
 		if ctx.Err() != nil {
 			return corerun.Result{}, context.Cause(ctx)
@@ -116,6 +125,16 @@ func (h *OSHandlers) runScheduledBackup(ctx context.Context, x *corerun.Exec) (c
 	h.tellBackupWorks(ctx, x.ID())
 	return corerun.Result{}, nil
 }
+
+// isBusy reports whether err is the helper's or core's "busy" refusal.
+func isBusy(err error) bool {
+	ae, ok := apierr.As(err)
+	return ok && ae.Code == codeBusy
+}
+
+// heldNow reports whether an update, an OS install or a restore holds the backup now (backupHeld, or an install run this process
+// had not read yet).
+func (h *OSHandlers) heldNow(ctx context.Context) bool { return h.backupHeld(ctx) != "" || h.busy(ctx) }
 
 // waitBackupTurn returns once nothing holds the backup, with dlMu held (the caller unlocks it), or with the cause of ctx ending.
 // It says in the run's log what it waits for, once per reason.
@@ -169,8 +188,14 @@ func backupFailure(err error) string {
 
 // ---- telling the administrators ----
 
-// tellBackupFailed sends the one alert of a failed backup run.
+// tellBackupFailed sends the one alert of a failed backup run. When the backup run before it failed for the same reason, the
+// administrators were told already and nothing they did changed it: no new alert until a backup works or the reason changes (a
+// helper older than core, or a full disk, would otherwise send the same alert every night). The Data page keeps showing it.
 func (h *OSHandlers) tellBackupFailed(ctx context.Context, runID, reason string) {
+	if prev, err := h.previousBackupRun(ctx, runID); err == nil && prev != nil && prev.Status == corerun.Failed && prev.Error != nil && *prev.Error == reason {
+		h.log.InfoContext(ctx, "core: the scheduled backup failed again for the same reason; the administrators were told already", "run", runID)
+		return
+	}
 	h.sendAlert(ctx, "core-backup-failed-"+runID, "A scheduled backup failed",
 		"The scheduled backup of "+h.auditStamp(ctx, h.now())+" failed: "+reason+" The box still has its earlier backups (Settings, Data). Until a backup works, a restore goes back to the last one that did.")
 }
@@ -246,3 +271,6 @@ func (h *OSHandlers) backupStatus(ctx context.Context, bl api.BackupList) schedu
 	}
 	return st
 }
+
+// hostOutdatedMsg is the reason of a scheduled backup that a helper older than core refused (it does not know the kind).
+const hostOutdatedMsg = "The operating system helper on this box is older than Vedette and cannot make scheduled backups. Update Vedette (Settings, Updates); the next scheduled backup then works."

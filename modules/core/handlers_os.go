@@ -1020,6 +1020,10 @@ func (h *OSHandlers) startBackup(ctx context.Context, args api.BackupCreateArgs,
 			return run, false, nil
 		}
 		var he *client.Error
+		if errors.As(err, &he) && he.Code == api.CodeInvalidArgs && args.Kind == "scheduled" {
+			// A helper older than this core does not know the kind: say so, the cause is not a broken disk.
+			return api.Run{}, false, apierr.New(502, CodeHostOutdated, hostOutdatedMsg)
+		}
 		if !errors.As(err, &he) || he.Code != api.CodeBusy {
 			var found, known bool
 			if run, found, known = h.recoverRun(ctx, err, api.CmdBackupCreate, id); !found {

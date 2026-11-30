@@ -448,7 +448,7 @@ func (h *OSHandlers) followRestore(run api.Run) {
 
 // backupKindWords names a backup kind as the Data page does.
 var backupKindWords = map[string]string{
-	"manual": "Manual", "pre_update": "Before Vedette update", "pre_os_update": "Before operating system update", "pre_restore": "Before restore",
+	"manual": "Manual", "scheduled": "Scheduled", "pre_update": "Before Vedette update", "pre_os_update": "Before operating system update", "pre_restore": "Before restore",
 }
 
 // restoreDetail is the detail of data.restore_done: the end, and the backup in words (its time in the organization's zone and

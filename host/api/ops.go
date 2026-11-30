@@ -73,6 +73,10 @@ type OSRebootArgs struct {
 	At   string `json:"at,omitempty"`
 }
 
+// BackupKinds are the kinds of backup the host makes and lists (BackupCreateArgs.Kind, Backup.Kind). Core names each one on the
+// Data page and in the audit of a restore.
+var BackupKinds = []string{"manual", "scheduled", "pre_update", "pre_os_update", "pre_restore"}
+
 // BackupCreateArgs are the args of backup.create.
 type BackupCreateArgs struct {
 	Kind           string `json:"kind"` // manual | scheduled | pre_update | pre_os_update | pre_restore

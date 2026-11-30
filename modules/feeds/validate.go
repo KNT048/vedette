@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/knt048/vedette/core/netguard"
 )
 
 // IsInternalHost is the INV-2 list of hosts that may use plain http.
@@ -60,6 +62,9 @@ func checkURL(raw string, maxLen int) error {
 // blockedText is the sentence for an address no feed may ever be pulled from, at save (CheckDest) and at pull (userError).
 const blockedText = "Vedette does not pull feeds from link-local, multicast, unspecified or cloud metadata addresses."
 
+// nonStandardText is the sentence for a numeric host written in a form such as 2130706433, 0x7f.1 or 127.1.
+const nonStandardText = "Write the address in the usual dotted form, like 192.168.10.1; numbers written in other ways (such as 2130706433, 0x7f.1 or 127.1) are not accepted."
+
 // ownText is the sentence for Vedette itself (ErrOwnAddress): the same sentence in feeds, notify, logs and ai.
 const ownText = "That address is Vedette itself: loopback, Vedette's own container, or one of its ports (8443, 8444, 8765, 514, 6514) on the machine that runs it. For another program on that machine, enter the machine's LAN address and that program's port."
 
@@ -83,6 +88,9 @@ func CheckDest(raw string, own ownAddrs) error {
 			return fail(ErrBlockedHost, ownText)
 		}
 		return nil
+	}
+	if netguard.NonStandardNumericHost(h) {
+		return fail(ErrInvalidURL, nonStandardText)
 	}
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
 		return fail(ErrBlockedHost, ownText)

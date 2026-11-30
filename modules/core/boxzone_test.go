@@ -41,7 +41,7 @@ func TestBoxZone_TheStartAlignsTheOperatingSystemOnceAndOnlyWhenItDiffers(t *tes
 	if e.handler.ZoneAlignedForTest() || e.timedatectlCalls() != 0 {
 		t.Fatal("aligned before setup was done")
 	}
-	e.handler.Close() // the box restarts below: a second loop would align the zone too, and run timedatectl twice
+	e.handler.Close()        // the box restarts below: a second loop would align the zone too, and run timedatectl twice
 	e.setZone("Asia/Saigon") // an older version stored the alias; the operating system has only the current name
 	h := e.newHandlers(t, e.gate, 0)
 	eventuallyOS(t, "the start aligns the zone", func() bool { return h.ZoneAlignedForTest() })

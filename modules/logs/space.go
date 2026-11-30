@@ -30,6 +30,8 @@ const (
 	diskReadEvery = 30 * time.Second
 	// vacuumPages is how many free pages one incremental_vacuum transaction hands back: the writer is free between two steps.
 	vacuumPages = 4096
+	// shrinkShare: the file is shrunk once its free pages are at least 1/shrinkShare of it.
+	shrinkShare = 10
 )
 
 // diskFloor is how much of a filesystem of total bytes the logs always leave free.
@@ -317,14 +319,22 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk 
 }
 
 // shrink hands the free pages of logs.db back to the filesystem, vacuumPages at a time, one transaction each (the writer is free between
-// two). Only a logs.db made incremental shrinks (OpenIncremental); on an older file it does nothing (a full VACUUM would hold the
-// writer, and so Ingest, for minutes).
+// two), once they are at least a tenth of the file (shrinkShare): fewer free pages stay for the next lines, with no vacuum transaction
+// after every small purge. Only a logs.db made incremental shrinks (OpenIncremental); on another file
+// it does nothing.
 func (s *Service) shrink(ctx context.Context) error {
 	var mode int
 	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `PRAGMA auto_vacuum`).Scan(&mode); err != nil {
 		return fmt.Errorf("logs: reading auto_vacuum: %w", err)
 	}
 	if mode != 2 {
+		return nil
+	}
+	var count, free int64
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT c.page_count, f.freelist_count FROM pragma_page_count() c, pragma_freelist_count() f`).Scan(&count, &free); err != nil {
+		return fmt.Errorf("logs: reading the free pages: %w", err)
+	}
+	if free == 0 || free*shrinkShare < count {
 		return nil
 	}
 	last := int64(-1)

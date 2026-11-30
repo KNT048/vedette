@@ -311,9 +311,9 @@ func TestTheConfigMigrationGivesAnExistingBox4GB(t *testing.T) {
 	}
 }
 
-// A new logs.db is incremental, and a purge hands the pages of the deleted lines back: the file gets smaller.
-func TestAFreshLogsDBIsIncrementalAndShrinks(t *testing.T) {
-	t.Parallel()
+// newIncrementalEnv is newEnv on a logs.db file made by OpenIncremental, as cmd/vedette opens it.
+func newIncrementalEnv(t *testing.T) *env {
+	t.Helper()
 	cfg := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "logs", FS: ConfigMigrations})
 	vol, err := store.OpenIncremental(t.Context(), filepath.Join(t.TempDir(), "logs.db"), slog.New(slog.DiscardHandler))
 	if err != nil {
@@ -323,34 +323,67 @@ func TestAFreshLogsDBIsIncrementalAndShrinks(t *testing.T) {
 	if err := store.Migrate(t.Context(), vol, "logs", VolumeMigrations); err != nil {
 		t.Fatal(err)
 	}
-	if got := count(t, vol, `PRAGMA auto_vacuum`); got != 2 {
-		t.Fatalf("auto_vacuum = %d, want 2 (incremental)", got)
-	}
 	e := &env{t: t, cfg: cfg, vol: vol, clock: new(time.Time)}
 	*e.clock = t0
 	if e.svc, err = NewService(Config{Config: cfg, Volume: vol, Audit: audit.New(func() time.Time { return *e.clock }), Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return *e.clock }}); err != nil {
 		t.Fatal(err)
 	}
+	return e
+}
+
+// fileBytes is the size of logs.db in pages (in use or free), in bytes.
+func (e *env) fileBytes() int64 {
+	e.t.Helper()
+	p, err := measure(e.t.Context(), e.vol.Reader())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return p.file
+}
+
+// A new logs.db is incremental, and a purge hands the pages of the deleted lines back: the file gets smaller.
+func TestAFreshLogsDBIsIncrementalAndShrinks(t *testing.T) {
+	t.Parallel()
+	e := newIncrementalEnv(t)
+	if got := count(t, e.vol, `PRAGMA auto_vacuum`); got != 2 {
+		t.Fatalf("auto_vacuum = %d, want 2 (incremental)", got)
+	}
 	s := e.add("FW", "192.168.10.1")
 	e.bulkSized(s.ID, 3000, 1000, e.clock.Add(-60*24*time.Hour)) // past the retention
 	e.bulkSized(s.ID, 300, 1000, *e.clock)
-	file := func() int64 {
-		t.Helper()
-		p, err := measure(t.Context(), vol.Reader())
-		if err != nil {
-			t.Fatal(err)
-		}
-		return p.file
-	}
-	before := file()
+	before := e.fileBytes()
 	if res, err := e.svc.Purge(t.Context()); err != nil || res.Expired != 3000 {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if after := file(); after > before/4 || count(t, vol, `PRAGMA freelist_count`) != 0 {
-		t.Fatalf("file %d bytes after the purge (was %d), freelist %d: it did not shrink", after, before, count(t, vol, `PRAGMA freelist_count`))
+	if after := e.fileBytes(); after > before/4 || count(t, e.vol, `PRAGMA freelist_count`) != 0 {
+		t.Fatalf("file %d bytes after the purge (was %d), freelist %d: it did not shrink", after, before, count(t, e.vol, `PRAGMA freelist_count`))
 	}
-	if count(t, vol, `SELECT count(*) FROM logs_events`) != 300 {
+	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 300 {
 		t.Fatal("fresh lines were deleted")
+	}
+}
+
+// The file is shrunk only when its free pages are at least 10% of it: a purge that frees a little leaves them for the next lines (no
+// vacuum transactions for a few pages after every purge).
+func TestTheFileShrinksOnlyWhenATenthIsFree(t *testing.T) {
+	t.Parallel()
+	e := newIncrementalEnv(t)
+	s := e.add("FW", "192.168.10.1")
+	e.bulkSized(s.ID, 100, 1000, e.clock.Add(-60*24*time.Hour)) // about 3% of the file, past the retention
+	e.bulkSized(s.ID, 3000, 1000, e.clock.Add(-20*24*time.Hour))
+	before := e.fileBytes()
+	if res, err := e.svc.Purge(t.Context()); err != nil || res.Expired != 100 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if free := count(t, e.vol, `PRAGMA freelist_count`); free == 0 || e.fileBytes() != before {
+		t.Fatalf("a purge that freed about 3%% shrank the file (%d -> %d bytes, %d free pages)", before, e.fileBytes(), free)
+	}
+	e.advance(15 * 24 * time.Hour) // the 3,000 lines pass the retention too
+	if res, err := e.svc.Purge(t.Context()); err != nil || res.Expired != 3000 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	if free := count(t, e.vol, `PRAGMA freelist_count`); free != 0 || e.fileBytes() > before/4 {
+		t.Fatalf("a purge that freed most of the file left %d free pages, %d bytes (was %d)", free, e.fileBytes(), before)
 	}
 }
 

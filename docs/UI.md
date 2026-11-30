@@ -291,6 +291,8 @@ Space opens it, Esc or a click outside closes it, the text is the button's descr
 behind ⓘ): warnings that prevent harm, errors, status, legal text the TERMS require on screen, the "AI-generated" label. Pass
 it through `info` on `PageHeader`, `Section`, `Card`, `Notice`, `DialogContent`, `Field`, `EmptyState`; no page writes its
 own help paragraph. `Tooltip` names an icon, `InfoTip` explains; never both on one control ([WCAG 1.4.13](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html)).
+`InfoLine` draws the short line with its ⓘ. `web/src/test/helpTextGuard.test.ts` fails on a muted paragraph, an `InfoLine` line,
+a `description` or a `meta` whose English text is over 25 words, unless it is a named exception with its reason.
 
 ## 10. Long jobs (`JobProgress` exists, `components/progress/`, #834)
 

@@ -174,9 +174,13 @@ const (
 	notGBOff              = "Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page."
 	// gbWaitingReason is the page's line while OpenVAS is on by default and nothing could use it yet (GBWaiting).
 	gbWaitingReason = "OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours."
-	notGBSettings   = "OpenVAS: " + NotBySettings
-	notGBProof      = "OpenVAS did not scan: the proof of this IP (its token file or reverse DNS name) was not found just now."
-	notGBDomain     = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
+	// gbFirstDownload is what OpenVAS's first start brings, in the audit row and the page's line of a start nobody asked for.
+	gbFirstDownload = "about 9 GB of images and a 41 GB feed download, then 1 to 3 hours to load the feed"
+	// gbDefaultStarting is the page's line while OpenVAS, on by default, starts by itself.
+	gbDefaultStarting = "OpenVAS starts now, on by default because a target's testing terms are accepted: " + gbFirstDownload + "."
+	notGBSettings     = "OpenVAS: " + NotBySettings
+	notGBProof        = "OpenVAS did not scan: the proof of this IP (its token file or reverse DNS name) was not found just now."
+	notGBDomain       = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
 	// notGBNoDeep: a domain with accepted terms whose deep scan reached no address this run.
 	notGBNoDeep   = "OpenVAS did not scan: no address of this domain's names got the deep scan this run."
 	notGBStarting = "OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan."
@@ -418,6 +422,9 @@ func (s *Service) GreenboneSetting(ctx context.Context) (GreenboneView, error) {
 	}
 	state, reason := s.gbStatus(ctx, false)
 	v.State = state
+	if state == GBStarting && by == nil && reason == "" {
+		reason = gbDefaultStarting
+	}
 	if reason != "" {
 		v.Reason = &reason
 	}
@@ -562,6 +569,13 @@ func (s *Service) gbWanted(ctx context.Context) (want, on bool, why string, err 
 // scan after a restart or an update does not find it "still starting". It does nothing when no GreenboneHost is wired, when it
 // should not run, or when the setting cannot be read (logged). It only calls gbStartUp, which returns at once.
 func (s *Service) GreenboneAtStart(ctx context.Context) {
+	s.gbAutoStart(ctx, "Vedette started with a target's testing terms accepted")
+}
+
+// gbAutoStart is GreenboneAtStart with why it starts (cause, for the audit row). The first time OpenVAS starts on by default (no
+// administrator chose, greenbone_at still empty), one audit row says so with the download it brings, and greenbone_at records
+// when; later starts (a restart of the box) add nothing.
+func (s *Service) gbAutoStart(ctx context.Context, cause string) {
 	if s.cfg.Greenbone == nil {
 		return
 	}
@@ -570,9 +584,22 @@ func (s *Service) GreenboneAtStart(ctx context.Context) {
 		s.cfg.Log.ErrorContext(ctx, "exposure: reading the Greenbone setting at start failed", "error", err)
 		return
 	}
-	if want {
-		s.gbStartUp(ctx)
+	if !want {
+		return
 	}
+	if err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
+		r, err := tx.ExecContext(ctx, `UPDATE exp_setting SET greenbone_at = ? WHERE id = 1 AND greenbone_by IS NULL AND greenbone_at IS NULL`, store.FormatTS(s.clock()))
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 { // an administrator's choice, or it started by default before
+			return nil
+		}
+		return s.audit(ctx, tx, SystemUser, "exposure.greenbone", "OpenVAS", "started by default ("+cause+"): "+gbFirstDownload)
+	}); err != nil {
+		s.cfg.Log.ErrorContext(ctx, "exposure: recording OpenVAS's first start failed", "error", err)
+	}
+	s.gbStartUp(ctx)
 }
 
 // gbSyncBase is the time the weekly feed update counts from: when an administrator turned OpenVAS on, or, on by default, when this

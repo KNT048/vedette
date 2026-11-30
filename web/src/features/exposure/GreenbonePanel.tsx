@@ -55,7 +55,7 @@ function GreenboneBody({ g, embedded = false }: { g: Greenbone; embedded?: boole
     <Box className={embedded ? 'grid max-w-3xl gap-4' : 'grid max-w-3xl gap-4 p-4'}>
       <p className="flex flex-wrap items-center gap-2 text-sm font-medium" role="status">
         <Chip tone={STATE_TONE[g.state]}>{t(`greenbone.state.${g.state}`)}</Chip>
-        {g.state === 'loading' ? g.reason ?? t('greenbone.loading') : g.state === 'error' || g.state === 'unavailable' || g.state === 'waiting' || (g.state === 'off' && g.reason) ? g.reason : t(`greenbone.stateText.${g.state}`)}
+        {g.state === 'loading' ? g.reason ?? t('greenbone.loading') : g.state === 'error' || g.state === 'unavailable' || g.state === 'waiting' || ((g.state === 'off' || g.state === 'starting') && g.reason) ? g.reason : t(`greenbone.stateText.${g.state}`)}
       </p>
       {/* a first start downloads the images and loads the feed: hours on a small box, so it says so while it starts or loads */}
       {g.state === 'starting' || g.state === 'loading' ? (

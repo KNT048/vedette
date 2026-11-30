@@ -761,6 +761,13 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     renderApp('/exposure?tab=settings')
     s = await section()
     expect(await within(s).findByText(small)).toBeInTheDocument()
+    cleanup()
+    const starting = 'OpenVAS starts now, on by default because a target\'s testing terms are accepted: about 9 GB of images and a 41 GB feed download, then 1 to 3 hours to load the feed.'
+    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'starting', reason: starting, changed_by: null, changed_at: null,
+      preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
+    renderApp('/exposure?tab=settings')
+    s = await section()
+    expect(await within(s).findByText(starting)).toBeInTheDocument() // the start nobody pressed says what it downloads
   })
 
   it('ready before its first weekly update: the first full feed load is done, never "not yet"', async () => {

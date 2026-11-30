@@ -2,6 +2,7 @@ package exposure
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -39,8 +40,21 @@ func TestGreenboneIsOnByDefaultAndWaitsForTerms(t *testing.T) {
 	if v := e.gbState(); v.State == GBWaiting || v.State == GBOff {
 		t.Fatalf("after the terms = %+v", v)
 	}
-	if slices.Contains(e.auditActions(), "exposure.greenbone") { // nobody chose: no switch is recorded
-		t.Fatal("default start audited as a person's choice")
+	// the first start by default is said once, by the system, with its cause and its download; the page says it starts now
+	var rows []auditRow
+	for _, a := range e.audits() {
+		if a.Action == "exposure.greenbone" {
+			rows = append(rows, a)
+		}
+	}
+	if len(rows) != 1 || rows[0].User != SystemUser || !strings.Contains(rows[0].Detail, "started by default (the testing terms of "+dom.Value+" were accepted)") ||
+		!strings.Contains(rows[0].Detail, "41 GB feed") {
+		t.Fatalf("audit = %+v", rows)
+	}
+	e.svc.GreenboneAtStart(e.ctx()) // a later start (the box restarts) adds no row
+	e.svc.gb().upWG.Wait()
+	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'exposure.greenbone'`); n != 1 {
+		t.Fatalf("audit rows after a restart = %d", n)
 	}
 }
 

@@ -334,7 +334,7 @@ func (s *Service) acceptTerms(ctx context.Context, who Actor, id, version string
 	if err != nil {
 		return TargetView{}, fmt.Errorf("exposure: accepting the testing terms: %w", err)
 	}
-	s.GreenboneAtStart(ctx) // on by default, OpenVAS waits for the first target it may scan: start loading its feed now
+	s.gbAutoStart(ctx, "the testing terms of "+t.Value+" were accepted") // on by default, OpenVAS waits for the first target it may scan
 	return s.Target(ctx, id)
 }
 

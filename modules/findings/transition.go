@@ -44,7 +44,8 @@ type Trigger struct {
 	At   time.Time // when it happened (the pass, the person's action, the clock)
 	// Actor is the person of handle, reopen, verify and unverify, of gone via not_installed (who said the software is not
 	// installed), of gone via version_moved on a person's entry (who changed the version) and of gone via data_corrected, corrected,
-	// on a person's "Not this product" (who said it); "" means SystemUser.
+	// on a person's "Not this product" or their answer to (or rejection of) the AI's reading a finding rests on (who said it); ""
+	// means SystemUser.
 	Actor string
 
 	Detection Detection // TrDetected

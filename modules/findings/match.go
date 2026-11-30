@@ -785,8 +785,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	infos := make([]swInfo, len(sws))
 	keys := make([][]string, len(sws))
 	for i, s := range sws {
-		infos[i] = swInfoOn(s, a)
-		infos[i].platformOS = platformOS(s, a)
+		infos[i] = rowInfo(s, a)
 		if d, ok := winDevice(infos[i]); ok {
 			infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
 			infos[i].winBuild = winBuildMonth(winList, d)        // From the whole list, never a part of it
@@ -1814,7 +1813,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	ps := platformCheck(a, s, in, v.CVE, v.Distro, v.DistroLoading) // what a platform-limited CVE still needs on this row
 	if ps.fixed {
 		note := "Not affected: " + ps.note + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in)}, outNotAffected
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in, ps)}, outNotAffected
 	}
 	if why, out := edgeLegacyOnly(s, in, v); out { // An Edge Legacy (EdgeHTML) CVE on the Chromium-based Edge
 		note := "Not affected: " + why + " Vedette closed this by itself and reopens it if a later match says the device is affected."
@@ -2142,6 +2141,38 @@ type swInfo struct {
 // the matcher compares the row: a person's release still goes by NVD's range unless the distribution's data decides.
 func (in swInfo) pkgBuilt() bool {
 	return in.packaged || in.personPkg != "" && (linuxDistro(in.osName) != "" || pkgReleaseText(in.personPkg))
+}
+
+// build is the build row in is of, the one the matcher reads a distribution's data for and the closing gate reads every proof against
+// (installationOf), so that a proof the match decided on speaks for the installation it decided. A distribution's package (pkgBuilt)
+// is that distribution's build of one release: an agent's package row, of the distribution and release its data is asked for
+// (pkgDistro, pkgRel: distroVerdict); a package release a person gave, of the distribution the device's stated OS names and its
+// release there (platformOS: the OS the platform list's fixed releases are read against, platformCheck). A package of a distribution
+// whose data Vedette does not read is of an unknown build. Any other row is the upstream build: no distribution's statement speaks
+// for it.
+func (in swInfo) build() Origin {
+	switch {
+	case !in.pkgBuilt():
+		return Origin{Kind: OriginUpstream}
+	case in.packaged:
+		if in.pkgDistro == nil {
+			return Origin{}
+		}
+		return Origin{Kind: OriginDistro, Distro: in.pkgDistro.id, Release: in.pkgRel}
+	}
+	os := cmp.Or(in.platformOS, in.osName)
+	d := distroOfOS(os)
+	if d == nil {
+		return Origin{}
+	}
+	return Origin{Kind: OriginDistro, Distro: d.id, Release: d.rel(os)}
+}
+
+// rowInfo is row s of device a as the match reads it (newDevMatch): swInfoOn with the OS that is evidence of its platform.
+func rowInfo(s Software, a Asset) swInfo {
+	in := swInfoOn(s, a)
+	in.platformOS = platformOS(s, a)
+	return in
 }
 
 func newSWInfo(s Software, osName string) swInfo {

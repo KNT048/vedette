@@ -75,7 +75,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   asked with what the steps of its pair state (`gateGoneOf`, `gateStepsOf`), proves the pair not affected (`version_moved` with the
   gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not
   installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
-  (`checkedDetections` personSaid). A person's correction of a source's version is a fact about the version, decided by the gate like a
+  (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them). The gate reads the line as the
+  build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
+  release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
+  row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on
+  speaks for the build it decided. A person's correction of a source's version is a fact about the version, decided by the gate like a
   source's newer reading; a finding the AI's reading opened that went any other way (the version moved past the AI's bounds, the check
   settled, the matcher decides the pair) is asked of the gate too: the AI never closes. Otherwise the finding is held: it stays open
   and detected with the gate's cause (`Evidence.Held`, `TrHeld`, one `held` event per new cause; a detection clears it), and a held
@@ -85,7 +89,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   open again unless the gate proves them gone or their line is gone; a person's reopen of one before that opens it held. "Mark
   patched" on a held finding needs no "anyway" (the data no longer shows the version). The cause is `View.held` and `CveRow.held`
   (`HeldCause`; the finding page's and list rows' held line, `HeldLine`), and Home counts held findings by cause (`Overview.held`).
-  `TestReconcile_AFindingNothingProvesGoneIsHeld`, `TestHeld_*`, `TestCredit_APersonsCorrectionIsNoUpdate`.
+  `TestReconcile_AFindingNothingProvesGoneIsHeld`, `TestHeld_*`, `TestCredit_APersonsCorrectionIsNoUpdate`,
+  `TestGateShadow_ARowIsTheBuildTheMatchReadItAs`, `TestLineReading_ARejectionOfTheReadingIsThePersonsClose`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);

@@ -267,8 +267,8 @@ func TestResearch_DeeperResearchesTheLineAgain(t *testing.T) {
 }
 
 // The AI never closes anything, its own findings included: a newer research that says "not affected" for a line whose older reading
-// opened a finding leaves the finding open and waits in Review AI answers; only a person's confirmation closes it. The other way, a
-// newer "affected" with a checked quote opens at once.
+// opened a finding leaves the finding open and waits in Review AI answers; only a person's confirmation closes it, as their close. The
+// other way, a newer "affected" with a checked quote opens at once.
 func TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected(t *testing.T) {
 	t.Parallel()
 	e, fc := quillWorld(t, "115.9.0")
@@ -316,6 +316,9 @@ func TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected(t *testing.T) 
 	}
 	if quillFindings(t, e) != 0 {
 		t.Error("a person's confirmation did not close the finding")
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND state = 'handled' AND resolved_by = 'ana@example.com'`); n != 1 {
+		t.Error("the finding a person's answer closed is not closed by them")
 	}
 	if rev, _ = e.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax}); rev.Total != 0 {
 		t.Errorf("review after confirming: %d rows", rev.Total)

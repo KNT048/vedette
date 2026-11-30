@@ -765,3 +765,30 @@ func TestLineStatement_AnInferredReadingIsNeverAFix(t *testing.T) {
 		t.Errorf("stated, the line named by a release only: %q, want nothing", got)
 	}
 }
+
+// A finding the AI's reading opened that a person's rejection of the reading ends is closed by them, never by Vedette: the closing
+// record names that person.
+func TestLineReading_ARejectionOfTheReadingIsThePersonsClose(t *testing.T) {
+	t.Parallel()
+	e, _ := lineWorld(t)
+	runCheck(t, e)
+	var id string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE asset_id = 'nas-01' AND cve = 'CVE-2026-82002' AND range_origin = 'ai_read'`).
+		Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	v, err := e.svc.View(t.Context(), id)
+	if err != nil || v.JSON().AICheck == nil {
+		t.Fatalf("view: %v %+v", err, v)
+	}
+	if err := e.svc.RejectProposal(t.Context(), v.JSON().AICheck.Key, "ana@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	var state, by string
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT state, ifnull(resolved_by, '') FROM fnd_finding WHERE id = ?`, id).Scan(&state, &by); err != nil {
+		t.Fatal(err)
+	}
+	if state != string(StateHandled) || by != "ana@example.com" {
+		t.Errorf("state %s, resolved by %q: want handled by the person who rejected the reading", state, by)
+	}
+}

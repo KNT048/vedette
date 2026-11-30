@@ -171,7 +171,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		if f.recheck() {
 			// closed by Vedette on data before the closing gate decided closes (Evidence.Recheck): asked of the gate once
-			if err := s.recheck(ctx, tx, a, lines, byCVE, vulns, judged, f, personSaid[k] && aiOpened(f), now, emit); err != nil {
+			if err := s.recheck(ctx, tx, a, lines, byCVE, vulns, judged, f, personSaid[k] != "" && aiOpened(f), now, emit); err != nil {
 				return res, err
 			}
 			continue
@@ -189,9 +189,14 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		// only the closing gate closes on data: a finding that went away for no reason on the device or a person's word closes only
 		// when the gate proves the pair not affected; else it is held open with the gate's cause
-		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || personSaid[k] && aiOpened(f), now)
+		said := personSaid[k] != "" && aiOpened(f)
+		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || said, now)
 		tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected,
 			Note: proofReason(how.via, proofs[k])}
+		if said && how.via == ViaDataCorrected && how.by == "" {
+			// the person's answer on the AI's reading (or rejection of it) ended it, like their "Not this product": theirs, not Vedette's
+			tr.Actor, tr.Corrected = personSaid[k], true
+		}
 		if g.would == gateWouldHeld {
 			tr = Trigger{Kind: TrHeld, At: now, Cause: GateCause(g.cause)}
 		}

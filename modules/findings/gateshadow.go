@@ -182,16 +182,16 @@ func rowsFormat(origin string) Format {
 	return FormatCVE5
 }
 
-// shadowPlatformFixed is the platform list's distribution step: the distribution's fix, taken as read.
-func shadowPlatformFixed(v Vuln, in swInfo) *gateShadow {
+// shadowPlatformFixed is the platform list's distribution step: the fix of the distribution's branch that proved it (ps), taken as
+// read, for that branch's own build.
+func shadowPlatformFixed(v Vuln, in swInfo, ps platformState) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
-	distro, rel := distroID(in)
 	ver := cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))
 	p := asRead(prodPlatformFixed, ProofFixedAt, FormatDistroTracker, v, in, ver)
-	p.Scope.Versions.Scheme = distroScheme(distro)
-	p.Scope.Origin = OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: distro, Release: rel}}}
+	p.Scope.Versions.Scheme = distroScheme(ps.distro)
+	p.Scope.Origin = OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: ps.distro, Release: ps.branch}}}
 	return &gateShadow{producer: prodPlatformFixed, proofs: []Proof{p}}
 }
 
@@ -512,24 +512,21 @@ func leadingNumbers(ver string, n int) []uint64 {
 	return out
 }
 
-// installationOf is the line of row s (read as in) as the gate reads it, with what the steps in gs established about it.
+// installationOf is the line of row s (read as in) as the gate reads it, with what the steps in gs established about it. Its build is
+// the one the match read the row as (swInfo.build).
 func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installation {
 	line := storedLine(s.ID)
-	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: Origin{Kind: OriginUpstream},
+	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: in.build(),
 		Version: VersionValue{Scheme: SchemeGeneric, Raw: strings.TrimSpace(in.ver)}}
 	for _, id := range in.ids {
 		if !id.weak {
 			out.Product = append(out.Product, ProductRef{Vendor: id.vendor, Product: id.product})
 		}
 	}
-	if in.pkgBuilt() {
-		distro, rel := distroID(in)
-		out.Origin = Origin{}
-		if distro != "" {
-			out.Origin = Origin{Kind: OriginDistro, Distro: distro, Release: rel}
-			if strings.Contains(in.pkgVer, "esm") {
-				out.Origin.Pocket = "esm"
-			}
+	if out.Origin.Kind != OriginUpstream {
+		distro := out.Origin.Distro
+		if distro != "" && strings.Contains(in.pkgVer, "esm") {
+			out.Origin.Pocket = "esm"
 		}
 		out.Version = VersionValue{Scheme: distroScheme(distro), Raw: cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))}
 		if in.pkgSrc != "" {
@@ -643,7 +640,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would, g.cause, g.producer = gateWouldHeld, string(CauseNoProof), prodGoneNoLine
 		return g
 	}
-	would, cause, producer := gateWould(a, l.sw, swInfoOn(l.sw, a), v, gateStepsOf(a, v, winList, f.SoftwareID, now))
+	would, cause, producer := gateWould(a, l.sw, rowInfo(l.sw, a), v, gateStepsOf(a, v, winList, f.SoftwareID, now))
 	g.producer, g.cause = producer, string(cause)
 	switch {
 	case would == GateNotAffected.String() && via == ViaVersionMoved:

@@ -62,6 +62,9 @@ export type Scan = z.infer<typeof C.Scan>
 export type Severity = z.infer<typeof C.Severity>
 export type NodeBlock = z.infer<typeof C.NodeBlock>
 export type DeepSettings = z.infer<typeof C.DeepSettings>
+export type ScanReport = z.infer<typeof C.ScanReport>
+export type ReportService = z.infer<typeof C.ReportService>
+export type ReportIssue = z.infer<typeof C.ReportIssue>
 /** What the settings are saved as: the whole object without the fields the box fills in. */
 export type DeepSettingsBody = Omit<DeepSettings, 'updated_at' | 'updated_by' | 'problem'>
 export type TargetNode = z.infer<typeof C.TargetNode>

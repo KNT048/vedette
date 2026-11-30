@@ -337,6 +337,15 @@ func (h *ExposureHandlers) ExposureGetExposureTreeIDScans(ctx context.Context, p
 	return into[oas.ExposureGetExposureTreeIDScansOK](items[ScanView]{v})
 }
 
+// ExposureGetExposureScansRunIDReport implements exposure_get_exposure_scans_run_id_report (viewer): the report kept with a scan.
+func (h *ExposureHandlers) ExposureGetExposureScansRunIDReport(ctx context.Context, params oas.ExposureGetExposureScansRunIDReportParams) (*oas.ExposureGetExposureScansRunIDReportOK, error) {
+	v, err := h.svc.ReportOf(ctx, params.RunID)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return into[oas.ExposureGetExposureScansRunIDReportOK](v)
+}
+
 // ExposureGetExposureTreeIDHosts implements exposure_get_exposure_tree_id_hosts (viewer): the names found under the node.
 func (h *ExposureHandlers) ExposureGetExposureTreeIDHosts(ctx context.Context, params oas.ExposureGetExposureTreeIDHostsParams) (*oas.ExposureGetExposureTreeIDHostsOK, error) {
 	v, err := h.svc.Hosts(ctx, params.ID)
@@ -515,7 +524,7 @@ func (h *ExposureHandlers) ExposurePutExposureTreeIDDeepSettings(ctx context.Con
 		return nil, apierr.Unauthenticated()
 	}
 	e := DeepSettingsEdit{DoS: req.Dos, Logins: req.Logins, WebActive: req.WebActive, DataChange: req.DataChange, OpenVAS: req.Openvas,
-		Speed: string(req.Speed), SkipPorts: req.SkipPorts, SkipPaths: req.SkipPaths}
+		Speed: string(req.Speed), SkipPorts: req.SkipPorts, SkipPaths: req.SkipPaths, ReportEmail: req.ReportEmail}
 	if err := h.svc.PutDeepSettings(ctx, Actor{ID: p.ID, Email: p.Email, Admin: p.Role == routes.Admin}, params.ID, e); err != nil {
 		return nil, ToAPIError(err)
 	}

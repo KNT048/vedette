@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, OutsideView, Resolution, Scan, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
+import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, OutsideView, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
 
 const enc = encodeURIComponent
 
@@ -20,6 +20,11 @@ export const useTree = () => useQuery({
 export const useNode = (id: string) => useQuery({
   queryKey: ['exposure', 'node', id], queryFn: () => api.get<TargetNode>(`/exposure/tree/${enc(id)}`), retry: false,
   refetchInterval: (q) => (isLive(q.state.data?.last_scan) ? scanPoll.ms : false),
+})
+
+/** The report kept with one scan (404 while it runs or when it saved nothing). */
+export const useScanReport = (runId: string) => useQuery({
+  queryKey: ['exposure', 'report', runId], queryFn: () => api.get<ScanReport>(`/exposure/scans/${enc(runId)}/report`), retry: false,
 })
 
 type Rows = { hosts: Host; addresses: Address; services: Service; issues: Issue; scans: Scan }

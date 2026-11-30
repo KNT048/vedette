@@ -125,7 +125,8 @@ describe('/runs/<id>: one run', () => {
 
   it('a public scan names what it checked on an address in words; its per-port items are neither listed nor counted', async () => {
     renderApp('/runs/run-m5')
-    expect(await screen.findByRole('heading', { level: 2, name: '1 device or address' }, T)).toBeInTheDocument()
+    expect(await screen.findByText(/^No report for this scan/, {}, T)).toBeInTheDocument() // a run the exposure sample does not hold
+    expect(await screen.findByText('1 device or address', {}, T)).toBeInTheDocument() // folded under the report
     expect(screen.getByText("common ports and nmap's 1,000 most common ports checked")).toBeInTheDocument()
     expect(screen.queryByText('checked_top')).toBeNull()
     expect(screen.queryByText('203.0.113.10:8444')).toBeNull()

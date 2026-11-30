@@ -783,10 +783,7 @@
       "manual": "A person"
     },
     "emptyTitle": "No scan yet",
-    "emptyBody": "Scan now runs the first one.",
-    "stepsNow": "Scan running now (started {{when}})",
-    "stepsLatest": "Latest scan ({{when}})",
-    "stepsOf": "Steps of the scan of {{when}}"
+    "emptyBody": "Scan now runs the first one."
   },
   "schedule": {
     "name": "Scans of {{value}}",
@@ -876,6 +873,48 @@
       "ports_other": "{{count}} ports skipped",
       "paths_one": "{{count}} path skipped",
       "paths_other": "{{count}} paths skipped"
+    },
+    "report": {
+      "label": "Email the report after each scan",
+      "help": "After every scan of this target, scheduled or Scan now, its report goes to the recipients of the email alert channel. It changes nothing the scan does.",
+      "noEmail": "Set up the email alert channel and turn it on first.",
+      "setUp": "Alert channels"
     }
+  },
+  "report": {
+    "title": "Report",
+    "ended": "Scan ended {{when}}",
+    "baseline": "The first scan of this target: what it found is the starting point the next scans compare with.",
+    "since": "Since the previous scan: {{opened}} newly open, {{closed}} closed, {{issues}} new issues.",
+    "exploitedNew_one": "{{count}} new issue carries a CVE exploited in the wild.",
+    "exploitedNew_other": "{{count}} new issues carry a CVE exploited in the wild.",
+    "openServices": "Open services",
+    "riskyServices": "Risky services",
+    "openIssues": "Open issues",
+    "bySeverity": "{{critical}} critical, {{high}} high, {{medium}} medium, {{low}} low",
+    "riskyTitle": "Risky services open to the Internet",
+    "on": "on {{where}}, port {{port}}",
+    "newIssues_one": "{{count}} new issue",
+    "newIssues_other": "{{count}} new issues",
+    "newServices_one": "{{count}} newly open service",
+    "newServices_other": "{{count}} newly open services",
+    "closedServices_one": "{{count}} closed service",
+    "closedServices_other": "{{count}} closed services",
+    "topIssues_one": "The most severe open issue ({{count}})",
+    "topIssues_other": "The most severe open issues ({{count}})",
+    "more_one": "And {{count}} more.",
+    "more_other": "And {{count}} more.",
+    "seeIssues": "See every issue",
+    "seeServices": "See every service",
+    "emailed": "Emailed to the email alert channel {{when}}.",
+    "emailFailed": "The email of {{when}} failed: {{error}}",
+    "none": "No report for this scan: it is still running, it saved nothing, or it ran before reports were kept.",
+    "failed": "The report could not be read. Reload the page to try again.",
+    "outcome": {
+      "partial": "Partly done: this scan did not check everything, so what it did not see may still be exposed.",
+      "stopped": "Stopped: this scan did not finish; it reports what it had saved.",
+      "failed": "Failed: this scan did not finish; it reports what it had saved."
+    },
+    "notChecked": "Not checked"
   }
 }

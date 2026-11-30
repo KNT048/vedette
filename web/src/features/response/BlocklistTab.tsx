@@ -13,7 +13,7 @@ import { EmptyState, ErrorState, Loading } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { fmtDateTime } from '@/lib/format'
-import { errText, useBlocklist, useNewToken } from './api'
+import { useBlocklist, useNewToken } from './api'
 import { guides } from './templates/guides'
 
 export function BlocklistTab() {
@@ -24,9 +24,9 @@ export function BlocklistTab() {
   const regenerate = (
     <Dialog open={ask} onOpenChange={setAsk}>
       <DialogContent title={t('blocklist.regenerateTitle')} description={t('blocklist.regenerateBody')}>
-        <DialogFooter>
+        <DialogFooter error={renew}>
           <Button onClick={() => setAsk(false)}>{t('common:cancel')}</Button>
-          <Button variant="danger" busy={renew.isPending} busyLabel={t('common:busy.generating')} onClick={() => renew.mutate(undefined, { onSuccess: () => { toast.success(t('blocklist.regenerated')); setAsk(false) }, onError: (e) => toast.error(errText(e)) })}>{t('blocklist.regenerate')}</Button>
+          <Button variant="danger" busy={renew.isPending} busyLabel={t('common:busy.generating')} onClick={() => renew.mutate(undefined, { onSuccess: () => { toast.success(t('blocklist.regenerated')); setAsk(false) } })}>{t('blocklist.regenerate')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

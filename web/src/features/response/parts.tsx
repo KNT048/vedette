@@ -117,14 +117,15 @@ export function EmergencyStop() {
   const stop = useEmergencyStop()
   const frozen = useFrozen() // N-H1: on a box where it is not offered, stopping is one-way for device changes: confirm first
   const [ask, setAsk] = useState(false)
-  const go = () => stop.mutate(undefined, { onSuccess: (r) => { setAsk(false); toast.success(t('stop.done', { count: r.cancelled })) }, onError: (e) => { setAsk(false); toast.error(errText(e)) } })
+  // Pressed at once where execution is offered (a refusal toasts); on a frozen box it asks first, and that dialog shows a refusal and stays open.
+  const go = (onError?: (e: Error) => void) => stop.mutate(undefined, { onSuccess: (r) => { setAsk(false); toast.success(t('stop.done', { count: r.cancelled })) }, onError })
   return (
     <>
       <Button variant="danger" disabled={!can} busy={stop.isPending} busyLabel={t('common:busy.stopping')} title={!can ? t('common:needRole', { role: t('common:role.operator') }) : undefined}
-        onClick={() => (frozen ? setAsk(true) : go())}>
+        onClick={() => (frozen ? setAsk(true) : go((e) => toast.error(errText(e))))}>
         <OctagonAlert className="size-4" aria-hidden />{t('stop.button')}
       </Button>
-      {frozen ? <ConfirmExecutionOff open={ask} onOpenChange={setAsk} title={t('leaving.stopTitle')} confirmLabel={t('stop.button')} busy={stop.isPending} busyLabel={t('common:busy.stopping')} onConfirm={go} /> : null}
+      {frozen ? <ConfirmExecutionOff open={ask} onOpenChange={setAsk} title={t('leaving.stopTitle')} confirmLabel={t('stop.button')} busy={stop.isPending} busyLabel={t('common:busy.stopping')} onConfirm={() => go()} error={stop} /> : null}
     </>
   )
 }

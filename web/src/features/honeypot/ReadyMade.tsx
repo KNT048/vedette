@@ -74,12 +74,13 @@ export default function ReadyMade({ items }: { items: Token[] }) {
       onSettled: () => setPending(null),
     })
   }
-  function turnOff(p: TokenPresetDef, tok: Token) {
+  // The switch turns a file off at once (a refusal toasts); anything else asks first, and that dialog shows a refusal and stays open.
+  function turnOff(p: TokenPresetDef, tok: Token, onError?: (e: Error) => void) {
     setPending(p.id)
     del.mutate(tok.id, {
-      onSuccess: () => toast.success(t('token.ready.offToast', { name: label(p) })),
-      onError: (e) => toast.error(errMsg(e)),
-      onSettled: () => { setPending(null); setAsking(null) },
+      onSuccess: () => { setAsking(null); toast.success(t('token.ready.offToast', { name: label(p) })) },
+      onError,
+      onSettled: () => setPending(null),
     })
   }
   // A file without hits comes back the same when switched on again. A link or an account comes back with a new value, so the copy
@@ -109,7 +110,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
                       tok ? (tok.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(tok.last_triggered_at), count: tok.triggers }) : t('token.never')) : null,
                     ]}
                     actions={<Switch checked={!!tok} disabled={!admin || pending !== null} title={needAdmin} aria-label={label(p)}
-                      onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok) } }} />}>
+                      onCheckedChange={(v) => { if (v) turnOn(p); else if (tok) { if (askFirst(tok)) setAsking({ p, tok }); else turnOff(p, tok, (e) => toast.error(errMsg(e))) } }} />}>
                     {tok && tok.type === 'url' ? <CodeBlock code={tok.value} label={t('token.ready.pasteIn', { where: tok.plant_at })} wrapOnPhone /> : null}
                     {tok && tok.type === 'credential' && operator ? <CodeBlock code={`user: ${tok.value}\npassword: ${tok.password ?? ''}`} label={t('token.ready.putIn', { where: tok.plant_at })} /> : null}
                   </ListRow>
@@ -126,7 +127,7 @@ export default function ReadyMade({ items }: { items: Token[] }) {
               <p>{t(`token.ready.confirm.${asking.p.type}`)}</p>
               {asking.tok.triggers > 0 ? <p>{t('token.ready.confirm.hits', { count: asking.tok.triggers })}</p> : null}
             </div>
-            <DialogFooter>
+            <DialogFooter error={del}>
               <Button type="button" onClick={() => setAsking(null)}>{t('common:cancel')}</Button>
               <Button type="button" variant="danger" busy={del.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => turnOff(asking.p, asking.tok)}>{t('token.ready.confirm.turnOff')}</Button>
             </DialogFooter>

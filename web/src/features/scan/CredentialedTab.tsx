@@ -158,9 +158,9 @@ function List({ items }: { items: CredTarget[] }) {
       <Dialog open={!!rm} onOpenChange={(o) => { if (!o) setRm(null) }}>
         {shownRm ? (
           <DialogContent title={t('cred.removeTitle', { name: shownRm.label })} description={t('cred.removeBody')} onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus() }}>
-            <DialogFooter>
+            <DialogFooter error={del}>
               <Button onClick={() => setRm(null)}>{t('common:cancel')}</Button>
-              <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.removing')} onClick={() => del.mutate(shownRm.id, { onSuccess: () => { toast.success(t('cred.removed')); setRm(null) }, onError: (e) => toast.error(errMsg(e)) })}>{t('cred.remove')}</Button>
+              <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.removing')} onClick={() => del.mutate(shownRm.id, { onSuccess: () => { toast.success(t('cred.removed')); setRm(null) } })}>{t('cred.remove')}</Button>
             </DialogFooter>
           </DialogContent>
         ) : null}

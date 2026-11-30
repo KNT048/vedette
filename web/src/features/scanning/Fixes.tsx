@@ -110,20 +110,21 @@ export function TurnOnModule({ module, name }: { module: ModuleId; name: string 
   const qc = useQueryClient()
   const [missing, setMissing] = useState<ModuleId[] | null>(null)
   if (!admin) return null
-  const go = (withDependencies: boolean) => toggle.mutate({ id: module, enabled: true, withDependencies }, {
+  // The button turns it on (a refusal toasts); the dialog that asks about the modules that come with it shows a refusal and stays open.
+  const go = (withDependencies: boolean, onError?: (e: Error) => void) => toggle.mutate({ id: module, enabled: true, withDependencies }, {
+    onError,
     onSuccess: (r) => { if (r.kind === 'missing') setMissing(r.missing); else {
       setMissing(null); toast.success(t('module.on', { name }))
       // the engine cards read GET /scanning (and exposure's own pages): their state and switch move now, not at the next poll (#877 r1 L10)
       for (const k of ['scanning', 'exposure']) void qc.invalidateQueries({ queryKey: [k] })
     } },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : errMsg(e)),
   })
   return (
     <>
-      <Button size="sm" disabled={toggle.isPending} busy={toggle.isPending && !toggle.variables?.withDependencies} busyLabel={t('common:busy.turningOn')} onClick={() => go(false)}>{t('module.turnOn', { name })}</Button>
+      <Button size="sm" disabled={toggle.isPending} busy={toggle.isPending && !toggle.variables?.withDependencies} busyLabel={t('common:busy.turningOn')} onClick={() => go(false, (e) => toast.error(e instanceof ApiError ? e.message : errMsg(e)))}>{t('module.turnOn', { name })}</Button>
       <Dialog open={!!missing} onOpenChange={(v) => { if (!v) setMissing(null) }}>
         <DialogContent title={t('module.depsTitle', { name })} description={t('module.depsBody', { list: (missing ?? []).map((m) => t(`common:modules.${m}.name`)).join(', ') })}>
-          <DialogFooter>
+          <DialogFooter error={toggle}>
             <Button onClick={() => setMissing(null)}>{t('common:cancel')}</Button>
             <Button variant="primary" busy={toggle.isPending} busyLabel={t('common:busy.turningOn')} onClick={() => go(true)}>{t('module.depsConfirm')}</Button>
           </DialogFooter>

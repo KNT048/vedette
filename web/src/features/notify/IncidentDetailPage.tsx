@@ -64,13 +64,13 @@ function HandleDialog({ id, status, onClose, opener }: { id: string; status: 'ac
   if (status !== was) { setWas(status); if (status) setNote('') }
   const go = () => {
     if (!status) return
-    set.mutate({ id, status, note }, { onSuccess: () => { onClose(); toast.success(t('detail.updated')) }, onError: (e) => toast.error(errMsg(e)) })
+    set.mutate({ id, status, note }, { onSuccess: () => { onClose(); toast.success(t('detail.updated')) } })
   }
   return (
     <Dialog open={status !== null} onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent title={status ? t(`detail.dialog.${status}`) : ''} description={t('detail.dialog.description')} onCloseAutoFocus={(e) => { e.preventDefault(); opener.current?.focus() }}>
         <Field label={t('detail.note')} htmlFor="al-note"><Textarea id="al-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder={t('detail.notePlaceholder')} /></Field>
-        <DialogFooter>
+        <DialogFooter error={set}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
           <Button variant="primary" busy={set.isPending} busyLabel={t(status === 'resolved' ? 'detail.resolving' : 'detail.acknowledging')} onClick={go}>{status ? t(status === 'resolved' ? 'detail.resolve' : 'detail.acknowledge') : null}</Button>
         </DialogFooter>

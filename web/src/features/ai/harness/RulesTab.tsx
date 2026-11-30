@@ -47,7 +47,7 @@ export default function RulesTab() {
             )}
           </Section>
           {edit ? <RuleDialog rule={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
-          {del ? <ConfirmDelete title={t('harness.rules.deleteTitle')} body={del.text} pending={remove.isPending} error={remove.error} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.rules.deleted')) } })} /> : null}
+          {del ? <ConfirmDelete title={t('harness.rules.deleteTitle')} body={del.text} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.rules.deleted')) } })} /> : null}
         </>
       )}
     </QueryState>

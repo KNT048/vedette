@@ -247,6 +247,7 @@ func (s *Service) writeOpenVAS(ctx context.Context, tx *sql.Tx, t Target, runID 
 // content: its row keeps what the scan before saw.
 func writeHosts(ctx context.Context, tx *sql.Tx, target, at string, hosts []HostRow) (map[string]string, error) {
 	ids := map[string]string{}
+	written := map[string]string{} // name -> what was last written for it: a row that repeats it changes nothing
 	for _, h := range hosts {
 		if h.Name == "" || h.LookupFailed {
 			continue
@@ -255,16 +256,15 @@ func writeHosts(ctx context.Context, tx *sql.Tx, target, at string, hosts []Host
 		if !src.Valid() {
 			src = SourceDNS
 		}
-		var id string
-		err := tx.QueryRowContext(ctx, `SELECT id FROM exp_host WHERE target_id = ? AND name = ?`, target, h.Name).Scan(&id)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			id = store.NewID("xh")
-			_, err = tx.ExecContext(ctx, `INSERT INTO exp_host (id, target_id, name, source, cname, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				id, target, h.Name, string(src), nullString(h.CNAME), at, at)
-		case err == nil:
-			_, err = tx.ExecContext(ctx, `UPDATE exp_host SET cname = ?, last_seen = max(last_seen, ?) WHERE id = ?`, nullString(h.CNAME), at, id)
+		sig := string(src) + "\x00" + h.CNAME
+		if written[h.Name] == sig && ids[h.Name] != "" {
+			continue
 		}
+		written[h.Name] = sig
+		var id string
+		err := tx.QueryRowContext(ctx, `INSERT INTO exp_host (id, target_id, name, source, cname, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (target_id, name) DO UPDATE SET cname = excluded.cname, last_seen = max(last_seen, excluded.last_seen)
+			RETURNING id`, store.NewID("xh"), target, h.Name, string(src), nullString(h.CNAME), at, at).Scan(&id)
 		if err != nil {
 			return nil, fmt.Errorf("writing the name %s: %w", h.Name, err)
 		}
@@ -275,16 +275,15 @@ func writeHosts(ctx context.Context, tx *sql.Tx, target, at string, hosts []Host
 
 // writeAddresses upserts the addresses of the names (and of an IP target, itself).
 func writeAddresses(ctx context.Context, tx *sql.Tx, t Target, at string, hosts []HostRow, ids map[string]string) error {
+	done := map[[2]any]string{} // (host, ip) -> family and class last written: a row that repeats them changes nothing
 	put := func(host any, ip, family, class string) error {
-		res, err := tx.ExecContext(ctx, `UPDATE exp_address SET family = ?, class = ?, last_seen = max(last_seen, ?)
-			WHERE target_id = ? AND ifnull(host_id, '') = ifnull(?, '') AND ip = ?`, family, class, at, t.ID, host, ip)
-		if err != nil {
-			return fmt.Errorf("writing the address %s: %w", ip, err)
-		}
-		if n, _ := res.RowsAffected(); n > 0 {
+		key, sig := [2]any{host, ip}, family+"\x00"+class
+		if done[key] == sig {
 			return nil
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO exp_address (host_id, target_id, ip, family, class, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		done[key] = sig
+		if _, err := tx.ExecContext(ctx, `INSERT INTO exp_address (host_id, target_id, ip, family, class, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (target_id, ifnull(host_id, ''), ip) DO UPDATE SET family = excluded.family, class = excluded.class, last_seen = max(last_seen, excluded.last_seen)`,
 			host, t.ID, ip, family, class, at, at); err != nil {
 			return fmt.Errorf("writing the address %s: %w", ip, err)
 		}

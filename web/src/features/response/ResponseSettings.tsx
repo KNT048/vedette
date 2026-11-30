@@ -151,7 +151,8 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
   const [open, setOpen] = useState(false)
   const leaving = useLeaving() // No new action; execution can be turned off, Emergency stop stays (frozen.ts)
   const [askOff, setAskOff] = useState(false) // N-H1: on a frozen box turning execution off is one-way for device changes
-  const off = () => set.mutate({ enabled: false }, { onSuccess: () => { setAskOff(false); toast.success(t('enable.off')) }, onError: (e) => { setAskOff(false); toast.error(errText(e)) } })
+  // The switch turns execution off at once (a refusal toasts); on a frozen box it asks first, and that dialog shows a refusal and stays open.
+  const off = (onError?: (e: Error) => void) => set.mutate({ enabled: false }, { onSuccess: () => { setAskOff(false); toast.success(t('enable.off')) }, onError })
   if (q.isPending) return <Loading />
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />
   const s = q.data
@@ -165,7 +166,7 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <Switch id="resp-exec" checked={s.execution} disabled={set.isPending || (leaving && !s.execution)} title={leaving && !s.execution ? t('leaving.frozen') : undefined}
-                onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off())} />
+                onCheckedChange={(v) => (v ? setOpen(true) : leaving ? setAskOff(true) : off((e) => toast.error(errText(e))))} />
               <label htmlFor="resp-exec" className="grid text-sm"><span className="font-medium">{t('settings.switch')}</span>
                 <span className="text-meta text-muted">{s.execution ? t('settings.on', { who: s.accepted_by ?? '', time: fmtDateTime(s.accepted_at) }) : t('settings.off')}</span></label>
             </div>
@@ -187,7 +188,7 @@ export default function ResponseSettings({ embedded = false }: { embedded?: bool
       <EnableDialog open={open} onOpenChange={setOpen} />
       {/* The way out of a module this build does not offer, on the standalone page (the Response page's own end carries it there) */}
       {leaving && !embedded ? <PageEnd><TurnOffResponse /></PageEnd> : null}
-      {leaving ? <ConfirmExecutionOff open={askOff} onOpenChange={setAskOff} title={t('leaving.execOffTitle')} confirmLabel={t('leaving.execOffConfirm')} busy={set.isPending} busyLabel={t('common:busy.turningOff')} onConfirm={off} /> : null}
+      {leaving ? <ConfirmExecutionOff open={askOff} onOpenChange={setAskOff} title={t('leaving.execOffTitle')} confirmLabel={t('leaving.execOffConfirm')} busy={set.isPending} busyLabel={t('common:busy.turningOff')} onConfirm={() => off()} error={set} /> : null}
     </>
   )
 }

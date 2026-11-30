@@ -96,7 +96,7 @@ export default function KnowledgeTab() {
               </div>
             </Section>
             {jobsFor ? <DocJobsDialog doc={jobsFor} onClose={() => setJobsFor(null)} /> : null}
-            {del ? <ConfirmDelete title={t('harness.knowledge.deleteTitle', { name: del.name })} body={t('harness.knowledge.deleteBody')} pending={remove.isPending} error={remove.error} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.knowledge.deleted')) } })} /> : null}
+            {del ? <ConfirmDelete title={t('harness.knowledge.deleteTitle', { name: del.name })} body={t('harness.knowledge.deleteBody')} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.knowledge.deleted')) } })} /> : null}
           </>
         )
       }}

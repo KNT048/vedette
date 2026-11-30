@@ -10,7 +10,7 @@ import { SeverityBadge } from '@/components/common/status/SeverityBadge'
 import { StatusBadge, useStatusLabel } from '@/components/common/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, type DialogFailure } from '@/components/ui/dialog'
 import { Field, Textarea } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { AcceptUntil } from '@/features/findings/AcceptRisk'
@@ -84,9 +84,10 @@ function IssuesTable({ node, issues, services }: { node: TargetNode; issues: Iss
   const picked = rows.filter((i) => selected.has(i.id)).map((i) => i.id)
   const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
   const selectable = operator && view !== 'gone' && rows.length > 0
-  const doReopen = (ids: string[]) => reopen.mutate(ids, {
+  const doReopen = (ids: string[], inDialog = false) => reopen.mutate(ids, {
     onSuccess: (r) => { toast.success(t('issues.reopened', { count: r.reopened }) + (r.skipped ? ` ${t('issues.skippedReopen', { count: r.skipped })}` : '')); setSelected(new Set()); setDetail(null) },
-    onError: (e) => toast.error(errMsg(e)),
+    // dialog-toast: the row and selection buttons; the issue dialog shows a refusal in its footer and stays open
+    onError: (e) => { if (!inDialog) toast.error(errMsg(e)) },
   })
   const needOperator = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const action = (i: Issue) => (i.state === 'open'
@@ -149,7 +150,7 @@ function IssuesTable({ node, issues, services }: { node: TargetNode; issues: Iss
         empty={<EmptyState title={t(`issues.empty.${view}`)}>{view === 'open' && !node.last_scan ? t('issues.emptyNever') : null}</EmptyState>} />
       {handling ? <HandleDialog ids={handling} subject={handling.length === 1 ? issues.find((i) => i.id === handling[0])?.title : undefined} onClose={() => { setHandling(null); setSelected(new Set()); setDetail(null) }} opener={opener} /> : null}
       <IssueDialog issue={detail} where={detail ? where(detail) : ''} onClose={() => setDetail(null)}
-        onHandle={(i) => { setDetail(null); setHandling([i.id]) }} onReopen={(i) => doReopen([i.id])} reopening={reopen.isPending} />
+        onHandle={(i) => { setDetail(null); setHandling([i.id]) }} onReopen={(i) => doReopen([i.id], true)} reopening={reopen.isPending} reopenError={reopen} />
     </div>
   )
 }
@@ -157,7 +158,7 @@ function IssuesTable({ node, issues, services }: { node: TargetNode; issues: Iss
 const SEVERITY_RANK: Record<Issue['severity'], number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
 
 /** One issue in full: what it is, how to fix it, where it was seen and its CVEs, with its one action. */
-function IssueDialog({ issue: i, where, onClose, onHandle, onReopen, reopening }: { issue: Issue | null; where: string; onClose: () => void; onHandle: (i: Issue) => void; onReopen: (i: Issue) => void; reopening: boolean }) {
+function IssueDialog({ issue: i, where, onClose, onHandle, onReopen, reopening, reopenError }: { issue: Issue | null; where: string; onClose: () => void; onHandle: (i: Issue) => void; onReopen: (i: Issue) => void; reopening: boolean; reopenError: DialogFailure }) {
   const { t } = useTranslation('exposure')
   const operator = useCan('operator')
   const needOperator = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
@@ -184,7 +185,7 @@ function IssueDialog({ issue: i, where, onClose, onHandle, onReopen, reopening }
               </div>
             ) : null}
           </div>
-          <DialogFooter>
+          <DialogFooter error={reopenError}>
             {i.state === 'open' ? <Button variant="primary" disabled={!operator} title={needOperator} onClick={() => onHandle(i)}>{t('issues.mark')}</Button> : null}
             {i.state === 'handled' ? <Button variant="primary" disabled={!operator} title={needOperator} busy={reopening} busyLabel={t('issues.reopening')} onClick={() => onReopen(i)}>{t('issues.reopen')}</Button> : null}
           </DialogFooter>

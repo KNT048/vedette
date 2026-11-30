@@ -7,14 +7,14 @@
 // - osquery tables: os_version, deb_packages, rpm_packages, programs, system_info, interface_details, interface_addresses, kernel_info (the column
 //   `version` is the running kernel, "7.0.0-43-generic", a one-line query of its own; the box attaches it to the package list so the Kernel row gets the exact running kernel image). https://osquery.io/schema/
 //   (`os_revision` reads the `revision` column of os_version, available on Windows only since osquery 5.12: the UBR, the monthly patch, "22631.4460"; osquery reads
-//   HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\UBR. https://github.com/osquery/osquery/blob/5.12.1/specs/os_version.table)
+//   HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\UBR. https://github.com/osquery/osquery/blob/5.24.1/specs/os_version.table)
 //   (the `programs` query also reads two kinds of registry value, the versions the machine registers for what runs:
 //   PatchLevel of the Setup key of each SQL Server version HKLM\SOFTWARE\Microsoft\Microsoft SQL Server\MSSQL<n>.<instance>\Setup: the installed
 //   build including the CU; the shared Uninstall entry "Microsoft SQL Server 2022 (64-bit)" has no DisplayVersion or the one it was installed with.
 //   https://learn.microsoft.com/en-us/troubleshoot/sql/releases/components-client-tools-versions ; and the value names under
 //   HKLM\SOFTWARE[\WOW6432Node]\dotnet\Setup\InstalledVersions\<arch>\sharedfx\<framework>: one per installed .NET runtime version, which
 //   the runtime installers register (the Uninstall entries of the host and its resolver keep an older runtime's version).
-//   https://github.com/osquery/osquery/blob/5.12.1/specs/windows/registry.table)
+//   https://github.com/osquery/osquery/blob/5.24.1/specs/windows/registry.table)
 //   (who built each package: deb_packages `maintainer` cut on the machine to the domain of its address, so no name or address leaves it; rpm_packages `vendor`.
 //   Both columns are in osquery 5.x's tables. https://osquery.io/schema/ deb_packages, rpm_packages)
 //   (INV-22: `listening_ports` JOIN `processes` for Open services of a machine that has only an agent; on Linux only the network namespace of

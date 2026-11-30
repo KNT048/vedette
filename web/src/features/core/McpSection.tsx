@@ -61,8 +61,8 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
     if (!scopes.length) { setFormErr(t('mcp.token.scopeError')); return }
     try { const r = await m.create.mutateAsync({ name: name.trim(), scopes }); setName(''); setAdding(false); setCreated({ token: r.token, name: r.item.name }) } catch (err) { setFormErr(errMsg(err, t)) }
   }
-  async function revoke(tk: McpToken) {
-    try { await m.revoke.mutateAsync(tk.id); setAskRevoke(null); toast.success(t('mcp.token.revoked', { name: tk.name })) } catch (e) { setAskRevoke(null); toast.error(errMsg(e, t)) }
+  function revoke(tk: McpToken) {
+    m.revoke.mutate(tk.id, { onSuccess: () => { setAskRevoke(null); toast.success(t('mcp.token.revoked', { name: tk.name })) } })
   }
 
   const tokenCols: ColumnDef<McpToken>[] = [
@@ -128,9 +128,9 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
 
       <Dialog open={!!askRevoke} onOpenChange={(o) => !o && setAskRevoke(null)}>
         <DialogContent title={t('mcp.token.revokeAsk.title', { name: askRevoke?.name ?? '' })} description={t('mcp.token.revokeAsk.body')} info={t('mcp.token.revokeAsk.info')}>
-          <DialogFooter>
+          <DialogFooter error={m.revoke}>
             <Button onClick={() => setAskRevoke(null)}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={m.revoke.isPending} busyLabel={t('mcp.token.revoking')} onClick={() => askRevoke && void revoke(askRevoke)}>{t('mcp.token.revoke')}</Button>
+            <Button variant="danger" busy={m.revoke.isPending} busyLabel={t('mcp.token.revoking')} onClick={() => askRevoke && revoke(askRevoke)}>{t('mcp.token.revoke')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

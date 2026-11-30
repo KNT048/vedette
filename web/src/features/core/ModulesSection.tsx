@@ -45,18 +45,18 @@ export default function ModulesSection() {
   // read-only, and its switch can only turn it off.
   const listed = q.data?.modules.filter((m) => scopeOf(m.id, m.enabled) !== 'hidden')
 
+  // Rejects on failure: a dialog shows it in its footer and stays open; a switch turned on without a dialog toasts it.
   async function run(id: ModuleId, enabled: boolean, withDependencies = false) {
-    try {
-      const r = await toggle.mutateAsync({ id, enabled, withDependencies })
-      if (r.kind === 'missing') { setConfirm({ kind: 'deps', mod: id, missing: r.missing }); return }
-      setConfirm(null)
-      toast.success(enabled ? t('modules.enabledToast', { name: name(id) }) : t('modules.disabledToast', { name: name(id), count: r.affected.length }))
-    } catch (err) { setConfirm(null); toast.error(errMsg(err, t)) }
+    const r = await toggle.mutateAsync({ id, enabled, withDependencies })
+    if (r.kind === 'missing') { setConfirm({ kind: 'deps', mod: id, missing: r.missing }); return }
+    setConfirm(null)
+    toast.success(enabled ? t('modules.enabledToast', { name: name(id) }) : t('modules.disabledToast', { name: name(id), count: r.affected.length }))
   }
+  const fromDialog = (p: Promise<void>) => void p.catch(() => {}) // DialogFooter error={toggle} shows it
 
   function onSwitch(all: ModuleState[], m: ModuleState, next: boolean) {
     if (next && notOffered(m.id)) return // Only the way out
-    if (next) { void run(m.id, true); return }
+    if (next) { run(m.id, true).catch((err) => toast.error(errMsg(err, t))); return }
     setConfirm({ kind: 'disable', mod: m.id, affected: all.filter((x) => x.enabled && x.depends.includes(m.id)).map((x) => x.id) })
   }
 
@@ -99,9 +99,9 @@ export default function ModulesSection() {
       <Dialog open={confirm?.kind === 'deps'} onOpenChange={(o) => !o && setConfirm(null)}>
         <DialogContent title={t('modules.deps.title')} description={confirm?.kind === 'deps' ? t('modules.deps.body', { name: name(confirm.mod) }) : undefined}>
           {confirm?.kind === 'deps' ? <ul className="list-disc pl-5 text-sm">{confirm.missing.map((id) => <li key={id}>{name(id)}</li>)}</ul> : null}
-          <DialogFooter>
+          <DialogFooter error={toggle}>
             <Button onClick={() => setConfirm(null)}>{t('common:cancel')}</Button>
-            <Button variant="primary" busy={toggle.isPending} busyLabel={t('common:busy.turningOn')} onClick={() => confirm?.kind === 'deps' && void run(confirm.mod, true, true)}>{t('modules.deps.confirm')}</Button>
+            <Button variant="primary" busy={toggle.isPending} busyLabel={t('common:busy.turningOn')} onClick={() => confirm?.kind === 'deps' && fromDialog(run(confirm.mod, true, true))}>{t('modules.deps.confirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -121,9 +121,9 @@ export default function ModulesSection() {
           {confirm?.kind === 'disable' && confirm.mod === 'auth-oidc' ? <SsoUsersWarning /> : null}
           {/* what a module says stays in force once it is off (response: CONTRACT "when a module is turned off") */}
           {confirm?.kind === 'disable' ? <Slot name="modules.disable" props={{ module: confirm.mod, onClose: () => setConfirm(null) }} /> : null}
-          <DialogFooter>
+          <DialogFooter error={toggle}>
             <Button onClick={() => setConfirm(null)}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => confirm?.kind === 'disable' && void run(confirm.mod, false)}>{t('modules.disable.confirm')}</Button>
+            <Button variant="danger" busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => confirm?.kind === 'disable' && fromDialog(run(confirm.mod, false))}>{t('modules.disable.confirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -946,6 +946,21 @@ describe('notify: alert channels (S-NOT-1)', () => {
     }
   })
 
+  it('a refused Remove channel says why inside the dialog, which stays open; reopened, it starts clean', async () => {
+    server.use(http.delete('*/api/v1/notify/channels/:type', () => HttpResponse.json({ error: { code: 'in_use', message: 'Telegram is the only channel that receives approvals.' } }, { status: 409 })))
+    renderChannels()
+    await press('Remove channel Telegram')
+    let dlg = await screen.findByRole('dialog', { name: 'Remove channel Telegram?' })
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Delete' }))
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Telegram is the only channel that receives approvals.')
+    expect(screen.getByRole('dialog', { name: 'Remove channel Telegram?' })).toBe(dlg)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await press('Remove channel Telegram')
+    dlg = await screen.findByRole('dialog', { name: 'Remove channel Telegram?' })
+    expect(within(dlg).queryByRole('alert')).toBeNull()
+  })
+
   it('webhook URL is a secret (SYS-4): only scheme://host/… comes back, and an empty URL keeps it', async () => {
     const first = renderChannels()
     await screen.findByRole('table')

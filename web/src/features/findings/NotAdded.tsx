@@ -38,8 +38,8 @@ export function useNotAddedActions(asset: FindingAsset | null | undefined, findi
     add: () => act.approve.mutate(undefined, { onSuccess: () => toast.success(t('notAdded.added', { name })), onError: fail }),
     ignore: () => setIgn(true),
     dialog: notAdded(asset) ? (
-      <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={detail.data?.asset.mac ?? null} findings={detail.data?.findings_count ?? findings} pending={act.ignore.isPending}
-        onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('notAdded.ignored', { name })) }, onError: fail })} />
+      <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={detail.data?.asset.mac ?? null} findings={detail.data?.findings_count ?? findings} pending={act.ignore.isPending} error={act.ignore}
+        onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('notAdded.ignored', { name })) } })} />
     ) : null,
   }
 }

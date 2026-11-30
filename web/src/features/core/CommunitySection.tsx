@@ -43,7 +43,7 @@ export function CommunitySection({ c }: { c: Community }) {
     } catch (e) {
       const msg = errMsg(e, t)
       if (v.community_relay_url !== undefined) setErr(msg)
-      else toast.error(msg)
+      else toast.error(msg) // dialog-toast: the two switches; the relay address dialog shows its failure under the field
       return false
     }
   }

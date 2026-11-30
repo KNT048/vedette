@@ -422,13 +422,15 @@ function RetentionSection({ days, linesPerHour, logsBytes, freeBytes }: { days: 
   const isAdmin = useCan('admin')
   const mb = fmtNumber(Math.max(1, Math.round((linesPerHour * 24 * days * 220) / 1e6)))
   const [pending, setPending] = useState<number | null>(null)
-  const save = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(er instanceof ApiError ? er.message : String(er)), onSettled: () => setPending(null) })
+  // A longer time is saved from the list at once (a refusal toasts); a shorter one is confirmed in a dialog, which shows a refusal and stays open.
+  const lengthen = (n: number) => set.mutate(n, { onSuccess: () => toast.success(t('retention.saved')), onError: (er) => toast.error(er instanceof ApiError ? er.message : String(er)) })
+  const shorten = (n: number) => set.mutate(n, { onSuccess: () => { toast.success(t('retention.saved')); setPending(null) } })
   return (
     <Section id="retention" label={t('retention.title')} description={linesPerHour > 0 ? t('retention.description', { days, mb }) : t('retention.descriptionNone')}>
       <Card className="max-w-xl">
       <Field label={t('retention.label')} htmlFor="ret-days" className="max-w-xs">
         <Select id="ret-days" value={days} disabled={!isAdmin || set.isPending} title={isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })}
-          onChange={(e) => { const n = Number(e.target.value); if (n < days) setPending(n); else save(n) }}>
+          onChange={(e) => { const n = Number(e.target.value); if (n < days) setPending(n); else lengthen(n) }}>
           {[7, 30, 90, 180].map((n) => <option key={n} value={n}>{t('retention.option', { n })}</option>)}
         </Select>
       </Field>
@@ -440,9 +442,9 @@ function RetentionSection({ days, linesPerHour, logsBytes, freeBytes }: { days: 
       <Dialog open={pending !== null} onOpenChange={(o) => { if (!o && !set.isPending) setPending(null) }}>
         {pending !== null ? (
           <DialogContent title={t('retention.shortenTitle', { n: pending })} description={t('retention.shortenBody', { n: pending })}>
-            <DialogFooter>
+            <DialogFooter error={set}>
               <Button disabled={set.isPending} onClick={() => setPending(null)}>{t('common:cancel')}</Button>
-              <Button variant="danger" busy={set.isPending} busyLabel={t('common:busy.saving')} onClick={() => save(pending)}>{t('retention.shortenConfirm')}</Button>
+              <Button variant="danger" busy={set.isPending} busyLabel={t('common:busy.saving')} onClick={() => shorten(pending)}>{t('retention.shortenConfirm')}</Button>
             </DialogFooter>
           </DialogContent>
         ) : null}

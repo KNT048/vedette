@@ -50,9 +50,10 @@ func measure(ctx context.Context, q rowQuerier) (pages, error) {
 	return pages{used: (count - free) * size, file: count * size}, nil
 }
 
-// limits is what bounds the logs at one moment. max is the storage limit (0: none). When disk is true the filesystem was read: room is
-// what logs.db may take before the disk has only floor bytes left, its own file counted as room (deleting lines frees pages of the
-// file, not of the filesystem, so leaving them out would make every purge delete more).
+// limits is what bounds the logs at one moment. max is the storage limit (0: none). disk is true when the filesystem was read in this
+// process, this time or before (a reading that fails keeps the last good one): room is what logs.db may take before the disk has only
+// floor bytes left, its own file counted as room (deleting lines frees pages of the file, not of the filesystem, so leaving them out
+// would make every purge delete more).
 type limits struct {
 	max   int64
 	disk  bool
@@ -61,20 +62,24 @@ type limits struct {
 	total int64
 }
 
-// effective is the bound the purge holds the pages in use under: the storage limit or the disk room, whichever is lower.
+// effective is the bound the purge holds the pages in use under: the storage limit or the disk room, whichever is lower. With no limit
+// and no disk reading yet in this process (statfs failing since the start), the default limit bounds the logs: never no bound at all.
 func (l limits) effective() int64 {
 	e := int64(math.MaxInt64)
 	if l.max > 0 {
 		e = l.max
 	}
-	if l.disk && l.room < e {
+	switch {
+	case l.disk && l.room < e:
 		e = max(l.room, 0)
+	case !l.disk && l.max == 0:
+		e = DefaultMaxBytes
 	}
 	return e
 }
 
-// byDisk says the disk floor, not the storage limit, is the bound.
-func (l limits) byDisk() bool { return l.disk && (l.max == 0 || l.room < l.max) }
+// byDisk says the disk, not the storage limit, is the bound: the disk floor, or the default limit that stands in for an unreadable disk.
+func (l limits) byDisk() bool { return l.max == 0 || (l.disk && l.room < l.max) }
 
 // spaceCache keeps the storage limit and the last disk reading, so that Ingest checks the bound without a write and with at most one
 // statfs every diskReadEvery. room stays right while the file grows: what the file takes, the filesystem loses. gen counts the saves
@@ -88,6 +93,8 @@ type spaceCache struct {
 	room     int64
 	floor    int64
 	total    int64
+	// diskFailing is true from a failed disk reading to the next good one: one warning per run of failures.
+	diskFailing bool
 }
 
 // readMax reads the storage limit from the main database (0: none).
@@ -134,10 +141,21 @@ func (s *Service) limitsFor(ctx context.Context, file int64, fresh bool) (limits
 	}
 	if readDisk {
 		c.diskAt = now
-		c.disk = diskErr == nil && total > 0
-		if c.disk {
+		switch ok := diskErr == nil && total > 0; {
+		case ok:
+			c.disk, c.diskFailing = true, false
 			c.floor = diskFloor(total)
 			c.room, c.total = file+free-c.floor, total
+		case !c.diskFailing:
+			c.diskFailing = true
+			if diskErr == nil {
+				diskErr = fmt.Errorf("a filesystem of %d bytes", total)
+			}
+			if c.disk {
+				s.cfg.Log.WarnContext(ctx, "logs: the free disk space cannot be read; the last reading bounds the logs until it can", "error", diskErr, "room", c.room)
+			} else {
+				s.cfg.Log.WarnContext(ctx, "logs: the free disk space cannot be read; with no storage limit the default limit bounds the logs until it can", "error", diskErr, "bound", DefaultMaxBytes)
+			}
 		}
 	}
 	return limits{max: c.max, disk: c.disk, room: c.room, floor: c.floor, total: c.total}, nil

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -111,8 +110,8 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 // boundText says, for the audit, what bounds the space of the logs at this purge.
 func boundText(l limits) string {
 	switch b := l.effective(); {
-	case b == math.MaxInt64:
-		return "no storage limit, the free disk space not known"
+	case !l.disk && l.max == 0:
+		return fmt.Sprintf("logs kept under %d bytes on disk by the default limit (no storage limit, the free disk space not known)", b)
 	case l.byDisk():
 		return fmt.Sprintf("logs kept under %d bytes on disk by the disk floor (%d bytes left free)", b, l.floor)
 	default:

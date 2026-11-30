@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -418,5 +419,61 @@ func TestAStaleReadNeverOverwritesANewerLimit(t *testing.T) {
 	l, err := e.svc.limitsFor(t.Context(), 0, false)
 	if err != nil || l.max != eight {
 		t.Fatalf("after the save: max %d %v, want %d (a stale read overwrote the new limit)", l.max, err, eight)
+	}
+}
+
+// Free disk space that cannot be read is no reason to have no bound: the last good reading still bounds the logs, and before any
+// reading in this process, with no storage limit, the default limit does. One warning per run of failed readings.
+func TestAnUnreadableDiskStillBoundsTheLogs(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.add("FW", "192.168.10.1")
+	e.limit(0)
+	logs := &lockedBuf{}
+	e.svc.cfg.Log = slog.New(slog.NewTextHandler(logs, nil))
+	broken := func(string) (int64, int64, error) { return 0, 0, errors.New("statfs: input/output error") }
+	e.svc.disk = broken
+	if l, err := e.svc.limitsFor(t.Context(), 0, true); err != nil || l.effective() != DefaultMaxBytes {
+		t.Fatalf("never read and no limit: bound %d %v, want the default %d", l.effective(), err, DefaultMaxBytes)
+	}
+	ingest := func(n int) {
+		t.Helper()
+		if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ingest(200)
+	disk := &fakeDisk{vol: e.vol}
+	disk.set(e.used() * 2)
+	e.svc.disk = disk.read
+	e.advance(diskReadEvery)
+	ingest(10)
+	if len(e.svc.kick) != 0 {
+		t.Fatal("under the room the disk leaves: no purge")
+	}
+	e.svc.disk = broken
+	for range 3 {
+		e.advance(diskReadEvery)
+		ingest(200)
+	}
+	if len(e.svc.kick) != 1 {
+		t.Fatal("past the room of the last good reading, with the disk unreadable now: the purge must be woken")
+	}
+	if res, err := e.svc.Purge(t.Context()); err != nil || res.Over == 0 {
+		t.Fatalf("%+v %v, want the oldest lines deleted under the last good reading", res, err)
+	}
+	if n := strings.Count(logs.String(), "free disk space cannot be read"); n != 2 {
+		t.Fatalf("%d warnings for two runs of failed readings (before the first good one, after it), want 2:\n%s", n, logs)
+	}
+	e.svc.disk = disk.read
+	if _, err := e.svc.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.disk = broken
+	if _, err := e.svc.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(logs.String(), "free disk space cannot be read"); n != 3 {
+		t.Fatalf("%d warnings after a third run of failed readings, want 3", n)
 	}
 }

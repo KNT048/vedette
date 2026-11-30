@@ -168,20 +168,44 @@ func (s *Service) finishReport(ctx context.Context, runID, targetID string, clos
 		s.cfg.Log.WarnContext(ctx, "exposure: building the scan report failed", "run", runID, "error", err)
 		return
 	}
-	if t.Deep.ReportEmail && s.cfg.ReportMail != nil {
-		e := ReportEmailed{At: store.FormatTS(s.clock()), OK: true}
-		if err := s.cfg.ReportMail(ctx, reportMail(r, s.loc())); err != nil {
-			e.OK, e.Error = false, clipText(err.Error(), 300)
-			s.cfg.Log.WarnContext(ctx, "exposure: emailing the scan report failed", "run", runID, "error", err)
-		}
-		r.Emailed = &e
-	}
+	// the report is stored first: a mail server that hangs never costs the run page its report
 	if err := s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
 		return updateSummary(ctx, tx, runID, func(sum *scanSummary) { sum.Report = &r })
 	}); err != nil {
 		s.cfg.Log.WarnContext(ctx, "exposure: storing the scan report failed", "run", runID, "error", err)
+		return
+	}
+	if !t.Deep.ReportEmail || s.cfg.ReportMail == nil {
+		return
+	}
+	mctx, stop := context.WithTimeout(context.WithoutCancel(ctx), reportMailTimeout)
+	n, err := s.cfg.ReportMail(mctx, reportMail(r, s.loc()))
+	stop()
+	e := ReportEmailed{At: store.FormatTS(s.clock()), OK: err == nil}
+	detail := fmt.Sprintf("the report of scan %s, mailed to the %s of the email alert channel", runID, plural(n, "recipient"))
+	if err != nil {
+		e.Error = clipText(err.Error(), 300)
+		detail = fmt.Sprintf("the report of scan %s was not mailed: %s", runID, e.Error)
+		s.cfg.Log.WarnContext(ctx, "exposure: emailing the scan report failed", "run", runID, "error", err)
+	}
+	wctx, done := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
+	defer done()
+	if err := s.write(wctx, func(tx *sql.Tx, _ func(string, any)) error { // data that left the box: audited (INV-48)
+		if err := updateSummary(wctx, tx, runID, func(sum *scanSummary) {
+			if sum.Report != nil {
+				sum.Report.Emailed = &e
+			}
+		}); err != nil {
+			return err
+		}
+		return s.audit(wctx, tx, SystemUser, "exposure.report_email", t.Value, auditClip(detail))
+	}); err != nil {
+		s.cfg.Log.WarnContext(ctx, "exposure: recording the scan report email failed", "run", runID, "error", err)
 	}
 }
+
+// reportMailTimeout bounds one email of a report, apart from the writes around it.
+const reportMailTimeout = 2 * time.Minute
 
 // scanOutcome is how a scan whose rows were written ended, and why when it is not done: the result its run takes (runScan).
 func scanOutcome(res corerun.Result, err error, stopped bool) (string, string) {
@@ -189,7 +213,7 @@ func scanOutcome(res corerun.Result, err error, stopped bool) (string, string) {
 	case err != nil && stopped:
 		return "stopped", "The scan was stopped before it finished: what it had saved is reported."
 	case err != nil:
-		return "failed", err.Error()
+		return "failed", failNote(err) // never the raw error: the reason goes to the API and the email
 	case res.Status == corerun.Partial:
 		return "partial", cmp.Or(res.Error, "The scan did not check everything.")
 	}
@@ -414,6 +438,13 @@ func reportMail(r ScanReport, loc *time.Location) ReportMail {
 	if r.Outcome != "" && r.Outcome != "done" { // first, so it never reads as a clean result
 		what = append(what, "It did not check everything, so what it did not see may still be exposed: "+strings.TrimSuffix(r.OutcomeReason, ".")+".")
 	}
+	if len(r.NotChecked) > 0 { // in the text, which is never cut, not in the lines (a message keeps the first 20)
+		var nc []string
+		for _, n := range r.NotChecked {
+			nc = append(nc, strings.TrimSuffix(n.Text, "."))
+		}
+		what = append(what, "Not checked: "+clipText(strings.Join(nc, "; "), 1500)+".")
+	}
 	if r.Baseline {
 		what = append(what, "This is its first scan: what it found is the starting point the next scans compare with.")
 	} else {
@@ -428,18 +459,27 @@ func reportMail(r ScanReport, loc *time.Location) ReportMail {
 	}
 	what = append(what, fmt.Sprintf("Open issues: %d critical, %d high, %d medium, %d low.", r.OpenIssues.Critical, r.OpenIssues.High, r.OpenIssues.Medium, r.OpenIssues.Low))
 	m.What = strings.Join(what, " ")
-	for _, n := range r.NotChecked {
-		m.Items = append(m.Items, "Not checked: "+n.Text)
+	// the lines, most urgent first (a message keeps the first 20): new issues exploited in the wild, the risky services, the other new
+	// issues, then what opened
+	issue := func(i ReportIssue) string {
+		line := fmt.Sprintf("New issue (%s): %s on %s", i.Severity, i.Title, i.Where)
+		if i.Exploited {
+			line += ", exploited in the wild"
+		}
+		return line
+	}
+	for _, i := range r.NewIssues {
+		if i.Exploited {
+			m.Items = append(m.Items, issue(i))
+		}
 	}
 	for _, v := range r.RiskyServices {
 		m.Items = append(m.Items, fmt.Sprintf("Risky: %s open on %s port %d (%s)", v.Service, v.Where, v.Port, v.Why))
 	}
 	for _, i := range r.NewIssues {
-		line := fmt.Sprintf("New issue (%s): %s on %s", i.Severity, i.Title, i.Where)
-		if i.Exploited {
-			line += ", exploited in the wild"
+		if !i.Exploited {
+			m.Items = append(m.Items, issue(i))
 		}
-		m.Items = append(m.Items, line)
 	}
 	for _, v := range r.NewServices {
 		m.Items = append(m.Items, fmt.Sprintf("Newly open: %s on %s port %d", v.Service, v.Where, v.Port))

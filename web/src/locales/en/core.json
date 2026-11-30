@@ -567,6 +567,7 @@
       "exposure.ip_restore": "Stop ignoring public address",
       "exposure.greenbone": "Turn the OpenVAS deep scan on or off",
       "exposure.greenbone_scan": "Run the OpenVAS deep scan on a public address",
+      "exposure.report_email": "Email the report of an external scan",
       "exposure.greenbone_sync": "Update the OpenVAS feed (weekly)",
       "exposure.terms_accept": "Accept the testing terms of an exposure target",
       "exposure.deep_settings": "Change the deep-scan settings of an exposure target",

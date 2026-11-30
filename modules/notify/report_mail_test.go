@@ -46,13 +46,13 @@ func TestSendReport(t *testing.T) {
 func TestSendReportToChannel(t *testing.T) {
 	e := newEnv(t)
 	mail := notify.ReportMail{Title: "Scan report: 203.0.113.10, 3 open services, 1 open issue", What: "The surface scan ended.", Path: "/runs/run-1"}
-	if err := e.svc.SendReportToChannel(e.ctx(), mail); err == nil {
+	if _, err := e.svc.SendReportToChannel(e.ctx(), mail); err == nil {
 		t.Fatal("no email channel, yet the report was sent")
 	}
 	s := newFakeSMTP(t)
 	e.email(s)
-	if err := e.svc.SendReportToChannel(e.ctx(), mail); err != nil {
-		t.Fatal(err)
+	if n, err := e.svc.SendReportToChannel(e.ctx(), mail); err != nil || n != 2 {
+		t.Fatalf("sent to %d (%v), want the channel's 2 recipients", n, err)
 	}
 	if rc := strings.Join(s.recipients(), " "); !strings.Contains(rc, "it@acme.example") || !strings.Contains(rc, "director@acme.example") {
 		t.Fatalf("recipients = %v, want the email channel's own", rc)

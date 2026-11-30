@@ -205,11 +205,16 @@ func (s *Service) SendReport(ctx context.Context, to []string, r ReportMail) err
 
 // SendReportToChannel mails a report digest to the email channel's own recipients (an external scan's report, exposure INV-48),
 // with the same rules as SendReport.
-func (s *Service) SendReportToChannel(ctx context.Context, r ReportMail) error {
+func (s *Service) SendReportToChannel(ctx context.Context, r ReportMail) (recipients int, err error) {
 	if ok, _ := s.EmailReady(ctx); !ok {
-		return ErrEmailNotReady
+		return 0, ErrEmailNotReady
 	}
-	return s.sendReport(ctx, nil, r)
+	c, err := loadChannel(ctx, s.cfg.DB.Reader(), channel.Email)
+	if err != nil {
+		return 0, errCodeSettings
+	}
+	rcpt, _ := channel.ParseRecipients(c.Fields["to"])
+	return len(rcpt), s.sendReport(ctx, nil, r)
 }
 
 // sendReport sends r to rcpt, or to the channel's own recipients when rcpt is nil.

@@ -3,29 +3,35 @@ package exposure
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	corerun "github.com/knt048/vedette/core/run"
 )
 
-// mailLog keeps the report emails a test's service sent; fail makes the next send fail.
+// mailLog keeps the report emails a test's service sent; fail makes the next send fail; before runs before each send.
 type mailLog struct {
-	mu   sync.Mutex
-	got  []ReportMail
-	fail error
+	mu     sync.Mutex
+	got    []ReportMail
+	fail   error
+	before func()
 }
 
-func (l *mailLog) send(_ context.Context, m ReportMail) error {
+func (l *mailLog) send(_ context.Context, m ReportMail) (int, error) {
+	if l.before != nil {
+		l.before()
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.fail != nil {
-		return l.fail
+		return 0, l.fail
 	}
 	l.got = append(l.got, m)
-	return nil
+	return 2, nil
 }
 
 func (l *mailLog) all() []ReportMail {
@@ -123,6 +129,12 @@ func TestScanReport_KeptWithEachScanAndEmailedWhenAsked(t *testing.T) {
 	if m.Path != "/runs/"+second {
 		t.Fatalf("link %q", m.Path)
 	}
+	if !strings.HasPrefix(m.Items[0], "New issue (critical): CVE-2021-41773") { // the exploited new issue leads the lines
+		t.Fatalf("first line %q", m.Items[0])
+	}
+	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'exposure.report_email' AND detail LIKE '%mailed to the 2 recipients%'`); n != 1 {
+		t.Fatalf("%d audit rows of the email, want 1", n)
+	}
 
 	// RDP is closed (a port closes on the second scan in a row that probed it and found it shut); the mail server refuses: the report
 	// says what closed, and that the email failed
@@ -204,10 +216,47 @@ func TestScanReport_APartlyDoneScanSaysWhatItDidNotCheck(t *testing.T) {
 	got := mails.all()
 	m := got[len(got)-1]
 	if !strings.HasPrefix(m.Title, "Scan report (partly done): ") || !strings.Contains(m.What, "It did not check everything") ||
-		!strings.Contains(m.What, "OpenVAS did not finish") || len(m.Items) < len(r.NotChecked) || !strings.HasPrefix(m.Items[0], "Not checked: ") ||
-		!slices.Contains(m.Items, "Not checked: "+r.NotChecked[web].Text) ||
-		!strings.HasPrefix(m.Action, "Open the scan") {
+		!strings.Contains(m.What, "OpenVAS did not finish") || !strings.Contains(m.What, "Not checked: ") ||
+		!strings.Contains(m.What, strings.TrimSuffix(r.NotChecked[web].Text, ".")) || !strings.HasPrefix(m.Action, "Open the scan") {
 		t.Fatalf("email: %+v", m)
+	}
+}
+
+// The report is stored before its email goes: a mail server that is slow or hangs never costs the run page its report. A new issue
+// exploited in the wild leads the email's lines however many other lines there are; what was not checked is in its text, never cut.
+func TestScanReport_StoredBeforeItsEmailAndTheExploitedIssueLeads(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	mails := &mailLog{}
+	e.svc.cfg.ReportMail = mails.send
+	first := e.scanIP(Content{Ports: []PortRow{{IP: ipA, Port: 443, Service: "https", Ident: IdentProbed}}})
+	id := e.report(first.RunID).TargetID
+	e.reportEmail(id, true)
+	stored := false
+	mails.before = func() { // while the mail is out, the report is already there
+		var doc string
+		_ = e.db.Reader().QueryRowContext(e.ctx(), `SELECT summary FROM exp_scan WHERE target_id = ? AND json_extract(summary, '$.report') IS NOT NULL
+			ORDER BY json_extract(summary, '$.report.ended_at') DESC LIMIT 1`, id).Scan(&doc)
+		stored = strings.Contains(doc, `"report"`)
+	}
+	e.advance(ScanEvery)
+	e.svc.SetRunner(&fakeRunner{content: Content{Ports: []PortRow{{IP: ipA, Port: 443, Service: "https", Ident: IdentProbed}}}})
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
+		t.Fatal(err)
+	}
+	if !stored {
+		t.Fatal("the report was not stored before its email went")
+	}
+
+	r := ScanReport{Target: ipA, Mode: "deep", Outcome: "partial", OutcomeReason: "nmap failed.", OpenIssues: SeverityCounts{Critical: 1}}
+	for i := range 25 {
+		r.NotChecked = append(r.NotChecked, NotCheckedRow{Kind: "web", Text: fmt.Sprintf("Name %d was not checked.", i)})
+		r.RiskyServices = append(r.RiskyServices, ReportService{Where: ipA, Port: 3000 + i, Service: "SSH remote shell", Risk: "medium", Why: "keys only"})
+	}
+	r.NewIssues = []ReportIssue{{Title: "Old CMS", Severity: "medium", Where: ipA}, {Title: "CVE-2021-41773", Severity: "critical", Where: ipA, Exploited: true}}
+	m := reportMail(r, time.UTC)
+	if !strings.HasPrefix(m.Items[0], "New issue (critical): CVE-2021-41773") || !strings.Contains(m.What, "Name 24 was not checked") {
+		t.Fatalf("email: first line %q, text %q", m.Items[0], m.What)
 	}
 }
 
@@ -222,9 +271,10 @@ func TestScanReport_Outcome(t *testing.T) {
 		{corerun.Result{}, nil, false, "done"},
 		{corerun.Result{Status: corerun.Partial, Error: "nmap failed"}, nil, false, "partial"},
 		{corerun.Result{}, errors.New("stopped by it@acme.example"), true, "stopped"},
-		{corerun.Result{}, errors.New("the box ran out of disk"), false, "failed"},
+		{corerun.Result{}, errors.New("SELECT * FROM exp_issue: database is locked (/var/lib/vedette/vedette.db)"), false, "failed"},
 	} {
-		if got, why := scanOutcome(c.res, c.err, c.stopped); got != c.want || (got != "done") != (why != "") {
+		got, why := scanOutcome(c.res, c.err, c.stopped)
+		if got != c.want || (got != "done") != (why != "") || strings.Contains(why, "SELECT") || strings.Contains(why, "/var/lib") {
 			t.Errorf("scanOutcome(%+v, %v, %v) = %q, %q", c.res, c.err, c.stopped, got, why)
 		}
 	}

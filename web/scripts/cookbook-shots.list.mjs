@@ -357,7 +357,6 @@ export const SHOTS = [
       await page.goto('/honeypot')
       await mark(main(page).getByText('Trap IPs listening').locator('..'), 1)
       await mark(page.getByRole('tab', { name: /^Trap IPs/ }).locator('..'), 2)
-      await mark(page.getByRole('heading', { name: 'Is this enough?' }), 3, { tight: true })
       await shoot()
     },
   },

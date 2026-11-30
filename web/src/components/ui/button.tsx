@@ -1,8 +1,10 @@
-import type { ComponentProps } from 'react'
+import { useId, type ComponentProps } from 'react'
 import { Slot } from 'radix-ui'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { LoaderCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { AiCost } from '@/components/common/AiCost'
 
 const buttonVariants = cva(
   // A busy button keeps its full colour (it is working, not unavailable): only a disabled one that is not busy fades
@@ -33,9 +35,35 @@ export type ButtonProps = ComponentProps<'button'> & VariantProps<typeof buttonV
   busy?: boolean
   /** What the button is doing while busy, a verb in -ing with an ellipsis: "Saving…", "Asking…" (common:busy.* or the feature's). */
   busyLabel?: string
+  /**
+   * The action spends the customer's AI tokens: the shared AI mark (a sparkle, "Uses AI tokens") goes before its label, and the same
+   * words join its title (its description). With an aria-describedby of its own the button also renders hidden elements beside it,
+   * so it is never the only child of an `asChild` parent.
+   */
+  ai?: boolean
 }
 
-export function Button({ className, variant, size, asChild = false, type, busy, busyLabel, disabled, children, ...props }: ButtonProps) {
+export function Button({ ai, 'aria-describedby': describedBy, title, children, ...props }: ButtonProps) {
+  const { t } = useTranslation()
+  const ids = useId()
+  if (!ai) return <ButtonBase aria-describedby={describedBy} title={title} {...props}>{children}</ButtonBase>
+  // The mark's words join the button's title (after its own: why it is locked, how a figure is measured): hover shows it, and a screen
+  // reader reads it as the description, so the button's name and text stay its label and no text is added to the page. A button
+  // that already has a description (aria-describedby) would lose the title's, so there the same words come from hidden elements
+  // beside the button (never inside it) appended to that description.
+  const cost = t('ai.cost')
+  const words = title ? `${title}\n${cost}` : cost
+  if (!describedBy) return <ButtonBase title={words} {...props}><AiCost />{children}</ButtonBase>
+  return (
+    <>
+      <ButtonBase aria-describedby={[describedBy, title ? `${ids}t` : null, `${ids}c`].filter(Boolean).join(' ')} title={words} {...props}><AiCost />{children}</ButtonBase>
+      {title ? <span id={`${ids}t`} hidden>{title}</span> : null}
+      <span id={`${ids}c`} hidden>{cost}</span>
+    </>
+  )
+}
+
+function ButtonBase({ className, variant, size, asChild = false, type, busy, busyLabel, disabled, children, ...props }: Omit<ButtonProps, 'ai'>) {
   // a link or a child element styled as a button: it does not wait, but it keeps `disabled` (#930 review r1 L1)
   if (asChild) return <Slot.Root className={cn(buttonVariants({ variant, size }), className)} {...{ ...props, disabled }}>{children}</Slot.Root>
   // A button that never waits on the server renders its children as they are

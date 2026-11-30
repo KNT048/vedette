@@ -285,12 +285,19 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	type row struct {
 		af  Affected
 		ref ProductRef
+		src ProofSource
 	}
 	var rows []row
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	lines := map[ProductRef]map[string]bool{}
 	sib := siblingsOf(&v)
-	for _, af := range v.Affected {
+	// the rows the match reads, then the lists of the products whose own CNA states every unlisted version unaffected (VendorLists:
+	// on an exploited-list entry the match reads NVD's rows alone, and the vendor's word is in its record)
+	for i, af := range slices.Concat(v.Affected, v.VendorLists) {
+		src := ProofSource{Format: f, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD), Ref: af.CPE, DefaultUnaffected: af.VendorList}
+		if i >= len(v.Affected) {
+			src = ProofSource{Format: FormatCVE5, Publisher: RangeCNA, OwnCNA: true, Ref: af.CPE, DefaultUnaffected: true}
+		}
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
 			continue
@@ -311,7 +318,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if af.Lost {
 			g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: CauseLostRow, Producer: prodRanges})
 		}
-		rows = append(rows, row{af, ref})
+		rows = append(rows, row{af, ref, src})
 		r := af.Range
 		for _, st := range []string{r.StartIncl, r.StartExcl} {
 			if st != "" && st != "0" {
@@ -327,10 +334,10 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		}
 	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
-	everyListed := map[ProductRef]bool{}   // a complete list that lists every version: nothing else is stated
+	listedBy := map[ProductRef]ProofSource{}
+	everyListed := map[ProductRef]bool{} // a complete list that lists every version: nothing else is stated
 	for _, x := range rows {
-		r, ref := x.af.Range, x.ref
-		src := ProofSource{Format: f, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD), Ref: x.af.CPE, DefaultUnaffected: x.af.VendorList}
+		r, ref, src := x.af.Range, x.ref, x.src
 		base := Scope{Product: ref, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}
 		aff := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysAffected, Producer: prodRanges, Scope: base}
 		var span *Span
@@ -357,6 +364,10 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			}
 			if listed[ref] == nil {
 				listed[ref] = &VersionSet{Scheme: SchemeGeneric, AllExceptListed: true}
+				listedBy[ref] = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), DefaultUnaffected: true}
+			}
+			if x.src.OwnCNA { // the product's own CNA's list (VendorLists)
+				listedBy[ref] = ProofSource{Format: FormatCVE5, Publisher: RangeCNA, OwnCNA: true, DefaultUnaffected: true}
 			}
 			listed[ref].Ranges = append(listed[ref].Ranges, aff.Scope.Versions.Ranges...)
 			listed[ref].Exact = append(listed[ref].Exact, aff.Scope.Versions.Exact...)
@@ -373,7 +384,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		g.proofs = append(g.proofs, Proof{Kind: ProofStatedUnaffected, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges,
-			Src:   ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), DefaultUnaffected: true},
+			Src:   listedBy[ref],
 			Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: *l, Platform: PlatformSet{Any: true}}})
 	}
 	return g

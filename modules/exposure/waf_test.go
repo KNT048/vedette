@@ -84,3 +84,24 @@ func TestWAF_ADomainsBlockedPageIsNotScannedAndTheOthersAre(t *testing.T) {
 		t.Fatalf("run = %s %v", run.Status, run.Error)
 	}
 }
+
+// A name on two addresses behind the same firewall: the check by name read one of them, and the other's templates on the same port
+// would read the firewall's page too, so the block counts for both; another port, or an address of another name, is not blocked.
+func TestWAF_ABlockOfANameCountsForEveryAddressOfIt(t *testing.T) {
+	t.Parallel()
+	c := Content{
+		Hosts:   []HostRow{{Name: "shop.acme.example", IP: "203.0.113.10", IPs: []HostIP{{IP: "203.0.113.10"}, {IP: "203.0.113.11"}}}, {Name: "mail.acme.example", IP: "203.0.113.20"}},
+		Blocked: []BlockedPage{{URL: "https://shop.acme.example/", Host: "shop.acme.example", IP: "203.0.113.10", Port: 443, Status: 403, WAF: "Cloudflare"}},
+	}
+	for _, tc := range []struct {
+		ip   string
+		port int
+		want bool
+	}{
+		{"203.0.113.10", 443, true}, {"203.0.113.11", 443, true}, {"203.0.113.11", 80, false}, {"203.0.113.20", 443, false},
+	} {
+		if got := blockedAt(c, tc.ip, tc.port); got != tc.want {
+			t.Errorf("blockedAt(%s:%d) = %v, want %v", tc.ip, tc.port, got, tc.want)
+		}
+	}
+}

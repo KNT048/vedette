@@ -483,7 +483,7 @@ func assemble(res Result, ips []netip.Addr, open map[netip.Addr][]int, jobs []fe
 		if !a.ok {
 			continue
 		}
-		if a.waf != "" && !slices.ContainsFunc(res.Blocked, func(b Blocked) bool { return b.URL == j.url() }) {
+		if a.waf != "" && !slices.ContainsFunc(res.Blocked, func(b Blocked) bool { return b.URL == j.url() && b.IP == j.ip }) { // per address: a name may sit on two
 			res.Blocked = append(res.Blocked, Blocked{URL: j.url(), Host: j.host, IP: j.ip, Port: j.port.port, Status: a.status, WAF: a.waf})
 		}
 		k := key{j.ip, j.port.port}

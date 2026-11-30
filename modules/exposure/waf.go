@@ -51,8 +51,21 @@ func pageBlocked(c Content, p WebPage) bool {
 }
 
 // blockedAt says a firewall answered the box with its block page on ip:port, under any name.
+// A blocked page of a name counts for every address the name resolves to (its host row): the check by name reads one address of a
+// name, and the same firewall answers on the others, so their templates would read its page too.
 func blockedAt(c Content, ip string, port int) bool {
-	return slices.ContainsFunc(c.Blocked, func(b BlockedPage) bool { return b.IP == ipKey(ip) && b.Port == port })
+	ip = ipKey(ip)
+	return slices.ContainsFunc(c.Blocked, func(b BlockedPage) bool {
+		if b.Port != port {
+			return false
+		}
+		if b.IP == ip {
+			return true
+		}
+		return b.Host != "" && slices.ContainsFunc(c.Hosts, func(h HostRow) bool {
+			return h.Name == b.Host && (ipKey(h.IP) == ip || slices.ContainsFunc(h.IPs, func(a HostIP) bool { return ipKey(a.IP) == ip }))
+		})
+	})
 }
 
 // wafLine is the one "Not checked" line (kind web) of the pages a firewall answered with its block or challenge page: which, which

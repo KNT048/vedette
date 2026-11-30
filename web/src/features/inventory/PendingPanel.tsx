@@ -48,8 +48,8 @@ function PendingItem({ d, sameAs }: { d: DeviceRow; sameAs: string[] }) {
         <Button size="sm" disabled={!can || busy} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} title={title} onClick={() => setIgn(true)}>{t('pending.ignore')}</Button>
       </>} />
       {/* mutateAsync: the row leaves this list when the list reloads (as Approve) */}
-      <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.mac} findings={d.findings_count} pending={act.ignore.isPending}
-        onConfirm={() => void act.ignore.mutateAsync(true).then(() => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) }, fail)} />
+      <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.mac} findings={d.findings_count} pending={act.ignore.isPending} error={act.ignore}
+        onConfirm={() => void act.ignore.mutateAsync(true).then(() => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) }, () => {})} />
     </>
   )
 }
@@ -126,6 +126,8 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
   const [confirmAll, setConfirmAll] = useState(false)
   // Devices marked unknown are left for a person to look at one by one
   const ready = pending.filter((d) => !d.suspicious)
+  // a stop part-way says how many were added before it, in the dialog, which stays open so the rest can be tried again
+  const allFailed = { submittedAt: approveAll.submittedAt, error: approveAll.error && new Error(t('pending.approveAllFailed', { done: (approveAll.error as { done?: number }).done ?? 0, count: approveAll.variables?.length ?? 0, error: errMsg(approveAll.error) })) }
   return (
     <section aria-labelledby="pending-title" className="mb-8 grid min-w-0 gap-3">
       {total ? search : null}
@@ -145,12 +147,11 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
       </ListSummary>
       <Dialog open={confirmAll} onOpenChange={setConfirmAll}>
         <DialogContent title={t('pending.approveAllTitle', { count: ready.length })} description={t('pending.approveAllBody', { count: ready.length })}>
-          <DialogFooter>
+          <DialogFooter error={allFailed}>
             <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
             <Button variant="primary" busy={approveAll.isPending} busyLabel={t('inventory:pending.adding')}
               onClick={() => approveAll.mutate(ready.map((d) => d.id), {
                 onSuccess: (n) => { setConfirmAll(false); toast.success(t('pending.approveAllDone', { count: n })) },
-                onError: (e) => { setConfirmAll(false); toast.error(t('pending.approveAllFailed', { done: (e as { done?: number }).done ?? 0, count: ready.length, error: errMsg(e) })) },
               })}>{t('pending.approveAllConfirm', { count: ready.length })}</Button>
           </DialogFooter>
         </DialogContent>

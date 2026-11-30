@@ -62,7 +62,7 @@ export default function HooksTab() {
           </Section>
           <Section title={t('harness.hooks.tryTitle')} description={t('harness.hooks.tryBody')}><TestBox idPrefix="try" /></Section>
           {edit ? <HookDialog hook={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
-          {del ? <ConfirmDelete title={t('harness.hooks.deleteTitle', { name: del.name })} body={t('harness.hooks.deleteBody')} pending={remove.isPending} error={remove.error} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.hooks.deleted')) } })} /> : null}
+          {del ? <ConfirmDelete title={t('harness.hooks.deleteTitle', { name: del.name })} body={t('harness.hooks.deleteBody')} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.hooks.deleted')) } })} /> : null}
         </>
       )}
     </QueryState>

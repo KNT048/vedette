@@ -211,12 +211,14 @@ ci-changes:
 	go run ./scripts/ci changes
 
 # The daily run's flaky issue, CI only (GH_TOKEN, GH_REPO): the failed go-test jobs' logs of this run become the list of
-# failed tests by package, added to the one open issue labelled flaky (or a new one).
+# failed tests by package, added to the one open issue labelled flaky (or a new one). Job logs are fetched with curl:
+# they contain terminal escape sequences, which recent gh versions refuse to print.
 ci-flaky:
 	@test -n "$$GITHUB_RUN_ID" && test -n "$$GH_REPO" || { echo "ci-flaky runs in CI (GITHUB_RUN_ID, GH_REPO, GH_TOKEN)"; exit 2; }
 	@url="$$GITHUB_SERVER_URL/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID"; \
 	jobs=$$(gh api "repos/$$GH_REPO/actions/runs/$$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and (.name | startswith("go-test"))) | .id') || exit 1; \
-	: > logs.txt; for j in $$jobs; do gh api "repos/$$GH_REPO/actions/jobs/$$j/logs" >> logs.txt || exit 1; done; \
+	: > logs.txt; for j in $$jobs; do curl -fsSL -H "Authorization: Bearer $$GH_TOKEN" -H "Accept: application/vnd.github+json" \
+		"$${GITHUB_API_URL:-https://api.github.com}/repos/$$GH_REPO/actions/jobs/$$j/logs" >> logs.txt || exit 1; done; \
 	go run ./scripts/ci flaky "$$url" < logs.txt > flaky.md || exit 1; rm -f logs.txt; \
 	[ -s flaky.md ] || echo "The daily run failed in go-test, but no failed test was found in its logs: $$url" > flaky.md; \
 	gh label create flaky --color d93f0b --description "A test failed in the daily -count=2 -shuffle=on run" --force >/dev/null || exit 1; \

@@ -8,6 +8,7 @@ import { eachOption } from '@/test/formMatrix'
 import { auditStore, modulesStore, sessionStore, usersStore } from '@/mocks/stores'
 import { setDataMode } from '@/mocks/db'
 import { scanPoll } from './api'
+import { greenboneChoiceStore } from './mocks'
 import { checkPause } from './useCooldown'
 import { NOTICE_VERSION } from './contract'
 import { feature } from './index'
@@ -664,9 +665,11 @@ describe('exposure: Add a domain form matrix', () => {
 
 describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => {
   afterEach(() => { for (const k of ['memory', 'swap', 'disk']) localStorage.removeItem(`vedette-mock-box-${k}`) })
+  // the tests below start from an administrator's "off" (on by default has its own test)
+  beforeEach(() => { greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) })
   const section = () => screen.findByRole('region', { name: 'Optional deep scan: OpenVAS' })
 
-  it('off by default: shows the box\'s numbers and what it needs before Enable; an administrator enables it and it starts; axe clean', async () => {
+  it('turned off: shows the box\'s numbers and what it needs before Enable; an administrator enables it and it starts; axe clean', async () => {
     renderApp('/exposure?tab=settings')
     const s = await section()
     expect(await within(s).findByText('Off')).toBeInTheDocument()

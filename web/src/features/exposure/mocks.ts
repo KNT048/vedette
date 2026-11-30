@@ -63,7 +63,7 @@ const probe = collection<{ deep_at: string | null; full_ok_at?: string | null }>
 const outside = collection<Record<string, Omit<OutsideView, 'scan_ports' | 'scan_at'>>>('exp_outside', seedOutside, () => ({}))
 /** When the box last asked Shodan: at most once a minute on the box (in memory, as on the box). */
 let outsideAskedMs = 0
-/** The optional deep scan with Greenbone, off by default. The mock box has 16 GB of memory and 180 GB free; localStorage keys
+/** The optional deep scan with Greenbone, on by default: until an administrator chooses it waits for a target with accepted testing terms. The mock box has 16 GB of memory and 180 GB free; localStorage keys
  * "vedette-mock-box-memory", "vedette-mock-box-swap" (default 4 GB) and "vedette-mock-box-disk" (bytes) play a smaller box. After Enable it is "starting" for 3 seconds, then "loading"
  * its feed until 15 seconds (1 to 3 hours on a real box), then ready. It scans only a target whose testing terms are accepted. */
 const greenbone = collection<{ enabled: boolean; changed_by: string | null; changed_at: string | null }>('exp_greenbone', () => ({ enabled: false, changed_by: null, changed_at: null }), () => ({ enabled: false, changed_by: null, changed_at: null }))
@@ -78,6 +78,14 @@ function greenboneView(): Greenbone {
   const reason = mem < 6e9 ? `This box has ${gbText(mem)} of memory; OpenVAS needs at least 6.0 GB.`
     : mem < 8e9 && swap < 2e9 ? `This box has ${gbText(mem)} of memory and ${gbText(swap)} of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load.` : disk < 60e9 ? `This box has ${gbText(disk)} of free disk space; OpenVAS needs at least 60.0 GB free.` : null
   const since = g.changed_at ? Date.now() - Date.parse(g.changed_at) : 0
+  if (g.changed_by === null) { // nobody chose: on by default, started by the first accepted testing terms on a box that passes the preflight
+    const anyTerms = Object.keys(termsStore.get()).length > 0
+    const why = reason !== null ? `OpenVAS is on by default but cannot run on this box: ${reason}` : anyTerms ? null
+      : 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+    return { state: reason !== null ? 'off' : anyTerms ? 'ready' : 'waiting', reason: why, changed_by: null, changed_at: null,
+      preflight: { memory_bytes: mem, disk_free_bytes: disk, ok: reason === null, reason }, feed_sync: { last_at: null, ok: null, note: null, next_at: null },
+      feed: anyTerms && reason === null ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: true }
+  }
   const state = !g.enabled ? 'off' : since < 3000 ? 'starting' : since < 15000 ? 'loading' : 'ready'
   // The first weekly feed update is due a week after Enable (the mock never runs it)
   const next = g.enabled && g.changed_at ? new Date(Date.parse(g.changed_at) + WEEK_MS).toISOString() : null
@@ -190,12 +198,14 @@ function settledRun(): ScanRun | null {
 
 /** #850, for the scan module's engine list (Settings › Scanning): the exposure scan that runs now or ran last, and OpenVAS's state and switch. */
 export const exposureMockRun = () => settledRun()
+/** An administrator's choice, for tests that start from OpenVAS turned off (the default is on, waiting for accepted terms). */
+export const greenboneChoiceStore = greenbone
 export const greenboneMock = {
   view: () => greenboneView(),
   /** The same as PUT /exposure/greenbone: null when done, else the refusal's code and text. */
   set(enabled: boolean): { code: string; message: string } | null {
     const before = greenboneView()
-    if (enabled === before.enabled) return null
+    if (enabled === before.enabled && greenbone.get().changed_by !== null) return null
     if (enabled && !before.preflight.ok) return { code: before.preflight.reason!.includes(' of memory') ? 'low_memory' : 'low_disk', message: before.preflight.reason! }
     greenbone.set({ enabled, changed_by: currentUser()?.email ?? null, changed_at: nowIso() })
     audit('exposure.greenbone', 'OpenVAS', enabled ? `enabled (memory ${gbText(before.preflight.memory_bytes!)}, free disk ${gbText(before.preflight.disk_free_bytes!)})` : 'disabled (data kept)')

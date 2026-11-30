@@ -736,7 +736,8 @@ export const Overview = z.object({
   alerts: HomeSummary.shape.alerts,
   incidents: HomeSummary.shape.incidents,
   first_run_summary: FirstRunSummary.nullable().describe('null when there is none in the last 7 days, or Notifications is off'),
-  generated_at: iso,
+  generated_at: iso.describe('When the box counted this answer. The box keeps its last answer, across a restart too, and answers with it at once while it counts the next one (incidents are read at every call)'),
+  stale: z.boolean().describe('A newer answer is being counted (the findings or notify changed, or nobody looked at Home for a while): these counts are those of generated_at; ask again in a few seconds'),
 }).describe('Home at a glance, from the same status function as the lists')
 
 // Query parameters of the paged lists (API_CONVENTIONS section 4: offset and limit, a numbered pager).

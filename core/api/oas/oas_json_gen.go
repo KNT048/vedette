@@ -220207,6 +220207,10 @@ func (s *FindingsGetFindingsOverviewOK) encodeFields(e *jx.Encoder) {
 		s.Possible.Encode(e)
 	}
 	{
+		e.FieldStart("stale")
+		e.Bool(s.Stale)
+	}
+	{
 		e.FieldStart("trend")
 		e.ArrStart()
 		for _, elem := range s.Trend {
@@ -220220,7 +220224,7 @@ func (s *FindingsGetFindingsOverviewOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOK = [12]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOK = [13]string{
 	0:  "alerts",
 	1:  "devices",
 	2:  "first",
@@ -220231,8 +220235,9 @@ var jsonFieldsNameOfFindingsGetFindingsOverviewOK = [12]string{
 	7:  "input",
 	8:  "open",
 	9:  "possible",
-	10: "trend",
-	11: "trend_start",
+	10: "stale",
+	11: "trend",
+	12: "trend_start",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOK from json.
@@ -220364,8 +220369,20 @@ func (s *FindingsGetFindingsOverviewOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"possible\"")
 			}
-		case "trend":
+		case "stale":
 			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Stale = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"stale\"")
+			}
+		case "trend":
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				s.Trend = make([]int, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -220385,7 +220402,7 @@ func (s *FindingsGetFindingsOverviewOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"trend\"")
 			}
 		case "trend_start":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDate(d)
 				s.TrendStart = v
@@ -220407,7 +220424,7 @@ func (s *FindingsGetFindingsOverviewOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

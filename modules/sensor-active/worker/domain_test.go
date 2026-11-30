@@ -201,7 +201,7 @@ func TestDomainNmapJobStopsWhenTheTXTGoesMidRun(t *testing.T) {
 	r.core.push(domainNmapJob(nmapargv.ExternalFull, fenceKey))
 	waitFor(t, "nmap to start", func() bool { return nm.argvLog() != "" })
 	z.set(func(z *fakeZone) { z.txt = nil })
-	ticks <- time.Time{}
+	r.core.tick(t, ticks)
 	if got := r.core.next(t); got.res.Status != "stopped" || got.res.Reason != domainfence.NotOwned || got.res.XMLB64 != "" {
 		t.Fatalf("result = %+v", got.res)
 	}
@@ -263,7 +263,7 @@ func TestDomainNucleiJobStopsWhenTheTXTGoesMidRun(t *testing.T) {
 	r.core.push(j)
 	waitFor(t, "nuclei to start", func() bool { return r.nu.Argv() != "" })
 	z.set(func(z *fakeZone) { z.txt = nil })
-	ticks <- time.Time{}
+	r.core.tick(t, ticks)
 	if got := r.core.next(t); got.res.Status != "stopped" || got.res.Reason != domainfence.NotOwned || got.res.JSONLB64 != "" {
 		t.Fatalf("result = %+v", got.res)
 	}

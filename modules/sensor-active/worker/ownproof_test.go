@@ -164,8 +164,10 @@ func TestAProofDoesNotWidenTheGrammar(t *testing.T) {
 }
 
 // The re-check of a running full job keeps to the proof: while it holds, a tick that would see the other line does not stop nmap;
-// once the proof runs out during the run, the next tick asks the services and stops the job (not_own_ip) when they name another
+// once the proof runs out during the run, the next re-check asks the services and stops the job (not_own_ip) when they name another
 // address. The proof is one second from running out at the start, so the clock moves less than the worker's lease.
+// A send returns once the watcher took the tick, not once its re-check is over: the re-check of the second tick may still run when
+// the clock moves, and then it is the one that sees the proof run out and stops the job (the third tick then has no watcher).
 func TestAFullJobOnAProvenIPKeepsRunningWhileTheProofHolds(t *testing.T) {
 	t.Parallel()
 	waitGo := `while [ ! -f "$DIR/go" ]; do sleep 0.02; done
@@ -177,14 +179,16 @@ func TestAFullJobOnAProvenIPKeepsRunningWhileTheProofHolds(t *testing.T) {
 	r.core.push(sensorlink.Job{ID: id1, Kind: sensorlink.KindNmap, Shape: "external_full", Rate: nmapargv.FullRate, Targets: []string{"8.8.8.8"}, TimeoutS: 60,
 		ProvenAt: provenAt(egressip.ProofValid - time.Second)})
 	waitFor(t, "nmap to start", func() bool { return nm.argvLog() != "" })
-	ticks <- time.Time{}
-	ticks <- time.Time{} // the second send returns once the watcher has finished the first re-check
+	r.core.tick(t, ticks)
+	r.core.tick(t, ticks) // the second send returns once the watcher has finished the first re-check
 	if eg.count() != 0 {
 		t.Fatalf("%d rounds while the proof holds", eg.count())
 	}
 	r.clock.Advance(2 * time.Second) // the proof runs out during the run (well inside the lease)
-	ticks <- time.Time{}
-	got := r.core.next(t)
+	got, ended := r.core.tickOrResult(t, ticks)
+	if !ended {
+		got = r.core.next(t)
+	}
 	if got.res.Status != "stopped" || got.res.Reason != "not_own_ip" || got.res.XMLB64 != "" || eg.count() != worker.EgressRounds {
 		t.Fatalf("result = %+v after %d rounds", got.res, eg.count())
 	}

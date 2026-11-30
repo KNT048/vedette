@@ -225,6 +225,21 @@ func names(defs []provider.ToolDef) []string {
 
 func list(v any) []any { l, _ := v.([]any); return l }
 
+// history is every stored turn of the operator's conversations, newest first, as GET /ai/conversations and /ai/conversations/{id} give
+// them (the questions of these tests are the operator's).
+func (a *api) history() []any {
+	const user = "operator"
+	a.t.Helper()
+	var out []any
+	for _, c := range list(a.want("GET", "/ai/conversations", user, "", 200, "")["items"]) {
+		turns := list(a.want("GET", "/ai/conversations/"+c.(map[string]any)["id"].(string), user, "", 200, "")["turns"])
+		for i := len(turns) - 1; i >= 0; i-- {
+			out = append(out, turns[i])
+		}
+	}
+	return out
+}
+
 const answer2 = "Two devices have RDP open: SRV-AD and WS-07.\n\nStart with SRV-AD."
 
 func TestAskRolesRoutesAndLimits(t *testing.T) {
@@ -235,8 +250,8 @@ func TestAskRolesRoutesAndLimits(t *testing.T) {
 	q := `{"question":"Which machines still expose RDP?"}`
 	a.want("POST", "/ai/ask", "", q, 401, "unauthenticated")
 	a.want("POST", "/ai/ask", "viewer", q, 403, "forbidden")
-	a.want("GET", "/ai/asks", "", "", 401, "unauthenticated")
-	a.want("GET", "/ai/asks", "viewer", "", 200, "")
+	a.want("GET", "/ai/conversations", "", "", 401, "unauthenticated")
+	a.want("GET", "/ai/conversations", "viewer", "", 200, "")
 	a.want("POST", "/ai/ask", "operator", q, 200, "")
 	a.want("POST", "/ai/ask", "admin", q, 200, "")
 	// the limits of the mock: 3 to 500 characters of the trimmed text
@@ -247,9 +262,9 @@ func TestAskRolesRoutesAndLimits(t *testing.T) {
 	a.want("POST", "/ai/ask", "operator", `{}`, 400, "")
 	gate.Set("ai", false)
 	a.want("POST", "/ai/ask", "operator", q, 404, "")
-	a.want("GET", "/ai/asks", "viewer", "", 404, "")
+	a.want("GET", "/ai/conversations", "viewer", "", 404, "")
 	gate.Set("ai", true)
-	a.want("GET", "/ai/asks", "viewer", "", 200, "")
+	a.want("GET", "/ai/conversations", "viewer", "", 200, "")
 }
 
 func TestAskNothingToRunMeansAiUnavailable(t *testing.T) {
@@ -314,11 +329,10 @@ func TestAskToolLoopAnswerTableAndLabels(t *testing.T) {
 	if strings.Contains(reqs[1].System, "SRV-AD") {
 		t.Fatal("device data reached the system prompt")
 	}
-	// the history, for a viewer
-	hist := a.want("GET", "/ai/asks", "viewer", "", 200, "")
-	items := list(hist["items"])
+	// the history, for the person who asked
+	items := a.history()
 	if len(items) != 1 || items[0].(map[string]any)["id"] != got["id"] || items[0].(map[string]any)["table"] == nil || len(list(items[0].(map[string]any)["answer"])) != 2 {
-		t.Fatalf("history = %v", hist)
+		t.Fatalf("history = %v", items)
 	}
 	// the row of the call: the tool, a hash of the arguments and how it ended, never the result
 	rows := a.activity()
@@ -657,7 +671,7 @@ func TestAskDeadline(t *testing.T) {
 	if len(rows) != 1 || rows[0].Result != ai.ResultError || len(rows[0].Tools) != 1 || rows[0].Profile != "Claude" || !strings.Contains(rows[0].Summary, "used up its time") || rows[0].TokensIn != 14 {
 		t.Fatalf("row = %+v", rows)
 	}
-	if h := b.want("GET", "/ai/asks", "viewer", "", 200, ""); len(list(h["items"])) != 0 {
+	if h := b.history(); len(h) != 0 {
 		t.Fatalf("a question that did not finish was kept: %v", h)
 	}
 }
@@ -674,7 +688,7 @@ func TestAskProviderWithoutTools(t *testing.T) {
 	if len(rows) != 1 || rows[0].Result != ai.ResultError || !strings.Contains(rows[0].Summary, "accepted tool calls") {
 		t.Fatalf("row = %+v", rows)
 	}
-	if h := a.want("GET", "/ai/asks", "viewer", "", 200, ""); len(list(h["items"])) != 0 {
+	if h := a.history(); len(h) != 0 {
 		t.Fatalf("history = %v", h)
 	}
 }
@@ -763,11 +777,11 @@ func TestAskBlockedQuestionIsStoredHiddenAndCostsNothing(t *testing.T) {
 	if a.fake.total() != 0 || a.data.readCount() != 0 {
 		t.Fatal("a blocked question reached the provider or the data")
 	}
-	hist := a.want("GET", "/ai/asks", "viewer", "", 200, "")
-	if items := list(hist["items"]); len(items) != 1 || items[0].(map[string]any)["question"] != ai.HiddenQuestion {
-		t.Fatalf("history = %v", hist)
+	items := a.history()
+	if len(items) != 1 || items[0].(map[string]any)["question"] != ai.HiddenQuestion {
+		t.Fatalf("history = %v", items)
 	}
-	if h := list(list(hist["items"])[0].(map[string]any)["hooks"]); len(h) != 1 || h[0].(map[string]any)["step"] != "question" { // the AI was not asked
+	if h := list(items[0].(map[string]any)["hooks"]); len(h) != 1 || h[0].(map[string]any)["step"] != "question" { // the AI was not asked
 		t.Fatalf("hooks = %v", h)
 	}
 	// nowhere is the text kept: not in the result row, not in the activity row
@@ -894,7 +908,7 @@ func TestAskAnswerStoppedByAnAfterHook(t *testing.T) {
 	if rows := a.activity(); len(rows) != 1 || rows[0].Result != ai.ResultBlockedByHook || rows[0].TokensIn == 0 || len(rows[0].Tools) != 1 {
 		t.Fatalf("row = %+v", rows)
 	}
-	if strings.Contains(fmt.Sprint(a.want("GET", "/ai/asks", "viewer", "", 200, "")), "ransomware activity") {
+	if strings.Contains(fmt.Sprint(a.history()), "ransomware activity") {
 		t.Fatal("the stopped answer was stored")
 	}
 }
@@ -916,30 +930,48 @@ func TestAskCarriesMemoryAndKnowledgeAsFencedData(t *testing.T) {
 	}
 }
 
-func TestAskHistoryKeepsTheNewestAndPrunes(t *testing.T) {
+func TestAskConversationsKeepTheNewestAndPrune(t *testing.T) {
 	a := newAskAPI(t)
 	a.fake.play(turn{text: "Nothing."})
-	for i := range 12 {
-		a.clock.Add(time.Second)
-		a.ask(fmt.Sprintf("Question number %02d please", i), 200, "")
-	}
-	items := list(a.want("GET", "/ai/asks", "viewer", "", 200, "")["items"])
-	if len(items) != 10 || items[0].(map[string]any)["question"] != "Question number 11 please" || items[9].(map[string]any)["question"] != "Question number 02 please" {
-		t.Fatalf("history = %v", items)
-	}
-	for i := range 105 { // the box keeps at most 100
-		if err := a.exec(fmt.Sprintf(`INSERT INTO ai_result (id, kind, key, inputs_hash, payload, model, profile, tokens_in, tokens_out, created_at)
-			VALUES ('old-%d', 'ask', 'old-%d', '%s', '{"question":"old"}', '', '', 0, 0, '2026-01-01T00:00:%02d.000Z')`, i, i, strings.Repeat("0", 64), i%60)); err != nil {
+	// questions asked before conversations: each is a conversation of its own (its key is its id), the person's like any other
+	for i := range 3 {
+		if err := a.exec(fmt.Sprintf(`INSERT INTO ai_result (id, kind, key, inputs_hash, payload, model, profile, tokens_in, tokens_out, asked_by, created_at)
+			VALUES ('old-%d', 'ask', 'old-%d', '%s', '{"question":"Old question %d"}', 'm', 'p', 1, 1, '%s', '2026-01-01T00:00:%02d.000Z')`, i, i, strings.Repeat("0", 64), i, users()["operator"].Email, i)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	a.clock.Add(time.Second)
-	a.ask("One more question please", 200, "")
-	if n := a.count(`SELECT count(*) FROM ai_result WHERE kind = 'ask'`); n != 100 {
-		t.Fatalf("kept %d", n)
+	if c := list(a.want("GET", "/ai/conversations", "operator", "", 200, "")["items"]); len(c) != 3 || c[0].(map[string]any)["title"] != "Old question 2" {
+		t.Fatalf("old questions = %v", c)
 	}
-	if items := list(a.want("GET", "/ai/asks", "viewer", "", 200, "")["items"]); items[0].(map[string]any)["question"] != "One more question please" {
-		t.Fatalf("newest = %v", items[0])
+	for i := range ai.AskConversations {
+		a.clock.Add(3 * time.Second) // below the runaway fuse of 30 calls a minute
+		a.ask(fmt.Sprintf("Question number %02d please", i), 200, "")
+	}
+	items := list(a.want("GET", "/ai/conversations", "operator", "", 200, "")["items"])
+	if len(items) != ai.AskConversations || items[0].(map[string]any)["title"] != "Question number 49 please" || items[49].(map[string]any)["title"] != "Question number 00 please" {
+		t.Fatalf("conversations = %v", items)
+	}
+	if n := a.count(`SELECT count(*) FROM ai_result WHERE kind = 'ask'`); n != ai.AskConversations {
+		t.Fatalf("kept %d turns, want the newest %d conversations only", n, ai.AskConversations)
+	}
+	// another person's conversations are neither listed nor pruned by these
+	if c := list(a.want("GET", "/ai/conversations", "admin", "", 200, "")["items"]); len(c) != 0 {
+		t.Fatalf("the admin sees %v", c)
+	}
+	// the box keeps its 500 most recently used conversations: those of an account that is gone go first
+	for i := range 500 {
+		if err := a.exec(fmt.Sprintf(`INSERT INTO ai_result (id, kind, key, inputs_hash, payload, model, profile, tokens_in, tokens_out, asked_by, created_at)
+			VALUES ('gone-%d', 'ask', 'gone-%d', '%s', '{"question":"Gone"}', 'm', 'p', 1, 1, 'gone@acme.example', '2026-06-01T00:00:00.000Z')`, i, i, strings.Repeat("0", 64))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.clock.Add(3 * time.Second)
+	a.ask("One more question please", 200, "")
+	if n := a.count(`SELECT count(DISTINCT key) FROM ai_result WHERE kind = 'ask'`); n != 500 {
+		t.Fatalf("the box keeps %d conversations, want 500", n)
+	}
+	if n := a.count(`SELECT count(DISTINCT key) FROM ai_result WHERE kind = 'ask' AND asked_by = 'gone@acme.example'`); n != 500-ai.AskConversations {
+		t.Fatalf("the gone account keeps %d conversations, want the newest %d", n, 500-ai.AskConversations)
 	}
 }
 
@@ -959,8 +991,7 @@ func TestAskOverTheBudgetLowersNoLevel(t *testing.T) {
 // storedEverywhere returns every place the arguments of a call are kept: the answer, the history and the activity row.
 func (a *api) storedEverywhere(got map[string]any) string {
 	a.t.Helper()
-	hist := a.want("GET", "/ai/asks", "viewer", "", 200, "")
-	return fmt.Sprint(got["tool_calls"]) + fmt.Sprint(hist) + fmt.Sprintf("%+v", a.activity())
+	return fmt.Sprint(got["tool_calls"]) + fmt.Sprint(a.history()) + fmt.Sprintf("%+v", a.activity())
 }
 
 func TestAskMaskedToolArgumentsAreStoredMasked(t *testing.T) {
@@ -1124,7 +1155,7 @@ func TestAskNamesTheDocumentsItSent(t *testing.T) {
 	if len(sg) != 1 || sg[0].(map[string]any)["evidence"] != `From the question "When do the backups run?"; tools read: search_assets; documents: "backups.md"` {
 		t.Fatalf("suggestions = %v", sg)
 	}
-	if h := list(a.want("GET", "/ai/asks", "operator", "", 200, "")["items"]); fmt.Sprint(h[0].(map[string]any)["citations"]) != fmt.Sprint(cites) {
+	if h := a.history(); fmt.Sprint(h[0].(map[string]any)["citations"]) != fmt.Sprint(cites) {
 		t.Fatalf("history citations = %v", h[0])
 	}
 	a.fake.play(turn{calls: []provider.ToolCall{call("search_assets", `{"port":3389}`)}}, turn{text: "None."})
@@ -1161,7 +1192,7 @@ func TestAskSuggestsOneMemoryOnlyWhenAllowed(t *testing.T) {
 	if len(sg) != 1 || sg[0].(map[string]any)["text"] != "SRV-AD is the only domain controller." || sg[0].(map[string]any)["evidence"] != `From the question "Which machines still expose RDP?"; tools read: search_assets` {
 		t.Fatalf("suggestions = %v", sg)
 	}
-	if h := list(a.want("GET", "/ai/asks", "operator", "", 200, "")["items"]); len(h) == 0 || h[0].(map[string]any)["memories_suggested"] != float64(0) {
+	if h := a.history(); len(h) == 0 || h[0].(map[string]any)["memories_suggested"] != float64(0) {
 		t.Fatalf("history = %v", h)
 	}
 	// no tool was read: the fact would be the model's or the asker's word, so nothing is suggested; an answer that is only the line keeps it as text

@@ -231,19 +231,21 @@ test.describe('ai: sample data', () => {
     await shot(page, 'ai', `fallback-${device(page)}`)
   })
 
-  test('ask your data: suggested questions, free text, a question with nothing in the data; table links to the device; history survives reload', async ({ page }) => {
+  test('ask your data: suggested questions, free text, a question with nothing in the data; table links to the device; conversations survive reload', async ({ page }) => {
     const errors = collectErrors(page)
     await sampleStart(page)
     await page.goto('/assistant')
     await expect(page.locator('header:has(h1)').first()).toContainText('tokens used this month')
     for (const [q, re] of [['Which machines still expose RDP?', /devices? (has|have) RDP/], ['Which devices are not approved yet?', /devices? (is|are) not approved yet/], ['Which findings are confirmed?', /findings? (is|are) confirmed/], ['Which NAS has findings?', /There (is|are) \d+ NAS/], ['Which cameras are Hikvision?', /cameras? and recorders?/], ['Which machines run an operating system near end of support?', /out of support or about to be/]] as const) {
+      await page.getByRole('button', { name: 'New conversation' }).click() // the suggestions start a conversation
+      await page.getByText('Suggested questions').click()
       await page.getByRole('button', { name: q }).click()
       await expect(page.getByText(re).first()).toBeVisible()
       await expect(page.getByRole('region').filter({ hasText: 'You asked:' }).getByText('Read-only tools called')).toBeVisible()
     }
     await shot(page, 'ai', `assistant-answer-${device(page)}`)
     await expectAccessible(page, 'assistant with an answer')
-    const box = page.getByLabel('Question', { exact: true })
+    const box = page.getByRole('textbox', { name: 'Follow-up question' }) // the last suggestion's conversation
     await box.fill('Is there any QNAP?')
     await box.press('Enter')
     await expect(page.getByText(/Found \d+ devices? matching|There (is|are) \d+ NAS/).first()).toBeVisible()
@@ -254,8 +256,9 @@ test.describe('ai: sample data', () => {
     await box.fill('ab')
     await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled()
     await page.reload()
-    await expect(page.getByText('Recent questions')).toBeVisible()
-    await page.getByRole('button', { name: 'Which devices are not approved yet?' }).first().click()
+    const list = page.getByRole('navigation', { name: 'Your conversations' })
+    await expect(list.getByRole('button', { name: /^Which machines run an operating system/ })).toHaveAttribute('aria-current', 'page') // ?c= keeps it open
+    await list.getByRole('button', { name: /^Which devices are not approved yet\?/ }).click()
     await page.getByRole('table', { name: /Results for the question/ }).getByRole('link').first().click()
     await expect(page).toHaveURL(/\/devices\//)
     await noVietnamese(page)

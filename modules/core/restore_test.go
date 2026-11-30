@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -299,10 +300,24 @@ func endedStreams(t *testing.T) *hostclient.Client {
 	return hostclient.New(sock)
 }
 
+// freshAdmin signs the administrator in again, as after core started on restored data (it ends the sessions they brought back).
+func (e *osEnv) freshAdmin() *client {
+	e.t.Helper()
+	c := e.client()
+	wantOK(e.t, c.login("admin@acme.example"), 200)
+	return c
+}
+
 // swapIn makes the database look like the one a restore brings back: it holds the copy of an older, settled restore and
-// nothing of the run that restored it.
+// nothing of the run that restored it, not even the guard the box wrote just before its Before restore snapshot.
 func (e *osEnv) swapIn() {
 	e.t.Helper()
+	if err := e.env.DB.Write(e.t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.t.Context(), `DELETE FROM core_setting WHERE key = 'data.restore_guard'`)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
 	e.setting("data.restore", `{"run_id":"rn_older","backup_id":"aaaa0000aaaa0000aaaa0000aaaa0000","backup_created_at":"2026-10-01T00:00:00Z","user":"a","started_at":"2026-10-01T00:00:00Z","status":"done"}`)
 }
 
@@ -321,7 +336,9 @@ func TestRestoreIsRecordedInTheRestoredDatabaseAtStart(t *testing.T) {
 	if d := e.auditDetails("data.restore_done"); len(d) != 1 || d[0] != want {
 		t.Errorf("data.restore_done detail = %q, want %q", d, want)
 	}
-	got := e.admin.get("/core/data/restore/run")
+	c := e.freshAdmin()
+	eventuallyOS(t, "the restore run done", func() bool { return c.get("/core/data/restore/run").str("status") == "done" })
+	got := c.get("/core/data/restore/run")
 	if got.str("id") != "rn_restore1" || got.str("status") != "done" || got.str("backup_created_at") != "2026-11-08T09:00:00Z" {
 		t.Fatalf("run = %s", got.Raw)
 	}
@@ -337,7 +354,8 @@ func TestRestoreReadDuringTheHealthCheckShowsTheNewRun(t *testing.T) {
 	e, f := newRestoreEnv(t)
 	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
 	e.swapIn()
-	e.newHandlers(t, f, 0) // this host cannot be followed: only the page's reads see the end
+	e.newHandlers(t, f, 0)   // this host cannot be followed: only the page's reads see the end
+	e.admin = e.freshAdmin() // core started on restored data: the backup's sessions ended
 	if r := e.admin.get("/core/data/restore/run"); r.str("id") != "rn_restore1" || r.str("status") != "running" {
 		t.Fatalf("during the health check = %s", r.Raw)
 	}
@@ -349,4 +367,78 @@ func TestRestoreReadDuringTheHealthCheckShowsTheNewRun(t *testing.T) {
 	if n := e.count("data.restore_done"); n != 1 {
 		t.Errorf("data.restore_done rows = %d, want 1", n)
 	}
+}
+
+// A restore is a credential event: every session the restored data brought back is ended when core starts on it, before it
+// answers a request and before the host has even said how the run ended, so a cookie that was signed out, or belonged to a
+// removed device, after the backup was made never works again. Anyone who signs in on the restored data keeps that session
+// across another start while the run is still going. A start on the data the restore was started from (core restarted before
+// the swap, or the host put the Before restore copy back) keeps its sessions: they are the ones in use.
+func TestRestoreEndsTheSessionsTheBackupBroughtBack(t *testing.T) {
+	t.Parallel()
+	e, f := newRestoreEnv(t)
+	viewer, _ := e.signIn("reader@acme.example", "viewer")
+	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
+	e.newHandlers(t, f, 0) // core restarts before the swap: the same data, the same sessions
+	wantOK(t, e.admin.get("/me"), 200)
+	e.swapIn()
+	e.newHandlers(t, f, 0) // core is up on the restored data; the host still checks it
+	wantStatus(t, e.admin.get("/me"), 401, "unauthenticated")
+	wantStatus(t, viewer.get("/me"), 401, "unauthenticated")
+	if d := e.auditDetails("data.restore_sessions_end"); len(d) != 1 || d[0] != "4 sign-in sessions ended" {
+		t.Errorf("data.restore_sessions_end = %q", d)
+	}
+	again := e.freshAdmin()
+	e.newHandlers(t, newFollowHost(t, f), 0) // another start while the run is still going
+	wantOK(t, again.get("/me"), 200)
+	if n := len(e.auditDetails("data.restore_sessions_end")); n != 1 {
+		t.Errorf("data.restore_sessions_end rows = %d, want 1", n)
+	}
+	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
+	eventuallyOS(t, "the restore run done", func() bool { return again.get("/core/data/restore/run").str("status") == "done" })
+}
+
+// The guard that lets core end the backup's sessions is written next to the database before the host is asked: when it
+// cannot be written the restore is refused and the host is never asked (fail closed), and the box keeps its sessions.
+func TestRestoreIsRefusedWhenItsGuardCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	e, f := newRestoreEnv(t)
+	if err := os.Mkdir(filepath.Join(e.m.CoreData, "restore-guard.json"), 0o700); err != nil { // a directory: no file can be written there
+		t.Fatal(err)
+	}
+	r := e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password})
+	if r.Code < 500 {
+		t.Fatalf("restore with no guard = %d %s, want refused", r.Code, r.Raw)
+	}
+	f.mu.Lock()
+	calls := f.calls
+	f.mu.Unlock()
+	if calls != 0 {
+		t.Fatalf("the host was asked %d times", calls)
+	}
+	wantOK(t, e.admin.get("/me"), 200)
+	// A guard file that cannot be read at the next start (here still the directory) is not trusted: every session ends once
+	// and the file is removed; the start after that keeps the new sessions.
+	e.newHandlers(t, f, 0)
+	wantStatus(t, e.admin.get("/me"), 401, "unauthenticated")
+	again := e.freshAdmin()
+	e.newHandlers(t, f, 0)
+	wantOK(t, again.get("/me"), 200)
+}
+
+// The sessions of restored data end however late core first starts on it: the decision is the guard, never the age of the
+// run's marker (that one is dropped after 2 hours), and it is taken once.
+func TestRestoredSessionsEndEvenAfterTheRunMarkerIsGone(t *testing.T) {
+	t.Parallel()
+	e, f := newRestoreEnv(t)
+	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
+	if err := os.Remove(filepath.Join(e.m.CoreData, "restore-pending.json")); err != nil {
+		t.Fatal(err)
+	}
+	e.swapIn()
+	e.newHandlers(t, f, 0)
+	wantStatus(t, e.admin.get("/me"), 401, "unauthenticated")
+	again := e.freshAdmin()
+	e.newHandlers(t, f, 0)
+	wantOK(t, again.get("/me"), 200)
 }

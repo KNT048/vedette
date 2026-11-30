@@ -2,27 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
-import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
+import { PageHeader, Section } from '@/components/common/PageHeader'
 import { KpiStrip, PageTabs, type PageTab } from '@/components/common/PageFrame'
-import { AiBlock } from '@/components/common/AiBlock'
-import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { EmptyState, ModuleOff, QueryState } from '@/components/common/States'
+import { DataTable } from '@/components/common/DataTable'
+import { QueryState } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
-import { BusyNote } from '@/components/common/BusyNote'
-import { Button } from '@/components/ui/button'
-import { Field, Input } from '@/components/ui/input'
 import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useAiConfig, useAsk, useAsks, useRuns, useUsage } from './api'
+import { useAiConfig, useRuns, useUsage } from './api'
+import { AskChat } from './AskChat'
 import ActivityPanel from './ActivityPanel'
 import ResearchUsage from './ResearchUsage'
-import { ActionError, ToSettings, useAiGate } from './parts'
+import { useAiGate } from './parts'
 import { budgetPct } from './Budget'
-import type { AiRun, AskResult, Usage } from './types'
-
-// The box's limit for a question (modules/ai ask.go askQuestionMax; POST /ai/ask refuses longer with invalid_question).
-const ASK_MAX = 500
-const SUGGESTED = ['rdp', 'unapproved', 'confirmed', 'nas', 'camera', 'oldOs'] as const
+import type { AiRun, Usage } from './types'
 
 export default function AssistantPage() {
   const { t } = useTranslation('ai')
@@ -36,8 +29,7 @@ export default function AssistantPage() {
   const status = gate.state === 'off' ? t('page.titleOff')
     : gate.state === 'unconfigured' ? null
       : u ? t('page.title', { used: fmtNumber(u.month.total), cap: fmtNumber(u.monthly_budget) }) : null
-  const tabs: PageTab[] = [{ id: 'ask', label: t('page.tabAsk'), panel: <Ask q={q} setQ={setQ} /> }]
-  if (on) tabs.push({ id: 'history', label: t('page.tabHistory'), panel: <History /> })
+  const tabs: PageTab[] = [{ id: 'ask', label: t('page.tabAsk'), panel: <AskChat q={q} setQ={setQ} /> }]
   // AI not connected and never run: a 0/cap gauge and an empty log only add noise; the empty screen in the Ask tab already says what to do.
   // While loading the Usage tab is still there: the tab count changing 1 → 2 would rebuild the Ask tab and lose what the user is typing.
   if (gate.state !== 'off' && !(gate.state === 'unconfigured' && u && u.month.total === 0)) {
@@ -52,157 +44,6 @@ export default function AssistantPage() {
       ) : null}
       <PageTabs label={t('page.tabs')} tabs={tabs} />
     </>
-  )
-}
-
-function Ask({ q, setQ }: { q: string; setQ: (v: string) => void }) {
-  const { t } = useTranslation('ai')
-  const gate = useAiGate('operator', 'ask-my-data')
-  const ask = useAsk()
-  const asks = useAsks(gate.state !== 'off' && gate.state !== 'loading')
-  const result = ask.data ?? asks.data?.items[0] ?? null
-  // A failed Ask is said where its answer would be, with the question, not above it with an older answer below.
-  const failed = !ask.isPending && ask.error ? ask.error : null
-  const long = q.length > ASK_MAX
-
-  function run(text: string) {
-    if (!text.trim() || text.length > ASK_MAX) return
-    ask.mutate(text)
-  }
-
-  if (gate.state === 'off') return <Section title={t('ask.title')}><ModuleOff module="ai" /></Section>
-  return (
-    <Section title={t('ask.title')} description={t('ask.description')} info={t('ask.descriptionInfo')} stories={['S-AI-5']}>
-      {gate.state === 'unconfigured' || gate.state === 'unassigned' ? (
-        <EmptyState title={t(`gate.${gate.text}`)} info={t(`gate.${gate.text}Info`, { defaultValue: '' }) || undefined}>{t(`gate.${gate.text}Body`)} <ToSettings state={gate.text} job="ask-my-data" /></EmptyState>
-      ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-          <form className="grid grid-cols-[minmax(0,1fr)] gap-3" onSubmit={(e) => { e.preventDefault(); run(q) }}>
-            <Field label={t('ask.label')} htmlFor="ai-q" hint={t('ask.hint')} info={t('ask.hintInfo')} error={long ? t('ask.tooLong', { max: ASK_MAX, n: q.length }) : undefined}>
-              <div className="flex flex-wrap gap-2">
-                <Input id="ai-q" className="min-w-0 flex-1 basis-72" value={q} onChange={(e) => setQ(e.target.value)} maxLength={ASK_MAX} placeholder={t('ask.placeholder')} disabled={!gate.canRun} aria-invalid={long ? true : undefined} aria-describedby={long ? 'ai-q-error' : q.length >= ASK_MAX * 0.8 ? 'ai-q-hint ai-q-count' : 'ai-q-hint'} />
-                <Button type="submit" variant="primary" disabled={!gate.canRun || q.trim().length < 3 || long} busy={ask.isPending} busyLabel={t('common:busy.asking')} title={gate.reason}>{t('ask.submit')}</Button>
-              </div>
-            </Field>
-            {q.length >= ASK_MAX * 0.8 && !long ? <p id="ai-q-count" className="-mt-2 text-caption text-muted">{t('ask.count', { n: q.length, max: ASK_MAX })}</p> : null}
-            {/* Folded: one line to open the suggestions, so the page starts with the question box. */}
-            <details className="group text-meta">
-              <summary className="w-fit cursor-pointer text-muted hover:text-ink">{t('ask.suggested')}</summary>
-              <div role="group" aria-label={t('ask.suggested')} className="mt-2 flex flex-wrap items-center gap-2">
-                {SUGGESTED.map((k) => (
-                  <Button key={k} size="sm" className="h-auto min-h-8 whitespace-normal py-1 text-left" disabled={!gate.canRun || ask.isPending} busy={ask.isPending && ask.variables === t(`ask.q.${k}`)} busyLabel={t('common:busy.asking')} title={gate.reason} onClick={() => { setQ(t(`ask.q.${k}`)); run(t(`ask.q.${k}`)) }}>{t(`ask.q.${k}`)}</Button>
-                ))}
-              </div>
-            </details>
-          </form>
-          {/* A question can take up to two minutes (modules/ai askDefaultTimeout); say so while it runs */}
-          <BusyNote busy={ask.isPending}>{t('ask.working')}</BusyNote>
-          {failed ? (
-            <div className="grid gap-2" role="region" aria-label={t('ask.answerFor', { q: ask.variables ?? '' })}>
-              <p className="text-sm"><span className="text-muted">{t('ask.you')}</span> {ask.variables}</p>
-              <p className="text-sm font-medium">{t('ask.failed')}</p>
-              <ActionError error={failed} />
-            </div>
-          ) : null}
-          {result && !ask.isPending && !failed ? <Answer r={result} /> : null}
-          {!result && !ask.isPending && !failed ? <p className="text-sm text-muted">{t('ask.empty')}</p> : null}
-        </div>
-      )}
-    </Section>
-  )
-}
-
-/** Past questions, newest first, each opens with its answer; a text filter narrows the list (the box keeps the last few it answered). */
-function History() {
-  const { t } = useTranslation('ai')
-  const gate = useAiGate('operator', 'ask-my-data')
-  const asks = useAsks(gate.state !== 'off' && gate.state !== 'loading')
-  const [filter, setFilter] = useState('')
-  const [openId, setOpenId] = useState<string | null>(null)
-  return (
-    <Section label={t('history.title')} description={t('history.description')}>
-      <QueryState query={asks}>
-        {(d) => {
-          const items = [...d.items].sort((a, b) => b.asked_at.localeCompare(a.asked_at))
-          if (!items.length) return <p className="text-sm text-muted">{t('history.empty')}</p>
-          const needle = filter.trim().toLowerCase()
-          const rows = needle ? items.filter((a) => a.question.toLowerCase().includes(needle)) : items
-          return (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-              <Field label={t('history.filter')} htmlFor="ai-history-filter">
-                <Input id="ai-history-filter" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} />
-              </Field>
-              {rows.length ? (
-                <ul className="grid gap-2">
-                  {rows.map((a) => {
-                    const open = openId === a.id
-                    return (
-                      <li key={a.id} className="grid gap-3 rounded-md border border-rule p-2">
-                        <button type="button" aria-expanded={open} className="flex flex-wrap items-baseline justify-between gap-x-3 text-left text-sm" onClick={() => setOpenId(open ? null : a.id)}>
-                          <span className="font-medium">{a.question}</span><span className="text-meta text-muted">{fmtDateTime(a.asked_at)}</span>
-                        </button>
-                        {open ? <Answer r={a} /> : null}
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : <p className="text-sm text-muted">{t('history.noMatch', { q: filter.trim() })}</p>}
-            </div>
-          )
-        }}
-      </QueryState>
-    </Section>
-  )
-}
-
-function Answer({ r }: { r: AskResult }) {
-  const { t } = useTranslation('ai')
-  const admin = useCan('admin') // the Memory tab is the administrator's (S-AI-7)
-  const cols: ColumnDef<{ href?: string; cells: string[] }>[] = (r.table?.columns ?? []).map((c, i) => ({
-    id: `c${i}`, header: c, accessorFn: (row: { cells: string[] }) => row.cells[i] ?? '',
-    cell: ({ row }: { row: { original: { href?: string; cells: string[] } } }) => (i === 0 && row.original.href ? <Link to={row.original.href} className="text-accent underline-offset-4 hover:underline">{row.original.cells[0]}</Link> : row.original.cells[i]),
-  }))
-  const hooks = r.hooks ?? []
-  // Only a stopped question means the AI was not asked; a stopped answer means it answered and the answer was held back. A tool result
-  // a hook held back is not either: the AI answered without it (beta 0.1.0-beta.1 item 19).
-  const stopped = (step: string) => hooks.some((h) => h.step === step && h.action !== 'mask')
-  const refused = stopped('question') ? 'refused' : stopped('answer') ? 'answerHeld' : null
-  const blocked = hooks.some((h) => h.action !== 'mask')
-  return (
-    <div className="grid gap-4" aria-label={t('ask.answerFor', { q: r.question })} role="region">
-      <p className="text-sm"><span className="text-muted">{t('ask.you')}</span> {r.question}</p>
-      {refused ? (
-        <Notice tone="warn" role="alert" className="mb-0" title={t(`ask.${refused}`)}>
-          {r.answer.map((p, i) => <p key={i} className="text-ink">{p}</p>)}
-        </Notice>
-      ) : (
-        <AiBlock model={`${r.model} (${r.profile})`} tokens={r.tokens} citations={r.citations}>
-          {r.answer.map((p, i) => <p key={i}>{p}</p>)}
-        </AiBlock>
-      )}
-      {r.memories_suggested > 0 ? <p className="text-meta">{t('logs.suggested', { count: r.memories_suggested })} {admin ? <Link to="/settings/ai?tab=memory" className="text-accent underline underline-offset-4">{t('logs.suggestedLink')}</Link> : null}</p> : null}
-      {hooks.length ? (
-        <Card level={3} title={t('ask.hooksTitle')} className="text-sm">
-          <ul aria-label={t('ask.hooksTitle')} className="grid gap-1.5">
-            {hooks.map((h, i) => <li key={i} className="flex flex-wrap items-center gap-2"><Chip tone={h.action === 'block' ? 'danger' : h.action === 'mask' ? 'warn' : 'accent'}>{t(`harness.hooks.action.${h.action}`)}</Chip><span className="font-medium">{h.name}</span><span className="text-muted">{t(`ask.step.${h.step}`, { tool: h.tool ?? '' })}</span><span className="text-muted">{h.message}</span></li>)}
-          </ul>
-          {blocked ? <p className="mt-2 text-meta text-muted">{t('ask.hooksHint')} {admin ? <Link to="/settings/ai?tab=hooks" className="text-accent underline underline-offset-4">{t('ask.hooksLink')}</Link> : null}</p> : null}
-        </Card>
-      ) : null}
-      {r.table ? (
-        <div>
-          <h3 className="mb-1 text-sm font-medium">{t('ask.tableTitle', { n: r.table.rows.length })}</h3>
-          <p className="mb-2 text-meta text-muted">{t('ask.tableNote')}</p>
-          <DataTable urlKey="ask-answer" caption={t('ask.tableCaption', { q: r.question })} data={r.table.rows} columns={cols} pageSize={20} />
-        </div>
-      ) : null}
-      {refused === 'refused' ? null : <Card level={3} title={t('ask.toolsTitle')}>
-        <p className="mb-2 text-meta text-muted">{t('ask.toolsNote')}</p>
-        <ul className="grid gap-1 text-meta">
-          {r.tool_calls.map((c, i) => <li key={i} className="flex flex-wrap gap-x-2"><code className="font-mono text-meta">{c.tool}({c.args})</code><span className="text-muted">{t('ask.toolResult', { result: c.result })}</span></li>)}
-        </ul>
-      </Card>}
-    </div>
   )
 }
 

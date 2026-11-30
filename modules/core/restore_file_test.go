@@ -217,12 +217,12 @@ func TestRestoreFromAFileIsRecordedWithTheBackupsDate(t *testing.T) {
 	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: b.BackupID, PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
 	// the run's end is its status: the audit row and the run status are written by separate steps, so waiting for the row
 	// alone could read the run before it was marked done
-	eventuallyOS(t, "the restore run done", func() bool { return e.admin.get("/core/data/restore/run").str("status") == "done" })
+	eventuallyOS(t, "the restore run done", func() bool { return e.freshAdmin().get("/core/data/restore/run").str("status") == "done" })
 	eventuallyOS(t, "the restore recorded in the restored database", func() bool { return e.count("data.restore_done") == 1 })
 	if d := e.auditDetails("data.restore_done"); len(d) != 1 || !strings.Contains(d[0], "the backup from 1 Nov 2026") {
 		t.Errorf("data.restore_done detail = %q, want the backup's own date", d)
 	}
-	if got := e.admin.get("/core/data/restore/run"); got.str("id") != "rn_restore1" || got.str("status") != "done" || got.str("backup_created_at") != "2026-11-01T08:30:00Z" {
+	if got := e.freshAdmin().get("/core/data/restore/run"); got.str("id") != "rn_restore1" || got.str("status") != "done" || got.str("backup_created_at") != "2026-11-01T08:30:00Z" {
 		t.Fatalf("run = %s", got.Raw)
 	}
 }

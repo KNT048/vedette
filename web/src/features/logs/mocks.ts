@@ -94,6 +94,8 @@ const retention = collection<{ days: number }>('logs_retention', () => ({ days: 
 // The storage limit (bytes, null = no limit). What is kept follows from it: a FortiGate that writes about 290 MB a day fills 4 GB in
 // about 13 days of the 30 kept, so the page shows the limit as the reason (the case of a real box, #1553).
 const storage = collection<{ max_bytes: number | null }>('logs_storage', () => ({ max_bytes: 4e9 }))
+// A pause of storing (the disk nearly full for reasons other than the logs); null = lines are stored. A test sets it.
+export const logsPausedStore = collection<{ since: string; lines_dropped: number } | null>('logs_paused', () => null)
 const DISK = { total: 500e9, free: 212e9, floor: 20e9 }
 const RATE_PER_DAY = 290e6
 function kept() {
@@ -105,7 +107,7 @@ function kept() {
   const cut = natural > cap ? { by: max_bytes === null || room < max_bytes ? 'disk' as const : 'limit' as const, at: new Date(Date.now() - 40 * 60e3).toISOString() } : null
   return {
     max_bytes, logs_used_bytes: Math.round(used), logs_bytes: Math.round(used * 1.02), disk_free_bytes: DISK.free, disk_total_bytes: DISK.total, disk_floor_bytes: DISK.floor,
-    oldest_line_at: new Date(Date.now() - (used / RATE_PER_DAY) * 86400e3).toISOString(), space_cut: cut, paused: null,
+    oldest_line_at: new Date(Date.now() - (used / RATE_PER_DAY) * 86400e3).toISOString(), space_cut: cut, paused: logsPausedStore.get(),
   }
 }
 const siem = collection<Omit<SiemConfig, 'secret_last4' | 'secret_lost'> & { secret: string }>('logs_siem', () => ({

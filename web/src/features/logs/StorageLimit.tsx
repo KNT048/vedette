@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Input, Label } from '@/components/ui/input'
 import { Notice } from '@/components/common/PageHeader'
 import { InfoLine } from '@/components/common/InfoLine'
-import { fmtDate } from '@/lib/format'
+import { fmtDate, fmtNumber, fmtWhen } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useSetStorageLimit } from './api'
 import { GB, PRESETS, estimate, gbText, keptNow, toDelete, type Storage } from './storage'
@@ -28,6 +28,15 @@ export function KeptLine({ s }: { s: Storage }) {
       <span data-testid="logs-kept">{t('storage.keptLine', { kept, why })}</span>
     </InfoLine>
   )
+}
+
+/** "Not storing new log lines since 14:05: the disk is nearly full (1,204 lines dropped). Free disk space to resume." Shown while the box
+ *  pauses storing because the disk is nearly full for reasons other than the logs; the details are behind the info icon. */
+export function PausedNotice({ s }: { s: Storage }) {
+  const { t } = useTranslation('logs')
+  if (!s.paused) return null
+  const p = s.paused
+  return <Notice tone="warn" role="status" className="max-w-xl" data-testid="logs-paused" title={t('storage.paused', { time: fmtWhen(p.since), count: p.lines_dropped, n: fmtNumber(p.lines_dropped) })} info={t('storage.pausedInfo')} />
 }
 
 /** The row "Storage limit  4 GB  Change"; Change opens the dialog (an admin's). */

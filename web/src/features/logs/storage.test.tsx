@@ -7,6 +7,7 @@ import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { server } from '@/test/server'
 import { auditStore } from '@/mocks/stores'
 import { estimate, keptNow, toDelete, type Storage } from './storage'
+import { logsPausedStore } from './mocks'
 
 afterEach(async () => {
   toast.dismiss()
@@ -121,6 +122,22 @@ describe('logs: the storage limit on the Retention tab (S-LOG-1)', () => {
     await userEvent.click(within(dlg).getByRole('radio', { name: '8 GB' }))
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('The storage limit must be from 1 GB to 100,000 GB, or no limit.')
+  })
+
+  it('while storing is paused, one warning line says since when and how many lines were dropped, details behind the info icon', async () => {
+    expect(document.querySelector('[data-testid="logs-paused"]')).toBeNull()
+    logsPausedStore.set({ since: new Date(Date.now() - 5 * 60_000).toISOString(), lines_dropped: 1204 })
+    renderApp('/logs?tab=retention')
+    const line = await screen.findByTestId('logs-paused')
+    expect(within(line).getByText(/^Not storing new log lines since .+: the disk is nearly full \(1,204 lines dropped\)\. Free disk space to resume\.$/)).toBeInTheDocument()
+    expect(within(line).getByRole('button')).toBeInTheDocument()
+    await expectNoA11yViolations(line)
+  })
+
+  it('no warning line while lines are stored', async () => {
+    renderApp('/logs?tab=retention')
+    await screen.findByTestId('logs-kept')
+    expect(screen.queryByTestId('logs-paused')).not.toBeInTheDocument()
   })
 
   it('a viewer sees the limit but cannot change it', async () => {

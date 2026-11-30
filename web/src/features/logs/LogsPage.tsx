@@ -27,7 +27,7 @@ import { fetchOlderEvents, useBadConnections, useDigest, useEvents, useSetRetent
 import { CATALOG } from './catalog'
 import { LAN_RANGE } from './places'
 import { BoxCertificate, ConfigDialog, DeleteDialog, SourceFormDialog } from './SourceDialogs'
-import { KeptLine, StorageLimitRow } from './StorageLimit'
+import { KeptLine, PausedNotice, StorageLimitRow } from './StorageLimit'
 import { ratePerDay } from './storage'
 import type { IocPair, EventsResponse, EventWindow, LogEvent, LogSource, NewItem, Proto, SourcesResponse, SpikeItem } from './types'
 import { ListToolbar, RowTitle } from '@/components/common/ListParts'
@@ -434,6 +434,7 @@ function RetentionSection({ s, linesPerHour }: { s: SourcesResponse; linesPerHou
   const freeBytes = s.disk_free_bytes ?? null
   return (
     <Section id="retention" label={t('retention.title')} description={rate !== null || linesPerHour > 0 ? t('retention.description', { days, size }) : t('retention.descriptionNone')}>
+      <PausedNotice s={s} />
       <Card className="max-w-xl">
       <Field label={t('retention.label')} htmlFor="ret-days" className="max-w-xs">
         <Select id="ret-days" value={days} disabled={!isAdmin || set.isPending} title={isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })}

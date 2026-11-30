@@ -7,7 +7,7 @@ export const GB = 1e9
 export const PRESETS = [2, 4, 8, 16, 32] as const
 
 /** The storage fields of GET /logs/sources; each may be missing from an older box or a test. */
-export type Storage = Pick<SourcesResponse, 'retention_days'> & Partial<Pick<SourcesResponse, 'max_bytes' | 'logs_used_bytes' | 'logs_bytes' | 'disk_free_bytes' | 'disk_floor_bytes' | 'oldest_line_at' | 'space_cut'>>
+export type Storage = Pick<SourcesResponse, 'retention_days'> & Partial<Pick<SourcesResponse, 'max_bytes' | 'logs_used_bytes' | 'logs_bytes' | 'disk_free_bytes' | 'disk_floor_bytes' | 'oldest_line_at' | 'space_cut' | 'paused'>>
 
 /** Bytes in decimal gigabytes, as the page prints sizes: "4 GB", "12.5 GB", "0.4 GB". */
 export function gbText(n: number) {

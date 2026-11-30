@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -41,11 +42,37 @@ type world struct {
 	reg  *modreg.Registry
 	h    *core.APIHandlers
 	api  http.Handler
-	logs *bytes.Buffer
+	logs *logBuffer
 	// conns is the store behind /core/connections; inUse is what the response module would answer to "is a change still
 	// in force" for every connection.
 	conns *conn.Service
 	inUse atomic.Bool
+}
+
+// logBuffer is the process log of a world. Every logger of the world writes into it, each through its own slog
+// handler (each with its own lock), and a handler restarted in a test (newHandlers) keeps background followers of the
+// previous one running until cleanup: the buffer takes one lock per write and per read so that they never interleave.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *logBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *logBuffer) Len() int {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Len()
 }
 
 // What the stand-ins of the other modules know: the address of the box and the one device of the inventory.
@@ -69,7 +96,7 @@ func newWorldWith(t *testing.T, tune func(*core.HandlersConfig), modify ...func(
 func newWorldKind(t *testing.T, containerOnly bool, tune func(*core.HandlersConfig), modify ...func(*auth.Config)) *world {
 	t.Helper()
 	env := authtest.New(t, modify...)
-	logs := &bytes.Buffer{}
+	logs := &logBuffer{}
 	log := slog.New(slog.NewTextHandler(logs, nil))
 	reg, err := modreg.New(t.Context(), modreg.Config{DB: env.DB, Audit: env.Audit, Manifests: modules.Manifests, Version: "test", Clock: env.Clock.Now, Log: log, ContainerOnly: containerOnly})
 	if err != nil {

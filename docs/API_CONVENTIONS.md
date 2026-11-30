@@ -567,7 +567,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `too_many_codes` | 429 | Too many codes were sent in the last hour. Try again later. | module core (shared validator) |
 | `too_many_nodes` | 429 | This enrollment token already has the most machines it can have. Revoke it and make a new one. | `POST /intake/osquery/enroll` when the token already has 500 machines or the box already has 5,000 machines (agent-intake INV-14; with `retry_after` 3600 and `Retry-After`); machine to machine, osquery only logs and retries |
 
-#### HTTP 502 (27 codes)
+#### HTTP 502 (29 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|

@@ -236,7 +236,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 		if agentList && pl.home != "" {
 			if i := slices.IndexFunc(cands, func(c lineCand) bool { return c.id == pl.home }); i >= 0 && pl.open(pl.home, k) {
 				c := cands[i]
-				if k != "" && c.install != k && !slices.ContainsFunc(cands, func(o lineCand) bool { return o.install == k }) {
+				if k != "" && c.install != k && !weaker(k, c.install) && !slices.ContainsFunc(cands, func(o lineCand) bool { return o.install == k }) {
 					// the same build under another key (another mirror, a repository it moved to): the line takes it
 					if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, c.id); err != nil {
 						return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
@@ -266,7 +266,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 			}
 			lineID, claim = pickLine(blank, "", first, nil, nil)
 		}
-		if claim {
+		if claim && !weaker(k, installOfLine(cands, lineID)) {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, lineID); err != nil {
 				return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
 			}

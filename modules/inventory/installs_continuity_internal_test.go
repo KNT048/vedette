@@ -75,15 +75,15 @@ func TestInstalls_APackageOfNoStatedOriginAndAProgramAreTwoLines(t *testing.T) {
 	r := newInstallRig(t)
 	program := observe.Software{Display: "acme-db", Vendor: "acme", Product: "acme-db", Version: "2.3.0", Confidence: 0.9}
 	dev := r.list("192.0.2.41", observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}))
-	had := r.acme(dev)[""].id
+	had := r.acme(dev)["package:acme-db"].id
 	r.b.now = r.b.now.Add(time.Hour)
 	r.list("192.0.2.41", observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}), program)
 	got := r.acme(dev)
-	if len(got) != 2 || got[""].id != had || got[""].pkg != "2.0.1-1" || got["upstream"].version != "2.3.0" {
+	if len(got) != 2 || got["package:acme-db"].id != had || got["package:acme-db"].pkg != "2.0.1-1" || got["upstream"].version != "2.3.0" {
 		t.Errorf("a device that had the package: %+v, want the package on line %s and the program on its own", got, had)
 	}
 	fresh := r.list("192.0.2.42", observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}), program)
-	if got := r.acme(fresh); len(got) != 2 || got[""].pkg != "2.0.1-1" || got["upstream"].version != "2.3.0" {
+	if got := r.acme(fresh); len(got) != 2 || got["package:acme-db"].pkg != "2.0.1-1" || got["upstream"].version != "2.3.0" {
 		t.Errorf("a new device: %+v, want two lines", got)
 	}
 	r.b.checks()

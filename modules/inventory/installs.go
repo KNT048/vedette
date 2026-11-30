@@ -45,19 +45,28 @@ import (
 // findings move the findings of the build that moved.
 
 // Installation keys (installOf): the distribution's own build, a program read outside any package. A vendor's build is "repo:<host>",
-// "vendor:<name>" or installVendor.
+// "vendor:<name>" or installVendor. A package whose builder is not stated is "package:<source package>" (installPackage).
 const (
 	installDistro   = "distro"
 	installUpstream = "upstream"
 	installVendor   = "vendor"
+	installPackage  = "package:"
 	maxInstall      = 120
 )
 
 // installOf is the installation a reading is of, from what the reading stores: its source, whether it was read from a package
-// database and who built the package (pkg_meta). Only an agent tells installations apart; any other reading, and an agent's package
-// whose builder is not known, is "" (not known: it attaches by version, pickLine rule 2). A dist-upgrade does not change "distro" (one
-// device runs one distribution), and the version is never part of the key.
-func installOf(source string, packaged bool, meta string) string {
+// database, its source package and who built the package (pkg_meta). Only an agent tells installations apart; any other reading is ""
+// (not known: it attaches by version, pickLine rule 2). A dist-upgrade does not change "distro" (one device runs one distribution), and
+// the version is never part of the key.
+//
+// An agent's package whose builder is not stated is the installation of its source package ("package:openjdk-17"). Who built a deb
+// is known only from the apt archive that holds its version, which osquery's deb_packages does not read, so on such an agent a
+// distribution's package and a vendor repository's (openjdk-17 and temurin-17-jre) say nothing of who built them. They are still two
+// installations: a package manager installs one version of one package name at a time, and the binaries of one source are joined
+// into one item (agent-intake mapPackages). A source package says nothing of who built it either: a vendor's rebuild under the
+// distribution's name replaces the distribution's package, so it is one installation, as it is on the machine. A package whose
+// source is not kept (a release no package database row stated well) is "".
+func installOf(source string, packaged bool, pkgSource, meta string) string {
 	if !agentSource(source) {
 		return ""
 	}
@@ -76,6 +85,84 @@ func installOf(source string, packaged bool, meta string) string {
 			return clip("vendor:"+who, maxInstall)
 		}
 		return installVendor
+	}
+	if pkgSource != "" {
+		return clip(installPackage+pkgSource, maxInstall)
+	}
+	return ""
+}
+
+// settlePackages settles the source-package installations of an agent's list ("package:<source>", installOf) before it is placed:
+//   - packages of one product and train at one version are one installation, the smallest key: one product's binaries built from two
+//     sources of the distribution at one release (grub2 and grub2-unsigned), which the agent's mapper already sends as one item;
+//   - a packaged item whose source package is not kept ("": a row whose release the package database did not state well) is the
+//     one package of its product and train the list names: one of that package's binaries. Beside two such packages, or beside a
+//     build whose builder is stated, it stays "" (pickLine rule 2).
+func settlePackages(list []listed) {
+	type group struct{ key, line, version string }
+	same := map[group]string{}
+	for _, l := range list {
+		if strings.HasPrefix(l.id.install, installPackage) {
+			g := group{l.id.productKey, l.id.line, l.reading.Version}
+			if k, ok := same[g]; !ok || l.id.install < k {
+				same[g] = l.id.install
+			}
+		}
+	}
+	keys := map[group]map[string]bool{}
+	for i, l := range list {
+		if strings.HasPrefix(l.id.install, installPackage) {
+			list[i].id.install = same[group{l.id.productKey, l.id.line, l.reading.Version}]
+		}
+		if k := list[i].id.install; k != "" {
+			g := group{l.id.productKey, l.id.line, ""}
+			if keys[g] == nil {
+				keys[g] = map[string]bool{}
+			}
+			keys[g][k] = true
+		}
+	}
+	for i, l := range list {
+		if l.id.install != "" || !l.reading.Packaged || !agentSource(l.reading.Source) {
+			continue
+		}
+		if ks := keys[group{l.id.productKey, l.id.line, ""}]; len(ks) == 1 {
+			if k := slices.Collect(maps.Keys(ks))[0]; strings.HasPrefix(k, installPackage) {
+				list[i].id.install = k
+			}
+		}
+	}
+}
+
+// onePackagePerVersion makes the source-package keys of one version one installation, the smallest key, as settlePackages does for a
+// list: keys[i] is the installation of a line's reading at versions[i].
+func onePackagePerVersion(keys, versions []string) {
+	least := map[string]string{}
+	for i, k := range keys {
+		if strings.HasPrefix(k, installPackage) {
+			if have, ok := least[versions[i]]; !ok || k < have {
+				least[versions[i]] = k
+			}
+		}
+	}
+	for i, k := range keys {
+		if strings.HasPrefix(k, installPackage) {
+			keys[i] = least[versions[i]]
+		}
+	}
+}
+
+// weaker says whether installation key k says less than a line's key have: a source package ("package:x") against who built the
+// build (distro, repo:, vendor). A build whose builder is no longer stated (its version left the apt lists, a hand-installed upgrade)
+// keeps the line's key; a stated builder replaces a source package.
+func weaker(k, have string) bool {
+	return strings.HasPrefix(k, installPackage) && have != "" && !strings.HasPrefix(have, installPackage)
+}
+
+// installOfLine is the installation of line id among cands, "" when it is not one of them.
+func installOfLine(cands []lineCand, id string) string {
+	if i := slices.IndexFunc(cands, func(c lineCand) bool { return c.id == id }); i >= 0 {
+		return cands[i].install
 	}
 	return ""
 }
@@ -250,23 +337,27 @@ func installsOn(ctx context.Context, tx *sql.Tx, lines []string, pl *placing) (m
 	if err != nil {
 		return nil, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.source, r.instance, r.addr_id, r.packaged, ifnull(r.pkg_meta, '') FROM inv_software_reading r
+	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.source, r.instance, r.addr_id, r.packaged, ifnull(r.pkg_source, ''), ifnull(r.pkg_meta, ''), ifnull(r.version, '') FROM inv_software_reading r
 		WHERE r.software_id IN (SELECT value FROM json_each(?))`, string(list))
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read software readings: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string][]string{}
+	out, versions := map[string][]string{}, map[string][]string{}
 	for rows.Next() {
-		var line, source, inst, addr, meta string
+		var line, source, inst, addr, pkgSource, meta, version string
 		var packaged bool
-		if err := rows.Scan(&line, &source, &inst, &addr, &packaged, &meta); err != nil {
+		if err := rows.Scan(&line, &source, &inst, &addr, &packaged, &pkgSource, &meta, &version); err != nil {
 			return nil, fmt.Errorf("inventory: read software readings: %w", err)
 		}
 		if pl != nil && pl.replaces != nil && pl.replaces(source, inst, addr) {
 			continue
 		}
-		out[line] = append(out[line], installOf(source, packaged, meta))
+		out[line] = append(out[line], installOf(source, packaged, pkgSource, meta))
+		versions[line] = append(versions[line], version)
+	}
+	for line, keys := range out {
+		onePackagePerVersion(keys, versions[line])
 	}
 	return out, rows.Err()
 }
@@ -328,7 +419,7 @@ func devicesToSplit(ctx context.Context, q querier) ([]string, error) {
 		return nil, err
 	}
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT s.asset_id FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
-		WHERE r.source IN (SELECT value FROM json_each(?1)) AND (s.install = '' AND (r.packaged = 0 OR r.pkg_meta IS NOT NULL)
+		WHERE r.source IN (SELECT value FROM json_each(?1)) AND (s.install = '' AND (r.packaged = 0 OR r.pkg_meta IS NOT NULL OR r.pkg_source IS NOT NULL)
 			OR EXISTS (SELECT 1 FROM inv_software_reading g WHERE g.software_id = s.id AND g.source IN (SELECT value FROM json_each(?1))
 				AND (g.source, g.instance, g.addr_id) <> (r.source, r.instance, r.addr_id)))
 		ORDER BY s.asset_id`, string(agents))
@@ -399,10 +490,23 @@ func installLines(ctx context.Context, q querier, assetID string, ids []string) 
 			return nil, fmt.Errorf("inventory: read software readings: %w", err)
 		}
 		if i, ok := at[line]; ok {
-			lines[i].readings = append(lines[i].readings, installReading{r: r, ev: ev(), install: installOf(r.Source, r.Packaged, meta)})
+			lines[i].readings = append(lines[i].readings, installReading{r: r, ev: ev(), install: installOf(r.Source, r.Packaged, r.PkgSource, meta)})
 		}
 	}
-	return lines, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, l := range lines {
+		keys, versions := make([]string, len(l.readings)), make([]string, len(l.readings))
+		for j, hr := range l.readings {
+			keys[j], versions[j] = hr.install, hr.r.Version
+		}
+		onePackagePerVersion(keys, versions)
+		for j := range l.readings {
+			l.readings[j].install = keys[j]
+		}
+	}
+	return lines, nil
 }
 
 // splitPlan is what splitInstalls does to one line: the installation it takes ("" leaves it), and the readings of each other
@@ -617,7 +721,7 @@ func lineBuild(r Reading, install string) lifecycle.LineBuild {
 
 // buildsOn is every reading of a line as a LineSplit names it.
 func buildsOn(ctx context.Context, tx *sql.Tx, lineID string) ([]lifecycle.LineBuild, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT r.source, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.packaged, ifnull(r.pkg_meta, '') FROM inv_software_reading r
+	rows, err := tx.QueryContext(ctx, `SELECT r.source, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.packaged, ifnull(r.pkg_source, ''), ifnull(r.pkg_meta, '') FROM inv_software_reading r
 		WHERE r.software_id = ? ORDER BY r.source, r.instance, r.addr_id`, lineID)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read software readings: %w", err)
@@ -627,10 +731,10 @@ func buildsOn(ctx context.Context, tx *sql.Tx, lineID string) ([]lifecycle.LineB
 	for rows.Next() {
 		var r Reading
 		var meta string
-		if err := rows.Scan(&r.Source, &r.Version, &r.PkgVersion, &r.Packaged, &meta); err != nil {
+		if err := rows.Scan(&r.Source, &r.Version, &r.PkgVersion, &r.Packaged, &r.PkgSource, &meta); err != nil {
 			return nil, fmt.Errorf("inventory: read software readings: %w", err)
 		}
-		out = append(out, lineBuild(r, installOf(r.Source, r.Packaged, meta)))
+		out = append(out, lineBuild(r, installOf(r.Source, r.Packaged, r.PkgSource, meta)))
 	}
 	return out, rows.Err()
 }

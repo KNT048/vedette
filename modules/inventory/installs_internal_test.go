@@ -159,10 +159,11 @@ func (r *installRig) merged(ip string) (asset, line string) {
 	r.t.Helper()
 	asset = r.list(ip, observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}), acmeDB("2.1.0", "2.1.0-1acme1", observe.PkgMeta{}))
 	got := r.acme(asset)
-	if len(got) != 1 || len(got[""].readings) != 2 {
+	if len(got) != 1 || len(got[installPackage+"acme-db"].readings) != 2 {
 		r.t.Fatalf("the test needs one line holding both builds, got %+v", got)
 	}
-	line = got[""].id
+	line = got[installPackage+"acme-db"].id
+	r.exec(`UPDATE inv_software SET install = '' WHERE id = ?`, line)
 	r.exec(`UPDATE inv_software_reading SET pkg_meta = ? WHERE software_id = ? AND pkg_version = '2.0.1-1'`, metaJSON(distroBuild), line)
 	r.exec(`UPDATE inv_software_reading SET pkg_meta = ? WHERE software_id = ? AND pkg_version = '2.1.0-1acme1'`, metaJSON(acmeRepo), line)
 	return asset, line
@@ -171,25 +172,29 @@ func (r *installRig) merged(ip string) (asset, line string) {
 func TestInstallOf(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		source   string
-		packaged bool
-		meta     observe.PkgMeta
-		want     string
+		source    string
+		packaged  bool
+		pkgSource string
+		meta      observe.PkgMeta
+		want      string
 	}{
-		{"osquery", true, distroBuild, "distro"},
-		{"osquery", true, acmeRepo, "repo:pkg.acme.example"},
-		{"box", true, observe.PkgMeta{Origin: observe.OriginVendor, Maint: "acme.example"}, "vendor:acme.example"},
-		{"osquery", true, observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Acme Corp"}, "vendor:acme corp"},
-		{"osquery", true, observe.PkgMeta{Origin: observe.OriginVendor, Home: "www.acme.example"}, "vendor:www.acme.example"},
-		{"osquery", true, observe.PkgMeta{Origin: observe.OriginVendor}, "vendor"},
-		{"osquery", true, observe.PkgMeta{Maint: "acme.example"}, ""}, // who built it not decided
-		{"osquery", true, observe.PkgMeta{}, ""},                      // an agent that does not say
-		{"osquery", false, observe.PkgMeta{}, "upstream"},             // a program outside any package
-		{"nmap", true, distroBuild, ""},                               // a scan tells no installation
-		{"manual", false, observe.PkgMeta{}, ""},                      // nor a person's entry
+		{"osquery", true, "acme-db", distroBuild, "distro"},
+		{"osquery", true, "acme-db", acmeRepo, "repo:pkg.acme.example"},
+		{"box", true, "", observe.PkgMeta{Origin: observe.OriginVendor, Maint: "acme.example"}, "vendor:acme.example"},
+		{"osquery", true, "", observe.PkgMeta{Origin: observe.OriginVendor, Vendor: "Acme Corp"}, "vendor:acme corp"},
+		{"osquery", true, "", observe.PkgMeta{Origin: observe.OriginVendor, Home: "www.acme.example"}, "vendor:www.acme.example"},
+		{"osquery", true, "", observe.PkgMeta{Origin: observe.OriginVendor}, "vendor"},
+		// who built it is not stated (osquery reads no apt archive): the package is its own installation
+		{"osquery", true, "acme-db", observe.PkgMeta{Maint: "packages.debian.org"}, "package:acme-db"},
+		{"wazuh", true, "acme-db-server", observe.PkgMeta{}, "package:acme-db-server"},
+		{"osquery", true, "", observe.PkgMeta{Maint: "acme.example"}, ""}, // nor its source package
+		{"osquery", true, "", observe.PkgMeta{}, ""},
+		{"osquery", false, "", observe.PkgMeta{}, "upstream"}, // a program outside any package
+		{"nmap", true, "acme-db", distroBuild, ""},            // a scan tells no installation
+		{"manual", true, "acme-db", observe.PkgMeta{}, ""},    // nor a person's entry
 	} {
-		if got := installOf(c.source, c.packaged, metaJSON(c.meta)); got != c.want {
-			t.Errorf("installOf(%s, %v, %+v) = %q, want %q", c.source, c.packaged, c.meta, got, c.want)
+		if got := installOf(c.source, c.packaged, c.pkgSource, metaJSON(c.meta)); got != c.want {
+			t.Errorf("installOf(%s, %v, %q, %+v) = %q, want %q", c.source, c.packaged, c.pkgSource, c.meta, got, c.want)
 		}
 	}
 }
@@ -305,7 +310,8 @@ func TestInstalls_TheNextListSplitsTheBuildsALineHeld(t *testing.T) {
 	t.Parallel()
 	r := newInstallRig(t)
 	dev := r.list("192.0.2.12", observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}), acmeDB("2.1.0", "2.1.0-1acme1", observe.PkgMeta{}))
-	line := r.acme(dev)[""].id
+	line := r.acme(dev)[installPackage+"acme-db"].id
+	r.exec(`UPDATE inv_software SET install = '' WHERE id = ?`, line) // as a build before one line per installation stored it
 
 	r.b.now = r.b.now.Add(time.Hour)
 	listed := store.FormatTS(r.b.now)
@@ -488,4 +494,75 @@ func TestInstalls_IdentifyingOneOfTwoLinesAgain(t *testing.T) {
 		t.Errorf("%d lines took the new product key, want both", n)
 	}
 	r.b.checks()
+}
+
+// An agent that does not say who built its packages (osquery reads no apt archive) and a device with the distribution's package and a
+// vendor repository's of one product and train (openjdk-17 and temurin-17-jre): two package names are two installations, so two
+// lines, each upgraded on its own.
+func TestInstalls_TwoPackagesOfNoStatedBuilderAreTwoLines(t *testing.T) {
+	t.Parallel()
+	r := newInstallRig(t)
+	const ip = "192.0.2.50"
+	distro := func(v, p string) observe.Software {
+		return acmeAs("acme-db", v, p, observe.PkgMeta{Maint: "packages.debian.org"})
+	}
+	vendor := func(v, p string) observe.Software {
+		return acmeAs("acme-db-vendor", v, p, observe.PkgMeta{Maint: "acme.example"})
+	}
+	dev := r.list(ip, observe.Osquery, distro("2.0.1", "2.0.1-1"), vendor("2.1.0", "2.1.0-0"))
+	got := r.acme(dev)
+	d, v := got["package:acme-db"], got["package:acme-db-vendor"]
+	if len(got) != 2 || d.pkg != "2.0.1-1" || v.pkg != "2.1.0-0" {
+		t.Fatalf("lines %+v, want one per package", got)
+	}
+	if !slices.Equal(d.readings, []string{"osquery  2.0.1-1"}) || !slices.Equal(v.readings, []string{"osquery  2.1.0-0"}) {
+		t.Errorf("readings %v and %v, want each package's own, with no instance", d.readings, v.readings)
+	}
+
+	r.b.now = r.b.now.Add(time.Hour)
+	r.list(ip, observe.Osquery, distro("2.0.2", "2.0.2-1"), vendor("2.1.0", "2.1.0-0"))
+	after := r.acme(dev)
+	if after["package:acme-db"].id != d.id || after["package:acme-db"].pkg != "2.0.2-1" ||
+		after["package:acme-db-vendor"].id != v.id || after["package:acme-db-vendor"].pkg != "2.1.0-0" {
+		t.Errorf("after the distribution's package's update: %+v, want lines %s at 2.0.2-1 and %s still at 2.1.0-0", after, d.id, v.id)
+	}
+	if len(r.splits) != 0 {
+		t.Errorf("a list that names both packages split nothing, the lifecycle was told %+v", r.splits)
+	}
+	r.b.checks()
+}
+
+// A line stored with two packages of no stated builder on it (the second as a reading with its release as instance) is split at
+// start: the package that holds the effective reading keeps the line, the other moves to its own and the lifecycle hears it.
+func TestInstalls_StartSplitsTwoPackagesALineHeld(t *testing.T) {
+	t.Parallel()
+	r := newInstallRig(t)
+	dev := r.list("192.0.2.51", observe.Osquery, acmeDB("2.0.1", "2.0.1-1", observe.PkgMeta{}), acmeDB("2.1.0", "2.1.0-0", observe.PkgMeta{}))
+	stored := r.acme(dev)
+	if len(stored) != 1 {
+		t.Fatalf("the test needs one line holding both packages, got %+v", stored)
+	}
+	var line string
+	for _, l := range stored {
+		line = l.id
+	}
+	r.exec(`UPDATE inv_software SET install = '' WHERE id = ?`, line)
+	r.exec(`UPDATE inv_software_reading SET pkg_source = 'acme-db-vendor' WHERE software_id = ? AND pkg_version = '2.1.0-0'`, line)
+
+	r.start(nil, "")
+	got := r.acme(dev)
+	v, d := got["package:acme-db-vendor"], got["package:acme-db"]
+	if len(got) != 2 || v.id != line || d.id == "" || d.id == line {
+		t.Fatalf("after the start %+v, want the shown (newer) package on line %s and the other on a line of its own", got, line)
+	}
+	if len(r.splits) != 1 || r.splits[0].From != line || r.splits[0].Into != d.id || len(r.splits[0].Moved) != 1 || r.splits[0].Moved[0].Pkg != "2.0.1-1" {
+		t.Errorf("the lifecycle was told %+v, want the 2.0.1-1 package moved from %s to %s", r.splits, line, d.id)
+	}
+	r.b.checks()
+
+	events := r.b.count(`SELECT count(*) FROM inv_software_event`)
+	r.start(nil, "")
+	if n := r.b.count(`SELECT count(*) FROM inv_software_event`); n != events || len(r.splits) != 1 {
+		t.Errorf("a second start changed something: events %d → %d, splits %d", events, n, len(r.splits))
+	}
 }

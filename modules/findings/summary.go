@@ -80,4 +80,9 @@ type summaryState struct {
 	refreshOnce sync.Once
 	refreshing  atomic.Bool   // a refresher runs (overview.go)
 	refreshAsks atomic.Uint64 // the service's writes since the start, as the refresher counts them
+	// under mu: the last request for Home, and the failed computations in a row (the last error, when the next try may start)
+	lastAsked time.Time
+	failures  int
+	lastErr   error
+	retryAt   time.Time
 }

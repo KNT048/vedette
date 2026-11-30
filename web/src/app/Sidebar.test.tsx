@@ -1,6 +1,6 @@
 // docs/UI.md §2 (#842): pinned entries, collapsible groups remembered per user, single-entry groups as plain items, the icon rail,
 // badges from GET /findings/overview.
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -102,6 +102,31 @@ describe('badges from the one overview read', () => {
     const r = await axe.run(await mainNav(), { runOnly: ['label-content-name-mismatch'] })
     expect(r.violations.map((v) => v.nodes.map((n) => n.target.join(' ')).join(', '))).toEqual([])
     expect(nav.getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents 2 high or critical open')
+  })
+})
+
+describe('badges while the box counts newer findings', () => {
+  it('a kept answer is asked again every few seconds on any page, and the badge follows the new counts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const layers = (n: number) => ({ under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: n })
+      let calls = 0
+      server.use(http.get(`${API}/findings/overview`, () => {
+        calls++
+        const n = calls === 1 ? 3 : 2 // the person handled one device's findings: the kept answer still counts 3
+        return HttpResponse.json({ open: { findings: n, by_status: layers(n) }, devices: { total: 3, not_added: 0, by_status: { ...layers(n), possible: 0 }, affected: layers(n) }, input: 0, possible: { possible: 0, proposals: 0, unchecked: 0, settled: 0 }, first: [], trend: [], trend_start: '2026-10-18', generated_at: '2026-11-16T00:00:00Z', incidents: null, alerts: null, stale: calls === 1 })
+      }))
+      renderApp('/incidents')
+      const nav = within(await mainNav())
+      expect(await nav.findByRole('link', { name: 'Findings 3 devices to handle' })).toBeInTheDocument()
+      await vi.advanceTimersByTimeAsync(3_000)
+      expect(await nav.findByRole('link', { name: 'Findings 2 devices to handle' })).toBeInTheDocument()
+      const asked = calls
+      await vi.advanceTimersByTimeAsync(30_000) // fresh now: back to once a minute
+      expect(calls).toBe(asked)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

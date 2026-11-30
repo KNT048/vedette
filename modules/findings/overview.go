@@ -21,10 +21,16 @@ import (
 // GET /findings/overview: Home at a glance, from the same functions as the lists (open findings by status, device statuses, the Needs
 // your input queue, the fix blocks). Computing it reads every finding of the box (about a second on a small box, many more while a
 // match pass runs), so a person's request never waits for it once one answer exists: the last answer is kept (in memory and in
-// fnd_overview_kept, across a restart) and served at once; a new one is computed in the background after every committed write of
-// the service (Service.gen, a short quiet time first) and when overviewTTL has passed (counts other modules feed in). An answer served
-// while a newer one is due says so (Overview.Stale) and Home asks again shortly. Only a box that never computed one waits for the
-// first. notify's open incidents are read at every call.
+// fnd_overview_kept, across a restart) and served at once.
+//   - After a change of the findings (Service.gen) or of notify, the kept answer is served with Stale set and a new one is computed in
+//     the background, once the service's writes are quiet; Home and the nav ask again until it is there.
+//   - An answer older than overviewTTL (counts other modules feed in) is served as it is and renewed in the background, silently.
+//   - The service's writes start a computation only while Home was asked for in the last overviewWatched: nobody looking, nothing
+//     computed (the next request finds the answer stale and starts one).
+//   - A failed computation is tried again after a growing wait; after overviewFailures in a row a request gets the error, as Home did
+//     before it kept answers.
+// Only a box that never computed one (or whose kept one is of another build's shape) waits for the first. notify's open incidents
+// are read at every call.
 
 // The sizes of Home's lists (contract.ts FIRST_TOP, TREND_DAYS).
 const (
@@ -36,6 +42,13 @@ const (
 	overviewQuiet   = 2 * time.Second
 	overviewMaxWait = 30 * time.Second
 	overviewTimeout = 5 * time.Minute // one background computation
+	// overviewWatched: a write starts a background computation only if Home was asked for this recently.
+	overviewWatched = 5 * time.Minute
+	// overviewFailures failed computations in a row make a request return the error; the waits between tries start at
+	// overviewBackoff and double up to overviewBackoffMax.
+	overviewFailures   = 3
+	overviewBackoff    = 5 * time.Second
+	overviewBackoffMax = 5 * time.Minute
 )
 
 // DeviceStatusCounts is Overview.devices.by_status: devices by their badge.
@@ -72,7 +85,7 @@ type Overview struct {
 	Incidents   *SummaryIncidents `json:"incidents"`
 	FirstRun    *FirstRunSummary  `json:"first_run_summary"`
 	GeneratedAt string            `json:"generated_at"`
-	Stale       bool              `json:"stale"` // a newer answer is being computed: the counts are those of GeneratedAt
+	Stale       bool              `json:"stale"` // the findings changed since GeneratedAt: a newer answer is being computed
 }
 
 type overviewCache struct {
@@ -84,26 +97,35 @@ type overviewCache struct {
 
 const staleGen = ^uint64(0)
 
-// fresh says c answers for gen, notifyOn and now: no write since, notify not switched, within overviewTTL.
-func (c overviewCache) fresh(gen uint64, notifyOn bool, now time.Time) bool {
-	return c.val != nil && c.gen == gen && c.notifyOn == notifyOn && now.Sub(c.at) < overviewTTL && !now.Before(c.at)
+// current says c counts what gen and notifyOn say now: no write of the findings since, notify not switched.
+func (c overviewCache) current(gen uint64, notifyOn bool) bool {
+	return c.val != nil && c.gen == gen && c.notifyOn == notifyOn
 }
 
-// Overview returns Home's answer: the kept one, at once (with Stale set and a new one started in the background when it is due);
-// the first answer of a box that has none is computed now. The incidents are read now.
+// fresh says c is current and within overviewTTL.
+func (c overviewCache) fresh(gen uint64, notifyOn bool, now time.Time) bool {
+	return c.current(gen, notifyOn) && now.Sub(c.at) < overviewTTL && !now.Before(c.at)
+}
+
+// Overview returns Home's answer: the kept one, at once (Stale when the findings changed since, renewed in the background when it is
+// due); the first answer of a box that has none is computed now. The incidents are read now.
 func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	now := h.svc.now()
 	gen := h.svc.gen.Load()
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
 	h.startRefresher()
-	h.mu.RLock()
-	c, src, loaded := h.ov, h.home, h.ovLoaded
-	h.mu.RUnlock()
+	h.mu.Lock()
+	h.lastAsked = now
+	c, src, loaded, failures, lastErr := h.ov, h.home, h.ovLoaded, h.failures, h.lastErr
+	h.mu.Unlock()
 	if c.val == nil && !loaded {
 		c = h.loadKept(ctx)
 	}
 	var o Overview
 	switch {
+	case c.val != nil && failures >= overviewFailures: // the counts cannot be renewed: say so, as before answers were kept
+		h.wakeRefresher(ctx, false)
+		return nil, fmt.Errorf("findings: overview: %d computations in a row failed: %w", failures, lastErr)
 	case c.val == nil:
 		var err error
 		if c, err = h.refreshOverview(ctx, src); err != nil {
@@ -112,10 +134,16 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		o = *c.val
 	case c.fresh(gen, notifyOn, now):
 		o = *c.val
+	case c.current(gen, notifyOn): // only older than overviewTTL: renewed in the background, silently
+		o = *c.val
+		h.wakeRefresher(ctx, false)
 	default:
 		o = *c.val
 		o.Stale = true
-		h.wakeRefresher(ctx)
+		h.wakeRefresher(ctx, false)
+	}
+	if !notifyOn { // a kept answer counted while notify was on carries its data: never shown once notify is off (INV-23)
+		o.Alerts, o.FirstRun = nil, nil
 	}
 	if src.Incidents != nil && notifyOn {
 		open, urgent, err := src.Incidents(ctx)
@@ -142,12 +170,17 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 		return c, nil
 	}
 	o, err := h.computeOverview(ctx, src, notifyOn, now)
+	h.mu.Lock()
 	if err != nil {
+		h.failures++
+		h.lastErr = err
+		h.retryAt = now.Add(min(overviewBackoff<<min(h.failures-1, 16), overviewBackoffMax))
+		h.mu.Unlock()
 		return c, err
 	}
 	c = overviewCache{val: o, gen: gen, notifyOn: notifyOn, at: now}
-	h.mu.Lock()
 	h.ov, h.ovLoaded = c, true
+	h.failures, h.lastErr, h.retryAt = 0, nil, time.Time{}
 	h.mu.Unlock()
 	h.saveKept(ctx, c)
 	return c, nil
@@ -162,26 +195,37 @@ func (h *FindingHandlers) startRefresher() {
 	})
 }
 
-// afterWrite asks for a new answer after a write of the service: the refresher waits for the writes to be quiet.
+// afterWrite counts a write of the service. It starts a background computation only while someone looks at Home (asked for in the
+// last overviewWatched); otherwise the next request finds the answer stale and starts one.
 func (h *FindingHandlers) afterWrite(ctx context.Context) {
 	h.refreshAsks.Add(1)
-	h.wakeRefresher(ctx)
-}
-
-// wakeRefresher makes sure a refresher runs (a request found the kept answer due); a running one covers it. The refresher outlives
-// the request or write that started it: it keeps ctx's values, not its end.
-func (h *FindingHandlers) wakeRefresher(ctx context.Context) {
-	if h.refreshing.CompareAndSwap(false, true) {
-		go h.refresher(context.WithoutCancel(ctx))
+	h.mu.RLock()
+	watched := h.svc.now().Sub(h.lastAsked) <= overviewWatched
+	h.mu.RUnlock()
+	if watched {
+		h.wakeRefresher(ctx, true)
 	}
 }
 
-// refresher waits until no write came for overviewQuiet (at most overviewMaxWait: a match pass writes device after device),
-// computes the answer, and goes again while writes came during the computation; then it ends.
-func (h *FindingHandlers) refresher(base context.Context) {
+// wakeRefresher makes sure a refresher runs, unless the last computation failed and its wait is not over; a running one covers this
+// call. afterWrite: wait for the writes to be quiet first (a request's wake computes at once). The refresher outlives the request or
+// write that started it: it keeps ctx's values, not its end.
+func (h *FindingHandlers) wakeRefresher(ctx context.Context, afterWrite bool) {
+	h.mu.RLock()
+	wait := h.svc.now().Before(h.retryAt)
+	h.mu.RUnlock()
+	if !wait && h.refreshing.CompareAndSwap(false, true) {
+		go h.refresher(context.WithoutCancel(ctx), afterWrite)
+	}
+}
+
+// refresher waits, after a write, until no write came for overviewQuiet (at most overviewMaxWait: a match pass writes device after
+// device), computes the answer, and goes again while writes came during the computation; then it ends. A failure ends it too: the
+// next request after the wait tries again.
+func (h *FindingHandlers) refresher(base context.Context, quiet bool) {
 	for {
 		seen, start := h.refreshAsks.Load(), time.Now()
-		for {
+		for quiet {
 			<-time.After(overviewQuiet)
 			n := h.refreshAsks.Load()
 			if n == seen || time.Since(start) >= overviewMaxWait {
@@ -194,15 +238,17 @@ func (h *FindingHandlers) refresher(base context.Context) {
 		src := h.home
 		h.mu.RUnlock()
 		ctx, cancel := context.WithTimeout(base, overviewTimeout)
-		if _, err := h.refreshOverview(ctx, src); err != nil {
+		_, err := h.refreshOverview(ctx, src)
+		if err != nil {
 			h.svc.cfg.Log.WarnContext(ctx, "findings: computing Home's overview in the background failed", "error", err)
 		}
 		cancel()
 		h.refreshing.Store(false)
 		// a write after the Store started its own refresher; one between the computation's start and the Store is ours
-		if h.refreshAsks.Load() == seen || !h.refreshing.CompareAndSwap(false, true) {
+		if err != nil || h.refreshAsks.Load() == seen || !h.refreshing.CompareAndSwap(false, true) {
 			return
 		}
+		quiet = true
 	}
 }
 

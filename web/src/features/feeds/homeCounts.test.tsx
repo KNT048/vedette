@@ -1,6 +1,6 @@
 // Home and the Findings screen are two views of one status model: the open count Home shows is the one the Findings screen
 // shows, and it equals the sum over By device and over By fix. Reruns on the sample box like any test.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import { getResponse, http, HttpResponse } from 'msw'
 import { renderApp } from '@/test/render'
@@ -27,17 +27,25 @@ describe('home counts agree with the findings screen', () => {
 })
 
 describe('home while the box counts newer findings', () => {
-  it('shows the kept counts at once with their time, and drops the line once the new counts arrive', async () => {
-    let calls = 0
-    server.use(http.get('*/api/v1/findings/overview', async ({ request }) => {
-      calls++
-      const kept = await getResponse(handlers, request.clone()).then((r) => r!.json() as Promise<Overview>) // the sample box's answer
-      return HttpResponse.json({ ...kept, stale: calls === 1, generated_at: calls === 1 ? '2026-11-30T03:00:00.000Z' : kept.generated_at })
-    }))
-    renderApp('/')
-    expect(await screen.findByText(/^Counts from .+; newer counts are on the way$/)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Today at a glance' })).toBeInTheDocument() // the counts show meanwhile
-    await waitFor(() => expect(screen.queryByText(/newer counts are on the way/)).toBeNull(), { timeout: 6_000 }) // asked again
-    expect(calls).toBeGreaterThanOrEqual(2)
+  it('shows the kept counts at once with their time, drops the line once the new counts arrive, then stops asking', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let calls = 0
+      server.use(http.get('*/api/v1/findings/overview', async ({ request }) => {
+        calls++
+        const kept = await getResponse(handlers, request.clone()).then((r) => r!.json() as Promise<Overview>) // the sample box's answer
+        return HttpResponse.json({ ...kept, stale: calls === 1, generated_at: calls === 1 ? '2026-11-30T03:00:00.000Z' : kept.generated_at })
+      }))
+      renderApp('/')
+      expect(await screen.findByText(/^Counts from .+; newer counts are on the way$/)).toBeInTheDocument()
+      expect(screen.getByRole('list', { name: 'Today at a glance' })).toBeInTheDocument() // the counts show meanwhile
+      await vi.advanceTimersByTimeAsync(3_000)
+      await waitFor(() => expect(screen.queryByText(/newer counts are on the way/)).toBeNull())
+      const asked = calls
+      await vi.advanceTimersByTimeAsync(30_000) // fresh: no more asking every few seconds
+      expect(calls).toBe(asked)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

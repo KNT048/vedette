@@ -838,11 +838,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-8** A finding's exploited-list facts come from feeds, never from mitigation's packs.
 - **INV-12** A device is named as on the Devices page, never by an internal id.
 - **INV-22** Every finding row carries the CVE's base CVSS as feeds picks it (`Feeds.CVSS`).
-- **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's. `devices.affected` counts every device with an
+- **INV-23** `GET /findings/overview` is Home in one read; its totals equal By device's whenever `stale` is false (a stale answer is the
+  one of `generated_at`, kept while a newer one is counted: overview.go, `fnd_overview_kept`). `devices.affected` counts every device with an
   open finding (the Vedette box included, with its badge like any device: one rule on Devices, By device and Home); the trend starts at `trend_start`, the day this box began keeping
   findings when that is inside the 30 days. `first_run_summary` is notify's first-run summary of the newest load made in the last 7
   days (`HomeSources.FirstRun`, a notice, never an incident): shown on Home even when no channel took it; `null` when there is none or
-  notify is off.
+  notify is off (a kept answer counted while notify was on included). A request never waits for the counting once one answer exists:
+  the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
+  the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

@@ -116,3 +116,35 @@ func TestSoftwareIDFollowsAFold(t *testing.T) {
 		t.Fatal("SoftwareID")
 	}
 }
+
+// A line split reaches the participants that take part in it, with what moved; one that names no release that moved, or the same line
+// twice, calls nobody; a participant's error is the caller's.
+func TestLineSplitReachesItsParticipants(t *testing.T) {
+	t.Parallel()
+	var got []lifecycle.LineSplit
+	fail := errors.New("planted")
+	var h lifecycle.Hooks
+	h.Register(lifecycle.Participant{Name: "merges only", DeviceMerged: func(context.Context, *sql.Tx, lifecycle.Merge) error { return nil }})
+	h.Register(lifecycle.Participant{Name: "lines", LineSplit: func(_ context.Context, _ *sql.Tx, l lifecycle.LineSplit) error {
+		got = append(got, l)
+		if l.Into == "fails" {
+			return fail
+		}
+		return nil
+	}})
+	for _, l := range []lifecycle.LineSplit{
+		{Device: "a", From: "s1", Into: "s2"},
+		{Device: "a", From: "s1", Into: "s1", Versions: []string{"2.0.1"}},
+		{Device: "a", From: "s1", Into: "s2", Versions: []string{"2.0.1", "2.0.1-1"}},
+	} {
+		if err := h.LineSplit(t.Context(), nil, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(got) != 1 || got[0].Into != "s2" || !slices.Equal(got[0].Versions, []string{"2.0.1", "2.0.1-1"}) {
+		t.Fatalf("participants were told %+v, want the one split that moved releases", got)
+	}
+	if err := h.LineSplit(t.Context(), nil, lifecycle.LineSplit{Device: "a", From: "s1", Into: "fails", Versions: []string{"2.0.1"}}); !errors.Is(err, fail) {
+		t.Fatalf("a participant's error: %v", err)
+	}
+}

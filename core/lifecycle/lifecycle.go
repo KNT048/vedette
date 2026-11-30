@@ -1,6 +1,6 @@
 // Package lifecycle keeps what other modules hold about a device consistent with the inventory, in the inventory's own write
 // transaction. When the inventory merges two device rows (one machine seen twice), splits an address off a device as a device of its
-// own, or deletes a device, it calls every registered
+// own, deletes a device, or gives a second installation of a software line its own line (LineSplit), it calls every registered
 // participant with that transaction before the device row goes: each one moves or removes its own rows there, so either every
 // module's rows change with the device or none does (a participant's error rolls the whole write back). Events on the bus still
 // announce the change after the commit; they are for notifications, never for integrity.
@@ -107,6 +107,15 @@ type LinesDelete struct {
 	Lines []string
 }
 
+// LineSplit is a build of a software line of Device that is another installation of the line's product and train (another origin:
+// the distribution's own package and a vendor repository's) and now has its own line: the readings of that build moved from line From
+// to line Into. Versions are the releases (versions and package releases) of the readings that moved and that no reading still on From
+// reads, so a module that keeps rows by line moves those of a release only the build that moved runs. Nothing about the device changes.
+type LineSplit struct {
+	Device, From, Into string
+	Versions           []string
+}
+
 // Participant is one module's part. Every function may be nil.
 type Participant struct {
 	Name          string
@@ -116,6 +125,7 @@ type Participant struct {
 	FindingFolded func(ctx context.Context, tx *sql.Tx, f FindingFold) error
 	FindingMoved  func(ctx context.Context, tx *sql.Tx, f FindingMove) error
 	LinesDeleted  func(ctx context.Context, tx *sql.Tx, l LinesDelete) error
+	LineSplit     func(ctx context.Context, tx *sql.Tx, l LineSplit) error
 	// MergeCommitted and DeleteCommitted run after the write committed (in-memory state only; they cannot fail it).
 	MergeCommitted  func(ctx context.Context, m Merge)
 	DeleteCommitted func(ctx context.Context, d Delete)
@@ -212,6 +222,23 @@ func (h *Hooks) LinesDeleted(ctx context.Context, tx *sql.Tx, l LinesDelete) err
 		}
 		if err := p.LinesDeleted(ctx, tx, l); err != nil {
 			return fmt.Errorf("lifecycle: %s: delete of software lines: %w", p.Name, err)
+		}
+	}
+	return nil
+}
+
+// LineSplit calls every participant's LineSplit in tx, after the inventory moved the build's readings to their own line; the first error
+// stops and is returned (the caller rolls back).
+func (h *Hooks) LineSplit(ctx context.Context, tx *sql.Tx, l LineSplit) error {
+	if l.From == "" || l.Into == "" || l.From == l.Into || len(l.Versions) == 0 {
+		return nil
+	}
+	for _, p := range h.list() {
+		if p.LineSplit == nil {
+			continue
+		}
+		if err := p.LineSplit(ctx, tx, l); err != nil {
+			return fmt.Errorf("lifecycle: %s: split of a software line: %w", p.Name, err)
 		}
 	}
 	return nil

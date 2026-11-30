@@ -293,10 +293,19 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (JobResult, error) {
 		if err := s.scheduledPause(ctx, spec.Job); err != nil {
 			return JobResult{}, err // a scheduled job past its share of the budget: nothing attempted, no row
 		}
+		if err := s.checkHourly(ctx, spec.Job); err != nil {
+			return JobResult{}, err // background jobs paused by the hourly limit: nothing attempted, no row
+		}
 	}
 	if err := s.checkFuse(ctx, spec.Job); err != nil {
 		return JobResult{}, err // the runaway fuse: nothing was attempted, the trip is in the audit log
 	}
+	if spec.Actor == "system" {
+		if err := s.checkRepeat(ctx, spec); err != nil {
+			return JobResult{}, err // the same input again past the day's limit: nothing attempted, the first refusal is in the audit log
+		}
+	}
+	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit) // every request of this run, together, stays under the run limit
 	trigger := "user:" + spec.Actor
 	if spec.Actor == "system" {
 		trigger = "system:schedule"
@@ -607,6 +616,18 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 	}
 	var ue *UnavailableError
 	switch {
+	case errors.Is(err, ErrRunLimit):
+		// a run that kept going past the run limit: the requests it sent keep their row, with their tokens, and it says why it stopped
+		m := runMeterOf(ctx)
+		s.nameLastProfile(&entry, res)
+		if entry.TokensIn+entry.TokensOut == 0 { // one request at a time through the router: its usage, the cut answer's retry included
+			entry.TokensIn, entry.TokensOut = res.Response.Usage.InputTokens, res.Response.Usage.OutputTokens
+		}
+		entry.Summary, entry.Outcome = fmt.Sprintf("Stopped: this run used %s tokens, the most one run may use.", number(m.spent)), OutcomeCapped
+		if rerr := s.record(ctx, entry); rerr != nil {
+			return rerr
+		}
+		return runLimitStop(m.limit, m.spent)
 	case errors.Is(err, errAskDeadline), errors.Is(err, ErrBadOutput) && spec.tools != nil:
 		// the question ran out of time, or the model kept asking for tools and never answered: the calls that were made keep their row
 		s.nameLastProfile(&entry, res)
@@ -766,6 +787,10 @@ func (s *Service) retryFailed(ctx context.Context, spec JobSpec, entry ActivityE
 	cut := fmt.Sprintf("The AI's answer was cut off at the output limit (%s tokens)", number(spec.MaxTokens))
 	var out error
 	switch {
+	case errors.Is(a.Err, ErrRunLimit):
+		m := runMeterOf(ctx)
+		entry.Summary, entry.Outcome = "The answer was cut off at the output limit; the run limit left no room to ask again.", OutcomeCapped
+		out = runLimitStop(m.limit, m.spent)
 	case errors.Is(a.Err, ErrBudgetHeld), errors.Is(a.Err, ErrProfileHeld):
 		entry.Summary = "The answer was cut off at the output limit; other AI calls were holding the rest of the budget, so it was not asked again."
 		out = s.budgetHeld(cut)

@@ -54,6 +54,7 @@ var exportPolicy = map[string]tablePolicy{
 	"ai_assignment":          {export: "job primary_profile_id fallback_profile_id"},
 	"ai_profile":             {export: "id name name_key kind api_style model key_last4 location monthly_budget own_limit created_at updated_at", url: "base_url", skip: "secret_id"},
 	"ai_setting":             {export: "key updated_at updated_by", json: "value"},
+	"ai_run_key":             {export: "day job key runs"},
 	"core_audit":             {export: "seq id prev_hash hash ts user action target detail"},
 	"core_chain_anchor":      {export: "chain last_pruned_id last_pruned_hash pruned_at"},
 	"core_chain_head":        {export: "chain last_hash count updated_at"},

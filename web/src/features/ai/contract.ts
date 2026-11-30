@@ -46,12 +46,22 @@ export const AiConfigView = z.object({
   reads_today: z.number().int().min(0).describe('The automatic reading\'s AI calls so far today (box time zone)'),
   research_mode: ResearchMode,
   research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Research deeper" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
+  run_limit: z.number().int().nullable().describe('Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000'),
+  repeat_limit: z.number().int().nullable().describe('Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5'),
+  hourly_limit: z.number().int().nullable().describe('Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000'),
+  conversation_limit: z.number().int().nullable().describe('Safety limit: the most tokens the questions of one Ask conversation may use together; past it 409 conversation_limit (start a new one). null = off. Default 3,000,000'),
+  last_hour_tokens: z.number().int().describe('Tokens of the whole box in the last hour (since the last resume when later), what the hourly limit counts'),
+  paused: z.object({ at: iso, tokens: z.number().int(), limit: z.number().int() }).nullable().describe('Background jobs paused by the hourly limit: when, the tokens of that hour and the limit then; null while they run'),
   research_used_month: z.number().int().min(0).describe('Tokens the research of CVEs spent this calendar month (every layer, answered or not)'),
   research_estimates: z.record(ResearchMode, ResearchEstimate).describe('Tokens one research takes in each mode, never money'),
 })
 export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().describe('Any whole number of tokens; null = unlimited'), redact_pii: z.boolean(),
   auto_read: z.boolean().optional().describe('Absent: unchanged'), daily_reads: z.number().int().min(1).max(5000).optional().describe('Absent: unchanged'),
-  research_mode: ResearchMode.optional().describe('Absent: unchanged'), research_share: z.number().int().min(1).max(100).optional().describe('Absent: unchanged') })
+  research_mode: ResearchMode.optional().describe('Absent: unchanged'), research_share: z.number().int().min(1).max(100).optional().describe('Absent: unchanged'),
+  run_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
+  repeat_limit: z.number().int().min(1).max(1000).nullable().optional().describe('Absent: unchanged; null: off'),
+  hourly_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off'),
+  conversation_limit: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().optional().describe('Absent: unchanged; null: off') })
 
 export const Usage = z.object({
   tier: AiTier, monthly_budget: z.number().nullable().describe('null = unlimited'),
@@ -166,6 +176,7 @@ const CachedCve = z.object({ explain: ExplainResult.nullable(), news: NewsResult
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/config', summary: 'Usage tier, shared monthly budget and this month\'s use, PII redaction; which jobs are ready', stories: ['S-AI-1', 'S-AI-4'], role: 'viewer', response: AiConfigView },
+  { method: 'post', path: '/ai/pause/resume', summary: 'Resume background AI jobs paused by the hourly safety limit (audited); 409 not_paused when they run', stories: ['S-AI-4'], role: 'admin', response: z.object({ resumed: z.boolean() }) },
   { method: 'put', path: '/ai/config', summary: 'Save token tier, shared monthly budget, PII redaction and the automatic reading of vendor advisories (on or off, calls a day)', stories: ['S-AI-4'], role: 'admin', body: ConfigInput, response: AiConfigView },
   { method: 'get', path: '/ai/profiles', summary: 'List AI profiles (no full keys)', stories: ['S-AI-1'], role: 'viewer', response: z.object({ items: z.array(AiProfile) }) },
   { method: 'post', path: '/ai/profiles', summary: 'Add an AI profile: Anthropic, OpenAI, Gemini, OpenAI-compatible or custom', stories: ['S-AI-1'], role: 'admin', body: ProfileInput, response: AiProfile },

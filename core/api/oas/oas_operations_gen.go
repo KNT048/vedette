@@ -41,6 +41,7 @@ const (
 	AiPostAiMemoryOperation                                  OperationName = "AiPostAiMemory"
 	AiPostAiMemorySuggestionsIDAcceptOperation               OperationName = "AiPostAiMemorySuggestionsIDAccept"
 	AiPostAiMemorySuggestionsIDRejectOperation               OperationName = "AiPostAiMemorySuggestionsIDReject"
+	AiPostAiPauseResumeOperation                             OperationName = "AiPostAiPauseResume"
 	AiPostAiProfilesOperation                                OperationName = "AiPostAiProfiles"
 	AiPostAiProfilesModelsOperation                          OperationName = "AiPostAiProfilesModels"
 	AiPostAiProfilesTestOperation                            OperationName = "AiPostAiProfilesTest"

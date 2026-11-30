@@ -74,6 +74,7 @@ var contractRoutes = map[string][]string{
 		"POST /ai/memory",
 		"POST /ai/memory/suggestions/{id}/accept",
 		"POST /ai/memory/suggestions/{id}/reject",
+		"POST /ai/pause/resume",
 		"POST /ai/profiles",
 		"POST /ai/profiles/models",
 		"POST /ai/profiles/test",

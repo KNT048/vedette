@@ -162,7 +162,7 @@ function Thread({ id, select, q, setQ }: { id: string | null; select: (id: strin
           <Field label={id ? t('chat.followLabel') : t('ask.label')} htmlFor="ai-q" hint={id ? t('chat.followHint') : t('ask.hint')} info={id ? t('chat.followInfo') : t('ask.hintInfo')} error={long ? t('ask.tooLong', { max: ASK_MAX, n: q.length }) : undefined}>
             <div className="flex flex-wrap gap-2">
               <Input id="ai-q" className="min-w-0 flex-1 basis-72" value={q} onChange={(e) => setQ(e.target.value)} maxLength={ASK_MAX} placeholder={id ? t('chat.followPlaceholder') : t('ask.placeholder')} disabled={!gate.canRun} aria-invalid={long ? true : undefined} aria-describedby={long ? 'ai-q-error' : q.length >= ASK_MAX * 0.8 ? 'ai-q-hint ai-q-count' : 'ai-q-hint'} />
-              <Button type="submit" variant="primary" disabled={!gate.canRun || q.trim().length < 3 || long} busy={ask.isPending} busyLabel={t('common:busy.asking')} title={gate.reason}>{t('ask.submit')}</Button>
+              <Button ai type="submit" variant="primary" disabled={!gate.canRun || q.trim().length < 3 || long} busy={ask.isPending} busyLabel={t('common:busy.asking')} title={gate.reason}>{t('ask.submit')}</Button>
             </div>
           </Field>
           {q.length >= ASK_MAX * 0.8 && !long ? <p id="ai-q-count" className="-mt-2 text-caption text-muted">{t('ask.count', { n: q.length, max: ASK_MAX })}</p> : null}
@@ -172,7 +172,7 @@ function Thread({ id, select, q, setQ }: { id: string | null; select: (id: strin
               <summary className="w-fit cursor-pointer text-muted hover:text-ink">{t('ask.suggested')}</summary>
               <div role="group" aria-label={t('ask.suggested')} className="mt-2 flex flex-wrap items-center gap-2">
                 {SUGGESTED.map((k) => (
-                  <Button key={k} size="sm" className="h-auto min-h-8 whitespace-normal py-1 text-left" disabled={!gate.canRun || ask.isPending} busy={ask.isPending && ask.variables?.question === t(`ask.q.${k}`)} busyLabel={t('common:busy.asking')} title={gate.reason} onClick={() => { setQ(t(`ask.q.${k}`)); run(t(`ask.q.${k}`)) }}>{t(`ask.q.${k}`)}</Button>
+                  <Button ai key={k} size="sm" className="h-auto min-h-8 whitespace-normal py-1 text-left" disabled={!gate.canRun || ask.isPending} busy={ask.isPending && ask.variables?.question === t(`ask.q.${k}`)} busyLabel={t('common:busy.asking')} title={gate.reason} onClick={() => { setQ(t(`ask.q.${k}`)); run(t(`ask.q.${k}`)) }}>{t(`ask.q.${k}`)}</Button>
                 ))}
               </div>
             </details>

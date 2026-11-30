@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Trash2 } from 'lucide-react'
+import '@/lib/i18n'
 import { expectNoA11yViolations } from '@/test/render'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from './button'
@@ -73,5 +74,46 @@ describe('BusyNote', () => {
 
     rerender(<BusyNote busy={false}>Asking your AI… this can take up to a minute.</BusyNote>)
     expect(note).toBeEmptyDOMElement()
+  })
+})
+
+describe('Button ai: the one mark of an action that spends AI tokens', () => {
+  it('keeps the button\'s own title (why it is locked) first in its description and on hover', () => {
+    render(<Button ai disabled title="Turn on an AI profile first.">Ask</Button>)
+    const b = screen.getByRole('button', { name: 'Ask' })
+    expect(b).toHaveAccessibleDescription(/^Turn on an AI profile first\.\s+Uses AI tokens from your AI profile$/) // a line break between them on hover
+    expect(b).toHaveAttribute('title', 'Turn on an AI profile first.\nUses AI tokens from your AI profile')
+    expect(b.textContent).toBe('Ask')
+    // no copy of the reason is added to the page: it is said once, where the page says it
+    expect(document.body.textContent).toBe('Ask')
+  })
+
+  it('with a description of its own, the title and the mark\'s words follow it, from elements beside the button', () => {
+    render(<><Button ai disabled title="Only an operator can do this." aria-describedby="wait">Write summary</Button><p id="wait">This takes a minute.</p></>)
+    const b = screen.getByRole('button', { name: 'Write summary' })
+    expect(b).toHaveAccessibleDescription('This takes a minute. Only an operator can do this. Uses AI tokens from your AI profile')
+    expect(b.textContent).toBe('Write summary')
+  })
+
+  it('draws the sparkle with its hover text; a screen reader hears it as the description, the name stays the label', async () => {
+    const { rerender } = render(<Button ai busy={false} busyLabel="Asking…" aria-describedby="hint">Ask my AI</Button>)
+    const b = screen.getByRole('button', { name: 'Ask my AI' })
+    expect(b.querySelector('[data-ai-cost]')).not.toHaveAttribute('title')
+    expect(b).toHaveAttribute('title', 'Uses AI tokens from your AI profile')
+    expect(b).toHaveAccessibleDescription('Uses AI tokens from your AI profile') // its own describedby id kept first (no element here)
+    expect(b.getAttribute('aria-describedby')).toMatch(/^hint /)
+    await expectNoA11yViolations(b.parentElement!)
+    rerender(<Button ai aria-label="Explain CVE-2024-3400">Explain</Button>)
+    const named = screen.getByRole('button', { name: 'Explain CVE-2024-3400' })
+    expect(named).toHaveAccessibleDescription('Uses AI tokens from your AI profile')
+    // the words live beside the button, not inside it: its text is its label alone, busy or not
+    expect(named.textContent).toBe('Explain')
+    rerender(<Button ai busy busyLabel="Asking…">Ask</Button>)
+    expect(screen.getByRole('button').textContent).toBe('AskAsking…')
+    expect(screen.getByRole('button')).toHaveAccessibleDescription('Uses AI tokens from your AI profile')
+    rerender(<Button>Save</Button>)
+    const plain = screen.getByRole('button', { name: 'Save' })
+    expect(plain.querySelector('[data-ai-cost]')).toBeNull()
+    expect(plain).not.toHaveAttribute('aria-describedby')
   })
 })

@@ -75,7 +75,8 @@ export function useSnmpSource(d: DeviceDetail, enabled: boolean) {
         qc.setQueryData(['inventory', 'snmp', 'device', id], r.snmp)
         void qc.invalidateQueries({ queryKey: ['inventory', 'device', id, 'sources'] })
         if (r.ok) toast.success(t('deviceSnmp.check.answered', { name }))
-        // the device itself did not answer: the state says why; a refusal (nothing sent) is said in the dialog
+        // dialog-toast: the result of Check now, not a failure of the request: the device itself did not answer, and the state says
+        // why; a refusal (nothing sent) is said in the dialog
         else if (DEVICE_OUTCOME.has(r.reason)) toast.error(t('deviceSnmp.check.noAnswer', { name }))
         else setChecked({ message: r.message })
       },
@@ -131,13 +132,12 @@ export function SnmpDialogs({ d, src }: { d: DeviceDetail; src: SnmpSource }) {
       </Dialog>
       {src.editing && s ? <SnmpDialog d={d} s={s} others={(list.data?.devices ?? []).filter((x) => x.device_id !== id)} onClose={() => src.setEditing(false)} /> : null}
       <Dialog open={src.removing} onOpenChange={(o) => { if (!o) src.setRemoving(false) }}>
-        <DialogContent title={t('deviceSnmp.removeTitle', { name })} description={t('deviceSnmp.removeBody')}>
-          <DialogFooter>
+        <DialogContent title={t('deviceSnmp.removeTitle', { name })} description={t('deviceSnmp.removeLine')} info={t('deviceSnmp.removeBody')}>
+          <DialogFooter error={act.remove}>
             <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
             <Button variant="danger" busy={act.remove.isPending} busyLabel={t('common:busy.removing')}
               onClick={() => act.remove.mutate(undefined, {
                 onSuccess: () => { src.setRemoving(false); src.setChecked(null); toast.success(t('deviceSnmp.removed', { name })) },
-                onError: (e) => toast.error(errMsg(e)),
               })}>{t('deviceSnmp.removeConfirm')}</Button>
           </DialogFooter>
         </DialogContent>

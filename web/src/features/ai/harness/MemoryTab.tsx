@@ -70,7 +70,7 @@ export default function MemoryTab() {
             )}
           </Section>
           {edit ? <MemoryDialog entry={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
-          {del ? <ConfirmDelete title={t('harness.memory.deleteTitle')} body={del.text} pending={remove.isPending} error={remove.error} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.memory.deleted')) } })} /> : null}
+          {del ? <ConfirmDelete title={t('harness.memory.deleteTitle')} body={del.text} pending={remove.isPending} error={remove} onClose={() => setDel(null)} onConfirm={() => remove.mutate(del.id, { onSuccess: () => { setDel(null); toast.success(t('harness.memory.deleted')) } })} /> : null}
         </>
       )}
     </QueryState>

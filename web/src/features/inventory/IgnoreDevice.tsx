@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { Notice } from '@/components/common/PageHeader'
 import { QueryState } from '@/components/common/States'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogFailure } from '@/components/ui/dialog'
 import { fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { kindLabel } from '@/lib/deviceTypes'
@@ -20,13 +20,14 @@ const privateMAC = (mac: string | null | undefined) => !!mac && /^[0-9a-f]{2}/i.
 
 /** Confirm Ignore. Says what stops, what still alerts (trap hits, intrusion detection), and, for a private
  *  MAC, that a phone that changes it comes back in To review as a new device. */
-export function IgnoreDialog({ open, onOpenChange, name, mac, findings, pending, onConfirm }: {
+export function IgnoreDialog({ open, onOpenChange, name, mac, findings, pending, onConfirm, error }: {
   open: boolean; onOpenChange: (o: boolean) => void; name: string; mac: string | null; findings: number; pending: boolean; onConfirm: () => void
+  error?: DialogFailure // the mutation onConfirm runs: a refusal shows in the dialog, which the caller closes only on success
 }) {
   const { t } = useTranslation('inventory')
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title={t('ignore.title', { name })} description={t('ignore.body')}>
+      <DialogContent title={t('ignore.title', { name })} description={t('ignore.body')} info={t('ignore.bodyInfo')}>
         <ul className="grid list-disc gap-1 pl-5 text-sm">
           <li>{t('ignore.review')}</li>
           <li>{t('ignore.scans')}</li>
@@ -35,7 +36,7 @@ export function IgnoreDialog({ open, onOpenChange, name, mac, findings, pending,
         <p className="text-sm"><strong className="font-medium">{t('ignore.stillTitle')}</strong> {t('ignore.still')}</p>
         {privateMAC(mac) ? <p className="text-sm text-muted">{t('ignore.privateMac', { mac })}</p> : null}
         <p className="text-meta text-muted">{t('ignore.undo')}</p>
-        <DialogFooter>
+        <DialogFooter error={error}>
           <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
           <Button variant="primary" busy={pending} busyLabel={t('common:busy.saving')} onClick={onConfirm}>{t('ignore.confirm')}</Button>
         </DialogFooter>

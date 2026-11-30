@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Dialog, DialogContent, DialogFooter, DialogClose } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogClose, type DialogFailure } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioItem } from '@/components/ui/checkbox'
 import { useCan } from '@/lib/session'
@@ -11,10 +11,11 @@ type AgentChoice = 'keep' | 'stop'
  *  device out (Removed, in To review). `agent`: an osquery agent is bound to the device, so the person chooses whether to stop it too
  *  (an administrator's choice) or remove the device only, and the dialog says what each does. `keepsOut`: the server's word that a
  *  removal keeps something out (DeviceDetail.removal_keeps: a fixed card on any address, or the address of a device with no card); when
- *  it keeps nothing, `privateMac` says why (a private Wi-Fi address rotates) and that it comes back. Declared software only: neither. */
-export function DeleteDialog({ open, onOpenChange, name, findings, pending, onConfirm, agent = false, privateMac = false, keepsOut = true }: {
+ *  it keeps nothing, `privateMac` says why (a private Wi-Fi address rotates) and that it comes back. Declared software only: neither.
+ *  `error`: the mutation `onConfirm` runs; a refusal shows in the dialog, which the caller closes only on success. */
+export function DeleteDialog({ open, onOpenChange, name, findings, pending, onConfirm, error, agent = false, privateMac = false, keepsOut = true }: {
   open: boolean; onOpenChange: (o: boolean) => void; name: string; findings: number; pending: boolean; onConfirm: (agent?: AgentChoice) => void
-  agent?: boolean; privateMac?: boolean; keepsOut?: boolean
+  error?: DialogFailure; agent?: boolean; privateMac?: boolean; keepsOut?: boolean
 }) {
   const { t } = useTranslation('inventory')
   const admin = useCan('admin')
@@ -40,7 +41,7 @@ export function DeleteDialog({ open, onOpenChange, name, findings, pending, onCo
             </RadioGroup>
           </fieldset>
         ) : null}
-        <DialogFooter>
+        <DialogFooter error={error}>
           <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
           <Button variant="danger" busy={pending} busyLabel={t('common:busy.deleting')} onClick={() => onConfirm(agent ? choice : undefined)}>{agent && choice === 'stop' ? t('delete.agentStop') : t('delete.confirm')}</Button>
         </DialogFooter>

@@ -92,7 +92,6 @@ function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: Possible
         if (res.skipped.length) toast.warning(t('review.skipped', { count: res.skipped.length }))
         onDone()
       },
-      onError: (e) => toast.error(errMsg(e)),
     },
   )
   return (
@@ -105,7 +104,7 @@ function ConfirmDialog({ rows, acknowledged, onClose, onDone }: { rows: Possible
             {t('review.acknowledge', { count: exploited.length })}
           </label>
         ) : null}
-        <DialogFooter>
+        <DialogFooter error={confirm}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
           {/* empty-guard: the dialog opens only for at least one answer */}
           <Button variant="primary" disabled={need} busy={confirm.isPending} busyLabel={t('common:busy.saving')} onClick={send}>{t('review.submit', { count: rows.length })}</Button>

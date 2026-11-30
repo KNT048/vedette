@@ -2,12 +2,11 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/common/Card'
 import { Button } from '@/components/ui/button'
 import { Checkbox, RadioGroup, RadioItem } from '@/components/ui/checkbox'
-import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogFooter, type DialogFailure } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { RowList } from '@/components/common/ListParts'
 import { AiJob } from '../contract'
-import { ActionError } from '../parts'
 import type { AiJob as Job } from '../types'
 
 export const ALL_JOBS = AiJob.options as Job[]
@@ -47,13 +46,13 @@ export function JobPicker({ value, onChange, idPrefix, legend, allLabel }: { val
   )
 }
 
-export function ConfirmDelete({ title, body, onConfirm, onClose, pending, error }: { title: string; body: string; onConfirm: () => void; onClose: () => void; pending: boolean; error: unknown }) {
+/** `error`: the delete mutation; a refusal shows above the buttons, and one left from an earlier opening does not come back. */
+export function ConfirmDelete({ title, body, onConfirm, onClose, pending, error }: { title: string; body: string; onConfirm: () => void; onClose: () => void; pending: boolean; error: DialogFailure }) {
   const { t } = useTranslation('ai')
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent title={title} description={body}>
-        <ActionError error={error} />
-        <DialogFooter>
+        <DialogFooter error={error}>
           <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
           <Button variant="danger" busy={pending} busyLabel={t('common:busy.deleting')} onClick={onConfirm}>{t('harness.delete')}</Button>
         </DialogFooter>

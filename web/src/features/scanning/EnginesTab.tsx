@@ -127,9 +127,9 @@ function Runs({ e, d }: { e: Engine; d: Scanning }) {
       ))}
       <Dialog open={!!stopping} onOpenChange={(v) => { if (!v) setStopping(null) }}>
         <DialogContent title={t('run.stopTitle')} description={t('run.stopBody')}>
-          <DialogFooter>
+          <DialogFooter error={stop}>
             <Button onClick={() => setStopping(null)}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={stop.isPending} busyLabel={t('common:busy.stopping')} onClick={() => stopping && stop.mutate(stopping, { onSuccess: () => setStopping(null), onError: (err) => toast.error(errMsg(err)) })}>{t('run.stopConfirm')}</Button>
+            <Button variant="danger" busy={stop.isPending} busyLabel={t('common:busy.stopping')} onClick={() => stopping && stop.mutate(stopping, { onSuccess: () => setStopping(null) })}>{t('run.stopConfirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -169,19 +169,22 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
   // ZAP and OpenVAS run in External exposure's scans: with that module off, it is turned on from here (§0)
   const exposureOn = useModuleEnabled('exposure')
   const exposureOff = e.module === 'exposure' && exposureOn === false
-  const change = (enabled: boolean, withDependencies = false) => set.mutate({ id: e.id, enabled, withDependencies }, {
-    onSuccess: () => { setAsk(null); toast.success(t(enabled ? 'toast.on' : 'toast.off', { name: name(e.id) })) },
-    onError: (err) => {
-      if (err instanceof ApiError && err.code === 'missing_dependencies') {
-        const list = ((err.details.missing ?? err.details.lacking ?? []) as string[]).map((m) => t(`common:modules.${m}.name`)).join(', ')
-        setAsk({ off: false, deps: list ? t('ask.needs', { list }) : err.message }); return
-      }
-      setAsk(null)
-      if (err instanceof ApiError && (err.code === 'scope_not_confirmed' || err.code === 'no_ranges')) { setNeedScope(true); return }
-      if (err instanceof ApiError && err.code === 'no_days') { setNoDays(true); return }
-      toast.error(errMsg(err))
-    },
-  })
+  const change = (enabled: boolean, withDependencies = false) => {
+    const inDialog = ask !== null // the dialog shows any other refusal in its footer and stays open
+    set.mutate({ id: e.id, enabled, withDependencies }, {
+      onSuccess: () => { setAsk(null); toast.success(t(enabled ? 'toast.on' : 'toast.off', { name: name(e.id) })) },
+      onError: (err) => {
+        if (err instanceof ApiError && err.code === 'missing_dependencies') {
+          const list = ((err.details.missing ?? err.details.lacking ?? []) as string[]).map((m) => t(`common:modules.${m}.name`)).join(', ')
+          setAsk({ off: false, deps: list ? t('ask.needs', { list }) : err.message }); return
+        }
+        if (err instanceof ApiError && (err.code === 'scope_not_confirmed' || err.code === 'no_ranges')) { setAsk(null); setNeedScope(true); return }
+        if (err instanceof ApiError && err.code === 'no_days') { setAsk(null); setNoDays(true); return }
+        // dialog-toast: the switch without a dialog, or the retry once the scope dialog has saved and closed
+        if (!inDialog) toast.error(errMsg(err))
+      },
+    })
+  }
   // turning off names what stops with it (affects) and a run that ends; turning on asks only when modules must come too
   const onSwitch = (v: boolean) => (v ? change(true) : e.affects.length || running ? setAsk({ off: true }) : change(false))
   // a module that is off has no settings to show (GreenboneSetting fails without exposure): the card's own reason and switch say
@@ -232,7 +235,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
       <Dialog open={!!ask} onOpenChange={(v) => { if (!v) setAsk(null) }}>
         <DialogContent title={ask?.off ? t('ask.offTitle', { name: name(e.id) }) : t('ask.depsTitle', { name: name(e.id) })}
           description={ask?.off ? [e.affects.length ? t('ask.affects', { list: e.affects.map(name).join(', ') }) : '', running ? t('ask.stops') : ''].filter(Boolean).join(' ') : ask?.deps}>
-          <DialogFooter>
+          <DialogFooter error={set}>
             <Button onClick={() => setAsk(null)}>{t('common:cancel')}</Button>
             <Button variant={ask?.off ? 'danger' : 'primary'} busy={set.isPending} busyLabel={t(ask?.off ? 'common:busy.turningOff' : 'common:busy.turningOn')} onClick={() => (ask?.off ? change(false) : change(true, true))}>{ask?.off ? t('ask.offConfirm') : t('ask.depsConfirm')}</Button>
           </DialogFooter>

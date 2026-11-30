@@ -26,11 +26,13 @@ import { browserTimeZone, EMAIL_RE, isBareIp, isPrivateCidr, MIN_PASSWORD, norma
 import type { BundleId, SetupPayload } from './types'
 import { SetupRestore } from './SetupRestore'
 import { TermsText } from './TermsText'
+import { SetupExtras } from './SetupExtras'
 
-// No alert channel step. Alert channels need credentials the admin often lacks at install time: Settings → Alert channels, and Home reminds until one is on.
+// The last step comes after the box is set up, and every item on it is optional: a VulnCheck key, an AI profile and an alert channel
+// need credentials the admin often lacks at install time, so "Skip for now" goes to Home and Settings keeps each of them.
 // The terms of use come first, before anything is typed, as UniFi OS, Synology DSM and the pfSense installer do; the
 // restore from a backup is offered on the Account step, so it is reached only after the tick too.
-const STEPS = ['terms', 'account', 'network', 'modules'] as const
+const STEPS = ['terms', 'account', 'network', 'modules', 'extras'] as const
 type Step = (typeof STEPS)[number]
 
 interface State {
@@ -157,7 +159,7 @@ export default function SetupPage() {
     try {
       await saveInventoryScope(s.lan.map((x) => x.trim()).filter(Boolean), s.commitment)
     } catch (err) { toast.error(t('setup.network.saveFailed', { message: errMsg(err, t) })) }
-    navigate('/', { replace: true })
+    setStep('extras')
   }
 
   async function startWithSample() {
@@ -218,6 +220,7 @@ export default function SetupPage() {
           <Button onClick={() => setRestoring(true)}>{t('setup.restore.entryButton')}</Button>
         </Card>
       ) : null}
+      {step === 'extras' ? <SetupExtras onDone={() => navigate('/', { replace: true })} /> : (
       <Card>
         <form noValidate onSubmit={(e) => { e.preventDefault(); if (step === 'modules') void finish(); else next() }}>
         <div className="flex items-center gap-1">
@@ -325,6 +328,7 @@ export default function SetupPage() {
         </div>
         </form>
       </Card>
+      )}
     </StandalonePage>
   )
 }

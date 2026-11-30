@@ -80,6 +80,7 @@
   "GET /detection/overview": "core",
   "GET /exposure/greenbone": "exposure",
   "GET /exposure/scan": "exposure",
+  "GET /exposure/scans/{run_id}/report": "exposure",
   "GET /exposure/targets": "exposure",
   "GET /exposure/targets/{id}": "exposure",
   "GET /exposure/targets/{id}/diff": "exposure",

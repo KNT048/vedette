@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 import { auditStore } from '@/mocks/stores'
@@ -97,6 +98,23 @@ describe('/runs/<id>: one run', () => {
     expect(await screen.findByText('Stopped by it@acme.example; 6,528 of 65,792 addresses done', {}, T)).toBeInTheDocument()
   })
 
+  it('a refused Stop says why inside the question, which stays open; asked again, it starts clean', async () => {
+    server.use(http.post('*/api/v1/runs/:id/stop', () => HttpResponse.json({ error: { code: 'finishing', message: 'The run is writing its results; it can no longer be stopped.' } }, { status: 409 })))
+    const user = userEvent.setup()
+    renderApp('/runs/run-m1', { role: 'operator' })
+    await user.click(await screen.findByRole('button', { name: 'Stop' }, T))
+    let dlg = await screen.findByRole('dialog', { name: 'Stop this run?' })
+    await user.click(within(dlg).getByRole('button', { name: 'Stop the run' }))
+    expect(await within(dlg).findByRole('alert', undefined, T)).toHaveTextContent('The run is writing its results; it can no longer be stopped.')
+    expect(screen.getByRole('dialog', { name: 'Stop this run?' })).toBe(dlg)
+    expect(runsStore.get().find((r) => r.id === 'run-m1')!.status).not.toBe('stopped')
+    await user.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), T)
+    await user.click(screen.getByRole('button', { name: 'Stop' }))
+    dlg = await screen.findByRole('dialog', { name: 'Stop this run?' })
+    expect(within(dlg).queryByRole('alert')).toBeNull()
+  })
+
   it('a queued run says its place and when it starts, and links the run in its way; a viewer gets no Stop', async () => {
     renderApp('/runs/run-m3', { role: 'viewer' })
     expect(await screen.findByRole('link', { name: 'Check NAS-PHOTOS' }, T)).toHaveAttribute('href', '/runs/run-m2')
@@ -107,7 +125,8 @@ describe('/runs/<id>: one run', () => {
 
   it('a public scan names what it checked on an address in words; its per-port items are neither listed nor counted', async () => {
     renderApp('/runs/run-m5')
-    expect(await screen.findByRole('heading', { level: 2, name: '1 device or address' }, T)).toBeInTheDocument()
+    expect(await screen.findByText(/^No report for this scan/, {}, T)).toBeInTheDocument() // a run the exposure sample does not hold
+    expect(await screen.findByText('1 device or address', {}, T)).toBeInTheDocument() // folded under the report
     expect(screen.getByText("common ports and nmap's 1,000 most common ports checked")).toBeInTheDocument()
     expect(screen.queryByText('checked_top')).toBeNull()
     expect(screen.queryByText('203.0.113.10:8444')).toBeNull()

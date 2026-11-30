@@ -2053,7 +2053,7 @@ CREATE TABLE exp_deep_setting (
     skip_paths  TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(skip_paths) AND json_type(skip_paths) = 'array'),
     updated_at  TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     updated_by  TEXT    NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
-) WITHOUT ROWID;
+, report_email INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
 
 CREATE INDEX exp_issue_exploited_idx ON exp_issue (state, exploited);
 

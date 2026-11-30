@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { notInstalledText, useNotInstalled } from '@/features/findings/notInstalled'
-import { errMsg } from './kinds'
 import type { SoftwareLine } from './types'
 
 /** INV-41 (6): the person says a row a scan, SNMP or an agent reported is not installed on the device (one confirmation). It is
@@ -14,11 +13,12 @@ export function NotInstalledDialog({ sw, assetId, device, onClose }: { sw: Pick<
   const mark = useNotInstalled(assetId)
   if (!sw) return null
   const name = [sw.display, sw.version].filter(Boolean).join(' ')
-  const save = () => mark.mark(sw).then((o) => { toast.success(notInstalledText(t, name, device, o)); onClose() }, (e: unknown) => toast.error(errMsg(e)))
+  // a refusal shows in the dialog (DialogFooter error), which stays open
+  const save = () => mark.mark(sw).then((o) => { toast.success(notInstalledText(t, name, device, o)); onClose() }, () => {})
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose() }}>
       <DialogContent title={t('software.notInstalledTitle', { name, device })} description={t('software.notInstalledBody')} info={t('software.notInstalledBodyInfo')}>
-        <DialogFooter>
+        <DialogFooter error={mark.request}>
           <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
           <Button variant="primary" busy={mark.isPending} busyLabel={t('common:busy.saving')} onClick={save}>{t('software.notInstalledConfirm')}</Button>
         </DialogFooter>

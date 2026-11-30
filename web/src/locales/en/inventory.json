@@ -208,6 +208,7 @@
     "seenTitle_one": "Seen briefly: {{count}} device",
     "seenTitle_other": "Seen briefly: {{count}} devices",
     "seenBody": "Found on the network and not added. Each uses a private Wi-Fi address, has no open service and was seen for less than a day, as phones and guest laptops are. They are not counted above and send no new-device notice. One moves up into To review if it opens a service, keeps coming back for more than a day or gets a finding.",
+    "seenLine": "Private Wi-Fi devices seen for under a day, such as phones and guests.",
     "description": "New devices wait here until you add them to your devices.",
     "choiceHint": "Add a device you know, or ignore one you do not need to watch. A device you ignore moves to the Ignored list, where you can add it later.",
     "approveAll": "Add all ({{count}})",
@@ -244,7 +245,7 @@
     "title": "Remove {{name}} from the list?",
     "body": "This removes it from Vedette's list only, not the real device.",
     "comesBack": "Discovery keeps it out from now on: it is listed under Removed in To review, where you can let it come back.",
-    "comesBackPrivate": "It uses a private Wi-Fi address, which changes, so Vedette cannot recognise it: it shows up again as a new device the next time it is seen.",
+    "comesBackPrivate": "It uses a private Wi-Fi address, which changes, so Vedette cannot recognise it: it shows up again as a new device.",
     "bodyInfo": "Vedette keeps what identified the device (its network card, or its address when it has no card), so no scan, network listener or Wazuh report adds it again. Installing an osquery agent on it brings it back; for a device known only by its address, so does adding a device by hand at that address. Ignore keeps a device in the list as known and not watched instead.",
     "agentTitle": "Its osquery agent still reports",
     "agentStop": "Remove and stop its agent",
@@ -261,7 +262,7 @@
   "removed": {
     "title_one": "Removed: {{count}} device kept out",
     "title_other": "Removed: {{count}} devices kept out",
-    "body": "Devices a person removed. Discovery does not add them again while they are here. Forget one to let it come back under To review the next time Vedette sees it.",
+    "body": "Discovery keeps these out. Forget one to let it come back under To review when seen again.",
     "meta": "Removed {{when}} by {{by}}",
     "metaStopped": "Removed {{when}} by {{by}}, its agent stopped",
     "col": "Device",
@@ -753,14 +754,18 @@
       "restart": "Restart the service",
       "sysv": "Without systemd: sudo /etc/init.d/osqueryd status, then sudo /etc/init.d/osqueryd restart.",
       "running": "If the service is running",
-      "runningBody": "Then it cannot reach Vedette at {{box}}. Check that this machine can open that address, that no firewall or proxy blocks it, and that the box address has not changed.",
-      "runningBodyNoBox": "Then it cannot reach Vedette. Check that this machine can open the box address, that no firewall or proxy blocks it, and that the box address has not changed.",
+      "runningBody": "Then it cannot reach Vedette at {{box}}: check for a firewall, a proxy or a changed box address.",
+      "runningSteps": "Check that this machine can open the box address (the command below tries it), that no firewall or proxy on the way blocks it, and that the box address has not changed since the agent was installed.",
+      "runningBodyNoBox": "Then it cannot reach Vedette: check for a firewall, a proxy or a changed box address.",
       "reach": "Test the connection to Vedette",
-      "repair": "If the box address changed or the agent keeps stopping, run the install command from Devices > Sensor and agents > Agents again: the current script points the agent at the box and makes the service restart itself after a failure."
+      "repair": "If the box address changed or the agent keeps stopping, run the install command from Devices > Sensor and agents > Agents again: the current script points the agent at the box and makes the service restart itself after a failure.",
+      "repairLine": "If it keeps stopping or the box address changed, run the install command again.",
+      "reinstall": "Reinstalling the agent"
     },
     "neverReported": {
       "title": "Agent running, but it has not reported anything yet",
-      "body": "It calls Vedette, so the service is running, but it has delivered no results since it was installed. If it stays like this, run the install command again from Devices > Sensor and agents > Agents on that machine, or check that its address is one Vedette knows."
+      "body": "It calls Vedette, so the service is running, but it has delivered no results since it was installed. If it stays like this, run the install command again from Devices > Sensor and agents > Agents on that machine, or check that its address is one Vedette knows.",
+      "line": "If it stays like this, run the install command on that machine again."
     },
     "state": {
       "reporting": "Reporting",
@@ -1488,15 +1493,16 @@
   },
   "ignore": {
     "title": "Ignore {{name}}?",
-    "body": "Use this for a device that needs no watching, such as a staff phone. Vedette keeps it in its list, so it is the same device when it is seen again, but stops watching it:",
+    "body": "For a device that needs no watching, such as a staff phone. Vedette stops watching it:",
+    "bodyInfo": "Vedette keeps it in its list, so it is the same device when it is seen again. Stop ignoring it and it comes back to To review, and the findings Ignore closed reopen.",
     "review": "It leaves To review and sends no new-device alert.",
     "scans": "Vedette stops scanning it and reading it over SNMP.",
     "findings": "Its open findings are closed as not relevant, with the reason \"device ignored\", and it is no longer checked for exploited vulnerabilities. Findings you already settled keep their status.",
     "noFindings": "It is no longer checked for exploited vulnerabilities.",
     "stillTitle": "You are still alerted",
     "still": "when it touches a trap or the intrusion detection reports it: a staff phone probing your network is exactly what you need to hear about.",
-    "privateMac": "It uses a private Wi-Fi address ({{mac}}). Phones change this address from time to time; when this one does, it comes back in To review as a new device, and you can ignore it again.",
-    "undo": "You can stop ignoring it at any time under Devices → Ignored or on its page: it comes back to To review and the findings Ignore closed reopen.",
+    "privateMac": "It uses a private Wi-Fi address ({{mac}}): when that changes, it comes back in To review as a new device you can ignore again.",
+    "undo": "You can stop ignoring it at any time under Devices → Ignored or on its page.",
     "confirm": "Ignore device"
   },
   "ignored": {
@@ -1594,6 +1600,7 @@
     },
     "removeTitle": "Remove SNMP from {{name}}?",
     "removeBody": "Vedette deletes this device's SNMP settings and its community or passwords. What the device already said stays in the inventory, and its SNMP switch under Sources stays as it is.",
+    "removeLine": "Deletes its SNMP settings and community or passwords; what it already reported stays.",
     "removeConfirm": "Remove SNMP",
     "removed": "SNMP removed from {{name}}.",
     "saved": "SNMP saved for {{name}}.",

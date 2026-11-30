@@ -946,6 +946,21 @@ describe('notify: alert channels (S-NOT-1)', () => {
     }
   })
 
+  it('a refused Remove channel says why inside the dialog, which stays open; reopened, it starts clean', async () => {
+    server.use(http.delete('*/api/v1/notify/channels/:type', () => HttpResponse.json({ error: { code: 'in_use', message: 'Telegram is the only channel that receives approvals.' } }, { status: 409 })))
+    renderChannels()
+    await press('Remove channel Telegram')
+    let dlg = await screen.findByRole('dialog', { name: 'Remove channel Telegram?' })
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Delete' }))
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Telegram is the only channel that receives approvals.')
+    expect(screen.getByRole('dialog', { name: 'Remove channel Telegram?' })).toBe(dlg)
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await press('Remove channel Telegram')
+    dlg = await screen.findByRole('dialog', { name: 'Remove channel Telegram?' })
+    expect(within(dlg).queryByRole('alert')).toBeNull()
+  })
+
   it('webhook URL is a secret (SYS-4): only scheme://host/… comes back, and an empty URL keeps it', async () => {
     const first = renderChannels()
     await screen.findByRole('table')
@@ -993,7 +1008,8 @@ describe('notify: alert channels (S-NOT-1)', () => {
     await userEvent.click(within(dlg).getByRole('switch', { name: 'Turn this channel on' }))
     await userEvent.click(within(dlg).getByRole('button', { name: /^Save$/ }))
     const warn = await screen.findByRole('dialog', { name: 'Turn off the email channel?' })
-    expect(warn).toHaveTextContent('2 users sign in with email codes. They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.')
+    expect(within(warn).getByText('2 users sign in with email codes and will be locked out.')).toBeInTheDocument()
+    expect(within(warn).getByRole('button', { name: 'About Turn off the email channel?' })).toHaveAccessibleDescription('They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.')
     await userEvent.click(within(warn).getByRole('button', { name: 'Keep editing' }))
     expect(((await getJson('/notify/channels')).channels as { type: string; enabled: boolean }[]).find((c) => c.type === 'email')!.enabled).toBe(true)
     await userEvent.click(within(dlg).getByRole('button', { name: /^Save$/ }))
@@ -1013,7 +1029,9 @@ describe('notify: alert channels (S-NOT-1)', () => {
     renderChannels()
     await press('Remove channel Email')
     const dlg = await screen.findByRole('dialog', { name: 'Remove channel Email?' })
-    expect(within(dlg).getByRole('alert')).toHaveTextContent('1 user signs in with email codes. They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.')
+    const alert = within(dlg).getByRole('alert')
+    expect(within(alert).getByText('1 user signs in with email codes and will be locked out.')).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'More about this' })).toHaveAccessibleDescription('They will not be able to sign in until this channel is back on or an administrator resets their two-step sign-in.')
   })
 
   it('save quiet hours; identical times are refused; there is no grouping setting any more', async () => {

@@ -104,12 +104,13 @@ Decisions from #842. Patterns: collapsible sections ([Atlassian navigation](http
 groups ([Primer NavList](https://primer.style/product/components/nav-list/)), icon rail and drawer ([Material rail](https://m3.material.io/components/navigation-rail/overview),
 [drawer](https://m3.material.io/components/navigation-drawer/overview)), a quiet dense sidebar ([Linear redesign](https://linear.app/now/how-we-redesigned-the-linear-ui)).
 
-- **Order**: logo and org; the always-visible block **Home**, **Findings**, **Recommended updates** (was "Updates to plan"), **Incidents** (decided
+- **Order**: logo and org; the always-visible block **Home**, **Findings**, **Incidents** (decided
   2026-11-16: "the alert arrives" is a core user journey, and Wiz and CrowdStrike keep Issues and Detections top-level); then the
   groups **Assets** (Devices, External exposure, Vulnerability scans), **Intrusion detection** (Internal traps, Logs),
   **Assistant and reports** (AI assistant, Reports, Lookup); at the foot the `shell.status` slot, **Settings** (one entry,
   decided 2026-11-16: its sections stay in its own menu, as Linear and GitHub do), the user menu (with the running
-  version) and "Collapse menu". The placement is one table in `app/nav.ts`.
+  version) and "Collapse menu". Each entry names its place (`group`: `pinned` or a group) where its feature declares it
+  (`features/<m>/index.tsx`); `app/nav.ts` holds the group order and the badges.
 - **Groups**: a group with one visible item renders as that plain item (no header, no chevron); a group with none is not
   drawn ([Primer NavList](https://primer.style/product/components/nav-list/) groups related items, never one link). On a
   default v1 box (Preview modules off) Lookup is therefore a plain item and Intrusion detection is not drawn. A real group's header is a disclosure
@@ -277,10 +278,24 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   item that waits; a named exception needs a `busy-guard:` comment and an `ALLOWED` entry. Downloads use `DownloadButton`
   ("Downloading…"). With an `aria-label`, the busy name starts with the busy label (WCAG 2.5.3). A wait the person did not start
   (a timer's poll, a background refetch) shows no busy state.
+- **AI cost mark** (`components/common/AiCost.tsx`): every action that calls the customer's AI profile (Ask, Ask my AI, explain a
+  finding, check not-decided CVEs, research deeper, refresh the log digest, the AI summary of a report, Test of an AI profile) is a
+  `<Button ai>`: a sparkle before its label (the button's own colour), "Uses AI tokens from your AI profile" in its title, after
+  the button's own title (why it is locked): on hover and as its accessible description; its name and text stay its label. A
+  button with its own `aria-describedby` gets the same words from hidden elements beside it (so a `<Button ai>` is never the
+  direct child of an `asChild` parent). Tokens, never money: the provider bills the customer. Guard: `web/src/test/aiCostGuard.test.ts`
+  fails on a hook that posts to an AI endpoint and is not listed, on a `<Button>` that reads such a hook without `ai`, and on a
+  `<Button ai>` with its own sparkle or directly inside an `asChild` parent. Its limits: it knows the AI endpoints by a list
+  (a new one is added there), and it follows a hook's value only as `const x = useHook()` (not a destructured one) and one level
+  of local names built from it.
 - **Dialog** (`DialogContent`, `DialogFooter`: exist): 512 px, `wide` 768 px, full width minus 32 px on phones; title
   `text-base` 600, one-line description, ⓘ; footer right-aligned, primary last; Esc and the 40/32 px close; focus returns to
   the opener. A form of more than about 6 fields, or one the user may leave half done, is a page, not a dialog
   ([Primer Dialog](https://primer.style/product/components/dialog/)). Destructive confirms name object and verb, never "Are you sure?".
+  When the dialog's action fails, the dialog stays open and says why above its buttons (`DialogFooter error={mutation}`,
+  `role="alert"`; only a failure from this opening shows), not only in a toast that vanishes with the dialog. It shows the
+  server's message, or a plain "Something went wrong" for a network or program error. It closes on success.
+  Guard: `web/src/test/dialogErrorGuard.test.ts`.
 
 ## 9. Guidance behind ⓘ (`InfoTip` exists, #824)
 
@@ -290,6 +305,8 @@ Space opens it, Esc or a click outside closes it, the text is the button's descr
 behind ⓘ): warnings that prevent harm, errors, status, legal text the TERMS require on screen, the "AI-generated" label. Pass
 it through `info` on `PageHeader`, `Section`, `Card`, `Notice`, `DialogContent`, `Field`, `EmptyState`; no page writes its
 own help paragraph. `Tooltip` names an icon, `InfoTip` explains; never both on one control ([WCAG 1.4.13](https://www.w3.org/WAI/WCAG22/Understanding/content-on-hover-or-focus.html)).
+`InfoLine` draws the short line with its ⓘ. `web/src/test/helpTextGuard.test.ts` fails on a muted paragraph, an `InfoLine` line,
+a `description` or a `meta` whose English text is over 25 words, unless it is a named exception with its reason.
 
 ## 10. Long jobs (`JobProgress` exists, `components/progress/`, #834)
 

@@ -76,8 +76,12 @@ function OidcPanel({ leaving }: { leaving: boolean }) {
   const q = useOidc(on === true)
   const [askOff, setAskOff] = useState(false)
   if (on === undefined) return <Loading />
-  async function enable(v: boolean) {
-    try { await toggle.mutateAsync({ id: 'auth-oidc', enabled: v }); setAskOff(false); toast.success(v ? t('oidc.enabledToast') : t('oidc.disabledToast')) } catch (e) { setAskOff(false); toast.error(errMsg(e, t)) }
+  // Turning on is a button on the page: a failure toasts. Turning off is confirmed in a dialog, which shows a failure and stays open.
+  function turnOn() {
+    toggle.mutate({ id: 'auth-oidc', enabled: true }, { onSuccess: () => toast.success(t('oidc.enabledToast')), onError: (e) => toast.error(errMsg(e, t)) })
+  }
+  function turnOff() {
+    toggle.mutate({ id: 'auth-oidc', enabled: false }, { onSuccess: () => { setAskOff(false); toast.success(t('oidc.disabledToast')) } })
   }
   if (!on) {
     return (
@@ -86,7 +90,7 @@ function OidcPanel({ leaving }: { leaving: boolean }) {
           <p className="text-sm">{t('oidc.off')}</p>
           <InfoTip topic={t('oidc.title')}>{t('oidc.offInfo')}</InfoTip>
         </div>
-        <Button className="mt-3" onClick={() => void enable(true)} busy={toggle.isPending} busyLabel={t('common:busy.turningOn')}>{t('oidc.enable')}</Button>
+        <Button className="mt-3" onClick={turnOn} busy={toggle.isPending} busyLabel={t('common:busy.turningOn')}>{t('oidc.enable')}</Button>
       </Card>
     )
   }
@@ -100,7 +104,7 @@ function OidcPanel({ leaving }: { leaving: boolean }) {
       <Dialog open={askOff} onOpenChange={setAskOff}>
         <DialogContent title={t('oidc.offAsk.title')} info={t('oidc.offAsk.keptInfo')}
           description={leaving ? (n > 0 ? t('oidc.offAsk.bodyUsersHidden', { count: n }) : t('oidc.offAsk.bodyHidden')) : n > 0 ? t('oidc.offAsk.bodyUsers', { count: n }) : t('oidc.offAsk.body')}>
-          <DialogFooter><Button onClick={() => setAskOff(false)}>{t('common:cancel')}</Button><Button variant="danger" busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} onClick={() => void enable(false)}>{t('oidc.disable')}</Button></DialogFooter>
+          <DialogFooter error={toggle}><Button onClick={() => setAskOff(false)}>{t('common:cancel')}</Button><Button variant="danger" busy={toggle.isPending} busyLabel={t('common:busy.turningOff')} onClick={turnOff}>{t('oidc.disable')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>
@@ -224,12 +228,12 @@ export default function UsersSection() {
   async function patch(u: AdminUser, p: { role?: Role; disabled?: boolean }) {
     try { await m.patch.mutateAsync({ id: u.id, ...p }); toast.success(t('common:saved')) } catch (e) { toast.error(errMsg(e, t)) }
   }
-  async function reset(u: AdminUser) {
-    try { const r = await m.reset.mutateAsync(u.id); setAskReset(null); setTemp({ email: u.email, password: r.temp_password, kind: 'reset' }) } catch (e) { setAskReset(null); toast.error(errMsg(e, t)) }
+  function reset(u: AdminUser) {
+    m.reset.mutate(u.id, { onSuccess: (r) => { setAskReset(null); setTemp({ email: u.email, password: r.temp_password, kind: 'reset' }) } })
   }
 
-  async function reset2fa(u: AdminUser) {
-    try { await m.reset2fa.mutateAsync(u.id); setAskReset2fa(null); toast.success(t('users.resetTwofaDone')) } catch (e) { setAskReset2fa(null); toast.error(errMsg(e, t)) }
+  function reset2fa(u: AdminUser) {
+    m.reset2fa.mutate(u.id, { onSuccess: () => { setAskReset2fa(null); toast.success(t('users.resetTwofaDone')) } })
   }
 
   return (
@@ -277,13 +281,13 @@ export default function UsersSection() {
 
       <Dialog open={!!askReset} onOpenChange={(o) => !o && setAskReset(null)}>
         <DialogContent title={t('users.resetAsk.title', { name: askReset?.name ?? '' })} description={t('users.resetAsk.body')} info={t('users.resetAsk.bodyInfo')}>
-          <DialogFooter><Button onClick={() => setAskReset(null)}>{t('common:cancel')}</Button><Button variant="danger" busy={m.reset.isPending} busyLabel={t('common:busy.resetting')} onClick={() => askReset && void reset(askReset)}>{t('users.resetAsk.confirm')}</Button></DialogFooter>
+          <DialogFooter error={m.reset}><Button onClick={() => setAskReset(null)}>{t('common:cancel')}</Button><Button variant="danger" busy={m.reset.isPending} busyLabel={t('common:busy.resetting')} onClick={() => askReset && reset(askReset)}>{t('users.resetAsk.confirm')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!askReset2fa} onOpenChange={(o) => !o && setAskReset2fa(null)}>
         <DialogContent title={t('users.resetTwofaAsk.title', { name: askReset2fa?.name ?? '' })} description={t('users.resetTwofaAsk.body')} info={t('users.resetTwofaAsk.bodyInfo')}>
-          <DialogFooter><Button onClick={() => setAskReset2fa(null)}>{t('common:cancel')}</Button><Button variant="danger" busy={m.reset2fa.isPending} busyLabel={t('common:busy.resetting')} onClick={() => askReset2fa && void reset2fa(askReset2fa)}>{t('users.resetTwofaAsk.confirm')}</Button></DialogFooter>
+          <DialogFooter error={m.reset2fa}><Button onClick={() => setAskReset2fa(null)}>{t('common:cancel')}</Button><Button variant="danger" busy={m.reset2fa.isPending} busyLabel={t('common:busy.resetting')} onClick={() => askReset2fa && reset2fa(askReset2fa)}>{t('users.resetTwofaAsk.confirm')}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

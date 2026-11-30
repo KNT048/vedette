@@ -163,9 +163,9 @@ export function DeleteTargetDialog({ node, items, open, onOpenChange, onDone }: 
   const children = items.filter((n) => n.parent_id === node.id)
   const parent = items.find((n) => n.id === node.parent_id)
   const covered = children.filter((c) => c.proof.covered_by?.id === node.id)
-  const go = () => del.mutateAsync({ id: node.id, ignore: ip ? ignore : undefined }).then(() => {
+  const go = () => del.mutate({ id: node.id, ignore: ip ? ignore : undefined }, { onSuccess: () => {
     toast.success(t(ip && ignore ? 'delete.toastIgnored' : 'delete.toast', { value: node.value })); onOpenChange(false); onDone()
-  }, (e: unknown) => toast.error(errMsg(e)))
+  } })
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!del.isPending) onOpenChange(o) }}>
       <DialogContent title={t('delete.title', { value: node.value })} description={t('delete.body')} info={t('delete.bodyInfo')}>
@@ -185,9 +185,9 @@ export function DeleteTargetDialog({ node, items, open, onOpenChange, onDone }: 
             </div>
           </div>
         ) : null}
-        <DialogFooter>
+        <DialogFooter error={del}>
           <Button onClick={() => onOpenChange(false)} disabled={del.isPending}>{t('common:cancel')}</Button>
-          <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.deleting')} onClick={() => void go()}>{t('delete.confirm')}</Button>
+          <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.deleting')} onClick={go}>{t('delete.confirm')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

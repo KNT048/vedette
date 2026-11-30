@@ -544,7 +544,7 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(auditStore.get().some((e) => e.action === 'inventory.ignore')).toBe(false) // nothing before confirming
     const dialog = await screen.findByRole('dialog', undefined, T)
     expect(dialog).toHaveTextContent('when it touches a trap or the intrusion detection reports it')
-    expect(dialog).toHaveTextContent('It uses a private Wi-Fi address (da:a1:19:5c:77:01).')
+    expect(dialog).toHaveTextContent('It uses a private Wi-Fi address (da:a1:19:5c:77:01): when that changes, it comes back in To review as a new device you can ignore again.')
     await user.click(within(dialog).getByRole('button', { name: 'Ignore device' }))
     expect(await screen.findByRole('list', { name: '1 new device not added yet' }, T)).toBeInTheDocument()
     expect(auditStore.get().some((e) => e.action === 'inventory.ignore')).toBe(true)
@@ -1575,7 +1575,7 @@ describe('inventory: agents (S-INV-4)', () => {
       pkgs.filter((p) => p.platform === 'linux').map((p) => [`/api/v1/install/osquery/${p.file}`, p.file]))
     const amd = within(dialog).getByRole('link', { name: `Download osquery_${OSQUERY_VERSION}-1.linux_amd64.deb` }).closest('tr')!
     expect(amd).toHaveTextContent('Debian, Ubuntu · x86_64')
-    expect(amd).toHaveTextContent('30.6 MB')
+    expect(amd).toHaveTextContent('29.9 MB')
     expect(amd).toHaveTextContent(pkgs[0]!.sha256)
     expect(within(dialog).queryByText(/osquery\.io|choco/)).not.toBeInTheDocument()
     expect(within(dialog).queryByText(/has no copy of the osquery packages/)).not.toBeInTheDocument()

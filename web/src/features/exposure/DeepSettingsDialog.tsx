@@ -10,7 +10,9 @@ import { Input, Label } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { useCan } from '@/lib/session'
+import { useChannels } from '@/features/notify/api'
 import { useGreenbone, useSaveDeepSettings } from './api'
 import { MAX_SKIP_PATHS, MAX_SKIP_PORTS } from './contract'
 import { DISRUPTIVE, GROUPS, type Group } from './node'
@@ -22,7 +24,7 @@ const MAX_PATH = 200
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const link = 'text-accent underline-offset-4 hover:underline'
 
-const body = (s: DeepSettings): DeepSettingsBody => ({ dos: s.dos, logins: s.logins, web_active: s.web_active, data_change: s.data_change, openvas: s.openvas, speed: s.speed, skip_ports: s.skip_ports, skip_paths: s.skip_paths })
+const body = (s: DeepSettings): DeepSettingsBody => ({ dos: s.dos, logins: s.logins, web_active: s.web_active, data_change: s.data_change, openvas: s.openvas, speed: s.speed, skip_ports: s.skip_ports, skip_paths: s.skip_paths, report_email: s.report_email })
 
 /** Ports typed or pasted (separated by spaces or commas) added to the list: sorted, without repeats; the first problem is said. */
 function addPorts(draft: string, have: number[], t: TFunction): { next: number[]; error: string | null } {
@@ -89,6 +91,9 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
   const admin = useCan('admin')
   const save = useSaveDeepSettings(node.id)
   const gb = useGreenbone()
+  // the report goes to the email alert channel's recipients: it can be turned on once that channel is set up and on (admin reads it)
+  const channels = useChannels({ retry: false, enabled: admin })
+  const emailReady = !!channels.data?.channels.some((c) => c.type === 'email' && c.configured && c.enabled)
   const { disruptive, line } = useScope(node)
   const [form, setForm] = useState<DeepSettingsBody>(() => body(node.deep_settings))
   const [portDraft, setPortDraft] = useState('')
@@ -141,7 +146,7 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
         <form onSubmit={submit} noValidate className="grid gap-5">
           {stored.problem ? <p role="alert" className="text-sm text-danger">{t('deepSettings.problem', { problem: stored.problem })}</p> : null}
           {!admin ? <p className="text-meta text-muted">{t('common:needRole', { role: t('common:role.admin') })}</p> : null}
-          {!node.deep ? <p className="text-meta text-muted">{t('deepSettings.needTerms')}</p> : null}
+          {!node.deep ? <InfoLine className="text-meta text-muted" topic={t('terms.title')} info={t('deepSettings.needTermsInfo')}>{t('deepSettings.needTerms')}</InfoLine> : null}
           <fieldset disabled={!admin || save.isPending} className="grid gap-5">
             <legend className="sr-only">{t('deepSettings.title', { value: node.value })}</legend>
             {GROUPS.map((g) => {
@@ -170,6 +175,14 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
             <ChipField id="ds-paths" label={t('deepSettings.paths.label')} help={t('deepSettings.paths.help', { max: MAX_SKIP_PATHS })} info={t('deepSettings.paths.info')} placeholder={t('deepSettings.paths.placeholder')}
               items={form.skip_paths} draft={pathDraft} onDraft={(v) => { setPathDraft(v); setErrors((e) => ({ ...e, paths: null })) }} error={errors.paths}
               onAdd={() => { const f = commitPaths(form); if (f) setForm(f) }} onRemove={(v) => set('skip_paths', form.skip_paths.filter((p) => p !== v))} />
+            <div className="grid gap-1 border-t border-rule pt-4">
+              <div className="flex items-center gap-3">
+                <Switch id="ds-report" checked={form.report_email} disabled={!emailReady && !form.report_email} onCheckedChange={(v) => set('report_email', v)} aria-describedby="ds-report-help" />
+                <Label htmlFor="ds-report">{t('deepSettings.report.label')}</Label>
+              </div>
+              <p id="ds-report-help" className="text-meta text-muted">{t('deepSettings.report.help')}</p>
+              {channels.data && !emailReady ? <p className="text-meta text-warn">{t('deepSettings.report.noEmail')} <Link to="/settings/channels" className={link}>{t('deepSettings.report.setUp')}</Link></p> : null}
+            </div>
           </fieldset>
           <p className="text-meta text-muted">{t('deepSettings.when')}</p>
           {error ? (

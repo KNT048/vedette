@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Download } from 'lucide-react'
@@ -10,6 +10,7 @@ import { DownloadButton } from '@/components/common/DownloadButton'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from '@/components/ui/button'
 import { InfoTip } from '@/components/common/InfoTip'
+import { InfoLine } from '@/components/common/InfoLine'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
 import { api, ApiError } from '@/lib/api'
@@ -52,6 +53,7 @@ export default function DataSection() {
   const [purgeErr, setPurgeErr] = useState<string | null>(null)
   const [askReset, setAskReset] = useState(false)
 
+  // dialog-toast: the page's download buttons; the backup dialog's own mutation, also named dl, shows its failure in the dialog
   const dl = (path: string, filename: string) => ({ path, filename, onSaved: (saved: string) => toast.success(t('data.downloaded', { file: saved })), onError: (e: unknown) => toast.error(errMsg(e, t)) })
   const [day] = useState(() => dayOf(new Date().toISOString())) // today in the organization's zone
 
@@ -75,19 +77,15 @@ export default function DataSection() {
       beginBoxRestart(r.kept) // says what was not deleted on the waiting page; the box restarts: a full-page wait, then the setup page (A13-4)
     } catch (e) { setPurgeErr(errMsg(e, t)) }
   }
-  async function doReset() {
-    // Exists only in the mock build; the real backend has no such button. Back to the original sample data and the sample admin sign-in.
-    resetMockDb()
-    try { await api.post('/core/setup', { sample: true }) } catch (e) { toast.error(errMsg(e, t)); return }
-    nav.reload()
-  }
+  // Exists only in the mock build; the real backend has no such button. Back to the original sample data and the sample admin sign-in.
+  const reset = useMutation({ mutationFn: async () => { resetMockDb(); await api.post('/core/setup', { sample: true }) }, onSuccess: () => nav.reload() })
 
   return (
     <>
       <PageHeader title={t('settings.data')} meta={install === 'container' ? t('container.data.meta') : t('data.meta')} info={install === 'container' ? t('container.data.metaInfo') : t('data.metaInfo')} stories={['S-CORE-1']} />
       {install === 'container' ? <ContainerBackup /> : install === 'appliance' ? (
         <>
-          <Section id="backup" title={t('data.backup.title')} description={t('data.backup.desc')} info={t('data.backup.info')}>
+          <Section id="backup" title={t('data.backup.title')} description={t('data.backup.line')} info={<><p>{t('data.backup.desc')}</p><p>{t('data.backup.info')}</p></>}>
             <Card className="max-w-3xl">
               <p className="mb-3 text-meta text-muted">{t('data.backup.keepsCopy')}</p>
               <BackupDownload disabled={gate.disabled} title={gate.title} />
@@ -157,7 +155,7 @@ export default function DataSection() {
       {isPreview() ? (
         <Dialog open={askReset} onOpenChange={setAskReset}>
           <DialogContent title={t('data.sample.ask.title')} description={t('data.sample.ask.body')} info={t('data.sample.ask.info')}>
-            <DialogFooter><Button onClick={() => setAskReset(false)}>{t('common:cancel')}</Button><Button variant="danger" onClick={() => void doReset()}>{t('data.sample.ask.confirm')}</Button></DialogFooter>
+            <DialogFooter error={reset}><Button onClick={() => setAskReset(false)}>{t('common:cancel')}</Button><Button variant="danger" busy={reset.isPending} busyLabel={t('common:busy.resetting')} onClick={() => reset.mutate()}>{t('data.sample.ask.confirm')}</Button></DialogFooter>
           </DialogContent>
         </Dialog>
       ) : null}
@@ -217,7 +215,7 @@ function BackupDownload({ disabled, title }: { disabled: boolean; title?: string
               </Field>
               <p className="text-meta">{t('data.backup.ask.carriesKey')}</p>
               <Notice tone="warn" role="note" className="mb-0" title={t('data.backup.ask.lostTitle')}>{t('data.backup.ask.lost')}</Notice>
-              <p className="text-meta text-muted">{t('data.backup.ask.how')}</p>
+              <InfoLine className="text-meta text-muted" topic={t('data.backup.ask.password')} info={t('data.backup.ask.howInfo')}>{t('data.backup.ask.how')}</InfoLine>
             </>
           ) : (
             <Notice tone="warn" role="note" className="mb-0" title={t('data.backup.plainTitle')}>{t('data.backup.plain')}</Notice>

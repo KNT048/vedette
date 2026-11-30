@@ -7,7 +7,8 @@ import type { ModuleId } from '@/lib/modules'
 import type { Role } from '@/lib/session'
 import { loadNamespaces, nsOfKey } from '@/lib/i18n'
 
-export type NavGroup = 'monitor' | 'assets' | 'detect' | 'assist'
+/** Where an entry sits in the sidebar: `pinned` is the always-visible block at the top, the others are the collapsible groups. */
+export type NavGroup = 'pinned' | 'assets' | 'detect' | 'assist'
 
 export interface NavItem {
   to: string

@@ -1,6 +1,8 @@
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { InfoTip } from '@/components/common/InfoTip'
 import { CodeBlock } from '@/components/common/CodeBlock'
+import { InfoLine } from '@/components/common/InfoLine'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { kindLabel } from '@/lib/deviceTypes'
@@ -36,7 +38,7 @@ export function AgentQuietNote({ state, since, os, box }: { state: Exclude<Agent
     return (
       <div className="grid gap-1.5" data-testid="agent-never-reported">
         <p className="text-meta font-medium text-warn">{t('agents.neverReported.title')}</p>
-        <p className="text-caption text-muted">{t('agents.neverReported.body')}</p>
+        <InfoLine className="text-caption text-muted" topic={t('agents.neverReported.title')} info={t('agents.neverReported.body')}>{t('agents.neverReported.line')}</InfoLine>
       </div>
     )
   }
@@ -53,11 +55,11 @@ export function AgentQuietNote({ state, since, os, box }: { state: Exclude<Agent
       <div className="grid gap-1.5">
         <p className="text-caption font-medium">{t(state === 'quiet' ? 'agents.quiet.running' : 'agents.check.reach')}</p>
         <p className="text-caption text-muted">{state === 'quiet'
-          ? (hp ? t('agents.quiet.runningBody', { box: `${hp.host}:${hp.port}` }) : t('agents.quiet.runningBodyNoBox'))
+          ? <>{hp ? t('agents.quiet.runningBody', { box: `${hp.host}:${hp.port}` }) : t('agents.quiet.runningBodyNoBox')} <InfoTip topic={t('agents.quiet.running')}>{t('agents.quiet.runningSteps')}</InfoTip></>
           : (hp ? t('agents.check.reachBody', { box: `${hp.host}:${hp.port}` }) : t('agents.check.reachBodyNoBox'))}</p>
         {hp ? <CodeBlock label={t('agents.quiet.reach')} code={cmd.reach(hp.host, hp.port)} /> : null}
       </div>
-      <p className="text-caption text-muted">{t('agents.quiet.repair')}</p>
+      <InfoLine className="text-caption text-muted" topic={t('agents.quiet.reinstall')} info={t('agents.quiet.repair')}>{t('agents.quiet.repairLine')}</InfoLine>
     </div>
   )
 }

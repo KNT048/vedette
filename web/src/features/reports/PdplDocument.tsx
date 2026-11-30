@@ -89,6 +89,7 @@ export function PdplDocument({ report: full, aiAction }: { report: PdplReport; a
 
       <section aria-labelledby="pd-obl">
         {h('pd-obl', 'doc.pdpl.s.obligations')}
+        {/* help-text: a printed document has no info icon; its text is the content */}
         <p className="mb-2 text-muted">{t('doc.pdpl.obligationsIntro')}</p>
         <ul className="grid gap-3">
           {r.obligations.filter((x) => x.applies).map((x) => (
@@ -98,6 +99,7 @@ export function PdplDocument({ report: full, aiAction }: { report: PdplReport; a
                 {x.regime !== 'required' && x.done ? <Chip tone="ok">{t('doc.pdpl.recorded')}</Chip> : null}
               </p>
               <p className="text-meta text-muted">{t(`doc.obligation.${x.id}.body`)}</p>
+              {/* help-text: a printed document has no info icon; its text is the content */}
               {x.regime !== 'required' ? <p className="text-meta text-muted">{t('doc.pdpl.regimeNote')}</p> : null}
             </li>
           ))}

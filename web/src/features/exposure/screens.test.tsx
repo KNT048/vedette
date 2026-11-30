@@ -346,7 +346,7 @@ describe('exposure screens: deep scan settings', () => {
   it('a target without accepted testing terms says so, and the disruptive groups are off-limits', async () => {
     renderApp('/exposure/xt-13')
     const dialog = await openSettings()
-    expect(within(dialog).getAllByText(/Deep scans need the testing terms of this target to be accepted/).length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText(/Nothing deep runs until the testing terms of this target are accepted/).length).toBeGreaterThan(0)
     expect(within(dialog).getByRole('switch', { name: 'Denial-of-service checks' })).toBeDisabled()
   })
 

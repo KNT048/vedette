@@ -290,6 +290,7 @@
     "riskyLines": "Risky lines: review them before you apply this block.",
     "riskyLine": "Line {{line}}:",
     "shortened": "Vedette shortened or left out part of this answer: a text longer than it keeps, or a configuration that was too long or had two commands on one line. Ask again for a new answer.",
+    "shortenedLine": "Vedette shortened or left out part of this answer. Ask again for a new one.",
     "answer": {
       "affected": "Am I affected?",
       "fix": "How do I fix it?",
@@ -813,8 +814,9 @@
       "everything": "every not decided CVE",
       "lineTitle": "{{software}} on {{device}} is not affected",
       "deviceTitle": "No not decided CVE affects {{device}}",
-      "body_one": "Answers Not affected to the {{count}} CVE not decided here. If it may affect you and you live with it, use Accept the risk instead. The answer is listed under Answered and can be asked again.",
-      "body_other": "Answers Not affected to the {{count}} CVEs not decided here, in one step. If they may affect you and you live with it, use Accept the risk instead. Each answer is listed under Answered and can be asked again.",
+      "body_one": "Answers Not affected to the {{count}} CVE not decided here. If it may affect you, use Accept the risk instead.",
+      "body_other": "Answers Not affected to the {{count}} CVEs not decided here. If they may affect you, use Accept the risk instead.",
+      "bodyInfo": "Each answer is listed under Answered and can be asked again.",
       "submit": "Not affected",
       "lineDone": "Saved: {{software}} does not affect {{device}}.",
       "deviceDone": "Saved: no not decided CVE affects {{device}}."
@@ -859,6 +861,7 @@
       "summary_one": "{{count}} waiting for the distribution",
       "summary_other": "{{count}} waiting for the distribution",
       "body": "These packages are built by the device's Linux distribution, which backports its own fixes, so only the distribution's security data can decide them, and it has no word on these yet. Each row says why. Vedette decides them by itself once the distribution states it; they send no alert and are not read by the AI. Answer one when you know more.",
+      "line": "The device's Linux distribution decides these; Vedette settles them once it states an answer.",
       "caption": "CVEs waiting for the distribution"
     },
     "olderBuild": {
@@ -867,6 +870,7 @@
       "summary_one": "{{count}} reported only for an older build",
       "summary_other": "{{count}} reported only for an older build",
       "body": "A third party, not the vendor, tested an older build and reported these. The release each device runs is newer than every build tested, none is on an exploited list, and the CVE record gives no fix, workaround or advisory from the vendor. Vedette keeps them not decided and never closes them by itself; answer one when you know more.",
+      "line": "A third party reported these for an older build; your release is newer.",
       "caption": "CVEs reported only for an older build",
       "tested": "A third party tested {{builds}} (reported {{year}}); this device runs {{version}}.",
       "testedNoVersion": "A third party tested {{builds}} (reported {{year}}).",

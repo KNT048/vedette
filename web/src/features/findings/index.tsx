@@ -16,7 +16,7 @@ export const feature: Feature = {
     { path: 'plan', lazy: () => import('./FindingsPage').then((m) => ({ Component: m.PlanRedirect })) },
   ],
   nav: [
-    { to: '/findings', label: 'common:shell.findings', icon: ShieldAlert, module: 'findings', group: 'monitor', order: 20 },
+    { to: '/findings', label: 'common:shell.findings', icon: ShieldAlert, module: 'findings', group: 'pinned', order: 20 },
   ],
   // What the last match pass decided and why the rest is undecided: for an admin who wants to know how far the box's word reaches
   settings: [{ id: 'diagnostics', label: 'common:shell.diagnostics', module: 'findings', minRole: 'admin', order: 105, element: <Suspense fallback={<Loading />}><CoverageSection /></Suspense> }],

@@ -283,3 +283,38 @@ func TestCoverage_ExploitedNamesAreAHint(t *testing.T) {
 		}
 	}
 }
+
+// An Alpine package is tied to a product only by a record or NVD row that names it: the secdb row of an entry whose NVD rows name
+// another product ties nothing, so the package stays one nothing can judge.
+func TestCoverage_AnAlpinePackageIsNotIdentifiedByAnotherProductsRow(t *testing.T) {
+	t.Parallel()
+	pkg := Software{ID: "a-zz", Display: "zz-unknown-daemon", Vendor: "zz-unknown-daemon", Product: "zz-unknown-daemon", Version: "1.2.3",
+		Source: "agent", Packaged: true, PkgVersion: "1.2.3-r0", PkgSource: "zz-unknown-daemon"}
+	secdb := []DistroFix{{Distro: "alpine", Release: "3.23", Package: "zz-unknown-daemon", Status: "fixed", Fixed: "1.2.4-r0"}}
+	for _, c := range []struct {
+		name     string
+		affected []Affected
+	}{
+		{"secdb only", nil},
+		{"secdb beside another product's NVD row", []Affected{{CPE: "cpe:2.3:a:otherco:otherthing:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.0"}}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newEnv(t)
+			a := Asset{ID: "a-1", Name: "gw-01", OS: "Alpine Linux 3.23.8", Software: []Software{pkg}}
+			e.inv.assets = map[string]AssetView{a.ID: {ID: a.ID, Hostname: ptr(a.Name), IP: "192.0.2.10", Kind: "server", Approved: true}}
+			e.inv.match = map[string]Asset{a.ID: a}
+			e.feeds.vulns = []Vuln{{CVE: "CVE-2026-94001", NVDAnswered: true, Origin: RangeNVD, Distro: secdb, Affected: c.affected}}
+			if _, err := e.svc.Reconcile(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			cov, ok, err := e.svc.Coverage(t.Context())
+			if err != nil || !ok {
+				t.Fatalf("no coverage: %v", err)
+			}
+			want := []CoverageUnjudgedCause{{Cause: UnjudgedIdentityNone, Installations: 1}}
+			if !reflect.DeepEqual(cov.Unjudged.Causes, want) {
+				t.Errorf("unjudged %+v, want %+v", cov.Unjudged.Causes, want)
+			}
+		})
+	}
+}

@@ -520,8 +520,8 @@ func unproved(st pairState) string {
 }
 
 // pairStates is the state of every pair of device dm.a, by lineKey, and the lines (stored id) with a related pair. It marks the rows
-// that reached a related pair of an entry a record or NVD row states (dm.relatedRow): a line's other installation is not tied to a
-// product by them.
+// that reached a related pair of an entry whose key or record names the row itself (dm.relatedRow): a line's other installation, or a
+// row only the distribution's data reaches, is not tied to a product by them.
 func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool) {
 	dm.relatedRow = make([]bool, len(dm.sws))
 	related := map[string]string{}     // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
@@ -536,9 +536,13 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			continue
 		}
 		seen[v.CVE] = true
-		// a record or NVD row (or an exploited list's entry) states the entry: a row it reaches is tied to a product by it; an entry only
-		// a distribution's data brings ties nothing (Alpine's data, which lists fixed CVEs only, is no identity of its package)
-		byRecord := len(v.Affected) > 0 || v.Vendor != "" || v.Product != ""
+		// names says the entry's key or its record's rows name row i (as the candidates below are read, without the distribution's
+		// data): the row is tied to a product by it. A row only the distribution's data reaches is not (Alpine's data, which lists
+		// fixed CVEs only, is no identity of its package), nor one an entry about another product reaches. Asked once per row.
+		ek := keyOf(v)
+		names := func(i int) bool {
+			return dm.relatedRow[i] || keyedBy(dm.keys[i], ek) || dm.named[i][vi] && recordNames(dm.sws[i], dm.infos[i], v)
+		}
 		e := dm.read(vi)
 		k := 0 // the next proof of e.provedEach: they come in the order of the outNotAffected rows
 		for _, o := range e.outs {
@@ -548,7 +552,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			if related[key] == "" {
 				related[key] = CoverageOtherDropped
 			}
-			linked[line], dm.relatedRow[o.row] = true, dm.relatedRow[o.row] || byRecord
+			linked[line], dm.relatedRow[o.row] = true, names(o.row)
 			if o.gate != nil && (o.out == outNotAffected || o.out == outRuledOut) {
 				if shadows == nil {
 					shadows = map[string]*pairShadow{}
@@ -581,7 +585,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			if key := lineKey(v.CVE, line); related[key] == "" {
 				related[key] = CauseIdentityUnproven
 			}
-			linked[line], dm.relatedRow[i] = true, dm.relatedRow[i] || byRecord
+			linked[line], dm.relatedRow[i] = true, names(i)
 		}
 		// A row the entry's key or its rows name, that the matcher read and left with nothing (a record row it cannot read, a
 		// distribution's package its data has no word on): the catalogue relates it all the same, undecided.
@@ -590,7 +594,6 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			reached[o.row] = true
 		}
 		cand := dm.namedRows[vi]
-		ek := keyOf(v)
 		if v.Vendor != "" || v.Product != "" {
 			cand = dm.allRows
 		}
@@ -616,7 +619,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					noFix[key] = noFixOf(s, dm.infos[i], v)
 				}
 			}
-			linked[line], dm.relatedRow[i] = true, dm.relatedRow[i] || byRecord
+			linked[line], dm.relatedRow[i] = true, names(i)
 		}
 	}
 	state := map[string]pairState{}

@@ -568,8 +568,8 @@ func TestADiskShortForOtherReasonsKeepsTheNewestAndPauses(t *testing.T) {
 	if err != nil || v.Paused == nil || !v.Paused.Since.Equal(e.clock.UTC()) || v.Paused.LinesDropped != 0 {
 		t.Fatalf("paused = %+v %v, want paused since now with no line dropped yet", v.Paused, err)
 	}
-	if sent.n() != 2 || !strings.Contains(sent.texts[1], "stopped storing new log lines") || !strings.Contains(sent.texts[1], "keeps the newest "+roundGB(keep)+" of logs") || roundGB(diskKeepMin) != "0.5 GB" || !strings.HasSuffix(sent.texts[1], "|/logs?tab=retention") {
-		t.Fatalf("alerts %q, want the deletion alert and one pause alert linking the Retention tab", sent.texts)
+	if sent.n() != 1 || !strings.Contains(sent.texts[0], "stopped storing new log lines") || !strings.Contains(sent.texts[0], "keeps the newest "+roundGB(keep)+" of logs") || roundGB(diskKeepMin) != "0.5 GB" || !strings.HasSuffix(sent.texts[0], "|/logs?tab=retention") {
+		t.Fatalf("alerts %q, want only the pause alert (the same pass deleted for the disk floor: one notice for one event), linking the Retention tab", sent.texts)
 	}
 	audits := func(action string) int {
 		t.Helper()
@@ -591,7 +591,7 @@ func TestADiskShortForOtherReasonsKeepsTheNewestAndPauses(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != lines || audits("logs.purge_started") != 1 || audits("logs.store_paused") != 1 || sent.n() != 2 {
+	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != lines || audits("logs.purge_started") != 1 || audits("logs.store_paused") != 1 || sent.n() != 1 {
 		t.Fatalf("while paused: %d lines (was %d), %d purge rows, %d pause rows, %d alerts", count(t, e.vol, `SELECT count(*) FROM logs_events`), lines, audits("logs.purge_started"), audits("logs.store_paused"), sent.n())
 	}
 	if v, _ := e.svc.Sources(t.Context()); v.Paused == nil || v.Paused.LinesDropped != 500 {
@@ -610,16 +610,16 @@ func TestADiskShortForOtherReasonsKeepsTheNewestAndPauses(t *testing.T) {
 	if _, err := again.Purge(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if audits("logs.store_paused") != 1 || sent.n() != 2 {
-		t.Fatalf("after a restart: %d pause rows, %d alerts, want still 1 and 2", audits("logs.store_paused"), sent.n())
+	if audits("logs.store_paused") != 1 || sent.n() != 1 {
+		t.Fatalf("after a restart: %d pause rows, %d alerts, want still 1 and 1", audits("logs.store_paused"), sent.n())
 	}
 
-	disk.set(keep + keep/20) // some space back, not 10% past the minimum: still paused
+	disk.set(keep + resumeMargin - 1) // some space back, not 1 GB past the minimum: still paused
 	e.advance(diskReadEvery)
 	if got := ingest(again, 10); got.Dropped != 10 {
 		t.Fatalf("under the minimum and 10%%: %+v, want still dropped", got)
 	}
-	disk.set(keep * 2)
+	disk.set(keep + resumeMargin)
 	e.advance(diskReadEvery)
 	if got := ingest(again, 10); got.Stored != 10 {
 		t.Fatalf("space back: %+v, want the batch stored", got)
@@ -634,14 +634,109 @@ func TestADiskShortForOtherReasonsKeepsTheNewestAndPauses(t *testing.T) {
 		t.Fatalf("paused = %+v after space came back", v.Paused)
 	}
 	disk.set(-1)
-	e.advance(diskReadEvery)
+	e.advance(pauseAlertEvery) // past the hours a pause alert holds back the next one
 	if got := ingest(again, 10); got.Dropped != 10 {
 		t.Fatalf("a new shortage: %+v, want dropped", got)
 	}
 	if _, err := again.Purge(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if audits("logs.store_paused") != 2 || sent.n() < 3 {
+	if audits("logs.store_paused") != 2 || sent.n() != 2 {
 		t.Fatalf("a new shortage: %d pause rows, %d alerts, want it told again", audits("logs.store_paused"), sent.n())
+	}
+}
+
+// A disk room that swings around the edge of the pause (another file on the same filesystem growing and shrinking) does not flood the
+// administrators: a swing of 10% of the minimum does not end the pause (it ends 1 GB past the minimum), and pauses that do end and
+// start again are audited each time but alerted at most once in pauseAlertEvery, also across a restart.
+func TestAFlappingPauseAlertsOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.add("FW", "192.168.10.1")
+	e.limit(0)
+	disk := &fakeDisk{vol: e.vol}
+	disk.set(1 << 40)
+	sent := &alerts{}
+	e.svc.disk, e.svc.cfg.Alert = disk.read, sent.send
+	for range 3 {
+		if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 200)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep := e.used() / 3
+	e.svc.keepMin = keep
+	audits := func(action string) int {
+		t.Helper()
+		return count(t, e.cfg, `SELECT count(*) FROM core_audit WHERE action = ?`, action)
+	}
+	pass := func(svc *Service, room int64) {
+		t.Helper()
+		disk.set(room)
+		e.advance(2 * diskReadEvery)
+		if _, err := svc.Purge(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 10 {
+		pass(e.svc, map[bool]int64{true: keep - 1, false: keep + keep/10}[i%2 == 0])
+	}
+	if sent.n() != 1 || audits("logs.store_paused") != 1 || audits("logs.store_resumed") != 0 {
+		t.Fatalf("a 10%% swing: %d alerts, %d pause and %d resume rows; want one pause, one alert", sent.n(), audits("logs.store_paused"), audits("logs.store_resumed"))
+	}
+	for i := range 10 {
+		pass(e.svc, map[bool]int64{true: keep + resumeMargin, false: keep - 1}[i%2 == 0])
+	}
+	if sent.n() != 1 || audits("logs.store_paused") != 6 || audits("logs.store_resumed") != 5 {
+		t.Fatalf("pauses that end and start again: %d alerts, %d pause and %d resume rows; want each audited, one alert", sent.n(), audits("logs.store_paused"), audits("logs.store_resumed"))
+	}
+	again, err := NewService(Config{Config: e.cfg, Volume: e.vol, Audit: audit.New(func() time.Time { return *e.clock }), Log: slog.New(slog.DiscardHandler), Clock: func() time.Time { return *e.clock }, Alert: sent.send})
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.disk, again.keepMin = disk.read, keep
+	pass(again, keep+resumeMargin)
+	pass(again, keep-1)
+	if sent.n() != 1 {
+		t.Fatalf("after a restart: %d alerts, want still 1 within %s", sent.n(), pauseAlertEvery)
+	}
+	pass(again, keep+resumeMargin)
+	e.advance(pauseAlertEvery)
+	pass(again, keep-1)
+	if sent.n() != 2 {
+		t.Fatalf("a pause %s after the last alert: %d alerts, want 2", pauseAlertEvery, sent.n())
+	}
+}
+
+// While storing is paused only the lines are not written: the detection that reads them goes on (the bounded counters, the last time
+// a source was heard, the lines handed to the intrusion detection module), and nothing wakes the purge.
+func TestDetectionGoesOnWhileStoringIsPaused(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.add("FW", "192.168.10.1")
+	e.limit(0)
+	disk := &fakeDisk{vol: e.vol}
+	disk.set(-1)
+	e.svc.disk = disk.read
+	var handed []StoredLine
+	e.svc.cfg.Received = func(_ context.Context, lines []StoredLine) { handed = append(handed, lines...) }
+	res, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 20))
+	if err != nil || res.Dropped != 20 || res.Stored != 0 {
+		t.Fatalf("%+v %v, want 20 lines not stored", res, err)
+	}
+	if count(t, e.vol, `SELECT count(*) FROM logs_events`) != 0 {
+		t.Fatal("a line was stored while paused")
+	}
+	if len(handed) != 20 || handed[0].SourceID != s.ID {
+		t.Fatalf("%d lines handed to the intrusion detection, want 20", len(handed))
+	}
+	if count(t, e.vol, `SELECT coalesce(sum(lines), 0) FROM logs_source_buckets`) != 20 || count(t, e.vol, `SELECT count(*) FROM logs_source_seen`) != 1 || count(t, e.vol, `SELECT count(*) FROM logs_signature_daily`) == 0 {
+		t.Fatal("the counters and the last time heard stopped while paused")
+	}
+	if len(e.svc.kick) != 1 { // the pause itself wakes the purge once, to record it
+		t.Fatalf("%d kicks, want the one of the pause", len(e.svc.kick))
+	}
+	<-e.svc.kick
+	if _, err := e.svc.Ingest(t.Context(), kb(s.ID, *e.clock, 20)); err != nil || len(e.svc.kick) != 0 {
+		t.Fatalf("%v; a batch while paused woke the purge", err)
 	}
 }

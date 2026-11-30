@@ -32,6 +32,10 @@ const (
 	vacuumPages = 4096
 	// diskKeepMin is the newest logs kept whatever the disk room (pages in use): under it storing new lines pauses.
 	diskKeepMin = 500_000_000
+	// resumeMargin is how far past diskKeepMin the disk room must come back before storing resumes (at least 10% of diskKeepMin).
+	resumeMargin = 1_000_000_000
+	// pauseAlertEvery is the least time between two alerts about a pause: a room that swings at the edge is audited, not alerted, each time.
+	pauseAlertEvery = 6 * time.Hour
 	// shrinkShare: the file is shrunk once its free pages are at least 1/shrinkShare of it.
 	shrinkShare = 10
 )
@@ -125,14 +129,14 @@ type spaceCache struct {
 
 // settlePause is the one place that decides the pause of storing, from the disk reading: storing new lines pauses when the room the disk
 // leaves the logs is under keepMin (the disk is nearly full for reasons other than the logs: deleting more would not help), and resumes
-// once the room is keepMin and 10% more (so that it does not flap at the edge). With no disk reading there is no pause. It reports a
-// change.
+// once the room is keepMin and resumeMargin more (at least 10% of keepMin), so that other files swinging at the edge do not make it
+// flap. With no disk reading there is no pause. It reports a change.
 func (c *spaceCache) settlePause(keepMin int64, now time.Time) bool {
 	switch {
 	case !c.paused && c.disk && c.room < keepMin:
 		c.paused, c.pausedAt, c.dropped = true, now, 0
 		return true
-	case c.paused && c.room >= keepMin+keepMin/10:
+	case c.paused && c.room >= keepMin+max(keepMin/10, resumeMargin):
 		c.paused = false
 		return true
 	}
@@ -347,7 +351,7 @@ func (s *Service) noteSpaceCut(ctx context.Context, byDisk bool) error {
 // they were told already (the mark is in logs.db, so a restart does not tell them again). A pass that finds the disk floor no longer
 // holding the logs down (the storage limit is under the disk room, or the pages in use are at most 80% of it: below where a cut
 // leaves them, 90%) clears the mark, so the next shortage is told again. The mark is set before the alert is sent: at most one.
-func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk bool) error {
+func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk, quiet bool) error {
 	if !l.disk {
 		return nil
 	}
@@ -364,7 +368,7 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk 
 			return fmt.Errorf("logs: noting the disk alert: %w", err)
 		}
 		s.cfg.Log.WarnContext(ctx, "logs: the disk is nearly full; the oldest logs were deleted to keep the disk floor free", "floor", l.floor)
-		if s.cfg.Alert == nil {
+		if s.cfg.Alert == nil || quiet {
 			return nil
 		}
 		text := "The disk of the box was nearly full, so Vedette deleted the oldest logs to keep " + roundGB(l.floor) + " free. " +
@@ -383,14 +387,16 @@ func (s *Service) tellDisk(ctx context.Context, l limits, used int64, cutByDisk 
 	return nil
 }
 
-// tellPause records the pause of storing that settlePause decided, once per pause: when it starts, an audit row (main database), the mark
-// disk_paused_at in logs.db and one alert to the administrators; when it ends, an audit row and the mark cleared. The mark is in logs.db,
-// so a restart that pauses again tells nobody again. The audit row comes first: a mark that cannot be written leaves the next pass to
-// try again (the row twice at worst, never an alert with no row); the alert only once the mark is written (at most one).
-func (s *Service) tellPause(ctx context.Context, l limits) error {
-	var mark sql.NullString
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT disk_paused_at FROM logs_volume WHERE id = 1`).Scan(&mark); err != nil {
-		return fmt.Errorf("logs: reading the pause mark: %w", err)
+// tellPause records the pause of storing that settlePause decided, once per pause: when it starts, an audit row (main database) and the
+// mark disk_paused_at in logs.db, and an alert to the administrators unless one was sent less than pauseAlertEvery ago (the time of the
+// last one is disk_pause_alerted_at, also in logs.db: a room swinging at the edge is audited each time, alerted once); when it ends, an
+// audit row and the mark cleared. A restart that pauses again records and tells nothing again. The audit row comes first: a mark that
+// cannot be written leaves the next pass to try again (the row twice at worst, never an alert with no row); the alert only once its
+// time is written (at most one). started says this pass recorded the start of a pause (its alert stands for the whole event).
+func (s *Service) tellPause(ctx context.Context, l limits) (started bool, err error) {
+	var mark, alerted sql.NullString
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT disk_paused_at, disk_pause_alerted_at FROM logs_volume WHERE id = 1`).Scan(&mark, &alerted); err != nil {
+		return false, fmt.Errorf("logs: reading the pause mark: %w", err)
 	}
 	var detail, action string
 	var value any
@@ -405,33 +411,44 @@ func (s *Service) tellPause(ctx context.Context, l limits) error {
 		action = "logs.store_resumed"
 		detail = fmt.Sprintf("disk space is back (%d bytes of room for the logs); new lines are stored again; %d lines were not stored during the pause", l.room, dropped)
 	default:
-		return nil
+		return false, nil
 	}
 	if err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: "system", Action: action, Target: "logs", Detail: detail})
 	}); err != nil {
-		return err
+		return false, err
+	}
+	tell := false
+	if value != nil {
+		last, err := time.Parse("2006-01-02T15:04:05.000Z", alerted.String)
+		tell = !alerted.Valid || err != nil || s.now().Sub(last) >= pauseAlertEvery || s.now().Before(last)
 	}
 	if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_paused_at = ? WHERE id = 1`, value)
+		if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_paused_at = ? WHERE id = 1`, value); err != nil {
+			return err
+		}
+		if !tell {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE logs_volume SET disk_pause_alerted_at = ? WHERE id = 1`, value)
 		return err
 	}); err != nil {
-		return fmt.Errorf("logs: writing the pause mark: %w", err)
+		return false, fmt.Errorf("logs: writing the pause mark: %w", err)
 	}
 	if value == nil {
 		s.cfg.Log.InfoContext(ctx, "logs: disk space is back; new log lines are stored again", "room", l.room)
-		return nil
+		return false, nil
 	}
 	s.cfg.Log.WarnContext(ctx, "logs: the disk is nearly full for reasons other than the logs; new log lines are not stored until disk space is freed", "room", l.room, "floor", l.floor, "kept", l.keepMin)
-	if s.cfg.Alert == nil {
-		return nil
+	if s.cfg.Alert == nil || !tell {
+		return true, nil
 	}
-	text := "The disk of the box is nearly full for reasons other than logs. Vedette keeps the newest " + roundGB(l.keepMin) + " of logs and stopped storing new log lines until disk space is freed. " +
+	text := "The disk of the box is nearly full for reasons other than logs. Vedette keeps the newest " + roundGB(l.keepMin) + " of logs and stopped storing new log lines until disk space is freed; detection from the logs goes on. " +
 		"Free some disk space on the box: storing starts again by itself."
 	if err := s.cfg.Alert(context.WithoutCancel(ctx), "logs-store-paused-"+strconv.FormatInt(s.now().Unix(), 10), "New logs are not stored: the disk is nearly full", text, RetentionLink); err != nil {
 		s.cfg.Log.WarnContext(ctx, "logs: the alert about the paused logs was not sent", "error", err)
 	}
-	return nil
+	return true, nil
 }
 
 // shrink hands the free pages of logs.db back to the filesystem, vacuumPages at a time, one transaction each (the writer is free between

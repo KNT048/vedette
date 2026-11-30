@@ -2493,7 +2493,7 @@ CREATE TABLE logs_source_seen (
 CREATE TABLE logs_volume (
     id         INTEGER PRIMARY KEY CHECK (id = 1),
     line_bytes INTEGER NOT NULL CHECK (line_bytes >= 0)
-, space_cut_by TEXT, space_cut_at TEXT, disk_alerted_at TEXT, disk_paused_at TEXT);
+, space_cut_by TEXT, space_cut_at TEXT, disk_alerted_at TEXT, disk_paused_at TEXT, disk_pause_alerted_at TEXT);
 
 CREATE TABLE logs_signature_daily (
     day        TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),

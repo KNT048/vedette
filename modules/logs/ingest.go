@@ -67,7 +67,8 @@ func isControl(r rune) bool {
 // dated on the retention boundary would be deleted by the next purge. When the pages logs.db uses pass the bound (the
 // storage limit, or the disk room: limits, read from a cache) the purge job is woken (at most one purge at a time, in the job); Ingest
 // never waits for it. While storing is paused (the disk is nearly full for reasons other than the logs: settlePause) the lines of
-// declared sources are dropped and counted (IngestResult.Dropped), nothing is written and the purge is not woken.
+// declared sources are not written to logs_events and are counted (IngestResult.Dropped); the counters, the IOC hits and Received go
+// on as usual, and the purge is not woken.
 func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error) {
 	var res IngestResult
 	if len(lines) > MaxBatch {
@@ -113,34 +114,21 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		return res, nil
 	}
 	// The bounds from the cache (no write, nothing from core's writer). A limit that cannot be read is not a reason to fail a batch: the
-	// hourly purge still runs. While storing is paused (the disk is nearly full for reasons other than the logs) the lines are counted
-	// and dropped, and the purge is not woken for them.
+	// hourly purge still runs. While storing is paused (the disk is nearly full for reasons other than the logs) the lines are not
+	// written and are counted as dropped; the detection that reads them goes on (the bounded counters, the IOC hits, Received), and the
+	// purge is not woken for them.
 	space, spaceErr := s.spaceNow(ctx)
-	if spaceErr == nil && space.paused {
-		s.drop(len(keep))
-		res.Dropped = len(keep)
-		return res, nil
-	}
+	paused := spaceErr == nil && space.paused
 	sigs := s.tally(known, senders, keep, s.neverCounted(ctx))
 	hits, _ := s.matchIOC(ctx, sigs.conns, names) // before the transaction: the writer is not held while the feeds are read
 	var size pages
 	var fresh []iocRow
 	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		fresh = fresh[:0]
-		ins, err := tx.PrepareContext(ctx, `INSERT INTO logs_events (ts, source_id, line) VALUES (?, ?, ?)`)
-		if err != nil {
-			return fmt.Errorf("logs: storing lines: %w", err)
-		}
-		defer func() { _ = ins.Close() }()
-		added := 0
-		for _, l := range keep {
-			added += len(l.Text)
-			if _, err := ins.ExecContext(ctx, store.FormatTS(l.At), l.SourceID, l.Text); err != nil {
-				return fmt.Errorf("logs: storing a line: %w", err)
+		if !paused {
+			if err := storeLines(ctx, tx, keep); err != nil {
+				return err
 			}
-		}
-		if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET line_bytes = line_bytes + ? WHERE id = 1`, added); err != nil { // an older binary reads it
-			return fmt.Errorf("logs: counting bytes: %w", err)
 		}
 		for k, n := range buckets {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO logs_source_buckets (source_id, bucket, lines) VALUES (?, ?, ?) ON CONFLICT (source_id, bucket) DO UPDATE SET lines = lines + excluded.lines`, k.source, k.bucket, n); err != nil {
@@ -174,11 +162,36 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		}
 		s.cfg.Received(ctx, out)
 	}
+	if paused {
+		s.drop(len(keep))
+		res.Dropped = len(keep)
+		return res, nil
+	}
 	res.Stored = len(keep)
 	if spaceErr == nil && size.used > space.effective() {
 		s.startPurge()
 	}
 	return res, nil
+}
+
+// storeLines writes the lines of a batch to logs_events and adds their bytes to logs_volume.line_bytes (an older binary reads it).
+func storeLines(ctx context.Context, tx *sql.Tx, lines []Line) error {
+	ins, err := tx.PrepareContext(ctx, `INSERT INTO logs_events (ts, source_id, line) VALUES (?, ?, ?)`)
+	if err != nil {
+		return fmt.Errorf("logs: storing lines: %w", err)
+	}
+	defer func() { _ = ins.Close() }()
+	added := 0
+	for _, l := range lines {
+		added += len(l.Text)
+		if _, err := ins.ExecContext(ctx, store.FormatTS(l.At), l.SourceID, l.Text); err != nil {
+			return fmt.Errorf("logs: storing a line: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET line_bytes = line_bytes + ? WHERE id = 1`, added); err != nil {
+		return fmt.Errorf("logs: counting bytes: %w", err)
+	}
+	return nil
 }
 
 // purgeGap is the least time between two purges that a kick starts.

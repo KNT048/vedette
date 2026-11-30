@@ -287,7 +287,7 @@
     "keptNone": "No logs kept yet.",
     "paused_one": "Not storing new log lines since {{time}}: the disk is nearly full ({{n}} line dropped). Free disk space to resume.",
     "paused_other": "Not storing new log lines since {{time}}: the disk is nearly full ({{n}} lines dropped). Free disk space to resume.",
-    "pausedInfo": "The disk of the box is nearly full for reasons other than logs, so deleting older logs would not help. Vedette keeps the newest 0.5 GB of logs and drops new log lines until disk space is freed; storing starts again by itself once there is room. Lines dropped are counted since the box last started.",
+    "pausedInfo": "The disk of the box is nearly full for reasons other than logs, so deleting older logs would not help. Vedette keeps the newest 0.5 GB of logs and drops new log lines until disk space is freed; storing starts again by itself once there is room. Detection from the logs (bad connections, failed sign-ins, intrusion events) goes on; only the lines are not kept. Lines dropped are counted since the box last started.",
     "keptTopic": "Days kept",
     "keptInfo": "Measured from the oldest line the box still has. Logs are deleted when they pass the retention period, when they pass the storage limit, or when the disk is nearly full, whichever comes first.",
     "why": {

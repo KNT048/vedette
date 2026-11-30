@@ -29,7 +29,8 @@ type PurgeResult struct {
 // honoured between them; after deleting, it hands the free pages back to the filesystem (shrink). It also drops counters older than two
 // days and the "last received" of sources that no longer exist. With nothing expired and nothing over, it runs no delete of lines and
 // writes no audit row. A cut for space is recorded in logs_volume (the page says what limits the days kept), and a cut by the disk
-// floor tells the administrators once (tellDisk); a pause of storing that started or ended is recorded and told once (tellPause).
+// floor tells the administrators once (tellDisk); a pause of storing that started or ended is recorded and told once (tellPause), and
+// a pass that starts a pause sends only the pause's notice.
 //
 // Audit (SYS-3): the two databases cannot share a transaction, so a purge that has something to delete first writes
 // "logs.purge_started" (cutoff and bound) to the main database, and nothing is deleted if that fails; whatever the purge
@@ -104,10 +105,11 @@ func (s *Service) Purge(ctx context.Context) (res PurgeResult, err error) {
 	if p, err = measure(ctx, s.cfg.Volume.Reader()); err != nil {
 		return res, err
 	}
-	if err := s.tellDisk(ctx, lim, p.used, res.Over > 0 && byDisk); err != nil {
+	paused, err := s.tellPause(ctx, lim)
+	if err != nil {
 		return res, err
 	}
-	return res, s.tellPause(ctx, lim)
+	return res, s.tellDisk(ctx, lim, p.used, res.Over > 0 && byDisk, paused) // one notice for one event: the pause's
 }
 
 // boundText says, for the audit, what bounds the space of the logs at this purge.

@@ -24,10 +24,17 @@ describe('logs: what the kept days are limited by (S-LOG-1)', () => {
     expect(keptNow({ ...base, space_cut: { by: 'disk', at: ago(2) } }, NOW)).toMatchObject({ why: 'disk' })
   })
   it('names the retention when the oldest line is as old as it, and the start when there was no cut (or only one before the window)', () => {
-    expect(keptNow({ ...base, oldest_line_at: ago(29.9), space_cut: { by: 'limit', at: ago(1) } }, NOW)).toMatchObject({ why: 'retention' })
+    expect(keptNow({ ...base, oldest_line_at: ago(29.95), space_cut: { by: 'limit', at: ago(1) } }, NOW)).toMatchObject({ why: 'retention' })
     expect(keptNow({ ...base, oldest_line_at: ago(4) }, NOW)).toMatchObject({ why: 'started' })
     expect(keptNow({ ...base, oldest_line_at: ago(4), space_cut: { by: 'limit', at: ago(45) } }, NOW)).toMatchObject({ why: 'started' })
     expect(keptNow({ ...base, oldest_line_at: null }, NOW)).toEqual({ kind: 'none' })
+  })
+  it('says the logs started N days ago when the oldest line is younger than the retention by more than the hourly cleanup explains', () => {
+    expect(keptNow({ ...base, retention_days: 7, oldest_line_at: ago(6.3) }, NOW)).toMatchObject({ why: 'started' })
+    expect(Math.floor((keptNow({ ...base, retention_days: 7, oldest_line_at: ago(6.3) }, NOW) as { days: number }).days)).toBe(6)
+    expect(keptNow({ ...base, oldest_line_at: ago(29.5) }, NOW)).toMatchObject({ why: 'started' })
+    expect(keptNow({ ...base, oldest_line_at: ago(30 - 1.5 / 24) }, NOW)).toMatchObject({ why: 'retention' })
+    expect(keptNow({ ...base, oldest_line_at: ago(30.03) }, NOW)).toMatchObject({ why: 'retention' })
   })
   it('estimates the days of a limit from the measured rate, capped at the retention and by the disk; none before an hour of logs', () => {
     // 3.6 GB over 12.4 days: about 290 MB a day

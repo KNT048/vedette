@@ -19,13 +19,18 @@ export type Kept =
   | { kind: 'none' }
   | { kind: 'kept'; days: number; since: string; why: 'limit' | 'disk' | 'retention' | 'started' }
 
-/** What the logs keep now and why, measured: days = now - the oldest line. A space cut inside the retention window is the reason when the
- *  days are short of the retention; otherwise the logs simply started then. Within a day of the retention, the retention is the reason. */
+/** How much younger than the retention the oldest line may be and still be "the retention period": the cleanup runs every hour, so
+ *  right after it the oldest line is about as old as the retention; an hour more for a source that sends a line now and then. */
+const RETENTION_SLACK = 2 * 3_600_000
+
+/** What the logs keep now and why, measured: days = now - the oldest line. The oldest line about as old as the retention
+ *  (RETENTION_SLACK): the retention is the reason. Younger: a space cut inside the retention window when there was one, otherwise the
+ *  logs simply started then. */
 export function keptNow(s: Storage, now = Date.now()): Kept {
   if (!s.oldest_line_at) return { kind: 'none' }
   const since = s.oldest_line_at
   const days = Math.max(0, (now - Date.parse(since)) / DAY)
-  if (days >= s.retention_days - 1) return { kind: 'kept', days, since, why: 'retention' }
+  if (days * DAY >= s.retention_days * DAY - RETENTION_SLACK) return { kind: 'kept', days, since, why: 'retention' }
   const cut = s.space_cut
   if (cut && Date.parse(cut.at) >= now - s.retention_days * DAY) return { kind: 'kept', days, since, why: cut.by }
   return { kind: 'kept', days, since, why: 'started' }

@@ -445,7 +445,7 @@
       "opencodeHint": "Create a key in the OpenCode Console (pay as you go).",
       "opencodeInfo": "OpenCode Console, pay as you go. Create a key in the OpenCode Console. This preset uses the open models over Chat Completions (for example glm-5.3-flash); Claude, Gemini and GPT models there use other API styles and are not offered here.",
       "advanced": "Advanced",
-      "advancedHint": "The preset filled the server address; the budget limits this profile.",
+      "advancedHint": "The preset filled the server address. An own monthly limit is optional.",
       "advancedCustom": "Enter the address of the server and the API style it speaks.",
       "notEncrypted": "Not encrypted: anyone on your network can read the key and data.",
       "notEncryptedInfo": "http:// sends the key and the data in the clear, so anyone on your network can read them. Use it only on a network you control.",

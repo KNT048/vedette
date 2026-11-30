@@ -100128,7 +100128,7 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "Tokenised LAN address your firewall pulls"
+                      "description": "Tokenised LAN address your firewall pulls; empty when token_lost"
                     },
                     "token_last4": {
                       "type": "string"
@@ -100199,13 +100199,18 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "token_lost": {
+                      "type": "boolean",
+                      "description": "The token was sealed under another master key (a backup restored without its decryption key): no url, the firewall keeps pulling the address that ends in token_last4 until Regenerate"
                     }
                   },
                   "required": [
                     "url",
                     "token_last4",
                     "entries",
-                    "last_fetch"
+                    "last_fetch",
+                    "token_lost"
                   ],
                   "additionalProperties": false
                 }
@@ -100292,7 +100297,7 @@
                   "properties": {
                     "url": {
                       "type": "string",
-                      "description": "Tokenised LAN address your firewall pulls"
+                      "description": "Tokenised LAN address your firewall pulls; empty when token_lost"
                     },
                     "token_last4": {
                       "type": "string"
@@ -100363,13 +100368,18 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "token_lost": {
+                      "type": "boolean",
+                      "description": "The token was sealed under another master key (a backup restored without its decryption key): no url, the firewall keeps pulling the address that ends in token_last4 until Regenerate"
                     }
                   },
                   "required": [
                     "url",
                     "token_last4",
                     "entries",
-                    "last_fetch"
+                    "last_fetch",
+                    "token_lost"
                   ],
                   "additionalProperties": false
                 }

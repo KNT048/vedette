@@ -1883,7 +1883,9 @@
       "noKey": {
         "title": "Without the decryption key:",
         "secrets": "Saved secrets (AI and feed keys, alert channel passwords, tokens) are lost and must be entered again.",
-        "twofa": "Users who sign in with two-step cannot sign in until an administrator resets it in Settings, Users."
+        "twofa": "Users who sign in with two-step cannot sign in until an administrator resets it in Settings, Users.",
+        "agents": "The box makes a new certificate authority, so enrolled agents must run the install command again.",
+        "blocklist": "Firewalls keep pulling the block list, but its address is shown again only after Regenerate token in Response, Block list."
       },
       "check": "Check the backup",
       "checking": "Uploading and checking…",

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/modules/response"
 )
@@ -47,9 +46,9 @@ func (e *env) resealUnderOtherKey(purpose string) {
 	}))
 }
 
-// #847: a block list token sealed under another master key is never replaced on a read. GET /response/blocklist is 409 secret_lost
-// with a sentence that says the firewall keeps its address and Regenerate makes a new one; the firewall's pull of the old address keeps
-// working (only the token's hash is checked). Regenerate, the administrator's own act, replaces it: the old address stops, the new one
+// #847, #856: a block list token sealed under another master key is never replaced on a read. GET /response/blocklist answers what the
+// firewall still enforces (the entries, the last pull, the last 4 characters of the address it uses) with token_lost and no address,
+// so the tab can say Regenerate makes a new one; the firewall's pull of the old address keeps working (only the token's hash is checked). Regenerate, the administrator's own act, replaces it: the old address stops, the new one
 // works, with one WARN and one audit row box-key.replace by that administrator.
 func TestRestoreWithoutKeyBlocklistTokenIsKeptUntilRegenerate(t *testing.T) {
 	t.Parallel()
@@ -58,15 +57,16 @@ func TestRestoreWithoutKeyBlocklistTokenIsKeptUntilRegenerate(t *testing.T) {
 	v, err := e.svc.Blocklist(e.ctx())
 	e.must(err)
 	old := tokenOf(v.URL)
+	if _, err := e.svc.FetchBlocklist(e.ctx(), old, "203.0.113.9"); err != nil {
+		t.Fatal(err)
+	}
 	e.resealUnderOtherKey("response.blocklist.token")
 
 	for range 2 {
-		_, err = e.svc.Blocklist(e.ctx())
-		ae := wantErr(t, err, 409, "secret_lost")
-		for _, w := range []string{"could not be read on this box", "restored without the decryption key, or the box key changed", "Your firewall keeps using its current address", "Press Regenerate"} {
-			if !strings.Contains(ae.Message, w) {
-				t.Errorf("message %q does not say %q", ae.Message, w)
-			}
+		lost, err := e.svc.Blocklist(e.ctx())
+		e.must(err)
+		if !lost.TokenLost || lost.URL != "" || lost.TokenLast4 != old[28:] || lost.Entries == nil || lost.LastFetch == nil || lost.LastFetch.From != "203.0.113.9" {
+			t.Fatalf("view with a lost token = %+v, want token_lost, no address, the last 4 of %s, the entries and the last pull", lost, old)
 		}
 	}
 	if _, err := e.svc.FetchBlocklist(e.ctx(), old, "203.0.113.1"); err != nil {
@@ -79,7 +79,7 @@ func TestRestoreWithoutKeyBlocklistTokenIsKeptUntilRegenerate(t *testing.T) {
 	v, err = e.svc.RegenerateToken(e.ctx(), admin)
 	e.must(err)
 	tok := tokenOf(v.URL)
-	if len(tok) != 32 || tok == old || v.TokenLast4 != tok[28:] {
+	if len(tok) != 32 || tok == old || v.TokenLast4 != tok[28:] || v.TokenLost {
 		t.Fatalf("view after Regenerate: %+v (old token %s)", v, old)
 	}
 	if _, err := e.svc.FetchBlocklist(e.ctx(), old, "203.0.113.2"); err == nil {
@@ -106,15 +106,6 @@ func TestRestoreWithoutKeyBlocklistTokenIsKeptUntilRegenerate(t *testing.T) {
 	if strings.Contains(e.dumpAudit(), tok) || strings.Contains(logs.String(), tok) {
 		t.Fatal("the token is in the audit log or the log")
 	}
-}
-
-func wantErr(t *testing.T, err error, status int, code string) *apierr.Error {
-	t.Helper()
-	ae, ok := apierr.As(err)
-	if !ok || ae.Status != status || ae.Code != code {
-		t.Fatalf("error = %v, want %d %s", err, status, code)
-	}
-	return ae
 }
 
 func (e *env) dumpAudit() string {

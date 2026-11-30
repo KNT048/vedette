@@ -23,6 +23,9 @@ import { PossibleLink } from './Possible'
 import { StatusFilter } from './StatusFilter'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
 
+/** A fix block that names no release to install ("No fix known yet", "See the vendor advisory"). */
+const noFix = (b: FixBlock) => b.fix.kind === 'none_yet' || b.fix.kind === 'unknown'
+
 export type Handling = { device: DeviceRef; rows: HandleRow[]; fix?: string; software?: string | null; complete?: boolean }
 
 /** One fix of a device, ranked in the order to do them: "1  Update OpenSSH 10.2p1 → 10.6  fixes 3 CVEs  [Exploited]"; its CVEs open on
@@ -70,12 +73,26 @@ export function DeviceCardView({ card, rank, narrowed, onHandle, own = false }: 
   const urgency = (['under_attack', 'exploited', 'public_exploit', 'critical_edge', 'update_recommended'] as const).filter((k) => card.counts[k] > 0).map((k) => t(`common:deviceStatus.${k}`, { count: card.counts[k] })).join(' · ')
   const top = card.blocks[0]
   const panel = `device-${card.device.id.replace(/[^\w-]/g, '_')}`
-  const blocks = card.blocks.map((b, i) => <Block key={b.fix.key} device={card.device} block={b} rank={i + 1} narrowed={narrowed} onHandle={onHandle} />)
+  // the software to update first; the lines no release fixes yet after them, in a group of their own (nothing to install there)
+  const updates = card.blocks.filter((b) => !noFix(b))
+  const waiting = card.blocks.filter(noFix)
+  const toRow = (b: FixBlock, i: number) => <Block key={b.fix.key} device={card.device} block={b} rank={i + 1} narrowed={narrowed} onHandle={onHandle} />
+  const groups = (boxed: boolean) => (
+    <>
+      {updates.length ? <RowList boxed={boxed} label={t('byDevice.blocksOf', { device: card.device.name })}>{updates.map(toRow)}</RowList> : null}
+      {waiting.length ? (
+        <section aria-label={t('byDevice.noFixOf', { device: card.device.name })} className="grid gap-2">
+          <p className="text-meta font-medium text-muted">{t('byDevice.noFix', { count: waiting.length })}</p>
+          <RowList boxed={boxed} label={t('byDevice.noFixOf', { device: card.device.name })}>{waiting.map((b, i) => toRow(b, updates.length + i))}</RowList>
+        </section>
+      ) : null}
+    </>
+  )
   if (own) {
     return (
       <div className="grid gap-3">
         <ListSummary>{counts}</ListSummary>
-        <RowList boxed label={t('byDevice.blocksOf', { device: card.device.name })}>{blocks}</RowList>
+        {groups(true)}
       </div>
     )
   }
@@ -84,7 +101,7 @@ export function DeviceCardView({ card, rank, narrowed, onHandle, own = false }: 
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggle', { device: card.device.name }) }}
       meta={[<>{counts}{urgency ? <span>{urgency}</span> : null}</>, top ? t('byDevice.worst', { fix: title(top.fix, top.software), cve: top.cause }) : null]}
       actions={!card.device.added && !card.device.ignored ? <NotAdded asset={asAsset(card.device)} findings={card.findings} /> : null}>
-      {open ? <RowList id={panel} label={t('byDevice.blocksOf', { device: card.device.name })}>{blocks}</RowList> : null}
+      {open ? <div id={panel} className="grid gap-3">{groups(false)}</div> : null}
     </ListRow>
   )
 }

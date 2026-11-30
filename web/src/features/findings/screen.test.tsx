@@ -131,6 +131,17 @@ describe('Findings: counts read as English', () => {
   })
 })
 
+describe('Findings: software with no fix to install is a group of its own', () => {
+  it('a device lists its updates first and the lines no release fixes yet under a line of their own', async () => {
+    renderApp('/findings')
+    const printer = await card('BROTHER-STORE')
+    const group = within(printer).getByRole('region', { name: 'Software of BROTHER-STORE with no fix to install yet' })
+    expect(within(group).getByText('No fix to install yet: 1 software line')).toBeInTheDocument()
+    expect(within(group).getByText(/Brother printer firmware/)).toBeInTheDocument()
+    expect(within(printer).queryByRole('list', { name: 'Fixes for BROTHER-STORE' })).toBeNull() // nothing to install on it
+  })
+})
+
 describe('Findings: Mark as handled acts on one device', () => {
   it('accepting a CVE on one of two devices leaves the other open', async () => {
     renderApp('/findings')

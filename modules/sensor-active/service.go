@@ -152,7 +152,9 @@ type Service struct {
 	// firstUntil is set while the first pass of a new box runs (firstPass): until then the window counts as open. Zero otherwise.
 	firstUntil time.Time
 	// yielded is the passes that wait only because they gave way to other work in the nmap lane: they go on once it is done
-	// (resumeYielded, followPass); a pass that waits for anything else is resumed by the window's driver only.
+	// (resumeYielded, followPass); a pass that waits for anything else is resumed by the window's driver only. A pass keeps its mark
+	// until it runs again (runSweep): whoever resumes it never clears it first, so a reader between that clear and the resume never
+	// sees a pass that gave way as one that waits for the worker or the settings (followPass ending, a person's run read as over).
 	yielded map[string]bool
 }
 

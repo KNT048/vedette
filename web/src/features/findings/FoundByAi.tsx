@@ -37,11 +37,14 @@ export function FoundByAi({ check, cve }: { check: PossibleCheck; cve: string })
   )
 }
 
-/** The mark of one finding of a list: reads the finding's view (the lists carry no AI detail) and shows nothing unless the AI opened it. */
+/** The mark of one finding of a list the AI found (CveRow.ai): reads the finding's view for the AI's reading, its source and "Not right?".
+ *  While the view loads, or when the reading behind it is no longer stored, the row still shows the chip, so the block's count and its
+ *  marks always agree. */
 export function AiFoundMark({ id, cve }: { id: string; cve: string }) {
+  const { t } = useTranslation('findings')
   const view = useView(id)
   const check = view.data?.ai_check
-  if (!check?.reading || check.rejected) return null
+  if (!check?.reading || check.rejected) return <span data-testid="found-by-ai"><Chip tone="accent" icon={Bot}>{t('foundByAi.chip')}</Chip></span>
   return <FoundByAi check={check} cve={cve} />
 }
 

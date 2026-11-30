@@ -1114,7 +1114,7 @@
     "notRightHow": "Rejects what the AI read: the finding closes on every device of the line and the CVE is undecided again.",
     "count_one": "Found by your AI",
     "count_other": "{{count}} found by your AI",
-    "countTitle_one": "Your AI read the vendor's statement behind this finding: open it to see the source and \"Not right?\"",
+    "countTitle_one": "Your AI read the vendor's statement behind one of these findings: open the fix to see the source and \"Not right?\"",
     "countTitle_other": "Your AI read the vendor's statements behind {{count}} of these findings: open them to see the sources and \"Not right?\""
   },
   "review": {

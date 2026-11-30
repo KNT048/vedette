@@ -100539,7 +100539,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItem) SetStatus(val NilFindingsGetFind
 // One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
 // fix.kind is none_yet.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
-	// How many of findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it.
+	// How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening
+	// it.
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
@@ -102745,7 +102746,7 @@ func (s *FindingsGetFindingsFixesOK) SetTotal(val int) {
 
 // One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings".
 type FindingsGetFindingsFixesOKItemsItem struct {
-	// How many of findings the AI found (CveRow.ai), every device.
+	// How many of its findings the AI found (CveRow.ai), on every device.
 	AiFound  int                                    `json:"ai_found"`
 	Cause    string                                 `json:"cause"`
 	Devices  int                                    `json:"devices"`
@@ -122444,7 +122445,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItem) SetDevice(val FindingsGetFindin
 // One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
 // fix.kind is none_yet.
 type FindingsGetFindingsOverviewOKFirstItemBlock struct {
-	// How many of findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it.
+	// How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening
+	// it.
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`

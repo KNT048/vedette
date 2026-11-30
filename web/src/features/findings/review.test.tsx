@@ -219,8 +219,13 @@ describe('Findings the AI opened, in the lists', () => {
     const chip = within(block).getByText(/^(Found by your AI|\d+ found by your AI)$/)
     const counted = Number(/^\d+/.exec(chip.textContent ?? '')?.[0] ?? 1)
     expect(within(block).queryByTestId('found-by-ai')).toBeNull() // the rows' marks come with the opened block
+    const views: string[] = [] // the findings whose own view the opened block reads: only the AI's
+    const seen = ({ request }: { request: Request }) => { const u = new URL(request.url); if (request.method === 'GET' && /^\/api\/v1\/findings\/[^/]+\/view$/.test(u.pathname)) views.push(u.pathname) }
+    server.events.on('request:start', seen)
     await userEvent.click(toggles[0]!)
     await waitFor(() => expect(within(block).getAllByTestId('found-by-ai')).toHaveLength(counted), T) // as many marks as the chip counts
+    await waitFor(() => expect(new Set(views).size).toBe(counted), T)
+    server.events.removeListener('request:start', seen)
     cleanup()
     renderApp('/findings?tab=fix')
     const cards = await screen.findAllByRole('article', { name: /Update Eclipse Temurin JDK 21/ }, T)

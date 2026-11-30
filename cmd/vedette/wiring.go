@@ -389,7 +389,26 @@ type vulnCache struct {
 	// productsStamp and products: feeds' RangeProducts as read under that stamp
 	productsStamp string
 	products      []feeds.RangeProduct
+	// pinned: the entries of a few CVEs (a reader of pinned CVEs alone: the release of a fix block, a CVE's page, the lines of possible
+	// CVEs), by CVE, as read under pinnedStamp (MatchStamp and PullStamp) at most pinnedTTL ago; a CVE read with no entry is kept as
+	// absent. The lists read the same few thousand CVEs at every call, and reading their ranges again took most of each answer.
+	pinnedStamp string
+	pinnedAt    time.Time
+	pinned      map[string]*findings.Vuln
+	now         func() time.Time // the clock of pinnedTTL; nil: time.Now
 }
+
+// clipVuln caps each slice of an entry at its length, so a caller's append makes a copy and never writes into an array a kept entry
+// shares with other callers.
+func clipVuln(v findings.Vuln) findings.Vuln {
+	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
+	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
+	return v
+}
+
+// pinnedTTL bounds how long an entry read for pinned CVEs is kept when no pull moved the stamps: the line sources' support ends and
+// staleness are read against the clock.
+const pinnedTTL = 10 * time.Minute
 
 // Exploited is feeds' reading of every exploitation signal of any age (findings.Feeds.Exploited): findings never groups such a CVE under
 // a fix its line already needs, it researches it.
@@ -543,6 +562,78 @@ func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) 
 	if a.on != nil && !a.on() {
 		return nil, nil
 	}
+	if scope.PinnedOnly() && a.cache != nil {
+		return a.pinnedSet(ctx, scope.Pinned)
+	}
+	return a.matchSet(ctx, scope)
+}
+
+// pinnedSet is MatchSet for a scope of pinned CVEs alone: the kept entries of the CVEs read under the current stamps, the others read
+// now (one MatchSet of them) and kept. Each entry is the one MatchSet gives for the same CVEs: a pinned read's entry never depends on the
+// other CVEs asked with it.
+func (a findingsFeeds) pinnedSet(ctx context.Context, cves []string) ([]findings.Vuln, error) {
+	ms, err := a.st.MatchStamp(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ps, err := a.st.PullStamp(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c := a.cache
+	now := time.Now()
+	if c.now != nil {
+		now = c.now()
+	}
+	stamp := ms + "\x00" + ps
+	c.mu.Lock()
+	if c.pinned == nil || c.pinnedStamp != stamp || now.Sub(c.pinnedAt) >= pinnedTTL || now.Before(c.pinnedAt) {
+		c.pinned, c.pinnedStamp, c.pinnedAt = map[string]*findings.Vuln{}, stamp, now
+	}
+	view := make(map[string]*findings.Vuln, len(cves)) // this call's entries; nil: no entry
+	var miss []string
+	for _, cve := range cves {
+		if _, done := view[cve]; done {
+			continue
+		}
+		v, ok := c.pinned[cve]
+		if !ok {
+			miss = append(miss, cve)
+		}
+		view[cve] = v // a miss is nil until read below
+	}
+	c.mu.Unlock()
+	if len(miss) > 0 {
+		read, err := a.matchSet(ctx, findings.MatchScope{Pinned: miss})
+		if err != nil {
+			return nil, err
+		}
+		for i := range read {
+			if _, asked := view[read[i].CVE]; asked {
+				v := clipVuln(read[i])
+				view[read[i].CVE] = &v
+			}
+		}
+		c.mu.Lock()
+		if c.pinnedStamp == stamp { // a newer stamp replaced the map meanwhile: what was read under the old one is not kept
+			for _, cve := range miss {
+				c.pinned[cve] = view[cve]
+			}
+		}
+		c.mu.Unlock()
+	}
+	out := make([]findings.Vuln, 0, len(view))
+	for _, v := range view {
+		if v != nil {
+			out = append(out, *v)
+		}
+	}
+	slices.SortFunc(out, func(x, y findings.Vuln) int { return strings.Compare(x.CVE, y.CVE) })
+	return out, nil
+}
+
+// matchSet reads the match set of scope from the catalogue (MatchSet without the kept pinned entries).
+func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
 	kev, err := a.Vulns(ctx)
 	if err != nil {
 		return nil, err
@@ -1049,7 +1140,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		return fmt.Errorf("ai: %w", err)
 	}
 	// a check of possible findings reads a CVE's references and asks the AI through this door (findings imports neither)
-	d.Findings.SetChecker(possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg})
+	d.Findings.SetChecker(possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg, records: &recordCache{}})
 	d.AI.OnSettingsChanged(d.Findings.ResumeResearch) // a raised budget or the research turned on goes on at once
 	// software no standard data names is identified by the AI among the catalogue's products through this door (aiidentity.go)
 	ident := softwareIdentifier{feeds: fs.Store(), ai: d.AI, inv: inv}

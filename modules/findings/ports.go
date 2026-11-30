@@ -205,7 +205,8 @@ type Feeds interface {
 	// gives them (NVD's when NVD has any, else the CVE record's; Vuln.Origin), its publication day, EPSS and the distributions' word on
 	// the scope's packages. None while the feeds module is off. A scope of no device (NewMatchScope(nil, pinned)) gives the pinned CVEs'
 	// entries only, exploited-list entries among them, without the reporting window's mark (OutsideWindow false): a reader of a few CVEs
-	// matches no device and pays for those alone.
+	// matches no device and pays for those alone. The entries' slices may be shared with other callers (the binary keeps the entries of
+	// pinned CVEs between calls): read only, never written in place.
 	MatchSet(ctx context.Context, scope MatchScope) ([]Vuln, error)
 	// Exploited says which of cves any exploitation signal names, whatever its age or the reporting window (feeds
 	// Store.ExploitationSignalled): an exploited-list entry, an exploited statement, a public exploit or scan template, an intrusion alert

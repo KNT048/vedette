@@ -270,5 +270,5 @@ func (s *Service) noteAlerts(ctx context.Context, now time.Time) error {
 	if err != nil || len(seen) == 0 {
 		return err
 	}
-	return s.DB.Write(ctx, func(tx *sql.Tx) error { return noteAttacks(ctx, tx, seen, now) })
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return noteAttacks(ctx, tx, seen, now) })
 }

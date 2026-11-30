@@ -332,7 +332,7 @@ func (s *Service) storeNVDPage(ctx context.Context, rp *recentPull, recs []NVDRe
 	if err != nil {
 		return false, err
 	}
-	err = s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, rp.src.ID)
 		if err != nil {
 			return err
@@ -486,7 +486,7 @@ func (s *Service) buildRecent(ctx context.Context, src sourceRow, p pullPlan) (p
 	if err != nil {
 		return p, err
 	}
-	if err := s.DB.Write(ctx, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) }); err != nil {
+	if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) }); err != nil {
 		return p, err
 	}
 	all, ranged, err := s.st.recentCount(ctx, now)
@@ -621,7 +621,7 @@ func (s *Service) catchUp(ctx context.Context, rp *recentPull, now time.Time, wa
 		if everyAge {
 			everyAge = false
 			start := recentCursor{URL: url, Mode: modeDone, From: cur.From, To: cur.From, Until: cur.From}
-			if err := s.DB.Write(ctx, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorWalkEveryAge, start) }); err != nil {
+			if err := writeDB(ctx, s.DB, func(tx *sql.Tx) error { return saveNVDCursor(ctx, tx, selectorWalkEveryAge, start) }); err != nil {
 				return err
 			}
 		}

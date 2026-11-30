@@ -744,3 +744,49 @@ func TestModuleSinceIsTheFirstMigration(t *testing.T) {
 		t.Fatal("a bad module name was accepted")
 	}
 }
+
+// A read transaction that asks the reader pool for a second connection while it holds its first (a module's answer in one read
+// transaction calling another module's port, which reads the pool) must never wait for a connection only it could give back. So the
+// reader pool has no open-connection cap: many such answers at once all finish.
+func TestReaderPoolServesNestedReadsWithoutACap(t *testing.T) {
+	t.Parallel()
+	db := storetest.New(t)
+	if n := db.Reader().Stats().MaxOpenConnections; n != 0 {
+		t.Fatalf("reader pool capped at %d connections: a read that holds one and asks for another can wait forever", n)
+	}
+	const answers = 16 // more than any small cap and than the idle connections kept
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var held, wg sync.WaitGroup
+	held.Add(answers)
+	errs := make(chan error, answers)
+	for range answers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			tx, err := db.Reader().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+			if err != nil {
+				held.Done()
+				errs <- err
+				return
+			}
+			defer func() { _ = tx.Rollback() }()
+			var one int
+			if err := tx.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil { // the transaction holds its connection now
+				held.Done()
+				errs <- err
+				return
+			}
+			held.Done()
+			held.Wait() // every answer holds its first connection before any asks for its second
+			if err := db.Reader().QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+				errs <- fmt.Errorf("nested read: %w", err)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatal(err)
+	}
+}

@@ -44,8 +44,10 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.length).toBeLessThanOrEqual(5)
     expect(within(rows[0]!).getAllByRole('link')[0]).toHaveAttribute('href', expect.stringMatching(/^\/findings\?tab=device&device=/))
-    // the one status badge, and the CVEs through the shared list, each with its severity band
+    // the one status badge; the CVEs are one click away ("Show N CVEs"), then each with its severity band through the shared list
     expect(rows[0]!.querySelector('[data-status]')).not.toBeNull()
+    expect(rows[0]!.querySelector('[data-band]')).toBeNull()
+    await userEvent.click(within(rows[0]!).getByRole('button', { name: /^Show \d+ CVEs?$/ }))
     expect(rows[0]!.querySelector('[data-band]')).not.toBeNull()
     expect(within(fix).queryByText(/^0\.0$/)).toBeNull()
     // Home reads the overview once; the shell's badges share the same read, and nothing lists every finding just to count them.

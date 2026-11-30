@@ -181,6 +181,8 @@
     "moreAny_one": "+{{count}} more",
     "moreAny_other": "+{{count}} more",
     "fewer": "Show fewer",
+    "show_one": "Show {{count}} CVE",
+    "show_other": "Show {{count}} CVEs",
     "unscored_one": "{{count}} not scored yet",
     "unscored_other": "{{count}} not scored yet"
   },

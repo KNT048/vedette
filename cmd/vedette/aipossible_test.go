@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -243,5 +244,36 @@ func TestResearchStepKeepsTheRefusedAddresses(t *testing.T) {
 	st := researchStepOf(ai.ResearchStep{Layer: "quick", Web: "box", Pages: []string{"https://example.com/sa"}, Refused: []string{"https://example.com/collect?q=Widget-4.1.3"}})
 	if len(st.Refused) != 1 || st.Refused[0] != "https://example.com/collect?q=Widget-4.1.3" || st.Web != "box" || len(st.Pages) != 1 {
 		t.Fatalf("step %+v", st)
+	}
+}
+
+// The lists read the record of every possible CVE at each call, so the door keeps its answers; a pull of the record's feed brings the
+// new reading at the next call.
+func TestPossibleCheckerRecord_KeptUntilAPull(t *testing.T) {
+	s := newStack(t)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := possibleChecker{feeds: fs.Store(), records: &recordCache{}}
+	plain := possibleChecker{feeds: fs.Store()}
+	const cve = "CVE-2019-90112"
+	s.exec(`INSERT INTO feeds_cve (cve, published, description, updated_at) VALUES (?, '2019-03-01T00:00:00.000Z', 'Acme Desk 3.0.4 contains a flaw.', '2026-11-20T00:00:00.000Z')`, cve)
+	read := func(c possibleChecker) findings.CVERecordText {
+		t.Helper()
+		r, err := c.Record(ctx, cve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if got, want := read(kept), read(plain); !reflect.DeepEqual(got, want) {
+		t.Fatalf("kept answer %+v, catalogue %+v", got, want)
+	}
+	s.exec(`UPDATE feeds_cve SET record_at = '2026-11-20T00:00:00.000Z' WHERE cve = ?`, cve)
+	s.exec(`UPDATE feeds_source SET last_fetch = '2026-11-20T00:00:01.000Z' WHERE id = 'cve-org'`) // the pull that read the record
+	if r := read(kept); !r.Read {
+		t.Errorf("after the record's pull the kept answer still says the record was never read: %+v", r)
 	}
 }

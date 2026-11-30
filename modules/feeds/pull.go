@@ -576,7 +576,7 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 			stale, err = applyEPSSAll(ctx, s.DB, p.out.Finished, src, p.epssAll, p.epssDay, func(tx *sql.Tx) error { return finish(tx, p.out) })
 			return err
 		}
-		return s.DB.Write(ctx, func(tx *sql.Tx) error {
+		return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 			cur, err := sourceTx(ctx, tx, src.ID)
 			if err != nil {
 				return err // ErrNotFound: deleted meanwhile

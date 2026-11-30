@@ -42,7 +42,7 @@ func (h *FeedHandlers) FeedsPutFeedsWindow(ctx context.Context, req *oas.FeedsPu
 	}
 	now := h.s.now()
 	changed := false
-	err = h.s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, h.s.DB, func(tx *sql.Tx) error {
 		cur, err := windowOf(ctx, tx, now)
 		if err != nil {
 			return err

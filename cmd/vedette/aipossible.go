@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
@@ -18,9 +19,44 @@ import (
 // possibleChecker is findings' PossibleChecker: the CVE record from feeds, the reference pages and the AI's proposal from the ai module
 // (findings imports neither). The ai module off, or no profile for explaining findings: Ready says why, and no check runs.
 type possibleChecker struct {
-	feeds *feeds.Store
-	ai    *ai.Service
-	reg   *modreg.Registry
+	feeds   *feeds.Store
+	ai      *ai.Service
+	reg     *modreg.Registry
+	records *recordCache // nil: every Record reads the catalogue
+}
+
+// recordCache keeps Record's answers by CVE while the feeds' stamps (MatchStamp, PullStamp) stay and for at most pinnedTTL: a record's
+// text, rows and stamp change only with a pull, and the reporting window (Kept) by the day. The lists mark the older-build group from
+// every possible CVE's record at each read (findings markOlderBuilds), several hundred CVEs of four reads each.
+type recordCache struct {
+	mu    sync.Mutex
+	stamp string
+	at    time.Time
+	m     map[string]findings.CVERecordText
+}
+
+func (c *recordCache) get(stamp string, now time.Time, cve string) (findings.CVERecordText, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil || c.stamp != stamp || now.Sub(c.at) >= pinnedTTL || now.Before(c.at) {
+		c.m, c.stamp, c.at = map[string]findings.CVERecordText{}, stamp, now
+	}
+	r, ok := c.m[cve]
+	return r, ok
+}
+
+func (c *recordCache) put(stamp, cve string, r findings.CVERecordText) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stamp == stamp { // a newer stamp replaced the map meanwhile: what was read under the old one is not kept
+		c.m[cve] = r
+	}
+}
+
+// clone gives each caller its own slices of a kept answer.
+func cloneRecord(r findings.CVERecordText) findings.CVERecordText {
+	r.Rows, r.Refs = slices.Clone(r.Rows), slices.Clone(r.Refs)
+	return r
 }
 
 func (c possibleChecker) Ready(context.Context) error {
@@ -42,6 +78,31 @@ type readyError string
 func (e readyError) Error() string { return string(e) }
 
 func (c possibleChecker) Record(ctx context.Context, cve string) (findings.CVERecordText, error) {
+	if c.records == nil {
+		return c.readRecord(ctx, cve)
+	}
+	ms, err := c.feeds.MatchStamp(ctx)
+	if err != nil {
+		return findings.CVERecordText{}, err
+	}
+	ps, err := c.feeds.PullStamp(ctx)
+	if err != nil {
+		return findings.CVERecordText{}, err
+	}
+	stamp := ms + "\x00" + ps
+	if r, ok := c.records.get(stamp, time.Now(), cve); ok {
+		return cloneRecord(r), nil
+	}
+	r, err := c.readRecord(ctx, cve)
+	if err != nil {
+		return r, err
+	}
+	c.records.put(stamp, cve, cloneRecord(r))
+	return r, nil
+}
+
+// readRecord is Record read from the catalogue.
+func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.CVERecordText, error) {
 	b, ok, err := c.feeds.Brief(ctx, cve)
 	if err != nil || !ok {
 		return findings.CVERecordText{}, err

@@ -329,7 +329,7 @@ GROUP BY 1, 2, 3`)
 	if err := errors.Join(hrows.Err(), hrows.Close()); err != nil {
 		return st, fmt.Errorf("feeds: read identity index: %w", err)
 	}
-	err = db.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, db, func(tx *sql.Tx) error {
 		for k, r := range have {
 			if _, ok := want[k]; ok {
 				continue

@@ -601,7 +601,7 @@ func (s *Service) markRecordsWaiting(ctx context.Context, run *recordRun, cves [
 	if err != nil {
 		return err
 	}
-	return s.DB.Write(ctx, func(tx *sql.Tx) error {
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
 		if err != nil || row.Rev != run.src.Rev || !row.Enabled {
 			return err

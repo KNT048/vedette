@@ -17,7 +17,8 @@ export type CveItem = {
   urgency?: Pick<Urgency, 'reasons' | 'internet'>; verification?: Verification
 }
 
-/** Without severities, how many CVEs show before "+N more". */
+/** How many CVEs show before "+N more": the most severe first, and never more than this many even when all are Critical or High (a
+ *  line with 121 High CVEs is one line to update, not 121 rows to read). */
 export const CVE_FIRST = 8
 
 const urgent = (b: Band | undefined) => b === 'critical' || b === 'high'
@@ -25,12 +26,13 @@ const statusRank = (s: FindingStatusCode | undefined) => (s ? FINDING_STATUSES.i
 
 /**
  * Every list of CVEs: most severe first, each with its own severity and a link, a count line ("2 Critical · 18 High · 5 Medium"),
- * Critical and High shown and the rest one click away ("+12 Medium/Low"). Without severity data the server's order stays and the
- * first CVE_FIRST show. `rows` puts one CVE per line (with its status when `showStatus`, and `action` after it); the default
- * is a wrapping run. `all` shows every CVE (a printed report).
+ * Critical and High shown (at most `first`, CVE_FIRST by default) and the rest one click away ("+12 Medium/Low"). Without severity
+ * data the server's order stays and the first `first` show. `first` 0 shows only the count line and "Show N CVEs" (a list that names
+ * the fix, where the CVEs are detail). `rows` puts one CVE per line (with its status when `showStatus`, and `action` after it); the
+ * default is a wrapping run. `all` shows every CVE (a printed report).
  */
-export function CveList({ items, label, rows = false, showStatus = false, action, all = false, className }: {
-  items: CveItem[]; label: string; rows?: boolean; showStatus?: boolean; action?: (item: CveItem) => ReactNode; all?: boolean; className?: string
+export function CveList({ items, label, rows = false, showStatus = false, action, all = false, first: firstN = CVE_FIRST, className }: {
+  items: CveItem[]; label: string; rows?: boolean; showStatus?: boolean; action?: (item: CveItem) => ReactNode; all?: boolean; first?: number; className?: string
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -40,7 +42,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
     ? [...items].sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || statusRank(a.status) - statusRank(b.status) || a.cve.localeCompare(b.cve))
     : items
   const top = scored ? sorted.filter((i) => urgent(asSeverity(i.severity)?.band)) : []
-  const first = top.length ? top : sorted.slice(0, CVE_FIRST)
+  const first = (top.length ? top : sorted).slice(0, firstN)
   const shown = all || open ? sorted : first
   const hidden = sorted.slice(first.length)
   // #808: the button goes away, so focus moves to the first CVE it revealed, not back to the top of the page
@@ -52,7 +54,7 @@ export function CveList({ items, label, rows = false, showStatus = false, action
   return (
     <div className={cn('grid gap-1', className)}>
       {counts ? <p className="text-meta text-muted">{counts}</p> : null}
-      <ul ref={list} aria-label={label} className={rows ? 'grid gap-1' : 'flex flex-wrap gap-x-3 gap-y-1'}>
+      {shown.length ? <ul ref={list} aria-label={label} className={rows ? 'grid gap-1' : 'flex flex-wrap gap-x-3 gap-y-1'}>
         {shown.map((i) => (
           <li key={`${i.cve}-${i.id ?? ''}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link to={i.to ?? `/cve/${encodeURIComponent(i.cve)}`} onClick={(e: MouseEvent) => e.stopPropagation()}
@@ -65,11 +67,12 @@ export function CveList({ items, label, rows = false, showStatus = false, action
               : null}
           </li>
         ))}
-      </ul>
+      </ul> : null}
       {!all && hidden.length ? (
         <button type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }} aria-expanded={open}
           className="w-fit text-meta font-medium text-accent underline-offset-4 hover:underline">
           {open ? t('cveList.fewer')
+            : !first.length ? t('cveList.show', { count: hidden.length })
             : hiddenBands.length ? t('cveList.more', { count: hidden.length, bands: hiddenBands.map((b) => t(`severity.${b}`)).join('/') })
             : t('cveList.moreAny', { count: hidden.length })}
         </button>

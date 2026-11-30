@@ -470,7 +470,7 @@ func (s *Service) storeRecords(ctx context.Context, run *recordRun, recs []CVERe
 	}
 	packCopies(recs)
 	stale := false
-	err = s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
 		if err != nil {
 			return err
@@ -716,7 +716,7 @@ func (s *Service) recordsWhole(ctx context.Context, run *recordRun, cur recentCu
 // asks nor start another read of the whole list a week later; then it marks the CVEs read up to the list's midnight that have no copy
 // to keep (markNoCopies). Unless the feed was edited or turned off meanwhile.
 func (s *Service) stampNotInList(ctx context.Context, run *recordRun, midnight, now time.Time) error {
-	return s.DB.Write(ctx, func(tx *sql.Tx) error {
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
 		if err != nil || row.Rev != run.src.Rev || !row.Enabled {
 			return err
@@ -758,7 +758,7 @@ func (s *Service) saveRecordCursor(ctx context.Context, run *recordRun, c recent
 // saveRecordCursorAt writes the selector's row of feeds_nvd_cursor, unless the feed was edited or turned off meanwhile.
 func (s *Service) saveRecordCursorAt(ctx context.Context, run *recordRun, selector string, c recentCursor) error {
 	stale := false
-	err := s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err := writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		row, err := sourceTx(ctx, tx, run.src.ID)
 		if err != nil {
 			return err

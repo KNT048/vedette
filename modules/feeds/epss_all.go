@@ -265,7 +265,7 @@ func applyEPSSAll(ctx context.Context, db *store.DB, now time.Time, src sourceRo
 	for i, chunk := 0, 0; chunk == 0 || i < len(scores); chunk++ { // chunk 0 always runs: it takes the gen
 		end := min(i+epssChunkRows, len(scores))
 		part := scores[i:end]
-		err = db.Write(ctx, func(tx *sql.Tx) error {
+		err = writeDB(ctx, db, func(tx *sql.Tx) error {
 			ok, err := live(tx)
 			if err != nil || !ok {
 				stale = !ok
@@ -294,7 +294,7 @@ ON CONFLICT(cve) DO UPDATE SET epss = excluded.epss, percentile = excluded.perce
 		}
 		i = end
 	}
-	err = db.Write(ctx, func(tx *sql.Tx) error {
+	err = writeDB(ctx, db, func(tx *sql.Tx) error {
 		ok, err := live(tx)
 		if err != nil || !ok {
 			stale = !ok

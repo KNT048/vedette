@@ -181,7 +181,7 @@ func (s *Service) Seed(ctx context.Context) error {
 	if s.Schedules == nil {
 		return nil
 	}
-	return s.DB.Write(ctx, func(tx *sql.Tx) error { // a source without a schedule gets its default; one a person set is left alone
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { // a source without a schedule gets its default; one a person set is left alone
 		for _, b := range BuiltinSources() {
 			if err := s.ensureSchedule(ctx, tx, b.ID, b.IntervalHours, corerun.System); err != nil {
 				return err
@@ -216,7 +216,7 @@ func (s *Service) maintain(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	return s.DB.Write(ctx, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) })
+	return writeDB(ctx, s.DB, func(tx *sql.Tx) error { return pruneCatalogue(ctx, tx, now, pinned) })
 }
 
 func (s *Service) now() time.Time { return s.Clock().UTC() }
@@ -323,7 +323,7 @@ type TxSettler interface {
 // settled once the transaction is over, whether it committed or not.
 func (s *Service) writeDeclaring(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	var declared *sql.Tx
-	err := s.DB.Write(ctx, func(tx *sql.Tx) error {
+	err := writeDB(ctx, s.DB, func(tx *sql.Tx) error {
 		declared = tx
 		return fn(tx)
 	})

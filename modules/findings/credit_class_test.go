@@ -49,14 +49,14 @@ func (e *env) matchPass(t *testing.T, a Asset, m MatchResult, vulns ...Vuln) {
 	}
 }
 
-// creditCPE is the product of the credit tests' line (Acme App).
-const creditCPE = "cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*"
+// acmeAppCPE is the product of the credit tests' line (Acme App).
+const acmeAppCPE = "cpe:2.3:a:acme:app:*:*:*:*:*:*:*:*"
 
 // creditVuln is CVE-2026-1001 as an exploited list names Acme App, with NVD's rows rows for it.
 func creditVuln(rows ...VersionRange) Vuln {
 	v := Vuln{CVE: "CVE-2026-1001", Vendor: "Acme", Product: "App", Source: "cisa-kev", NVDAnswered: true}
 	for _, r := range rows {
-		v.Affected = append(v.Affected, Affected{CPE: creditCPE, Range: r})
+		v.Affected = append(v.Affected, Affected{CPE: acmeAppCPE, Range: r})
 	}
 	return v
 }
@@ -67,8 +67,8 @@ func withUbuntu(v Vuln, fixes ...DistroFix) Vuln {
 	return v
 }
 
-// creditOS is the Ubuntu release of the credit tests' packaged line.
-const creditOS = "Ubuntu 24.04.1 LTS"
+// acmeAppOS is the Ubuntu release of the credit tests' packaged line.
+const acmeAppOS = "Ubuntu 24.04.1 LTS"
 
 // nginxVuln is CVE-2026-1001 as NVD states it for F5 nginx (a catalogue CVE on no exploited list), with its row from 1.30.0 up to
 // (excluding) end.
@@ -120,7 +120,7 @@ func TestCredit_EverySourceAndEveryWayAFlawGoesAway(t *testing.T) {
 				a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
 				affected := creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "2.0"}) // fixed in 2.0
 				if sw.Packaged {
-					a.OS = creditOS
+					a.OS = acmeAppOS
 					affected = withUbuntu(affected, DistroFix{Distro: "ubuntu", Release: "24.04", Package: "app", Status: "fixed", Fixed: "2.0-1ubuntu1"})
 				}
 				e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, affected)

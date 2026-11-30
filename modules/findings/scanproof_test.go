@@ -95,7 +95,7 @@ func TestScanProof_APackageFixAfterTheCheck(t *testing.T) {
 		e := newEnv(t)
 		sw := Software{ID: "s-1", Display: "App", Vendor: "Acme", Product: "App", Source: "agent", Version: "1.0", Packaged: true,
 			PkgVersion: "1.0-1ubuntu1", PkgSource: "app", SeenAt: t0}
-		a := Asset{ID: "a-1", Name: "host-1", OS: creditOS, Software: []Software{sw}}
+		a := Asset{ID: "a-1", Name: "host-1", OS: acmeAppOS, Software: []Software{sw}}
 		e.inv.mu.Lock()
 		e.inv.match["a-1"] = a
 		e.inv.mu.Unlock()

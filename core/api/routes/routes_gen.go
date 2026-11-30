@@ -338,6 +338,7 @@ var Operations = map[string]Operation{
 	"logs_put_logs_retention":                                {Method: "PUT", Path: "/logs/retention", MinRole: Admin, Tag: "logs"},
 	"logs_put_logs_siem":                                     {Method: "PUT", Path: "/logs/siem", MinRole: Admin, Tag: "logs"},
 	"logs_put_logs_sources_id":                               {Method: "PUT", Path: "/logs/sources/{id}", MinRole: Admin, Tag: "logs"},
+	"logs_put_logs_storage_limit":                            {Method: "PUT", Path: "/logs/storage-limit", MinRole: Admin, Tag: "logs"},
 	"notify_delete_notify_channels_type":                     {Method: "DELETE", Path: "/notify/channels/{type}", MinRole: Admin, Tag: "notify"},
 	"notify_delete_notify_zalo_login":                        {Method: "DELETE", Path: "/notify/zalo/login", MinRole: Admin, Tag: "notify"},
 	"notify_get_notify_alerts_id_target":                     {Method: "GET", Path: "/notify/alerts/{id}/target", MinRole: Viewer, Tag: "notify"},

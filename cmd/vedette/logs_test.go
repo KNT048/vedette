@@ -357,3 +357,25 @@ func TestWiringLogsIocHitsFromTheFeedsModule(t *testing.T) {
 		t.Fatal("a hit with the feeds module off")
 	}
 }
+
+// The alerts of the logs about their space reach notify's queue as a system notice that links the Retention tab of the Logs page with the
+// box's address; the backup notices (systemAlert) carry no link.
+func TestLogsStorageAlertLinksTheRetentionTab(t *testing.T) {
+	t.Parallel()
+	s := newStackWith(t, func(d *deps) { d.BaseURL = func() string { return "https://box.example:8443/" } })
+	s.enableNotify()
+	s.email(newSMTPSink(t)) // a channel the notices are queued for
+	if err := systemNotice(*s.d)(t.Context(), "logs-store-paused-1", "New logs are not stored: the disk is nearly full", "text", logs.RetentionLink); err != nil {
+		t.Fatal(err)
+	}
+	if err := systemAlert(*s.d)(t.Context(), "backup-failed-1", "The scheduled backup failed", "text"); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{}
+	for _, n := range s.queuedNotices() {
+		links[n.ID] = n.Link
+	}
+	if links["logs-store-paused-1"] != "https://box.example:8443/logs?tab=retention" || links["backup-failed-1"] != "" {
+		t.Fatalf("links %q, want the Retention tab for the logs notice and none for the backup", links)
+	}
+}

@@ -422,10 +422,10 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
   it('the retention card shows the space the kept logs use and the space free on the box; an unreadable value says so', async () => {
     const a = renderApp('/logs?tab=retention')
     const used = (await screen.findByText('Used by kept logs')).nextElementSibling
-    expect(used).toHaveTextContent('48.3 MB')
+    expect(used).toHaveTextContent('3.6 GB') // the pages in use, what the storage limit counts (the file is 3.7 GB)
     expect(screen.getByText('Free on the box').nextElementSibling).toHaveTextContent('212.0 GB')
     a.unmount()
-    server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], retention_days: 30, logs_bytes: null, disk_free_bytes: null })))
+    server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], retention_days: 30, logs_bytes: null, logs_used_bytes: null, disk_free_bytes: null })))
     renderApp('/logs?tab=retention')
     expect((await screen.findByText('Free on the box')).nextElementSibling).toHaveTextContent('Not available')
     expect(screen.getByText('Used by kept logs').nextElementSibling).toHaveTextContent('Not available')

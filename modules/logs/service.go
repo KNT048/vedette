@@ -86,6 +86,9 @@ type Config struct {
 	// module reads the IPS and IDS events among them (cmd/vedette wires it while that module is on). It is called after the batch's
 	// transaction committed and must not block or write the main database in the call (INV-12). Nil: nothing is handed over.
 	Received func(ctx context.Context, lines []StoredLine)
+	// Alert sends a system notice to the administrators (id, a title, a plain text): the purge tells them once when the disk floor, not
+	// their storage limit, deleted logs (space.go). Wiring passes notify's system notice path; an error is only logged. Nil: none is sent.
+	Alert func(ctx context.Context, id, title, text, link string) error
 }
 
 // Service owns logs_sources and logs_retention (main database) and logs_events and the counters (logs.db). Every
@@ -95,8 +98,15 @@ type Service struct {
 	now func() time.Time
 	// sigs reads the signature of a line (the profiles in data/profiles, loaded and checked when the service is made).
 	sigs *signature.Set
-	// maxBytes is MaxEventBytes and exportBytes is ExportMaxBytes; variables so that a test can lower them.
-	maxBytes, exportBytes int64
+	// exportBytes is ExportMaxBytes; a variable so that a test can lower it.
+	exportBytes int64
+	// keepMin is diskKeepMin; a variable so that a test can lower it.
+	keepMin int64
+	// disk reads the free and total space of the filesystem of a directory (store.DiskSpace; a test fakes it). space caches the storage
+	// limit and the last disk reading for Ingest's check (space.go); spaceMu guards it.
+	disk    func(dir string) (free, total int64, err error)
+	spaceMu sync.Mutex
+	space   spaceCache
 	// kick wakes the purge job (capacity 1); Ingest sends without blocking when the volume is over the bound.
 	kick chan struct{}
 	// lastStart is when the last purge started; read and written only by the purge job's loop, which is safe only because there
@@ -104,8 +114,6 @@ type Service struct {
 	lastStart time.Time
 	// afterPass, when set by a test, runs each time the loop has handled a wake-up (ran: a purge ran, not skipped by the gap).
 	afterPass func(ran bool)
-	// resynced is true once the byte counter was recomputed from the rows in this process.
-	resynced atomic.Bool
 	// chunk is purgeChunk; afterChunk, when set by a test, runs after every purge transaction (the writer is free then).
 	chunk int
 	// searchSem holds MaxSearches tokens; searchTimeout is SearchTimeout (a field so that a test can shorten it).
@@ -117,8 +125,8 @@ type Service struct {
 	timeUp   func(chunks int) bool
 	// afterStart, when set by a test, runs right after the "logs.purge_started" row is written.
 	afterStart func()
-	// afterSum, when set by a test, runs in resync after the sum is read, while the read transaction is still open.
-	afterSum func()
+	// afterMaxRead, when set by a test, runs in limitsFor between reading the storage limit and keeping it in the cache.
+	afterMaxRead func()
 	// changed wakes the syslog listener (capacity 1) when the sources change; listening is the running listener, nil when none.
 	changed chan struct{}
 	// loadForListener, when set by a test, replaces the read of the sources that feeds the listener.
@@ -176,7 +184,7 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil { // fail closed: a box with a broken profile must not run its digest on half a rule
 		return nil, fmt.Errorf("logs: creating service: %w", err)
 	}
-	return &Service{cfg: cfg, now: now, sigs: sigs, maxBytes: MaxEventBytes, exportBytes: ExportMaxBytes, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
+	return &Service{cfg: cfg, now: now, sigs: sigs, exportBytes: ExportMaxBytes, keepMin: diskKeepMin, disk: store.DiskSpace, chunk: purgeChunk, scanRows: scanChunk, kick: make(chan struct{}, 1), changed: make(chan struct{}, 1), searchSem: make(chan struct{}, MaxSearches), searchTimeout: SearchTimeout, iocTimeout: iocLookupTimeout, siemQ: newSiemQueue(SiemQueueMax), siemReload: make(chan struct{}, 1)}, nil
 }
 
 func (s *Service) ts() time.Time { return s.now().UTC().Truncate(time.Millisecond) }
@@ -255,12 +263,12 @@ func (s *Service) Sources(ctx context.Context) (SourcesView, error) {
 	if out.Box, err = s.box(ctx); err != nil {
 		return SourcesView{}, err
 	}
-	// Two file-system reads, no row scan; an unreadable value is null, never a failed page.
+	// File-system reads, two PRAGMAs and one read of the ts index, no row scan; an unreadable value is null, never a failed page.
 	if n, err := s.cfg.Volume.Size(); err == nil {
 		out.LogsBytes = &n
 	}
-	if n, err := store.DiskFree(s.cfg.DataDir); err == nil {
-		out.DiskFreeBytes = &n
+	if err := s.storageView(ctx, &out); err != nil {
+		return SourcesView{}, err
 	}
 	seen, err := s.lastReceived(ctx)
 	if err != nil {

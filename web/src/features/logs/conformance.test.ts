@@ -129,6 +129,12 @@ const steps: Step[] = [
   { name: 'it is read back', role: 'viewer', method: 'GET', path: '/logs/sources', status: 200, schema: SourcesResponse, check: (b) => expect(b.retention_days).toBe(90) },
   { name: 'retention 14 days', role: 'admin', method: 'PUT', path: '/logs/retention', body: { days: 14 }, status: 400, code: 'bad_days', real: { code: 'invalid' } },
   { name: 'retention back to 30 days', role: 'admin', method: 'PUT', path: '/logs/retention', body: { days: 30 }, status: 200, check: (b) => expect(b.retention_days).toBe(30) },
+  { name: 'storage limit: under 1 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 999_999_999 }, status: 400, code: 'bad_storage_limit' },
+  { name: 'storage limit: over 100,000 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 100_000_000_000_001 }, status: 400, code: 'bad_storage_limit' },
+  { name: 'storage limit: an operator cannot change it', role: 'operator', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: null }, status: 403, code: 'forbidden' },
+  { name: 'storage limit: no limit', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: null }, status: 200, check: (b) => expect(b).toEqual({ max_bytes: null }) },
+  { name: 'storage limit: read back as null', role: 'viewer', method: 'GET', path: '/logs/sources', status: 200, schema: SourcesResponse, check: (b) => expect(b.max_bytes).toBeNull() },
+  { name: 'storage limit: back to 4 GB', role: 'admin', method: 'PUT', path: '/logs/storage-limit', body: { max_bytes: 4_000_000_000 }, status: 200, check: (b) => expect(b).toEqual({ max_bytes: 4_000_000_000 }) },
   // ---- SIEM: the same refusals as the box, in the same order (format, destination, events, key; a webhook without a key last)
   { name: 'siem: viewer cannot read it', role: 'viewer', method: 'GET', path: '/logs/siem', status: 403, code: 'forbidden' },
   { name: 'siem: unknown format', role: 'admin', method: 'PUT', path: '/logs/siem', body: SIEM({ format: 'xml' }), status: 400, code: 'bad_format', real: { code: 'invalid' } },

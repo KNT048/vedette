@@ -18,11 +18,6 @@ const (
 	MaxLineBytes = 2048
 	// MaxBatch is the most lines one Ingest call takes (like the 500 items of the observation wire).
 	MaxBatch = 500
-	// MaxEventBytes is how many bytes of line text the module keeps at most, whatever the retention: the disk guard against a
-	// flood. Ingest starts a purge when it is passed, and the purge goes down to 90% of it so a purge is not started by every
-	// batch. The files are larger than this (row overhead and two indexes, about 1.6x).
-	// ponytail: 4 GiB of line text, one constant; make it a setting only when a customer's disk asks for another number.
-	MaxEventBytes = 4 << 30
 	// maxIngestLineBytes is where a line is cut before it is sanitized: the sanitizer walks the whole string, and a line of
 	// megabytes would be walked for 2,048 bytes of result.
 	maxIngestLineBytes = 4 * MaxLineBytes
@@ -118,6 +113,24 @@ type SourcesView struct {
 	// box data directory. Each is null when it cannot be read.
 	LogsBytes     *int64 `json:"logs_bytes"`
 	DiskFreeBytes *int64 `json:"disk_free_bytes"`
+	// MaxBytes is the storage limit (null: no limit). LogsUsedBytes is the pages logs.db uses, what the limit counts. DiskTotalBytes is the
+	// size of the data directory's filesystem and DiskFloorBytes what the logs always leave free on it. OldestLineAt is the oldest line kept
+	// (null: none), SpaceCut the last time lines were deleted for space (null: never). Each is null when it cannot be read.
+	MaxBytes       *int64     `json:"max_bytes"`
+	LogsUsedBytes  *int64     `json:"logs_used_bytes"`
+	DiskTotalBytes *int64     `json:"disk_total_bytes"`
+	DiskFloorBytes *int64     `json:"disk_floor_bytes"`
+	OldestLineAt   *time.Time `json:"oldest_line_at"`
+	SpaceCut       *SpaceCut  `json:"space_cut"`
+	// Paused says storing new lines is paused because the disk is nearly full for reasons other than the logs: since when and how many
+	// lines were dropped since (counted in memory). Null: lines are stored.
+	Paused *Paused `json:"paused"`
+}
+
+// Paused is a pause of storing (SourcesView.Paused).
+type Paused struct {
+	Since        time.Time `json:"since"`
+	LinesDropped int64     `json:"lines_dropped"`
 }
 
 // UnknownSender is a sender whose syslog was dropped because no source declares it with the protocol it used (UnknownSender of contract.ts).
@@ -253,6 +266,7 @@ type StoredLine struct {
 type IngestResult struct {
 	Stored  int // lines stored
 	Unknown int // lines of a source that is not declared (dropped)
+	Dropped int // lines of a declared source not stored: storing is paused, the disk is nearly full (Paused)
 }
 
 // Device is an inventory device as the sources list names it.

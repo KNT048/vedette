@@ -34,6 +34,8 @@ export const useAddSource = () => useInvalidating((v: SourceInput) => api.post<L
 export const useEditSource = () => useInvalidating(({ id, ...v }: SourceInput & { id: string }) => api.put<LogSource>(`/logs/sources/${id}`, v))
 export const useDeleteSource = () => useInvalidating((id: string) => api.del<void>(`/logs/sources/${id}`))
 export const useSetRetention = () => useInvalidating((days: number) => api.put<{ retention_days: number }>('/logs/retention', { days }))
+// The storage limit of the kept logs in bytes; null = no limit (the disk floor still applies).
+export const useSetStorageLimit = () => useInvalidating((max_bytes: number | null) => api.put<{ max_bytes: number | null }>('/logs/storage-limit', { max_bytes }))
 
 export const useSiem = () => useQuery({ queryKey: ['logs', 'siem'], queryFn: () => api.get<SiemConfig>('/logs/siem') })
 export const useSaveSiem = () => useInvalidating((v: SiemInput) => api.put<SiemConfig>('/logs/siem', v))

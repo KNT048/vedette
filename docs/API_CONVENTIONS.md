@@ -94,7 +94,7 @@ Extracted **statically** from every call of `fail(`/`refuse(`/the `bad(` functio
 
 Codes built by a validation function with its own table (`response/state.ts` `checkCatalog`: `invalid`, `read_only`; `feeds/parsers.ts`: `too_large`, `bad_config`, `bad_sample`) were added by hand.
 
-#### HTTP 400 (261 codes)
+#### HTTP 400 (262 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -119,6 +119,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `bad_address` | 400 | Give one IPv4 address or MAC address of this device. | `POST /inventory/devices/{id}/split` |
 | `bad_choice` | 400 | Pick the name of one of the devices being merged. (the field's words: name, type, operating system) | `POST /inventory/devices/{id}/merge` (`fields`) |
 | `bad_days` | 400 | Scan days must be Monday to Sunday. | `PUT /inventory/settings`; `PUT /logs/retention` |
+| `bad_storage_limit` | 400 | The storage limit must be from 1 GB to 100,000 GB, or no limit. | `PUT /logs/storage-limit` |
 | `bad_events` | 400 | Choose at least one event type to forward. | module logs (shared validator) |
 | `bad_exclusion` | 400 | Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28). | `PUT /inventory/settings` |
 | `bad_expiry` | 400 | Choose how long the token works: 1 to 365 days, or 0 for no expiry. | `POST /inventory/agents/tokens` |

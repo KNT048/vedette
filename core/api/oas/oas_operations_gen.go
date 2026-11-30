@@ -320,6 +320,7 @@ const (
 	LogsPutLogsRetentionOperation                            OperationName = "LogsPutLogsRetention"
 	LogsPutLogsSiemOperation                                 OperationName = "LogsPutLogsSiem"
 	LogsPutLogsSourcesIDOperation                            OperationName = "LogsPutLogsSourcesID"
+	LogsPutLogsStorageLimitOperation                         OperationName = "LogsPutLogsStorageLimit"
 	NotifyDeleteNotifyChannelsTypeOperation                  OperationName = "NotifyDeleteNotifyChannelsType"
 	NotifyDeleteNotifyZaloLoginOperation                     OperationName = "NotifyDeleteNotifyZaloLogin"
 	NotifyGetNotifyAlertsIDTargetOperation                   OperationName = "NotifyGetNotifyAlertsIDTarget"

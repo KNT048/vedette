@@ -36,9 +36,14 @@ export function useScanFlow(node: TargetNode) {
   const [confirming, setConfirming] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false) // the Deep scan settings dialog, opened by its button and by Change in the confirmation
   function run() {
+    const fromDialog = confirming // a confirmation dialog shows a refusal in its footer and stays open
     scan.mutate({ id: node.id, noticeVersion: notice?.version }, {
       onSuccess: (s) => { setConfirming(false); toast.success(t(s.status === 'queued' ? 'run.queuedToast' : 'run.startedToast', { value: node.value })) },
-      onError: (e) => { setConfirming(false); if ((e as { code?: string }).code !== 'twofa_required') toast.error(errMsg(e)) },
+      onError: (e) => {
+        if ((e as { code?: string }).code === 'twofa_required') setConfirming(false) // the line under the header says it, with the way out
+        // dialog-toast: Scan now pressed without a confirmation dialog
+        else if (!fromDialog) toast.error(errMsg(e))
+      },
     })
   }
   const start = () => (notice || node.deep ? setConfirming(true) : run())
@@ -63,7 +68,7 @@ export function ScanButton({ node, flow }: { node: TargetNode; flow: Flow }) {
               <p className="rounded-md border border-rule p-3 text-sm">{flow.notice.text}</p>
               {node.deep ? <p className="text-sm text-warn">{t('scan.deepLoad')}</p> : null}
               {node.deep ? summary : null}
-              <DialogFooter>
+              <DialogFooter error={flow.scan}>
                 <Button disabled={flow.scan.isPending} onClick={() => flow.setConfirming(false)}>{t('common:cancel')}</Button>
                 <Button variant="primary" busy={flow.scan.isPending} busyLabel={t('common:busy.starting')} onClick={flow.run}>{t('scan.confirmButton')}</Button>
               </DialogFooter>
@@ -72,7 +77,7 @@ export function ScanButton({ node, flow }: { node: TargetNode; flow: Flow }) {
             <DialogContent title={t('scan.deepConfirmTitle', { value: node.value })} description={scope}>
               <p className="text-sm text-warn">{t('scan.deepLoad')}</p>
               {summary}
-              <DialogFooter>
+              <DialogFooter error={flow.scan}>
                 <Button disabled={flow.scan.isPending} onClick={() => flow.setConfirming(false)}>{t('common:cancel')}</Button>
                 <Button variant="primary" busy={flow.scan.isPending} busyLabel={t('common:busy.starting')} onClick={flow.run}>{t('scan.deepConfirmButton')}</Button>
               </DialogFooter>

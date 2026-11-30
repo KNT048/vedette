@@ -420,6 +420,7 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
   const [editing, setEditing] = useState<Channel | null>(null)
   const [removing, setRemoving] = useState<Channel | null>(null)
   const need = isAdmin ? undefined : t('channels.needRole')
+  // dialog-toast: a test send reports its result as a toast and in the row's last test; Save and test runs it once the dialog has closed
   const runTest = (type: Channel['type']) => test.mutate(type, { onSuccess: (res) => (res.ok ? toast.success(res.detail) : toast.error(res.detail)), onError: (e) => toast.error(errMsg(e)) })
   const dest = (c: Channel) => (!c.configured ? '' : c.type === 'zalo-personal' ? t('channels.dest.zaloPersonal', { id: c.fields.user_id }) : c.type === 'telegram' ? t('channels.dest.telegram', { id: c.fields.chat_id }) : c.type === 'slack' ? (c.fields.label || t('channels.dest.slack')) : c.type === 'zalo' ? t('channels.dest.zalo', { id: c.fields.oa_id, user: c.fields.user_id }) : c.type === 'email' ? (c.fields.to ?? '') : (c.fields.url ?? ''))
   const chName = (r: Channel) => <span className="font-medium">{t(`ch.${r.type}`)}{r.configured && r.approvals ? <Chip tone="ok" className="ml-2">{t('approve.chip')}</Chip> : null}</span>
@@ -489,9 +490,9 @@ function Channels({ channels, codeUsers }: { channels: Channel[]; codeUsers: num
         {removing ? (
           <DialogContent title={t('channels.removeTitle', { name: t(`ch.${removing.type}`) })} description={t('channels.removeBody')}>
             {removing.type === 'email' && codeUsers > 0 ? <Notice tone="danger" role="alert" className="mb-0" title={t('channels.emailCodes', { count: codeUsers })} /> : null}
-            <DialogFooter>
+            <DialogFooter error={remove}>
               <Button onClick={() => setRemoving(null)}>{t('common:cancel')}</Button>
-              <Button variant="danger" busy={remove.isPending} busyLabel={t('common:busy.deleting')} onClick={() => remove.mutate(removing.type, { onSuccess: () => { toast.success(t('channels.removed', { name: t(`ch.${removing.type}`) })); setRemoving(null) }, onError: (e) => toast.error(errMsg(e)) })}>{t('common:delete')}</Button>
+              <Button variant="danger" busy={remove.isPending} busyLabel={t('common:busy.deleting')} onClick={() => remove.mutate(removing.type, { onSuccess: () => { toast.success(t('channels.removed', { name: t(`ch.${removing.type}`) })); setRemoving(null) } })}>{t('common:delete')}</Button>
             </DialogFooter>
           </DialogContent>
         ) : null}

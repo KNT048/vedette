@@ -202,9 +202,9 @@ export function DeleteDialog({ source, onClose }: { source: LogSource | null; on
     <Dialog open={source !== null} onOpenChange={(o) => { if (!o) onClose() }}>
       {source ? (
         <DialogContent title={t('form.deleteTitle', { name: source.name })} description={t('form.deleteBody')} info={t('form.deleteBodyInfo')}>
-          <DialogFooter>
+          <DialogFooter error={del}>
             <Button onClick={onClose}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.deleting')} onClick={() => del.mutate(source.id, { onSuccess: () => { toast.success(t('form.deleted')); onClose() }, onError: (e) => toast.error(errMsg(e)) })}>{t('common:delete')}</Button>
+            <Button variant="danger" busy={del.isPending} busyLabel={t('common:busy.deleting')} onClick={() => del.mutate(source.id, { onSuccess: () => { toast.success(t('form.deleted')); onClose() } })}>{t('common:delete')}</Button>
           </DialogFooter>
         </DialogContent>
       ) : null}

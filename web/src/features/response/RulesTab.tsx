@@ -39,9 +39,9 @@ function LiveDialog({ rule, onClose }: { rule: Rule; onClose: () => void }) {
       <DialogContent title={toLive ? t('rules.liveTitle') : t('rules.dryTitle')} description={rule.name}>
         <p className="text-sm">{toLive ? t('rules.liveBody') : t('rules.dryBody')}</p>
         {toLive && rule.pre_approved ? <Notice tone="danger" role="alert" className="mb-0" title={t('editor.preWarning')} info={t('editor.preWarningInfo')} /> : null}
-        <DialogFooter>
+        <DialogFooter error={save}>
           <Button onClick={onClose}>{t('common:cancel')}</Button>
-          <Button variant={toLive ? 'danger' : 'primary'} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => save.mutate({ id: rule.id, rule: { ...toInput(rule), live: toLive } }, { onSuccess: () => { toast.success(toLive ? t('rules.nowLive') : t('rules.nowDry')); onClose() }, onError: (e) => toast.error(errText(e)) })}>{toLive ? t('rules.goLive') : t('rules.backToDry')}</Button>
+          <Button variant={toLive ? 'danger' : 'primary'} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => save.mutate({ id: rule.id, rule: { ...toInput(rule), live: toLive } }, { onSuccess: () => { toast.success(toLive ? t('rules.nowLive') : t('rules.nowDry')); onClose() } })}>{toLive ? t('rules.goLive') : t('rules.backToDry')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

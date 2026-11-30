@@ -37,6 +37,7 @@ export function AskDialog({ title, description, notice, fields, submit, busyLabe
     setBusy(true)
     onSend(Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim()])))
       .then(() => {
+        // dialog-toast: Undo in the success toast runs after the dialog has closed
         toast.success(done, undo ? { action: { label: undo.label, onClick: () => { undo.run().then(() => toast.success(undo.done), (er: unknown) => toast.error(errMsg(er))) } } } : undefined)
         onClose()
       }, (er: unknown) => setErrors({ [fields.at(-1)!.name]: errMsg(er) }))

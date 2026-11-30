@@ -60,15 +60,15 @@ function Actions({ r }: { r: RunDetail }) {
   const { t } = useTranslation('scanning')
   const act = useRunAction()
   const [asking, setAsking] = useState(false)
-  const run = (action: 'stop' | 'resume') => act.mutate({ id: r.id, action }, {
-    onSuccess: () => { setAsking(false); toast.success(t(action === 'stop' ? 'runs.stopped' : 'runs.resumed')) },
-    onError: (e) => toast.error(errMsg(e)),
-  })
+  const ok = (action: 'stop' | 'resume') => () => { setAsking(false); toast.success(t(action === 'stop' ? 'runs.stopped' : 'runs.resumed')) }
+  // Resume is a button: a refusal toasts. Stop is confirmed in a dialog, which shows a refusal and stays open.
+  const resume = () => act.mutate({ id: r.id, action: 'resume' }, { onSuccess: ok('resume'), onError: (e) => toast.error(errMsg(e)) })
+  const stop = () => act.mutate({ id: r.id, action: 'stop' }, { onSuccess: ok('stop') })
   if (!r.can_stop && !r.can_resume) return null
   return (
     <div className="flex flex-wrap items-center gap-2">
       {r.can_resume ? (
-        <Button busy={act.isPending && act.variables?.action === 'resume'} busyLabel={t('common:busy.starting')} onClick={() => run('resume')}>
+        <Button busy={act.isPending && act.variables?.action === 'resume'} busyLabel={t('common:busy.starting')} onClick={resume}>
           {/* a run that waits has not stopped: the button starts it now instead of at its turn, "Resume" is for a stopped run */}
           <Play />{t(r.status === 'waiting' ? 'runs.startNow' : 'runs.resume')}
         </Button>
@@ -78,9 +78,9 @@ function Actions({ r }: { r: RunDetail }) {
       ) : null}
       <Dialog open={asking} onOpenChange={setAsking}>
         <DialogContent title={t('runs.stopTitle')} description={t('runs.stopBody')}>
-          <DialogFooter>
+          <DialogFooter error={act}>
             <Button onClick={() => setAsking(false)}>{t('common:cancel')}</Button>
-            <Button variant="danger" busy={act.isPending && act.variables?.action === 'stop'} busyLabel={t('common:busy.stopping')} onClick={() => run('stop')}>{t('runs.stopConfirm')}</Button>
+            <Button variant="danger" busy={act.isPending && act.variables?.action === 'stop'} busyLabel={t('common:busy.stopping')} onClick={stop}>{t('runs.stopConfirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

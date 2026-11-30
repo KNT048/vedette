@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
@@ -8,6 +8,7 @@ import { eachOption } from '@/test/formMatrix'
 import { auditStore, modulesStore, sessionStore, usersStore } from '@/mocks/stores'
 import { setDataMode } from '@/mocks/db'
 import { scanPoll } from './api'
+import { greenboneChoiceStore } from './mocks'
 import { checkPause } from './useCooldown'
 import { NOTICE_VERSION } from './contract'
 import { feature } from './index'
@@ -664,9 +665,11 @@ describe('exposure: Add a domain form matrix', () => {
 
 describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => {
   afterEach(() => { for (const k of ['memory', 'swap', 'disk']) localStorage.removeItem(`vedette-mock-box-${k}`) })
+  // the tests below start from an administrator's "off" (on by default has its own test)
+  beforeEach(() => { greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) })
   const section = () => screen.findByRole('region', { name: 'Optional deep scan: OpenVAS' })
 
-  it('off by default: shows the box\'s numbers and what it needs before Enable; an administrator enables it and it starts; axe clean', async () => {
+  it('turned off: shows the box\'s numbers and what it needs before Enable; an administrator enables it and it starts; axe clean', async () => {
     renderApp('/exposure?tab=settings')
     const s = await section()
     expect(await within(s).findByText('Off')).toBeInTheDocument()
@@ -740,6 +743,31 @@ describe('exposure: optional deep scan with Greenbone (S-EXP-2, INV-25)', () => 
     const s = await section()
     expect(await within(s).findByText('OpenVAS is loading its feed (first time takes 1 to 3 hours)')).toBeInTheDocument()
     expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeDisabled()
+  })
+
+  it('on by default and waiting for a target: says when it starts; a small box says why it stays off', async () => {
+    const waiting = 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'waiting', reason: waiting, changed_by: null, changed_at: null,
+      preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
+    renderApp('/exposure?tab=settings')
+    let s = await section()
+    expect(await within(s).findByText(waiting)).toBeInTheDocument()
+    expect(within(s).getByText('On, not started yet')).toBeInTheDocument()
+    expect(within(s).getByRole('button', { name: 'Turn off OpenVAS' })).toBeEnabled()
+    cleanup()
+    const small = 'OpenVAS is on by default but cannot run on this box: This box has 4.0 GB of memory; OpenVAS needs at least 6.0 GB.'
+    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'off', reason: small, changed_by: null, changed_at: null,
+      preflight: { memory_bytes: 4e9, disk_free_bytes: 120e9, ok: false, reason: 'This box has 4.0 GB of memory; OpenVAS needs at least 6.0 GB.' }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
+    renderApp('/exposure?tab=settings')
+    s = await section()
+    expect(await within(s).findByText(small)).toBeInTheDocument()
+    cleanup()
+    const starting = 'OpenVAS starts now, on by default because a target\'s testing terms are accepted: about 9 GB of images and a 41 GB feed download, then 1 to 3 hours to load the feed.'
+    server.use(http.get('*/api/v1/exposure/greenbone', () => HttpResponse.json({ state: 'starting', reason: starting, changed_by: null, changed_at: null,
+      preflight: { memory_bytes: 16e9, disk_free_bytes: 120e9, ok: true, reason: null }, feed_sync: { last_at: null, ok: null, note: null, next_at: null }, feed: null, enabled: true })))
+    renderApp('/exposure?tab=settings')
+    s = await section()
+    expect(await within(s).findByText(starting)).toBeInTheDocument() // the start nobody pressed says what it downloads
   })
 
   it('ready before its first weekly update: the first full feed load is done, never "not yet"', async () => {

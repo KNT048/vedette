@@ -213,44 +213,43 @@ function Content() {
               ) : null}
             </div>
           ) : null}
-          {rows.length === 0 && tab === 'open' && !filtersOn && leftOut === 0 ? (
-            // docs/UI.md §6: nothing open is good news: the drawing, what shows up here, and the channel when none is set up
-            <EmptyState art="no-alerts" title={t('incidents.emptyOpenTitle')} action={noChannel ? newChannel.button(t('incidents.setupChannels')) : undefined} info={t(noTraps ? 'incidents.emptyBodyNoTrapsInfo' : 'incidents.emptyBodyInfo')}>{t(noTraps ? 'incidents.emptyBodyNoTraps' : 'incidents.emptyBody')}</EmptyState>
-          ) : (
-            <DataTable urlKey="incidents" fillColumn="incident" caption={t('incidents.caption')} summary={t(tab === 'open' ? 'incidents.summaryOpen' : 'incidents.summaryResolved', { count: rows.length })}
-              toolbar={<>
-                <Segmented className="max-w-full overflow-x-auto" label={t('incidents.kindFilter')} value={kind} onChange={(v) => { setKind(v); setPageIds(null) }} options={[{ value: 'all', label: t('incidents.kf.all') }, ...kinds.map((k) => ({ value: k, label: t(`incidents.kf.${k}`) }))]} />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="ghost"><ListFilter />{leftOut > 0 ? t('incidents.allKinds.leftOut', { count: leftOut }) : t('incidents.allKinds.button')}</Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuLabel>{t('incidents.allKinds.label')}</DropdownMenuLabel>
-                    {kinds.map((k) => (
-                      <DropdownMenuCheckboxItem key={k} checked={!chosenHidden.has(k)} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => { setShown(k, v === true); setPageIds(null) }}>{t(`incidents.kf.${k}`)}</DropdownMenuCheckboxItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {every ? <Button size="sm" onClick={() => setParam('kind', '')}><X />{t('incidents.allKinds.every')}</Button> : null}
-                {tab === 'open' && onlyUrgent ? <Button size="sm" onClick={() => setParam('severity', '')}><X />{t('incidents.clearUrgent')}</Button> : null}
-                {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
-              </>} data={rows} columns={columns} onRowClick={(r) => navigate(`/incidents/${r.id}`)} rowTone={(r) => (r.status === 'new' ? (r.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}
-              empty={tab === 'open' ? t('incidents.emptyOpenTitle') : t('incidents.emptyResolvedTitle')} filtered={filtersOn} onClearFilters={clearFilters}
-              mobileRow={(r) => (
-                <div className="flex items-start gap-3">
-                  {can && tab === 'open' ? <span className="pt-0.5">{pick(r)}</span> : null}
-                  <div className="grid flex-1 gap-1.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <RowTitle to={`/incidents/${r.id}`} className="min-w-0">{r.title}</RowTitle>
-                      <SeverityBadge severity={r.severity} />
-                    </div>
-                    <p className="text-meta text-muted">{t(kindKey(r))}, {r.devices.slice(0, SHOWN_DEVICES).map((x) => x.name).join(', ')}{r.devices.length > SHOWN_DEVICES ? ` ${t('incidents.moreDevices', { count: r.devices.length - SHOWN_DEVICES })}` : ''}, {t('incidents.times', { count: r.count })}</p>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta"><Handled i={r} /><DeliveryBadges sends={r.sends} notSent={r.not_sent} admin={admin} noChannelShown={noChannel} /><Seen i={r} /></div>
-                    {respond ? <div><RespondLink i={r} /></div> : null}
+          <DataTable urlKey="incidents" fillColumn="incident" caption={t('incidents.caption')} summary={t(tab === 'open' ? 'incidents.summaryOpen' : 'incidents.summaryResolved', { count: rows.length })}
+            toolbar={<>
+              <Segmented className="max-w-full overflow-x-auto" label={t('incidents.kindFilter')} value={kind} onChange={(v) => { setKind(v); setPageIds(null) }} options={[{ value: 'all', label: t('incidents.kf.all') }, ...kinds.map((k) => ({ value: k, label: t(`incidents.kf.${k}`) }))]} />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="ghost"><ListFilter />{leftOut > 0 ? t('incidents.allKinds.leftOut', { count: leftOut }) : t('incidents.allKinds.button')}</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel>{t('incidents.allKinds.label')}</DropdownMenuLabel>
+                  {kinds.map((k) => (
+                    <DropdownMenuCheckboxItem key={k} checked={!chosenHidden.has(k)} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => { setShown(k, v === true); setPageIds(null) }}>{t(`incidents.kf.${k}`)}</DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {every ? <Button size="sm" onClick={() => setParam('kind', '')}><X />{t('incidents.allKinds.every')}</Button> : null}
+              {tab === 'open' && onlyUrgent ? <Button size="sm" onClick={() => setParam('severity', '')}><X />{t('incidents.clearUrgent')}</Button> : null}
+              {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
+            </>} data={rows} columns={columns} onRowClick={(r) => navigate(`/incidents/${r.id}`)} rowTone={(r) => (r.status === 'new' ? (r.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}
+            // docs/UI.md §6: nothing open is good news: the drawing, what shows up here, and the channel when none is set up, under the
+            // list's search and kind filter, which stay (a kind left out of All kinds keeps the plain line: those incidents exist)
+            empty={tab === 'open' && leftOut === 0 ? (
+              <EmptyState art="no-alerts" title={t('incidents.emptyOpenTitle')} action={noChannel ? newChannel.button(t('incidents.setupChannels')) : undefined} info={t(noTraps ? 'incidents.emptyBodyNoTrapsInfo' : 'incidents.emptyBodyInfo')}>{t(noTraps ? 'incidents.emptyBodyNoTraps' : 'incidents.emptyBody')}</EmptyState>
+            ) : tab === 'open' ? t('incidents.emptyOpenTitle') : t('incidents.emptyResolvedTitle')} filtered={filtersOn} onClearFilters={clearFilters}
+            mobileRow={(r) => (
+              <div className="flex items-start gap-3">
+                {can && tab === 'open' ? <span className="pt-0.5">{pick(r)}</span> : null}
+                <div className="grid flex-1 gap-1.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <RowTitle to={`/incidents/${r.id}`} className="min-w-0">{r.title}</RowTitle>
+                    <SeverityBadge severity={r.severity} />
                   </div>
+                  <p className="text-meta text-muted">{t(kindKey(r))}, {r.devices.slice(0, SHOWN_DEVICES).map((x) => x.name).join(', ')}{r.devices.length > SHOWN_DEVICES ? ` ${t('incidents.moreDevices', { count: r.devices.length - SHOWN_DEVICES })}` : ''}, {t('incidents.times', { count: r.count })}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta"><Handled i={r} /><DeliveryBadges sends={r.sends} notSent={r.not_sent} admin={admin} noChannelShown={noChannel} /><Seen i={r} /></div>
+                  {respond ? <div><RespondLink i={r} /></div> : null}
                 </div>
-              )} />
-          )}
+              </div>
+            )} />
         </>
       )}
     </QueryState>

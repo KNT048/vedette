@@ -9,7 +9,7 @@ import { RefreshCw } from 'lucide-react'
 import { CodeBlock } from '@/components/common/CodeBlock'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Notice, Section } from '@/components/common/PageHeader'
-import { ErrorState, Loading } from '@/components/common/States'
+import { EmptyState, ErrorState, Loading } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { fmtDateTime } from '@/lib/format'
@@ -59,16 +59,13 @@ export function BlocklistTab() {
             <span>{b.last_fetch ? t('blocklist.fetched', { time: fmtDateTime(b.last_fetch.at), from: b.last_fetch.from }) : t('blocklist.neverFetched')}</span>
             {b.token_lost ? null : <Button size="sm" onClick={() => setAsk(true)}><RefreshCw className="size-4" aria-hidden />{t('blocklist.regenerate')}</Button>}
           </div>
-          {b.entries.length ? (
-            <DataTable urlKey="blocklist" caption={t('blocklist.entries')} data={b.entries} columns={entryColumns} pageSize={b.entries.length}
-              mobileRow={(e) => <div className="grid gap-0.5 text-sm"><span className="font-medium">{e.value}</span><span className="text-meta text-muted">{e.source}, {e.reason}</span><span className="text-meta text-muted">{t('blocklist.expires')}: {e.expires_at ? fmtDateTime(e.expires_at) : t('blocklist.never')}</span></div>} />
-          ) : (
+          <DataTable urlKey="blocklist" caption={t('blocklist.entries')} data={b.entries} columns={entryColumns} pageSize={Math.max(1, b.entries.length)}
             // An empty list says what fills it, what it never holds, and where the rule that fills it is turned on
-            <Card className="grid gap-2 text-sm">
-              <div className="flex items-center gap-1"><p className="font-medium">{t('blocklist.empty')}</p><InfoTip topic={t('blocklist.title')}><p>{t('blocklist.emptyWhat')}</p><p>{t('blocklist.emptyPublic')}</p></InfoTip></div>
-              <p className="text-muted">{t('blocklist.emptyTemplate')} <Link className="text-accent underline underline-offset-4" to="?tab=rules#templates">{t('blocklist.emptyLink')}</Link></p>
-            </Card>
-          )}
+            empty={<EmptyState title={t('blocklist.empty')} info={<><p>{t('blocklist.emptyWhat')}</p><p>{t('blocklist.emptyPublic')}</p></>}>
+              {t('blocklist.emptyTemplate')} <Link className="text-accent underline underline-offset-4" to="?tab=rules#templates">{t('blocklist.emptyLink')}</Link>
+            </EmptyState>}
+            mobileRow={(e) => <div className="grid gap-0.5 text-sm"><span className="font-medium">{e.value}</span><span className="text-meta text-muted">{e.source}, {e.reason}</span><span className="text-meta text-muted">{t('blocklist.expires')}: {e.expires_at ? fmtDateTime(e.expires_at) : t('blocklist.never')}</span></div>} />
+
           <div className="flex items-center gap-1 text-meta text-muted"><p>{t('blocklist.ipOnly')}</p><InfoTip topic={t('blocklist.entries')}>{t('blocklist.ipOnlyInfo')}</InfoTip></div>
         </div>
       </Section>

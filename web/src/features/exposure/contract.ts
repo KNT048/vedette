@@ -291,9 +291,9 @@ export const OutsideView = z.object({
 })
 
 /** The optional deep scan with Greenbone (OpenVAS), off by default. Greenbone runs as its own containers next to Vedette. */
-export const GreenboneState = z.enum(['unavailable', 'off', 'starting', 'loading', 'ready', 'error'])
+export const GreenboneState = z.enum(['unavailable', 'off', 'waiting', 'starting', 'loading', 'ready', 'error'])
 export const Greenbone = z.object({
-  state: GreenboneState.describe('unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang'),
+  state: GreenboneState.describe('unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this box is too small for it (reason says why); waiting: on by default and not started until an administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang'),
   reason: z.string().nullable().describe('Why, for unavailable and error; the feed sentence for loading; null otherwise'),
   changed_by: z.string().nullable().describe('Who last turned it on or off'), changed_at: z.iso.datetime().nullable(),
   preflight: z.object({

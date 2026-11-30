@@ -279,7 +279,7 @@ describe('exposure screens: deep scan settings', () => {
     const dialog = await openSettings()
     const sw = within(dialog).getByRole('switch', { name: 'Email the report after each scan' })
     expect(sw).not.toBeChecked()
-    expect(within(dialog).getByText(/goes to the recipients of the email alert channel/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/goes to the email channel's recipients/)).toBeInTheDocument()
     await waitFor(() => expect(sw).toBeEnabled()) // the sample box has its email channel on
     await userEvent.click(sw)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }))

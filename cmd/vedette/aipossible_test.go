@@ -298,4 +298,9 @@ func TestPossibleCheckerRecord_ModifiedIsTheRecordsDateUpdated(t *testing.T) {
 	if rec, err = c.Record(ctx, cve); err != nil || !rec.Modified.Equal(time.Date(2026, 11, 20, 8, 59, 0, 0, time.UTC)) {
 		t.Fatalf("record read: modified %v %v, want its dateUpdated", rec.Modified, err)
 	}
+	// A dateUpdated more than a day ahead of the clock is not trusted: read as unknown.
+	s.exec(`UPDATE feeds_cve SET record_updated = ? WHERE cve = ?`, time.Now().UTC().Add(72*time.Hour).Format("2006-01-02T15:04:05.000Z"), cve)
+	if rec, err = c.Record(ctx, cve); err != nil || !rec.Modified.IsZero() {
+		t.Fatalf("record dated in the future: modified %v %v, want zero", rec.Modified, err)
+	}
 }

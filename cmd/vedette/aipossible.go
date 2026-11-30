@@ -107,7 +107,8 @@ func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.C
 	if err != nil || !ok {
 		return findings.CVERecordText{}, err
 	}
-	kept, err := c.feeds.Kept(ctx, []string{cve}, time.Now())
+	now := time.Now()
+	kept, err := c.feeds.Kept(ctx, []string{cve}, now)
 	if err != nil {
 		return findings.CVERecordText{}, err
 	}
@@ -117,8 +118,10 @@ func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.C
 	}
 	out := findings.CVERecordText{Description: b.Description, Solution: b.Solution, Workaround: b.Workaround, Read: b.RecordAt != nil,
 		Kept: kept[cve], Rows: recordRows(b.Ranges), Stamp: stamps[cve]}
-	if b.RecordUpdated != nil {
-		out.Modified = *b.RecordUpdated // the CVE record's last change: a shared research item older than it is not used
+	// The CVE record's last change: a shared research item older than it is not used. A date more than a day ahead of the clock is
+	// read as unknown, so a record dated in the future neither travels in shared research nor makes every shared item look stale.
+	if b.RecordUpdated != nil && !b.RecordUpdated.After(now.Add(24*time.Hour)) {
+		out.Modified = *b.RecordUpdated
 	}
 	if b.Published != nil {
 		out.Published = *b.Published

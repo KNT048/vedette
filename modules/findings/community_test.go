@@ -160,8 +160,9 @@ func TestCommunity_PastTheFixIsAProposalForAPerson(t *testing.T) {
 	}
 }
 
-// An item is not used when this box's record changed after the research read it, nor when the page this box reads no longer has the
-// quote: the line is researched here as before.
+// An item is not used when this box's record changed after the research read it, when this box does not know its record's last change
+// (no record read, or a date it does not trust), nor when the page this box reads no longer has the quote: the line is researched here
+// as before.
 func TestCommunity_AStaleOrUnquotedItemIsResearchedHere(t *testing.T) {
 	t.Parallel()
 	a, _ := quillShared(t)
@@ -170,6 +171,11 @@ func TestCommunity_AStaleOrUnquotedItemIsResearchedHere(t *testing.T) {
 		"newer record": func(fc *fakeChecker) {
 			rec := fc.records[cveQuill]
 			rec.Modified = quillModified.Add(48 * time.Hour)
+			fc.records[cveQuill] = rec
+		},
+		"record date unknown": func(fc *fakeChecker) {
+			rec := fc.records[cveQuill]
+			rec.Modified = time.Time{}
 			fc.records[cveQuill] = rec
 		},
 		"quote gone": func(fc *fakeChecker) {

@@ -179,8 +179,71 @@ func TestGateShadow_SwitchingBetweenPassesNeverMixesThem(t *testing.T) {
 // A fix holds up to the next row's start, read with its build tail: a row from 13.1-49.20 starts after a fix at 13.1-49.15.
 func TestGateShadow_NextStartReadsBuildTails(t *testing.T) {
 	t.Parallel()
-	if got := nextStart("13.1-49.15", []string{"13.1-48.10", "13.1-49.20"}, false); got != "13.1-49.20" {
+	if got := nextStart("13.1-49.15", []string{"13.1-48.10", "13.1-49.20"}); got != "13.1-49.20" {
 		t.Errorf("next start = %q, want 13.1-49.20", got)
+	}
+}
+
+// A fix holds on its own release line, its first two numbers: on branched rows it never reaches a line between it and the next row's
+// start that no row names, nor a newer line past the last row (such a line may have shipped before the fix, beside the fixed one). Rows
+// do not tell a product whose lines are majors from one that keeps minors in parallel, so a major's later minor stays undecided too.
+func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
+	t.Parallel()
+	const cpe = "cpe:2.3:a:acme:search_server:*:*:*:*:*:*:*:*"
+	row := func(from, to string) Affected {
+		return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}}
+	}
+	upTo := func(to string) Affected { return Affected{CPE: cpe, Range: VersionRange{EndExcl: to}} }
+	for _, c := range []struct {
+		name, version string
+		rows          []Affected
+		would         string
+		cause         GateCause
+	}{
+		{"past the fix of its own minor line", "8.19.20", []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8")}, "not_affected", ""},
+		{"a minor line between two rows' lines", "9.1.5", []Affected{row("8.19.0", "8.19.19"), row("9.3.0", "9.3.8")}, "undecided", CauseLineNotStated},
+		{"a gap minor next to a row spanning minors", "9.2.5", []Affected{row("9.0.0", "9.1.4"), row("9.3.0", "9.3.8")}, "undecided", CauseLineNotStated},
+		{"a gap minor, rows from a major's first release", "16.5.2", []Affected{row("16.0.0", "16.4.5"), row("16.6.0", "16.6.2")}, "undecided", CauseLineNotStated},
+		{"a newer minor past the last row", "11.3.2", []Affected{row("10.0.0", "10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"a newer minor, rows spanning majors", "17.1.3", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
+		{"past the fix of the last row's own minor", "17.0.5", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "not_affected", ""},
+		{"a newer minor next to a range with no start", "8.20.3", []Affected{upTo("8.19.19"), row("9.0.0", "9.2.4"), row("9.4.0", "9.4.4")}, "undecided", CauseLineNotStated},
+		{"a later minor after a range with no start", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
+		{"past the fix of a range with no start, its own minor", "11.0.12", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "not_affected", ""},
+		{"a line between a range with no start and the next start", "12.2.1", []Affected{upTo("11.0.0"), row("12.4.10", "13.0.0"), row("13.0.8", "13.1.0")}, "undecided", CauseLineNotStated},
+		// rows that name lines by their major (every range from a major's first release) and a next row from the next major: the fix
+		// holds on its major
+		{"lines by major: past the fix on its own major", "153.8.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
+		{"lines by major: a range with no start up to the next major", "115.50.0", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0")}, "not_affected", ""},
+		{"lines by major: past the last row, its own minor", "157.0.5", []Affected{upTo("115.42.0"), row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "not_affected", ""},
+		{"lines by major: past the last row, a later minor", "157.3.1", []Affected{row("116.0", "140.17.0"), row("141.0", "153.4.0"), row("154.0.0", "157.0.0")}, "undecided", CauseLineNotStated},
+		// ranges with no start only (a main line and a long-term line): one line of releases, the highest fix holds on past every row
+		{"ranges with no start: past every row", "2.479.1", []Affected{upTo("2.138.3"), upTo("2.153")}, "not_affected", ""},
+		{"ranges with no start: inside the main line's range", "2.140.1", []Affected{upTo("2.138.3"), upTo("2.153")}, "affected", ""},
+		{"lines by major, each range from its major's first release", "15.20", []Affected{row("14.0", "14.24"), row("15.0", "15.19"), row("16.0", "16.15")}, "not_affected", ""},
+		{"lines by major, a range from a patch of the major's first minor", "115.50.0", []Affected{row("115.0.1", "115.42.0"), row("140.0.0", "140.17.0"), row("153.0.0", "153.4.0")}, "not_affected", ""},
+		{"lines by major: the next major, below the next row", "116.0.2", []Affected{row("115.0.1", "115.42.0"), row("140.0.0", "140.17.0"), row("153.0.0", "153.4.0")}, "undecided", CauseLineNotStated},
+		{"lines by major, past the last row: its two-number line only", "11.3.2", []Affected{row("10.0.0", "10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"lines by major, past the fix below the next major", "140.20.0", []Affected{row("115.0.1", "115.42.0"), row("140.0.0", "140.17.0"), row("141.0.0", "153.4.0")}, "not_affected", ""},
+		{"one range from inside a major: no lines by major", "15.20", []Affected{row("14.0", "14.24"), row("15.0", "15.19"), row("16.2", "16.15")}, "undecided", CauseLineNotStated},
+		{"one range from a major's first release only", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
+		{"lines by major, a gap below a next start inside the major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
+	} {
+		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",
+			Version: c.version, Source: "agent", CPE: "cpe:2.3:a:acme:search_server:" + c.version + ":*:*:*:*:*:*:*"}}}
+		v := Vuln{CVE: "CVE-2026-1002", NVDAnswered: true, Origin: RangeNVD, Affected: c.rows}
+		in := swInfoOn(a.Software[0], a)
+		g := rangeProofs(in, v, keyIDs(v))
+		would, cause, _ := gateWould(a, a.Software[0], in, v, []*gateShadow{g})
+		if would != c.would || cause != c.cause {
+			t.Errorf("%s (%s): gate %s (%s), want %s (%s)", c.name, c.version, would, cause, c.would, c.cause)
+		}
+	}
+	if got := fixEnd("8.19.19", []string{"9.3.0", "next"}, true, false); got != "8.20" {
+		t.Errorf("an unordered start: the fix's own line, got %q", got)
+	}
+	if got := fixEnd("8.19.19", []string{"v-next"}, true, false); got != "8.20" {
+		t.Errorf("only an unordered start: got %q", got)
 	}
 }
 

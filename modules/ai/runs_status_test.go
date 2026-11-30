@@ -23,7 +23,7 @@ func TestRunsTellAProfileCapAndANotSentCallFromAProviderFailure(t *testing.T) {
 	if a.fake.total() != calls {
 		t.Fatal("the capped profile was asked")
 	}
-	if msg := m["error"].(map[string]any)["message"].(string); !strings.HasPrefix(msg, "The monthly budget of the AI profile Claude is used up and no other profile could take explaining findings, so nothing was sent.") {
+	if msg := m["error"].(map[string]any)["message"].(string); !strings.HasPrefix(msg, "The AI profile Claude has used its own monthly limit of 1,000 tokens and no other profile could take explaining findings, so nothing was sent.") {
 		t.Fatalf("message = %q", msg)
 	}
 	runs := a.want("GET", "/ai/runs", "viewer", "", 200, "")["items"].([]any)

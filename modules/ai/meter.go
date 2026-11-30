@@ -204,7 +204,8 @@ type Reservation struct {
 }
 
 // Reserve is the check before a call and the first half of metering. Under one lock it refuses the call when the shared budget is
-// used up (ErrCapped) or when the profile has used its own budget (ErrProfileCapped), counting calls already in flight, and otherwise
+// used up (ErrCapped) or when the profile has used its own limit (ErrProfileCapped; profileCap 0 = no own limit, the shared budget
+// alone), counting calls already in flight, and otherwise
 // holds estimate tokens against both. N concurrent calls therefore cannot all pass the check: the first holds the tokens the next one
 // would need. When only the holds of calls in flight reach a budget, the refusal is ErrBudgetHeld or ErrProfileHeld: the budget is not
 // used up, and "used up" is said only of tokens really spent (review of #688).
@@ -218,9 +219,9 @@ func (m *Meter) Reserve(profileID string, profileCap, estimate int) (*Reservatio
 		return nil, ErrCapped
 	case m.exhausted():
 		return nil, ErrBudgetHeld
-	case m.byProf[profileID] >= profileCap:
+	case profileCap > 0 && m.byProf[profileID] >= profileCap:
 		return nil, ErrProfileCapped
-	case satAdd(m.byProf[profileID], m.pendProf[profileID]) >= profileCap:
+	case profileCap > 0 && satAdd(m.byProf[profileID], m.pendProf[profileID]) >= profileCap:
 		return nil, ErrProfileHeld
 	}
 	m.pending = satAdd(m.pending, estimate)

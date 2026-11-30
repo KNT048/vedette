@@ -418,7 +418,7 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 			_ = prof.Close()
 			return nil, fmt.Errorf("profiles: %w", err)
 		}
-		r.p.APIStyle, r.p.Location = provider.APIStyle(style), Location(loc)
+		r.p.APIStyle, r.p.Location, r.p.MonthlyBudget = provider.APIStyle(style), Location(loc), readOwnLimit(r.p.MonthlyBudget) // the ceiling: no own limit
 		raws = append(raws, r)
 	}
 	if err := prof.Err(); err != nil {

@@ -5288,10 +5288,17 @@
                             "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                           },
                           "monthly_budget": {
-                            "type": "integer",
-                            "minimum": -9007199254740991,
-                            "maximum": 9007199254740991,
-                            "description": "Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached"
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"
                           },
                           "usable": {
                             "type": "boolean"
@@ -5436,9 +5443,17 @@
                     "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                   },
                   "monthly_budget": {
-                    "type": "integer",
-                    "minimum": 1000,
-                    "maximum": 150000000
+                    "description": "The profile's own monthly limit; null or missing = none (the box's budget alone)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 150000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -5447,8 +5462,7 @@
                   "api_style",
                   "base_url",
                   "model",
-                  "location",
-                  "monthly_budget"
+                  "location"
                 ],
                 "additionalProperties": false
               }
@@ -5514,10 +5528,17 @@
                       "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                     },
                     "monthly_budget": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached"
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"
                     },
                     "usable": {
                       "type": "boolean"
@@ -5735,9 +5756,17 @@
                     "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                   },
                   "monthly_budget": {
-                    "type": "integer",
-                    "minimum": 1000,
-                    "maximum": 150000000
+                    "description": "The profile's own monthly limit; null or missing = none (the box's budget alone)",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 150000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -5746,8 +5775,7 @@
                   "api_style",
                   "base_url",
                   "model",
-                  "location",
-                  "monthly_budget"
+                  "location"
                 ],
                 "additionalProperties": false
               }
@@ -5813,10 +5841,17 @@
                       "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                     },
                     "monthly_budget": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached"
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"
                     },
                     "usable": {
                       "type": "boolean"

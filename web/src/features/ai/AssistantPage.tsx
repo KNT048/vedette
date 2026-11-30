@@ -17,7 +17,7 @@ import { useAiConfig, useAsk, useAsks, useRuns, useUsage } from './api'
 import ActivityPanel from './ActivityPanel'
 import ResearchUsage from './ResearchUsage'
 import { ActionError, ToSettings, useAiGate } from './parts'
-import { budgetPct } from './Budget'
+import { AiBudgetPrompt, budgetPct } from './Budget'
 import type { AiRun, AskResult, Usage } from './types'
 
 // The box's limit for a question (modules/ai ask.go askQuestionMax; POST /ai/ask refuses longer with invalid_question).
@@ -231,6 +231,7 @@ function Meter({ query, renews }: { query: { data: Usage | undefined; error: unk
                 {pct >= 80 ? <p className={`text-sm ${u.month.total >= u.monthly_budget ? 'text-danger' : 'text-warn'}`}>{u.month.total >= u.monthly_budget ? t('meter.over', { date }) : t('meter.near')}</p> : null}
                 {pct >= 80 && admin ? <Link to="/settings/ai#ai-cap" className="text-sm font-medium text-accent underline underline-offset-4">{t('budget.home.raise')}</Link> : null}
               </Card>
+              <AiBudgetPrompt only="profiles" className="" />
               <DataTable urlKey="ai-usage-skills" caption={t('meter.skillCaption')} data={u.by_skill} pageSize={20}
                 columns={[
                   { id: 'skill', header: t('meter.col.skill'), accessorFn: (r: Usage['by_skill'][number]) => t(`skill.${r.skill}`, { defaultValue: r.skill }) },

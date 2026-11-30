@@ -47,9 +47,14 @@ export function scheduledPause(): Response | null {
  *  Actor "system": no call, no activity row, 429 budget_reached naming the profile). The text, or null while a profile can take it. */
 export function scheduledProfileStop(job: AiJob): string | null {
   const cands = aiCandidates(job)
-  if (cands.length === 0 || cands.some((p) => profileUsed(p) < p.monthly_budget)) return null
-  return `The monthly budget of the AI profile ${cands[cands.length - 1]!.name} is used up and no other profile could take ${JOB_NAME[job]}, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on ${renewDay()}.`
+  if (cands.length === 0 || cands.some((p) => !ownLimitUsedUp(p))) return null
+  return profileStopText(cands[cands.length - 1]!, job)
 }
+
+/** A profile whose own monthly limit is used up (a profile without one is limited by the box's budget alone). */
+const ownLimitUsedUp = (p: StoredProfile) => p.monthly_budget != null && profileUsed(p) >= p.monthly_budget
+/** The backend's text (run.go profileBudgetStop): names the profile's own limit, which raising the box's budget does not lift. */
+const profileStopText = (p: StoredProfile, job: AiJob) => `The AI profile ${p.name} has used its own monthly limit of ${num(p.monthly_budget ?? 0)} tokens and no other profile could take ${JOB_NAME[job]}, so nothing was sent. This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit), or add a fallback profile. It renews on ${renewDay()}.`
 
 // Sample history so the gauge and the log have figures at once (sample data, not real calls). A clean install: empty.
 const sampleRuns = collection<AiRun[]>('ai_sample_runs', () => {
@@ -154,14 +159,14 @@ function runJob(job: AiJob, tin: number, tout: number, target?: string, act: Act
   const why: string[] = []
   for (const [i, p] of cands.entries()) {
     if (/unreachable|timeout/.test(p.base_url)) { why.push(`${p.name}: no answer`); continue }
-    if (profileUsed(p) >= p.monthly_budget) { why.push(`${p.name}: monthly budget reached`); continue }
+    if (ownLimitUsedUp(p)) { why.push(`${p.name}: monthly budget reached`); continue }
     pick = p; idx = i; break
   }
   if (!pick) {
     const reason = `No AI profile could answer ${JOB_NAME[job]} (${why.join('; ')}). Check the profiles in Settings, AI assistant, or add a fallback.`
     // Every profile out of its own monthly budget is the budget's stop (429 budget_reached), as on the box
-    const out = cands.find((p) => profileUsed(p) >= p.monthly_budget)
-    if (out && why.every((w) => w.endsWith('monthly budget reached'))) return capped(reason, 'capped', fail(429, 'budget_reached', `The monthly budget of the AI profile ${out.name} is used up and no other profile could take ${JOB_NAME[job]}, so nothing was sent. An administrator can raise the profile's budget or add a fallback profile in Settings, AI assistant; it renews on ${renewDay()}.`))
+    const out = cands.find(ownLimitUsedUp)
+    if (out && why.every((w) => w.endsWith('monthly budget reached'))) return capped(reason, 'capped', fail(429, 'budget_reached', profileStopText(out, job)))
     return capped(reason, 'failed', fail(409, 'ai_unavailable', reason))
   }
   recordAiRun(job, tin, tout, target, pick, idx > 0)
@@ -202,10 +207,10 @@ function checkProfile(b: Partial<ProfileInput>, existing?: StoredProfile): Respo
   return { name, url, key, keepOld, style }
 }
 function toStored(b: ProfileInput, ok: { name: string; url: URL; key: string | null; keepOld: boolean; style: ProfileInput['api_style'] }, id: string, existing?: StoredProfile): StoredProfile {
-  const cap = Number(b.monthly_budget)
+  const cap = b.monthly_budget == null ? null : Number(b.monthly_budget)
   return { id, name: ok.name, kind: b.kind, api_style: ok.style, base_url: ok.url.toString().replace(/\/$/, ''), model: b.model, key_last4: ok.key ? ok.key.slice(-4) : ok.keepOld ? existing!.key_last4 : null, location: b.location, monthly_budget: cap }
 }
-const capError = (b: Partial<ProfileInput>) => { const c = Number(b.monthly_budget); return !Number.isInteger(c) || c < 1000 || c > 150_000_000 ? fail(400, 'invalid_cap', 'The profile\'s monthly budget must be a whole number of tokens from 1000 to 150000000.') : null }
+const capError = (b: Partial<ProfileInput>) => { if (b.monthly_budget == null) return null; const c = Number(b.monthly_budget); return !Number.isInteger(c) || c < 1000 || c > 150_000_000 ? fail(400, 'invalid_cap', 'The profile\'s own monthly limit must be a whole number of tokens from 1000 to 150000000, or none.') : null }
 
 // ---- Job assignments
 const allowed = (p: StoredProfile, job: AiJob, internalOnly: boolean) => aiProfileUsable(p) && !(internalOnly && AI_JOBS.find((j) => j.id === job)?.data === 'internal' && p.location !== 'internal')

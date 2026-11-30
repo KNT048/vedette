@@ -207,6 +207,9 @@ func (s *Service) budgets() []BudgetView {
 	sn := s.snap.Load()
 	out := []BudgetView{{Scope: "box", Used: s.meter.Used(), Budget: sn.cfg.MonthlyBudget}}
 	for _, p := range sn.profiles {
+		if p.MonthlyBudget <= 0 { // no own limit: the box's budget is the only one
+			continue
+		}
 		out = append(out, BudgetView{Scope: "profile", ID: p.ID, Name: p.Name, Used: s.meter.ProfileUsed(p.ID), Budget: p.MonthlyBudget})
 	}
 	return out
@@ -295,7 +298,7 @@ func (s *Service) watchBudget(ctx context.Context) error {
 func budgetNotice(b BudgetView, th int, renew string) (title, text string) {
 	what := "The box's monthly AI budget"
 	if b.Scope == "profile" {
-		what = fmt.Sprintf("The monthly budget of the AI profile %q", clipRunes(b.Name, 60))
+		what = fmt.Sprintf("The own monthly limit of the AI profile %q", clipRunes(b.Name, 60))
 	}
 	use := fmt.Sprintf("%s of %s tokens used this month (%d %%)", number(b.Used), number(b.Budget), b.pct())
 	if th >= 100 {
@@ -303,10 +306,14 @@ func budgetNotice(b BudgetView, th int, renew string) (title, text string) {
 		if b.Scope == "profile" {
 			stop = "Jobs of this profile go to their fallback profile, or stop when they have none"
 		}
-		return what + " is used up", fmt.Sprintf("%s is used up: %s. %s until the budget renews on %s. An administrator can raise it in Settings, AI assistant.", what, use, stop, renew)
+		how := "An administrator can raise it in Settings, AI assistant."
+		if b.Scope == "profile" {
+			how = "This is the profile's own limit, not the box's monthly AI budget: an administrator can raise or remove it in Settings, AI assistant, AI profiles (Edit)."
+		}
+		return what + " is used up", fmt.Sprintf("%s is used up: %s. %s until the %s renews on %s. %s", what, use, stop, map[bool]string{true: "limit", false: "budget"}[b.Scope == "profile"], renew, how)
 	}
 	if b.Scope == "box" {
 		return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. Response plans are paused, so questions and explanations keep the rest; at 100 %% every AI job stops until the budget renews on %s. An administrator can raise it in Settings, AI assistant.", what, use, renew)
 	}
-	return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. At 100 %% AI jobs stop until the budget renews on %s. An administrator can raise it in Settings, AI assistant.", what, use, renew)
+	return what + " is at 80 %", fmt.Sprintf("%s is nearly used up: %s. At 100 %% its jobs go to their fallback profile, or stop when they have none, until it renews on %s. An administrator can raise or remove this limit in Settings, AI assistant, AI profiles (Edit).", what, use, renew)
 }

@@ -3708,9 +3708,10 @@ type AiGetAiProfilesOKItemsItem struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiGetAiProfilesOKItemsItemLocation `json:"location"`
 	Model    string                             `json:"model"`
-	// Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or
-	// stop with 429 budget_reached.
-	MonthlyBudget int    `json:"monthly_budget"`
+	// The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch
+	// to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget
+	// limits it (150,000,000, the highest box budget, reads as null).
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
 	// Tokens this profile used this calendar month (box time zone).
@@ -3763,7 +3764,7 @@ func (s *AiGetAiProfilesOKItemsItem) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiGetAiProfilesOKItemsItem) GetMonthlyBudget() int {
+func (s *AiGetAiProfilesOKItemsItem) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -3828,7 +3829,7 @@ func (s *AiGetAiProfilesOKItemsItem) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiGetAiProfilesOKItemsItem) SetMonthlyBudget(val int) {
+func (s *AiGetAiProfilesOKItemsItem) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -8550,9 +8551,10 @@ type AiPostAiProfilesOK struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPostAiProfilesOKLocation `json:"location"`
 	Model    string                     `json:"model"`
-	// Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or
-	// stop with 429 budget_reached.
-	MonthlyBudget int    `json:"monthly_budget"`
+	// The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch
+	// to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget
+	// limits it (150,000,000, the highest box budget, reads as null).
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
 	// Tokens this profile used this calendar month (box time zone).
@@ -8605,7 +8607,7 @@ func (s *AiPostAiProfilesOK) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPostAiProfilesOK) GetMonthlyBudget() int {
+func (s *AiPostAiProfilesOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -8670,7 +8672,7 @@ func (s *AiPostAiProfilesOK) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPostAiProfilesOK) SetMonthlyBudget(val int) {
+func (s *AiPostAiProfilesOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -8891,10 +8893,11 @@ type AiPostAiProfilesReq struct {
 	ID   OptString               `json:"id"`
 	Kind AiPostAiProfilesReqKind `json:"kind"`
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
-	Location      AiPostAiProfilesReqLocation `json:"location"`
-	Model         string                      `json:"model"`
-	MonthlyBudget int                         `json:"monthly_budget"`
-	Name          string                      `json:"name"`
+	Location AiPostAiProfilesReqLocation `json:"location"`
+	Model    string                      `json:"model"`
+	// The profile's own monthly limit; null or missing = none (the box's budget alone).
+	MonthlyBudget OptNilInt `json:"monthly_budget"`
+	Name          string    `json:"name"`
 }
 
 // GetAPIKey returns the value of APIKey.
@@ -8933,7 +8936,7 @@ func (s *AiPostAiProfilesReq) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPostAiProfilesReq) GetMonthlyBudget() int {
+func (s *AiPostAiProfilesReq) GetMonthlyBudget() OptNilInt {
 	return s.MonthlyBudget
 }
 
@@ -8978,7 +8981,7 @@ func (s *AiPostAiProfilesReq) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPostAiProfilesReq) SetMonthlyBudget(val int) {
+func (s *AiPostAiProfilesReq) SetMonthlyBudget(val OptNilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -12087,9 +12090,10 @@ type AiPutAiProfilesIDOK struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPutAiProfilesIDOKLocation `json:"location"`
 	Model    string                      `json:"model"`
-	// Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or
-	// stop with 429 budget_reached.
-	MonthlyBudget int    `json:"monthly_budget"`
+	// The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch
+	// to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget
+	// limits it (150,000,000, the highest box budget, reads as null).
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
 	// Tokens this profile used this calendar month (box time zone).
@@ -12142,7 +12146,7 @@ func (s *AiPutAiProfilesIDOK) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDOK) GetMonthlyBudget() int {
+func (s *AiPutAiProfilesIDOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -12207,7 +12211,7 @@ func (s *AiPutAiProfilesIDOK) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDOK) SetMonthlyBudget(val int) {
+func (s *AiPutAiProfilesIDOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -12428,10 +12432,11 @@ type AiPutAiProfilesIDReq struct {
 	ID   OptString                `json:"id"`
 	Kind AiPutAiProfilesIDReqKind `json:"kind"`
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
-	Location      AiPutAiProfilesIDReqLocation `json:"location"`
-	Model         string                       `json:"model"`
-	MonthlyBudget int                          `json:"monthly_budget"`
-	Name          string                       `json:"name"`
+	Location AiPutAiProfilesIDReqLocation `json:"location"`
+	Model    string                       `json:"model"`
+	// The profile's own monthly limit; null or missing = none (the box's budget alone).
+	MonthlyBudget OptNilInt `json:"monthly_budget"`
+	Name          string    `json:"name"`
 }
 
 // GetAPIKey returns the value of APIKey.
@@ -12470,7 +12475,7 @@ func (s *AiPutAiProfilesIDReq) GetModel() string {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDReq) GetMonthlyBudget() int {
+func (s *AiPutAiProfilesIDReq) GetMonthlyBudget() OptNilInt {
 	return s.MonthlyBudget
 }
 
@@ -12515,7 +12520,7 @@ func (s *AiPutAiProfilesIDReq) SetModel(val string) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiProfilesIDReq) SetMonthlyBudget(val int) {
+func (s *AiPutAiProfilesIDReq) SetMonthlyBudget(val OptNilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -239855,6 +239860,74 @@ func (o OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) Get()
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) Or(d ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop) ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilInt returns new OptNilInt with value set to v.
+func NewOptNilInt(v int) OptNilInt {
+	return OptNilInt{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilInt is optional nullable int.
+type OptNilInt struct {
+	Value int
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilInt was set.
+func (o OptNilInt) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilInt) Reset() {
+	var v int
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilInt) SetTo(v int) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilInt) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilInt) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v int
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilInt) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilInt) Get() (v int, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilInt) Or(d int) int {
 	if v, ok := o.Get(); ok {
 		return v
 	}

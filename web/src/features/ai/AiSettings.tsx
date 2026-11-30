@@ -24,7 +24,7 @@ import { useCan } from '@/lib/session'
 import { fetchSuggestion, useActivitySettings, useAiConfig, useAssignments, useProfiles, useRemoveProfile, useSaveActivitySettings, useSaveAssignments, useSaveConfig, useListModels, useSaveProfile, useTestProfile } from './api'
 import { ActionError } from './parts'
 import { AskConnectionsSection } from './AskConnections'
-import { BudgetUse, budgetPct } from './Budget'
+import { AiBudgetPrompt, BudgetUse, budgetPct } from './Budget'
 import { ResearchForm } from './ResearchSettings'
 import type { AiConfigView, AiJob, AiProfile, AiTier, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
 
@@ -137,6 +137,11 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
   const test = useTestProfile()
   const [edit, setEdit] = useState<AiProfile | 'new' | null>(null)
   const [del, setDel] = useState<AiProfile | null>(null)
+  // A budget notice links to ?profile=<id> (Budget.tsx profileLimitLink): that profile's Edit opens on its own limit; closing it drops the parameter
+  const [params, setParams] = useSearchParams()
+  const linked = admin && !edit ? profiles.find((x) => x.id === params.get('profile')) : undefined
+  const shown = edit ?? linked ?? null
+  const closeEdit = () => { setEdit(null); if (params.has('profile')) setParams((q) => { q.delete('profile'); return q }, { replace: true }) }
   const [result, setResult] = useState<{ name: string; ok?: TestResult; error?: string } | null>(null)
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
 
@@ -205,8 +210,8 @@ function ProfilesSection({ profiles, assign }: { profiles: AiProfile[]; assign: 
           </p>
         ) : <Notice tone="danger" role="alert" title={`${result.name}: ${result.error}`} className="mt-3 mb-0" />
       ) : null}
-      {edit ? <ProfileDialog key={typeof edit === 'string' ? 'new' : edit.id} profile={edit === 'new' ? null : edit} existing={profiles} onClose={() => setEdit(null)}
-        onSaved={() => { if (typeof edit !== 'string') setResult((r) => (r?.error && r.name === edit.name ? null : r)) }} /> : null}
+      {shown ? <ProfileDialog key={typeof shown === 'string' ? 'new' : shown.id} profile={shown === 'new' ? null : shown} existing={profiles} focusLimit={!!linked} onClose={closeEdit}
+        onSaved={() => { if (typeof shown !== 'string') setResult((r) => (r?.error && r.name === shown.name ? null : r)) }} /> : null}
       {del ? <RemoveDialog profile={del} assign={assign} onClose={() => setDel(null)} /> : null}
     </Section>
   )
@@ -220,7 +225,7 @@ const sameOrigin = (a: string, b: string) => { try { return new URL(a).origin ==
 /** Add or edit an AI profile. Also opened where a profile is missing (docs/UI.md §0): "+ New AI profile" of the routing table, the
  *  Assistant and the AI panels of other pages; `onSaved` gets the saved profile so the caller can select it; after an edit a failed Test shown
  *  for it is out of date (review r1 L5). */
-export function ProfileDialog({ profile, existing, onClose, onSaved }: { profile: AiProfile | null; existing: AiProfile[]; onClose: () => void; onSaved?: (p: AiProfile) => void }) {
+export function ProfileDialog({ profile, existing, focusLimit = false, onClose, onSaved }: { profile: AiProfile | null; existing: AiProfile[]; focusLimit?: boolean; onClose: () => void; onSaved?: (p: AiProfile) => void }) {
   const { t } = useTranslation('ai')
   const save = useSaveProfile()
   const test = useTestProfile()
@@ -229,12 +234,14 @@ export function ProfileDialog({ profile, existing, onClose, onSaved }: { profile
   const [preset, setPreset] = useState<Preset>(first)
   const kind = kindOf(preset)
   const [name, setName] = useState(profile?.name ?? (existing.some((p) => p.name === DEFAULTS[first].name) ? '' : DEFAULTS[first].name))
-  const [adv, setAdv] = useState(first === 'custom')
+  const [adv, setAdv] = useState(first === 'custom' || focusLimit)
   const [style, setStyle] = useState<ApiStyle>(profile?.api_style ?? DEFAULTS[first].api_style)
   const [baseUrl, setBaseUrl] = useState(profile?.base_url ?? DEFAULTS[first].base_url)
   const [model, setModel] = useState(profile?.model ?? DEFAULTS[first].model)
   const [key, setKey] = useState('')
   const [location, setLocation] = useState<'internal' | 'cloud'>(profile?.location ?? DEFAULTS[first].location)
+  // A profile's own limit is optional: without one the box's monthly budget alone limits it (one budget to raise)
+  const [own, setOwn] = useState(profile?.monthly_budget != null)
   const [cap, setCap] = useState(String(profile?.monthly_budget ?? 6_000_000))
   const [ack, setAck] = useState(false)
   const [errs, setErrs] = useState<Errs>({})
@@ -274,7 +281,7 @@ export function ProfileDialog({ profile, existing, onClose, onSaved }: { profile
     if (d.location === 'internal' && name === d.name) setName('')
     if (d.location === 'internal' && baseUrl === d.base_url) setBaseUrl('')
   }
-  const input = (): ProfileInput => ({ id: profile?.id, name: name.trim(), kind, api_style: style, base_url: baseUrl.trim(), model: model.trim(), api_key: key || undefined, location, monthly_budget: Number(cap) })
+  const input = (): ProfileInput => ({ id: profile?.id, name: name.trim(), kind, api_style: style, base_url: baseUrl.trim(), model: model.trim(), api_key: key || undefined, location, monthly_budget: own ? Number(cap) : null })
 
   function validate(forTest: boolean): boolean {
     const n: Errs = {}
@@ -290,7 +297,7 @@ export function ProfileDialog({ profile, existing, onClose, onSaved }: { profile
     else if (key === '' && location === 'cloud' && moved) n.key = t('profiles.err.keyMoved')
     else if (key === '' && location === 'cloud' && !hadKey) n.key = t('profiles.err.keyRequired')
     else if (key !== '' && (key.length < 8 || /\s/.test(key))) n.key = t('profiles.err.keyShape')
-    if (!forTest) { const c = Number(cap); if (!Number.isInteger(c) || c < 1000 || c > 150_000_000) n.cap = t('profiles.err.cap') }
+    if (!forTest && own) { const c = Number(cap); if (!Number.isInteger(c) || c < 1000 || c > 150_000_000) n.cap = t('profiles.err.cap') }
     setErrs(n)
     if (n.base_url || n.cap || n.style) setAdv(true)
     return Object.keys(n).length === 0
@@ -301,7 +308,8 @@ export function ProfileDialog({ profile, existing, onClose, onSaved }: { profile
     if (!validate(false)) return
     save.mutate(input(), { onSuccess: (saved) => { toast.success(profile ? t('profiles.saved') : t('profiles.added')); onSaved?.(saved); onClose() } })
   }
-  function runTest() { save.reset(); if (validate(true)) test.mutate(input()) }
+  // A test is limited by the box's budget and the saved profile's own limit, whatever the form says (the box decides)
+  function runTest() { save.reset(); if (validate(true)) { const { monthly_budget: _limit, ...probe } = input(); test.mutate(probe) } }
   // The box asks the provider which models it offers. Only what the call needs is checked here; the box checks the rest.
   function listModels() {
     save.reset(); test.reset()
@@ -371,9 +379,18 @@ export function ProfileDialog({ profile, existing, onClose, onSaved }: { profile
                 <Field label={t('profiles.f.baseUrl')} htmlFor="pf-base_url" hint={location === 'internal' ? t(container ? 'profiles.f.baseUrlInternalContainer' : 'profiles.f.baseUrlInternal') : t('profiles.f.baseUrlCloud')} info={location === 'internal' ? t(container ? 'profiles.f.baseUrlInternalContainerInfo' : 'profiles.f.baseUrlInternalInfo') : undefined} error={err('base_url')}>
                   <Input id="pf-base_url" value={baseUrl} onChange={(e) => { setBaseUrl(e.target.value); upd('base_url'); models.reset() }} autoComplete="off" inputMode="url" placeholder={container && preset === 'openai-compatible' && location === 'internal' ? t('profiles.f.baseUrlLanPlaceholder') : undefined} {...aria('base_url', true)} />
                 </Field>
-                <Field label={t('profiles.f.cap')} htmlFor="pf-cap" hint={t('profiles.f.capHint')} info={t('profiles.f.capInfo')} error={err('cap')}>
-                  <Input id="pf-cap" type="number" min={1000} max={150000000} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); upd('cap') }} {...aria('cap', true)} />
-                </Field>
+                <div className="flex items-start gap-3">
+                  <Switch id="pf-own" checked={own} onCheckedChange={(v) => { setOwn(v); upd('cap') }} className="mt-0.5" autoFocus={focusLimit && !own} />
+                  <div className="grid gap-0.5">
+                    <div className="flex items-center gap-1"><Label htmlFor="pf-own">{t('profiles.f.own')}</Label><InfoTip topic={t('profiles.f.own')}>{t('profiles.f.ownInfo')}</InfoTip></div>
+                    <p className="text-meta text-muted">{t('profiles.f.ownHint')}</p>
+                  </div>
+                </div>
+                {own ? (
+                  <Field label={t('profiles.f.cap')} htmlFor="pf-cap" hint={t('profiles.f.capHint')} info={t('profiles.f.capInfo')} error={err('cap')}>
+                    <Input id="pf-cap" type="number" min={1000} max={150000000} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); upd('cap') }} autoFocus={focusLimit} {...aria('cap', true)} />
+                  </Field>
+                ) : null}
               </div>
             </details>
           </div>
@@ -601,6 +618,7 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
             {pct >= 100 ? <p role="status" className="text-meta text-danger">{t('settings.budgetStop', { date: fmtDate(cfg.renews_on) })}</p>
               : pct >= 80 ? <div role="status" className="flex items-center gap-1 text-meta text-warn"><p>{t('settings.budgetWarn')}</p><InfoTip topic={t('settings.cap')}>{t('settings.budgetWarnInfo')}</InfoTip></div> : null}
           </Field>
+          <AiBudgetPrompt only="profiles" className="sm:col-span-2" />
           <div className="flex items-start gap-3 pt-6">
             <Switch id="ai-redact" checked={redact} onCheckedChange={setRedact} disabled={!admin} />
             <div className="grid gap-0.5">

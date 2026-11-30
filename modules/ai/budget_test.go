@@ -108,7 +108,7 @@ func TestBudgetWatchNamesTheProfile(t *testing.T) {
 	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil {
 		t.Fatal(err)
 	}
-	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].text, `The monthly budget of the AI profile "Claude"`) || !strings.Contains(alerts[0].text, "8,500 of 10,000") {
+	if len(alerts) != 1 || alerts[0].high || !strings.Contains(alerts[0].text, `The own monthly limit of the AI profile "Claude"`) || !strings.Contains(alerts[0].text, "8,500 of 10,000") {
 		t.Fatalf("alerts = %+v", alerts)
 	}
 	if p := a.want("GET", "/ai/profiles", "viewer", "", 200, "")["items"].([]any)[0].(map[string]any); p["used_month"] != float64(8500) || p["monthly_budget"] != float64(10000) {
@@ -237,7 +237,7 @@ func TestScheduledJobsWriteNoRowWhenTheProfileBudgetIsUsedUp(t *testing.T) {
 	for range 3 {
 		_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: ai.JobResponsePlan, Actor: "system", Task: "Write a plan.", Question: "Write the response plan.", MaxTokens: 100})
 		e, ok := apierr.As(err)
-		if !ok || e.Code != "budget_reached" || !strings.Contains(e.Message, "monthly budget of the AI profile Claude is used up") || e.Extra["retry_after"] == nil {
+		if !ok || e.Code != "budget_reached" || !strings.Contains(e.Message, "The AI profile Claude has used its own monthly limit") || e.Extra["retry_after"] == nil {
 			t.Fatalf("scheduled plan: %v", err)
 		}
 	}
@@ -333,4 +333,61 @@ func TestBudgetWatchWaitsQuietlyWhileAlertsAreOff(t *testing.T) {
 	if err := run(a.ctx()); err != nil || sent != 1 {
 		t.Fatalf("notify on again: %v, sent %d", err, sent)
 	}
+}
+
+// A profile's own monthly limit is a second, lower limit: when it stops the AI, raising the box's budget (what an administrator tries
+// first) does not help, so the refusal names the profile's own limit and says it is not the box's budget. Removing the own limit, or
+// raising it, lets the next call go at once, without a restart. A new profile has no own limit unless one is set.
+func TestTheBudgetThatStopsTheAIIsTheOneNamedAndRaised(t *testing.T) {
+	a := newAPI(t)
+	body := strings.Replace(cloudBody("Claude", keyA), `"monthly_budget":60000`, `"monthly_budget":1000`, 1)
+	id := a.addProfile(body)["id"].(string)
+	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"explain-finding": {id, ""}}), 200, "")
+	a.fake.setAnswer(goodExplain)
+	a.fake.setUsage(1200, 300) // the first call passes the profile's own limit of 1,000; the box's 6,000,000 is far off
+	a.explain("CVE-2022-27593", 200, "")
+	nextCVE := func() { // a cache miss, so the next explain asks the AI again
+		a.facts.mu.Lock()
+		a.facts.assets["CVE-2022-27593"][0].Name += "+"
+		a.facts.mu.Unlock()
+	}
+	stopped := func(when string) {
+		t.Helper()
+		nextCVE()
+		m := a.explain("CVE-2022-27593", 429, "budget_reached")
+		msg, _ := m["error"].(map[string]any)["message"].(string)
+		for _, want := range []string{"The AI profile Claude has used its own monthly limit of 1,000 tokens", "not the box's monthly AI budget", "raise or remove it in Settings, AI assistant, AI profiles (Edit)"} {
+			if !strings.Contains(msg, want) {
+				t.Fatalf("%s: the refusal does not say %q: %s", when, want, msg)
+			}
+		}
+	}
+	stopped("own limit used up")
+	// What the administrator tries first: raise the box's budget. The profile's own limit still stops it, and the text says so.
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":20000000,"redact_pii":true}`, 200, "")
+	stopped("after raising the box's budget")
+	var p map[string]any
+	for _, it := range a.want("GET", "/ai/profiles", "viewer", "", 200, "")["items"].([]any) {
+		if it.(map[string]any)["id"] == id {
+			p = it.(map[string]any)
+		}
+	}
+	if p["monthly_budget"] != float64(1000) {
+		t.Fatalf("own limit = %v, want 1000", p["monthly_budget"])
+	}
+	// Removing the own limit (null) lets the next call go at once: the box's budget alone limits the profile now.
+	a.want("PUT", "/ai/profiles/"+id, "admin", strings.Replace(noKey(body), `"monthly_budget":1000`, `"monthly_budget":null`, 1), 200, "")
+	nextCVE()
+	a.explain("CVE-2022-27593", 200, "")
+	for _, it := range a.want("GET", "/ai/profiles", "viewer", "", 200, "")["items"].([]any) {
+		if m := it.(map[string]any); m["id"] == id && m["monthly_budget"] != nil {
+			t.Fatalf("own limit after removing it = %v, want null", m["monthly_budget"])
+		}
+	}
+	// A new profile without a limit in the request has none; an own limit outside 1,000 to 150,000,000 is refused.
+	added := a.addProfile(strings.Replace(internalBody("Local"), `,"monthly_budget":300000`, ``, 1))
+	if added["monthly_budget"] != nil {
+		t.Fatalf("a new profile without a limit got %v", added["monthly_budget"])
+	}
+	a.want("POST", "/ai/profiles", "admin", strings.Replace(internalBody("Local 2"), `"monthly_budget":300000`, `"monthly_budget":999`, 1), 400, "invalid")
 }

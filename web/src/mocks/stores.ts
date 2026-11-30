@@ -103,14 +103,15 @@ export interface AiProfile {
   base_url: string; model: string; key_last4: string | null
   /** internal = runs inside the company network, data does not leave the network; cloud = a cloud provider */
   location: 'internal' | 'cloud'
-  monthly_budget: number
+  /** The profile's own monthly limit; null = none (the box's budget alone limits it) */
+  monthly_budget: number | null
 }
 export const aiProfileUsable = (p: AiProfile) => p.key_last4 !== null || p.location === 'internal'
-const P = (id: string, name: string, kind: AiProfile['kind'], api_style: AiProfile['api_style'], base_url: string, model: string, key_last4: string | null, location: AiProfile['location'], monthly_budget: number): AiProfile => ({ id, name, kind, api_style, base_url, model, key_last4, location, monthly_budget })
+const P = (id: string, name: string, kind: AiProfile['kind'], api_style: AiProfile['api_style'], base_url: string, model: string, key_last4: string | null, location: AiProfile['location'], monthly_budget: number | null): AiProfile => ({ id, name, kind, api_style, base_url, model, key_last4, location, monthly_budget })
 export const aiProfilesStore = collection<AiProfile[]>('ai_profiles', () => [
   P('p-haiku', 'Claude Haiku', 'anthropic', 'anthropic', 'https://api.anthropic.com', 'claude-haiku-5-5', '7Qk2', 'cloud', 1_800_000),
   P('p-sonnet', 'Claude Sonnet', 'anthropic', 'anthropic', 'https://api.anthropic.com', 'claude-sonnet-5-5', '7Qk2', 'cloud', 900_000),
-  P('p-ollama', 'Company Ollama server', 'openai-compatible', 'openai', 'http://192.168.10.40:11434/v1', 'qwen3:8b', null, 'internal', 9_000_000),
+  P('p-ollama', 'Company Ollama server', 'openai-compatible', 'openai', 'http://192.168.10.40:11434/v1', 'qwen3:8b', null, 'internal', null),
 ], () => [])
 export type AiAssign = Record<AiJob, { primary: string | null; fallback: string | null }>
 const noAssign = (): AiAssign => Object.fromEntries(AI_JOBS.map((j) => [j.id, { primary: null, fallback: null }])) as AiAssign

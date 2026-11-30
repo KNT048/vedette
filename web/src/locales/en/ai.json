@@ -187,7 +187,7 @@
     },
     "cap": "Monthly AI budget for all profiles together (tokens)",
     "capHint": "From 1,000 to 150,000,000 tokens a month; default 6,000,000.",
-    "capInfo": "Each profile also has its own budget. Set a spend limit in your provider's console too: Vedette counts tokens, not money.",
+    "capInfo": "This budget covers every AI job. A profile can also have its own, lower limit (AI profiles, Edit); a profile's limit stops its jobs even when this budget has room. Set a spend limit in your provider's console too: Vedette counts tokens, not money.",
     "redact": "Mask personal information before sending",
     "redactHint": "Masks emails, phone numbers and device secrets before sending.",
     "redactInfo": "This is the Block personal data hook: it masks email addresses and phone numbers, and stops a call whose text holds an ID number, before anything is sent. It also masks device secrets that come with their marker in configurations, log lines and tool results (passwords, password hashes, SNMP communities, keys). A password or token in free text is not caught; add a hook for those.",
@@ -460,9 +460,12 @@
       "location_cloud": "A provider's cloud service. Data sent to it leaves your network.",
       "cloudOnly": "Anthropic, OpenAI, Gemini and OpenCode run in the cloud only.",
       "cloudOnlyInfo": "Choose OpenAI-compatible or Custom for a server on your own network.",
-      "cap": "Monthly budget for this profile (tokens)",
+      "own": "Give this profile its own monthly limit",
+      "ownHint": "Off: the profile uses the box's monthly AI budget alone.",
+      "ownInfo": "An own limit keeps one profile, such as a paid cloud provider, below the box's budget. When it is used up, its jobs move to their fallback profile, or stop when they have none, even if the box's budget has room.",
+      "cap": "Own monthly limit (tokens)",
       "capHint": "From 1,000 to 150,000,000.",
-      "capInfo": "When the budget is used up, its jobs move to their fallback profile, or stop when they have none.",
+      "capInfo": "When the limit is used up, its jobs move to their fallback profile, or stop when they have none.",
       "ack": "I understand the data for tasks assigned to this profile will be sent to {{host}}.",
       "ackNoHost": "I understand the data for tasks assigned to this profile will be sent to the server address above.",
       "ackNeeded": "{{button}} stays off until you tick the box above: it confirms you know where the data goes."
@@ -478,7 +481,7 @@
       "keyMoved": "Changing the address needs the API key entered again.",
       "keyLost": "The saved key was not restored with the backup. Enter the key again.",
       "keyShape": "The key is too short or contains spaces. Copy the whole key again from the provider's console.",
-      "cap": "The budget must be a whole number from 1,000 to 150,000,000."
+      "cap": "The limit must be a whole number from 1,000 to 150,000,000."
     }
   },
   "assign": {
@@ -841,6 +844,7 @@
   },
   "budget": {
     "use": "{{used}} of {{budget}} tokens ({{pct}} %)",
+    "useNoLimit": "{{used}} tokens, no own limit",
     "home": {
       "boxWarnTitle": "This month's AI budget is at {{pct}} %",
       "boxWarn": "{{used}} of {{budget}} tokens used; response plans are paused to save the rest.",
@@ -848,14 +852,16 @@
       "boxStopTitle": "This month's AI budget is used up",
       "boxStop": "{{used}} of {{budget}} tokens used; every AI job is stopped until {{date}}.",
       "boxStopInfo": "{{used}} of {{budget}} tokens used. Every AI job (explanations, Ask your data, log digests, reports, response plans) is stopped until the budget renews on {{date}}.",
-      "profileWarnTitle": "The AI profile {{name}} is at {{pct}} % of its monthly budget",
+      "profileWarnTitle": "The AI profile {{name}} is at {{pct}} % of its own monthly limit",
       "profileWarn": "{{used}} of {{budget}} tokens used; at 100 % its jobs fall back or stop.",
-      "profileWarnInfo": "{{used}} of {{budget}} tokens used. At 100 % its jobs move to their fallback profile, or stop when they have none, until {{date}}.",
-      "profileStopTitle": "The AI profile {{name}} has used its monthly budget",
-      "profileStop": "{{used}} of {{budget}} tokens used; its jobs fall back or stop until {{date}}.",
-      "profileStopInfo": "{{used}} of {{budget}} tokens used. Its jobs go to their fallback profile, or are stopped when they have none, until {{date}}.",
+      "profileWarnInfo": "{{used}} of {{budget}} tokens used. This is the profile's own limit, separate from the box's monthly AI budget of {{box}} tokens. At 100 % its jobs move to their fallback profile, or stop when they have none, until {{date}}.",
+      "profileStopTitle": "The AI profile {{name}} has used its own monthly limit",
+      "profileStop": "{{used}} of {{budget}} tokens used; its jobs fall back or stop until {{date}}. Raising the box's AI budget does not lift this limit.",
+      "profileStopInfo": "{{used}} of {{budget}} tokens used. This is the profile's own limit, separate from the box's monthly AI budget of {{box}} tokens. Its jobs go to their fallback profile, or are stopped when they have none, until {{date}}. Raise the limit or remove it so the profile uses the box's budget alone.",
       "raise": "Raise the AI budget",
-      "askAdmin": "An administrator can raise the budget in Settings, AI assistant."
+      "raiseProfile": "Change {{name}}'s limit",
+      "askAdmin": "An administrator can raise the budget in Settings, AI assistant.",
+      "askAdminProfile": "An administrator can raise or remove this profile's own limit in Settings, AI assistant."
     }
   }
 }

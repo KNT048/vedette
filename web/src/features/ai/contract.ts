@@ -15,7 +15,7 @@ export const AiProfile = z.object({
   id: z.string(), name: z.string(), kind: ProfileKind, api_style: ApiStyle, base_url: z.string(), model: z.string(),
   key_last4: z.string().nullable().describe('Last 4 characters of the key; the full key is never returned (SYS-4). null = no key yet (valid for internal profiles)'),
   key_lost: z.boolean().describe('A key is saved but this box cannot open it (a backup restored without its decryption key, or the box key changed, #847). The profile is not usable and is never called; Test and Edit without a new key answer 409 secret_lost. Enter the key again in Edit, or delete the profile'),
-  location: Location, monthly_budget: z.number().int().describe('Monthly token budget of this profile alone; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached'),
+  location: Location, monthly_budget: z.number().int().nullable().describe("The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"),
   usable: z.boolean(), used_month: z.number().int().describe('Tokens this profile used this calendar month (box time zone)'),
   last_test: z.object({ at: iso, ok: z.boolean(), detail: z.string().describe("On failure the box's own sentence, which may name the server's host but never the key or the provider's raw text; empty on success") }).nullable()
     .describe('Last connection test of the profile as saved (S-AI-1). null = not tested since it was added or its address, model, key or place changed. A test the same admin ran in the Add or Edit dialog of exactly the settings saved (within 15 minutes) counts; the request cannot carry one'),
@@ -23,7 +23,7 @@ export const AiProfile = z.object({
 export const ProfileInput = z.object({
   id: z.string().optional().describe('Present when editing or testing a saved profile: leave the key blank to keep the old key, only while the provider type and the server address (scheme, host and port) stay the same; another address needs the key entered again'),
   name: z.string().min(1).max(40), kind: ProfileKind, api_style: ApiStyle, base_url: z.string(), model: z.string(),
-  api_key: z.string().optional(), location: Location, monthly_budget: z.number().int().min(1000).max(150_000_000),
+  api_key: z.string().optional(), location: Location, monthly_budget: z.number().int().min(1000).max(150_000_000).nullable().optional().describe("The profile's own monthly limit; null or missing = none (the box's budget alone)"),
 })
 export const TestInput = ProfileInput.omit({ monthly_budget: true, name: true }).extend({ name: z.string().optional(), monthly_budget: z.number().int().optional() })
 export const ModelsInput = ProfileInput.pick({ id: true, kind: true, api_style: true, base_url: true, api_key: true, location: true })

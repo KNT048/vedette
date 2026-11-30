@@ -53150,8 +53150,10 @@ type ExposureGetExposureGreenboneOK struct {
 	Preflight ExposureGetExposureGreenboneOKPreflight `json:"preflight"`
 	// Why, for unavailable and error; the feed sentence for loading; null otherwise.
 	Reason NilString `json:"reason"`
-	// Unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1
-	// to 3 hours) or its weekly feed update, a phase and not a hang.
+	// Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
+	// box is too small for it (reason says why); waiting: on by default and not started until an
+	// administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
+	// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
 	State ExposureGetExposureGreenboneOKState `json:"state"`
 }
 
@@ -53383,13 +53385,16 @@ func (s *ExposureGetExposureGreenboneOKPreflight) SetReason(val NilString) {
 	s.Reason = val
 }
 
-// Unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1
-// to 3 hours) or its weekly feed update, a phase and not a hang.
+// Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
+// box is too small for it (reason says why); waiting: on by default and not started until an
+// administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
+// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
 type ExposureGetExposureGreenboneOKState string
 
 const (
 	ExposureGetExposureGreenboneOKStateUnavailable ExposureGetExposureGreenboneOKState = "unavailable"
 	ExposureGetExposureGreenboneOKStateOff         ExposureGetExposureGreenboneOKState = "off"
+	ExposureGetExposureGreenboneOKStateWaiting     ExposureGetExposureGreenboneOKState = "waiting"
 	ExposureGetExposureGreenboneOKStateStarting    ExposureGetExposureGreenboneOKState = "starting"
 	ExposureGetExposureGreenboneOKStateLoading     ExposureGetExposureGreenboneOKState = "loading"
 	ExposureGetExposureGreenboneOKStateReady       ExposureGetExposureGreenboneOKState = "ready"
@@ -53401,6 +53406,7 @@ func (ExposureGetExposureGreenboneOKState) AllValues() []ExposureGetExposureGree
 	return []ExposureGetExposureGreenboneOKState{
 		ExposureGetExposureGreenboneOKStateUnavailable,
 		ExposureGetExposureGreenboneOKStateOff,
+		ExposureGetExposureGreenboneOKStateWaiting,
 		ExposureGetExposureGreenboneOKStateStarting,
 		ExposureGetExposureGreenboneOKStateLoading,
 		ExposureGetExposureGreenboneOKStateReady,
@@ -53414,6 +53420,8 @@ func (s ExposureGetExposureGreenboneOKState) MarshalText() ([]byte, error) {
 	case ExposureGetExposureGreenboneOKStateUnavailable:
 		return []byte(s), nil
 	case ExposureGetExposureGreenboneOKStateOff:
+		return []byte(s), nil
+	case ExposureGetExposureGreenboneOKStateWaiting:
 		return []byte(s), nil
 	case ExposureGetExposureGreenboneOKStateStarting:
 		return []byte(s), nil
@@ -53436,6 +53444,9 @@ func (s *ExposureGetExposureGreenboneOKState) UnmarshalText(data []byte) error {
 		return nil
 	case ExposureGetExposureGreenboneOKStateOff:
 		*s = ExposureGetExposureGreenboneOKStateOff
+		return nil
+	case ExposureGetExposureGreenboneOKStateWaiting:
+		*s = ExposureGetExposureGreenboneOKStateWaiting
 		return nil
 	case ExposureGetExposureGreenboneOKStateStarting:
 		*s = ExposureGetExposureGreenboneOKStateStarting
@@ -80242,8 +80253,10 @@ type ExposurePutExposureGreenboneOK struct {
 	Preflight ExposurePutExposureGreenboneOKPreflight `json:"preflight"`
 	// Why, for unavailable and error; the feed sentence for loading; null otherwise.
 	Reason NilString `json:"reason"`
-	// Unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1
-	// to 3 hours) or its weekly feed update, a phase and not a hang.
+	// Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
+	// box is too small for it (reason says why); waiting: on by default and not started until an
+	// administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
+	// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
 	State ExposurePutExposureGreenboneOKState `json:"state"`
 }
 
@@ -80475,13 +80488,16 @@ func (s *ExposurePutExposureGreenboneOKPreflight) SetReason(val NilString) {
 	s.Reason = val
 }
 
-// Unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1
-// to 3 hours) or its weekly feed update, a phase and not a hang.
+// Unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this
+// box is too small for it (reason says why); waiting: on by default and not started until an
+// administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading
+// its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang.
 type ExposurePutExposureGreenboneOKState string
 
 const (
 	ExposurePutExposureGreenboneOKStateUnavailable ExposurePutExposureGreenboneOKState = "unavailable"
 	ExposurePutExposureGreenboneOKStateOff         ExposurePutExposureGreenboneOKState = "off"
+	ExposurePutExposureGreenboneOKStateWaiting     ExposurePutExposureGreenboneOKState = "waiting"
 	ExposurePutExposureGreenboneOKStateStarting    ExposurePutExposureGreenboneOKState = "starting"
 	ExposurePutExposureGreenboneOKStateLoading     ExposurePutExposureGreenboneOKState = "loading"
 	ExposurePutExposureGreenboneOKStateReady       ExposurePutExposureGreenboneOKState = "ready"
@@ -80493,6 +80509,7 @@ func (ExposurePutExposureGreenboneOKState) AllValues() []ExposurePutExposureGree
 	return []ExposurePutExposureGreenboneOKState{
 		ExposurePutExposureGreenboneOKStateUnavailable,
 		ExposurePutExposureGreenboneOKStateOff,
+		ExposurePutExposureGreenboneOKStateWaiting,
 		ExposurePutExposureGreenboneOKStateStarting,
 		ExposurePutExposureGreenboneOKStateLoading,
 		ExposurePutExposureGreenboneOKStateReady,
@@ -80506,6 +80523,8 @@ func (s ExposurePutExposureGreenboneOKState) MarshalText() ([]byte, error) {
 	case ExposurePutExposureGreenboneOKStateUnavailable:
 		return []byte(s), nil
 	case ExposurePutExposureGreenboneOKStateOff:
+		return []byte(s), nil
+	case ExposurePutExposureGreenboneOKStateWaiting:
 		return []byte(s), nil
 	case ExposurePutExposureGreenboneOKStateStarting:
 		return []byte(s), nil
@@ -80528,6 +80547,9 @@ func (s *ExposurePutExposureGreenboneOKState) UnmarshalText(data []byte) error {
 		return nil
 	case ExposurePutExposureGreenboneOKStateOff:
 		*s = ExposurePutExposureGreenboneOKStateOff
+		return nil
+	case ExposurePutExposureGreenboneOKStateWaiting:
+		*s = ExposurePutExposureGreenboneOKStateWaiting
 		return nil
 	case ExposurePutExposureGreenboneOKStateStarting:
 		*s = ExposurePutExposureGreenboneOKStateStarting

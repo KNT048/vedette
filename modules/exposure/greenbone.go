@@ -159,6 +159,9 @@ const (
 const (
 	GBUnavailable = "unavailable" // no GreenboneHost on this box
 	GBOff         = "off"
+	// GBWaiting: on by default (no administrator has chosen yet) and not started, because no target has accepted testing terms:
+	// nothing could use it yet, so its images, feed and memory are not taken (gbWanted).
+	GBWaiting     = "waiting"
 	GBStarting    = "starting"
 	GBLoading     = "loading" // the feed loads (the first time 1 to 3 hours): a phase, not a hang
 	GBReady       = "ready"
@@ -169,6 +172,8 @@ const (
 const (
 	NotAvailableGreenbone = "OpenVAS is not available on this box."
 	notGBOff              = "Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page."
+	// gbWaitingReason is the page's line while OpenVAS is on by default and nothing could use it yet (GBWaiting).
+	gbWaitingReason = "OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours."
 	notGBSettings         = "OpenVAS: " + NotBySettings
 	notGBProof            = "OpenVAS did not scan: the proof of this IP (its token file or reverse DNS name) was not found just now."
 	notGBDomain           = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
@@ -391,8 +396,19 @@ func (s *Service) GreenboneSetting(ctx context.Context) (GreenboneView, error) {
 		v.State = GBOff
 		return v, nil
 	}
-	if at != nil {
-		if n, ok := nextSync(*at, v.FeedSync); ok {
+	want, _, why, err := s.gbWanted(ctx)
+	if err != nil {
+		return GreenboneView{}, err
+	}
+	if !want { // on by default and not started: nothing may use it yet, or this box is too small for it (never started by a read)
+		v.State, v.Reason = GBWaiting, &why
+		if !v.Preflight.OK {
+			v.State = GBOff
+		}
+		return v, nil
+	}
+	if base := s.gbSyncBase(at); base != "" {
+		if n, ok := nextSync(base, v.FeedSync); ok {
 			if now := s.clock(); n.Before(now) { // due, waiting for a free scan slot or a ready Greenbone: never a date in the past
 				n = now
 			}
@@ -423,11 +439,11 @@ func (s *Service) SetGreenbone(ctx context.Context, user string, enabled bool) (
 	if s.cfg.Greenbone == nil {
 		return GreenboneView{}, ErrGreenboneUnavailable
 	}
-	on, _, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
+	on, by, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
 	if err != nil {
 		return GreenboneView{}, err
 	}
-	if on == enabled {
+	if on == enabled && by != nil { // on by default, an administrator's "on" is still recorded: it starts OpenVAS at once
 		return s.GreenboneSetting(ctx)
 	}
 	if enabled {
@@ -488,43 +504,90 @@ func (s *Service) saveGreenbone(ctx context.Context, user string, on bool, detai
 	})
 }
 
-// GreenboneEnabled says whether an administrator has Greenbone enabled (privacy flow 16); false when it cannot be read.
+// GreenboneEnabled says whether OpenVAS runs or is due to run (gbWanted: privacy flow 16 sends its downloads then); false when it
+// cannot be read.
 func (s *Service) GreenboneEnabled(ctx context.Context) bool {
-	on, _, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
-	return err == nil && on && s.cfg.Greenbone != nil
+	if s.cfg.Greenbone == nil {
+		return false
+	}
+	want, _, _, err := s.gbWanted(ctx)
+	return err == nil && want
 }
 
+// loadGreenbone reads the setting. OpenVAS is on by default: until an administrator has turned it on or off (greenbone_by is
+// set by every SetGreenbone that changes it), on is true and by and at are nil. An administrator's choice is kept as made.
 func loadGreenbone(ctx context.Context, q querier) (on bool, by, at *string, err error) {
 	var v int
 	var b, a sql.NullString
 	if err := q.QueryRowContext(ctx, `SELECT greenbone, greenbone_by, greenbone_at FROM exp_setting WHERE id = 1`).Scan(&v, &b, &a); err != nil {
 		return false, nil, nil, fmt.Errorf("the Greenbone setting: %w", err)
 	}
-	if b.Valid {
-		by = &b.String
+	if !b.Valid { // no administrator has chosen: the default
+		return true, nil, nil, nil
 	}
+	by = &b.String
 	if a.Valid {
 		at = &a.String
 	}
 	return v == 1, by, at, nil
 }
 
-// GreenboneAtStart starts Greenbone again when an administrator has it enabled: the box calls it at start-up and the
-// module switch calls it when the module is turned on, so the first scan after a restart or an update does not find it "still
-// starting". It does nothing when no GreenboneHost is wired, when it is off, or when the setting cannot be read (logged).
-// The start-up hook of the host side; it only calls gbStartUp.
+// gbWanted says whether OpenVAS should run now, and when it should not although it is on, the line that says why: it is on, and
+// either an administrator turned it on (they asked for it: it starts at once) or, on by default, the box passes the preflight and a
+// target has accepted testing terms (OpenVAS scans only such targets, so before that it would take about 9 GB of images, a 41 GB
+// feed and 2 GB of memory for nothing). on is the setting as loadGreenbone reads it.
+func (s *Service) gbWanted(ctx context.Context) (want, on bool, why string, err error) {
+	on, by, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
+	if err != nil || !on {
+		return false, on, "", err
+	}
+	if by != nil {
+		return true, true, "", nil
+	}
+	if p := s.preflight(); !p.OK {
+		return false, true, "OpenVAS is on by default but cannot run on this box: " + *p.Reason, nil
+	}
+	var n int
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM exp_consent WHERE kind = 'terms'`).Scan(&n); err != nil {
+		return false, true, "", fmt.Errorf("the targets with testing terms: %w", err)
+	}
+	if n == 0 {
+		return false, true, gbWaitingReason, nil
+	}
+	return true, true, "", nil
+}
+
+// GreenboneAtStart starts Greenbone when it should run (gbWanted): the box calls it at start-up, the module switch when the module
+// is turned on, and an acceptance of testing terms (the first target OpenVAS may scan, when it is on by default), so the first
+// scan after a restart or an update does not find it "still starting". It does nothing when no GreenboneHost is wired, when it
+// should not run, or when the setting cannot be read (logged). It only calls gbStartUp, which returns at once.
 func (s *Service) GreenboneAtStart(ctx context.Context) {
 	if s.cfg.Greenbone == nil {
 		return
 	}
-	on, _, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
+	want, _, _, err := s.gbWanted(ctx)
 	if err != nil {
 		s.cfg.Log.ErrorContext(ctx, "exposure: reading the Greenbone setting at start failed", "error", err)
 		return
 	}
-	if on {
+	if want {
 		s.gbStartUp(ctx)
 	}
+}
+
+// gbSyncBase is the time the weekly feed update counts from: when an administrator turned OpenVAS on, or, on by default, when this
+// process last started it (the feed update itself records when it last ran); "" when neither is known yet.
+func (s *Service) gbSyncBase(at *string) string {
+	if at != nil {
+		return *at
+	}
+	g := s.gb()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.upAt.IsZero() {
+		return ""
+	}
+	return store.FormatTS(g.upAt)
 }
 
 // gbModuleOff stops Greenbone's containers when the External exposure module is switched off while Greenbone is enabled: no
@@ -535,8 +598,7 @@ func (s *Service) gbModuleOff(ctx context.Context) {
 	if s.cfg.Greenbone == nil {
 		return
 	}
-	on, _, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
-	if err != nil || !on {
+	if want, _, _, err := s.gbWanted(ctx); err != nil || !want { // on by default and never started: nothing to stop
 		return
 	}
 	g := s.gb()
@@ -742,12 +804,15 @@ func (s *Service) greenbonePlan(ctx context.Context, st ScanTarget) (run bool, l
 	if s.cfg.Greenbone == nil {
 		return false, NotAvailableGreenbone, nil
 	}
-	on, _, _, err := loadGreenbone(ctx, s.cfg.DB.Reader())
+	want, on, why, err := s.gbWanted(ctx)
 	if err != nil {
 		return false, "", err
 	}
 	if !on {
 		return false, notGBOff, nil
+	}
+	if !want && why != gbWaitingReason { // on by default on a box that is too small for it
+		return false, clipText(why, maxLineText), nil
 	}
 	if !st.Mode.Full { // Greenbone's checks are covered by the testing terms only
 		return false, notGBTerms, nil
@@ -1682,15 +1747,23 @@ func (s *Service) RunGreenboneSync(ctx context.Context) error {
 	if s.cfg.Greenbone == nil {
 		return nil
 	}
-	on, _, at, err := loadGreenbone(ctx, s.cfg.DB.Reader())
-	if err != nil || !on || at == nil {
+	want, _, _, err := s.gbWanted(ctx)
+	if err != nil || !want {
 		return err
+	}
+	_, _, at, err := loadGreenbone(ctx, s.cfg.DB.Reader())
+	if err != nil {
+		return err
+	}
+	base := s.gbSyncBase(at)
+	if base == "" { // on by default and not started by this process yet: nothing to update
+		return nil
 	}
 	f, err := loadGreenboneSync(ctx, s.cfg.DB.Reader())
 	if err != nil {
 		return err
 	}
-	if next, ok := nextSync(*at, f); ok && s.clock().Before(next) {
+	if next, ok := nextSync(base, f); ok && s.clock().Before(next) {
 		return nil
 	}
 	if state, _ := s.gbStatus(ctx, true); state != GBReady { // starting, loading its feed or in error: the next tick asks again

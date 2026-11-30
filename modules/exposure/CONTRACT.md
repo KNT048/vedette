@@ -363,7 +363,12 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   be read is not taken by the active pass and says so (`notActiveNotRead`); nothing of it closes. The passive check line says
   which pages were read by the active scan's spider (which sends forms) instead of "no form sent". `TestWebCombined_*`,
   `TestExposureWeb_Combined*`.
-- **INV-25** Greenbone (OpenVAS) is optional and off by default; it runs as its own unmodified project beside Vedette and is
+- **INV-25** Greenbone (OpenVAS) is optional and on by default: until an administrator turns it on or off (`exp_setting.greenbone_by`
+  stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a target's testing terms accepted and
+  the box at or above the preflight floors (memory, swap, disk). Before that the setting reads `waiting` (or `off` with the preflight's
+  reason on a box below a floor), nothing is downloaded and no memory is taken; reading the setting never starts it; an acceptance of
+  testing terms starts it; an administrator's choice wins either way (turning it on starts it at once, turning it off keeps it off)
+  (`TestGreenboneIsOnByDefaultAndWaitsForTerms`, `TestGreenboneOnByDefaultStaysOffOnASmallBox`). It runs as its own unmodified project beside Vedette and is
   driven over GMP. Each address has a time cap (INV-25a). Its probe log row, written before the task starts, is completed once the
   scan ended: `matched` (results), `not_matched` (it scanned, no result), `not_run` (it never started scanning); a failure, a stop
   or results the domain fence discarded keep `no_response` (`TestGreenboneProbeRowSaysHowTheScanEnded`). An OpenVAS issue's

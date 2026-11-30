@@ -14,12 +14,12 @@ import { fmtDate, fmtDateTime } from '@/lib/format'
 /** Under 8 GB (decimal) the first feed load uses swap, so the box then needs 2 GB of swap; it passes from 6 GB. */
 const SWAP_BELOW = 8e9
 
-const STATE_TONE: Record<Greenbone['state'], Tone> = { unavailable: 'off', off: 'off', starting: 'accent', loading: 'accent', ready: 'ok', error: 'danger' }
+const STATE_TONE: Record<Greenbone['state'], Tone> = { unavailable: 'off', off: 'off', waiting: 'accent', starting: 'accent', loading: 'accent', ready: 'ok', error: 'danger' }
 /** Decimal GB with one decimal, as the box measures it (8 GB = 8e9 bytes). */
 const gb = (n: number | null) => (n === null ? null : `${(Math.floor(n / 1e8) / 10).toFixed(1)} GB`) // rounded down, as the box says it
 
 /**
- * S-EXP-2 (INV-25): the optional deep scan with Greenbone (OpenVAS), off by default, admin only. The box measures its memory and
+ * S-EXP-2 (INV-25): the optional deep scan with Greenbone (OpenVAS), on by default (it starts with the first accepted testing terms), admin only. The box measures its memory and
  * free disk first and refuses with the numbers; the first start loads Greenbone's feed for 1 to 3 hours, shown as a phase.
  */
 export function GreenboneSetting({ embedded = false }: { embedded?: boolean }) {
@@ -55,7 +55,7 @@ function GreenboneBody({ g, embedded = false }: { g: Greenbone; embedded?: boole
     <Box className={embedded ? 'grid max-w-3xl gap-4' : 'grid max-w-3xl gap-4 p-4'}>
       <p className="flex flex-wrap items-center gap-2 text-sm font-medium" role="status">
         <Chip tone={STATE_TONE[g.state]}>{t(`greenbone.state.${g.state}`)}</Chip>
-        {g.state === 'loading' ? g.reason ?? t('greenbone.loading') : g.state === 'error' || g.state === 'unavailable' ? g.reason : t(`greenbone.stateText.${g.state}`)}
+        {g.state === 'loading' ? g.reason ?? t('greenbone.loading') : g.state === 'error' || g.state === 'unavailable' || g.state === 'waiting' || (g.state === 'off' && g.reason) ? g.reason : t(`greenbone.stateText.${g.state}`)}
       </p>
       {/* a first start downloads the images and loads the feed: hours on a small box, so it says so while it starts or loads */}
       {g.state === 'starting' || g.state === 'loading' ? (

@@ -24478,12 +24478,13 @@
                       "enum": [
                         "unavailable",
                         "off",
+                        "waiting",
                         "starting",
                         "loading",
                         "ready",
                         "error"
                       ],
-                      "description": "unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang"
+                      "description": "unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this box is too small for it (reason says why); waiting: on by default and not started until an administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang"
                     },
                     "reason": {
                       "description": "Why, for unavailable and error; the feed sentence for loading; null otherwise",
@@ -24732,12 +24733,13 @@
                       "enum": [
                         "unavailable",
                         "off",
+                        "waiting",
                         "starting",
                         "loading",
                         "ready",
                         "error"
                       ],
-                      "description": "unavailable: not set up on this box; loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang"
+                      "description": "unavailable: not set up on this box; off: an administrator turned it off, or, on by default, this box is too small for it (reason says why); waiting: on by default and not started until an administrator accepts the testing terms of a target (reason says so); loading: Greenbone is loading its feed (the first time takes 1 to 3 hours) or its weekly feed update, a phase and not a hang"
                     },
                     "reason": {
                       "description": "Why, for unavailable and error; the feed sentence for loading; null otherwise",

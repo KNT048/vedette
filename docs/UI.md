@@ -104,12 +104,13 @@ Decisions from #842. Patterns: collapsible sections ([Atlassian navigation](http
 groups ([Primer NavList](https://primer.style/product/components/nav-list/)), icon rail and drawer ([Material rail](https://m3.material.io/components/navigation-rail/overview),
 [drawer](https://m3.material.io/components/navigation-drawer/overview)), a quiet dense sidebar ([Linear redesign](https://linear.app/now/how-we-redesigned-the-linear-ui)).
 
-- **Order**: logo and org; the always-visible block **Home**, **Findings**, **Recommended updates** (was "Updates to plan"), **Incidents** (decided
+- **Order**: logo and org; the always-visible block **Home**, **Findings**, **Incidents** (decided
   2026-11-16: "the alert arrives" is a core user journey, and Wiz and CrowdStrike keep Issues and Detections top-level); then the
   groups **Assets** (Devices, External exposure, Vulnerability scans), **Intrusion detection** (Internal traps, Logs),
   **Assistant and reports** (AI assistant, Reports, Lookup); at the foot the `shell.status` slot, **Settings** (one entry,
   decided 2026-11-16: its sections stay in its own menu, as Linear and GitHub do), the user menu (with the running
-  version) and "Collapse menu". The placement is one table in `app/nav.ts`.
+  version) and "Collapse menu". Each entry names its place (`group`: `pinned` or a group) where its feature declares it
+  (`features/<m>/index.tsx`); `app/nav.ts` holds the group order and the badges.
 - **Groups**: a group with one visible item renders as that plain item (no header, no chevron); a group with none is not
   drawn ([Primer NavList](https://primer.style/product/components/nav-list/) groups related items, never one link). On a
   default v1 box (Preview modules off) Lookup is therefore a plain item and Intrusion detection is not drawn. A real group's header is a disclosure

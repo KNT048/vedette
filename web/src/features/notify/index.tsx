@@ -22,7 +22,7 @@ export const feature: Feature = {
     // the send history of Settings › Alert channels, a page of its own (outside the settings frame, as a scan run is)
     { path: 'settings/channels/history', lazy: () => import('./HistoryPage').then((m) => ({ Component: m.default })) },
   ],
-  nav: [{ to: '/incidents', label: 'common:shell.incidents', icon: Bell, module: 'notify', group: 'monitor', order: 30 }],
+  nav: [{ to: '/incidents', label: 'common:shell.incidents', icon: Bell, module: 'notify', group: 'pinned', order: 30 }],
   settings: [{ id: 'channels', label: 'common:shell.channels', module: 'notify', minRole: 'admin', order: 30, element: <ChannelsSettings /> }],
   slots: { 'finding.panels': wrap(FindingNotices) },
 }

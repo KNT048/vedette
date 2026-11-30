@@ -5,21 +5,12 @@ import { api } from '@/lib/api'
 import { useMe } from '@/lib/session'
 import { navItems, type NavGroup, type NavItem } from './feature'
 
-/** Always visible, in this order, never in a group. Incidents is here (UI.md §2, decided 2026-11-16): "the alert arrives" is the
- *  core journey, as Wiz and CrowdStrike keep Issues and Detections top-level. */
-export const PINNED = ['/', '/findings', '/incidents'] as const
-
-/** The collapsible groups, in order. `monitor` holds no group of its own any more: what it held is pinned or moved below. */
-export type ShellGroup = Exclude<NavGroup, 'monitor'>
+/** The collapsible groups, in order. Each entry names its place (`group`) in its feature's index.tsx; `pinned` entries (Home,
+ *  Findings, Incidents) are always visible and never in a group. Incidents is pinned (UI.md §2, decided 2026-11-16): "the alert
+ *  arrives" is the core journey, as Wiz and CrowdStrike keep Issues and Detections top-level. */
+export type ShellGroup = Exclude<NavGroup, 'pinned'>
 export const GROUPS: ShellGroup[] = ['assets', 'detect', 'assist']
 
-/** Entries whose feature still says `monitor` but that sit in a group. */
-const MOVED: Record<string, ShellGroup> = { '/lookup': 'assist' }
-
-export function placeOf(n: NavItem): 'pinned' | ShellGroup {
-  if ((PINNED as readonly string[]).includes(n.to)) return 'pinned'
-  return MOVED[n.to] ?? (n.group === 'monitor' ? 'assist' : n.group)
-}
 
 /** The part of GET /findings/overview the nav reads. Optional fields: an older box, or one whose overview lacks a count, shows no badge. */
 type Layers = Partial<Record<'under_attack' | 'exploited' | 'public_exploit' | 'critical_edge' | 'update_recommended', number>>

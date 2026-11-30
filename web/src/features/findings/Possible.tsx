@@ -398,7 +398,7 @@ export function ResearchDeeper({ r }: { r: PossibleRow }) {
   const estimate = measuredTokens(c, runs.data?.items) // measured on this box; nothing is shown when nothing is measured
   const words = { cve: r.cve, device: r.device.name }
   return (
-    <Button size="sm" disabled={!roles.operator} title={roles.needOperator ?? t(estimate ? 'possible.research.howMeasured' : 'possible.research.how')} busy={go.isPending} busyLabel={t('common:busy.working')}
+    <Button ai size="sm" disabled={!roles.operator} title={roles.needOperator ?? t(estimate ? 'possible.research.howMeasured' : 'possible.research.how')} busy={go.isPending} busyLabel={t('common:busy.working')}
       aria-label={t('possible.research.of', words)}
       onClick={() => go.mutate({ id: r.id }, { onSuccess: () => toast.success(t('possible.research.started', words)), onError: (e) => toast.error(errMsg(e)) })}>
       {estimate ? t('possible.research.buttonTokens', { tokens: tokens(estimate) }) : t('possible.research.button')}
@@ -752,7 +752,7 @@ export function CheckPossible({ counts, device }: { counts: PossibleCounts; devi
   const n = counts.unchecked
   const label = n > CHECK_MAX ? t('possible.check.someOf', { count: CHECK_MAX, total: n }) : t('possible.check.button', { count: n })
   return (
-    <Button size="sm" variant="primary" disabled={!n || !roles.operator} title={!n ? t('possible.check.nothing') : roles.needOperator ?? t('possible.check.how')}
+    <Button ai size="sm" variant="primary" disabled={!n || !roles.operator} title={!n ? t('possible.check.nothing') : roles.needOperator ?? t('possible.check.how')}
       busy={start.isPending} busyLabel={t('common:busy.starting')}
       onClick={() => start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (e) => toast.error(errMsg(e)) })}>
       {label}

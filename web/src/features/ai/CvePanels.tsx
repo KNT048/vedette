@@ -46,7 +46,7 @@ function Panels({ id }: { id: string }) {
   }
   return (
     <Section title={t('cve.askTitle')} description={t('cve.askDesc')} info={t('cve.askDescInfo')} stories={['S-AI-3']}
-      actions={<Button onClick={() => void ask()} disabled={!gateAsk.canRun || !newsOk} busy={busy} busyLabel={t('common:busy.asking')} title={gateAsk.reason}>{ex ? t('cve.askAgain') : t('cve.ask')}</Button>}>
+      actions={<Button ai onClick={() => void ask()} disabled={!gateAsk.canRun || !newsOk} busy={busy} busyLabel={t('common:busy.asking')} title={gateAsk.reason}>{ex ? t('cve.askAgain') : t('cve.ask')}</Button>}>
       <div className="flex items-center gap-2 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={includeNews} onChange={(e) => setIncludeNews(e.target.checked)} disabled={!gateNews.canRun} />

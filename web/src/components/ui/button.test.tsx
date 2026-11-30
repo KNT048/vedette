@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Trash2 } from 'lucide-react'
+import '@/lib/i18n'
 import { expectNoA11yViolations } from '@/test/render'
 import { BusyNote } from '@/components/common/BusyNote'
 import { Button } from './button'
@@ -73,5 +74,18 @@ describe('BusyNote', () => {
 
     rerender(<BusyNote busy={false}>Asking your AI… this can take up to a minute.</BusyNote>)
     expect(note).toBeEmptyDOMElement()
+  })
+})
+
+describe('Button ai: the one mark of an action that spends AI tokens', () => {
+  it('draws the sparkle with its hover text and says it to a screen reader, also by an aria-label and while busy', async () => {
+    const { rerender } = render(<Button ai busy={false} busyLabel="Asking…">Ask my AI</Button>)
+    const b = screen.getByRole('button', { name: 'Ask my AI, uses AI tokens' })
+    expect(b.querySelector('[data-ai-cost]')).toHaveAttribute('title', 'Uses AI tokens from your AI profile')
+    await expectNoA11yViolations(b.parentElement!)
+    rerender(<Button ai aria-label="Explain CVE-2024-3400">Explain</Button>)
+    expect(screen.getByRole('button', { name: 'Explain CVE-2024-3400, uses AI tokens' })).toBeInTheDocument()
+    rerender(<Button>Save</Button>)
+    expect(screen.getByRole('button', { name: 'Save' }).querySelector('[data-ai-cost]')).toBeNull()
   })
 })

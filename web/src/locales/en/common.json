@@ -219,7 +219,9 @@
     "tokens": "{{input}} tokens in, {{output}} tokens out",
     "sources": "Sources:",
     "noSources": "No sources. Verify before using.",
-    "originProject": "Drafted by Vedette with AI"
+    "originProject": "Drafted by Vedette with AI",
+    "cost": "Uses AI tokens from your AI profile",
+    "costNote": ", uses AI tokens"
   },
   "role": {
     "viewer": "Viewer",

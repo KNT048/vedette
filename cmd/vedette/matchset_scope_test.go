@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -211,5 +212,67 @@ func TestWiringMatchSetMarksTheWindowForADeviceThatNamesNoProduct(t *testing.T) 
 	}
 	if !vs[i].OutsideWindow {
 		t.Errorf("the camera's match reads %s, published three years ago, as inside the reporting window", cve)
+	}
+}
+
+// A reader of pinned CVEs alone (a fix block's release, a CVE's page) gets the entries a read of the catalogue gives, kept between
+// calls, and the entries read again once a pull moves the stamps: a range a pull added is in the next answer.
+func TestWiringPinnedEntriesAreKeptUntilAPull(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	const cve, other = "CVE-2026-90111", "CVE-2026-90112"
+	err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		for _, c := range []string{cve, other} {
+			if err := seedNVD(ctx, tx, c, time.Now().AddDate(0, -2, 0), 7.5); err != nil {
+				return err
+			}
+		}
+		return seedRange(ctx, tx, cve, "cpe:2.3:o:acme:router_os:*:*:*:*:*:*:*:*", "", "", "", "5.4.0")
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cached := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+	plain := findingsFeeds{st: fs.Store()}
+	scope := findings.NewMatchScope(nil, []string{cve, other, "CVE-2026-90199"}) // the last one is not in the catalogue
+	read := func(f findingsFeeds) []findings.Vuln {
+		t.Helper()
+		vs, err := f.MatchSet(ctx, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.SortFunc(vs, func(a, b findings.Vuln) int { return strings.Compare(a.CVE, b.CVE) })
+		return vs
+	}
+	want := read(plain)
+	if got := read(cached); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the kept read differs from the catalogue's:\n got %+v\nwant %+v", got, want)
+	}
+	if got := read(cached); !reflect.DeepEqual(got, want) {
+		t.Fatalf("the second, kept, answer differs from the catalogue's:\n got %+v\nwant %+v", got, want)
+	}
+	// a pull of a line source adds a range: MatchStamp does not move, the pull stamp does
+	err = s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		if err := seedRange(ctx, tx, other, "cpe:2.3:a:globex:switch_manager:*:*:*:*:*:*:*:*", "", "", "", "2.0.0"); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE feeds_source SET last_fetch = '2026-11-13T09:00:00.000Z' WHERE id = 'chrome-releases'`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = read(plain)
+	i := slices.IndexFunc(want, func(v findings.Vuln) bool { return v.CVE == other })
+	if i < 0 || len(want[i].Affected) == 0 {
+		t.Fatalf("the catalogue's own read has no range of %s after the pull: %+v", other, want)
+	}
+	if got := read(cached); !reflect.DeepEqual(got, want) {
+		t.Fatalf("after a pull the kept read still answers the old entries:\n got %+v\nwant %+v", got, want)
 	}
 }

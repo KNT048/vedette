@@ -1240,6 +1240,20 @@ func (s *Store) MatchStamp(ctx context.Context) (string, error) {
 	return stamp.String, nil
 }
 
+// PullStamp changes with every pull of any feed and whenever one is turned on or off (its last pull time and rev): every feed that
+// writes catalogue rows (the line sources, the vendor advisories, the distributions) writes them in its pull's own transaction. Wider than
+// MatchStamp, which only follows the feeds of the exploited list: findings (through cmd/vedette) keeps its reads of a few CVEs' entries
+// per MatchStamp and PullStamp.
+func (s *Store) PullStamp(ctx context.Context) (string, error) {
+	var stamp sql.NullString
+	err := s.db.Reader().QueryRowContext(ctx, `SELECT group_concat(id || '=' || COALESCE(last_fetch, '') || '/' || rev, ',') FROM
+(SELECT id, last_fetch, rev FROM feeds_source ORDER BY id)`).Scan(&stamp)
+	if err != nil {
+		return "", fmt.Errorf("feeds: pull stamp: %w", err)
+	}
+	return stamp.String, nil
+}
+
 // kevNVDCount is how many CVEs of the exploited lists NVD answered for.
 func (s *Store) kevNVDCount(ctx context.Context) (int, error) {
 	var n int

@@ -436,3 +436,27 @@ func TestMatchStampChangesWithTheData(t *testing.T) {
 		t.Fatalf("a pull of the CNA list did not move the stamp: %v", err)
 	}
 }
+
+// A pull of any feed moves the pull stamp, a line source's included (MatchStamp does not follow those).
+func TestPullStampChangesWithAnyPull(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	a, err := s.PullStamp(t.Context())
+	if err != nil || a == "" {
+		t.Fatalf("%q %v", a, err)
+	}
+	if b, _ := s.PullStamp(t.Context()); b != a {
+		t.Fatalf("stamp moved without a change: %q %q", a, b)
+	}
+	m, _ := s.MatchStamp(t.Context())
+	err = db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET last_fetch = '2026-11-13T09:00:00.000Z' WHERE id = 'chrome-releases'`)
+		return err
+	})
+	if b, _ := s.PullStamp(t.Context()); err != nil || b == a {
+		t.Fatalf("a pull of a line source did not move the stamp: %v", err)
+	}
+	if b, _ := s.MatchStamp(t.Context()); b != m {
+		t.Fatalf("a line source's pull moved MatchStamp too: the test no longer shows why PullStamp exists")
+	}
+}

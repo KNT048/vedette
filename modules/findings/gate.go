@@ -38,7 +38,8 @@ type Decision struct {
 // Gate decides CVE cve on installation in from the statements ev and the blockers bl (exploited: the CVE is on an exploited list).
 // In order: (1) an affected statement whose scope contains the installation decides affected, and one that may contain it (Unknown)
 // leaves the pair undecided; (2) a blocker leaves it undecided; (3) a not-affected statement closes only when its scope contains the
-// installation (Scope.Contains is Yes) and its kind is one its format can state for this CVE (allowedProof); (4) anything else is
+// installation (Scope.Contains is Yes), its kind is one its format can state for this CVE (allowedProof) and, for an exploited CVE,
+// the installation is not below where the affected statements about it say the flaw came in (belowIntroduced); (4) anything else is
 // undecided with a named cause. The answer does not depend on the order of ev or bl.
 func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool) Decision {
 	if slices.ContainsFunc(bl, func(b Blocker) bool { return b.CVE != "" && b.CVE != cve }) {
@@ -48,6 +49,7 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 	var affected, closing []*Proof
 	var causes []GateCause
 	conflict := false
+	before := exploited && belowIntroduced(cve, in, d.Considered)
 	for i := range d.Considered {
 		p := &d.Considered[i]
 		if p.CVE != "" && p.CVE != cve {
@@ -71,6 +73,10 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 				causes = append(causes, c)
 				continue
 			}
+			if before { // whatever the proof's kind: below where the flaw came in is an inference, refused for an exploited CVE
+				causes = append(causes, CauseExploitedKind)
+				continue
+			}
 			closing = append(closing, p)
 		}
 	}
@@ -91,6 +97,46 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 		d.Cause = cmp.Or(firstCause(causes), CauseNoProof)
 	}
 	return d
+}
+
+// belowIntroduced says the installation's version is below the lowest release that the affected statements about it (every part of
+// their scope but the versions holds for it: its installation, product, build and platform) start at. Such a version is not
+// affected only because the flaw had not come in yet: an inference, which closes no exploited CVE, whatever kind of proof would say it
+// (a list of the affected releases says it of every unlisted one, a fix past the last row of an older line too). An affected
+// statement from the first release, or none, states no such point.
+func belowIntroduced(cve string, in Installation, ev []Proof) bool {
+	lowest := ""
+	for _, p := range ev {
+		if p.Says != SaysAffected || p.CVE != "" && p.CVE != cve || p.Scope.Versions.Scheme != in.Version.Scheme {
+			continue
+		}
+		rest := p.Scope
+		rest.Versions = VersionSet{Every: true}
+		if t, _ := rest.Contains(in); t == No {
+			continue // about another installation, product, build or platform
+		}
+		vs := p.Scope.Versions
+		if vs.Every || vs.AllExceptListed {
+			return false
+		}
+		starts := slices.Clone(vs.Exact)
+		for _, r := range vs.Ranges {
+			if r.From == "" {
+				return false // affected from the first release
+			}
+			starts = append(starts, r.From)
+		}
+		for _, x := range starts {
+			if c, ok := compareIn(vs.Scheme, x, lowest); lowest == "" || ok && c < 0 {
+				lowest = x
+			}
+		}
+	}
+	if lowest == "" {
+		return false
+	}
+	c, ok := compareIn(in.Version.Scheme, in.Version.Raw, lowest)
+	return ok && c < 0
 }
 
 // kindFormats is which formats can state each kind of not-affected proof (the allowed-kind table). A kind a format is not listed for

@@ -642,8 +642,10 @@ func (s *Store) RangesOf(ctx context.Context, cves []string) ([]Range, error) {
 // unaffected (Range.UnlistedUnaffectedCPE), as the matcher's CPE names, each once. Findings reads it before it calls a version of a
 // release line the rows do not list undecided: the vendor's own word decides that line. lists is, per CVE, every row of those
 // products' lists as the generic comparison reads them (Range.MatchRow): what the vendor lists as affected, so that the closing gate
-// can state every other version unaffected. A product whose list has a row the generic comparison cannot read (a vendor's own
-// notation, a scheme's row) or a row of unaffected versions gives no rows: its list cannot be read whole as affected spans.
+// can state every other version unaffected. A list is given only when it is the product's whole word in the record: every CNA row of
+// the product (any entry, under any spelling that names the same product, MatchName) is the vendor's own, says every unlisted version
+// is unaffected (StatesUnlisted with defaultStatus "unaffected": an entry with another default, or none, may list versions the
+// others do not), is limited to no operating system, and is one the generic comparison reads.
 func (s *Store) UnlistedUnaffected(ctx context.Context, cves []string) (names map[string][]string, lists map[string][]AffectedRow, err error) {
 	names, lists = map[string][]string{}, map[string][]AffectedRow{}
 	for chunk := range slices.Chunk(cves, 400) {
@@ -651,26 +653,24 @@ func (s *Store) UnlistedUnaffected(ctx context.Context, cves []string) (names ma
 		if err != nil {
 			return nil, nil, fmt.Errorf("feeds: unlisted unaffected: %w", err)
 		}
-		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.origin = 'cna' AND r.default_status = 'unaffected' AND r.cve IN (SELECT value FROM json_each(?))`, string(part))
+		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.origin = 'cna' AND r.cve IN (SELECT value FROM json_each(?))`, string(part))
 		if err != nil {
 			return nil, nil, err
 		}
-		whole := map[[2]string]bool{} // (CVE, product name) -> every row of the list is one the generic comparison reads
+		whole := map[[3]string]bool{} // (CVE, vendor, product as the match names them) -> every CNA row of the product is of a whole list
 		for _, r := range rows {
-			c, ok := r.UnlistedUnaffectedCPE()
-			if !ok {
-				continue
-			}
-			if !slices.Contains(names[r.CVE], c) {
+			v, p := MatchName(r.Vendor, r.Product, true)
+			k := [3]string{r.CVE, v, p}
+			w, seen := whole[k]
+			whole[k] = (w || !seen) && r.VendorCNA && r.StatesUnlisted() && r.DefaultStatus == DefaultUnaffected && recordSystem(r) == "" &&
+				r.Generic() && !recordSkipped(r)
+			if c, ok := r.UnlistedUnaffectedCPE(); ok && !slices.Contains(names[r.CVE], c) {
 				names[r.CVE] = append(names[r.CVE], c)
 			}
-			k := [2]string{r.CVE, c}
-			w, seen := whole[k]
-			whole[k] = (w || !seen) && r.Generic() && !recordSkipped(r) && !r.Unaffected()
 		}
 		for _, r := range rows {
-			c, ok := r.UnlistedUnaffectedCPE()
-			if !ok || !whole[[2]string{r.CVE, c}] {
+			v, p := MatchName(r.Vendor, r.Product, true)
+			if !whole[[3]string{r.CVE, v, p}] {
 				continue
 			}
 			if row, ok := r.MatchRow(); ok {

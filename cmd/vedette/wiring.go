@@ -403,6 +403,7 @@ type vulnCache struct {
 func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
+	v.VendorLists = slices.Clip(v.VendorLists)
 	return v
 }
 
@@ -806,7 +807,9 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
-	unaffected, lists, err := a.st.UnlistedUnaffected(ctx, cves) // the vendor's own word on the versions its record does not list
+	// the vendor's own word on the versions its record does not list; its lists are already the rows read here (matchRows marks a whole
+	// list VendorList), so only the exploited-list entries' path passes them on (VendorLists)
+	unaffected, _, err := a.st.UnlistedUnaffected(ctx, cves)
 	if err != nil {
 		return nil, err
 	}
@@ -835,7 +838,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
 		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, DistroOn: on, Origin: recordOrigin(rows), Stamp: stamps[cve],
-			UnlistedUnaffected: unaffected[cve], VendorLists: vendorLists(lists[cve]), Signalled: signalled[cve]}
+			UnlistedUnaffected: unaffected[cve], Signalled: signalled[cve]}
 		complete := true
 		for _, r := range rows {
 			// the list is complete when its author's every row says what is not listed (the CNA's, as an exploited-list entry reads

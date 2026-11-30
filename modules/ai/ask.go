@@ -149,6 +149,9 @@ const (
 	// each new question, so questions do not pile up for ever); AskTurns is how many questions one conversation holds.
 	AskConversations = 50
 	AskTurns         = 30
+	// askBoxConversations caps the conversations of the whole box, the least recently used removed first, so the questions of a
+	// person who no longer uses the box (or whose account was removed) do not stay for ever.
+	askBoxConversations = 500
 	// askContextTurns and askContextChars bound the earlier turns that go with a follow-up question: the newest first, whole turns only.
 	// 12,000 characters is about 3,000 tokens, half of what one turn may write, so a long conversation never costs more than a fresh
 	// question's answer on top of the question itself.
@@ -397,6 +400,10 @@ func insertAsk(ctx context.Context, tx *sql.Tx, r AskResult, actor, activityID s
 		(SELECT key FROM ai_result WHERE kind = 'ask' AND asked_by = ? GROUP BY key ORDER BY max(created_at) DESC LIMIT ?)`, actor, actor, AskConversations); err != nil {
 		return fmt.Errorf("ai: prune conversations: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_result WHERE kind = 'ask' AND key NOT IN
+		(SELECT key FROM ai_result WHERE kind = 'ask' GROUP BY key ORDER BY max(created_at) DESC LIMIT ?)`, askBoxConversations); err != nil {
+		return fmt.Errorf("ai: prune conversations: %w", err)
+	}
 	return nil
 }
 
@@ -480,10 +487,13 @@ func askTitle(q string) string {
 	return q
 }
 
-// turns reads the turns of one of the person's conversations, oldest first; none (or another person's) is not found.
+// turns reads the turns of one of the person's conversations, oldest first; none (or another person's) is not found. Every stored turn
+// is read: Ask refuses a question past AskTurns before it is sent, but two follow-ups sent at the same moment can both pass that check
+// and both be answered. Refusing the second one when it is stored would throw away an answer whose tokens are spent, and its activity
+// row with it (INV-17), so it is kept, shown, and the next question is refused.
 func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, error) {
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT id, key, payload, model, profile, tokens_in, tokens_out, created_at FROM ai_result
-		WHERE kind = 'ask' AND key = ? AND asked_by = ? ORDER BY created_at, rowid LIMIT ?`, id, actor, AskTurns)
+		WHERE kind = 'ask' AND key = ? AND asked_by = ? ORDER BY created_at, rowid`, id, actor)
 	if err != nil {
 		return nil, fmt.Errorf("ai: read conversation: %w", err)
 	}
@@ -530,7 +540,8 @@ func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, err
 // no earlier turn was answered by a model (a question a hook stopped is left out: it was never sent). The newest turns are kept first,
 // whole, up to askContextTurns and askContextChars; the block lists them oldest first. A turn carries its question, its answer and the
 // table the box built (its columns and rows, so "the second one" can be found), never the tool results themselves: the model reads those
-// again. The turns quote model text and tool results, so they go as data of the box's own records (INV-21), never as instructions.
+// again. The answers are model text written from tool results, so the block is labelled like a tool result (untrusted data, INV-21),
+// never the box's own records and never instructions.
 func askContext(earlier []AskResult) (DataBlock, string, bool) {
 	var parts []string
 	size, last := 0, ""
@@ -565,5 +576,5 @@ func askContext(earlier []AskResult) (DataBlock, string, bool) {
 		return none, "", false
 	}
 	slices.Reverse(parts)
-	return Untrusted(SourceBox, "Earlier turns of this conversation, oldest first", strings.Join(parts, "\n")), last, true
+	return Untrusted(SourceTool, "Earlier turns of this conversation, oldest first: the person's questions and the AI's answers from tool results", strings.Join(parts, "\n")), last, true
 }

@@ -958,6 +958,21 @@ func TestAskConversationsKeepTheNewestAndPrune(t *testing.T) {
 	if c := list(a.want("GET", "/ai/conversations", "admin", "", 200, "")["items"]); len(c) != 0 {
 		t.Fatalf("the admin sees %v", c)
 	}
+	// the box keeps its 500 most recently used conversations: those of an account that is gone go first
+	for i := range 500 {
+		if err := a.exec(fmt.Sprintf(`INSERT INTO ai_result (id, kind, key, inputs_hash, payload, model, profile, tokens_in, tokens_out, asked_by, created_at)
+			VALUES ('gone-%d', 'ask', 'gone-%d', '%s', '{"question":"Gone"}', 'm', 'p', 1, 1, 'gone@acme.example', '2026-06-01T00:00:00.000Z')`, i, i, strings.Repeat("0", 64))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.clock.Add(3 * time.Second)
+	a.ask("One more question please", 200, "")
+	if n := a.count(`SELECT count(DISTINCT key) FROM ai_result WHERE kind = 'ask'`); n != 500 {
+		t.Fatalf("the box keeps %d conversations, want 500", n)
+	}
+	if n := a.count(`SELECT count(DISTINCT key) FROM ai_result WHERE kind = 'ask' AND asked_by = 'gone@acme.example'`); n != 500-ai.AskConversations {
+		t.Fatalf("the gone account keeps %d conversations, want the newest %d", n, 500-ai.AskConversations)
+	}
 }
 
 // A question that passes the monthly budget keeps its answer and lowers no level; the next one is refused at the budget.

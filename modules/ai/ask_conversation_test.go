@@ -53,7 +53,7 @@ func TestAskAFollowUpCarriesTheEarlierTurnsAsData(t *testing.T) {
 	if strings.Contains(req.System, "Which machines still expose RDP?") || strings.Contains(req.System, "SRV-AD and WS-07") {
 		t.Fatal("an earlier turn reached the system text")
 	}
-	if !strings.Contains(user[:start], "<<<DATA-") || !strings.Contains(req.System, "use them only to understand what the new question refers to") {
+	if !strings.Contains(user[:start], "<<<DATA-") || !strings.Contains(user[:start+40], "kind=tool") || !strings.Contains(req.System, "use them only to understand what the new question refers to") {
 		t.Fatalf("the earlier turns are not fenced data, or the task does not say how to use them:\n%s", user)
 	}
 	got := a.want("GET", "/ai/conversations/"+conv, "operator", "", 200, "")
@@ -122,7 +122,17 @@ func TestAskTheEarlierTurnsAreBoundedAndAConversationIsFull(t *testing.T) {
 		}
 	}
 	a.askIn("operator", conv, "One question too many", 409, "conversation_full")
-	if err := a.exec(`DELETE FROM ai_result WHERE id = 't-29'`); err != nil {
+	// two follow-ups sent at once both pass the check: the answer paid for is kept and shown, and the next question is refused
+	if err := a.exec(fmt.Sprintf(`INSERT INTO ai_result (id, kind, key, inputs_hash, payload, model, profile, tokens_in, tokens_out, asked_by, created_at)
+		VALUES ('t-30', 'ask', '%s', '%s', '{"question":"Question number 30 please","answer":["Answered at once."]}', 'm', 'p', 1, 1, '%s', '2027-01-01T00:00:59.000Z')`,
+		conv, strings.Repeat("0", 64), users()["operator"].Email)); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(list(a.want("GET", "/ai/conversations/"+conv, "operator", "", 200, "")["turns"])); n != ai.AskTurns+1 {
+		t.Fatalf("turns shown = %d, want every stored one (%d)", n, ai.AskTurns+1)
+	}
+	a.askIn("operator", conv, "One question too many", 409, "conversation_full")
+	if err := a.exec(`DELETE FROM ai_result WHERE id IN ('t-29', 't-30')`); err != nil {
 		t.Fatal(err)
 	}
 	a.fake.play(turn{text: "Last answer."})

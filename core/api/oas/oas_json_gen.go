@@ -106737,6 +106737,8 @@ func (s *ExposureGetExposureGreenboneOKState) Decode(d *jx.Decoder) error {
 		*s = ExposureGetExposureGreenboneOKStateUnavailable
 	case ExposureGetExposureGreenboneOKStateOff:
 		*s = ExposureGetExposureGreenboneOKStateOff
+	case ExposureGetExposureGreenboneOKStateWaiting:
+		*s = ExposureGetExposureGreenboneOKStateWaiting
 	case ExposureGetExposureGreenboneOKStateStarting:
 		*s = ExposureGetExposureGreenboneOKStateStarting
 	case ExposureGetExposureGreenboneOKStateLoading:
@@ -156686,6 +156688,8 @@ func (s *ExposurePutExposureGreenboneOKState) Decode(d *jx.Decoder) error {
 		*s = ExposurePutExposureGreenboneOKStateUnavailable
 	case ExposurePutExposureGreenboneOKStateOff:
 		*s = ExposurePutExposureGreenboneOKStateOff
+	case ExposurePutExposureGreenboneOKStateWaiting:
+		*s = ExposurePutExposureGreenboneOKStateWaiting
 	case ExposurePutExposureGreenboneOKStateStarting:
 		*s = ExposurePutExposureGreenboneOKStateStarting
 	case ExposurePutExposureGreenboneOKStateLoading:

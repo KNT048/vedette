@@ -594,6 +594,9 @@ func gbEnv(t *testing.T) (*env, *fakeGB) {
 	g.memInfo = func() (int64, int64, error) { return 16 * gib, 0, nil }
 	g.diskFree = func(string) (int64, error) { return 200e9, nil }
 	g.poll = 0
+	// An administrator's choice, off: the tests of this file start from it. On by default (no choice yet) has its own tests
+	// (greenbone_default_test.go).
+	e.exec(`UPDATE exp_setting SET greenbone = 0, greenbone_by = 'admin@acme.example', greenbone_at = '2026-01-01T00:00:00.000Z' WHERE id = 1`)
 	return e, h
 }
 

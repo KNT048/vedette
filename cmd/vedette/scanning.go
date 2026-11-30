@@ -749,8 +749,8 @@ func (e scanningEngines) openvas(ctx context.Context) (core.EngineStatus, error)
 		s.State = core.EngineStarting
 	case exposure.GBError:
 		s.State = core.EngineError
-	case exposure.GBOff:
-		s.State = core.EngineOff
+	case exposure.GBOff, exposure.GBWaiting: // on by default, not started: nothing may use it yet, or the box is too small for it
+		s.State, s.Idle = core.EngineOff, true
 	default:
 		s.State = core.EngineReady
 	}

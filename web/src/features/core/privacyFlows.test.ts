@@ -31,7 +31,7 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     const r = rows.get(16)!
     expect(flows['16']!.what).toBe(`${plain(r[2]!)}.`)
     expect(flows['16']!.what).toMatch(/^Vedette's system helper vedette-host has this box's container engine download/) // review r1 M2: who downloads
-    expect(flows['16']!.what).toMatch(/then once a week while it stays enabled \(Vedette's feed update/)
+    expect(flows['16']!.what).toMatch(/then once a week while it stays on \(Vedette's feed update/)
   })
   it('flow 9: Greenbone is re-checked against the IP like the other steps, and the name check is not Greenbone\'s', () => {
     expect(plain(rows.get(9)![2]!)).toMatch(/the box checks again right before it that the IP is still this box's own \(seen as the box's address within the last 90 days and after its current address was first seen\)/)

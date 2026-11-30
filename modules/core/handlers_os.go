@@ -191,6 +191,10 @@ func NewOSHandlers(c OSConfig) (*OSHandlers, error) {
 	h.tz.wake = make(chan struct{}, 1)
 	c.Setup.osZone = h
 	if c.Host != nil {
+		if err := h.endRestoredSessions(h.ctx); err != nil {
+			h.cancel()
+			return nil, fmt.Errorf("core: end the sessions of restored data: %w", err)
+		}
 		h.wg.Add(1)
 		go h.zoneLoop()
 	}

@@ -709,6 +709,18 @@ func (q *Queries) RevokeAllSessions(ctx context.Context, arg RevokeAllSessionsPa
 	return result.RowsAffected()
 }
 
+const revokeEverySession = `-- name: RevokeEverySession :execrows
+UPDATE core_session SET revoked_at = ? WHERE revoked_at IS NULL
+`
+
+func (q *Queries) RevokeEverySession(ctx context.Context, revokedAt *string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeEverySession, revokedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const revokeOtherSessions = `-- name: RevokeOtherSessions :execrows
 UPDATE core_session SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL
 `
@@ -739,23 +751,6 @@ type RevokeSessionParams struct {
 
 func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, revokeSession, arg.RevokedAt, arg.ID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const revokeSessionsStartedBy = `-- name: RevokeSessionsStartedBy :execrows
-UPDATE core_session SET revoked_at = ?1 WHERE revoked_at IS NULL AND started_at <= ?2
-`
-
-type RevokeSessionsStartedByParams struct {
-	RevokedAt *string
-	Cutoff    string
-}
-
-func (q *Queries) RevokeSessionsStartedBy(ctx context.Context, arg RevokeSessionsStartedByParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, revokeSessionsStartedBy, arg.RevokedAt, arg.Cutoff)
 	if err != nil {
 		return 0, err
 	}

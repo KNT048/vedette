@@ -335,13 +335,12 @@ func (s *Sessions) RevokeAllForUser(ctx context.Context, tx *sql.Tx, userID stri
 	return int(n), nil
 }
 
-// RevokeStartedBy ends, inside the caller's transaction, every live session of every user that started at or before cutoff, and
-// returns how many ended. A restore uses it with the time the restore started: the sessions a restored database brings back are
-// all older than that, and anyone who signed in on the restored data since is not. The caller writes the audit row.
-func (s *Sessions) RevokeStartedBy(ctx context.Context, tx *sql.Tx, cutoff time.Time) (int, error) {
-	n, err := coredb.New(tx).RevokeSessionsStartedBy(ctx, coredb.RevokeSessionsStartedByParams{RevokedAt: ptr(store.FormatTS(s.now())), Cutoff: store.FormatTS(cutoff)})
+// RevokeEveryone ends, inside the caller's transaction, every live session of every user and returns how many ended. Core
+// calls it when it starts on restored data: the sessions that data brought back are the backup's. The caller writes the audit row.
+func (s *Sessions) RevokeEveryone(ctx context.Context, tx *sql.Tx) (int, error) {
+	n, err := coredb.New(tx).RevokeEverySession(ctx, ptr(store.FormatTS(s.now())))
 	if err != nil {
-		return 0, fmt.Errorf("auth: revoke restored sessions: %w", err)
+		return 0, fmt.Errorf("auth: revoke every session: %w", err)
 	}
 	return int(n), nil
 }

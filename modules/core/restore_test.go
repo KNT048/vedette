@@ -2,6 +2,7 @@ package core_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -174,7 +175,7 @@ func TestRestoreIntoADatabaseThatForgotTheRun(t *testing.T) {
 	// The row says which backup came back in words (its day and time in the organization's zone, +07 here, and its kind, not only its id) and that the audit lines
 	// written after that backup are gone from this log: the restore put back the log of that moment, and the Before
 	// restore copy holds them.
-	want := "done: the backup from 1 Nov 2026, 16:00 (Manual) is back; audit lines written after it are only in the Before restore copy; 3 sign-in sessions from the backup ended"
+	want := "done: the backup from 1 Nov 2026, 16:00 (Manual) is back; audit lines written after it are only in the Before restore copy"
 	if d := e.auditDetails("data.restore_done"); len(d) != 1 || d[0] != want {
 		t.Errorf("data.restore_done detail = %q, want %q", d, want)
 	}
@@ -299,9 +300,7 @@ func endedStreams(t *testing.T) *hostclient.Client {
 	return hostclient.New(sock)
 }
 
-// swapIn makes the database look like the one a restore brings back: it holds the copy of an older, settled restore and
-// nothing of the run that restored it.
-// freshAdmin signs the administrator in again, as after a restore that was recorded as done (it ends the sessions it brought back).
+// freshAdmin signs the administrator in again, as after core started on restored data (it ends the sessions they brought back).
 func (e *osEnv) freshAdmin() *client {
 	e.t.Helper()
 	c := e.client()
@@ -309,8 +308,16 @@ func (e *osEnv) freshAdmin() *client {
 	return c
 }
 
+// swapIn makes the database look like the one a restore brings back: it holds the copy of an older, settled restore and
+// nothing of the run that restored it, not even the guard the box wrote just before its Before restore snapshot.
 func (e *osEnv) swapIn() {
 	e.t.Helper()
+	if err := e.env.DB.Write(e.t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(e.t.Context(), `DELETE FROM core_setting WHERE key = 'data.restore_guard'`)
+		return err
+	}); err != nil {
+		e.t.Fatal(err)
+	}
 	e.setting("data.restore", `{"run_id":"rn_older","backup_id":"aaaa0000aaaa0000aaaa0000aaaa0000","backup_created_at":"2026-10-01T00:00:00Z","user":"a","started_at":"2026-10-01T00:00:00Z","status":"done"}`)
 }
 
@@ -325,7 +332,7 @@ func TestRestoreIsRecordedInTheRestoredDatabaseAtStart(t *testing.T) {
 	e.newHandlers(t, newFollowHost(t, f), 0) // core is back on the restored data; the run is not over yet
 	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
 	eventuallyOS(t, "the restore recorded in the restored database", func() bool { return e.count("data.restore_done") == 1 })
-	want := "done: the backup from 8 Nov 2026, 16:00 (Before operating system update) is back; audit lines written after it are only in the Before restore copy; 3 sign-in sessions from the backup ended"
+	want := "done: the backup from 8 Nov 2026, 16:00 (Before operating system update) is back; audit lines written after it are only in the Before restore copy"
 	if d := e.auditDetails("data.restore_done"); len(d) != 1 || d[0] != want {
 		t.Errorf("data.restore_done detail = %q, want %q", d, want)
 	}
@@ -347,7 +354,8 @@ func TestRestoreReadDuringTheHealthCheckShowsTheNewRun(t *testing.T) {
 	e, f := newRestoreEnv(t)
 	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
 	e.swapIn()
-	e.newHandlers(t, f, 0) // this host cannot be followed: only the page's reads see the end
+	e.newHandlers(t, f, 0)   // this host cannot be followed: only the page's reads see the end
+	e.admin = e.freshAdmin() // core started on restored data: the backup's sessions ended
 	if r := e.admin.get("/core/data/restore/run"); r.str("id") != "rn_restore1" || r.str("status") != "running" {
 		t.Fatalf("during the health check = %s", r.Raw)
 	}
@@ -361,25 +369,31 @@ func TestRestoreReadDuringTheHealthCheckShowsTheNewRun(t *testing.T) {
 	}
 }
 
-// A restore is a credential event: every session the restored database brought back (opened before the restore started) is
-// ended when the restore is recorded as done, so a cookie that was signed out, or belonged to a removed device, after the
-// backup was made does not come back to life. Signing in again works at once. A restore that was reverted puts back the
-// data of the moment it started, whose sessions are the ones in use: those stay (TestRestoreTakesASnapshotAndSettlesOnce).
+// A restore is a credential event: every session the restored data brought back is ended when core starts on it, before it
+// answers a request and before the host has even said how the run ended, so a cookie that was signed out, or belonged to a
+// removed device, after the backup was made never works again. Anyone who signs in on the restored data keeps that session
+// across another start while the run is still going. A start on the data the restore was started from (core restarted before
+// the swap, or the host put the Before restore copy back) keeps its sessions: they are the ones in use.
 func TestRestoreEndsTheSessionsTheBackupBroughtBack(t *testing.T) {
 	t.Parallel()
 	e, f := newRestoreEnv(t)
 	viewer, _ := e.signIn("reader@acme.example", "viewer")
-	wantOK(t, viewer.get("/me"), 200)
 	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
+	e.newHandlers(t, f, 0) // core restarts before the swap: the same data, the same sessions
+	wantOK(t, e.admin.get("/me"), 200)
 	e.swapIn()
-	e.newHandlers(t, newFollowHost(t, f), 0)
-	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
-	eventuallyOS(t, "the restore recorded in the restored database", func() bool { return e.count("data.restore_done") == 1 })
+	e.newHandlers(t, f, 0) // core is up on the restored data; the host still checks it
 	wantStatus(t, e.admin.get("/me"), 401, "unauthenticated")
 	wantStatus(t, viewer.get("/me"), 401, "unauthenticated")
-	e.env.Clock.Advance(5 * time.Hour) // after the restore
-	again := e.client()
-	wantOK(t, again.login("admin@acme.example"), 200)
-	// the shared run list is dropped just after the transaction that wrote the audit row: wait for the run's own status
+	if d := e.auditDetails("data.restore_sessions_end"); len(d) != 1 || d[0] != "4 sign-in sessions ended" {
+		t.Errorf("data.restore_sessions_end = %q", d)
+	}
+	again := e.freshAdmin()
+	e.newHandlers(t, newFollowHost(t, f), 0) // another start while the run is still going
+	wantOK(t, again.get("/me"), 200)
+	if n := len(e.auditDetails("data.restore_sessions_end")); n != 1 {
+		t.Errorf("data.restore_sessions_end rows = %d, want 1", n)
+	}
+	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
 	eventuallyOS(t, "the restore run done", func() bool { return again.get("/core/data/restore/run").str("status") == "done" })
 }

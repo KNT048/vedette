@@ -33,10 +33,14 @@ import (
 // (the Data page polls it) settles it too; until the host has said how the newest run ended, a read never answers
 // from the copy, which in a restored database is an older restore's.
 const (
-	keyRestore     = "data.restore"
-	restoreTimeout = 35 * time.Minute // backup.restore's own limit is 30 minutes
-	codeConfirmReq = "confirm_required"
-	codeRunLost    = "run_lost" // core's copy says running but the host's recent runs have no such restore
+	keyRestore = "data.restore"
+	// keyRestoreGuard is the request id of the latest restore this database started, written before its Before restore
+	// snapshot, and written by endRestoredSessions once it ended the sessions of restored data: a start that finds the
+	// marker's guard in its database is on data whose sessions are its own (endRestoredSessions).
+	keyRestoreGuard = "data.restore_guard"
+	restoreTimeout  = 35 * time.Minute // backup.restore's own limit is 30 minutes
+	codeConfirmReq  = "confirm_required"
+	codeRunLost     = "run_lost" // core's copy says running but the host's recent runs have no such restore
 	// restoreRunsTTL is how long the host's run list answers the restore reads: the page polls while a restore
 	// runs, and every open tab must not spend the host's 60 requests a minute (as stateTTL for the OS state).
 	restoreRunsTTL = 5 * time.Second
@@ -224,8 +228,15 @@ func (h *OSHandlers) lockRestore(ctx context.Context) (unlock func(), err error)
 func (h *OSHandlers) startRestore(ctx context.Context, c caller, admin bool, b api.Backup) (*restoreRec, error) {
 	var snap snapshot
 	var run api.Run
+	var guard string
 	keepSnap := false
 	err := h.act(ctx, c, admin, "data.restore", b.BackupID, "backup of "+h.auditStamp(ctx, b.CreatedAt), func(id, actor string) error {
+		// The guard goes into this database, and so into the Before restore snapshot, before the snapshot is taken: the
+		// data the restore brings back does not have it (endRestoredSessions).
+		guard = id
+		if err := h.db.Write(ctx, func(tx *sql.Tx) error { return h.putSetting(ctx, tx, keyRestoreGuard, id, "system") }); err != nil {
+			return err
+		}
 		var err error
 		if snap, err = h.snaps.create(ctx, true); err != nil {
 			return h.snapshotFailure(ctx, err)
@@ -247,7 +258,7 @@ func (h *OSHandlers) startRestore(ctx context.Context, c caller, admin bool, b a
 		return nil, err
 	}
 	rec := &restoreRec{RunID: run.RunID, BackupID: b.BackupID, BackupCreatedAt: b.CreatedAt, User: c.Email, StartedAt: run.StartedAt, Snapshot: snap.ID}
-	if err := h.writePendingRestore(pendingRestore{RunID: run.RunID, StartedAt: run.StartedAt.UTC(), BackupID: b.BackupID, BackupCreatedAt: b.CreatedAt.UTC()}); err != nil {
+	if err := h.writePendingRestore(pendingRestore{RunID: run.RunID, StartedAt: run.StartedAt.UTC(), BackupID: b.BackupID, BackupCreatedAt: b.CreatedAt.UTC(), Guard: guard}); err != nil {
 		// The page's next read still settles it; only the record without a reader waits for it
 		h.log.ErrorContext(ctx, "core: could not leave the pending-restore marker", "run", run.RunID, "error", err)
 	}
@@ -495,23 +506,7 @@ func (h *OSHandlers) settleRestore(ctx context.Context, run api.Run) error {
 		if err := h.putSetting(ctx, tx, keyRestore, rec, "system"); err != nil {
 			return err
 		}
-		d := detail
-		if rec.Status == "done" {
-			// A restore is a credential event: the sessions the restored database brought back all started before the restore
-			// did (a reverted run put back the data of that moment, whose sessions are the ones in use, so those stay).
-			n, err := h.auth.Sessions.RevokeStartedBy(ctx, tx, run.StartedAt)
-			if err != nil {
-				return err
-			}
-			if n > 0 {
-				word := "sessions"
-				if n == 1 {
-					word = "session"
-				}
-				d += fmt.Sprintf("; %d sign-in %s from the backup ended", n, word)
-			}
-		}
-		if err := h.audit.Append(ctx, tx, audit.Entry{User: rec.User, Action: "data.restore_done", Target: rec.BackupID, Detail: cutAtRune(d, auditMaxDetail)}); err != nil {
+		if err := h.audit.Append(ctx, tx, audit.Entry{User: rec.User, Action: "data.restore_done", Target: rec.BackupID, Detail: cutAtRune(detail, auditMaxDetail)}); err != nil {
 			return err
 		}
 		if rec.Status == "done" && run.Actor == setupActor {
@@ -569,6 +564,8 @@ type pendingRestore struct {
 	// The backup restored and when it was made, for the record in the restored database (settleRestore).
 	BackupID        string    `json:"backup_id,omitempty"`
 	BackupCreatedAt time.Time `json:"backup_created_at,omitzero"`
+	// Guard is the request id the restore wrote as keyRestoreGuard into the database it started from.
+	Guard string `json:"guard,omitempty"`
 }
 
 // runIDRE is the shape of a host run or backup id core accepts from the marker (validated at the edge: the file sits on disk).
@@ -622,6 +619,46 @@ func (h *OSHandlers) dropPendingRestore(runID string) {
 	if err := os.Remove(h.pendingMarker); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		h.log.Warn("core: could not remove the pending-restore marker", "error", err)
 	}
+}
+
+// endRestoredSessions runs once at start-up, before core answers any request, when a restore left its marker. A database
+// whose guard is not the marker's is the restored one: every session it holds came with the backup (nobody could sign in
+// on it yet), so all of them end, with one data.restore_sessions_end row, and the guard is written so another start during
+// the same run keeps the sessions opened since. A database that has the marker's guard is the one the restore started from
+// (core restarted before the swap, or the host put the Before restore copy back): its sessions are the ones in use. A
+// marker of an older release (no guard) ends them all. An error stops the start: core never serves restored data with its
+// backup's sessions (the host then puts the Before restore copy back).
+func (h *OSHandlers) endRestoredSessions(ctx context.Context) error {
+	p, ok := h.readPendingRestore()
+	if !ok {
+		return nil
+	}
+	var guard string
+	if err := h.loadJSON(ctx, keyRestoreGuard, &guard); err != nil {
+		return err
+	}
+	if p.Guard != "" && guard == p.Guard {
+		return nil
+	}
+	return h.db.Write(ctx, func(tx *sql.Tx) error {
+		n, err := h.auth.Sessions.RevokeEveryone(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if p.Guard != "" {
+			if err := h.putSetting(ctx, tx, keyRestoreGuard, p.Guard, "system"); err != nil {
+				return err
+			}
+		}
+		if n == 0 {
+			return nil
+		}
+		word := "sessions"
+		if n == 1 {
+			word = "session"
+		}
+		return h.audit.Append(ctx, tx, audit.Entry{User: "system", Action: "data.restore_sessions_end", Target: p.BackupID, Detail: fmt.Sprintf("%d sign-in %s ended", n, word)})
+	})
 }
 
 // settleRestoreAtStart runs once at start-up, only when a restore left its marker (restore-pending.json, or the terms

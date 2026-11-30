@@ -471,7 +471,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		a.fixed, a.pro, a.kind = f.Fixed, f.Pro, distroNeeded
 		if c >= 0 {
 			a.kind = distroFixedHere
-			if g, ok := disagreeing(rows, d, in.pkgRel, ver); ok {
+			if g, ok := disagreeing(rows, d, in.pkgRel, ver, f); ok {
 				// the distribution's data also states this build affected with no fix yet, or still being triaged (Ubuntu's OSV and VEX
 				// files disagree): the cautious word stands, the pair stays affected and a finding of an exploited CVE stays detected
 				a.kind, a.fixed, a.reason, a.pro, a.clash, a.clashFix = distroNeeded, "", g.Reason, g.Pro, g.Status, f.Fixed
@@ -489,7 +489,7 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 			}
 			return distroAnswer{}, false
 		}
-		if g, ok := disagreeing(rows, d, in.pkgRel, ver); ok && g.Status == distroTriage {
+		if g, ok := disagreeing(rows, d, in.pkgRel, ver, f); ok && g.Status == distroTriage {
 			// the distribution also states that it is still triaging this build: no word that decides, as for the triage alone (an
 			// "affected, no fix yet" beside it is Ubuntu's OSV record without a fixed event, which the stated word outranks)
 			return distroAnswer{}, false
@@ -520,14 +520,21 @@ func speaksFor(f DistroFix, rows []DistroFix, d *distroData, rel, ver string) bo
 }
 
 // disagreeing is a row of rows (the rows of one source package) about the device's release rel that states the installed build ver
-// affected with no fix yet or still being triaged (speaksFor); ok is false when none does.
-func disagreeing(rows []DistroFix, d *distroData, rel, ver string) (DistroFix, bool) {
+// affected with no fix yet or still being triaged (speaksFor), beside fix, the row that decided; ok is false when none does.
+func disagreeing(rows []DistroFix, d *distroData, rel, ver string, fix DistroFix) (DistroFix, bool) {
 	for _, f := range rows {
-		if f.Release == rel && (f.Status == "open" || f.Status == distroTriage) && speaksFor(f, rows, d, rel, ver) {
+		if f.Release == rel && (f.Status == "open" || f.Status == distroTriage) && speaksFor(f, rows, d, rel, ver) && !publicBelowProFix(fix, f) {
 			return f, true
 		}
 	}
 	return DistroFix{}, false
+}
+
+// publicBelowProFix says row g, an "affected, no fix yet" or a triage of the release itself, is about the public archive's builds below
+// fix, a Pro fix that speaks for every build (proFixEveryBuild): past standard support the public archive takes no more uploads, so its
+// word is about its last build, below the fix, and does not disagree with a build at or above it.
+func publicBelowProFix(fix, g DistroFix) bool {
+	return !g.Pro && proFixEveryBuild(fix)
 }
 
 // signedKernel says a source package is a signing source of a kernel ("linux-signed", "linux-signed-hwe-7.0", "linux-signed-amd64"): the

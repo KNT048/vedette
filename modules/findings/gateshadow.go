@@ -143,7 +143,7 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 	if d.kind == distroNotAffected {
 		status = "not_affected"
 	}
-	decided := DistroFix{Distro: distro, Release: cmp.Or(d.from, d.release), Package: d.pkg, Status: status, Pro: d.pro}
+	decided := DistroFix{Distro: distro, Release: cmp.Or(d.from, d.release), Package: d.pkg, Status: status, Pro: d.pro, Fixed: d.fixed}
 	p := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatDistroTracker, Publisher: d.name, Ref: DistroSource(d.name)},
 		Scope: Scope{Product: ProductRef{Vendor: distro, Product: d.pkg}, Origin: OriginSet{Builds: rowBuilds(decided, v.Distro)}, Platform: PlatformSet{Any: true}}}
 	switch d.kind {
@@ -164,8 +164,8 @@ func shadowDistro(in swInfo, v Vuln, d distroAnswer) *gateShadow {
 		if f.Distro != distro || f.Package != d.pkg || f.Release != d.release || f.Status != distroTriage && (f.Status != "open" || d.kind == distroNotAffected) {
 			continue
 		}
-		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes {
-			continue // about a pocket the installation is not of
+		if t, _ := (OriginSet{Builds: rowBuilds(f, v.Distro)}).contains(build); t != Yes || publicBelowProFix(decided, f) {
+			continue // about a pocket the installation is not of, or about the public archive's builds below the Pro fix
 		}
 		c := CauseRecordClash
 		if f.Status == distroTriage {
@@ -188,7 +188,8 @@ const pocketESM = "esm"
 // is a fixed release, about the main archive's build too when the release states nothing of its own about the package: Canonical
 // tracks a universe package of an LTS release only in its Pro pocket, so its "not affected" (a statement about the release's code) or
 // "affected" is the release's only word on it; a fixed release of the Pro pocket is an ESM upload, and a later public upload that
-// sorts above it need not carry its patch. Debian and Alpine have no such pocket.
+// sorts above it need not carry its patch, unless the release is past its standard support and the fix is numbered as the
+// release's own update (proFixEveryBuild). Debian and Alpine have no such pocket.
 func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
 	b := Origin{Kind: OriginDistro, Distro: f.Distro, Release: f.Release}
 	if f.Distro != "ubuntu" {
@@ -197,6 +198,8 @@ func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
 	esm := b
 	esm.Pocket = pocketESM
 	switch {
+	case proFixEveryBuild(f):
+		return []Origin{b, esm}
 	case f.Pro && slices.ContainsFunc(rows, func(r DistroFix) bool {
 		return !r.Pro && r.Distro == f.Distro && r.Release == f.Release && r.Package == f.Package
 	}):
@@ -207,6 +210,17 @@ func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
 		return []Origin{b, esm}
 	}
 	return []Origin{b}
+}
+
+// proFixEveryBuild says row f is a fixed release of Ubuntu Pro that speaks for every own build of its release at or above it, the
+// main archive's included: the release is past its standard support (distro-info's end, at the time the match runs), when Canonical
+// numbers its ESM updates as the release's own ("5.4.0-216.236", "2.4.1-0ubuntu0.20.04.5": no ESM mark) and the public archive takes
+// no more uploads, so a build at or above the fix can only be that ESM update. A fix with the ESM mark ("+esm1", "~esm1") is an ESM
+// upload a later public upload may sort above, and on a release still in standard support a public upload may sort above any Pro
+// fix: those speak for the Pro pocket only (an installation read as the main archive's build stays without that word).
+func proFixEveryBuild(f DistroFix) bool {
+	return f.Pro && f.Status == "fixed" && f.Distro == "ubuntu" && f.Fixed != "" && !ubuntuESMRE.MatchString(debver.Revision(f.Fixed)) &&
+		standardSupportEnded(f.Distro, f.Release, supportClock())
 }
 
 // ubuntuESMRE is the mark of an Ubuntu Pro (ESM) upload in a revision: "+esm3" after the release's last update, "~esm1" for a package

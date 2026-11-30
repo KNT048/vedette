@@ -56,10 +56,20 @@ type lbDistro struct {
 	fixes, proFixes    []string // the fixed releases of the package's rows (public, Ubuntu Pro)
 	kernelFix          string
 	kernelSrc          string
-	otherFix           string // the fix of another release (Debian, Ubuntu: a release published before the device's)
-	kernelOther        string // the kernel's fix of another release
-	older              string // a release published before other
+	otherFix           string   // the fix of another release (Debian, Ubuntu: a release published before the device's)
+	kernelOther        string   // the kernel's fix of another release
+	older              string   // a release published before other
+	kernelPro          []string // the kernel's fixed releases of Ubuntu Pro
+	// pastSupport: the release is past its standard support (hand-written: 20.04's ended on 2025-05-29), so its public archive takes
+	// no more uploads and Ubuntu Pro numbers its updates as the release's own
+	pastSupport bool
 }
+
+// The tests read the end of standard support at a fixed day, so a release's support ending later never changes what they expect.
+func init() { supportClock = func() time.Time { return time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC) } }
+
+// lbUnmarkedPro are the generated Ubuntu Pro fixed releases numbered as the release's own updates, without an ESM mark (hand-written).
+var lbUnmarkedPro = map[string]bool{"5.4.0-215.235": true, "2.4.1-0ubuntu0.20.04.5": true, "2.4.1-0ubuntu0.24.04.2": true}
 
 func lbExpand(s []lbShape, r, o string) []lbShape {
 	out := slices.Clone(s)
@@ -103,8 +113,9 @@ var lbDistros = []lbDistro{
 			{"2.4.1", lbUpstream, false, "", false, false},
 			{"2.4.1-1+deb12u3", lbUpstream, false, "", false, false}, // Debian's build installed on Ubuntu
 		}, "24.04", "22.04"),
-		fixes:    []string{"2.4.1-1ubuntu0.2", "2.4.1-0ubuntu0.24.04.2", "1:2.4.1-1ubuntu0.2"},
-		proFixes: []string{"2.4.1-1ubuntu0.2+esm1", "2.4.1-1ubuntu0.1~esm1", "2.4.1-1ubuntu0.1+esm1"}, // the last: a later public upload sorts above it
+		fixes: []string{"2.4.1-1ubuntu0.2", "2.4.1-0ubuntu0.24.04.2", "1:2.4.1-1ubuntu0.2"},
+		// the third: a later public upload sorts above it; the last: a Pro fix without the ESM mark on a release in standard support
+		proFixes: []string{"2.4.1-1ubuntu0.2+esm1", "2.4.1-1ubuntu0.1~esm1", "2.4.1-1ubuntu0.1+esm1", "2.4.1-0ubuntu0.24.04.2"},
 		otherFix: "2.4.1-0ubuntu0.22.04.2",
 		kernel: []lbShape{
 			{"6.8.0-45.45", lbOwn, true, "R", false, false},
@@ -116,6 +127,27 @@ var lbDistros = []lbDistro{
 			{"6.11.0-10.10", lbOwn, true, "R", false, false},
 		},
 		kernelFix: "6.8.0-47.47", kernelSrc: "linux-signed", kernelOther: "6.5.0-10.10", older: "20.04"},
+	{id: "ubuntu", os: "Ubuntu 20.04.6 LTS", rel: "20.04", other: "18.04", older: "16.04", scheme: SchemeDeb, pastSupport: true,
+		shapes: []lbShape{
+			{"2.4.1-0ubuntu0.20.04.4", lbOwn, true, "R", false, false},
+			{"2.4.1-0ubuntu0.20.04.5", lbOwn, true, "R", false, false}, // the ESM update, numbered as the release's own
+			{"2.4.1-0ubuntu0.20.04.6", lbOwn, true, "R", false, false},
+			{"2.4.1-0ubuntu0.20.04.4+esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-0ubuntu0.20.04.5+esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-0ubuntu0.18.04.6", lbOwn, true, "O", false, false},
+			{"2.4.1-1~focal", lbUpstream, false, "", false, false},
+		},
+		fixes:    []string{"2.4.1-0ubuntu0.20.04.3"},
+		proFixes: []string{"2.4.1-0ubuntu0.20.04.5", "2.4.1-0ubuntu0.20.04.4+esm1"},
+		otherFix: "2.4.1-0ubuntu0.18.04.2",
+		kernel: []lbShape{
+			{"5.4.0-214.234", lbOwn, true, "R", false, false},
+			{"5.4.0-215.235", lbOwn, true, "R", false, false},
+			{"5.4.0-216.236", lbOwn, true, "R", false, false}, // a later ESM kernel
+			{"5.4.0-216.236~18.04.1", lbOwn, true, "O", false, false},
+			{"5.4.0-216.236~ppa1", lbUpstream, false, "", false, false},
+		},
+		kernelFix: "5.4.0-200.220", kernelPro: []string{"5.4.0-215.235"}, kernelSrc: "linux-signed", kernelOther: "4.15.0-200.211"},
 	{id: "debian", os: "Debian GNU/Linux 13 (trixie)", rel: "13", other: "12", scheme: SchemeDeb,
 		shapes: []lbShape{
 			{"2.4.1-1+deb13u1", lbOwn, true, "R", false, false},
@@ -282,6 +314,11 @@ var lbOrder = [][]string{
 		"1:2.4.1-1ubuntu0.2", "1:2.4.1-1ubuntu0.3",
 	},
 	{"6.5.0-10.10", "6.5.0-50.50", "6.8.0-45.45", "6.8.0-47.47", "6.8.0-49.49", "6.11.0-10.10"}, // Ubuntu kernels
+	{ // Ubuntu 20.04 packages, past standard support
+		"2.4.1-0ubuntu0.18.04.2", "2.4.1-0ubuntu0.20.04.3", "2.4.1-0ubuntu0.20.04.4", "2.4.1-0ubuntu0.20.04.4+esm1",
+		"2.4.1-0ubuntu0.20.04.5", "2.4.1-0ubuntu0.20.04.5+esm1", "2.4.1-0ubuntu0.20.04.6",
+	},
+	{"4.15.0-200.211", "5.4.0-200.220", "5.4.0-214.234", "5.4.0-215.235", "5.4.0-216.236"}, // Ubuntu 20.04 kernels
 	{ // Debian packages
 		"2.3.0-1", "2.4.1-1~deb13u2", "2.4.1-1~deb13u3", "2.4.1-1", "2.4.1-1+deb12u2", "2.4.1-1+deb13u1", "2.4.1-1+deb13u2",
 		"2.4.1-1+deb13u2+b1", "2.4.1-1+deb13u3", "2.4.1-2", "2.4.1-3", "2.5.0-1", "2.5.0-1+deb13u1", "1:2.4.1-1+deb13u2",
@@ -331,8 +368,8 @@ func lbCovers(f DistroFix, c lbCase, rel string, esm bool) bool {
 		return !r.Pro && r.Distro == f.Distro && r.Package == f.Package && r.Release == f.Release
 	})
 	switch {
-	case f.Pro && f.Status == "fixed": // an ESM upload's fix: a later public upload need not carry it
-		return esm
+	case f.Pro && f.Status == "fixed": // an ESM upload's fix: a later public upload need not carry it, unless none comes any more
+		return esm || c.d.pastSupport && lbUnmarkedPro[f.Fixed]
 	case f.Pro:
 		return esm || !public
 	case f.Status == "fixed" || f.Status == "not_affected":
@@ -354,11 +391,22 @@ func lbStated(c lbCase) (bool, func(Proof) bool) {
 	}
 	var fixed, na []DistroFix
 	listed, open := false, false
+	// past standard support the public archive takes no more uploads: its "affected" or triage is about its last build, below a Pro
+	// fix numbered as the release's own update, so it says nothing about a build at or above that fix
+	belowPro := func(f DistroFix) bool {
+		if f.Pro || !c.d.pastSupport {
+			return false
+		}
+		return slices.ContainsFunc(c.rows, func(g DistroFix) bool {
+			x, ok := lbCompare("", c.sh.ver, g.Fixed)
+			return g.Pro && g.Status == "fixed" && g.Release == f.Release && g.Package == f.Package && lbUnmarkedPro[g.Fixed] && ok && x >= 0
+		})
+	}
 	for _, f := range c.rows {
 		if f.Distro == c.d.id && f.Package == c.pkg && f.Release == c.d.rel {
 			listed = true
 		}
-		if !lbCovers(f, c, c.d.rel, c.sh.esm) {
+		if !lbCovers(f, c, c.d.rel, c.sh.esm) || (f.Status == "open" || f.Status == distroTriage) && belowPro(f) {
 			continue
 		}
 		switch f.Status {
@@ -526,10 +574,12 @@ func lbCases() []lbCase {
 			for _, f := range k.fixes {
 				add("fix "+f+": ", lbRows(rd, k.src, f, ""))
 			}
-			if !k.kernel {
-				for _, f := range d.proFixes {
-					add("Pro fix "+f+": ", lbRows(rd, k.src, "", f))
-				}
+			pro := d.proFixes
+			if k.kernel {
+				pro = d.kernelPro
+			}
+			for _, f := range pro {
+				add("Pro fix "+f+": ", lbRows(rd, k.src, "", f))
 			}
 			names := make([]string, 0, len(records))
 			for n := range records {
@@ -626,31 +676,55 @@ func TestDistroProofs_EveryClosureIsStatedForItsBuild(t *testing.T) {
 func TestDistroProofs_HandCases(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
-	u := lbDistros[0]
-	row := func(status, fixed string, pro bool) DistroFix {
-		return DistroFix{Distro: "ubuntu", Release: "24.04", Package: "widget", Status: status, Fixed: fixed, Pro: pro}
+	noble, focal := lbDistros[0], lbDistros[1]
+	row := func(rel, pkg, status, fixed string, pro bool) DistroFix {
+		return DistroFix{Distro: "ubuntu", Release: rel, Package: pkg, Status: status, Fixed: fixed, Pro: pro}
 	}
+	w24 := func(status, fixed string, pro bool) DistroFix { return row("24.04", "widget", status, fixed, pro) }
+	w20 := func(status, fixed string, pro bool) DistroFix { return row("20.04", "widget", status, fixed, pro) }
+	k20 := func(status, fixed string, pro bool) DistroFix { return row("20.04", "linux", status, fixed, pro) }
+	own := func(ver string, esm bool) lbShape { return lbShape{ver, lbOwn, true, "R", esm, false} }
 	for _, c := range []struct {
 		name            string
+		d               lbDistro
+		kernel          bool
 		sh              lbShape
 		rows            []DistroFix
 		nvd             string
 		finding, closed bool
 	}{
-		{"a later public upload above a fix only Ubuntu Pro carries: no proof", lbShape{"2.4.1-1ubuntu0.2", lbOwn, true, "R", false, false},
-			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", true, false},
-		{"the ESM upload at that fix: closed", lbShape{"2.4.1-1ubuntu0.1+esm1", lbOwn, true, "R", true, false},
-			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", false, true},
-		{"an ESM build past the public fix, the Pro pocket states it affected: stays a finding", lbShape{"2.4.1-1ubuntu0.3~esm1", lbOwn, true, "R", true, false},
-			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false), row("open", "", true)}, "outside", true, false},
-		{"the same, the Pro pocket still triaging it: stays a finding", lbShape{"2.4.1-1ubuntu0.3~esm1", lbOwn, true, "R", true, false},
-			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false), row(distroTriage, "", true)}, "outside", true, false},
-		{"the main archive's build past the public fix, the Pro pocket's word is not about it: closed", lbShape{"2.4.1-1ubuntu0.3", lbOwn, true, "R", false, false},
-			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false), row("open", "", true)}, "inside", false, true},
-		{"Ubuntu's form from another party's archive: its upstream release, NVD's range", lbShape{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false, true},
-			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false)}, "inside", true, false},
+		{"a later public upload above a fix only Ubuntu Pro carries: no proof", noble, false, own("2.4.1-1ubuntu0.2", false),
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", true, false},
+		{"the ESM upload at that fix: closed", noble, false, own("2.4.1-1ubuntu0.1+esm1", true),
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", false, true},
+		{"an ESM build past the public fix, the Pro pocket states it affected: stays a finding", noble, false, own("2.4.1-1ubuntu0.3~esm1", true),
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.2", false), w24("open", "", true)}, "outside", true, false},
+		{"the same, the Pro pocket still triaging it: stays a finding", noble, false, own("2.4.1-1ubuntu0.3~esm1", true),
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.2", false), w24(distroTriage, "", true)}, "outside", true, false},
+		{"the main archive's build past the public fix, the Pro pocket's word is not about it: closed", noble, false, own("2.4.1-1ubuntu0.3", false),
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.2", false), w24("open", "", true)}, "inside", false, true},
+		{"Ubuntu's form from another party's archive: its upstream release, NVD's range", noble, false, lbShape{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false, true},
+			[]DistroFix{w24("fixed", "2.4.1-1ubuntu0.2", false)}, "inside", true, false},
+		// in standard support a public upload may still sort above a Pro fix without the ESM mark: no proof for the main archive's build
+		{"24.04: the main archive's build above a Pro fix without the ESM mark: no proof", noble, false, own("2.4.1-1ubuntu0.3", false),
+			[]DistroFix{w24("fixed", "2.4.1-0ubuntu0.24.04.2", true)}, "inside", true, false},
+		// 20.04 is past standard support: Ubuntu Pro's updates are numbered as the release's own, and no public upload comes any more
+		{"20.04: the ESM kernel past Ubuntu Pro's fix, the public release still affected: closed", focal, true, own("5.4.0-216.236", false),
+			[]DistroFix{k20("fixed", "5.4.0-215.235", true), k20("open", "", false)}, "inside", false, true},
+		{"20.04: the ESM kernel at Ubuntu Pro's fix: closed", focal, true, own("5.4.0-215.235", false),
+			[]DistroFix{k20("fixed", "5.4.0-215.235", true)}, "inside", false, true},
+		{"20.04: a kernel below Ubuntu Pro's fix: a finding", focal, true, own("5.4.0-214.234", false),
+			[]DistroFix{k20("fixed", "5.4.0-215.235", true), k20("open", "", false)}, "inside", true, false},
+		{"20.04: a package at Ubuntu Pro's fix numbered as the release's update: closed", focal, false, own("2.4.1-0ubuntu0.20.04.5", false),
+			[]DistroFix{w20("fixed", "2.4.1-0ubuntu0.20.04.5", true)}, "inside", false, true},
+		{"20.04: a public build above a Pro fix with the ESM mark: no proof", focal, false, own("2.4.1-0ubuntu0.20.04.5", false),
+			[]DistroFix{w20("fixed", "2.4.1-0ubuntu0.20.04.4+esm1", true)}, "inside", true, false},
 	} {
-		a, s, v := lbDevice(lbCase{d: u, pkg: "widget", sh: c.sh, rows: c.rows, nvd: c.nvd, exploited: true})
+		pkg := "widget"
+		if c.kernel {
+			pkg = "linux"
+		}
+		a, s, v := lbDevice(lbCase{d: c.d, pkg: pkg, sh: c.sh, rows: c.rows, nvd: c.nvd, exploited: true, kernel: c.kernel})
 		r := MatchAsset(a, []Vuln{v}, nil, now)
 		gs := gateStepsOf(a, v, nil, storedLine(s.ID), now)
 		would, cause, _ := gateWould(a, s, rowInfo(s, a), v, gs)
@@ -659,6 +733,23 @@ func TestDistroProofs_HandCases(t *testing.T) {
 		}
 		if got := would == GateNotAffected.String(); got != c.closed {
 			t.Errorf("%s: gate %q (%s), want closed %v", c.name, would, cause, c.closed)
+		}
+	}
+}
+
+// The end of standard support is read from distro-info at the time asked: 20.04's ended on 2025-05-29, 24.04's ends on 2029-05-31.
+func TestDistroReleases_StandardSupportEnds(t *testing.T) {
+	t.Parallel()
+	at := func(day string) time.Time { d, _ := time.Parse(time.DateOnly, day); return d }
+	for _, c := range []struct {
+		rel, day string
+		want     bool
+	}{
+		{"20.04", "2025-05-28", false}, {"20.04", "2025-05-29", true}, {"18.04", "2026-12-01", true},
+		{"24.04", "2026-12-01", false}, {"24.04", "2029-05-31", true}, {"99.04", "2026-12-01", false},
+	} {
+		if got := standardSupportEnded("ubuntu", c.rel, at(c.day)); got != c.want {
+			t.Errorf("%s at %s: ended %v, want %v", c.rel, c.day, got, c.want)
 		}
 	}
 }

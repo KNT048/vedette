@@ -862,8 +862,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   itself speaks for its Pro pocket's builds too (an ESM upload is a later upload of the release's package); a row of Ubuntu Pro speaks
   for the Pro pocket, and its "not affected" or "affected" for the main archive's build too only when the release states nothing of
   its own about the package (Canonical tracks a universe package of an LTS release only in its Pro pocket); a fixed release of the Pro
-  pocket never speaks for a main archive's build (a later public upload that sorts above the ESM upload need not carry its patch: the
-  matcher gives no word there either); an "affected, no fix yet" or a triage of the release is about its main archive (`rowBuilds`,
+  pocket with the ESM mark, or on a release still in standard support, never speaks for a main archive's build (a later public upload
+  that sorts above it need not carry its patch: the matcher gives no word there either), while one numbered as the release's own update
+  ("5.4.0-216.236", "2.4.1-0ubuntu0.20.04.5") on a release past its standard support (distro-info's `eol`, at the time the match runs:
+  `proFixEveryBuild`) speaks for every own build at or above it, since the public archive takes no more uploads, and the release's
+  own "affected" or triage is then about the public archive's last build below it (`publicBelowProFix`); an "affected, no fix yet" or a triage of the release is about its main archive (`rowBuilds`,
   `speaksFor`). Beside the chosen word, a row of the same release and package about the
   installation's build that says "being triaged" is a blocker (`distro_triage`), and beside a fixed release one that says "affected,
   no fix yet" is a blocker (`record_conflict`): neither ever proves (beside a "not affected" the stated word stands, as the match

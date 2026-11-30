@@ -171,17 +171,18 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	slices.Sort(got)
 	// The true few: upstream ranges that include these exact versions (kernel 7.0.0 < 7.0.10, 7.1.3, 7.0.x).
 	// Ubuntu may have backported the fixes; the distro's own fixed versions are the follow-up.
-	// CVE-2021-3493 lists only Ubuntu releases before 20.10: ruled out by the OS. CVE-2026-123158 (OpenSSH < 10.6) affects
+	// CVE-2021-3493 lists only Ubuntu releases before 20.10: no finding by the OS. CVE-2026-123158 (OpenSSH < 10.6) affects
 	// only OpenSSH built with musl and without PAM (Alpine): ruled out by the OS too (KF-4).
 	want := []string{"CVE-2026-46300 version", "CVE-2026-53266 version", "CVE-2026-53362 version"}
 	if !slices.Equal(got, want) || len(res.NeedVersion) != 0 {
 		t.Fatalf("findings %v, items %+v; want %v", got, res.NeedVersion, want)
 	}
 	// The box already has the old flood (every KEV CVE of these products, by product). The four stay; every
-	// other one is proved outside its ranges (or, CVE-2021-3493, outside the OS releases it lists) and closes by itself, except where
-	// the only rows of the version's line are a list of exact releases, which never says what an unlisted release is: CVE-2014-6278
-	// (NVD enumerates bash 1.14.0 to 4.3, nothing of 5.x) and CVE-2026-31431 (NVD lists 7.0 rc1 to rc6 of the kernel's 7.0 line) stay
-	// open, neither kept as a finding nor closed.
+	// other one is proved outside its ranges and closes by itself, except where the rows say nothing of the version: a list of exact
+	// releases never says what an unlisted release is (CVE-2014-6278: NVD enumerates bash 1.14.0 to 4.3, nothing of 5.x; CVE-2026-31431:
+	// NVD lists 7.0 rc1 to rc6 of the kernel's 7.0 line), and a list of the distribution releases a kernel flaw affected says nothing of
+	// a later release (CVE-2021-3493 lists Ubuntu releases before 20.10; Ubuntu's own data decides 26.04). They stay open, neither kept
+	// as a finding nor closed.
 	srv01 := Asset{ID: "a", Name: "srv01", OS: "Ubuntu 26.04.1 LTS", AgentOS: "Ubuntu 26.04.1 LTS", Software: ubuntuServer()}
 	flood := map[string]bool{}
 	for _, v := range vulns {
@@ -201,7 +202,7 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	}
 	slices.Sort(kept)
 	open := 0
-	for _, c := range cves("CVE-2014-6278 CVE-2026-31431") {
+	for _, c := range cves("CVE-2014-6278 CVE-2026-31431 CVE-2021-3493") {
 		if flood[c] && !slices.Contains(closed, c) {
 			open++
 		}
@@ -209,7 +210,7 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	if !slices.Equal(kept, want) || len(res.New) != 0 || len(kept)+len(closed)+open != len(flood) {
 		t.Fatalf("kept %v, closed %d of %d flood findings; want %v kept, the rest closed", kept, len(closed), len(flood), want)
 	}
-	for _, c := range cves("CVE-2014-0160 CVE-2014-6271 CVE-2021-4034 CVE-2021-3156 CVE-2023-4911 CVE-2016-5195 CVE-2022-0847 CVE-2021-3493 CVE-2026-123158") {
+	for _, c := range cves("CVE-2014-0160 CVE-2014-6271 CVE-2021-4034 CVE-2021-3156 CVE-2023-4911 CVE-2016-5195 CVE-2022-0847 CVE-2026-123158") {
 		if flood[c] && !slices.Contains(closed, c) {
 			t.Errorf("%s is not closed", c)
 		}

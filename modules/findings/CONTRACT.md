@@ -713,11 +713,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   ("(64-bit)", "x64", "(x86)"), or a product that ships one only (SQL Server 2016 and later: x64), or a 32-bit system; the system family
   its own agent reports (`platformOS`); Mozilla's version shape for Firefox and Thunderbird (an ESR build is M.N.x with N of 1 or more on
   an ESR major, a normal release M.0 or M.0.x on another major); Node.js's "-" and "lts" are release phases of one line, so its version
-  alone decides. A row the derived attribute satisfies is read without that pin; a row about another build does not apply (`judge`): for
-  Mozilla, NVD lists the ESR rows whenever an ESR is affected, so an ESR build inside only the plain rows is not affected, except when
-  the CVE lists ESR rows and none spans the build's ESR line: Mozilla lists supported ESR lines only, so an end-of-life line
-  (Thunderbird 115, or Firefox ESR 140 between the listed 115 and 153; an exact ESR row lists its own line only) stays asked whether that
-  line is affected (`detail.attribute` `unlisted_line`, never the edition: `TestMatchAsset_UnlistedESRLineStaysAsked`). A platform's
+  alone decides. A row the derived attribute satisfies is read without that pin; a row about another build does not apply (`judge`)
+  only when the CVE's rows of that product also speak for the build's own edition: for an ESR build, an ESR row that spans its ESR
+  line; for a normal release, a row of the normal release. Otherwise the rows of the other edition say nothing of the build, either
+  way and whatever its version (`unspoken`; NVD may name the normal release alone while the advisory states ESR fixes too, as for
+  CVE-2026-8388; Mozilla lists supported ESR lines only, so an end-of-life line such as Thunderbird 115 or Firefox ESR 128 is absent):
+  the pair stays asked whether that line is affected (`detail.attribute` `unlisted_line`, never the edition), never closed
+  (`TestMatchAsset_UnlistedESRLineStaysAsked`, `TestMatchAsset_ESRBuildsAreNotClosedByNormalReleaseRows`,
+  `TestInstallAttrs_AnEditionTheRowsDoNotNameIsNotRuledOut`). A platform's
   "-" alone is every build (Visual Studio Code); beside named systems (Office's "-" and "macos") it is the build for none of them. A
   row for a system whose builds run on the device's (iOS on macOS) stays pinned, never ruled out. A
   derived attribute is the device's evidence (the finding is verified `device`) and the evidence names it. What is not derivable stays

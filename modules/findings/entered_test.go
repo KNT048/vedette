@@ -89,7 +89,9 @@ func TestMatch_EnteredVersionWithoutAPersonStaysSuspected(t *testing.T) {
 
 // NVD's NA ("-") in an edition is the plain edition, one of the alternatives (CVE-2026-4718's real rows). Mozilla's version shape says
 // which edition a Firefox or Thunderbird build is (installOf): 115.9.0 is an ESR build, 145.0 a normal release, so the rows of that
-// edition decide and the others do not apply; a plain edition NVD lists alone then says the ESR is not affected. An M.0.x build of an
+// edition decide and the others do not apply. Rows of one edition alone say nothing of the other: NVD may list the normal release
+// only while the vendor states an ESR fix too (CVE-2026-8388), so the pair is asked whether the build's line is affected, in either
+// direction, and never closed by them. An M.0.x build of an
 // ESR major (153.0.1) can be either: inside every edition's range it is affected whichever it is, inside some only it is a question
 // that asks for the edition. A row that states its edition is judged by it, and for a product with no such rule (Jenkins) NA never
 // covers an edition the row leaves unstated (#906).
@@ -118,7 +120,9 @@ func TestMatchAsset_EditionOfTheBuildDecides(t *testing.T) {
 		{"145.0 stating ESR", row("145.0", "cpe:2.3:a:mozilla:thunderbird:145.0:*:*:*:esr:*:*:*"), cve, "none"},
 		{"115.9.0 stating ESR", row("115.9.0", "cpe:2.3:a:mozilla:thunderbird:115.9.0:*:*:*:esr:*:*:*"), cve, "finding"},
 		{"plain edition listed alone, on an ESR build", row("115.9.0", ""), Vuln{CVE: "CVE-2099-0201", NVDAnswered: true, Published: uncNew,
-			Affected: []Affected{tb("-", "149.0")}}, "none"},
+			Affected: []Affected{tb("-", "149.0")}}, "question"},
+		{"ESR edition listed alone, on a normal release past it", row("145.0", ""), Vuln{CVE: "CVE-2099-0204", NVDAnswered: true, Published: uncNew,
+			Affected: []Affected{tb("esr", "140.9.0")}}, "question"},
 		{"153.0.1 inside the plain range and the 153 ESR range", row("153.0.1", ""), Vuln{CVE: "CVE-2099-0202", NVDAnswered: true, Published: uncNew,
 			Affected: []Affected{tb("-", "157.0"), {CPE: "cpe:2.3:a:mozilla:thunderbird:*:*:*:*:esr:*:*:*", Range: VersionRange{StartIncl: "153.0", EndExcl: "153.4.0"}}}}, "finding"},
 		{"153.0.1 inside the plain range only", row("153.0.1", ""), Vuln{CVE: "CVE-2099-0203", NVDAnswered: true, Published: uncNew,
@@ -142,8 +146,12 @@ func TestMatchAsset_EditionOfTheBuildDecides(t *testing.T) {
 		if got == "finding" && tc.a.Software[0].CPE == "" && !strings.Contains(r.New[0].Evidence.Summary, says) {
 			t.Errorf("%s: evidence %q does not say %q", tc.name, r.New[0].Evidence.Summary, says)
 		}
-		if got == "question" && r.Unchecked[0].Attribute != AttrEdition {
-			t.Errorf("%s: the question asks for %q, want the edition", tc.name, r.Unchecked[0].Attribute)
+		wantAttr := AttrEdition // the edition is unknown
+		if strings.Contains(tc.name, "listed alone") {
+			wantAttr = AttrUnlistedLine // the edition is known; whether its line is affected is not
+		}
+		if got == "question" && r.Unchecked[0].Attribute != wantAttr {
+			t.Errorf("%s: the question asks for %q, want %q", tc.name, r.Unchecked[0].Attribute, wantAttr)
 		}
 	}
 	// Jenkins: NVD's "-" (weekly) before 2.442 and LTS before 2.426.3; 2.430 is past the LTS fix, so the edition decides
@@ -161,8 +169,9 @@ func TestMatchAsset_EditionOfTheBuildDecides(t *testing.T) {
 
 // A Mozilla ESR build of a line no ESR row of the CVE spans is not "not affected": Mozilla lists only supported ESR lines, so an
 // end-of-life one (Thunderbird 115 once 128 and 140 shipped; Firefox ESR 140 between the listed 115 and 153) is absent whether or not
-// its code has the flaw. Its plain row is then no proof either way and the CVE stays asked, as an older release line does for an exact list. An ESR
-// line the rows reach, or a CVE with plain rows only (no supported ESR is affected, so the code is newer than every ESR), is decided.
+// its code has the flaw. Its plain row is then no proof either way and the CVE stays asked, as an older release line does for an exact list. So
+// does a CVE with plain rows only: NVD may name the normal release alone while the advisory states ESR fixes too. An ESR line the
+// rows reach is decided.
 func TestMatchAsset_UnlistedESRLineStaysAsked(t *testing.T) {
 	t.Parallel()
 	tb := func(edition string, r VersionRange) Affected {
@@ -181,7 +190,8 @@ func TestMatchAsset_UnlistedESRLineStaysAsked(t *testing.T) {
 		{"an ESR row reaching 115", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"}), tb("esr", VersionRange{StartIncl: "115.1.0", EndExcl: "115.42.0"}),
 			tb("esr", VersionRange{StartIncl: "140.0", EndExcl: "140.12.0"})}, "finding"},
 		{"an ESR row fixed on 115 before this build", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"}), tb("esr", VersionRange{EndExcl: "115.5.0"})}, "none"},
-		{"plain rows only", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"})}, "none"},
+		{"plain rows only", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"})}, "question"},
+		{"plain rows only, the version past them", []Affected{tb("-", VersionRange{EndExcl: "110.0"})}, "question"},
 		// NVD also writes an ESR row as one exact build (CVE-2026-5731: thunderbird 140.9.0 esr): it lists line 140 only
 		{"an exact ESR build of 140", []Affected{tb("-", VersionRange{EndExcl: "152.0.0"}),
 			{CPE: "cpe:2.3:a:mozilla:thunderbird:140.9.0:*:*:*:esr:*:*:*"}}, "question"},

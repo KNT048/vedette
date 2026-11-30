@@ -8732,7 +8732,8 @@ func (s *Server) handleCoreGetCoreDataBackupRequest(args [0]string, argsEscaped 
 
 // handleCoreGetCoreDataBackupsRequest handles core_get_core_data_backups operation.
 //
-// Backups the operating system helper keeps on this box; 409 not_appliance on a container-only install.
+// Backups the operating system helper keeps on this box, and the state of the scheduled backups; 409
+// not_appliance on a container-only install.
 //
 // GET /core/data/backups
 func (s *Server) handleCoreGetCoreDataBackupsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8801,7 +8802,7 @@ func (s *Server) handleCoreGetCoreDataBackupsRequest(args [0]string, argsEscaped
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CoreGetCoreDataBackupsOperation,
-			OperationSummary: "Backups the operating system helper keeps on this box; 409 not_appliance on a container-only install",
+			OperationSummary: "Backups the operating system helper keeps on this box, and the state of the scheduled backups; 409 not_appliance on a container-only install",
 			OperationID:      "core_get_core_data_backups",
 			Body:             nil,
 			RawBody:          rawBody,

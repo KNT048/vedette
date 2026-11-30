@@ -15248,6 +15248,8 @@ func (s CoreGetCoreDataBackupOK) Read(p []byte) (n int, err error) {
 type CoreGetCoreDataBackupsOK struct {
 	// Newest first.
 	Backups []CoreGetCoreDataBackupsOKBackupsItem `json:"backups"`
+	// The scheduled backups (schedule core.backup): the newest one and the latest failure.
+	Scheduled CoreGetCoreDataBackupsOKScheduled `json:"scheduled"`
 }
 
 // GetBackups returns the value of Backups.
@@ -15255,9 +15257,19 @@ func (s *CoreGetCoreDataBackupsOK) GetBackups() []CoreGetCoreDataBackupsOKBackup
 	return s.Backups
 }
 
+// GetScheduled returns the value of Scheduled.
+func (s *CoreGetCoreDataBackupsOK) GetScheduled() CoreGetCoreDataBackupsOKScheduled {
+	return s.Scheduled
+}
+
 // SetBackups sets the value of Backups.
 func (s *CoreGetCoreDataBackupsOK) SetBackups(val []CoreGetCoreDataBackupsOKBackupsItem) {
 	s.Backups = val
+}
+
+// SetScheduled sets the value of Scheduled.
+func (s *CoreGetCoreDataBackupsOK) SetScheduled(val CoreGetCoreDataBackupsOKScheduled) {
+	s.Scheduled = val
 }
 
 type CoreGetCoreDataBackupsOKBackupsItem struct {
@@ -15265,8 +15277,9 @@ type CoreGetCoreDataBackupsOKBackupsItem struct {
 	ID        string    `json:"id"`
 	// Holds the decryption key, so it restores on this box without the key file.
 	IncludesKey bool `json:"includes_key"`
-	// Manual = Download backup or a backup by hand; pre_os_update / pre_update / pre_restore = taken by
-	// the box before an operating system install, a Vedette update or a restore.
+	// Manual = Download backup or a backup by hand; scheduled = taken by the box on its backup schedule
+	// (schedule core.backup), with the decryption key, never downloadable; pre_os_update / pre_update /
+	// pre_restore = taken by the box before an operating system install, a Vedette update or a restore.
 	Kind CoreGetCoreDataBackupsOKBackupsItemKind `json:"kind"`
 	// Bytes.
 	Size int `json:"size"`
@@ -15322,12 +15335,14 @@ func (s *CoreGetCoreDataBackupsOKBackupsItem) SetSize(val int) {
 	s.Size = val
 }
 
-// Manual = Download backup or a backup by hand; pre_os_update / pre_update / pre_restore = taken by
-// the box before an operating system install, a Vedette update or a restore.
+// Manual = Download backup or a backup by hand; scheduled = taken by the box on its backup schedule
+// (schedule core.backup), with the decryption key, never downloadable; pre_os_update / pre_update /
+// pre_restore = taken by the box before an operating system install, a Vedette update or a restore.
 type CoreGetCoreDataBackupsOKBackupsItemKind string
 
 const (
 	CoreGetCoreDataBackupsOKBackupsItemKindManual      CoreGetCoreDataBackupsOKBackupsItemKind = "manual"
+	CoreGetCoreDataBackupsOKBackupsItemKindScheduled   CoreGetCoreDataBackupsOKBackupsItemKind = "scheduled"
 	CoreGetCoreDataBackupsOKBackupsItemKindPreOsUpdate CoreGetCoreDataBackupsOKBackupsItemKind = "pre_os_update"
 	CoreGetCoreDataBackupsOKBackupsItemKindPreUpdate   CoreGetCoreDataBackupsOKBackupsItemKind = "pre_update"
 	CoreGetCoreDataBackupsOKBackupsItemKindPreRestore  CoreGetCoreDataBackupsOKBackupsItemKind = "pre_restore"
@@ -15337,6 +15352,7 @@ const (
 func (CoreGetCoreDataBackupsOKBackupsItemKind) AllValues() []CoreGetCoreDataBackupsOKBackupsItemKind {
 	return []CoreGetCoreDataBackupsOKBackupsItemKind{
 		CoreGetCoreDataBackupsOKBackupsItemKindManual,
+		CoreGetCoreDataBackupsOKBackupsItemKindScheduled,
 		CoreGetCoreDataBackupsOKBackupsItemKindPreOsUpdate,
 		CoreGetCoreDataBackupsOKBackupsItemKindPreUpdate,
 		CoreGetCoreDataBackupsOKBackupsItemKindPreRestore,
@@ -15347,6 +15363,8 @@ func (CoreGetCoreDataBackupsOKBackupsItemKind) AllValues() []CoreGetCoreDataBack
 func (s CoreGetCoreDataBackupsOKBackupsItemKind) MarshalText() ([]byte, error) {
 	switch s {
 	case CoreGetCoreDataBackupsOKBackupsItemKindManual:
+		return []byte(s), nil
+	case CoreGetCoreDataBackupsOKBackupsItemKindScheduled:
 		return []byte(s), nil
 	case CoreGetCoreDataBackupsOKBackupsItemKindPreOsUpdate:
 		return []byte(s), nil
@@ -15365,6 +15383,9 @@ func (s *CoreGetCoreDataBackupsOKBackupsItemKind) UnmarshalText(data []byte) err
 	case CoreGetCoreDataBackupsOKBackupsItemKindManual:
 		*s = CoreGetCoreDataBackupsOKBackupsItemKindManual
 		return nil
+	case CoreGetCoreDataBackupsOKBackupsItemKindScheduled:
+		*s = CoreGetCoreDataBackupsOKBackupsItemKindScheduled
+		return nil
 	case CoreGetCoreDataBackupsOKBackupsItemKindPreOsUpdate:
 		*s = CoreGetCoreDataBackupsOKBackupsItemKindPreOsUpdate
 		return nil
@@ -15377,6 +15398,99 @@ func (s *CoreGetCoreDataBackupsOKBackupsItemKind) UnmarshalText(data []byte) err
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// The scheduled backups (schedule core.backup): the newest one and the latest failure.
+type CoreGetCoreDataBackupsOKScheduled struct {
+	// The latest scheduled backup run when it failed (no backup run has worked since); null otherwise.
+	Failure NilCoreGetCoreDataBackupsOKScheduledFailure `json:"failure"`
+	// The newest scheduled backup the box keeps; null when there is none yet.
+	Last NilCoreGetCoreDataBackupsOKScheduledLast `json:"last"`
+}
+
+// GetFailure returns the value of Failure.
+func (s *CoreGetCoreDataBackupsOKScheduled) GetFailure() NilCoreGetCoreDataBackupsOKScheduledFailure {
+	return s.Failure
+}
+
+// GetLast returns the value of Last.
+func (s *CoreGetCoreDataBackupsOKScheduled) GetLast() NilCoreGetCoreDataBackupsOKScheduledLast {
+	return s.Last
+}
+
+// SetFailure sets the value of Failure.
+func (s *CoreGetCoreDataBackupsOKScheduled) SetFailure(val NilCoreGetCoreDataBackupsOKScheduledFailure) {
+	s.Failure = val
+}
+
+// SetLast sets the value of Last.
+func (s *CoreGetCoreDataBackupsOKScheduled) SetLast(val NilCoreGetCoreDataBackupsOKScheduledLast) {
+	s.Last = val
+}
+
+type CoreGetCoreDataBackupsOKScheduledFailure struct {
+	// When the run ended.
+	At time.Time `json:"at"`
+	// Why, in words.
+	Reason string `json:"reason"`
+	// The run, with its log.
+	RunID string `json:"run_id"`
+}
+
+// GetAt returns the value of At.
+func (s *CoreGetCoreDataBackupsOKScheduledFailure) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *CoreGetCoreDataBackupsOKScheduledFailure) GetReason() string {
+	return s.Reason
+}
+
+// GetRunID returns the value of RunID.
+func (s *CoreGetCoreDataBackupsOKScheduledFailure) GetRunID() string {
+	return s.RunID
+}
+
+// SetAt sets the value of At.
+func (s *CoreGetCoreDataBackupsOKScheduledFailure) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CoreGetCoreDataBackupsOKScheduledFailure) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *CoreGetCoreDataBackupsOKScheduledFailure) SetRunID(val string) {
+	s.RunID = val
+}
+
+type CoreGetCoreDataBackupsOKScheduledLast struct {
+	CreatedAt time.Time `json:"created_at"`
+	// Bytes.
+	Size int `json:"size"`
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CoreGetCoreDataBackupsOKScheduledLast) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetSize returns the value of Size.
+func (s *CoreGetCoreDataBackupsOKScheduledLast) GetSize() int {
+	return s.Size
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CoreGetCoreDataBackupsOKScheduledLast) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetSize sets the value of Size.
+func (s *CoreGetCoreDataBackupsOKScheduledLast) SetSize(val int) {
+	s.Size = val
 }
 
 type CoreGetCoreDataExportOK struct {
@@ -197653,6 +197767,96 @@ func (o NilCoreGetCoreConnectionsOKItemsItemPin) Get() (v CoreGetCoreConnections
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCoreGetCoreConnectionsOKItemsItemPin) Or(d CoreGetCoreConnectionsOKItemsItemPin) CoreGetCoreConnectionsOKItemsItemPin {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCoreDataBackupsOKScheduledFailure returns new NilCoreGetCoreDataBackupsOKScheduledFailure with value set to v.
+func NewNilCoreGetCoreDataBackupsOKScheduledFailure(v CoreGetCoreDataBackupsOKScheduledFailure) NilCoreGetCoreDataBackupsOKScheduledFailure {
+	return NilCoreGetCoreDataBackupsOKScheduledFailure{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreDataBackupsOKScheduledFailure is nullable CoreGetCoreDataBackupsOKScheduledFailure.
+type NilCoreGetCoreDataBackupsOKScheduledFailure struct {
+	Value CoreGetCoreDataBackupsOKScheduledFailure
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreDataBackupsOKScheduledFailure) SetTo(v CoreGetCoreDataBackupsOKScheduledFailure) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreDataBackupsOKScheduledFailure) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreDataBackupsOKScheduledFailure) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreDataBackupsOKScheduledFailure
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreDataBackupsOKScheduledFailure) Get() (v CoreGetCoreDataBackupsOKScheduledFailure, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreDataBackupsOKScheduledFailure) Or(d CoreGetCoreDataBackupsOKScheduledFailure) CoreGetCoreDataBackupsOKScheduledFailure {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCoreGetCoreDataBackupsOKScheduledLast returns new NilCoreGetCoreDataBackupsOKScheduledLast with value set to v.
+func NewNilCoreGetCoreDataBackupsOKScheduledLast(v CoreGetCoreDataBackupsOKScheduledLast) NilCoreGetCoreDataBackupsOKScheduledLast {
+	return NilCoreGetCoreDataBackupsOKScheduledLast{
+		Value: v,
+	}
+}
+
+// NilCoreGetCoreDataBackupsOKScheduledLast is nullable CoreGetCoreDataBackupsOKScheduledLast.
+type NilCoreGetCoreDataBackupsOKScheduledLast struct {
+	Value CoreGetCoreDataBackupsOKScheduledLast
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCoreDataBackupsOKScheduledLast) SetTo(v CoreGetCoreDataBackupsOKScheduledLast) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCoreDataBackupsOKScheduledLast) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCoreDataBackupsOKScheduledLast) SetToNull() {
+	o.Null = true
+	var v CoreGetCoreDataBackupsOKScheduledLast
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCoreDataBackupsOKScheduledLast) Get() (v CoreGetCoreDataBackupsOKScheduledLast, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCoreDataBackupsOKScheduledLast) Or(d CoreGetCoreDataBackupsOKScheduledLast) CoreGetCoreDataBackupsOKScheduledLast {
 	if v, ok := o.Get(); ok {
 		return v
 	}

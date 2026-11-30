@@ -13,10 +13,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
@@ -72,6 +74,11 @@ type osEnv struct {
 	oper      *client
 	viewer    *client
 	installed atomic.Int32 // calls of OSConfig.Installed
+	// scheduled backups (osOpts.scheduled): the run manager, and the notices OSConfig.Alert was given
+	runs     *corerun.Manager
+	alertMu  sync.Mutex
+	alerts   []string // notice ids, in the order they were sent
+	alertErr error    // what Alert answers (notify off)
 }
 
 type osOpts struct {
@@ -80,6 +87,7 @@ type osOpts struct {
 	host      core.Host     // use this instead of the in-process host
 	testBase  bool          // a -test. build with no ReleaseBase whose core_data/test-release-base names the release server (#469)
 	wake      func()        // OSConfig.Wake
+	scheduled bool          // wire scheduled backups: a run manager with the backup kind, and an Alert that records
 }
 
 func newOSEnv(t *testing.T, o osOpts) *osEnv {
@@ -112,7 +120,23 @@ func newOSEnv(t *testing.T, o osOpts) *osEnv {
 		host = e.gate
 	}
 	e.purgeGate = &core.PurgeGate{}
+	if o.scheduled {
+		runs, err := corerun.New(corerun.Config{DB: e.env.DB, Log: e.logger()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.runs = runs
+	}
 	e.handler = e.newHandlers(t, host, o.coreClock)
+	if e.runs != nil {
+		if err := e.runs.Register(e.handler.BackupRunKind()); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.runs.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(e.runs.Close) // before the handlers close: cleanups run last first
+	}
 	e.admin, _ = e.signIn("admin@acme.example", "admin")
 	e.oper, _ = e.signIn("operator@acme.example", "operator")
 	e.viewer, _ = e.signIn("viewer@acme.example", "viewer")
@@ -128,6 +152,7 @@ func (e *osEnv) newHandlers(t *testing.T, host core.Host, behind time.Duration) 
 		DataDir: e.m.CoreData, KeyPath: filepath.Join(e.m.CoreData, "vedette.key"),
 		Zone: e.h.OrgTimeZone, Setup: e.h, Clock: func() time.Time { return e.clock.Now().Add(-behind) }, Gate: e.purgeGate,
 		Installed: func() { e.installed.Add(1) },
+		Runs:      e.runs, Alert: e.recordAlert, BackupWait: 5 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +167,14 @@ func (e *osEnv) newHandlers(t *testing.T, host core.Host, behind time.Duration) 
 	}
 	e.api = api
 	return h
+}
+
+// recordAlert is OSConfig.Alert of the tests: it keeps the notice id and answers alertErr.
+func (e *osEnv) recordAlert(_ context.Context, id, _, _ string) error {
+	e.alertMu.Lock()
+	defer e.alertMu.Unlock()
+	e.alerts = append(e.alerts, id)
+	return e.alertErr
 }
 
 func (e *osEnv) logger() *slog.Logger { return slog.New(slog.NewTextHandler(e.logs, nil)) }

@@ -91,6 +91,7 @@ func TestEveryOwnerOfTheSpecTableIsRegistered(t *testing.T) {
 		"agent-intake.wazuh": {"wiring.go", "d.AgentIntake.ScheduleOwner()"},
 		"reports.def":        {"reports.go", "svc.ScheduleOwner()"},
 		"notify.summary":     {"notify.go", "svc.ScheduleOwner()"},
+		"core.backup":        {"wiring.go", "d.OS.BackupScheduleOwner()"}, // only on a box with the helper: it keeps the backups
 	}
 	for key, w := range wired {
 		b, err := os.ReadFile(w.file)

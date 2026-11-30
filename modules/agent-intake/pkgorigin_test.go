@@ -10,6 +10,60 @@ import (
 	"github.com/knt048/vedette/core/observe"
 )
 
+// An apt archive's Origin label is written by whoever publishes the archive: a label that names the distribution says the
+// distribution built the package only when the archive is read from one of the distribution's own hosts (an exact host, or a host
+// under one at a dot boundary). Anywhere else the label proves nothing either way (a third party's archive, or a local mirror or
+// caching proxy of the real one), so the origin is not known; a label that does not name the distribution is another party's
+// whatever the host. Synthetic hosts and labels only.
+func TestArchiveLabelCountsOnlyOnTheDistributionsOwnHosts(t *testing.T) {
+	t.Parallel()
+	origin := func(distro, archive, repo string) string {
+		r := row{"name": "acme-widget", "version": "2.1.0-1", "arch": "amd64", "archive": archive, "repo": repo}
+		items, _ := mapPackages(withDistro(map[string][]row{"deb_packages": {r}}, distro), 10)
+		if len(items) != 1 {
+			t.Fatalf("%d items for %v", len(items), r)
+		}
+		return items[0].Meta.Origin
+	}
+	cases := []struct {
+		name, distro, archive, repo, want string
+	}{
+		{"the main archive", "ubuntu", "Ubuntu", "archive.ubuntu.com", observe.OriginDistribution},
+		{"a country mirror of the main archive", "ubuntu", "Ubuntu", "xx.archive.ubuntu.com", observe.OriginDistribution},
+		{"a cloud region's mirror of the main archive", "ubuntu", "Ubuntu", "region-1.cloud.archive.ubuntu.com", observe.OriginDistribution},
+		{"the security archive", "ubuntu", "Ubuntu", "security.ubuntu.com", observe.OriginDistribution},
+		{"the archive of other architectures", "ubuntu", "Ubuntu", "ports.ubuntu.com", observe.OriginDistribution},
+		{"the extended security archive", "ubuntu", "UbuntuESMApps", "esm.ubuntu.com", observe.OriginDistribution},
+		{"a host name in capitals with a final dot", "ubuntu", "Ubuntu", "Archive.Ubuntu.COM.", observe.OriginDistribution},
+		{"the Debian archive", "debian", "Debian", "deb.debian.org", observe.OriginDistribution},
+		{"the Debian security archive", "debian", "Debian", "security.debian.org", observe.OriginDistribution},
+		{"a Debian country mirror", "debian", "Debian", "ftp.xx.debian.org", observe.OriginDistribution},
+		{"Debian backports", "debian", "Debian Backports", "deb.debian.org", observe.OriginDistribution},
+
+		{"a third party's archive labelled as the distribution's", "ubuntu", "Ubuntu", "repo.example.com", ""},
+		{"a third party's archive labelled as Debian's", "debian", "Debian", "apt.example.net", ""},
+		{"a corporate mirror of the real archive", "ubuntu", "Ubuntu", "mirror.corp.example", ""},
+		{"a caching proxy at an address", "ubuntu", "Ubuntu", "192.0.2.10", ""},
+		{"no host known", "ubuntu", "Ubuntu", "", ""},
+		{"an official host's name with another domain after it", "ubuntu", "Ubuntu", "archive.ubuntu.com.evil.example", ""},
+		{"an official host's name without a dot boundary", "ubuntu", "Ubuntu", "evilarchive.ubuntu.com", ""},
+		{"another label of the official domain", "ubuntu", "Ubuntu", "people.ubuntu.com", ""},
+		{"a Debian country mirror's form with more labels", "debian", "Debian", "ftp.evil.xx.debian.org", ""},
+		{"another distribution's official host", "ubuntu", "Ubuntu", "deb.debian.org", ""},
+		{"a distribution without a host row", "kali", "Kali", "http.kali.example", ""},
+
+		{"a vendor's label on an official host", "ubuntu", "LP-PPA-example-widget", "archive.ubuntu.com", observe.OriginVendor},
+		{"another distribution's label on an official host", "ubuntu", "Debian", "security.ubuntu.com", observe.OriginVendor},
+		{"a vendor's label on its own host", "ubuntu", "Acme Repo", "repo.example.com", observe.OriginVendor},
+		{"a vendor's label, no host known", "debian", "Acme Repo", "", observe.OriginVendor},
+	}
+	for _, c := range cases {
+		if got := origin(c.distro, c.archive, c.repo); got != c.want {
+			t.Errorf("%s (%s on %q, %s): %q, want %q", c.name, c.archive, c.repo, c.distro, got, c.want)
+		}
+	}
+}
+
 // Who built a package is told from what the package database records, against the device's own distribution: the same rule for every
 // package, with synthetic packages only. The distribution's archive or its rpm Vendor say distribution; another archive or Vendor says
 // vendor, with its domain kept; nothing, or only a maintainer domain (the distribution's or not), says not known.
@@ -161,10 +215,11 @@ func TestOneRowJoinsTheOriginOfItsPackages(t *testing.T) {
 		}
 		return r
 	}
-	if m := join(bin("amd64", nil), bin("i386", map[string]string{"archive": "Ubuntu"})); m.Origin != observe.OriginDistribution {
+	ubuntu := map[string]string{"archive": "Ubuntu", "repo": "archive.ubuntu.com"}
+	if m := join(bin("amd64", nil), bin("i386", ubuntu)); m.Origin != observe.OriginDistribution {
 		t.Errorf("unknown then distribution: %+v", m)
 	}
-	if m := join(bin("amd64", map[string]string{"archive": "Ubuntu"}), bin("i386", map[string]string{"archive": "Acme Repo"})); m.Origin != "" || m.Archive != "Ubuntu" {
+	if m := join(bin("amd64", ubuntu), bin("i386", map[string]string{"archive": "Acme Repo"})); m.Origin != "" || m.Archive != "Ubuntu" {
 		t.Errorf("distribution and vendor: %+v", m)
 	}
 }

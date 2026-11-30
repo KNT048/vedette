@@ -1775,7 +1775,8 @@
         "title": "VulnCheck key",
         "sub": "More exploited CVEs, often before CISA lists them.",
         "info": "VulnCheck KEV lists vulnerabilities seen exploited, with evidence. The community key is free: sign up at vulncheck.com and copy the API token. It stays on the box, encrypted, and is used only to download the list.",
-        "add": "Add VulnCheck key"
+        "add": "Add VulnCheck key",
+        "loadFailed": "The feed list did not load. Add the key later in Settings → Feeds."
       },
       "ai": {
         "title": "AI profile",

@@ -271,6 +271,44 @@ describe('core: initial setup', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
   })
 
+  /** Through the first four steps to Finish setup, with the default bundle. */
+  async function finishSetup(u: ReturnType<typeof user>) {
+    renderApp('/setup', { role: null, setupComplete: false })
+    await acceptTerms(u)
+    await u.type(await screen.findByLabelText('Setup code'), MOCK_SETUP_CODE)
+    await u.type(screen.getByLabelText('Organization name'), 'XYZ Company')
+    await u.type(screen.getByLabelText('Administrator name'), 'Nam')
+    await u.type(screen.getByLabelText('Sign-in email'), 'nam@xyz.vn')
+    await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
+    await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: 'Continue' }))
+    await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
+  }
+
+  it('the optional last step says when the feed list did not load, instead of leaving the key out unseen', async () => {
+    server.use(http.get('*/api/v1/feeds/sources', () => HttpResponse.json({ error: { code: 'x', message: 'boom' } }, { status: 500 })))
+    const u = user()
+    await finishSetup(u)
+    const list = await screen.findByRole('list', { name: 'Connect what you already have' })
+    expect(await within(list).findByText('The feed list did not load. Add the key later in Settings → Feeds.')).toBeInTheDocument()
+    expect(within(list).queryByRole('button', { name: 'Add VulnCheck key' })).toBeNull()
+    expect(within(list).getByRole('button', { name: 'Add alert channel' })).toBeInTheDocument()
+  })
+
+  it('with nothing to offer (no VulnCheck source, no AI, no alerts), setup goes straight on to Home', async () => {
+    // a box whose feed list has no VulnCheck source, with the AI and the alerts off
+    server.use(
+      http.get('*/api/v1/feeds/sources', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/modules', () => HttpResponse.json({ modules: modulesStore.get().map((m) => (m.id === 'notify' || m.id === 'ai' ? { ...m, enabled: false } : m)), install: installStore.get().kind })),
+    )
+    const u = user()
+    await finishSetup(u)
+    expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Connect what you already have' })).toBeNull()
+    expect(orgStore.get().setup_complete).toBe(true)
+  })
+
   it('a double-click on Continue moves one step and never finishes setup; a repeated click on Finish setup does not submit', async () => {
     const u = user()
     let posts = 0

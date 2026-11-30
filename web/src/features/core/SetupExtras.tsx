@@ -6,7 +6,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { ListRow, RowList } from '@/components/common/ListParts'
 import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
-import { useModuleEnabled } from '@/lib/modules'
+import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useFeedSources } from '@/features/feeds/api'
 import { BuiltinDialog } from '@/features/feeds/FeedDialogs'
 import { useProfiles } from '@/features/ai/api'
@@ -22,12 +22,16 @@ import { useNewChannel } from '@/features/notify/NewChannel'
  */
 export function SetupExtras({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation('core')
+  const modules = useModules()
   const feedsOn = useModuleEnabled('feeds')
   const aiOn = useModuleEnabled('ai')
   const notifyOn = useModuleEnabled('notify')
-  const vulncheck = useFeedSources().data?.items.find((f) => f.id === 'vulncheck-kev')
-  const profiles = useProfiles(aiOn === true).data?.items ?? []
-  const channels = useChannels({ enabled: notifyOn === true, retry: false }).data?.channels ?? []
+  const feeds = useFeedSources()
+  const vulncheck = feeds.data?.items.find((f) => f.id === 'vulncheck-kev')
+  const profileList = useProfiles(aiOn === true)
+  const profiles = profileList.data?.items ?? []
+  const channelList = useChannels({ enabled: notifyOn === true, retry: false })
+  const channels = channelList.data?.channels ?? []
   const channel = useNewChannel()
   const [feedOpen, setFeedOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
@@ -39,6 +43,10 @@ export function SetupExtras({ onDone }: { onDone: () => void }) {
   const channelDone = channels.some((c) => c.configured && c.enabled)
   const added = <Chip tone="ok">{t('setup.extras.added')}</Chip>
   const rows = [
+    // the feed list did not load: say so on the row instead of leaving the key out unseen
+    feedsOn && feeds.isError ? (
+      <ListRow key="vulncheck" title={t('setup.extras.vulncheck.title')} meta={[<span key="e" className="text-danger">{t('setup.extras.vulncheck.loadFailed')}</span>]} />
+    ) : null,
     feedsOn && vulncheck ? (
       <ListRow key="vulncheck" title={t('setup.extras.vulncheck.title')} meta={[<>{t('setup.extras.vulncheck.sub')} <InfoTip topic={t('setup.extras.vulncheck.title')}>{t('setup.extras.vulncheck.info')}</InfoTip></>]}
         badges={keyDone ? added : null}
@@ -56,6 +64,12 @@ export function SetupExtras({ onDone }: { onDone: () => void }) {
     ) : null,
   ].filter(Boolean)
   const any = keyDone || aiDone || channelDone
+  // Nothing to offer (a bundle without feeds, AI and alerts, or a box without the VulnCheck source): the step has nothing to show, so
+  // setup goes on to Home as if skipped. Only once every list it reads has answered.
+  const settled = !!modules.data && (!feedsOn || !feeds.isPending) && (!aiOn || !profileList.isPending) && (!notifyOn || !channelList.isPending)
+  const empty = settled && rows.length === 0
+  useEffect(() => { if (empty) onDone() }, [empty, onDone])
+  if (empty) return null
 
   return (
     <Card>

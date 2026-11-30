@@ -59,7 +59,8 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
     renderApp('/findings/f-1')
     expect(await screen.findByRole('heading', { level: 1, name: /NAS-PHOTOS has a confirmed vulnerability \(CVE-2022-27593\)/ })).toBeInTheDocument()
     expect(screen.getByText('Confirmed by Vedette maintainers')).toBeInTheDocument()
-    expect(screen.getByText(/Confirmed by a Vedette maintainer on/)).toBeInTheDocument()
+    expect(screen.getByText(/^on .+, drafted with AI help\.$/)).toBeInTheDocument()
+    expect(screen.queryByText('AI-generated, needs human review')).not.toBeInTheDocument() // one status: a maintainer reviewed it
     expect(screen.getAllByText(/drafted with AI/i).length).toBeGreaterThan(0)
     expect(screen.queryByText('No confirmed recommendation yet')).not.toBeInTheDocument()
     expect(screen.queryByText('Your AI')).not.toBeInTheDocument()
@@ -81,7 +82,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   it('FortiGate is preselected; one box per step, using the real IP of the NAS, with side effects and a check', async () => {
     renderApp('/findings/f-1')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
-    expect(within(fw).getByRole('button', { name: 'FortiGate (FortiOS) (declared)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await within(fw).findByRole('button', { name: 'FortiGate (FortiOS) (your firewall)' })).toHaveAttribute('aria-pressed', 'true')
     const codes = [...fw.querySelectorAll('pre code')].map((c) => c.textContent)
     expect(codes).toContain(FORTI)
     expect(codes).toContain('show firewall policy | grep -f "<VIP-NAME>"')
@@ -97,7 +98,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   it('switching to MikroTik: correct command syntax, an explanation of the WAN list', async () => {
     renderApp('/findings/f-1')
     const fw = (await screen.findByRole('heading', { name: '3. Firewall configuration to cut off access' })).closest('section')!
-    await userEvent.click(within(fw).getByRole('button', { name: 'MikroTik (RouterOS) (declared)' }))
+    await userEvent.click(await within(fw).findByRole('button', { name: 'MikroTik (RouterOS)' }))
     const codes = [...fw.querySelectorAll('pre code')].map((c) => c.textContent)
     expect(codes).toContain('/ip firewall nat print where to-addresses=192.168.10.21')
     expect(codes).toContain(MIKROTIK_RULE)
@@ -123,6 +124,7 @@ describe('findings: f-1 has a confirmed Vedette recommendation (S-MIT-1, S-SCAN-
   it('every control named "Applied" is the action; the firewall guide\'s logs with "Logged. Rescan to confirm."', async () => {
     renderApp('/findings/f-1')
     await screen.findByRole('heading', { name: 'Evidence' })
+    await screen.findByRole('button', { name: 'FortiGate (FortiOS) (your firewall)' }) // the firewall step shows once the firewalls are read
     const all = await screen.findAllByRole('button', { name: /applied/i })
     expect(all.map((b) => b.textContent)).toEqual(['Applied', 'Applied', 'Applied'])
     await userEvent.click(all.at(-1)!)
@@ -209,7 +211,7 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     expect(screen.queryByText(/apt upgrade/)).not.toBeInTheDocument()
     k.unmount()
     const pro = note({ ...src, kind: 'distro', version: '1:2.25.1-1ubuntu3.14', fixed: '', distro: 'Ubuntu', distro_fixed: '1:2.25.1-1ubuntu3.14+esm6', distro_release: '20.04', distro_pro: true, source: 'Ubuntu security data' })
-    expect(screen.getByText(/Ubuntu Pro \(ESM\) only/)).toBeInTheDocument()
+    expect(screen.getByText(/Only Ubuntu Pro \(ESM\) has this fixed package.*sudo pro attach.*accept the risk or remove the package/)).toBeInTheDocument()
     pro.unmount()
     // A Windows release Microsoft no longer updates is told to take a feature update, never a build it cannot get
     const fu = note({ ...src, kind: 'feature_update', version: '10.0.22621.6060', fixed: '10.0.22631.6199', branches: [{ branch: 'Windows 11 23H2', fixed: '10.0.22631.6199' }] })
@@ -240,6 +242,18 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     expect(screen.getByText('set a 203.0.113.9')).toBeInTheDocument()
     expect(screen.getByText('set b')).toBeInTheDocument()
     expect(screen.queryByText(/^Vedette shortened/)).not.toBeInTheDocument()
+  })
+
+  // a line the box reads as risky (here a FortiOS policy that accepts any source to any destination) is marked on its line; the block
+  // stays whole, so the person sees exactly what the AI wrote
+  it('Ask my AI: risky lines of a config block are marked on their line', async () => {
+    const base = { skill: 'mitigation-config' as const, ts: '2026-11-16T00:00:00Z', model: 'm', tokens: { input: 1, output: 1 }, paragraphs: [], steps: [], citations: [], no_config_reason: '' }
+    render(<AiOutput r={{ ...base, configs: [{ title: 'FortiGate 60F', code: 'config firewall policy\n edit 0\n  set srcaddr "all"\n  set dstaddr "all"\n  set action accept\n next\nend',
+      warnings: [{ line: 5, kind: 'broad_allow', text: 'Allows traffic from any source to any destination.' }] }, { title: 'Narrow', code: 'set b' }] }} />)
+    const note = screen.getByRole('note', { name: 'Risky lines: review them before you apply this block.' })
+    expect(note).toHaveTextContent('Line 5: set action accept Allows traffic from any source to any destination.')
+    expect(screen.getAllByRole('note', { name: /^Risky lines/ })).toHaveLength(1)
+    await expectNoA11yViolations()
   })
 
   it('f-3 is the same, with the MSRC link', async () => {
@@ -329,7 +343,8 @@ describe('findings: f-2, f-3 have no confirmed recommendation yet', () => {
     expect(within(block).getByText(/ransomware groups have used it/)).toBeInTheDocument()
     expect(aiRunsStore.get()[0]!.skill).toBe('explain-finding')
     // the project's recommendation stays separate, not mixed into the customer's AI block
-    expect(screen.getAllByText('Drafted by Vedette with AI')).toHaveLength(1)
+    expect(within(block).queryByText('Confirmed by Vedette maintainers')).toBeNull()
+    expect(screen.getAllByText('Confirmed by Vedette maintainers')).toHaveLength(1)
   })
 })
 
@@ -377,6 +392,7 @@ describe('findings: status changes and permissions', () => {
   it('a view-only role can read but not write', async () => {
     renderApp('/findings/f-1', { role: 'viewer' })
     expect(await screen.findByRole('button', { name: 'Mark as handled' })).toBeDisabled()
+    await screen.findByRole('button', { name: 'FortiGate (FortiOS) (your firewall)' }) // the firewall step shows once the firewalls are read
     const applied = screen.getAllByRole('button', { name: /applied/i })
     expect(applied).toHaveLength(3)
     for (const b of applied) {
@@ -406,12 +422,18 @@ describe('findings: status changes and permissions', () => {
   })
 })
 
+/** Findings are collapsed until clicked: opens every closed toggle inside `root`. */
+async function expandAll(root: HTMLElement = document.body) {
+  for (const b of within(root).queryAllByRole('button').filter((x) => x.getAttribute('aria-expanded') === 'false')) await userEvent.click(b)
+}
+
 describe('findings: the device page\'s Findings tab', () => {
   it('shows this device\'s card only: its fix blocks, each CVE a link to its finding, Mark as handled… in place', async () => {
     sessionStore.set({ userId: 'u-admin' })
     renderApp('/devices/a-nas02?tab=findings')
-    expect(await screen.findByRole('heading', { name: 'Findings on this device' })).toBeInTheDocument()
-    const card = await screen.findByRole('article', { name: 'NAS-PHOTOS' })
+    expect(await screen.findByRole('region', { name: 'Findings on this device' })).toBeInTheDocument()
+    const card = await screen.findByRole('list', { name: 'Fixes for NAS-PHOTOS' })
+    await expandAll(card)
     expect(within(card).getByRole('link', { name: 'CVE-2022-27593' })).toHaveAttribute('href', '/findings/fv-nas02-ps-1')
     expect(within(card).queryByRole('link', { name: 'NAS-PHOTOS' })).toBeNull() // the page names the device already
     expect(within(card).getAllByRole('button', { name: /^Mark as handled: CVE-/ }).length).toBeGreaterThan(0)
@@ -432,6 +454,7 @@ describe('findings: the device page\'s Findings tab', () => {
     sessionStore.set({ userId: 'u-admin' })
     const u = userEvent.setup()
     renderApp('/devices/a-fw01?tab=findings')
+    await expandAll(await screen.findByRole('list', { name: 'Fixes for FW-HQ' }))
     expect(await screen.findByRole('link', { name: 'CVE-2026-123159' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'CVE-2024-21762' })).toBeInTheDocument()
     const search = screen.getByRole('searchbox', { name: "Search this device's findings" })
@@ -447,9 +470,10 @@ describe('findings: the device page\'s Findings tab', () => {
     sessionStore.set({ userId: 'u-admin' })
     renderApp('/devices/a-srvfile?tab=findings')
     expect(await screen.findByText('No open findings on this device.')).toBeInTheDocument()
-    // only a question waits: the badge says so and leads to it, as the line under the card does
-    expect(await screen.findByRole('link', { name: '1 question waits for your answer' })).toHaveAttribute('href', '/findings?tab=input&device=a-srvfile')
-    expect(screen.getByRole('link', { name: 'Needs your input' })).toHaveAttribute('href', '/findings?tab=input&device=a-srvfile')
+    // only possible findings wait (the version of SQL Server decides 4 CVEs): they are on this tab, after the open findings
+    const section = await screen.findByRole('region', { name: 'Not decided' })
+    expect(await within(section).findByText('4 CVEs not decided', { selector: '[role="status"]' })).toBeInTheDocument()
+    expect(within(section).getByRole('button', { name: 'Add the version of Microsoft SQL Server on SRV-FILE' })).toBeInTheDocument()
   })
 })
 
@@ -592,6 +616,26 @@ describe('findings: "I updated <software>" (S-MIT-1, item 14)', () => {
     await userEvent.type(within(dlg).getByLabelText('New version'), '7.4.5')
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save and check' }))
     expect(await within(dlg).findByText('FortiOS 7.4.5 is already on SRV-AD. Remove the older FortiOS on the device page instead.')).toBeInTheDocument()
+  })
+
+  it('a version the device itself states otherwise is said back once, and "Save anyway" keeps it', async () => {
+    const sent: unknown[] = []
+    server.use(device('manual'), http.patch('*/api/v1/inventory/devices/:id/software/:sid', async ({ request }) => {
+      const body = await request.json() as { confirm?: boolean }
+      sent.push(body)
+      if (!body.confirm) return HttpResponse.json({ error: { code: 'contradicts_device', message: 'The device itself reports FortiOS 7.2.0 (its SNMP answer, 27 Nov 2026), not 7.4.5.' } }, { status: 409 })
+      findingsStore.update((l) => l.map((f) => (f.id === 'f-3' ? { ...f, status: 'not_relevant' as const, resolved_by: 'system' } : f)))
+      return HttpResponse.json({ ok: true, changed: true })
+    }))
+    renderApp('/findings/f-3')
+    await userEvent.click(await screen.findByRole('button', { name: 'I updated FortiOS' }))
+    const dlg = await screen.findByRole('dialog', { name: 'I updated FortiOS' })
+    await userEvent.type(within(dlg).getByLabelText('New version'), '7.4.5')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save and check' }))
+    expect(await within(dlg).findByText(/^The device itself reports FortiOS 7\.2\.0/)).toBeInTheDocument()
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save anyway' }))
+    expect(await within(dlg).findByRole('status')).toHaveTextContent(/^Version 7\.4\.5 saved\./)
+    expect(sent).toEqual([{ version: '7.4.5' }, { version: '7.4.5', confirm: true }])
   })
 
   it('software a scan reads: the button is "Check this device now" itself, with its busy state, no detour', async () => {

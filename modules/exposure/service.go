@@ -35,10 +35,16 @@ type Config struct {
 	Gateway   Gateway      // nil: the page makes no claim about which device answers the open ports
 	// Appliances nil: an appliance a port names (appliance.go) is not tied to inventory devices; its Devices stay null.
 	Appliances Appliances
-	Services   ServiceScanner  // nil: every scan of an IP says service identification is not set up (INV-19)
-	Templates  TemplateScanner // nil: every scan of an IP says the safe exploited-vulnerability templates are not set up (INV-23)
-	Web        WebScanner      // nil: every scan says the passive web scan (ZAP) is not set up (INV-24)
-	Greenbone  GreenboneHost   // nil: the setting and every scan of an IP say NotAvailableGreenbone, "OpenVAS is not available on this box." (INV-25)
+	Services   ServiceScanner // nil: every scan of an IP says service identification is not set up (INV-19)
+	// Liveness checks, before each engine step and before the results are written, that the ports seen open earlier in the scan still
+	// accept a TCP connection (probes.go); nil: no check.
+	Liveness  Liveness
+	Templates TemplateScanner // nil: every scan of an IP says the safe exploited-vulnerability templates are not set up (INV-23)
+	Web       WebScanner      // nil: every scan says the passive web scan (ZAP) is not set up (INV-24)
+	Greenbone GreenboneHost   // nil: the setting and every scan of an IP say NotAvailableGreenbone, "OpenVAS is not available on this box." (INV-25)
+	// Path calibrates the vantage of each run (INV-44): what the box's own network answers on a port for an address that is never
+	// routed, and whether a target's answer on such a port is its own; nil: no check, every open port is taken as the target's.
+	Path PathChecker
 	// DomainFence nil: a domain's deep scan reaches only the box's own verified IP; every other public address of its names
 	// gets a "needs the domain fence" line and nothing more than the by-name checks.
 	DomainFence DomainFence
@@ -54,9 +60,13 @@ type Config struct {
 	// Schedules is the box's schedule service (core/schedule): each target's scan schedule is ScheduleKey(id). nil: no target is
 	// scanned by itself.
 	Schedules *schedule.Service
-	// Alert sends what a scan found new (a newly open port, a new issue) to the alert channels; nil sends nothing (the page shows it).
-	Alert    func(ctx context.Context, a Alert) error
-	Location *time.Location // the day of a snapshot and the times of messages when Zone gives none (nil: time.Local)
+	// Alert sends what a scan found new that is exploited in the wild (an issue that carries such a CVE) to the alert channels; nil
+	// sends nothing (the page shows it).
+	Alert func(ctx context.Context, a Alert) error
+	// Exploited says which CVEs are exploited in the wild: the rule a finding's alert follows (cmd/vedette reads it with findings'
+	// urgency over feeds' facts). nil: no CVE counts as exploited, so no scan news alerts; it is all in the daily summary (NewSince).
+	Exploited func(ctx context.Context, cves []string) (map[string]bool, error)
+	Location  *time.Location // the day of a snapshot and the times of messages when Zone gives none (nil: time.Local)
 	// Zone is the organization's time zone, read at every use (a change applies at once); nil, or a nil answer, is Location. The day of
 	// a snapshot is a day of the customer's calendar: two scans of one local day are one snapshot, never two that read as the same day.
 	Zone  func(ctx context.Context) *time.Location
@@ -75,14 +85,15 @@ type Service struct {
 	mu     sync.RWMutex
 	runner Runner
 
-	runMu       sync.Mutex           // guards execs, lastOutside, off, closed, feedSync, feedSyncAt and syncDone
-	feedSync    bool                 // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
-	feedSyncAt  time.Time            // when that feed update started
-	syncDone    chan struct{}        // closed when the feed update that runs ends
-	off         bool                 // the module is switched off (ModuleSwitched): no scan is queued
-	closed      bool                 // the box is shutting down (Close)
-	execs       map[string]*scanExec // the scans this process executes now (and the ones ScanNow waits for), by run id
-	lastOutside time.Time            // when the box last asked Shodan (OutsideEvery; kept in memory, a restart forgets it)
+	runMu       sync.Mutex             // guards execs, grants, lastOutside, off, closed, feedSync, feedSyncAt and syncDone
+	feedSync    bool                   // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
+	feedSyncAt  time.Time              // when that feed update started
+	syncDone    chan struct{}          // closed when the feed update that runs ends
+	off         bool                   // the module is switched off (ModuleSwitched): no scan is queued
+	closed      bool                   // the box is shutting down (Close)
+	execs       map[string]*scanExec   // the scans this process executes now (and the ones ScanNow waits for), by run id
+	grants      map[string]*pressGrant // the host's grants of the disruptive rules asked for at a person's press, by run id (zapgrant.go)
+	lastOutside time.Time              // when the box last asked Shodan (OutsideEvery; kept in memory, a restart forgets it)
 
 	checkMu    sync.Mutex           // guards lastCheck
 	lastCheck  map[string]time.Time // when each domain target's ownership was last checked by a person (DomainCheckEvery; in memory, a restart forgets it)
@@ -197,7 +208,7 @@ func (s *Service) loc() *time.Location {
 const clockSlack = 5 * time.Minute
 
 // clampTS returns t, or now when t lies more than clockSlack after now: a time written while the clock was ahead (a wrong RTC
-// that NTP corrected) must neither keep an IP valid for longer than 30 days nor stop a check from being due.
+// that NTP corrected) must neither keep a proof valid for longer than ValidDays nor stop a check from being due.
 func clampTS(t, now time.Time) time.Time {
 	if t.After(now.Add(clockSlack)) {
 		return now
@@ -205,14 +216,52 @@ func clampTS(t, now time.Time) time.Time {
 	return t
 }
 
-func (t Target) expiresAt(now time.Time) time.Time {
-	if t.Kind != KindIP || t.VerifiedAt.IsZero() {
+// provedAt is when the proof of t last passed (INV-4): verified_at, which every pass renews, or the time of a passing last check
+// when that is later (a domain verified by an older release kept its first verification there). Zero while unproved or withdrawn.
+func (t Target) provedAt(now time.Time) time.Time {
+	if t.VerifiedAt.IsZero() {
 		return time.Time{}
 	}
-	return clampTS(t.VerifiedAt, now).Add(ValidDays * 24 * time.Hour)
+	at := clampTS(t.VerifiedAt, now)
+	if t.LastCheck != nil && t.LastCheck.OK {
+		if c, err := parseTS(t.LastCheck.At); err == nil && clampTS(c, now).After(at) {
+			at = clampTS(c, now)
+		}
+	}
+	return at
 }
 
-// validity of an IP at now; the empty string for a domain or an IP that was never verified.
+// ownProof is the proof the executors' own-IP fences take t on (the scan worker's, the host's ZAP fence): for an IP the box found as
+// its own egress (box_egress), the latest sighting (provedAt), from which it stays proven for ValidDays also while the box goes out
+// through another line; zero for every other target (a domain, a typed IP: their proof is a record, a file or a name, which the
+// executors check themselves). A sighting stored more than clockSlack after now (written while the clock was ahead) is no proof:
+// provedAt takes it as now, which would let the executors skip their own sighting on a time nobody knows; they ask for one instead.
+func (t Target) ownProof(now time.Time) time.Time {
+	if t.Kind != KindIP || t.Typed || t.Method != methodBoxEgress {
+		return time.Time{}
+	}
+	ahead := func(at time.Time) bool { return at.After(now.Add(clockSlack)) }
+	if ahead(t.VerifiedAt) {
+		return time.Time{}
+	}
+	if t.LastCheck != nil && t.LastCheck.OK {
+		if c, err := parseTS(t.LastCheck.At); err == nil && ahead(c) {
+			return time.Time{}
+		}
+	}
+	return t.provedAt(now)
+}
+
+// expiresAt is when the proof of t runs out: ValidDays after it last passed, whatever the checks since said (INV-1, INV-4).
+func (t Target) expiresAt(now time.Time) time.Time {
+	at := t.provedAt(now)
+	if at.IsZero() {
+		return time.Time{}
+	}
+	return at.Add(ValidDays * 24 * time.Hour)
+}
+
+// validity of a proof at now; the empty string for a target that was never verified.
 func (t Target) validity(now time.Time) string {
 	exp := t.expiresAt(now)
 	switch {
@@ -245,25 +294,23 @@ func (t Target) status(now time.Time) string {
 	return statusVerified
 }
 
-// blocked says why the target cannot be scanned now; empty when it can (INV-1). It judges the stored
-// state: the DNS TXT record is looked up again by CheckScannable and Scan, right before a scan.
+// blocked says why the target cannot be scanned now; empty when it can (INV-1). It judges the stored state: never proved (or the
+// proof withdrawn), a proof that has not passed for ValidDays, no commitment. A later check that did not find the proof (a lookup that
+// failed, a record or file that is gone, an IP the box no longer goes out through) is a warning on the target inside those days, never
+// a reason: the check right before a scan (gate) records it and renews the proof when it passes.
 func (t Target) blocked(now time.Time) BlockedReason {
 	switch {
 	case t.VerifiedAt.IsZero():
 		return BlockedUnverified
 	case t.validity(now) == validityExpired:
 		return BlockedExpired
-	case t.Kind == KindDomain && (t.LastCheck == nil || !t.LastCheck.OK):
-		return BlockedTxtMissing
-	case t.Typed && (t.LastCheck == nil || !t.LastCheck.OK):
-		return BlockedProofMissing
 	case !t.Commitment.current():
 		return BlockedNoCommitment
 	}
 	return ""
 }
 
-func (s *Service) view(t Target, all []Target, latest map[string]latestResult, live map[string]string, c checks, now time.Time) TargetView {
+func (s *Service) view(t Target, all []Target, latest map[string]latestResult, live map[string]string, now time.Time) TargetView {
 	v := TargetView{
 		ID: t.ID, Kind: t.Kind, Value: t.Value, Status: t.status(now), Token: t.Token,
 		LastCheck: t.LastCheck, Commitment: t.Commitment, CreatedAt: store.FormatTS(t.CreatedAt),
@@ -294,15 +341,11 @@ func (s *Service) view(t Target, all []Target, latest map[string]latestResult, l
 		v.Origin = "box"
 	}
 	v.IPProof = ipProofHintOf(t, all)
-	if n := t.ipNext(now); !n.IsZero() {
+	if n := t.proofNext(now); !n.IsZero() {
 		x := store.FormatTS(n)
 		v.NextCheckAt = &x
 	}
-	b := t.blocked(now)
-	if b == "" && t.Kind == KindIP && !t.Typed && c.paused(t) {
-		b = BlockedNotCurrent // the latest full check did not see this IP (INV-13): the same answer the scan gate gives
-	}
-	if b != "" {
+	if b := t.blocked(now); b != "" {
 		v.BlockedReason = &b
 	} else {
 		v.Scannable = true
@@ -323,8 +366,8 @@ func (s *Service) view(t Target, all []Target, latest map[string]latestResult, l
 }
 
 // scanState says where a target stands for scanning (TargetView.scan_state): scanning while a scan of it runs, queued while one waits,
-// then why it cannot be scanned (unproved: no proof now, expired: its 30 days ran out, paused: the box no longer goes out through the
-// IP, needs_terms: the scan confirmation is missing), else ready.
+// then why it cannot be scanned (unproved: no proof, or it was withdrawn; expired: its 90 days ran out; needs_terms: the scan
+// confirmation is missing), else ready. "paused" is no longer given: an IP the box does not go out through now stays scannable (INV-13).
 func (s *Service) scanState(st string, v TargetView) string {
 	switch {
 	case st == "running" || st == "stopping":
@@ -337,8 +380,6 @@ func (s *Service) scanState(st string, v TargetView) string {
 	switch *v.BlockedReason {
 	case BlockedExpired:
 		return "expired"
-	case BlockedNotCurrent:
-		return "paused"
 	case BlockedNoCommitment:
 		return "needs_terms"
 	}
@@ -383,13 +424,10 @@ func (s *Service) Targets(ctx context.Context) ([]TargetView, error) {
 	if err != nil {
 		return nil, fmt.Errorf("exposure: listing targets: %w", err)
 	}
-	c, err := s.loadChecks(ctx, db)
-	if err != nil {
-		return nil, fmt.Errorf("exposure: listing targets: %w", err)
-	}
+	now := s.clock()
 	out := make([]TargetView, 0, len(ts))
 	for _, t := range ts {
-		out = append(out, s.view(t, ts, latest, live, c, c.now))
+		out = append(out, s.view(t, ts, latest, live, now))
 	}
 	return out, nil
 }
@@ -426,15 +464,11 @@ func (s *Service) targetView(ctx context.Context, q querier, id string) (TargetV
 	if err != nil {
 		return TargetView{}, fmt.Errorf("exposure: reading target: %w", err)
 	}
-	c, err := s.loadChecks(ctx, q)
-	if err != nil {
-		return TargetView{}, fmt.Errorf("exposure: reading target: %w", err)
-	}
 	all, err := listTargets(ctx, q)
 	if err != nil {
 		return TargetView{}, fmt.Errorf("exposure: reading target: %w", err)
 	}
-	return s.view(t, all, latest, live, c, c.now), nil
+	return s.view(t, all, latest, live, s.clock()), nil
 }
 
 // ---- adding, deleting, committing ----

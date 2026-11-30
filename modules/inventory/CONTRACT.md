@@ -9,8 +9,8 @@ inventory service; everything else reads devices and software lines through inve
 
 | Route | Minimum role |
 |---|---|
-| `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv` | viewer |
-| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}`, `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
+| `GET /inventory/devices`, `/inventory/devices/{id}`, `/inventory/devices/{id}/sources`, `/inventory/possible-same`, `/inventory/catalog`, `/inventory/export.csv`, `/inventory/import-template.csv`, `/inventory/removed` | viewer |
+| `POST /inventory/devices`, `POST /inventory/box/check` (the box reads its own packages now), `PATCH`/`DELETE /inventory/devices/{id}` (`?agent=stop` admin, INV-59), `DELETE /inventory/removed/{id}`, `POST /inventory/devices/{id}/approve`, `…/suspicious`, `…/ignore`, `…/software`, `…/differs/{field}/use`, `…/differs/{field}/keep`, `PATCH`/`DELETE /inventory/devices/{id}/software/{sid}`, `POST /inventory/import`, `PUT /inventory/notify-new` | operator |
 | `GET`/`PUT /inventory/settings`, `PUT /inventory/devices/{id}/sources`, `POST /inventory/devices/{id}/merge`, `GET /inventory/devices/{id}/merge-preview`, `POST /inventory/devices/{id}/split`, `POST /inventory/devices/{id}/keep-separate` | admin |
 
 The other `/inventory/*` routes belong to the modules that serve them: `/inventory/agents/*` (agent-intake), `/inventory/snmp/*`
@@ -77,13 +77,21 @@ detail is in its doc comment.
 **Software lines**
 - **INV-54** One `inv_software` row per installed software line: unique on (device, `product_key`, `line`); the id never changes
   (a version move is an update with a `version_changed` event). Readings per source are `inv_software_reading`; history is the
-  append-only `inv_software_event`. Removal is a state; a removed line is deleted after 400 days.
+  append-only `inv_software_event`. Removal is a state; a removed line is deleted after 400 days. Of a product whose trains install
+  side by side, a reading without a release and a train are one line (`lineOf`, and `joinTrains` for lines stored apart before):
+  a reading without a release joins the device's line of a train of the product, and the first train read of a line that holds
+  only readings without a release becomes its train in place (id kept).
 - **INV-52** The effective reading is written only by `Resolve` (`resolve.go`), in every write path: a person's entry holds until
   a reading first seen after it, or an agent's report after it, reads a newer release (history `entry_lapsed`, audit
   `inventory.software_correction_lapsed`); a source that reads another release after the entry that is not newer leaves it, said
   once per source and release (history `entry_kept`, audit `inventory.software_correction_kept`); otherwise the strongest source,
-  newest release among equals. A version is stored as its product's version scheme writes it (`statedRelease`: ESXi "8.0 U3" is "8.0.3" with its
-  build in the name, DSM "7.2.1-69057 Update 5" is "7.2.1-69057-5", Debian's "X+reallyY" is Y). The selfcheck
+  newest release among equals. A person's entry without a version names the product, never its release: when a source (not nmap's
+  guess) reads a release of the line, that source's release is the line's value under the person's name for it, the entry stays
+  a reading (the line stays the person's, `personsLine`), and nothing asks the person for a version the device states. A version is stored as its product's version scheme writes it (`statedRelease`: ESXi "8.0 U3" is "8.0.3" with its
+  build in the name, DSM "7.2.1-69057 Update 5" is "7.2.1-69057-5", Debian's "X+reallyY" is Y), and a version with a token beside
+  the release as that release (`releaseOf`, `core/versionscheme` `Reported`: a word before it "zx 5.4.2", a tag's "v2.3.1", a build
+  in parentheses "4.2.9 (31207)"; a qualifying word such as "beta" or a rest that is not a release is kept as given); its train is
+  the release's, and the source's text stays in the reading's item. The selfcheck
   `inventory.line_value_is_the_resolvers` recomputes `Resolve` on every line, and `inventory.line_is_the_train_of_its_readings` checks
   that every reading's release is of its line's train (`selfcheck.go`).
 - **INV-58** A line's product and train are what the product catalogue of the running build says of what its sources sent. Each
@@ -97,9 +105,29 @@ detail is in its doc comment.
 - **INV-24** Agent readings (osquery, Wazuh) not reported again for 30 days are deleted (the job counts only while inventory and
   agent-intake are on).
 - **INV-28** `inv_source` records when each source first reported (the "still learning" window). An agent's packaged row keeps the
-  full package version and source package for distribution matching.
+  full package version and source package for distribution matching. An agent's reading (osquery, Wazuh, the box) also keeps who built
+  the package (`inv_software_reading.pkg_meta`, `pkgmeta.go`: `core/observe.PkgMeta` cleaned at the boundary by `PkgMeta.Clean`: origin
+  `distribution`/`vendor`, archive label, repo host, maintainer domain, rpm vendor, homepage host; never a name or an e-mail address;
+  NULL when none). It moves with the reading (`itemEvidence`), is cleared by a list without it, is never stored for a sensor, and
+  stays on the box (PRIVACY.md "Who built each package"). The matcher's input carries its origin (`MatchSoftware.PkgOrigin`:
+  `distribution`, `vendor` or "" when not known) and the metadata as kept (`MatchSoftware.Meta`, cleaned again when read).
+  `TestReadingKeepsWhoBuiltThePackage`, `TestMatchInputCarriesWhoBuiltThePackage`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person can mark a line not installed; it holds until a reading first seen after the mark.
+- **INV-41a** What a person gives a line is a claim checked against the line's evidence (`Edit`, `checkClaim`), never trusted or
+  dropped silently: a package release only on a distribution package (`packageLine`: the device's OS names a Linux distribution, or a
+  source read the line from a package database or with a package release; or the text is itself a distribution's release,
+  `pkgrel.Release`), else 400 `not_a_package` (firmware such as Junos OS has one release string); a version the device itself states
+  as another release (its agent, its SNMP answer, the OS it states over LLDP; `pkgrel.Same` false) is refused once with that evidence
+  (409 `contradicts_device`) and kept only with `confirm`; clearing the version of a line a source reads a release of is refused
+  with that reading, who read it and when (409 `version_read`, `checkClear`: an entry without a version never hides it, INV-52); an edit that changes nothing writes nothing (no reading re-stamped, no
+  event, no audit row, no rematch) and answers `changed: false`. Every version a person gives has its author, also when the device is
+  added by hand or imported (`createManual`, `set_by`). `SoftwareLine.package_line` tells the dialog which value to ask. A history row
+  never reads "X → X": a package release equal to the version is not a version change (`settleLine`). The job `entry-cleanup`
+  (`CleanStoredClaims`) brings entries stored before these rules to them once: a stray package release on a line that is no package
+  is dropped, an entry with no author gets `UnknownAuthor` ("unknown (entered before this release)"); one audit row
+  `inventory.entry_cleaned` per entry, the device matched again. `TestEdit_ClaimsAreCheckedAgainstTheLine`,
+  `TestCleanStoredClaims_DropsStrayPackageReleasesAndNamesLostAuthors`, `cmd/vedette/versionentry_matrix_test.go`.
 - **INV-42** nmap's OS guess is stored and shown but never matched, and is used only when nothing better names the OS.
 - **INV-44** What a device states about itself (LLDP on its own vendor's card, SNMP) ranks above a scan's guess.
 - **INV-45** An OS or firmware a person declared is a software line the matcher reads as the device's OS, and a stored decision on
@@ -118,10 +146,46 @@ detail is in its doc comment.
   device, off for one added by hand). A change is audited.
 - **INV-56** The agent source can be switched off per device; while off, every agent's data for that device is refused.
 - **INV-55** A device's three sources (network scan, SNMP, agent) and their states are decided on the server
-  (`GET /inventory/devices/{id}/sources`).
-- **INV-9** A device a sensor finds is not approved and is listed under To review; `inventory.asset.discovered` is always emitted.
-- **INV-49** A device with only private Wi-Fi addresses that shows nothing to look at is listed but not To review and sends no
-  new-device notice; once it shows a reason, its review is sticky (`review_earned_at`).
+  (`GET /inventory/devices/{id}/sources`). The agent row says `cert_changed` (red, button: the install command again) when the
+  device's agent pins a certificate authority the box no longer has (a reinstall or a data purge made a new one): the box heard
+  the device's address refuse its certificate at least twice in the last two hours (`Config.TLSRefusals`: osquery's "bad record
+  MAC" or the alert unknown_ca, never a browser's refusal; kept in memory since the start, `refused` says since when and how
+  often), or its osquery agent is quiet or never reported and was last seen before the CA in use began (`Config.TrustSince`).
+  An agent that reports, a Wazuh agent and the box itself never say it; a person's off switch wins.
+- **INV-9** A device a sensor finds is not approved and is never in the Devices list until a person adds it (or its agent's first
+  report does, INV-25); `inventory.asset.discovered` is always emitted. One rule gives every device its state (`DeviceState`,
+  `stateSQL` in `quiet.go`): ignored, added (approved), seen (INV-49) or review. The Devices list (`approved=true`), To review and
+  its Seen briefly group (`approved=false`), the row and page text (`Device.state`), the counts and `ToReviewIDs` all read it,
+  as endpoint tools keep discovered devices apart from the ones people manage. `DeviceCounts` (Home's devices tile) counts the
+  added devices the Devices list holds, and To review. `TestContract_DeviceLifecycleMatrix`.
+- **INV-49** A device with only private Wi-Fi addresses that shows nothing to look at (state seen) is in To review's collapsed Seen
+  briefly group, outside the To review count and with no new-device notice; once it shows a reason, its review is sticky
+  (`review_earned_at`).
+- **INV-59** A device a person removed stays removed (`DeleteDevice`, `removed.go`): its row goes with everything known about it,
+  and what identified it stays (`inv_removed`, `inv_removed_id`): its MACs that are no private (rotating) one; for a device with no MAC
+  at all, its addresses. One admission check (`admit`) decides every way a sighting reaches a device: `resolve` calls it first for
+  every observation and list (passive, scans, SNMP, Wazuh, software and services lists), and again where a found device would be made
+  (`resolve`'s insert, `ownDevice`). A sighting that names a kept card (its hint's MAC, or a mac value the same report states, as
+  Wazuh and an agent by address send it) reaches nothing, so it neither makes a device nor binds the card to one; one with no card
+  makes no device at a kept address (another machine given the address is a new device), nor at the address a removed device was
+  last shown at (a device check that was running when it was removed). A list (software, services) with neither a card nor an agent
+  key never makes a device: it only attaches to the device its report's observations made (a list is what a device runs, not who it
+  is), so a Wazuh list from the removed machine's new DHCP address makes nothing. No device takes a kept card as its MAC from an
+  observation stored before the removal (`RecomputeAsset`). An osquery agent's report is a person's act: admitted, and it forgets the
+  removals of its cards and of the address where it makes the device, so the Removed list does not name it (audit
+  `inventory.removal_forget`). By design a re-enrolled agent (the person ran the install command again) brings a removed device back,
+  and so does any enrolled node that reports the card: a node is a credential a person handed out. A stopped agent on a shared token
+  cannot enrol again (`RemovedAgent`, agent-intake INV-28). A kept card is in `KnownMACs`, so a sweep spends no new-device budget on it. Merge and split
+  only move identifiers between devices that exist, and an SNMP read with a device hint carries no MAC, so neither can bring one
+  back. A person undoes a removal by forgetting it (`GET /inventory/removed`, `DELETE /inventory/removed/{id}`) or by adding a device by
+  hand at a kept address, which forgets only removals kept by that address (a removed card stays out though the address is reused).
+  It does not expire. With an agent bound to the device and the Agents module on, the person chooses (`?agent=`): `stop` (admin)
+  hands the agent to agent-intake inside the delete (`lifecycle.Delete.StopAgent`) and keeps the machine's enrolment on a shared
+  token; `keep` leaves the agent running and keeps nothing, since its next report adds the device back. With the module off there is
+  no choice (`Detail.agent` false) and the device is kept out as one with no agent. The audit row `inventory.delete` names the choice.
+  `TestContract_INV59_ARemovalKeepsTheDeviceOut`, `TestContract_INV59_EveryWayBackIsChecked`,
+  `TestContract_INV59_AnAgentOfAModuleThatIsOffIsNoChoice`, `TestMigrationRemovedKeepsTheStoredDevices`, agent-intake
+  `TestContract_RemovingADeviceWithAnAgent`.
 - **INV-25** An osquery machine's first report approves the device it enrolled for (`ApproveEnrolled`, called by agent-intake).
 - **INV-26** `approved_at` is set by a person's approval or an agent's first report. One naming rule gives every device its shown
   name (`DisplayName`): a maker that only a network scan or the passive sensor reports is the network card's (MAC prefix), so
@@ -134,7 +198,7 @@ detail is in its doc comment.
 - **INV-46** A device's manual-source time is when a person last entered something, never a report.
 - **INV-47** A value a person entered keeps winning; the device page says when a trusted source reads another (`detected_differs`),
   and the person can use it or keep theirs (`inv_detected_keep`).
-- **INV-11** Deleting a device deletes its findings (the count is shown first).
+- **INV-11** Deleting a device deletes its findings (the count is shown first); the removal stays (INV-59).
 - **INV-27** Device kinds come from `content/devicetypes/types.json`; each kind acts as one of the base kinds for fragility and
   scanning.
 - **INV-20** `TrustedKind` is true for a kind from a person or an agent, or from SNMP/nmap on an approved device.
@@ -167,7 +231,8 @@ detail is in its doc comment.
   resolves every touched line (INV-52). An OS guess is stored without a match key (POST-2d); an item with a CPE but no key takes the
   curated product of that CPE (POST-2c).
 - **PRE-2b / POST-2b** `ReplaceServices`, `AddServices`: a hint with a MAC or an IPv4; the device is found by MAC, then IP, or
-  created unapproved.
+  created unapproved; a list by address only with no agent key attaches to an existing device and creates none (INV-59), as for
+  `ReplaceSoftware`.
 - **PRE-3 / POST-3** `ScanPolicy`: whether discovery may scan a device, at what rate, and why (INV-5, 7, 8); never the box.
   `VulnScanPolicy` (PRE-3b): `explicit` only when a person picked exactly this device. POST-3c/3d: the careful and fragile flags.
 - **PRE-4 / POST-4** `PATCH /inventory/devices/{id}`: operator; a kind or fragile edit adds a manual observation; a name sets
@@ -202,9 +267,9 @@ and to the feeds events (re-match: `feeds.vuln.new_kev`, `feeds.vuln.updated`, `
 
 - **Depends on**: `core`, `feeds` (the `KEV` port for matching and the catalogue; with feeds off the catalogue uses
   `content/catalog/kev-products.json` and matches nothing). Optional: agent-intake (`WazuhAgentAddresses`), honeypot (`DecoyIPs`), findings (`DeviceStatuses`).
-- **Used by** (adapters in `cmd/vedette`): findings (`MatchInput`, `SoftwareLines`, `DeviceRefs`, `AssetIDs`), sensor-active
+- **Used by** (adapters in `cmd/vedette`): findings (`MatchInput`, `SoftwareLines`, `DeviceRefs`, `AssetIDs`, `ToReviewIDs`), sensor-active
   (`ScanPolicy`, `AddressMap`, `KnownMACs`), scan (`VulnScanPolicy`, `Checks`), feeds (`AddManualDevice`,
-  `DevicesRunning`), agent-intake (`ApproveEnrolled`, `AgentDevice`), the selfcheck (`ReadIgnoredIDs`, `ReadDeviceIDs` on its read-only handle), response, ai and logs (`DevicesOfKind`), reports, ai,
+  `DevicesRunning`), agent-intake (`ApproveEnrolled`, `AgentDevice`, `RemovedAgent`), the selfcheck (`ReadIgnoredIDs`, `ReadDeviceIDs` on its read-only handle), response, ai and logs (`DevicesOfKind`), reports, ai,
   honeypot and the exposure gateway (`AllDevices`), notify and audit names (`DeviceRefs`), core setup (`SetupScope`), the reach
   audit (`Catalog.Curated`).
 

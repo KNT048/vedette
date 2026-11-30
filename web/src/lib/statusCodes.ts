@@ -14,8 +14,8 @@ export type FindingResolution = (typeof FINDING_RESOLUTIONS)[number]
 export const FINDING_STATUSES = [...OPEN_FINDING_STATUSES, ...FINDING_RESOLUTIONS] as const
 export type FindingStatusCode = (typeof FINDING_STATUSES)[number]
 
-/** A device's badge: its most urgent open finding status, else needs_input when only questions wait for a person. */
-export const DEVICE_STATUSES = [...OPEN_FINDING_STATUSES, 'needs_input'] as const
+/** A device's badge: its most urgent open finding status, else possible when only questions wait for a person. */
+export const DEVICE_STATUSES = [...OPEN_FINDING_STATUSES, 'possible'] as const
 export type DeviceStatusCode = (typeof DEVICE_STATUSES)[number]
 
 /** An incident's handling state: new until a person acknowledges or resolves it (or the box closes it). */
@@ -26,3 +26,7 @@ export type IncidentStatusCode = (typeof INCIDENT_STATUSES)[number]
  *  work left until what it names (the scan window, another run); running and stopping hold the lane; the last four are final. */
 export const RUN_STATUSES = ['queued', 'waiting', 'running', 'stopping', 'done', 'partial', 'failed', 'stopped'] as const
 export type RunStatusCode = (typeof RUN_STATUSES)[number]
+
+/** A step's state (core/run StepStatuses): the run states, and skipped for a step that did not run (its note says why). */
+export const STEP_STATUSES = [...RUN_STATUSES, 'skipped'] as const
+export type StepStatusCode = (typeof STEP_STATUSES)[number]

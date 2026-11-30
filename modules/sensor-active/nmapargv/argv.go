@@ -1,4 +1,4 @@
-// Package nmapargv builds and checks the only eleven nmap command lines Vedette ever runs.
+// Package nmapargv builds and checks the only twelve nmap command shapes Vedette ever runs.
 // It is a leaf: standard library only (plus core/localnet and core/egressip for which addresses are local or public,
 // and modules/scan/commonports for the external shape's ports, all standard library only), no database and
 // no core/exec, because the sensor binary links it and
@@ -19,10 +19,10 @@ import (
 	"github.com/knt048/vedette/modules/scan/commonports"
 )
 
-// Kind says which of the eleven nmap command lines is built.
+// Kind says which of the twelve nmap command shapes is built.
 type Kind int
 
-// The eleven kinds, one per command shape.
+// The twelve kinds, one per command shape.
 const (
 	Sweep    Kind = iota // host discovery: -sn
 	Normal               // service and OS identification
@@ -46,12 +46,17 @@ const (
 	// it before it hands each job out, the worker again before nmap.
 	External
 	// ExternalFull is the deep scan of the box's own verified public IP once an administrator accepted the target's testing terms
-	// (exposure FULL-1): every TCP port (-p-), -sV, and nmap's "default", "safe" and "vuln" scripts without the
-	// "dos", "brute", "external" and "broadcast" ones (FullScripts), at FullRate, bounded by FullHostTimeout. Same target rule
-	// and the same two own-IP fences as External.
+	// (exposure FULL-1): -sV and nmap's "default", "safe" and "vuln" scripts without the "dos", "brute", "external" and "broadcast"
+	// ones (FullScripts), at FullRate. It has two lines: on the open ports the scan's ExternalFullPorts run found (-p, 1..
+	// commonports.MaxBelievableOpen ascending ports, bounded by FullListHostTimeout; the job carries the ports), or, the line of
+	// before for a worker that does not run ExternalFullPorts, on every TCP port (-p-) in one run bounded by FullHostTimeout. Same
+	// target rule and the same two own-IP fences as External.
 	ExternalFull
-	// ExternalDisruptive is ExternalFull with the "dos" and "brute" scripts too (DisruptiveScripts): only with the terms' extra
-	// tick, off by default.
+	// ExternalDisruptive is the last step of a deep scan whose run allows the disruptive checks (the terms' extra tick, a person's
+	// scan): the "dos" and "brute" scripts and the login and crash checks (DisruptiveScripts) on the open ports the scan's ExternalFull
+	// run found (-p, 1..commonports.MaxBelievableOpen ascending ports), with -sV so the scripts' port rules know the services, at
+	// FullRate, bounded by DisruptiveHostTimeout. It runs after every other step of the scan, so a ban or an overloaded firewall
+	// costs only this step. Like PortVersions its -p list varies (FlagsFor): the job carries the ports.
 	ExternalDisruptive
 	// AllPorts is the weekly scan of every TCP port of one LAN device that is not fragile: port discovery only
 	// (-sS -p-, no -sV, no script, no -O), at most AllPortsMaxRate packets a second, --max-retries 1, bounded by AllPortsHostTimeout.
@@ -65,10 +70,14 @@ const (
 	// ports the weekly run found open that the normal scan does not cover, at the normal LAN rate. It is the only shape whose -p
 	// list varies: the job carries the ports (sensor protocol, nmap jobs, "ports").
 	PortVersions
+	// ExternalFullPorts is the first run of a deep scan: the port scan of every TCP port (-sS -p-, no -sV, no script, no -O) of the
+	// target ExternalFull then reads on its open ports only, at FullRate (or GentleRate), --max-retries 2, bounded by
+	// FullPortsHostTimeout. It is a full shape: the deep-scan fences, the terms check and the worker's full capability apply to it.
+	ExternalFullPorts
 )
 
 // kinds is every Kind, in the order Validate and KindOf try them.
-var kinds = []Kind{Sweep, Normal, Gentle, Versions, GentleTitles, External, ExternalFull, ExternalDisruptive, AllPorts, Extra}
+var kinds = []Kind{Sweep, Normal, Gentle, Versions, GentleTitles, External, ExternalFull, AllPorts, Extra, ExternalFullPorts}
 
 // MaxPortVersions is the most ports one PortVersions run reads: -sV and the scripts time themselves (--max-rate does not
 // bound them), so the weekly follow-up stays as small as a normal scan of a device with a few services.
@@ -162,10 +171,21 @@ const (
 	// port scan is 11 minutes; 300 SYNs of 60 bytes a second are 144 kbit/s, nothing for the link, and the router drops most of
 	// them in its firewall.
 	FullRate = 300
-	// FullHostTimeout bounds one full run: port scan (at most 11 min), -sV and the scripts. exposure's step bound of a deep scan
-	// (FullServicesTimeout there) is this plus the waits around it; cmd/vedette holds the two together in a test.
+	// FullHostTimeout bounds the one-run full line (every port with -sV and the scripts, for a worker that does not run
+	// ExternalFullPorts): port scan (at most 11 min), -sV and the scripts. exposure's step bound of a deep scan (FullServicesTimeout
+	// there) is this plus the waits around it; cmd/vedette holds the two together in a test.
 	FullHostTimeout = 60 * time.Minute
 	fullHostTimeout = "60m"
+	// FullPortsHostTimeout bounds the deep scan's port scan (ExternalFullPorts): at most 3 × 65535 probes, 11 minutes at FullRate and
+	// 33 at GentleRate when every port is dropped, with room for nmap slowing down on a lossy path.
+	FullPortsHostTimeout = 36 * time.Minute
+	fullPortsHostTimeout = "36m"
+	// FullListHostTimeout bounds the full line on the open ports (at most commonports.MaxBelievableOpen): a short port scan of the
+	// list, -sV (with --version-all at most about 18 minutes for 40 ports that hold every probe open, see flagVersionAll) and the
+	// scripts in parallel, each capped by fullScriptTimeout. The two runs together (with the waits and fences around each) stay
+	// inside exposure's FullServicesTimeout; cmd/vedette holds them together in a test.
+	FullListHostTimeout = 30 * time.Minute
+	fullListHostTimeout = "30m"
 	// fullRetries is -T5's --max-retries (nmap's default is 10): the path from the box to its own public IP is the LAN and the
 	// router, where probes are rarely lost; it caps the cost of the dropped ports above.
 	fullRetries = "2"
@@ -173,6 +193,10 @@ const (
 	// that hangs on a service cannot eat the host's hour, and a brute-force script of the disruptive shape stops after 5 minutes
 	// (unpwdb's own time limit is 10 minutes at the default timing).
 	fullScriptTimeout = "5m"
+	// DisruptiveHostTimeout bounds the disruptive scripts' run on the open ports: -sV on at most commonports.MaxBelievableOpen ports
+	// (the default intensity), then the scripts in parallel, each capped by fullScriptTimeout.
+	DisruptiveHostTimeout = 30 * time.Minute
+	disruptiveHostTimeout = "30m"
 )
 
 // FullScripts is the --script value of ExternalFull: an explicit list (scripts.go, review r1 M2/M3), never a category expression,
@@ -181,10 +205,10 @@ const (
 // and none of excludedScripts. No --script-args.
 var FullScripts = strings.Join(fullScripts, ",")
 
-// DisruptiveScripts is the --script value of ExternalDisruptive: FullScripts plus disruptiveExtra (denial of service, brute force
-// and the login and crash checks of disruptiveMoved), sorted.
+// DisruptiveScripts is the --script value of ExternalDisruptive: disruptiveExtra (denial of service, brute force and the login
+// and crash checks of disruptiveMoved), sorted. The scripts of FullScripts ran in the scan's ExternalFull run before.
 var DisruptiveScripts = func() string {
-	all := slices.Concat(fullScripts, disruptiveExtra)
+	all := slices.Clone(disruptiveExtra)
 	slices.Sort(all)
 	return strings.Join(all, ",")
 }()
@@ -193,8 +217,11 @@ var DisruptiveScripts = func() string {
 // ExternalFull, ExternalDisruptive): the own-IP fences apply to all three.
 func (k Kind) IsExternal() bool { return k == External || k.IsFull() }
 
-// IsFull reports whether the shape is one of the two deep scans of an accepted target.
-func (k Kind) IsFull() bool { return k == ExternalFull || k == ExternalDisruptive }
+// IsFull reports whether the shape is one of the deep scan's runs of an accepted target (ExternalFullPorts, ExternalFull,
+// ExternalDisruptive).
+func (k Kind) IsFull() bool {
+	return k == ExternalFull || k == ExternalDisruptive || k == ExternalFullPorts
+}
 
 // ExternalRateOf is the one rate an external shape runs at: FullRate for the full shapes, ExternalRate for External.
 func ExternalRateOf(k Kind) int {
@@ -295,6 +322,8 @@ func (k Kind) Name() string {
 		return "extra_ports"
 	case PortVersions:
 		return "port_versions"
+	case ExternalFullPorts:
+		return "external_full_ports"
 	}
 	return ""
 }
@@ -345,17 +374,18 @@ func Flags(kind Kind, rate int) ([]string, error) {
 		// (routers drop it); it is up by definition.
 		return []string{flagPrivileged, "-sS", "-Pn", flagNoDNS, flagMaxRate, r, flagMaxRetries, "2", flagHostTimeout, externalDiscoveryTimeout,
 			flagTopPorts, strconv.Itoa(ExternalTopPorts)}, nil
-	case ExternalFull, ExternalDisruptive:
+	case ExternalFull:
 		if rate != FullRate {
 			return nil, fmt.Errorf("nmapargv: the %s shape runs at %d packets/s, not %d", kind.Name(), FullRate, rate)
 		}
-		scripts := FullScripts
-		if kind == ExternalDisruptive {
-			scripts = DisruptiveScripts
+		return fullFlags(rate, Wide(), "", nil)
+	case ExternalFullPorts:
+		if rate != FullRate {
+			return nil, fmt.Errorf("nmapargv: the %s shape runs at %d packets/s, not %d", kind.Name(), FullRate, rate)
 		}
-		// The reviewed explicit script lists of scripts.go, never a category expression (FORBID-3); one argv element, never through a shell.
-		return []string{flagPrivileged, "-sS", "-sV", flagVersionAll, "-Pn", flagNoDNS, "-p-", flagScript, scripts, flagScriptTimeout, fullScriptTimeout,
-			flagMaxRate, r, flagMaxRetries, fullRetries, flagHostTimeout, fullHostTimeout}, nil
+		return fullPortsFlags(rate, "")
+	case ExternalDisruptive:
+		return nil, errors.New("nmapargv: the external_disruptive shape needs its ports (FlagsFor)")
 	}
 	return nil, errors.New("nmapargv: unknown scan kind")
 }
@@ -397,9 +427,17 @@ func targetRule(kind Kind, n int) (ok func(netip.Addr) bool, err error) {
 	return validTarget, nil
 }
 
-// FlagsFor is Flags with the ports of a PortVersions run (1..MaxPortVersions distinct ports, ascending); every other kind takes
-// none, and External without ports is its discovery run (its -sV batches are BatchFlags', with their host timeout).
+// FlagsFor is Flags with the ports of a PortVersions run (1..MaxPortVersions distinct ports, ascending) or of an ExternalDisruptive
+// or ExternalFull run on open ports (1..commonports.MaxBelievableOpen; ExternalFull without ports is its one-run line on every
+// port); every other kind takes none, and External without ports is its discovery run (its -sV
+// batches are BatchFlags', with their host timeout).
 func FlagsFor(kind Kind, rate int, ports []int) ([]string, error) {
+	if kind == ExternalDisruptive {
+		return disruptiveFlags(rate, ports, Wide())
+	}
+	if kind == ExternalFull && len(ports) > 0 { // the full line on the open ports the deep scan's port scan found
+		return FlagsNarrow(kind, rate, ports, Wide())
+	}
 	if kind != PortVersions {
 		if len(ports) != 0 {
 			return nil, fmt.Errorf("nmapargv: the %s shape takes no port list here (an external -sV batch is BatchFlags')", kind.Name())
@@ -420,6 +458,88 @@ func FlagsFor(kind Kind, rate int, ports []int) ([]string, error) {
 		"-p", list, flagHostTimeout, normalHostTimeout}, nil
 }
 
+// fullRate checks the rate of a full shape: FullRate, or GentleRate at the gentle speed.
+func fullRate(kind Kind, rate int) error {
+	if rate != FullRate && rate != GentleRate {
+		return fmt.Errorf("nmapargv: the %s shape runs at %d or %d packets/s, not %d", kind.Name(), FullRate, GentleRate, rate)
+	}
+	return nil
+}
+
+// fullFlags is the flag part of an ExternalFull run under n (skip is n's ports as an --exclude-ports value, "" for none): the reviewed
+// explicit script list of scripts.go, never a category expression (FORBID-3), one argv element, never through a shell. At GentleRate
+// without --version-all (GentleRate says why). ports nil is the one-run line on every TCP port (-p-, FullHostTimeout); otherwise
+// they are the open ports the deep scan's port scan found (1..commonports.MaxBelievableOpen ascending, distinct, none of n's skipped
+// ones: -p, FullListHostTimeout). The skipped ports stay in --exclude-ports there too, so ScriptsOf leaves followScripts out.
+func fullFlags(rate int, n Narrow, skip string, ports []int) ([]string, error) {
+	if err := fullRate(ExternalFull, rate); err != nil {
+		return nil, err
+	}
+	scope, host := []string{"-p-"}, fullHostTimeout
+	if ports != nil {
+		if len(ports) == 0 || len(ports) > commonports.MaxBelievableOpen {
+			return nil, fmt.Errorf("nmapargv: an external_full run on open ports reads 1 to %d ports, got %d", commonports.MaxBelievableOpen, len(ports))
+		}
+		list, err := portList(ports)
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(ports, func(p int) bool { return slices.Contains(n.SkipPorts, p) }) {
+			return nil, errors.New("nmapargv: the open ports of an external_full run name a port the target's settings skip")
+		}
+		scope, host = []string{"-p", list}, fullListHostTimeout
+	}
+	scripts, err := ScriptsOf(ExternalFull, n)
+	if err != nil {
+		return nil, err
+	}
+	f := []string{flagPrivileged, "-sS", "-sV"}
+	if rate == FullRate {
+		f = append(f, flagVersionAll)
+	}
+	f = append(append(f, "-Pn", flagNoDNS), scope...)
+	if skip != "" {
+		f = append(f, flagExcludePorts, skip)
+	}
+	return append(f, flagScript, scripts, flagScriptTimeout, fullScriptTimeout, flagMaxRate, strconv.Itoa(rate), flagMaxRetries, fullRetries,
+		flagHostTimeout, host), nil
+}
+
+// fullPortsFlags is the flag part of an ExternalFullPorts run (skip: the target's skipped ports as an --exclude-ports value, "" for
+// none): SYN only on every TCP port, no -sV, no script, at FullRate or GentleRate.
+func fullPortsFlags(rate int, skip string) ([]string, error) {
+	if err := fullRate(ExternalFullPorts, rate); err != nil {
+		return nil, err
+	}
+	f := []string{flagPrivileged, "-sS", "-Pn", flagNoDNS, "-p-"}
+	if skip != "" {
+		f = append(f, flagExcludePorts, skip)
+	}
+	return append(f, flagMaxRate, strconv.Itoa(rate), flagMaxRetries, fullRetries, flagHostTimeout, fullPortsHostTimeout), nil
+}
+
+// disruptiveFlags is the flag part of an ExternalDisruptive run: the disruptive scripts of the groups n allows on
+// 1..commonports.MaxBelievableOpen ascending, distinct open ports, -sV first (the scripts' port rules read the service names), at
+// FullRate or GentleRate.
+func disruptiveFlags(rate int, ports []int, n Narrow) ([]string, error) {
+	if err := fullRate(ExternalDisruptive, rate); err != nil {
+		return nil, err
+	}
+	if len(ports) == 0 || len(ports) > commonports.MaxBelievableOpen {
+		return nil, fmt.Errorf("nmapargv: an external_disruptive run reads 1 to %d ports, got %d", commonports.MaxBelievableOpen, len(ports))
+	}
+	list, err := portList(ports)
+	if err != nil {
+		return nil, err
+	}
+	scripts, err := ScriptsOf(ExternalDisruptive, n)
+	if err != nil {
+		return nil, err
+	}
+	return []string{flagPrivileged, "-sS", "-sV", "-Pn", flagNoDNS, "-p", list, flagScript, scripts, flagScriptTimeout, fullScriptTimeout,
+		flagMaxRate, strconv.Itoa(rate), flagMaxRetries, fullRetries, flagHostTimeout, disruptiveHostTimeout}, nil
+}
+
 // portList writes ascending, distinct ports 1..65535 as a plain comma-separated -p value.
 func portList(ports []int) (string, error) {
 	list := make([]string, len(ports))
@@ -438,12 +558,17 @@ func portList(ports []int) (string, error) {
 // takes, of about equal size, each ascending. More than commonports.MaxBelievableOpen ports of open outside the fixed list is an
 // error (the caller then names the fixed list alone).
 func ExternalBatches(open []int) ([][]int, error) {
+	return externalBatches(open, func(int) bool { return true })
+}
+
+// externalBatches is ExternalBatches of the ports keep says yes to.
+func externalBatches(open []int, keep func(int) bool) ([][]int, error) {
 	var extra []int
 	for _, p := range open {
 		if p < 1 || p > 65535 {
 			return nil, fmt.Errorf("nmapargv: port %d is outside 1..65535", p)
 		}
-		if !slices.Contains(ExtraPortNumbers, p) {
+		if !slices.Contains(ExtraPortNumbers, p) && keep(p) {
 			extra = append(extra, p)
 		}
 	}
@@ -452,14 +577,19 @@ func ExternalBatches(open []int) ([][]int, error) {
 	if len(extra) > commonports.MaxBelievableOpen {
 		return nil, fmt.Errorf("nmapargv: %d open ports outside the fixed list, more than %d", len(extra), commonports.MaxBelievableOpen)
 	}
-	var admin []int
+	var admin, common []int
 	for _, p := range ExtraPortNumbers {
-		if !slices.Contains(commonports.Numbers(), p) {
+		if !slices.Contains(commonports.Numbers(), p) && keep(p) {
 			admin = append(admin, p)
 		}
 	}
+	for _, p := range commonports.Numbers() {
+		if keep(p) {
+			common = append(common, p)
+		}
+	}
 	var out [][]int
-	for _, group := range [][]int{commonports.Numbers(), admin, extra} {
+	for _, group := range [][]int{common, admin, extra} {
 		out = append(out, cut(group, MaxBatchPorts)...)
 	}
 	return out, nil
@@ -542,40 +672,22 @@ func HostTimeoutOf(args []string) time.Duration {
 	if i < 2 {
 		return 0
 	}
-	if k, _, ports, ok := shapeOf(args[:i-2]); !ok || k != External || ports == nil {
+	if k, _, ports, _, ok := shapeOf(args[:i-2]); !ok || k != External || ports == nil {
 		return 0
 	}
 	return hostTimeoutOf(args[:i-2])
 }
 
-// BuildFor is Build with the ports of a PortVersions run (one target).
+// BuildFor is Build with the ports of a PortVersions or an ExternalDisruptive run (one target).
 func BuildFor(kind Kind, rate int, ports []int, targets []netip.Addr) ([]string, error) {
-	if kind == PortVersions && len(targets) != 1 {
-		return nil, fmt.Errorf("nmapargv: a port_versions run takes exactly one target, got %d", len(targets))
-	}
-	valid, err := targetRule(kind, len(targets))
-	if err != nil {
-		return nil, err
-	}
-	args, err := FlagsFor(kind, rate, ports)
-	if err != nil {
-		return nil, err
-	}
-	args = append(args, flagStats, StatsEvery, flagXML, "-")
-	for _, t := range targets {
-		if !valid(t) {
-			return nil, fmt.Errorf("nmapargv: target %q is not allowed in the %s shape", t, kind.Name())
-		}
-		args = append(args, t.String())
-	}
-	return args, nil
+	return BuildNarrow(kind, rate, ports, Wide(), targets)
 }
 
 // portsOf reads the -p list of flags that may be a PortVersions line or an external -sV batch: plain decimal ports separated by
 // commas; nil otherwise.
 func portsOf(flags []string) []int {
 	i := slices.Index(flags, "-p")
-	if i < 0 || i+1 >= len(flags) || len(flags[i+1]) > 6*max(MaxBatchPorts, MaxPortVersions) {
+	if i < 0 || i+1 >= len(flags) || len(flags[i+1]) > 6*max(MaxBatchPorts, MaxPortVersions, commonports.MaxBelievableOpen) {
 		return nil
 	}
 	var out []int
@@ -603,30 +715,54 @@ func atoi5(s string) (int, bool) {
 	return n, err == nil
 }
 
-// shapeOf is the kind, rate and ports of the flag part of an argv: one of the fixed shapes, a PortVersions line whose flags are
-// exactly FlagsFor of its own rate and ports, or an external -sV batch whose flags are exactly BatchFlags of its own rate, ports and
-// host timeout.
-func shapeOf(flags []string) (Kind, int, []int, bool) {
+// shapeOf is the kind, rate, ports and deep-scan settings of the flag part of an argv: one of the fixed shapes (ExternalFull with the
+// groups of one of its script values and the --exclude-ports it names, External's discovery with its --exclude-ports), a
+// PortVersions line whose flags are exactly FlagsFor of its own rate and ports, an ExternalDisruptive line whose flags are exactly
+// FlagsNarrow of its own rate, ports and groups, or an external -sV batch whose flags are exactly BatchFlags of its own rate, ports
+// and host timeout.
+func shapeOf(flags []string) (Kind, int, []int, Narrow, bool) {
 	rate := 1
 	if j := slices.Index(flags, flagMaxRate); j >= 0 && j+1 < len(flags) {
 		if n, ok := atoi(flags[j+1]); ok {
 			rate = n
 		}
 	}
+	skip, ok := excludeOf(flags)
+	if !ok {
+		return 0, 0, nil, Narrow{}, false
+	}
 	for _, k := range kinds {
-		if want, err := Flags(k, rate); err == nil && slices.Equal(flags, want) {
-			return k, rate, nil, true
+		if skip != nil && k != ExternalFull && k != External && k != ExternalFullPorts {
+			continue
+		}
+		for _, n := range narrowsOf(k, skip) {
+			if want, err := FlagsNarrow(k, rate, nil, n); err == nil && slices.Equal(flags, want) {
+				return k, rate, nil, n, true
+			}
 		}
 	}
-	if ports := portsOf(flags); ports != nil {
+	if ports := portsOf(flags); ports != nil { // the full line on the open ports, with the groups and skipped ports of its settings
+		for _, n := range narrowsOf(ExternalFull, skip) {
+			if want, err := FlagsNarrow(ExternalFull, rate, ports, n); err == nil && slices.Equal(flags, want) {
+				return ExternalFull, rate, ports, n, true
+			}
+		}
+	}
+	if ports := portsOf(flags); ports != nil && skip == nil {
 		if want, err := FlagsFor(PortVersions, rate, ports); err == nil && slices.Equal(flags, want) {
-			return PortVersions, rate, ports, true
+			return PortVersions, rate, ports, Wide(), true
+		}
+		for g := AllGroups; g > 0; g-- {
+			n := Narrow{Groups: g}
+			if want, err := FlagsNarrow(ExternalDisruptive, rate, ports, n); err == nil && slices.Equal(flags, want) {
+				return ExternalDisruptive, rate, ports, n, true
+			}
 		}
 		if want, err := BatchFlags(rate, ports, hostTimeoutOf(flags)); err == nil && slices.Equal(flags, want) {
-			return External, rate, ports, true
+			return External, rate, ports, Wide(), true
 		}
 	}
-	return 0, 0, nil, false
+	return 0, 0, nil, Narrow{}, false
 }
 
 // Build builds an nmap command line only from private IPv4 addresses (the external shape: one public one), an integer rate and
@@ -651,11 +787,12 @@ func Build(kind Kind, rate int, targets []netip.Addr) ([]string, error) {
 }
 
 // Validate is the Validate func of the nmap Binary: it re-checks the whole argv before the process
-// starts, independently of how Build made it (SYS-2). It accepts exactly the eleven shapes of FlagsFor
+// starts, independently of how Build made it (SYS-2). It accepts exactly the twelve shapes of FlagsFor
 // (sweep, normal, gentle, versions, gentle_titles, external, external_full, external_disruptive, all_ports, extra_ports,
-// port_versions), where only the rate of sweep, normal, versions, all_ports (at most AllPortsMaxRate), extra_ports and
-// port_versions varies, and the -p list of port_versions (1..MaxPortVersions ascending ports) and of an external -sV batch
-// (1..MaxBatchPorts ascending ports, with its host timeout, BatchFlags), then "--stats-every 5s -oX -", then 1 to MaxBatch
+// port_versions, external_full_ports), where only the rate of sweep, normal, versions, all_ports (at most AllPortsMaxRate),
+// extra_ports and port_versions varies, and the -p list of port_versions (1..MaxPortVersions ascending ports), of
+// external_disruptive and of external_full on open ports (1..commonports.MaxBelievableOpen ascending ports) and of an external -sV
+// batch (1..MaxBatchPorts ascending ports, with its host timeout, BatchFlags), then "--stats-every 5s -oX -", then 1 to MaxBatch
 // canonical, unique, private IPv4 addresses (port_versions: exactly one; the three external shapes: exactly one canonical public
 // IPv4 address).
 // Everything else is rejected.
@@ -665,9 +802,9 @@ func Validate(args []string) error {
 		return errors.New("argv must contain --stats-every " + StatsEvery + " -oX -")
 	}
 	flags := args[:i-2]
-	kind, _, _, ok := shapeOf(flags)
+	kind, _, _, _, ok := shapeOf(flags)
 	if !ok {
-		return fmt.Errorf("flags %q are not one of the eleven allowed command shapes", flags)
+		return fmt.Errorf("flags %q are not one of the twelve allowed command shapes", flags)
 	}
 	targets := args[i+2:]
 	if kind == PortVersions && len(targets) != 1 {
@@ -690,8 +827,11 @@ func Validate(args []string) error {
 
 // KindOf is the Kind whose Name is shape: the shape field of a job on the sensor link.
 func KindOf(shape string) (Kind, bool) {
-	if shape == PortVersions.Name() {
+	switch shape {
+	case PortVersions.Name():
 		return PortVersions, true
+	case ExternalDisruptive.Name():
+		return ExternalDisruptive, true
 	}
 	for _, k := range kinds {
 		if k.Name() == shape {
@@ -709,20 +849,16 @@ func Parse(args []string) (Kind, int, []netip.Addr, error) {
 	return k, rate, targets, err
 }
 
-// ParseFor is Parse with the ports of a PortVersions line or of an external -sV batch (nil for every other line; a batch's host
-// timeout is HostTimeoutOf's).
+// ParseFor is Parse with the ports of a PortVersions, ExternalDisruptive or open-ports ExternalFull line or of an external -sV batch (nil for every other line; a batch's host
+// timeout is HostTimeoutOf's). A line narrowed by a target's deep-scan settings is refused: its caller would drop the narrowing on
+// the way to the worker (ParseNarrow keeps it). The gentle speed is the rate, which it returns.
 func ParseFor(args []string) (Kind, int, []int, []netip.Addr, error) {
-	if err := Validate(args); err != nil {
+	k, rate, ports, n, targets, err := ParseNarrow(args)
+	if err != nil {
 		return 0, 0, nil, nil, err
 	}
-	i := slices.Index(args, flagXML)
-	k, rate, ports, ok := shapeOf(args[:i-2])
-	if !ok {
-		return 0, 0, nil, nil, errors.New("nmapargv: argv matches no shape") // unreachable after Validate
-	}
-	targets := make([]netip.Addr, 0, len(args)-i-2)
-	for _, t := range args[i+2:] {
-		targets = append(targets, netip.MustParseAddr(t)) // Validate proved each is canonical
+	if !n.wide() {
+		return 0, 0, nil, nil, errors.New("nmapargv: the line is narrowed by a target's deep-scan settings (ParseNarrow)")
 	}
 	return k, rate, ports, targets, nil
 }

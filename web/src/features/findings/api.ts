@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { PAGE_MAX } from './contract'
-import type { AnsweredList, ApplyItem, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, InputList, Overview, Resolution, View } from './types'
+import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, Resolution, ReviewConfirmed, ReviewList, View } from './types'
 
 /** GET /findings?asset=: one device's findings in every state, each with its history (what a version entry, "I updated it" or
  *  "Not installed" changed). */
@@ -75,24 +75,17 @@ export const useOpenFindingsOf = (ids: readonly string[], enabled = true) => {
     },
   })
 }
-/** One device's whole Needs your input queue, every page. */
-export const useAllInput = (device: string, enabled = true) =>
-  useQuery({ queryKey: model('input', 'all', device), enabled, queryFn: () => allPages<InputList>((p) => `/findings/input${qs({ device, offset: p.offset, limit: p.limit })}`) })
 export const useFixCards = (f: { q?: string; status?: string }, page: Page, enabled = true) => {
   const path = `/findings/fixes${qs({ q: f.q, status: f.status, offset: page.offset, limit: page.limit })}`
   return useQuery({ queryKey: model('fixes', path), queryFn: () => api.get<FixCards>(path), enabled, placeholderData: keepPreviousData })
-}
-export const useInputList = (f: { q?: string; device?: string }, page: Page, enabled = true) => {
-  const path = `/findings/input${qs({ q: f.q, device: f.device, offset: page.offset, limit: page.limit })}`
-  return useQuery({ queryKey: model('input', path), queryFn: () => api.get<InputList>(path), enabled, placeholderData: keepPreviousData })
 }
 /** The questions answered "not affected": each can be asked again (useUnanswer). */
 export const useAnswered = (f: { device?: string }, page: Page, enabled = true) => {
   const path = `/findings/answered${qs({ device: f.device, offset: page.offset, limit: page.limit })}`
   return useQuery({ queryKey: model('answered', path), queryFn: () => api.get<AnsweredList>(path), enabled, placeholderData: keepPreviousData })
 }
-export const useHandledList = (f: { q?: string; resolution?: string; device?: string; from?: string }, page: Page, enabled = true) => {
-  const path = `/findings/handled${qs({ q: f.q, resolution: f.resolution, device: f.device, from: f.from, offset: page.offset, limit: page.limit })}`
+export const useHandledList = (f: { q?: string; resolution?: string; device?: string; from?: string; corrections?: boolean }, page: Page, enabled = true) => {
+  const path = `/findings/handled${qs({ q: f.q, resolution: f.resolution, device: f.device, from: f.from, corrections: f.corrections ? 'true' : undefined, offset: page.offset, limit: page.limit })}`
   return useQuery({ queryKey: model('handled', path), queryFn: () => api.get<HandledList>(path), enabled, placeholderData: keepPreviousData })
 }
 /** The open findings of one CVE on every device, each with its device and the fix block it is in: By device filtered by the CVE,
@@ -114,14 +107,73 @@ function useModelWrite<V, R>(fn: (v: V) => Promise<R>) {
   return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['findings'] }); void qc.invalidateQueries({ queryKey: ['inventory'] }) } })
 }
 /** The handle request: findings of one device, by ids or by one of its fixes. */
-export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & { resolution: Resolution; note: string; until?: string }
+export type HandleInput = ({ ids: string[] } | { device: string; fix: string; software?: string }) & { resolution: Resolution; note: string; until?: string; confirm?: boolean }
 export const useHandle = () => useModelWrite((v: HandleInput) => api.post<{ handled: number; skipped: number }>('/findings/handle', v))
 export const useReopen = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/reopen`, { note: v.note }))
 export const useVerify = () => useModelWrite((v: { id: string; note: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/verify`, { note: v.note }))
 export const useUnverify = () => useModelWrite((v: { id: string }) => api.post<View>(`/findings/${encodeURIComponent(v.id)}/unverify`, {}))
 export const useAnswer = () => useModelWrite((v: { id: string; answer: 'affected' | 'not_affected'; note: string }) =>
   api.post<{ finding: string | null }>(`/findings/questions/${encodeURIComponent(v.id)}/answer`, { answer: v.answer, note: v.note }))
+/** Ignore (bypass): every open question of a device, or of one software line of it, answered "not affected" at once. */
+export const useIgnoreQuestions = () => useModelWrite((v: { device: string; software?: string; note: string }) =>
+  api.post<{ answered: number }>('/findings/questions/ignore', v))
+/** Accept the risk of a device, a software line of it or one question of that line, until a day (the findings open again after it). */
+export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; software?: string; question?: string; note: string; until: string }) =>
+  api.post<{ questions: number; findings: number }>('/findings/questions/accept-risk', v))
 export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<{ id: string }>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}))
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
 export const useView = (id: string, enabled = true) =>
   useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false })
+
+// ---- Possible findings: the CVEs Vedette cannot decide, counted apart from the open findings (GET /findings/possible).
+
+/** Every possible CVE (of one device when `device` is set) in one answer, every page; `state` one state (settled is only read
+ *  when asked for). */
+export const useAllPossible = (f: { device?: string; state?: 'possible' | 'proposal' | 'settled' }, enabled = true) =>
+  useQuery({
+    queryKey: model('possible', 'all', f.device ?? '', f.state ?? ''), enabled,
+    queryFn: () => allPages<PossibleList>((p) => `/findings/possible${qs({ device: f.device, state: f.state, offset: p.offset, limit: p.limit })}`),
+  })
+/** The possible counts of one device (or of every device) only: one small request. */
+export const usePossibleCounts = (device: string | undefined, enabled = true) =>
+  useQuery({ queryKey: model('possible', 'counts', device ?? ''), enabled, queryFn: () => api.get<PossibleList>(`/findings/possible${qs({ device, limit: 1 })}`), select: (d) => d.counts })
+/** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
+export const usePossibleCheck = (enabled = true) =>
+  useQuery({
+    queryKey: ['findings', 'possible-check'], enabled, queryFn: () => api.get<PossibleCheckState>('/findings/possible/check'),
+    refetchInterval: (q) => (q.state.data?.run?.running ? 2000 : false),
+  })
+export const useStartPossibleCheck = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { device?: string }) => api.post<PossibleCheckRun>('/findings/possible/check', v.device ? { device: v.device } : {}),
+    onSuccess: (run) => { qc.setQueryData<PossibleCheckState>(['findings', 'possible-check'], (s) => (s ? { ...s, run } : s)) },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['findings', 'possible-check'] }) },
+  })
+}
+export const useConfirmProposal = () => useModelWrite((v: { id: string }) => api.post<{ finding: string | null }>(`/findings/possible/${encodeURIComponent(v.id)}/confirm`, {}))
+export const useConfirmProposals = () => useModelWrite((v: { verdict: 'affected' | 'not_affected'; confidence: 'confident' | 'likely'; device?: string }) =>
+  api.post<{ confirmed: number }>('/findings/possible/confirm', v))
+export const useRejectProposal = () => useModelWrite((v: { key: string }) => api.post<{ ok: true }>(`/findings/possible/checks/${encodeURIComponent(v.key)}/reject`, {}))
+/** Not this product: the AI's identification of a finding's software was wrong (every device with the software, audited). */
+export const useRejectIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/reject`, {}))
+
+// ---- Review AI answers: the AI's "not affected" answers, which close nothing until a person confirms them.
+
+/** Every AI "not affected" answer waiting for a person, every page (the screen filters them in place, so its filters list every
+ *  device and software line that has one). */
+export const useReview = (enabled = true) =>
+  useQuery({
+    queryKey: model('review', 'all'), enabled,
+    queryFn: () => allPages<ReviewList>((p) => `/findings/review${qs({ offset: p.offset, limit: p.limit })}`),
+  })
+/** How many AI answers wait for review (one small request): the count Not decided leaves out and Review AI answers lists. */
+export const useReviewTotal = (enabled = true) =>
+  useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total })
+/** Confirm AI answers at once: an exploited CVE is confirmed only when `include_exploited` names it. */
+export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include_exploited?: string[] }) => api.post<ReviewConfirmed>('/findings/review/confirm', v))
+/** Research deeper: the AI researches the release line of one possible CVE again now with its strong profile. */
+export const useResearchDeeper = () => useModelWrite((v: { id: string }) => api.post<PossibleCheckRun>(`/findings/possible/${encodeURIComponent(v.id)}/research`, {}))
+
+/** GET /findings/coverage (admin): the decision coverage of the last match pass (Settings → Diagnostics). */
+export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings', 'coverage'], enabled, queryFn: () => api.get<Coverage>('/findings/coverage') })

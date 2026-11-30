@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"sort"
@@ -24,6 +25,16 @@ type CodeStep struct {
 	// Check (an AI config block only, #897 r2): the addresses the block names that are not addresses the box knows for the finding;
 	// the page asks the person to check them before pasting.
 	Check []string `json:"check,omitempty"`
+	// Warnings (an AI config block only): its risky lines as the box read them (a broad allow, a new credential, logging or sign-in
+	// checks off, a protection off, management opened to the internet side); the page shows each on its line.
+	Warnings []CodeWarning `json:"warnings,omitempty"`
+}
+
+// CodeWarning is one risky line of an AI config block: its number (1 = the first line), its kind and the box's words for it.
+type CodeWarning struct {
+	Line int    `json:"line"`
+	Kind string `json:"kind"`
+	Text string `json:"text"`
 }
 
 // Alternative is the second way of a firewall guide.
@@ -294,9 +305,15 @@ type KnownVersion struct {
 	SeenAt *time.Time `json:"seen_at"`
 }
 
-// knownVersion is the KnownVersion of row s of device a; nil when the row has no version or its source is not known.
+// knownVersion is the KnownVersion of row s of device a; nil when the row has no version or its source is not known. A row with a
+// package release (a distribution's package: an agent's package row, the Kernel line, a release a person gave) says that release, the
+// one the match compares ("25.1.1+dfsg-1ubuntu2", not the upstream "25.1.1+dfsg"), so the page and the fix name the same numbers.
 func knownVersion(a Asset, s Software) *KnownVersion {
-	if !versionGiven(s.Version) {
+	pkg := clean(s.PkgVersion)
+	if pkg != "" && swInfoOn(s, a).upstreamBuild { // a package the distribution did not build: matched on its upstream release
+		pkg = ""
+	}
+	if !versionGiven(s.Version) && pkg == "" {
 		return nil
 	}
 	src := ""
@@ -319,7 +336,7 @@ func knownVersion(a Asset, s Software) *KnownVersion {
 	if src == VersionByManual {
 		name = clean(s.Display) // the "I updated <software>" button names the row as inventory does (review r1 L4)
 	}
-	k := &KnownVersion{Software: name, Version: clean(s.Version), Source: src}
+	k := &KnownVersion{Software: name, Version: cmp.Or(pkg, clean(s.Version)), Source: src}
 	if !s.SeenAt.IsZero() {
 		at := s.SeenAt.UTC()
 		k.SeenAt = &at

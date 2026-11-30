@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/store"
-	"github.com/knt048/vedette/modules/scan/commonports"
 )
 
 // The scan writer: the one writer of exp_host, exp_address, exp_service and exp_issue. A scan's content is merged into the rows of its
@@ -34,26 +33,33 @@ type scanWrite struct {
 	user   string
 	at     time.Time
 	c      Content // sanitized
-	// checked is which ports this scan probed on each address it reached (coverage: coverAll, coverList, coverTop, coverWeb); gone is the
-	// addresses of the services open before that no name of the domain points at any more.
-	checked map[string]string
-	gone    map[string]bool
-	ran     engineSet // the engines that ran in this scan, besides the surface (the surface always ran when there is a write)
-	vulns   []VulnRow // the exploited CVEs matched on its services (withVulns)
-	first   bool      // the target had no rows before this scan
+	// verdicts are this run's verdicts of each address and port (observe.go): the only thing the closing of a service reads; gone is
+	// the addresses of the services open before that no name of the domain points at any more.
+	verdicts verdictSet
+	gone     map[string]bool
+	ran      engineSet // the engines that ran in this scan, besides the surface (the surface always ran when there is a write)
+	// reused are the findings of the deep scans of a domain's addresses this run reused (INV-47), and reusedAt those addresses: the
+	// findings are written as the domain's, never opened again, and the comparison closes nothing there.
+	reused   []issueIn
+	reusedAt map[string]bool
+	vulns    []VulnRow // the exploited CVEs matched on its services (withVulns)
+	first    bool      // the target had no rows before this scan
 }
 
 // written is what a write changed.
 type written struct {
-	closed  []string          // the services this scan closed
-	checked map[string]string // which ports this scan probed on each address it reached: the run items of the next scans' INV-22
-	// topPorts are the open services (portKey) outside the fixed list on a coverTop address that this scan probed: run items of kind
-	// itemPort, so a later scan knows this one checked them (previousCheck).
-	topPorts  []string
-	final     vulnSet // the content as written, with the exploited CVEs matched on it
-	counts    ScanCounts
-	opened    []PortRow
-	newIssues []string
+	closed []string // the services this scan closed
+	// retireLines name, for each address, the rows this scan no longer lists without the target having closed them (the box's own
+	// network answers them (INV-44), or they were not reached for 30 days: their issues are gone, they are not counted as closed)
+	// and the network's ports it kept for their open issues until a second scan agrees (closeVanished). They are the first of the
+	// target's lines, so a wrong retire is never silent.
+	retireLines []vantageLine
+	verdicts    verdictSet    // the run's verdicts: its run items
+	lines       []vantageLine // what they say: the target's lines, the run's log and its reason
+	final       vulnSet       // the content as written, with the exploited CVEs matched on it
+	counts      ScanCounts
+	opened      []PortRow
+	newIssues   []string
 	// openedAt and newAt are opened and newIssues with the target that holds each row once the tree settled: the target the alert and
 	// the event name.
 	openedAt []OpenedService
@@ -74,6 +80,7 @@ type issueIn struct {
 	severity string
 	cves     []string
 	detail   IssueDetail
+	reused   bool // a finding of the run a domain's step reused (INV-47): it adds and keeps, never opens again what was closed or fixed
 }
 
 // writeScan writes the rows of one scan in tx, with its exposure.scan audit row, and returns what changed.
@@ -93,12 +100,12 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	if err := writeAddresses(ctx, tx, w.target, at, w.c.Hosts, hostIDs); err != nil {
 		return written{}, err
 	}
-	if out.opened, out.closed, err = s.writeServices(ctx, tx, w, at); err != nil {
+	var gone vanished
+	if out.opened, gone, err = s.writeServices(ctx, tx, w, at); err != nil {
 		return written{}, err
 	}
-	if out.topPorts, err = topChecked(ctx, tx, w); err != nil {
-		return written{}, err
-	}
+	out.closed, out.retireLines = gone.closed, retireLines(gone.network, gone.unreached, gone.held)
+	retiredIDs := gone.retired
 	out.counts.ClosedServices = len(out.closed)
 	issues := surfaceIssues(w.c, w.at)
 	ran := engineSet{EngineSurface: true}
@@ -114,6 +121,7 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	if ran[EngineMatch] {
 		issues = append(issues, matchIssues(w.vulns)...)
 	}
+	issues = append(issues, w.reused...)
 	hosts := hostAddrs(w.target, w.c.Hosts)
 	var again []reopenedIssue
 	if out.newIssues, again, err = writeIssues(ctx, tx, w.target.ID, w.runID, at, hosts, issues, ran, scanCoverage(w)); err != nil {
@@ -122,7 +130,7 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	if out.again, err = s.auditAgain(ctx, tx, again); err != nil {
 		return written{}, err
 	}
-	if err := goneWithService(ctx, tx, out.closed); err != nil {
+	if err := goneWithService(ctx, tx, append(slices.Clone(out.closed), retiredIDs...)); err != nil {
 		return written{}, err
 	}
 	// The tree as it is now decides which of these names the target scans: the rows of a name another target took over while the scan ran
@@ -150,7 +158,7 @@ func (s *Service) writeScan(ctx context.Context, tx *sql.Tx, w scanWrite) (writt
 	found := countsOf(w.c, ipOf(w.target), w.at)
 	if err := updateSummary(ctx, tx, w.runID, func(sum *scanSummary) {
 		sum.Counts, sum.Found = &out.counts, &found
-		sum.Checks, sum.NotChecked = append(sum.Checks, w.c.Checks...), append(sum.NotChecked, w.c.NotChecked...)
+		sum.Checks, sum.NotChecked = append(sum.Checks, w.c.Checks...), append(lineRows(out.retireLines), append(sum.NotChecked, w.c.NotChecked...)...)
 	}); err != nil {
 		return written{}, err
 	}
@@ -239,6 +247,7 @@ func (s *Service) writeOpenVAS(ctx context.Context, tx *sql.Tx, t Target, runID 
 // content: its row keeps what the scan before saw.
 func writeHosts(ctx context.Context, tx *sql.Tx, target, at string, hosts []HostRow) (map[string]string, error) {
 	ids := map[string]string{}
+	written := map[string]string{} // name -> what was last written for it: a row that repeats it changes nothing
 	for _, h := range hosts {
 		if h.Name == "" || h.LookupFailed {
 			continue
@@ -247,16 +256,15 @@ func writeHosts(ctx context.Context, tx *sql.Tx, target, at string, hosts []Host
 		if !src.Valid() {
 			src = SourceDNS
 		}
-		var id string
-		err := tx.QueryRowContext(ctx, `SELECT id FROM exp_host WHERE target_id = ? AND name = ?`, target, h.Name).Scan(&id)
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-			id = store.NewID("xh")
-			_, err = tx.ExecContext(ctx, `INSERT INTO exp_host (id, target_id, name, source, cname, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				id, target, h.Name, string(src), nullString(h.CNAME), at, at)
-		case err == nil:
-			_, err = tx.ExecContext(ctx, `UPDATE exp_host SET cname = ?, last_seen = max(last_seen, ?) WHERE id = ?`, nullString(h.CNAME), at, id)
+		sig := string(src) + "\x00" + h.CNAME
+		if written[h.Name] == sig && ids[h.Name] != "" {
+			continue
 		}
+		written[h.Name] = sig
+		var id string
+		err := tx.QueryRowContext(ctx, `INSERT INTO exp_host (id, target_id, name, source, cname, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (target_id, name) DO UPDATE SET cname = excluded.cname, last_seen = max(last_seen, excluded.last_seen)
+			RETURNING id`, store.NewID("xh"), target, h.Name, string(src), nullString(h.CNAME), at, at).Scan(&id)
 		if err != nil {
 			return nil, fmt.Errorf("writing the name %s: %w", h.Name, err)
 		}
@@ -267,16 +275,15 @@ func writeHosts(ctx context.Context, tx *sql.Tx, target, at string, hosts []Host
 
 // writeAddresses upserts the addresses of the names (and of an IP target, itself).
 func writeAddresses(ctx context.Context, tx *sql.Tx, t Target, at string, hosts []HostRow, ids map[string]string) error {
+	done := map[[2]any]string{} // (host, ip) -> family and class last written: a row that repeats them changes nothing
 	put := func(host any, ip, family, class string) error {
-		res, err := tx.ExecContext(ctx, `UPDATE exp_address SET family = ?, class = ?, last_seen = max(last_seen, ?)
-			WHERE target_id = ? AND ifnull(host_id, '') = ifnull(?, '') AND ip = ?`, family, class, at, t.ID, host, ip)
-		if err != nil {
-			return fmt.Errorf("writing the address %s: %w", ip, err)
-		}
-		if n, _ := res.RowsAffected(); n > 0 {
+		key, sig := [2]any{host, ip}, family+"\x00"+class
+		if done[key] == sig {
 			return nil
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO exp_address (host_id, target_id, ip, family, class, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		done[key] = sig
+		if _, err := tx.ExecContext(ctx, `INSERT INTO exp_address (host_id, target_id, ip, family, class, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (target_id, ifnull(host_id, ''), ip) DO UPDATE SET family = excluded.family, class = excluded.class, last_seen = max(last_seen, excluded.last_seen)`,
 			host, t.ID, ip, family, class, at, at); err != nil {
 			return fmt.Errorf("writing the address %s: %w", ip, err)
 		}
@@ -372,8 +379,12 @@ func storedHosts(ctx context.Context, q querier, target string) ([]HostRow, erro
 // ---- services ----
 
 // writeServices upserts the services a scan reported open and closes the open ones it no longer finds on an address it checked. It
-// returns the services open now that were not before, and how many it closed.
-func (s *Service) writeServices(ctx context.Context, tx *sql.Tx, w scanWrite, at string) ([]PortRow, []string, error) {
+// returns the services open now that were not before, the ones it closed, and the ones it no longer lists (closeVanished).
+func (s *Service) writeServices(ctx context.Context, tx *sql.Tx, w scanWrite, at string) ([]PortRow, vanished, error) {
+	opened0, err := openedAt(at)
+	if err != nil {
+		return nil, vanished{}, err
+	}
 	svc := map[string]ServiceRow{}
 	for _, r := range w.c.Services {
 		svc[portKey(r.IP, r.Port)] = r
@@ -396,17 +407,17 @@ func (s *Service) writeServices(ctx context.Context, tx *sql.Tx, w scanWrite, at
 			Scan(&id, &state, &prevIdent, &prevName, &prevProduct, &prevVersion, &prevCPE, &prevTitle, &prevWeb, &prevCert)
 		if errors.Is(err, sql.ErrNoRows) {
 			_, err = tx.ExecContext(ctx, `INSERT INTO exp_service (id, target_id, ip, port, proto, name, product, version, cpe, title, cert, is_web, ident, state,
-				first_seen, last_seen, last_run_id) VALUES (?, ?, ?, ?, 'tcp', ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`,
+				first_seen, last_seen, last_run_id, opened_at) VALUES (?, ?, ?, ?, 'tcp', ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?)`,
 				store.NewID("xs"), w.target.ID, row.IP, row.Port, row.Name, row.Product, row.Version, row.CPE, row.Title, certDoc(row.Cert), boolInt(row.IsWeb), row.Ident,
-				at, at, w.runID)
+				at, at, w.runID, opened0)
 			if err != nil {
-				return nil, nil, fmt.Errorf("writing the service %s:%d: %w", row.IP, row.Port, err)
+				return nil, vanished{}, fmt.Errorf("writing the service %s:%d: %w", row.IP, row.Port, err)
 			}
 			opened = append(opened, p)
 			continue
 		}
 		if err != nil {
-			return nil, nil, fmt.Errorf("reading the service %s:%d: %w", row.IP, row.Port, err)
+			return nil, vanished{}, fmt.Errorf("reading the service %s:%d: %w", row.IP, row.Port, err)
 		}
 		// What this scan read wins; what it did not read (a lighter scan, a probe that got no answer) keeps the earlier reading.
 		ident := row.Ident
@@ -416,107 +427,128 @@ func (s *Service) writeServices(ctx context.Context, tx *sql.Tx, w scanWrite, at
 		web := row.IsWeb || (prevWeb == 1 && row.Ident != identProbed)
 		cert := certDoc(mergeCert(row.Cert, prevCert))
 		_, err = tx.ExecContext(ctx, `UPDATE exp_service SET name = ?, product = ?, version = ?, cpe = ?, title = ?, cert = ?, is_web = ?, ident = ?,
-			state = 'open', last_seen = max(last_seen, ?), last_run_id = ? WHERE id = ?`,
+			opened_at = CASE WHEN state = 'closed' THEN ? ELSE coalesce(opened_at, first_seen) END, state = 'open', last_seen = max(last_seen, ?), last_run_id = ? WHERE id = ?`,
 			firstOf(row.Name, prevName), firstOf(row.Product, prevProduct), firstOf(row.Version, prevVersion), firstOf(row.CPE, prevCPE), firstOf(row.Title, prevTitle),
-			cert, boolInt(web), ident, at, w.runID, id)
+			cert, boolInt(web), ident, opened0, at, w.runID, id)
 		if err != nil {
-			return nil, nil, fmt.Errorf("writing the service %s:%d: %w", row.IP, row.Port, err)
+			return nil, vanished{}, fmt.Errorf("writing the service %s:%d: %w", row.IP, row.Port, err)
 		}
 		if state == ServiceClosed {
 			opened = append(opened, p)
 		}
 	}
-	closed, err := s.closeVanished(ctx, tx, w, seen)
-	return opened, closed, err
+	v, err := s.closeVanished(ctx, tx, w, seen)
+	return opened, v, err
 }
 
-// closeVanished closes each open service of the target that this scan did not report (INV-22): a service on an address that left the
-// domain at once; one on an address and port this scan probed when the scan before that probed it missed it too (its last_seen is
-// older than that scan's start), so one scan that could not reach a port (packet loss, a slow host) never reads as a fix. A service
-// on an address or port the scan did not probe is left as it was: the scan says nothing about it. It returns the ids it closed.
-func (s *Service) closeVanished(ctx context.Context, tx *sql.Tx, w scanWrite, reported map[string]bool) ([]string, error) {
+// vanished is what closeVanished did: the services it closed, the ones it no longer lists without the target having closed them
+// (retired), and those by address: the network's ports, and the ports not reached for 30 days; and held, by address, the network's
+// ports whose rows it kept for their open issues until a second scan agrees.
+type vanished struct {
+	closed, retired          []string
+	network, unreached, held map[string][]int
+}
+
+// closeVanished decides each open service of the target that this scan did not report from this run's verdict of its port (INV-22):
+//
+//	| verdict                     | the row                                                                                         |
+//	|-----------------------------|-------------------------------------------------------------------------------------------------|
+//	| none (the scan did not probe it), open | kept                                                                               |
+//	| closed                      | closed at once when two probes of this run missed it, else when the newest scan before with a verdict of it missed it too |
+//	| filtered                    | closed by the third filtered scan in a row since it was last seen, at least a day after the first |
+//	| unreached, lost, unknown    | kept; no longer listed once it was last seen more than 30 days ago (not counted as closed, no alert) |
+//	| network (accepted)          | no longer listed when this scan read its answer and it was the network's, and no scan ever saw it open over a clean path; a row with open issues only when the scan before judged it the network's (accepted) too; else kept |
+//	| network (refused)           | kept: a network that refuses the port for every address says nothing about the target          |
+//
+// A service on an address that left the domain is closed at once. A row no longer listed has its issues gone like a closed one.
+func (s *Service) closeVanished(ctx context.Context, tx *sql.Tx, w scanWrite, reported map[string]bool) (vanished, error) {
+	var out vanished
 	open, err := servicesOf(ctx, tx, w.target.ID, true)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
-	var closed []string
+	now := runStart(ctx, tx, w.runID)
+	if now == "" {
+		now = store.FormatTS(w.at)
+	}
+	retire := func(x ServiceView, into *map[string][]int) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE exp_service SET state = 'closed' WHERE id = ?`, x.ID); err != nil {
+			return fmt.Errorf("retiring the service %s:%d: %w", x.IP, x.Port, err)
+		}
+		if *into == nil {
+			*into = map[string][]int{}
+		}
+		k := ipKey(x.IP)
+		out.retired, (*into)[k] = append(out.retired, x.ID), append((*into)[k], x.Port)
+		return nil
+	}
 	for _, x := range open {
 		k := ipKey(x.IP)
 		if reported[portKey(x.IP, x.Port)] {
 			continue
 		}
+		v, ok := w.verdicts.of(k, x.Port)
 		shut := w.gone[k]
-		if !shut && covers(w.checked[k], w.c.Probed[k], x.Port) {
-			prev, ok, err := previousCheck(ctx, tx, w.target.ID, w.runID, k, x.Port)
-			if err != nil {
-				return nil, err
+		if !shut && ok {
+			var prior []priorVerdict
+			if v.v != verdictOpen {
+				if prior, err = priorVerdicts(ctx, tx, w.target.ID, w.runID, portKey(k, x.Port)); err != nil {
+					return out, err
+				}
 			}
-			shut = ok && x.LastSeen < prev // the scan before that probed it did not see it either
+			switch v.v {
+			case verdictClosed:
+				shut = v.probes >= 2 || (len(prior) > 0 && prior[0].outcome == verdictClosed && x.LastSeen < prior[0].at)
+			case verdictFiltered:
+				shut = filteredStreak(prior, x.LastSeen, now)
+			case verdictUnreached, verdictLost, verdictUnknown:
+				if seen, err := parseTS(x.LastSeen); err == nil && w.at.Sub(seen) > notReachedFor {
+					if err := retire(x, &out.unreached); err != nil {
+						return out, err
+					}
+				}
+			case verdictNetwork: // only a network that accepts the port for every address can have made the row; one that refuses it cannot.
+				// And only when this scan read the target's own answer there and found it the network's: a port it did not probe, or whose
+				// comparison failed, says nothing about the target.
+				if v.reason == reasonSynAck && v.same && !seenClean(prior) {
+					// A row with open issues needs a second scan that agrees: the newest verdict before this one accepted by the network too.
+					if len(prior) == 0 || !networkAccepted(prior[0]) {
+						held, err := hasOpenIssues(ctx, tx, x.ID)
+						if err != nil {
+							return out, err
+						}
+						if held {
+							if out.held == nil {
+								out.held = map[string][]int{}
+							}
+							out.held[k] = append(out.held[k], x.Port)
+							continue
+						}
+					}
+					if err := retire(x, &out.network); err != nil {
+						return out, err
+					}
+				}
+			}
 		}
 		if !shut {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE exp_service SET state = 'closed' WHERE id = ?`, x.ID); err != nil {
-			return nil, fmt.Errorf("closing the service %s:%d: %w", x.IP, x.Port, err)
+			return out, fmt.Errorf("closing the service %s:%d: %w", x.IP, x.Port, err)
 		}
-		closed = append(closed, x.ID)
+		out.closed = append(out.closed, x.ID)
 	}
-	return closed, nil
+	return out, nil
 }
 
-// previousCheck is the start of the newest scan of target before run that probed port on ip: its run item of the address says it
-// probed the port (coverOutcomes), or, for a port outside the fixed list, its run item of that port says its service step probed it
-// (itemPort, coverTop). A scan whose service step did not reach the port (it failed, its batch did not finish, it ran before the
-// step said which ports it probed) has neither, so it never counts as a miss.
-func previousCheck(ctx context.Context, q querier, target, run, ip string, port int) (string, bool, error) {
-	outcomes := coverOutcomes(port)
-	args := []any{ModuleID, RunKind, target, run, run, ip}
-	marks := make([]string, len(outcomes))
-	for i, o := range outcomes {
-		marks[i] = "?"
-		args = append(args, o)
+// hasOpenIssues says service id holds an open issue.
+func hasOpenIssues(ctx context.Context, q querier, id string) (bool, error) {
+	var n int
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM exp_issue WHERE service_id = ? AND state = 'open')`, id).Scan(&n); err != nil {
+		return false, fmt.Errorf("the open issues of the service %s: %w", id, err)
 	}
-	args = append(args, itemPort, portKey(ip, port), coverTop)
-	var at sql.NullString
-	err := q.QueryRowContext(ctx, `SELECT max(r.started_at) FROM core_run_item i JOIN core_run r ON r.id = i.run_id
-		WHERE r.module = ? AND r.kind = ? AND r.subject_kind = 'target' AND r.subject_id = ? AND r.id <> ?
-		AND r.started_at < (SELECT started_at FROM core_run WHERE id = ?)
-		AND ((i.subject_kind = 'address' AND i.subject_id = ? AND i.outcome IN (`+strings.Join(marks, ", ")+`))
-			OR (i.subject_kind = ? AND i.subject_id = ? AND i.outcome = ?))`, args...).Scan(&at)
-	if err != nil {
-		return "", false, fmt.Errorf("the scan before of %s:%d: %w", ip, port, err)
-	}
-	return at.String, at.Valid, nil
-}
-
-// topChecked is the open services of the target, after this write, that sit outside the fixed list on an address this scan
-// covered as coverTop and whose port its service step probed (portKey, sorted). Only an open service is ever asked about by a later
-// scan's closing (a service opened after this scan has a newer last_seen than this scan's start), so these are all the ports a
-// later scan needs to know this one checked.
-func topChecked(ctx context.Context, tx *sql.Tx, w scanWrite) ([]string, error) {
-	top := false
-	for _, class := range w.checked {
-		top = top || class == coverTop
-	}
-	if !top {
-		return nil, nil
-	}
-	open, err := servicesOf(ctx, tx, w.target.ID, true)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, x := range open {
-		k := ipKey(x.IP)
-		if w.checked[k] != coverTop || slices.Contains(commonports.Numbers(), x.Port) {
-			continue
-		}
-		if _, ok := slices.BinarySearch(w.c.Probed[k], x.Port); ok {
-			out = append(out, portKey(k, x.Port))
-		}
-	}
-	slices.Sort(out)
-	return slices.Compact(out), nil
+	return n == 1, nil
 }
 
 // goneWithService marks gone the open issues of the services a scan closed: what was found on a port that is closed is no longer
@@ -698,13 +730,20 @@ func surfaceIssues(c Content, at time.Time) []issueIn {
 		}
 		out = append(out, in)
 	}
-	for _, r := range c.Scripts {
+	return append(out, scriptIssues(c.Scripts, keyScript)...)
+}
+
+// scriptIssues are the findings nmap's scripts confirmed, in the key space prefix (keyScript: the deep scan's first nmap run;
+// keyScriptDisruptive: its disruptive scripts, the last step).
+func scriptIssues(rows []ScriptRow, prefix string) []issueIn {
+	var out []issueIn
+	for _, r := range rows {
 		for _, f := range r.Findings {
 			if f.State != "vulnerable" {
 				continue
 			}
 			title := firstOf(f.Title, r.ID)
-			out = append(out, issueIn{engine: EngineSurface, key: keyScript + ipKey(r.IP) + " " + r.ID + ":" + clipText(title, 200), ip: r.IP, port: r.Port, severity: "high",
+			out = append(out, issueIn{engine: EngineSurface, key: prefix + ipKey(r.IP) + " " + r.ID + ":" + clipText(title, 200), ip: r.IP, port: r.Port, severity: "high",
 				title: clipText(title, 300), cves: f.CVEs,
 				detail: IssueDetail{Description: "The nmap script " + r.ID + " confirmed this finding.", Evidence: []string{clipText(r.Output, 500)}}})
 		}
@@ -745,8 +784,12 @@ func zapIssues(rows []WebFindingRow) []issueIn {
 		if !slices.Contains(severities, sev) {
 			sev = "info"
 		}
+		pass := "passive"
+		if r.Pass == passActive {
+			pass = passActive
+		}
 		in := issueIn{engine: EngineZAP, key: r.PluginID + "@" + r.Site, severity: sev, title: clipText(firstOf(r.Name, "ZAP alert "+r.PluginID), 300),
-			detail: IssueDetail{Description: r.Description, Solution: r.Solution, Evidence: nz(r.URLs)}}
+			detail: IssueDetail{Description: r.Description, Solution: r.Solution, Evidence: nz(r.URLs), ZAP: &IssueZAP{Risk: r.Risk, Confidence: r.Confidence, Pass: pass, Disruptive: pass == passActive && r.Disruptive}}}
 		if u, err := url.Parse(r.Site); err == nil && u.Hostname() != "" {
 			port := 80
 			if u.Scheme == "https" {
@@ -804,9 +847,13 @@ func openvasIssue(r GreenboneRow) issueIn {
 	case r.Severity > 0:
 		sev = "low"
 	}
-	return issueIn{engine: EngineOpenVAS, key: firstOf(r.OID, r.Name) + "@" + ipKey(r.IP), ip: r.IP, port: greenbonePort(r.Port), severity: sev, cves: r.CVEs,
+	key := firstOf(r.OID, r.Name) + "@" + ipKey(r.IP)
+	if isFactOID(r.OID) && greenbonePort(r.Port) > 0 { // a fact is true of a port: the same fact on two ports is two issues
+		key = r.OID + ":" + strconv.Itoa(greenbonePort(r.Port)) + "@" + ipKey(r.IP)
+	}
+	return issueIn{engine: EngineOpenVAS, key: key, ip: r.IP, port: greenbonePort(r.Port), severity: sev, cves: r.CVEs,
 		title:  clipText(firstOf(r.Name, r.OID), 300),
-		detail: IssueDetail{Solution: r.Solution, Evidence: []string{strings.TrimSpace(r.IP + " " + r.Port)}}}
+		detail: IssueDetail{Description: firstOf(r.Description, gmpDescription(r.Name, "", "")), Solution: r.Solution, Evidence: []string{strings.TrimSpace(r.IP + " " + r.Port)}}}
 }
 
 // reopenedIssue is an issue a person marked patched or mitigated that a scan reported again: the flaw is still there, so it is open
@@ -821,6 +868,14 @@ type reopenedIssue struct{ id, was, by string }
 func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, hosts map[string][]string, issues []issueIn, ran engineSet, cov map[IssueEngine]coverFunc) ([]string, []reopenedIssue, error) {
 	var again []reopenedIssue
 	svcIDs, seenNow, err := serviceIndex(ctx, tx, target, runID)
+	if err != nil {
+		return nil, nil, err
+	}
+	opened0, err := openedAt(at)
+	if err != nil {
+		return nil, nil, err
+	}
+	checked, err := exploitedMark(markChecked)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -860,24 +915,31 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			id = store.NewID("xi")
-			_, err = tx.ExecContext(ctx, `INSERT INTO exp_issue (id, target_id, service_id, engine, key, title, severity, cves, detail, state, first_seen, last_seen, last_run_id)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?)`, id, target, svc, string(in.engine), clipText(in.key, 600), in.title, in.severity, string(cves), string(detail), at, at, runID)
+			_, err = tx.ExecContext(ctx, `INSERT INTO exp_issue (id, target_id, service_id, engine, key, title, severity, cves, detail, state, first_seen, last_seen, last_run_id,
+				opened_at, exploited) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?)`, id, target, svc, string(in.engine), clipText(in.key, 600), in.title, in.severity,
+				string(cves), string(detail), at, at, runID, opened0, checked)
 			fresh = append(fresh, id)
+		case err == nil && in.reused && (state == IssueGone || state == IssueHandled && (res == string(ResolvedPatched) || res == string(ResolvedMitigated))):
+			reported[id] = true // a reuse never opens again what a scan closed or a person marked fixed (INV-47)
+			continue
 		case err == nil:
+			reopened := false
 			if state == IssueGone {
 				fresh = append(fresh, id)
-				state = IssueOpen
+				state, reopened = IssueOpen, true
 			}
 			if state == IssueHandled && (res == string(ResolvedPatched) || res == string(ResolvedMitigated)) && resolvedAt < since {
 				fresh, again = append(fresh, id), append(again, reopenedIssue{id: id, was: res, by: by})
-				state = IssueOpen
+				state, reopened = IssueOpen, true
 				if _, err := tx.ExecContext(ctx, `UPDATE exp_issue SET state = 'open', resolution = NULL, resolved_by = NULL, resolved_at = NULL, note = NULL,
 					accepted_until = NULL WHERE id = ?`, id); err != nil {
 					return nil, nil, fmt.Errorf("opening the issue %s again: %w", id, err)
 				}
 			}
-			_, err = tx.ExecContext(ctx, `UPDATE exp_issue SET title = ?, severity = ?, cves = ?, detail = ?, state = ?, last_seen = max(last_seen, ?), last_run_id = ? WHERE id = ?`,
-				in.title, in.severity, string(cves), string(detail), state, at, runID, id)
+			// an issue open again is news of this scan (the daily summary's span) and is told as exploited again if it is (once per re-open)
+			_, err = tx.ExecContext(ctx, `UPDATE exp_issue SET title = ?, severity = ?, cves = ?, detail = ?, state = ?, last_seen = max(last_seen, ?), last_run_id = ?,
+				opened_at = CASE WHEN ? THEN ? ELSE coalesce(opened_at, first_seen) END, exploited = CASE WHEN ? THEN ? ELSE exploited END WHERE id = ?`,
+				in.title, in.severity, string(cves), string(detail), state, at, runID, reopened, opened0, reopened, checked, id)
 		}
 		if err != nil {
 			return nil, nil, fmt.Errorf("writing the issue %s %s: %w", in.engine, in.key, err)
@@ -888,7 +950,8 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 		if !ok {
 			continue
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT i.id, i.key, i.service_id IS NOT NULL, coalesce(x.ip, ''), coalesce(x.port, 0) FROM exp_issue i
+		rows, err := tx.QueryContext(ctx, `SELECT i.id, i.key, i.service_id IS NOT NULL, coalesce(x.ip, ''), coalesce(x.port, 0), coalesce(json_extract(i.detail, '$.zap.pass'), ''), coalesce(json_extract(i.detail, '$.zap.disruptive'), 0) = 1,
+			coalesce(json_extract(i.detail, '$.evidence'), '[]') FROM exp_issue i
 			LEFT JOIN exp_service x ON x.id = i.service_id WHERE i.target_id = ? AND i.engine = ? AND i.state = 'open'`, target, string(e))
 		if err != nil {
 			return nil, nil, fmt.Errorf("issues of %s: %w", e, err)
@@ -897,9 +960,13 @@ func writeIssues(ctx context.Context, tx *sql.Tx, target, runID, at string, host
 		for rows.Next() {
 			var id string
 			var w issueWhere
-			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port); err != nil {
+			var evidence string
+			if err := rows.Scan(&id, &w.key, &w.service, &w.ip, &w.port, &w.pass, &w.disruptive, &evidence); err != nil {
 				_ = rows.Close()
 				return nil, nil, err
+			}
+			if e == EngineZAP && json.Unmarshal([]byte(evidence), &w.evidence) != nil {
+				w.evidence, w.evidenceBad = nil, true // unreadable: as if under every path skipped, never gone because of one
 			}
 			if w.service {
 				w.seen = seenNow[svcIDs[portKey(w.ip, w.port)]]
@@ -933,6 +1000,12 @@ type issueWhere struct {
 	seen    bool   // its service was seen open by this scan
 	ip      string // the service's address, or the address its key names; "" when neither
 	port    int    // the service's port; 0 when none
+	pass    string // a ZAP issue's pass (IssueZAP.Pass): "active" is covered only by the active scan
+	// disruptive: an active ZAP issue of a disruptive rule (IssueZAP.Disruptive), covered only by an active scan that ran them
+	disruptive bool
+	// evidence are a ZAP issue's URLs (IssueDetail.Evidence): one under a web path this run skipped was not looked at again
+	evidence    []string
+	evidenceBad bool // the evidence could not be read
 }
 
 // coverFunc says the engine probed where the issue is in this run: only then does an issue it no longer reports go.
@@ -948,6 +1021,9 @@ func keyAddr(e IssueEngine, key string) string {
 		}
 	case e == EngineSurface && strings.HasPrefix(key, keyScript):
 		ip, _, _ := strings.Cut(strings.TrimPrefix(key, keyScript), " ")
+		return ip
+	case e == EngineSurface && strings.HasPrefix(key, keyScriptDisruptive):
+		ip, _, _ := strings.Cut(strings.TrimPrefix(key, keyScriptDisruptive), " ")
 		return ip
 	}
 	return ""
@@ -967,22 +1043,42 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 	for _, k := range c.TemplatesRan {
 		tplRan[k] = true
 	}
-	pages := map[string]bool{}
+	pages, activePages, disruptivePages := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, u := range c.WebPages {
 		pages[siteOf(u)] = true
+	}
+	for _, u := range c.WebActivePages {
+		activePages[siteOf(u)] = true
+	}
+	for _, u := range c.WebDisruptivePages {
+		disruptivePages[siteOf(u)] = true
+	}
+	skippedRules := map[string]bool{}
+	for _, k := range c.WebSkippedRules {
+		skippedRules[k] = true
+	}
+	skippedPaths := map[string][]string{} // the web paths each site's passes left out
+	for _, k := range c.WebSkippedPaths {
+		if site, prefix, ok := strings.Cut(k, " "); ok {
+			skippedPaths[site] = append(skippedPaths[site], prefix)
+		}
 	}
 	open, compared := map[string]bool{}, map[string]bool{}
 	for _, p := range c.Ports {
 		open[portKey(p.IP, p.Port)] = true
 	}
-	for _, r := range c.Services { // the services the comparison with exploited CVEs read this run
-		compared[portKey(r.IP, r.Port)] = true
+	for _, r := range c.Services { // the services the comparison with exploited CVEs read this run, not those a reuse gave (INV-47)
+		if !w.reusedAt[ipKey(r.IP)] {
+			compared[portKey(r.IP, r.Port)] = true
+		}
 	}
 	return map[IssueEngine]coverFunc{
 		EngineSurface: func(x issueWhere) bool {
 			switch {
 			case strings.HasPrefix(x.key, keyScript):
 				return scripted[ipKey(x.ip)] && (!x.service || x.seen)
+			case strings.HasPrefix(x.key, keyScriptDisruptive): // only a later run of the disruptive scripts closes one (writeDisruptive)
+				return false
 			case strings.HasPrefix(x.key, keyCertExpiry): // the certificate was read again: its name resolved, and its service answered
 				host := strings.TrimPrefix(x.key, keyCertExpiry)
 				if _, _, err := net.SplitHostPort(host); err == nil {
@@ -995,8 +1091,14 @@ func scanCoverage(w scanWrite) map[IssueEngine]coverFunc {
 		EngineNuclei: func(x issueWhere) bool { // this template ran to the end on this port and found nothing (TemplatesCovered)
 			return x.ip != "" && tplRan[portKey(x.ip, x.port)+"|"+x.key]
 		},
-		EngineZAP: func(x issueWhere) bool {
-			_, site, ok := strings.Cut(x.key, "@")
+		EngineZAP: func(x issueWhere) bool { // an alert of the active rules goes only when the active scan looked at its page again
+			plugin, site, ok := strings.Cut(x.key, "@")
+			if skip := skippedPaths[siteOf(site)]; ok && len(skip) > 0 && (x.evidenceBad || underSkippedPath(x.evidence, skip)) { // seen where this run's passes never requested
+				return false
+			}
+			if x.pass == passActive { // and one of a disruptive rule only when that scan ran the disruptive rules, and never one of a rule the settings left out
+				return ok && activePages[siteOf(site)] && (!x.disruptive || disruptivePages[siteOf(site)]) && !skippedRules[plugin+"@"+siteOf(site)]
+			}
 			return ok && pages[siteOf(site)]
 		},
 		EngineMatch: func(x issueWhere) bool { // the comparison read the service again this run

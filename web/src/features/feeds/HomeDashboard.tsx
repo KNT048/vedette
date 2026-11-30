@@ -7,25 +7,26 @@ import type { z } from 'zod'
 import { Circle, CircleCheck } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { KpiGrid, KpiTile } from '@/components/common/KpiTile'
-import { RankedList, RankedRow } from '@/components/common/RankedList'
+import { ListRow, RowList, RowTitle } from '@/components/common/ListParts'
 import { Sparkline } from '@/components/common/Sparkline'
 import { Illustration } from '@/components/common/Illustration'
 import { EmptyState, ErrorState } from '@/components/common/States'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { CveList, FindingStatusLines, StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
-import { dayOf as orgDay, fmtDate, fmtDateTime, fmtDayMonth } from '@/lib/format'
+import { dayOf as orgDay, fmtDate, fmtDateTime, fmtDayMonth, fmtNumber } from '@/lib/format'
 import { api, ApiError } from '@/lib/api'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
+import { useCoverage, useReviewTotal } from '@/features/findings/api'
 import { useFixTitle } from '@/features/findings/parts'
 import type { FirstItem, Overview } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import { useChannels } from '@/features/notify/api'
 import { useAccount } from '@/features/core/api'
 import type { RunningJob } from '@/features/scanning/contract'
-import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, useHome, useScanning } from './homeSummary'
+import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, knownDevices, useHome, useScanning } from './homeSummary'
 import { FirstRunCard } from './FirstRunCard'
 
 // The add-device dialog is inventory's; Home loads it only when the button is pressed, so the Home chunk does not carry it.
@@ -85,7 +86,7 @@ function Tiles({ o, noClaim }: { o: Overview; noClaim: boolean }) {
           </>
         )} />
       {o.alerts ? (
-        <KpiTile to={admin ? '/settings/channels#history' : undefined} value={o.alerts.sent} label={t('dash.alerts', { count: o.alerts.sent, days: o.alerts.days })}
+        <KpiTile to={admin ? '/settings/channels/history' : undefined} value={o.alerts.sent} label={t('dash.alerts', { count: o.alerts.sent, days: o.alerts.days })}
           sub={o.alerts.failed ? <span className="font-medium text-danger">{t('dash.alertsFailed', { count: o.alerts.failed })}</span> : <span>{t('dash.alertsNoneFailed')}</span>} />
       ) : null}
       {o.incidents ? (
@@ -99,14 +100,28 @@ function Tiles({ o, noClaim }: { o: Overview; noClaim: boolean }) {
   )
 }
 
-/** What waits for a person: the Needs your input queue of the Findings screen (devices not added yet, urgent findings not confirmed
- *  yet, questions). One link, hidden at 0. */
-function InputLine({ o }: { o: Overview }) {
+/** The CVEs in three numbers. Decided by Vedette: the (software, CVE) pairs its own data decided in the last match pass (the coverage's
+ *  decided pairs, less those a person or the customer's AI decided; readable by an administrator, so it is left out for anyone else).
+ *  Researched by your AI: every undecided pair the AI researched, whatever its answer, plus the answers a person confirmed; "wait for you"
+ *  are the proposals a person still has to confirm. Still unknown: the Not decided tab's own headline number
+ *  (the possible CVEs less the answers Review AI answers lists); the older-build and distribution groups are shown there, not on Home. */
+function PossibleLine({ o }: { o: Overview }) {
   const { t } = useTranslation('feeds')
-  if (!o.input) return null
+  const admin = useCan('admin')
+  const coverage = useCoverage(admin)
+  const { possible, proposals: waiting, researched: undecidedResearched } = o.possible
+  // the Not decided tab's headline: the not-affected answers Review AI answers lists are taken out of its count
+  const unknown = Math.max(0, possible - (useReviewTotal().data ?? 0))
+  const sum = (by: (b: string) => boolean) => (coverage.data?.decided ?? []).filter((d) => by(d.by)).reduce((n, d) => n + d.affected + d.not_affected, 0)
+  const decided = coverage.data ? sum((b) => b !== 'person' && b !== 'ai_confirmed') : null
+  const researched = undecidedResearched + (coverage.data ? sum((b) => b === 'ai_confirmed') : 0)
+  if (!decided && !researched && !unknown) return null
+  const link = 'text-accent underline-offset-4 hover:underline'
   return (
-    <p className="-mt-4 mb-6 text-sm">
-      <Link to="/findings?tab=input" className="font-medium text-accent underline-offset-4 hover:underline">{t('dash.input', { count: o.input })}</Link>
+    <p className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="home-undecided">
+      {decided !== null ? <span>{t('dash.decidedByVedette', { count: decided, formatted: fmtNumber(decided) })}</span> : null}
+      <Link to="/findings?tab=review" className={link}>{t('dash.researchedByAi', { count: researched, formatted: fmtNumber(researched), waiting })}</Link>
+      <Link to="/findings?tab=possible" className={link}>{t('dash.stillUnknown', { count: unknown, formatted: fmtNumber(unknown) })}</Link>
     </p>
   )
 }
@@ -119,19 +134,19 @@ function FixRow({ item, rank }: { item: FirstItem; rank: number }) {
   const what = title(block.fix, block.software)
   const cause = block.findings.find((f) => f.cve === block.cause)
   return (
-    <RankedRow rank={rank}
-      title={<Link to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`} className="underline-offset-4 hover:underline">{what}</Link>}
-      meta={(
+    <ListRow rank={rank} title={what} to={`/findings?tab=device&device=${encodeURIComponent(device.id)}`}
+      badges={<StatusBadge code={block.status} />}
+      meta={[
         <>
-          <Link to={`/devices/${encodeURIComponent(device.id)}`} className="text-ink underline-offset-4 hover:underline [overflow-wrap:anywhere]">{device.name}</Link>
+          <RowTitle to={`/devices/${encodeURIComponent(device.id)}`}>{device.name}</RowTitle>
           {block.findings.length > 1 ? <span>{t('dash.cause', { cve: block.cause })}</span> : null}
-          {/* the badge beside the block is its cause's status: its reasons and confirmation lines, as on the finding's page */}
-          {cause ? <FindingStatusLines badge={false} className="basis-full" value={{ status: cause.status, urgency: cause.urgency, verification: cause.verification }} /> : null}
-          <CveList className="basis-full" label={t('dash.cvesOf', { fix: what })}
-            items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, to: `/findings/${encodeURIComponent(f.id)}` }))} />
-        </>
-      )}
-      aside={<StatusBadge code={block.status} />} />
+        </>,
+        // the badge beside the block is its cause's status: its reasons and confirmation lines, as on the finding's page
+        cause ? <FindingStatusLines key="status" badge={false} value={{ status: cause.status, urgency: cause.urgency, verification: cause.verification }} /> : null,
+      ]}>
+      <CveList label={t('dash.cvesOf', { fix: what })}
+        items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, to: `/findings/${encodeURIComponent(f.id)}` }))} />
+    </ListRow>
   )
 }
 
@@ -149,9 +164,9 @@ function FixFirst({ o, kevNotice }: { o: Overview; kevNotice: ReactNode }) {
   return (
     <Card id="fix-first" flush className="mb-8" title={t('dash.fixFirst')} info={t('dash.fixFirstInfo')}
       actions={/* empty-guard: the Fix first card is drawn only when it lists open findings (an empty one returns earlier) */ <Link to="/findings?tab=device" className="text-meta text-accent underline-offset-4 hover:underline">{t('dash.allFindings', { count: o.open.findings })}</Link>}>
-      <RankedList label={t('dash.fixFirst')}>
+      <RowList flush ordered label={t('dash.fixFirst')}>
         {o.first.map((f, i) => <FixRow key={`${f.device.id}/${f.block.fix.key}`} item={f} rank={i + 1} />)}
-      </RankedList>
+      </RowList>
     </Card>
   )
 }
@@ -181,7 +196,7 @@ function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] |
   const account = useAccount(admin)
   // The scope and the discovery engine (#850), for an administrator: once a range is set the step says when it is scanned and offers
   // "Scan the LAN now" in place, so setting a range in the afternoon does not leave Home looking unchanged until the night window.
-  const found = s.devices.total > 1
+  const found = knownDevices(s) > 1 // found counts the devices waiting in To review too: the step is finding them
   const scanning = useScanning(admin && !found)
   const scan = useMutation({
     mutationFn: () => api.post<z.infer<typeof RunningJob>>('/scanning/engines/nmap-discovery/run', {}),
@@ -195,7 +210,7 @@ function useSteps(s: Overview, onAdd: () => void, onRange: () => void): Step[] |
   const discovery = sc?.engines.find((e) => e.id === 'nmap-discovery')
   const sweeping = !!sc?.running.some((r) => r.engine === 'nmap-discovery')
   const add = (primary: boolean) => <Button size="sm" variant={primary ? 'primary' : 'secondary'} disabled={!op} title={needRole} onClick={onAdd}>{t('start.devices.add')}</Button>
-  let line = found ? t('start.devices.done', { count: s.devices.total }) : t('start.devices.line')
+  let line = found ? t('start.devices.done', { count: knownDevices(s) }) : t('start.devices.line')
   let action: ReactNode = <>{admin ? <Button size="sm" variant="primary" onClick={onRange}>{t('start.devices.range')}</Button> : null}{add(!admin)}</>
   if (ranges && discovery) {
     const more = <><Button size="sm" variant="secondary" onClick={onRange}>{t('start.devices.addRange')}</Button>{add(false)}</>
@@ -317,7 +332,7 @@ export function HomeDashboard({ kevNotice, prompts }: { kevNotice: ReactNode; pr
       {firstRun ? null : (
         <>
           <Tiles o={s} noClaim={!!kevNotice} />
-          <InputLine o={s} />
+          <PossibleLine o={s} />
           <FixFirst o={s} kevNotice={kevNotice} />
         </>
       )}

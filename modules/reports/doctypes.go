@@ -93,6 +93,21 @@ type Fix struct {
 	Version *string `json:"version"`
 	Ref     *string `json:"ref"`
 	URL     *string `json:"url"`
+	// Channel is where the fix is published: "ubuntu_pro" (only Ubuntu Pro's archive), "esu" (only Windows Extended Security Updates);
+	// "" or "public" for an ordinary update (documents sent before it was kept have none).
+	Channel string `json:"channel,omitempty"`
+}
+
+// ChannelNote is what a fix's channel adds to its line: " (only with Ubuntu Pro …)" for a fix only Ubuntu Pro has, " (needs an
+// Extended Security Updates subscription)" for Windows ESU, "" for an ordinary update.
+func ChannelNote(channel string) string {
+	switch channel {
+	case "ubuntu_pro":
+		return " (only with Ubuntu Pro, free for personal use on a few machines: sudo pro attach)"
+	case "esu":
+		return " (needs an Extended Security Updates subscription)"
+	}
+	return ""
 }
 
 // Reason is one urgency layer of 1 to 4 that applies, with its evidence (findings contract).
@@ -216,6 +231,9 @@ type OpenGroup struct {
 	Label  string          `json:"label"`
 	Status string          `json:"status"`
 	Items  []ReportFinding `json:"items"`
+	// Total is every open finding of the group, listed or not (a report lists 100 rows at most): the header says "70 of 147 shown".
+	// Absent in a report sent before it was counted (a group always has one), so the page counts the listed rows there.
+	Total int `json:"total,omitempty"`
 }
 
 // ReportOpen is section 3.
@@ -229,6 +247,7 @@ type ReportOpen struct {
 // ReportNew is section 4.
 type ReportNew struct {
 	Total int             `json:"total"`
+	Open  int             `json:"open,omitempty"` // of Total, still open at the end of the period, listed or not; absent when none or sent before
 	Items []ReportFinding `json:"items"`
 	More  int             `json:"more"`
 }

@@ -53,9 +53,12 @@ type OSHandlers struct {
 	// termsMarker is <core_data>/first-run-terms.json: the acceptance of the terms by the operator of a first-run restore,
 	// outside the database the restore replaces (restore_upload.go).
 	termsMarker string
-	zone        func(context.Context) (string, error)
-	log         *slog.Logger
-	now         func() time.Time
+	// pendingMarker is <core_data>/restore-pending.json: the restore run core started, outside the database the restore
+	// replaces, so the process that starts on the restored data records its end there (restore.go).
+	pendingMarker string
+	zone          func(context.Context) (string, error)
+	log           *slog.Logger
+	now           func() time.Time
 	// loadTimeout bounds one shared read of the host (loadTimeout, shorter in tests).
 	loadTimeout time.Duration
 
@@ -85,6 +88,9 @@ type OSHandlers struct {
 
 	upd updCheck // the check side of the software update (updates_check.go)
 
+	tz zoneAligner // the operating system side of the box's time zone (boxzone.go)
+
+	fileMu  sync.Mutex   // one restore from a file at a time on a set-up box, from its upload to the start of its restore (restore_upload.go)
 	setup   *APIHandlers // the setup code gate, the first-run lock and the migrations of the first-run restore (restore_upload.go)
 	keyPath string       // the master key file, for its download (POST /core/data/key)
 }
@@ -174,6 +180,7 @@ func NewOSHandlers(c OSConfig) (*OSHandlers, error) {
 		}
 		h.pkgDir = filepath.Join(c.DataDir, hostPackagesDir)
 		h.termsMarker = filepath.Join(c.DataDir, termsMarkerFile)
+		h.pendingMarker = filepath.Join(c.DataDir, pendingRestoreFile)
 		h.sweepHostPackages()
 	}
 	if c.Host != nil {
@@ -181,13 +188,19 @@ func NewOSHandlers(c OSConfig) (*OSHandlers, error) {
 	}
 	h.ctx, h.cancel = context.WithCancel(context.Background())
 	h.urun.retry = c.UpdateRetry
+	h.tz.wake = make(chan struct{}, 1)
+	c.Setup.osZone = h
+	if c.Host != nil {
+		h.wg.Add(1)
+		go h.zoneLoop()
+	}
 	if c.Host != nil {
 		if m, err := h.loadRunMeta(h.ctx); err == nil && (m.Snapshot != "" || !m.Audited) {
 			h.wg.Add(1)
 			go h.resume()
 		}
 		h.resumeUpdate()
-		h.settleFirstRunRestore()
+		h.settleRestoreAtStart()
 	}
 	return h, nil
 }
@@ -293,7 +306,17 @@ type privacySetting struct {
 	UpdateCheck *bool `json:"update_check,omitempty"`
 	// Telemetry is the switch of the anonymous signal (PRIVACY.md flow 2); nil means on. Nothing is sent whatever it says.
 	Telemetry *bool `json:"telemetry,omitempty"`
+	// CommunityShare is the switch of sharing research results with other boxes (flow 17, community.go); nil means on, the default
+	// shown ticked at first-run setup. Nothing is sent while CommunityRelay is empty.
+	CommunityShare *bool `json:"community_share,omitempty"`
+	// CommunityFeed is the switch of receiving the shared feed (flow 17); nil means on.
+	CommunityFeed *bool `json:"community_feed,omitempty"`
+	// CommunityRelay is the relay's address an administrator set (RelayURL); "" (the default): nothing is sent.
+	CommunityRelay string `json:"community_relay,omitempty"`
 }
+
+func (p privacySetting) communityShare() bool { return p.CommunityShare == nil || *p.CommunityShare }
+func (p privacySetting) communityFeed() bool  { return p.CommunityFeed == nil || *p.CommunityFeed }
 
 // updateCheckOn reads the switch of update checks from the Privacy setting.
 func (h *OSHandlers) updateCheckOn(ctx context.Context) (bool, error) {
@@ -314,6 +337,16 @@ func (h *OSHandlers) location(ctx context.Context) (*time.Location, error) {
 		return nil, fmt.Errorf("core: organization time zone %q: %w", name, err)
 	}
 	return loc, nil
+}
+
+// auditStamp is instant t for an audit line: in the box's zone, as the Audit page and its export write every other time; when the
+// zone cannot be read, in UTC and saying so.
+func (h *OSHandlers) auditStamp(ctx context.Context, t time.Time) string {
+	loc, err := h.location(ctx)
+	if err != nil {
+		return orgtime.StampZone(t, time.UTC)
+	}
+	return orgtime.Stamp(t, loc)
 }
 
 // hostState reads state/os, from the copy younger than stateTTL when there is one, else from the host; callers
@@ -737,8 +770,7 @@ func (h *OSHandlers) rebootPlan(ctx context.Context, req *oas.CorePostCoreUpdate
 	default:
 		return args, "", "", "", apierr.New(400, CodeInvalidWhen, "Choose: now, next maintenance window, or a time inside the window.")
 	}
-	at := when.UTC().Format(time.RFC3339)
-	return api.OSRebootArgs{When: "at", At: at}, "os.reboot_schedule", target, at, nil
+	return api.OSRebootArgs{When: "at", At: when.UTC().Format(time.RFC3339)}, "os.reboot_schedule", target, orgtime.Stamp(when, loc), nil
 }
 
 // CoreDeleteCoreUpdatesOsReboot implements DELETE /core/updates/os/reboot (admin): cancel the scheduled reboot.

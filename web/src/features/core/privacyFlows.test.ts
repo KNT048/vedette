@@ -34,7 +34,7 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(flows['16']!.what).toMatch(/then once a week while it stays enabled \(Vedette's feed update/)
   })
   it('flow 9: Greenbone is re-checked against the IP like the other steps, and the name check is not Greenbone\'s', () => {
-    expect(plain(rows.get(9)![2]!)).toMatch(/the box checks again right before it that it still goes out through that IP/)
+    expect(plain(rows.get(9)![2]!)).toMatch(/the box checks again right before it that the IP is still this box's own \(seen as the box's address within the last 90 days and after its current address was first seen\)/)
     expect(flows['9']!.what).toMatch(/one probe-log row for the run written before it starts \(the box checks again right before it that the IP is still its own\)\. For the names of your domain, one web-page check by name on ports 80 and 443\./)
   })
   it('flow 9: the DNS lookups of a domain scan go through the box\'s resolver, the same words in both (exposure INV-27)', () => {
@@ -49,6 +49,14 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
       expect(text).toContain('Private and IPv6 addresses are never contacted. No new kind of destination.')
     }
     for (const to of [plain(rows.get(9)![3]!), flows['9']!.to]) expect(to).toContain('with a domain\'s testing terms, every public address its names resolve to, including a hosting provider, CDN or proxy in front of them')
+  })
+  it('flow 9: the check of the ports the box\'s own network answers reaches no one, the same words in both (exposure INV-44)', () => {
+    const sentence = 'to 192.0.2.1, 198.51.100.1 and 203.0.113.1, documentation addresses (RFC 5737) that are never routed on the Internet, so the packets reach no one'
+    for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain(sentence)
+  })
+  it('flow 9: the re-check of the ports a scan missed is said, the same words in both (exposure INV-22)', () => {
+    const sentence = 'to tell a closed port (a reset) from one that gives no answer at all (a firewall or WAF that blocks the box), so a blocked port is not taken for closed'
+    for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain(sentence)
   })
   it('flow 9: scheduled scans and how to turn them off, the same words in both (exposure INV-36)', () => {
     const sentence = 'Each target is also scanned by itself on its schedule (daily, weekly by default, or monthly; Off scans it only when you select Scan now)'
@@ -77,6 +85,14 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toBe(plain(md!))
     expect(note.bodyInfo).toContain('never the content of the traffic')
     expect(note.bodyInfo).toContain('keeps only the matches')
+  })
+  it('the package-origin paragraph is word for word on the page', () => {
+    const md = readFileSync(resolve(__dirname, '../../../../PRIVACY.md'), 'utf8').split('\n').find((l) => l.startsWith('**Who built each package stays on the box.**'))
+    const note = (core as { privacy: { packageNote: { bodyInfo: string } } }).privacy.packageNote
+    expect(note.bodyInfo).toBe(plain(md!))
+    expect(note.bodyInfo).toContain('only the domain: the name and the address are cut on the device')
+    expect(note.bodyInfo).toContain('sends none of it anywhere, with one exception')
+    expect(note.bodyInfo).toContain('your own AI profile when it identifies software')
   })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {

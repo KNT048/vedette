@@ -29,24 +29,25 @@ import (
 // but not marked.
 
 type templatesFake struct {
-	events  []string // in order: gate, log <ids>, run <ids>, done <id=result...>
-	gateOK  bool
-	logErr  error
-	runErr  error
-	runErrs map[int]error // by call number, after runErr
-	block   int           // this call (1-based) waits for its context to end
-	answer  func(r sensoractive.NucleiRequest) nucleiout.Outcome
-	reqs    []sensoractive.NucleiRequest
-	actor   string
-	done    []scan.ExternalProbe // the rows of the last completing write
+	events   []string // in order: gate, log <ids>, run <ids>, done <id=result...>
+	gateOK   bool
+	provenAt time.Time // the sighting the gate's yes rests on
+	logErr   error
+	runErr   error
+	runErrs  map[int]error // by call number, after runErr
+	block    int           // this call (1-based) waits for its context to end
+	answer   func(r sensoractive.NucleiRequest) nucleiout.Outcome
+	reqs     []sensoractive.NucleiRequest
+	actor    string
+	done     []scan.ExternalProbe // the rows of the last completing write
 }
 
 func (f *templatesFake) scanner() exposureTemplateScan {
 	return exposureTemplateScan{
 		pack: nucleipack.Index,
-		gate: func(_ context.Context, actor string, _ netip.Addr) (bool, error) {
+		gate: func(_ context.Context, actor string, _ netip.Addr) (time.Time, bool, error) {
 			f.events, f.actor = append(f.events, "gate"), actor
-			return f.gateOK, nil
+			return f.provenAt, f.gateOK, nil
 		},
 		probes: func(_ context.Context, ps []scan.ExternalProbe) error {
 			if f.logErr != nil {
@@ -442,5 +443,35 @@ func TestExposureTemplatesALineOfAnotherPortCoversNothing(t *testing.T) {
 	}
 	if cov := exposure.TemplatesCovered(ownPublicIP, jobs, got); len(cov) != 0 {
 		t.Fatalf("covered %q", cov)
+	}
+}
+
+// Every probe row of the safe templates names the exposure scan's run, both when it is logged before the job and when it is completed,
+// so the run's probes can be listed.
+func TestExposureTemplatesProbeRowsNameTheirRun(t *testing.T) {
+	t.Parallel()
+	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+		return nucleiout.Outcome{Results: []nucleiout.Result{{Template: "CVE-2018-13379", Target: "8.8.8.8:18443", Matched: true}}}
+	}}
+	sc := f.scanner()
+	record := sc.probes
+	var runs []string
+	sc.probes = func(ctx context.Context, ps []scan.ExternalProbe) error {
+		for _, p := range ps {
+			runs = append(runs, p.RunID)
+		}
+		return record(ctx, ps)
+	}
+	ctx := exposure.WithRunID(t.Context(), "run-exp-1")
+	if _, err := sc.ScanTemplates(ctx, exposure.ScanTarget{User: "u-admin"}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379", "CVE-2019-19781")}); err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 4 {
+		t.Fatalf("probe rows written %d times, want 4 (2 logged, 2 completed): %q", len(runs), f.events)
+	}
+	for i, r := range runs {
+		if r != "run-exp-1" {
+			t.Errorf("probe row write %d names run %q, want run-exp-1", i+1, r)
+		}
 	}
 }

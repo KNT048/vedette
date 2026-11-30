@@ -24,7 +24,7 @@ async function define(change: (d: ReportDefinition) => ReportDefinition) {
 describe('reports: the security report (S-REP-1)', () => {
   it('the title and first line say where things stand; seven sections in order; handled findings say who and how; English only; no a11y violations', async () => {
     renderApp('/reports')
-    expect(await screen.findByRole('heading', { level: 1, name: "8 findings are open; 6 handled in this report's period" })).toBeInTheDocument()
+    expect(await screen.findByText("8 findings are open; 6 handled in this report's period")).toBeInTheDocument()
     const doc = await report()
     expect(within(doc).getByText(/^8 findings are open\. 6 are urgent to handle\. 6 were handled in this period\.$/)).toBeInTheDocument()
     expect(within(doc).getAllByRole('heading', { level: 3 }).map((h) => h.textContent?.replace(/^\d+/, ''))).toEqual(['Summary', 'Handled this period', 'Still open', 'New this period', 'External exposure', 'Detections', 'Coverage'])
@@ -84,6 +84,9 @@ describe('reports: the security report (S-REP-1)', () => {
       expect(d.new!.total).toBe(s.new)
       expect(d.handled!.totals.reduce((n, x) => n + x.n, 0)).toBe(s.handled)
       expect(d.new!.items.some((f) => f.status === 'patched')).toBe(true) // new in the period and already handled counts as new
+      // each group counts its whole open list and new counts what is still open of all of it, never the rows listed
+      expect(d.open!.groups.reduce((n, g) => n + (g.total ?? 0), 0)).toBe(d.open!.total)
+      expect(d.new!.open).toBe(d.new!.items.filter((f) => !['patched', 'mitigated', 'accepted', 'not_relevant', 'false_positive'].includes(f.status)).length)
     }
   })
 
@@ -221,7 +224,9 @@ describe('reports: the security report (S-REP-1)', () => {
     // (cut when long), or only the digest when the document cannot be read, with a link only when the box has a web address
     expect(screen.getByText(/^The report as it stood when it was sent to director@acme\.example, it@acme\.example\.$/)).toBeInTheDocument()
     expect(screen.queryByText(/e-mail carried/)).toBeNull()
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('href', '/reports')
+    const back = screen.getAllByRole('link', { name: 'Reports' }).filter((a) => !a.closest('nav[aria-label="Main navigation"]')) // the page's own link, not the menu
+    expect(back).toHaveLength(1)
+    expect(back[0]).toHaveAttribute('href', '/reports')
     expect(screen.queryByText('nav.reports')).toBeNull()
     expect(doc.closest('.print-report')).not.toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Print / Save PDF' }))

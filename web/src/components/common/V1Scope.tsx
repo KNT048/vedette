@@ -9,10 +9,11 @@ import { cn } from '@/lib/utils'
 // The Preview badge, and the "not in this release" badge with its one line (detail behind ⓘ, #824). A preview module says so with
 // its badge only: how a release is planned is not the customer's business.
 
-export function ScopeBadge({ scope, className }: { scope: Scope; className?: string }) {
+/** `short`: the narrow form for the sidebar, where the full words would run over the entry's name; the full words stay in `title`. */
+export function ScopeBadge({ scope, className, short }: { scope: Scope; className?: string; short?: boolean }) {
   const { t } = useTranslation()
   if (scope === 'preview') return <Chip tone="accent" className={className}>{t('scope.preview')}</Chip>
-  if (scope === 'leaving') return <Chip tone="warn" className={className}>{t('scope.leaving')}</Chip>
+  if (scope === 'leaving') return <Chip tone="warn" className={className} title={short ? t('scope.leaving') : undefined}>{t(short ? 'scope.leavingShort' : 'scope.leaving')}</Chip>
   return null
 }
 
@@ -33,7 +34,9 @@ export function ScopeLine({ scope, turnOff, module, className }: { scope: Scope;
 /** The badge and line of a module, from its state on this box; PageHeader renders them only under a PageModule, so a page
  *  outside any module (and a test without a query client) does not ask for GET /modules. */
 export function ModuleBadge({ id, className }: { id: ModuleId; className?: string }) {
-  return <ScopeBadge scope={useScope(id)} className={className} />
+  const scope = useScope(id)
+  // The page header never says "Preview" (the sidebar does not either); Settings › Modules still shows it through ScopeBadge.
+  return scope === 'preview' ? null : <ScopeBadge scope={scope} className={className} />
 }
 export function ModuleLine({ id, turnOff }: { id: ModuleId; turnOff?: boolean }) {
   return <ScopeLine scope={useScope(id)} turnOff={turnOff} module={id} /> // the link lands on the module's own switch (UI.md §0.2)

@@ -25,7 +25,7 @@ const LOOK: Record<BadgeCode, { cls: string; Icon: LucideIcon }> = {
   accepted: { cls: 'border-rule bg-off-soft text-off', Icon: Clock },
   not_relevant: { cls: 'border-rule bg-off-soft text-off', Icon: CircleMinus },
   false_positive: { cls: 'border-rule bg-off-soft text-off', Icon: CircleX },
-  needs_input: { cls: 'border-accent/40 bg-accent-soft text-accent', Icon: CircleHelp },
+  possible: { cls: 'border-accent/40 bg-accent-soft text-accent', Icon: CircleHelp },
 }
 
 /** The words of a status: "Exploited in the wild"; with a count, a device's badge ("2 exploited"); "Risk accepted until 3 Mar 2027". */
@@ -42,11 +42,16 @@ export function useStatusLabel() {
  * The one badge for a status (finding or device), everywhere: lists, the device page, Home, the finding page and reports. Its
  * meaning is the hover text; `to` makes it a link (a device's badge leads to that device's findings with that status).
  */
-export function StatusBadge({ code, count, until, to, className }: {
+export function StatusBadge({ code, count, older, until, to, className }: {
   code: BadgeCode; count?: number; until?: string | null; to?: string; className?: string
+  /** A possible badge: how many of `count` are reported only for an older build, said apart ("3 possible · 2 older build"). */
+  older?: number
 }) {
   const { t } = useTranslation()
-  const label = useStatusLabel()(code, { count, until })
+  const words = useStatusLabel()
+  const main = code === 'possible' && older && count !== undefined ? count - older : null
+  const label = main === null ? words(code, { count, until })
+    : main > 0 ? `${words(code, { count: main })} · ${t('olderBuildCount', { count: older })}` : t('olderBuildCount', { count: older })
   const { cls, Icon } = LOOK[code]
   const badge = (
     <span data-status={code} title={t(`findingStatus.meaning.${code}`)}
@@ -59,7 +64,7 @@ export function StatusBadge({ code, count, until, to, className }: {
   // a badge inside a clickable row opens its own target, not the row's
   return (
     <Link to={to} onClick={(e: MouseEvent) => e.stopPropagation()}
-      className={cn('inline-flex w-fit shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', className)}>
+      className={cn('inline-flex w-fit shrink-0 rounded-sm no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', className)}>
       {badge}
     </Link>
   )

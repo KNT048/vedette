@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/observe"
 )
 
 // Kinds are the 13 kinds behaviour is keyed on: the fragile and regular-scan settings list them, and every device type acts
@@ -39,7 +40,7 @@ type Event struct {
 	Data any
 }
 
-// Publisher announces events. The real implementation is core/events.Bus (WP-04b); a nil Publisher drops events.
+// Publisher announces events. The real implementation is core/events.Bus; a nil Publisher drops events.
 type Publisher interface {
 	Publish(ctx context.Context, e Event) error
 }
@@ -105,7 +106,7 @@ type KEVProduct struct {
 	Count   int    `json:"kev_count"`
 }
 
-// KEV is the view of the feeds module the inventory needs (INV-10, INV-12). feeds (WP-20) implements it;
+// KEV is the view of the feeds module the inventory needs (INV-10, INV-12). feeds implements it;
 // until then cmd/vedette passes EmbeddedKEVProducts and no CVE source.
 type KEV interface {
 	// Products lists every vendor/product pair ever in KEV; Version changes when the list does.
@@ -133,7 +134,7 @@ type FindingCounter interface {
 }
 
 // RiskSource is the badge of every device that has one, from findings' one device status function (inventory may not read fnd_*
-// tables): its most urgent open finding status with the distinct CVEs at it, else needs_input with the items waiting for a person. A
+// tables): its most urgent open finding status with the distinct CVEs at it, else possible with the CVEs Vedette cannot decide. A
 // device that is absent has none.
 type RiskSource interface {
 	DeviceStatuses(ctx context.Context) (map[string]Risk, error)
@@ -146,17 +147,17 @@ const (
 	RiskPublicExploit = "public_exploit"
 	RiskCriticalEdge  = "critical_edge"
 	RiskUpdate        = "update_recommended"
-	RiskNeedsInput    = "needs_input"
+	RiskPossible      = "possible"
 	RiskNone          = "none"
 )
 
 // RiskLevels are the words of the badge filter, most urgent first.
-var RiskLevels = []string{RiskUnderAttack, RiskExploited, RiskPublicExploit, RiskCriticalEdge, RiskUpdate, RiskNeedsInput, RiskNone}
+var RiskLevels = []string{RiskUnderAttack, RiskExploited, RiskPublicExploit, RiskCriticalEdge, RiskUpdate, RiskPossible, RiskNone}
 
 // Risk is the badge of a device in every list (contract.ts DeviceBadge): nil when it has none.
 type Risk struct {
 	Code  string `json:"code"`  // one of RiskLevels but none
-	Count int    `json:"count"` // distinct CVEs at that status; for needs_input the items waiting for a person
+	Count int    `json:"count"` // distinct CVEs at that status; for possible the CVEs Vedette cannot decide
 }
 
 // riskWords is the badge's text, as the pages show it (also the CSV's risk column): "2 exploited", "Update recommended", "" when none.
@@ -175,8 +176,8 @@ func riskWords(r *Risk) string {
 		return fmt.Sprintf("%d critical on an edge device", r.Count)
 	case RiskUpdate:
 		return "Update recommended"
-	case RiskNeedsInput:
-		return "Needs your input"
+	case RiskPossible:
+		return fmt.Sprintf("%d possible", r.Count)
 	}
 	return ""
 }
@@ -207,6 +208,8 @@ type SoftwareItem struct {
 	PkgVersion, PkgSource string
 	// Instance tells two readings of one product by one source apart (observe.Software.Instance).
 	Instance string
+	// Meta is who built the package (observe.PkgMeta): kept as checkItem cleans it, on an agent's reading only (pkg_meta).
+	Meta observe.PkgMeta
 }
 
 // Observed is a value with where it came from (contract.ts Observed).
@@ -295,9 +298,9 @@ type AssetCore struct {
 	// PrivateMAC: its MAC is a private (randomised) address the device picks for itself and changes, not one a maker burned in or a
 	// stable virtual one (PrivateMAC).
 	PrivateMAC bool `json:"private_mac"`
-	// Quiet: not approved, but not in To review either: a private-address device with no open service that has not stayed past
-	// a day (INV-49). It is listed with the approved devices and moves to To review when it earns a look.
-	Quiet bool `json:"quiet"`
+	// State is where the device stands (stateSQL, INV-9): added, review, seen (quiet, INV-49) or ignored. Every list, count and row
+	// text reads it.
+	State DeviceState `json:"state"`
 }
 
 // Summary is the source of the most trusted value and the confidence of the weakest (DATA_MODEL 5.1 (5)).
@@ -360,6 +363,12 @@ type Detail struct {
 	DetectedDiffers []Differs `json:"detected_differs"`
 	// Addresses are every address of the device, the main one first (INV-57).
 	Addresses []Address `json:"addresses"`
+	// RemovalKeeps: removing the device would keep it out of discovery (INV-59, removedIdentifiers): it has a fixed card on one of its
+	// addresses, or no card at all and an address. A device known only by private Wi-Fi addresses would come back, and the dialog says so.
+	RemovalKeeps bool `json:"removal_keeps"`
+	// Agent: an osquery agent is bound to the device and the Agents module is on, so removing it asks whether to stop the agent too
+	// (DeleteDevice).
+	Agent bool `json:"agent"`
 }
 
 // Counts are the numbers behind the filter chips of the device list.

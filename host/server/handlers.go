@@ -34,6 +34,7 @@ const (
 	routeAudit
 	routeCommand
 	routeStateOS
+	routeStateTime
 	routeStateBackups
 	routeStateNet
 	routeStateContainers
@@ -57,6 +58,8 @@ func route(method, path string) (kind routeKind, arg string) {
 		return routeAudit, ""
 	case method == http.MethodGet && path == "/v1/state/os":
 		return routeStateOS, ""
+	case method == http.MethodGet && path == "/v1/state/time":
+		return routeStateTime, ""
 	case method == http.MethodGet && path == "/v1/state/backups":
 		return routeStateBackups, ""
 	case method == http.MethodGet && path == "/v1/state/net":
@@ -182,7 +185,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleEvents(w, r, arg)
 	case routeAudit:
 		s.handleAudit(w, r)
-	case routeStateOS, routeStateBackups, routeStateNet, routeStateContainers, routeStateHost, routeStatePackages, routeStatePorts, routeStateHPTouches, routeBackupContent, routeExportContent, routeZapReport:
+	case routeStateOS, routeStateTime, routeStateBackups, routeStateNet, routeStateContainers, routeStateHost, routeStatePackages, routeStatePorts, routeStateHPTouches, routeBackupContent, routeExportContent, routeZapReport:
 		s.serveRead(w, r, kind, arg)
 	case routeNone, routeCommand:
 		// handled above
@@ -195,6 +198,8 @@ func (s *Server) readerAvailable(kind routeKind) bool {
 	switch kind {
 	case routeStateOS:
 		return rd.OS != nil
+	case routeStateTime:
+		return rd.Time != nil
 	case routeStateBackups:
 		return rd.Backups != nil
 	case routeStateNet:
@@ -540,11 +545,31 @@ func (s *Server) submit(w http.ResponseWriter, sub submission, cmd Command, args
 		writeError(w, http.StatusInternalServerError, simpleError(api.CodeInternal, "The host could not record the request."))
 		return
 	}
+	if !s.join() { // Shutdown began after ServeHTTP let the request in: the run never starts
+		if lr.sr.Write {
+			s.runs.idemDelete(sub.requestID) // the request may be sent again to the next host process
+		}
+		lr.finish(s, api.StatusFailed, nil, &api.RunError{Code: api.CodeShuttingDown, Message: "The host is shutting down."}, false)
+		writeError(w, http.StatusServiceUnavailable, simpleError(api.CodeShuttingDown, "The host is shutting down."))
+		return
+	}
 	lr.ev.add(api.Event{Kind: api.KindState, Status: api.StatusRunning})
 	snapshot := lr.sr.Run
-	s.wg.Add(1)
 	go s.execute(lr, cmd, args)
 	writeJSON(w, http.StatusAccepted, snapshot)
+}
+
+// join adds one to the wait group of Shutdown unless Shutdown has begun. Both happen under s.mu, after the draining
+// check: Shutdown sets draining under the same lock, so its Wait either sees the goroutine or the goroutine never
+// starts (a WaitGroup must not go up from zero while Wait runs).
+func (s *Server) join() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.draining.Load() {
+		return false
+	}
+	s.wg.Add(1)
+	return true
 }
 
 // finishCheck ends a run whose synchronous precondition check refused or errored.
@@ -566,8 +591,7 @@ func (s *Server) finishCheck(w http.ResponseWriter, lr *liveRun, cerr error, stu
 	s.log.Error("command precondition check failed", "command", lr.sub.command, "error", cerr.Error())
 	hold := stuck != nil
 	lr.finish(s, api.StatusFailed, nil, &api.RunError{Code: api.CodeCommandFailed, Message: "The command precondition check failed."}, hold)
-	if hold {
-		s.wg.Add(1)
+	if hold && s.join() { // after Shutdown began the lock stays held: no command starts again in this process
 		go func() {
 			defer s.wg.Done()
 			s.awaitAbandoned(lr, stuck)

@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -8,23 +9,15 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/pkgrel"
 	"github.com/knt048/vedette/core/productid"
 )
 
 // linuxDistro is the Linux distribution an OS name names, as a platform id ("alpine", "ubuntu", "debian", "rhel", "suse"), "" for
 // none (Windows, a network OS, an unknown OS).
-func linuxDistro(osName string) string {
-	for _, id := range platformsIn(osName) {
-		switch id {
-		case "alpine", "ubuntu", "debian", "rhel", "suse":
-			return id
-		}
-	}
-	return ""
-}
+func linuxDistro(osName string) string { return pkgrel.Distro(osName) }
 
 var (
-	debEpoch   = regexp.MustCompile(`^[0-9]+:`)
 	debPkgName = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+$`)
 )
 
@@ -68,13 +61,7 @@ func debSourceName(product string) string {
 
 // pkgReleaseText says a text is a distribution's package release: Alpine's apk ("10.2_p1-r1"), a release with a distribution's mark
 // ("2ubuntu3.8", "+deb12u3", ".el9"), or a Debian version with an epoch ("1:9.2p1-2"). A plain "7.2.13" or "v7.2.13" is not.
-func pkgReleaseText(p string) bool {
-	p = strings.TrimSpace(p)
-	if _, t := apkRelease(p); t != "" {
-		return true
-	}
-	return distroMarked(p) || debEpoch.MatchString(p) && debver.Valid(p)
-}
+func pkgReleaseText(p string) bool { return pkgrel.Release(p) }
 
 // Distribution backports. Ubuntu and Debian fix a package without changing its upstream version, so NVD's
 // upstream ranges cannot tell a patched OpenSSH 9.6p1 from a vulnerable one. For a row an agent read from the device's
@@ -83,7 +70,9 @@ func pkgReleaseText(p string) bool {
 //   - installed version at or above the version the distribution fixed it in, or the distribution says the package is
 //     not affected: proved not affected (no new finding; an open suspected one closes as not_relevant);
 //   - installed below the fixed version: affected, basis version, and "Fixed in <distro version> for <release>";
-//   - no word (no row for the release and package, still open, needs triage, deferred, ignored): NVD decides, as before.
+//   - affected with no fix yet (open, whatever the reason): affected; a finding only of a CVE some exploitation signal names, a
+//     decided pair with no finding otherwise (DistroNoFixYet);
+//   - no word that decides (no row for the release and package, being triaged): undecided with the cause named (distroSilence).
 //
 // A fixed version beats "not affected" (feeds keep both kinds for Ubuntu from two files): the comparison is the stronger
 // evidence, and it keeps a finding open rather than closing one.
@@ -94,6 +83,9 @@ const (
 	distroFixedHere   distroKind = iota + 1 // installed >= fixed
 	distroNotAffected                       // the distribution says its package is not affected
 	distroNeeded                            // installed < fixed
+	// distroReleasedAfter: the data does not list the device's release for the CVE, and that release was published after the
+	// distribution had fixed the CVE in every release it lists for the package (releasedAfterFix)
+	distroReleasedAfter
 )
 
 // distroAnswer is the distribution's word on one software row for one CVE.
@@ -101,15 +93,26 @@ type distroAnswer struct {
 	kind    distroKind
 	pkg     string // the source package the distribution's data names ("linux" for a linux-signed kernel)
 	name    string // "Ubuntu", "Debian"
-	release string // "24.04", "12"
+	release string // the device's release ("24.04", "12", "3.23"), else the release of the row that decided
+	from    string // the release of the row that decided when it is another than the device's (an Alpine fix of a later branch), else ""
 	fixed   string // the fixed version (fixed here, needed)
-	pro     bool   // the fix is in Ubuntu Pro (ESM) only
+	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
+	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
+	// latest is, for distroReleasedAfter, the newest release the data lists for the CVE (published before the device's), whose fixed
+	// release or word it names; fixed is then the highest fixed release the data names in any release. "" otherwise.
+	latest string
 }
+
+// noFix says the answer is the distribution's "affected, no fix yet" (status open): affected, with no fixed package to install.
+func (d distroAnswer) noFix() bool { return d.kind == distroNeeded && d.fixed == "" }
 
 // DistroSource names where a distribution's word comes from, for the evidence line and FixedIn.Source.
 func DistroSource(name string) string {
-	if name == "Debian" {
+	switch name {
+	case "Debian":
 		return "Debian Security Tracker"
+	case "Alpine Linux":
+		return "Alpine Linux security database"
 	}
 	return "Ubuntu security data"
 }
@@ -135,12 +138,9 @@ func distroOf(in swInfo) (string, string) {
 // distribution feeds keep their rows for these packages only). A kernel counts by its Kernel row alone
 // (distroRows). "" and nil when no distribution's data can say something about the device.
 func DevicePackages(a Asset) (distro, release string, pkgs []string) {
-	d, rel, rows := distroRows(a)
-	if d == nil || len(rows) == 0 {
+	d, rel, pkgs := distroRows(a)
+	if d == nil || len(pkgs) == 0 {
 		return "", "", nil
-	}
-	for _, r := range rows {
-		pkgs = append(pkgs, r.pkg)
 	}
 	slices.Sort(pkgs)
 	if d.anyRelease {
@@ -149,20 +149,12 @@ func DevicePackages(a Asset) (distro, release string, pkgs []string) {
 	return d.id, rel, slices.Compact(pkgs)
 }
 
-// distroPkgRow is a row the distribution's word may decide: its swInfo, its package release and its source package as the
-// security data names it.
-type distroPkgRow struct {
-	s   Software
-	in  swInfo
-	ver string // the package release ("1:9.6p1-3ubuntu13.14", "10.2_p1-r1")
-	pkg string
-}
-
-// distroRows are the device's package rows compared with their distribution's data (distroData.pkgOf: an agent's package row
-// with its release and source package, or a package release a person gave), with that distribution and the device's release ("" when
-// the OS names none: no row, unless the distribution's rows of every release are read, Alpine). A kernel's packages other than its
-// Kernel row (kernelPart) are never compared: the Kernel row stands for the running kernel, which is the source package the data lists.
-func distroRows(a Asset) (d *distroData, release string, rows []distroPkgRow) {
+// distroRows are the source packages, as the security data names them, of the device's package rows compared with their
+// distribution's data (distroData.pkgOf: an agent's package row with its release and source package, or a package release a person
+// gave), with that distribution and the device's release ("" when the OS names none: no row, unless the distribution's rows of every
+// release are read, Alpine). A kernel's packages other than its Kernel row (kernelPart) are never compared: the Kernel row stands for the
+// running kernel, which is the source package the data lists. One step per row: the match pass reads it several times per device.
+func distroRows(a Asset) (d *distroData, release string, pkgs []string) {
 	d = distroOfDevice(a)
 	if d == nil {
 		return nil, "", nil
@@ -173,15 +165,13 @@ func distroRows(a Asset) (d *distroData, release string, rows []distroPkgRow) {
 		return d, "", nil
 	}
 	for _, s := range a.Software {
-		ver, src, ok := d.pkgOf(s, osName)
+		_, src, ok := d.pkgOf(s, osName)
 		if !ok || d.kernelRule && kernelPart(s) {
 			continue
 		}
-		in := newSWInfo(s, osName)
-		in.pkgVer, in.pkgSrc = ver, src
-		rows = append(rows, distroPkgRow{s: s, in: in, ver: ver, pkg: d.source(src)})
+		pkgs = append(pkgs, d.source(src))
 	}
-	return d, release, rows
+	return d, release, pkgs
 }
 
 // Distribution kernels. Ubuntu and Debian name a kernel's packages after its ABI (linux-image-7.0.0-43-generic,
@@ -240,7 +230,7 @@ func installedKernel(a Asset, k Software) (string, bool) {
 	if !isKernelRow(k) || k.PkgVersion == "" || k.PkgSource == "" {
 		return "", false
 	}
-	in := newSWInfo(k, a.OS)
+	in := swInfoOn(k, a)
 	d, _ := distroOf(in)
 	if d == "" {
 		return "", false
@@ -317,16 +307,38 @@ var debianArch = map[string]bool{"amd64": true, "arm64": true, "i386": true, "ar
 // "2.4.58-1ubuntu8.8") while being another build, so the word applies only to a revision the distribution itself builds,
 // and anything else is left to NVD:
 //   - Ubuntu: a revision with Ubuntu's own mark ("3ubuntu13.14", "0ubuntu0.24.04.1", "1ubuntu0.1~22.04.1", "2build1",
-//     "+esm6"), or a plain Debian revision ("43.43" of a kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
+//     "+esm6", "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), or a plain Debian revision ("43.43" of a
+//     kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
 //   - Debian: a plain revision, optionally a stable update ("+deb12u3", "~deb12u1") and a binNMU ("+b1").
 //
 // A PPA (~ppa, ondrej's +deb.sury.org), a backport (~bpo12+1), a vendor suffix (~noble, ~ubuntu.24.04, ~bookworm) or a
 // native version with no revision does not match. "Not affected" has no version to compare, so on Ubuntu it needs
 // Ubuntu's own mark (a plain revision may be a vendor's own .deb).
 var (
-	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*((build|ubuntu)[0-9][0-9.]*)+(\+esm[0-9]+)?(~[0-9][0-9.]*)*$`)
+	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*(~exp[0-9]+)?((build|ubuntu)[0-9][0-9.]*)+(\+esm[0-9]+)?(~[0-9][0-9.]*)*$`)
 	debianOwnRE = regexp.MustCompile(`^[0-9][0-9.]*([+~]deb[0-9]+u[0-9]+)?(\+b[0-9]+)?$`)
+	// ubuntuCountRE is the counter of Ubuntu's mark ("7.21" of "2ubuntu7.21", "5.24.04.1" of "3ubuntu5.24.04.1").
+	ubuntuCountRE = regexp.MustCompile(`(?:build|ubuntu)([0-9][0-9.]*)`)
 )
+
+// ubuntuOwn says a revision has Ubuntu's own form (ubuntuOwnRE). Ubuntu counts its uploads after its mark with plain numbers and
+// writes a release number only inside the counter, after an upload number and before a further one ("0ubuntu0.24.04.1",
+// "3ubuntu5.24.04.1"), so its month, the only number with a leading zero, is never the counter's first or last number. A mark
+// with such a number there ("1ubuntu24.04", "1ubuntu24.04.1": a vendor's package named after the release) is not Ubuntu's.
+func ubuntuOwn(rev string) bool {
+	if !ubuntuOwnRE.MatchString(rev) {
+		return false
+	}
+	for _, m := range ubuntuCountRE.FindAllStringSubmatch(rev, -1) {
+		parts := strings.Split(strings.TrimRight(m[1], "."), ".")
+		for i, p := range parts {
+			if len(p) > 1 && p[0] == '0' && (i < 2 || i == len(parts)-1) {
+				return false
+			}
+		}
+	}
+	return true
+}
 
 // ubuntuKernelRE is the revision of an Ubuntu kernel built for an older release or a cloud: "45.45~22.04.1" (HWE),
 // "1015.16~22.04.1" (a cloud kernel), the plain ABI.upload revision with the release it was backported to (review round 2 of
@@ -343,61 +355,156 @@ func ownBuild(distro, pkg, version string, strict bool) bool {
 	if !strict && (pkg == "linux" || strings.HasPrefix(pkg, "linux-")) && ubuntuKernelRE.MatchString(rev) {
 		return true
 	}
-	return ubuntuOwnRE.MatchString(rev) || !strict && debianOwnRE.MatchString(rev) && !strings.Contains(rev, "deb")
+	return ubuntuOwn(rev) || !strict && debianOwnRE.MatchString(rev) && !strings.Contains(rev, "deb")
 }
 
-// distroVerdict reads v.Distro for the software row; ok is false when the distribution has no word on it.
-func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
-	if in.pkgVer == "" || in.pkgSrc == "" || len(v.Distro) == 0 {
-		return distroAnswer{}, false
+// debBuild is who built a dpkg package as far as the Debian version conventions tell (debBuildOf).
+type debBuild int
+
+const (
+	buildUnknown  debBuild = iota // not a Debian version: nothing is known
+	buildOwn                      // the distribution's own revision (ownBuild)
+	buildMarked                   // the distribution's packaging mark outside its own revision form: the builder is not known
+	buildUpstream                 // none of the distribution's marks: a release in its upstream's own numbering
+)
+
+// The distribution's packaging marks anywhere in a version: Ubuntu's upload mark ("2ubuntu7", "3build1"), its ESM mark ("+esm3") and
+// the release suffix of its backports ("~24.04.1", "~ubuntu24.04.3", "~ubuntu0.22.04.2"); Debian's stable updates ("+deb13u1",
+// "~deb12u1"), binary rebuilds ("+b1") and backports ("~bpo12+1").
+var (
+	ubuntuMarkRE = regexp.MustCompile(`[0-9](?:ubuntu|build)[0-9]|\+esm[0-9]|~(?:ubuntu)?(?:0\.)?[0-9]{2}\.[0-9]{2}`)
+	debianMarkRE = regexp.MustCompile(`[+~]deb[0-9]+u[0-9]+|\+b[0-9]+$|~bpo[0-9]`)
+)
+
+// debBuildOf tells, from a dpkg version alone, whether the distribution built the package (Debian policy: the revision after the last
+// hyphen is the packager's, and the distribution writes it in its own form, ownBuild), whether the version carries one of the
+// distribution's packaging marks outside that form (an Ubuntu backport suffix, a vendor's "1ubuntu24.04": the builder is not known),
+// or none of them at all: a vendor's or PPA's build ("1.28.0-1~noble", "17.6-1.pgdg24.04+1", "22.20.0-1nodesource1",
+// "8.3.27-1+ubuntu24.04.1+deb.sury.org+1"), another distribution's build ("+deb13u1" on Ubuntu), or a native package ("12.2.1") whose
+// version is its upstream release. Such a package's upstream version is the release the upstream's ranges speak of, and a distribution's
+// fix for its own build of the same source says nothing about it.
+func debBuildOf(distro, pkg, version string) debBuild {
+	if !debver.Valid(version) {
+		return buildUnknown
+	}
+	switch {
+	case ownBuild(distro, pkg, version, false):
+		return buildOwn
+	case distro == "ubuntu" && ubuntuMarkRE.MatchString(version), distro == "debian" && debianMarkRE.MatchString(version):
+		return buildMarked
+	}
+	return buildUpstream
+}
+
+// distroDecides says only the distribution's own data judges row in for v: a package an agent read from an Ubuntu or Debian package
+// database whose release is the distribution's own build (its revision carries the distribution's mark, "1ubuntu2", "+deb13u1", or it
+// is a kernel the distribution built), on a box where that distribution's security feeds are on (Vuln.DistroOn). NVD's upstream ranges
+// do not see the fixes a distribution backports, so they never raise a finding on such a package (an exploited kernel CVE whose NVD
+// range names the upstream 7.0.0 on Ubuntu's 7.0.0-44.44): its finding waits for the distribution's word, fixed or "affected, no fix
+// yet" (status open). A vendor's own .deb (a plain revision, "131.0.6778.85-1") and a distribution whose feeds are off keep NVD.
+func distroDecides(in swInfo, v Vuln) bool {
+	if !in.packaged || in.pkgVer == "" || in.pkgSrc == "" {
+		return false
 	}
 	d, rel := distroOf(in)
-	if d == "" || rel == "" {
-		return distroAnswer{}, false
+	if d == "" || rel == "" || !v.DistroOn[d] {
+		return false
 	}
 	pkg := securitySource(d, in.pkgSrc)
-	var fix *DistroFix
-	notAffected := false
-	for i := range v.Distro {
-		f := &v.Distro[i]
-		if f.Distro != d || f.Release != rel || f.Package != pkg {
-			continue
-		}
-		switch f.Status {
-		case "fixed":
-			if fix == nil || fix.Pro && !f.Pro { // a public fix over one only Ubuntu Pro has
-				fix = f
-			}
-		case "not_affected":
-			notAffected = true
+	if pkg == "linux" || strings.HasPrefix(pkg, "linux-") {
+		return ownBuild(d, pkg, in.pkgVer, false)
+	}
+	rev := debver.Revision(in.pkgVer)
+	if d == "debian" {
+		return strings.Contains(rev, "deb") && debianOwnRE.MatchString(rev)
+	}
+	return ubuntuOwn(rev)
+}
+
+// distroVerdict reads v.Distro for the software row through its distribution's adapter (distroData), the same way for every
+// distribution the feeds supply; ok is false when the distribution has no word on it (no row of the package for the release, a fixed
+// release about another build, a build that is not the distribution's own).
+func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
+	d := in.pkgDistro
+	if d == nil || in.pkgVer == "" || in.pkgSrc == "" || len(v.Distro) == 0 || in.pkgRel == "" && !d.anyRelease {
+		return distroAnswer{}, false
+	}
+	ver := d.release(in.pkgVer)
+	if ver == "" {
+		return distroAnswer{}, false
+	}
+	pkg := d.source(in.pkgSrc)
+	var rows []DistroFix
+	for _, f := range v.Distro {
+		if f.Distro == d.id && f.Package == pkg {
+			rows = append(rows, f)
 		}
 	}
-	a := distroAnswer{pkg: pkg, name: distroName(in), release: rel}
-	switch {
-	case fix != nil:
-		// only the backport case: the same epoch and upstream release, a revision the distribution builds (review H2). Debian's kernel
-		// is the exception: a stable release moves it to newer upstream point releases (6.12.48-1, then 6.12.57-1) and the tracker
-		// names the first of them that fixes a CVE, so its own builds compare across upstream releases (debianKernelMoves)
-		if !debver.SameUpstream(in.pkgVer, fix.Fixed) && !debianKernelMoves(d, pkg, in.pkgVer, fix.Fixed) || !ownBuild(d, pkg, in.pkgVer, false) {
+	f, ok := d.choose(rows, in.pkgRel, ver)
+	if !ok { // no word on the device's release: it may be one published after every fix the data lists
+		return distroReleasedAfterFix(in, v, d, pkg, ver, rows)
+	}
+	a := distroAnswer{pkg: pkg, name: d.name, release: cmp.Or(in.pkgRel, f.Release)}
+	if f.Release != a.release {
+		a.from = f.Release
+	}
+	switch f.Status {
+	case "fixed":
+		if !d.applies(pkg, in.pkgRel, ver, f.Fixed) {
 			return distroAnswer{}, false
 		}
-		c, err := debver.Compare(in.pkgVer, fix.Fixed)
-		if err != nil {
+		c, ok := d.compare(ver, f.Fixed)
+		if !ok {
 			return distroAnswer{}, false // a version Vedette cannot compare: NVD decides
 		}
-		a.fixed, a.pro, a.kind = fix.Fixed, fix.Pro, distroNeeded
+		a.fixed, a.pro, a.kind = f.Fixed, f.Pro, distroNeeded
 		if c >= 0 {
 			a.kind = distroFixedHere
 		}
-	case notAffected:
-		if !ownBuild(d, pkg, in.pkgVer, true) {
+	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself
+		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) {
+			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
+			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
+			// cautious word stands
+			rest := slices.DeleteFunc(slices.Clone(rows), func(r DistroFix) bool { return r.Status == "not_affected" })
+			if g, ok := d.choose(rest, in.pkgRel, ver); ok && g.Status == "open" && d.own(pkg, ver, false) {
+				a.kind, a.reason, a.pro = distroNeeded, g.Reason, g.Pro
+				return a, true
+			}
 			return distroAnswer{}, false
 		}
 		a.kind = distroNotAffected
-	default:
+	case "open": // affected, no fix yet: the device has the flaw until the distribution publishes a fixed package
+		// A word on every CVE: the pair is decided affected. Only a CVE some exploitation signal names becomes a finding (judge); any
+		// other would ask for an update that does not exist, so it is decided with no finding (DistroNoFixYet) until the fix comes.
+		if !d.own(pkg, ver, false) {
+			return distroAnswer{}, false
+		}
+		a.kind, a.reason, a.pro = distroNeeded, f.Reason, f.Pro
+	default: // being triaged (distroTriage) or a status this matcher does not know: no word that decides
 		return distroAnswer{}, false
 	}
 	return a, true
+}
+
+// signedKernel says a source package is a signing source of a kernel ("linux-signed", "linux-signed-hwe-7.0", "linux-signed-amd64"): the
+// distribution signs its own kernel images, so the image's plain ABI revision ("44.44") is the distribution's build, and the
+// distribution's "not affected" for the kernel's source applies to it (a mainline or vendor kernel is not built by a signing source).
+func signedKernel(src string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(src)), "linux-signed")
+}
+
+// upstreamJudges says NVD's upstream ranges judge a package the distribution built for v: the distribution's data lists fixed
+// releases only (distroData.fixedOnly, Alpine's secdb) and has no word on the package, and its feed is not loading (with its first
+// pull still to come, the matcher waits for it rather than read the upstream ranges). A package of such a distribution is its upstream
+// release unless the data names a fix of its own (Grype's apk matcher: an NVD match stands unless secdb has a fix for it).
+func upstreamJudges(in swInfo, v Vuln) bool {
+	d := in.pkgDistro
+	if d == nil || !d.fixedOnly || !in.packaged || v.DistroLoading[d.id] {
+		return false
+	}
+	_, ok := distroVerdict(in, v)
+	return !ok
 }
 
 // debianKernelMoves says the package is Debian's kernel (source linux, its signed images included: securitySource), whose stable
@@ -428,6 +535,23 @@ func kernelSeries(v string) (string, bool) {
 	return fmt.Sprintf("%d.%d", nums[0], nums[1]), true
 }
 
+// noUpdateWords says why Debian publishes no security update for an entry it lists as affected (DistroFix.Reason), "" for none.
+func noUpdateWords(reason string) string {
+	switch reason {
+	case "postponed":
+		return "will fix it in a later point release, not in a security update"
+	case "ignored":
+		return "has decided not to fix it in this release"
+	case "minor":
+		return "rates it a minor issue, fixed in a later point release rather than a security update"
+	case "unimportant":
+		return "rates it unimportant for its packages"
+	case "end_of_life":
+		return "no longer gives this release security support for the package"
+	}
+	return ""
+}
+
 // distroMatch is matchOne's result for a row the distribution has a word on.
 func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now time.Time) (Match, outcome) {
 	src := DistroSource(d.name)
@@ -435,12 +559,16 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 		note := fmt.Sprintf("Not affected: %s %s fixed %s in %s %s, and this device has %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
 			d.name, d.release, v.CVE, clean(d.pkg), clean(d.fixed), clean(in.pkgVer), src)
 		provedOn := strings.TrimSpace(in.pkgVer)
+		if d.kind == distroReleasedAfter {
+			note = "Not affected: " + afterFixWords(in, v, d) + " Vedette closed this by itself and reopens it if a later match says the device is affected."
+		}
 		if d.kind == distroNotAffected { // the distribution's word on the package, no version compared
 			provedOn = ""
 			note = fmt.Sprintf("Not affected: %s says its %s package of %s %s is not affected by %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
 				d.name, clean(d.pkg), d.name, d.release, v.CVE, src)
 		}
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, provedOn: provedOn}, outNotAffected
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, provedOn: provedOn,
+			gate: shadowDistro(in, v, d)}, outNotAffected
 	}
 	m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Basis: BasisVersion, Confidence: ConfVersion, Severity: SeverityHigh, bounded: true}
 	if v.Ransomware || v.EPSS >= 0.5 {
@@ -450,9 +578,26 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 	if d.pro {
 		pro = " (Ubuntu Pro)"
 	}
-	m.Evidence = Evidence{CheckedAt: now, Summary: fmt.Sprintf("%s runs %s %s from %s %s's packages. %s fixed %s in %s %s%s (%s)"+suspectedClause,
-		clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, d.name, v.CVE, clean(d.pkg), clean(d.fixed), pro, src)}
+	if d.from != "" { // the fix of another branch decides (alpineFixBranch): say which
+		pro += fmt.Sprintf(" for its %s branch", d.from)
+	}
+	said := fmt.Sprintf("%s fixed %s in %s %s%s (%s)", d.name, v.CVE, clean(d.pkg), clean(d.fixed), pro, src)
 	until := fmt.Sprintf("so this device has the flaw until it installs %s's security updates.", d.name)
+	if d.fixed == "" { // the distribution's word "affected, no fix yet"
+		said = fmt.Sprintf("%s lists its %s package as affected by %s, with no fixed release yet (%s)", d.name, clean(d.pkg), v.CVE, src)
+		until = fmt.Sprintf("so this device has the flaw until %s publishes a fixed package and the device installs it.", d.name)
+		if w := noUpdateWords(d.reason); w != "" {
+			said = fmt.Sprintf("%s lists its %s package as affected by %s and %s (%s)", d.name, clean(d.pkg), v.CVE, w, src)
+			until = "so this device has the flaw until a fixed package comes; watch for it or accept the risk."
+		}
+		if d.pro { // the release's package is tracked in an Ubuntu Pro pocket only: no public fix is promised
+			said = fmt.Sprintf("%s lists its %s package of %s %s as affected by %s in Ubuntu Pro (ESM), with no fixed release yet (%s)",
+				d.name, clean(d.pkg), d.name, d.release, v.CVE, src)
+			until = fmt.Sprintf("so this device has the flaw until %s publishes a fixed package, which for this package comes through Ubuntu Pro (ESM) only, and the device installs it.", d.name)
+		}
+	}
+	m.Evidence = Evidence{CheckedAt: now, Summary: fmt.Sprintf("%s runs %s %s from %s %s's packages. %s"+suspectedClause,
+		clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, said)}
 	if k, ok := restartInto(a, s, d.fixed); ok { // the fixed kernel is installed and not running yet
 		until = fmt.Sprintf("and the fixed kernel %s is already installed, so this device has the flaw until it restarts into it.", clean(k))
 		m.Evidence.Summary += fmt.Sprintf(" The fixed kernel %s is already installed: a restart into it fixes this.", clean(k))
@@ -462,8 +607,122 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 		if deviceSays(a) { // a person's OS correction is not the device's word
 			m.Evidence.Source = SourceAgent
 		}
-		m.Evidence.Summary = fmt.Sprintf("The agent on %s reports %s %s installed from %s %s's packages. %s fixed %s in %s %s%s (%s), %s",
-			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, d.name, v.CVE, clean(d.pkg), clean(d.fixed), pro, src, until)
+		m.Evidence.Summary = fmt.Sprintf("The agent on %s reports %s %s installed from %s %s's packages. %s, %s",
+			clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, said, until)
 	}
 	return m, outMatch
+}
+
+// Why a distribution's package stays undecided for a CVE (distroSilence): the package is judged by its distribution's word alone and
+// the distribution's data the box keeps has no word it may decide by. A closed list.
+const (
+	// DistroNoFixYet: the distribution lists its own build of the package as affected with no fixed release yet (affected_no_fix), and
+	// no exploitation signal names the CVE: it becomes a finding when the distribution publishes the fix or a signal comes. Not a cause
+	// of an undecided pair: the distribution decided it, and the coverage counts it decided affected (CoverageDistroNoFix).
+	DistroNoFixYet = "distro_no_fix_yet"
+	// DistroOtherPackages: the distribution lists the CVE for other packages only (another kernel flavour of the release, such as
+	// linux-aws or linux-azure, or the package in no release the box keeps).
+	DistroOtherPackages = "distro_other_packages"
+	// DistroOtherReleases: the distribution lists the CVE for this package in other releases only (most often a CVE fixed before the
+	// device's release came out, which the distribution never lists for it).
+	DistroOtherReleases = "distro_other_releases"
+	// DistroOtherBuild: the distribution's row for the package is about another build than the installed one (a build with the
+	// distribution's mark outside its own revision form, whose builder is not known; a kernel of another series than its fix). A
+	// build with none of the distribution's marks is its upstream product (debBuildOf) and never gets here; the distribution's own
+	// build below its fix is affected whatever its upstream release (debApplies).
+	DistroOtherBuild = "distro_other_build"
+	// DistroNotListed: the distribution's data has no row of the CVE at all (not triaged yet, or its feed holds no row of it yet).
+	DistroNotListed = "distro_not_listed"
+	// DistroTriaging: the distribution states that it is still triaging the CVE for this package in this release (Ubuntu's needs-triage,
+	// VEX under_investigation; Debian's undetermined), so it has no word that decides yet.
+	DistroTriaging = "distro_triage"
+	// DistroNoData: Vedette has no security data of the device's distribution (Red Hat, SUSE and the other RPM distributions).
+	DistroNoData = "distro_no_data"
+)
+
+// DistroSilences lists every cause of distroSilence: the causes of a pair no question asks about, beside PossibleCauses (the causes of
+// a question); an agent's package row without its release or source takes PossibleCause's CauseVersionNeeded.
+var DistroSilences = []string{DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNotListed, DistroTriaging,
+	DistroNoData, CauseVersionNeeded}
+
+// distroSpeaks says the distribution's data states something about the installation for v, whatever the status: a row of its source
+// package (as the data names it) for the device's release, and the installed release is the distribution's own build. Such a pair is
+// related to the line even when no CVE record or NVD row names the product (a CVE only the distribution lists for its package): its
+// statement decides it, or names why it does not (distroSilence). A build the distribution did not make is never spoken for.
+func distroSpeaks(in swInfo, v Vuln) bool {
+	d := in.pkgDistro
+	if d == nil || !in.packaged || in.pkgVer == "" || in.pkgSrc == "" || in.pkgRel == "" && !d.anyRelease || len(v.Distro) == 0 {
+		return false
+	}
+	if d.fixedOnly { // data of fixed releases only (Alpine): a row that decides nothing leaves the package to the upstream ranges
+		_, ok := distroVerdict(in, v)
+		return ok
+	}
+	pkg := d.source(in.pkgSrc)
+	ver := d.release(in.pkgVer)
+	if ver == "" || !d.own(pkg, ver, false) {
+		return false
+	}
+	return slices.ContainsFunc(v.Distro, func(f DistroFix) bool {
+		return f.Distro == d.id && f.Package == pkg && (d.anyRelease || f.Release == in.pkgRel)
+	})
+}
+
+// distroSilence is why the distribution's data decides nothing (or DistroNoFixYet: it decided "affected, no fix yet" and no finding is
+// raised) for a package it built (distroVerdict has no word and NVD's upstream
+// ranges may not judge it: upstreamJudges), one of DistroSilences; "" when its data or the upstream ranges decide, or the row is not an
+// agent's package row. A CVE outside the reporting window never gets here: the matcher does not read it (window.go, M-15).
+func distroSilence(in swInfo, v Vuln) string {
+	d := in.pkgDistro
+	switch {
+	case !in.packaged:
+		return "" // a release a person gave: the matcher does not read it against the distribution's data
+	case d == nil:
+		return DistroNoData
+	case in.pkgVer == "" || in.pkgSrc == "":
+		return CauseVersionNeeded
+	}
+	if a, ok := distroVerdict(in, v); ok {
+		if a.noFix() && !v.exploited() { // decided "affected, no fix yet", with no finding
+			return DistroNoFixYet
+		}
+		return ""
+	}
+	if upstreamJudges(in, v) {
+		return ""
+	}
+	// no word that decides: a statement about the package is about another build than the installed one (its "affected, no fix yet"
+	// included: a build the distribution did not make is never decided by it)
+	pkg := d.source(in.pkgSrc)
+	release := func(f DistroFix) bool { return d.anyRelease || f.Release == in.pkgRel }
+	var mine, sameRelease, samePkg, listed, decisive, triage bool
+	for _, f := range v.Distro {
+		if f.Distro != d.id {
+			continue
+		}
+		listed = true
+		switch {
+		case f.Package == pkg && release(f):
+			mine = true
+			triage = triage || f.Status == distroTriage
+			decisive = decisive || f.Status == "fixed" || f.Status == "not_affected"
+		case release(f):
+			sameRelease = true
+		case f.Package == pkg:
+			samePkg = true
+		}
+	}
+	switch {
+	case triage && !decisive: // the triage outranks "open" (chooseInRelease); a fixed or not-affected row about another build does not wait for it
+		return DistroTriaging
+	case mine:
+		return DistroOtherBuild
+	case sameRelease:
+		return DistroOtherPackages
+	case samePkg:
+		return DistroOtherReleases
+	case listed:
+		return DistroOtherPackages
+	}
+	return DistroNotListed
 }

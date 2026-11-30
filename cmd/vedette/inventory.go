@@ -46,8 +46,11 @@ func newInventory(d *deps) *inventory.Service {
 	}
 	cfg := inventory.Config{Zone: orgTimeZone(d), DB: d.DB, Audit: d.Audit, Modules: d.Reg, Clock: d.Clock, Log: d.Log, Events: pub, KEV: feedsKEV{d}, BoxOwnedIPs: owned,
 		Findings: findingCounts{d}, Risk: findingCounts{d}, WazuhAgents: wazuhAgents{d}.addresses, DeclaredOS: declaredOS, OSVersion: findings.OSVersion,
-		SNMPOf: sourceFacts{d}.snmp, AgentOf: sourceFacts{d}.agent, AskAgent: sourceFacts{d}.askAgent, Lifecycle: d.Lifecycle}
-	// The box's own MACs (its cards and the decoys' macvlan links): a foreign MAC on a decoy address is a device (WP-31 M7). Without a
+		SNMPOf: sourceFacts{d}.snmp, AgentOf: sourceFacts{d}.agent, AskAgent: sourceFacts{d}.askAgent, Lifecycle: d.Lifecycle, TrustSince: d.BoxCASince}
+	if d.Handshakes != nil {
+		cfg.TLSRefusals = d.Handshakes.Refusals
+	}
+	// The box's own MACs (its cards and the decoys' macvlan links): a foreign MAC on a decoy address is a device. Without a
 	// host there is no decoy on the wire, and the MACs stay unknown, so nothing changes.
 	if d.HostSocket != "" {
 		cfg.Box = boxPackages{c: hostclient.New(d.HostSocket), log: d.Log}
@@ -132,7 +135,11 @@ func inventoryJobs(d deps) []jobs.Job {
 		{Module: "inventory", Name: "declared-os-reconcile", Every: 24 * time.Hour, Run: svc.ReconcileDeclaredOS},
 		// After an update whose product catalogue differs, the stored software lines are identified again in the background (INV-58);
 		// with the lines up to date a run reads one row.
-		{Module: "inventory", Name: "catalogue-reidentify", Every: 24 * time.Hour, Run: svc.ReidentifyLines}} // normal jobs
+		{Module: "inventory", Name: "catalogue-reidentify", Every: 24 * time.Hour, Run: svc.ReidentifyLines},
+		// A person's entries stored before every entry was checked against its line: a package release on a line that is no
+		// distribution package is dropped, an entry with no author is marked as entered by an unknown person; with nothing left to
+		// clean a run reads one query.
+		{Module: "inventory", Name: "entry-cleanup", Every: 24 * time.Hour, Run: svc.CleanStoredClaims}} // normal jobs
 }
 
 // boxPackages is inventory's BoxPackages (S-INV-5): vedette-host's GET /v1/state/packages, mapped to software exactly like an
@@ -164,13 +171,18 @@ func (b boxPackages) Packages(ctx context.Context) ([]inventory.SoftwareItem, er
 	if err != nil {
 		return nil, err
 	}
-	kernel := "" // the box's running kernel: the Kernel row takes its image; unknown keeps the lowest installed one
-	if info, err := b.c.Info(ctx); err == nil {
-		kernel = info.OS.Kernel
+	info, infoErr := b.c.Info(ctx)
+	kernel, ok := runningKernel(info, infoErr)
+	if !ok { // the host did not answer which kernel runs (busy, restarting): keep the last good list, read again next run
+		if b.log != nil {
+			b.log.InfoContext(ctx, "inventory: the box did not say which kernel it runs; its package list is kept and read again at the next run")
+		}
+		return nil, nil
 	}
 	pkgs := make([]agentintake.DebPackage, len(st.Packages))
 	for i, p := range st.Packages {
-		pkgs[i] = agentintake.DebPackage{Name: p.Name, Version: p.Version, Source: p.Source, Kernel: kernel}
+		pkgs[i] = agentintake.DebPackage{Name: p.Name, Version: p.Version, Source: p.Source, Kernel: kernel,
+			Maintainer: p.MaintainerDomain, Homepage: p.HomepageHost, Archive: p.Archive, Repo: p.RepoHost, Distro: info.OS.Distro}
 	}
 	sw, dropped := agentintake.MapDebPackages(pkgs)
 	if len(sw) == 0 { // the host never sends an empty list; an empty result must not empty the box's software
@@ -182,9 +194,20 @@ func (b boxPackages) Packages(ctx context.Context) ([]inventory.SoftwareItem, er
 	out := make([]inventory.SoftwareItem, len(sw))
 	for i, s := range sw {
 		out[i] = inventory.SoftwareItem{Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, CPE: s.CPE, KevKeys: s.KevKeys, Packaged: s.Packaged,
-			PkgVersion: s.PkgVersion, PkgSource: s.PkgSource}
+			PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, Meta: s.Meta}
 	}
 	return out, nil
+}
+
+// runningKernel is the box's running kernel from vedette-host's info: the Kernel row takes its image (agentintake.MapDebPackages). ok is
+// false when the host did not answer: without the running kernel every installed image would read as the Kernel row and the lowest
+// would win, moving the Kernel line back to an older kernel for one read (and reopening every finding the newer one fixed). A host
+// that answers without a kernel ("") keeps the old reading: the lowest installed image.
+func runningKernel(info hostapi.Info, err error) (string, bool) {
+	if err != nil {
+		return "", false
+	}
+	return info.OS.Kernel, true
 }
 
 // boxPorts is inventory's BoxPorts (INV-3): vedette-host's GET /v1/state/ports, the ports the box listens on at an address other

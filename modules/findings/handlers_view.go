@@ -74,7 +74,8 @@ func (h *FindingHandlers) FindingsGetFindingsHandled(ctx context.Context, p oas.
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	f := HandledFilter{Q: p.Q.Or(""), Resolutions: rs, Device: p.Device.Or(""), From: p.From.Or(time.Time{}), To: p.To.Or(time.Time{})}
+	f := HandledFilter{Q: p.Q.Or(""), Resolutions: rs, Device: p.Device.Or(""), From: p.From.Or(time.Time{}), To: p.To.Or(time.Time{}),
+		Corrections: p.Corrections.Or("") == "true"}
 	out, err := h.svc.Handled(ctx, f, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
 	if err != nil {
 		return nil, ToAPIError(err)
@@ -145,7 +146,11 @@ func (h *FindingHandlers) FindingsPostFindingsHandle(ctx context.Context, req *o
 	} else if !until.IsZero() {
 		return nil, ToAPIError(ErrBadUntil)
 	}
-	n, skipped, err := h.svc.Handle(ctx, ids, res, req.Note, until, p.Email)
+	handle := h.svc.Handle
+	if req.Confirm.Or(false) {
+		handle = h.svc.HandleConfirmed // the person saw what still shows the version (409 still_reported) and keeps "patched"
+	}
+	n, skipped, err := handle(ctx, ids, res, req.Note, until, p.Email)
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
@@ -241,6 +246,27 @@ func (h *FindingHandlers) FindingsGetFindingsAnswered(ctx context.Context, p oas
 	return Into[oas.FindingsGetFindingsAnsweredOK](out)
 }
 
+// FindingsPostFindingsQuestionsAcceptRisk implements findings_post_findings_questions_accept_risk (admin, as answering "affected"): the risk of a device, or of
+// one software line of it, is accepted until a day: its open questions are answered "affected" and their findings, with the open
+// ones, are accepted until the day, in one transaction.
+func (h *FindingHandlers) FindingsPostFindingsQuestionsAcceptRisk(ctx context.Context, req *oas.FindingsPostFindingsQuestionsAcceptRiskReq) (*oas.FindingsPostFindingsQuestionsAcceptRiskOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if p.Role != routes.Admin { // it records "affected" on the person's word, which one question at a time needs an admin for
+		return nil, apierr.Forbidden()
+	}
+	if err := cleanNote(req.Note); err != nil {
+		return nil, err
+	}
+	out, err := h.svc.AcceptRiskQuestions(ctx, req.Device, req.Software.Or(""), req.Question.Or(""), req.Note, req.Until, p.Email)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return &oas.FindingsPostFindingsQuestionsAcceptRiskOK{Questions: out.Questions, Findings: out.Findings}, nil
+}
+
 // FindingsPostFindingsQuestionsIDUnanswer implements findings_post_findings_questions_id_unanswer (operator): a "not affected" answer is
 // taken back and the question is asked again.
 func (h *FindingHandlers) FindingsPostFindingsQuestionsIDUnanswer(ctx context.Context, params oas.FindingsPostFindingsQuestionsIDUnanswerParams) (*oas.FindingsPostFindingsQuestionsIDUnanswerOK, error) {
@@ -252,4 +278,21 @@ func (h *FindingHandlers) FindingsPostFindingsQuestionsIDUnanswer(ctx context.Co
 		return nil, ToAPIError(err)
 	}
 	return &oas.FindingsPostFindingsQuestionsIDUnanswerOK{ID: params.ID}, nil
+}
+
+// FindingsPostFindingsQuestionsIgnore implements findings_post_findings_questions_ignore (operator): every open question of a device,
+// or of one software line of it, is answered "not affected" in one transaction with one audit row.
+func (h *FindingHandlers) FindingsPostFindingsQuestionsIgnore(ctx context.Context, req *oas.FindingsPostFindingsQuestionsIgnoreReq) (*oas.FindingsPostFindingsQuestionsIgnoreOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if err := cleanNote(req.Note); err != nil {
+		return nil, err
+	}
+	n, err := h.svc.IgnoreQuestions(ctx, req.Device, req.Software.Or(""), req.Note, p.Email)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return &oas.FindingsPostFindingsQuestionsIgnoreOK{Answered: n}, nil
 }

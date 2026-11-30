@@ -24,7 +24,7 @@ import (
 	"github.com/knt048/vedette/modules/ai"
 )
 
-// Slice 6 of WP-25: CVE news (S-AI-3, INV-3, INV-6, FORBID-6). The box fetches the public sources itself, from a fixed
+// CVE news (S-AI-3, INV-3, INV-6, FORBID-6). The box fetches the public sources itself, from a fixed
 // list of hosts, through a fake Internet: a TLS server that answers for every host, reached through the fetcher's own dialer with
 // only the final connect replaced.
 
@@ -482,7 +482,7 @@ func TestNewsFetchedTextCannotBreakTheFence(t *testing.T) {
 	blocks := regexp.MustCompile(`(?s)<<<DATA-`+m[1]+` kind=(\w+) .*?>>>\n(.*?)\n<<<END-DATA-`+m[1]+`>>>`).FindAllStringSubmatch(user, -1)
 	outside := user
 	for _, b := range blocks {
-		if b[1] != "web" && b[1] != "feed" && b[1] != "data" {
+		if b[1] != "web" && b[1] != "feed" && b[1] != "box" {
 			t.Errorf("block kind %s", b[1])
 		}
 		outside = strings.Replace(outside, b[0], "", 1)

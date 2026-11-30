@@ -2,8 +2,13 @@ package sensoractive_test
 
 import (
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec" //nolint:depguard // the test starts its own binary again with an env var; no external program (SYS-1 is about the product)
+	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,7 +22,7 @@ import (
 
 // The contract tests of INV-1..INV-9 run twice: with the local Prober (nmap through core/exec in this process), and with
 // the remote one (SP-3): a Dispatcher, the real mutual-TLS link, the real worker and the same fake nmap script. The second
-// run is this binary started again with remoteEnvVar set, so the whole suite is reused with no change to its tests.
+// run is this binary started again with remoteEnvVar set, so the tests are reused with no change to them.
 const remoteEnvVar = "VEDETTE_SA_PROBER"
 
 func remoteMode() bool { return os.Getenv(remoteEnvVar) == "remote" }
@@ -77,71 +82,143 @@ func startRemote(e *env) *remote {
 	return &remote{d: d, link: link, path: e.nm.path, stop: stop}
 }
 
-// TestSuiteThroughTheDispatcher runs the whole package twice more, as this test binary started again: once with the local Prober
-// and once with the remote one. The two runs must pass the same tests, and the stop paths (the window closing, a settings change,
-// a lowered rate, a shortened window, the deadline, the sweep resuming, the probe row while the run is in progress) must be among
-// them. What reruns remotely is every test that builds its Service through newEnv, e.build or buildWith/e.prober; the tests that
-// hand sa.New a Prober of their own (a fake one) are the same in both runs.
+// TestSuiteThroughTheDispatcher runs again, through the remote Prober, every test that builds its Service through the env
+// (newEnv, e.build, buildWith/e.prober): this test binary started again with remoteEnvVar set and -test.run naming exactly those
+// tests. Each of them must pass there too, and the stop paths (the window closing, a settings change, a lowered rate, a shortened
+// window, the deadline, the sweep resuming, the probe row while the run is in progress) must be among them. The local run of the
+// same tests is this process itself, and the tests that hand sa.New a Prober of their own (a fake one) or test the package from
+// inside are the same in both runs, so neither is run a second time. The child gets what is left of this test's deadline, not a
+// fixed limit: a loaded machine (the race detector, other packages at the same time) makes the run slower, not wrong.
 func TestSuiteThroughTheDispatcher(t *testing.T) {
 	if remoteMode() || os.Getenv(remoteEnvVar) != "" {
 		t.Skip("this is a child run")
 	}
 	t.Parallel()
-	exe, err := os.Executable()
+	names, err := envTests(".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := func(mode string) (string, error) {
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, exe, "-test.skip", "^TestSuiteThroughTheDispatcher$", "-test.count=1", "-test.timeout=4m", "-test.v")
-		cmd.Env = append(os.Environ(), remoteEnvVar+"="+mode)
-		out, err := cmd.CombinedOutput()
-		return string(out), err
-	}
-	type result struct {
-		out string
-		err error
-	}
-	res := map[string]chan result{"local": make(chan result, 1), "remote": make(chan result, 1)}
-	for mode, ch := range res {
-		go func() { o, err := run(mode); ch <- result{o, err} }()
-	}
-	local, remote := <-res["local"], <-res["remote"]
-	if local.err != nil {
-		t.Fatalf("the suite fails with the local Prober: %v\n%s", local.err, tail([]byte(local.out), 4000))
-	}
-	if remote.err != nil {
-		t.Fatalf("the suite fails with the remote Prober: %v\n%s", remote.err, tail([]byte(remote.out), 6000))
-	}
-	pass := func(out string) map[string]bool {
-		m := map[string]bool{}
-		for _, l := range strings.Split(out, "\n") {
-			if rest, ok := strings.CutPrefix(strings.TrimSpace(l), "--- PASS: "); ok {
-				m[strings.Fields(rest)[0]] = true
-			}
-		}
-		return m
-	}
-	lp, rp := pass(local.out), pass(remote.out)
-	if len(lp) < 100 || len(lp) != len(rp) {
-		t.Errorf("the local run passed %d tests, the remote run %d", len(lp), len(rp))
-	}
-	for name := range lp {
-		if !rp[name] {
-			t.Errorf("%s passed locally and did not in the remote run", name)
-		}
-	}
-	for _, name := range []string{
+	required := []string{
 		"TestContract_INV1_NeverOutsideScope", "TestContract_INV3_StopsWhenTheWindowCloses", "TestContract_INV3_SettingsChangeStopsTheRunningScan",
 		"TestContract_INV4_LoweringTheRateStopsTheRunningJob", "TestContract_INV9_ProbeLog", "TestProbeRowExistsWhileTheRunIsInProgress",
 		"TestWindowShortenedMidRunStopsAtTheNewEnd", "TestQueueDeviceStoppedBySettingsKeepsWaiting", "TestRunsARestartMidSweepGoesOnFromTheCursor",
 		"TestSweepCutByTheWindowResumesWhereItStopped", "TestSettingsStopDuringPreChecksIsNotAnAttempt", "TestContract_INV6_MissingNmapIsUnavailable",
-	} {
-		if !rp[name] {
-			t.Errorf("%s did not run in the remote suite", name)
+	}
+	for _, name := range required {
+		if !slices.Contains(names, name) {
+			t.Errorf("%s does not build its Service through the env, so the remote run would not cover it", name)
 		}
 	}
+	if len(names) < 100 {
+		t.Fatalf("only %d tests build their Service through the env: the remote run would prove little", len(names))
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	limit := "0" // no deadline of our own: none for the child either (a test binary started directly has no default)
+	if d, ok := t.Deadline(); ok {
+		left := time.Until(d)
+		limit = (left - left/10).String() // the child's own timeout fires first, so its goroutine dump is what we read
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, d)
+		defer cancel()
+	}
+	cmd := exec.CommandContext(ctx, exe, "-test.run", "^("+strings.Join(names, "|")+")$", "-test.count=1", "-test.timeout="+limit, "-test.v") //nolint:gosec // this test binary itself; the names are Test functions of this package
+	cmd.Env = append(os.Environ(), remoteEnvVar+"=remote")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("the suite fails with the remote Prober: %v\n%s", err, tail(out, 6000))
+	}
+	passed := map[string]bool{}
+	for _, l := range strings.Split(string(out), "\n") {
+		if rest, ok := strings.CutPrefix(l, "--- PASS: "); ok { // top-level tests only: subtests are indented
+			passed[strings.Fields(rest)[0]] = true
+		}
+	}
+	for _, name := range names {
+		if !passed[name] {
+			t.Errorf("%s did not pass in the remote run", name)
+		}
+	}
+}
+
+// envTests lists the tests of the package in dir that build their Service through the env: a Test function of the external test
+// package that refers, directly or through other functions of the package, to newEnv or buildWith. A reference counts, not only a
+// call, so a helper handed over as a value (a table of cases, t.Run) is followed too.
+func envTests(dir string) ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(dir, "*_test.go"))
+	if err != nil {
+		return nil, err
+	}
+	refs := map[string]map[string]bool{} // function (or package-level variable) -> the identifiers its body mentions
+	var tests []string
+	fset := token.NewFileSet()
+	for _, f := range files {
+		file, err := parser.ParseFile(fset, f, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, err
+		}
+		if file.Name.Name != "sensoractive_test" {
+			continue // the internal tests cannot make an env
+		}
+		mentions := func(n ast.Node) map[string]bool {
+			m := map[string]bool{}
+			ast.Inspect(n, func(n ast.Node) bool {
+				if id, ok := n.(*ast.Ident); ok {
+					m[id.Name] = true
+				}
+				return true
+			})
+			return m
+		}
+		for _, d := range file.Decls {
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				if d.Recv != nil || d.Body == nil {
+					continue // a method needs an env (or a value holding one) that a function made first
+				}
+				refs[d.Name.Name] = mentions(d.Body)
+				if strings.HasPrefix(d.Name.Name, "Test") && d.Type.Params.NumFields() == 1 {
+					tests = append(tests, d.Name.Name)
+				}
+			case *ast.GenDecl:
+				for _, sp := range d.Specs {
+					if vs, ok := sp.(*ast.ValueSpec); ok {
+						for i, n := range vs.Names {
+							if i < len(vs.Values) {
+								refs[n.Name] = mentions(vs.Values[i])
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	uses := map[string]bool{"newEnv": true, "buildWith": true}
+	for changed := true; changed; {
+		changed = false
+		for name, m := range refs {
+			if uses[name] {
+				continue
+			}
+			for ref := range m {
+				if uses[ref] {
+					uses[name], changed = true, true
+					break
+				}
+			}
+		}
+	}
+	var out []string
+	for _, name := range tests {
+		if uses[name] && name != "TestSuiteThroughTheDispatcher" {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
 }
 
 // tail is what a failed child run says worth reading: its failing lines first, then the end of its output.

@@ -2,7 +2,6 @@ import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ChevronDown } from 'lucide-react'
 import { Card } from '@/components/common/Card'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { Notice, Section } from '@/components/common/PageHeader'
@@ -31,6 +30,7 @@ import { runHref } from './places'
 import { ScanNowButton } from './ScanNow'
 import { InfoLine } from '@/components/common/InfoLine'
 import type { Engine, EngineId, Scanning } from './types'
+import { ExpandToggle } from '@/components/common/ListParts'
 
 const GROUPS = ['discover', 'identify', 'vuln', 'traps'] as const
 const STATE_TONE: Record<Engine['state'], Tone> = { off: 'off', needs_setup: 'warn', starting: 'accent', ready: 'ok', running: 'accent', error: 'danger', unavailable: 'off' }
@@ -117,7 +117,7 @@ function Runs({ e, d }: { e: Engine; d: Scanning }) {
         <Card key={j.id} className="grid gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-medium">{j.label}</span>
-            <Link to={runHref(j.id)} className="text-meta text-accent underline-offset-4 hover:underline">{t('scanNow.openRun')}</Link>
+            <Link to={runHref(j.id, 'settings')} className="text-meta text-accent underline-offset-4 hover:underline">{t('scanNow.openRun')}</Link>
             {/* only a LAN vulnerability check has a Stop here; the others are stopped where they are seen */}
             {e.id === 'nuclei' && can ? <Button size="sm" variant="danger" className="ml-auto" onClick={() => setStopping(j.id)}>{t('run.stop')}</Button> : null}
           </div>
@@ -223,9 +223,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
       {e.id === 'nuclei' && e.enabled ? <VulnChecksButton targets="lan" showProgress={false} /> : null}
       {own ? (
         <div className="grid gap-3">
-          <Button variant="ghost" size="sm" className="w-fit" aria-expanded={open} aria-controls={panelId} aria-label={t('settingsOf', { name: name(e.id) })} onClick={() => onOpen(!open)}>
-            <ChevronDown className={open ? 'rotate-180' : ''} aria-hidden />{t('settings')}
-          </Button>
+          <ExpandToggle open={open} onToggle={() => onOpen(!open)} controls={panelId} label={t('settingsOf', { name: name(e.id) })}>{t('settings')}</ExpandToggle>
           {open ? <div id={panelId} className="min-w-0 border-l-2 border-rule pl-4">{own}</div> : null}
         </div>
       ) : null}

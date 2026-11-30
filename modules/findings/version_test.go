@@ -24,6 +24,12 @@ func TestCompareVersions(t *testing.T) {
 		{"1.1.1w", "1.1.1", 1},
 		{"1.1.1w", "1.1.1v", 1},
 		{"1.1.1a", "1.1.2", -1},
+		{"1.1.1za", "1.1.1z", 1}, // OpenSSL after "z": za, zb ... zz
+		{"1.1.1zk", "1.1.1zb", 1},
+		{"1.1.1zk", "1.1.1zk", 0},
+		{"1.1.1zk", "1.1.2", -1},
+		{"0.9.8za", "0.9.8y", 1},
+		{"3.5.0", "1.0.2zl", 1},
 		{"1.0.2p", "1.0.2", 1},
 		{"10.0.19045.3693", "10.0.19045.3692", 1},
 		{"10.0.19045.3693", "10.0.19044.9999", 1},
@@ -69,7 +75,7 @@ func TestCompareVersions_NotComparable(t *testing.T) {
 	t.Parallel()
 	for _, s := range []string{
 		"", "   ", "unknown", "latest", "n/a", "x86_64", "R2", "(1.2)", "1.2.3-foo", "1.0-ubuntu", "1.0.git2023",
-		"1.0~git", "7.2.x", ".", strings.Repeat("1.", 40) + "1", strings.Repeat("9", 40), strings.Repeat("a", 200) + "1",
+		"7.2.x", ".", strings.Repeat("1.", 40) + "1", strings.Repeat("9", 40), strings.Repeat("a", 200) + "1",
 		"1.99999999999999999999999",
 	} {
 		if _, ok := CompareVersions(s, "1.0"); ok {
@@ -103,6 +109,9 @@ func TestVersionRange_Contains(t *testing.T) {
 		{"closed interval outside high", VersionRange{StartIncl: "7.0", EndExcl: "7.2.4"}, "7.2.4", No},
 		{"vendor string inside", VersionRange{StartIncl: "7.0", EndExcl: "7.2.4"}, "7.1.1 build 55", Yes},
 		{"1.1.1w vs end excl 1.1.1w", VersionRange{EndExcl: "1.1.1w"}, "1.1.1w", No},
+		{"3.5.0 vs before 0.9.8za", VersionRange{EndExcl: "0.9.8za"}, "3.5.0", No},
+		{"1.0.2zc in 1.0.2 to 1.0.2zd", VersionRange{StartIncl: "1.0.2", EndExcl: "1.0.2zd"}, "1.0.2zc", Yes},
+		{"1.1.1zk vs up to 1.1.1z", VersionRange{StartIncl: "1.1.1", EndIncl: "1.1.1z"}, "1.1.1zk", No},
 		{"unparseable version", VersionRange{StartIncl: "7.0"}, "weird", Unknown},
 		{"empty version", VersionRange{EndExcl: "7.0"}, "", Unknown},
 		{"unparseable bound", VersionRange{EndExcl: "next"}, "1.0", Unknown},
@@ -166,7 +175,7 @@ func FuzzCompareVersions(f *testing.F) {
 }
 
 // Regression: an ignored build/revision tail must never turn "cannot tell" into
-// "equal" at a range boundary (review of WP-21a, bug 1).
+// "equal" at a range boundary (review, bug 1).
 func TestVersionRange_Contains_TailsAtBoundary(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -245,5 +254,58 @@ func TestVersionRange_Contains_PlaceholderIsUnknown(t *testing.T) {
 	}
 	if c, ok := CompareVersions("0", "1"); !ok || c != -1 {
 		t.Errorf("plain order of 0: %d,%v", c, ok)
+	}
+}
+
+// Debian's tilde sorts before the release itself, whatever word follows it ("10.1.61~us1" is a repack of 10.1.61, "1.0~git" a
+// snapshot before 1.0). The word does not tell which of the two it is, so such a version orders against every other release, and
+// against the release itself or another pre-release of it it is undecidable: a range that starts or ends at that release, or an
+// exact list naming it, never decides it.
+func TestCompareVersions_DebianTilde(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		a, b string
+		want int
+		ok   bool
+	}{
+		{"10.1.61~us1", "7.0.81", 1, true},
+		{"10.1.61~us1", "10.1.60", 1, true},
+		{"10.1.61~us1", "10.1.61", 0, false}, // a repack of 10.1.61 or a snapshot before it: no order against the release itself
+		{"1.7.24~ds1", "1.7.24", 0, false},
+		{"1.7.24~ds1", "1.7.24+b1", 0, false},
+		{"1.7.24~ds1", "1.7.24p1", -1, true},
+		{"10.1.61~us1", "10.1.61.1", -1, true},
+		{"10.1.61~us1", "10.1.62", -1, true},
+		{"1.7.24~ds1", "1.7.23", 1, true},
+		{"1.0~git", "1.0", 0, false},
+		{"1.0~git", "0.9", 1, true},
+		{"10.1.61~us1", "10.1.61~us1", 0, true},
+		{"10.1.61~us1", "10.1.61-rc1", 0, false}, // two pre-releases of one release: no order is known
+		{"10.1.61~us1", "10.1.61~us2", 0, false},
+	} {
+		got, ok := CompareVersions(c.a, c.b)
+		if ok != c.ok || ok && got != c.want {
+			t.Errorf("CompareVersions(%s, %s) = %d %v, want %d %v", c.a, c.b, got, ok, c.want, c.ok)
+		}
+		if back, ok := CompareVersions(c.b, c.a); ok != c.ok || ok && back != -c.want {
+			t.Errorf("CompareVersions(%s, %s) = %d %v, want %d %v", c.b, c.a, back, ok, -c.want, c.ok)
+		}
+	}
+	for _, c := range []struct {
+		r    VersionRange
+		v    string
+		want Tri
+	}{
+		{VersionRange{StartIncl: "7.0.0", EndIncl: "7.0.79"}, "10.1.61~us1", No},
+		{VersionRange{EndExcl: "10.1.62"}, "10.1.61~us1", Yes},
+		{VersionRange{EndExcl: "10.1.61"}, "10.1.61~us1", Unknown},
+		{VersionRange{StartIncl: "1.7.24", EndExcl: "1.7.30"}, "1.7.24~ds1", Unknown},
+		{VersionRange{StartIncl: "1.7.24", EndIncl: "1.7.24"}, "1.7.24~ds1", Unknown},
+		{VersionRange{StartExcl: "1.7.23", EndExcl: "1.7.24"}, "1.7.24~ds1", Unknown},
+		{VersionRange{StartIncl: "10.1.61-rc1"}, "10.1.61~us1", Unknown},
+	} {
+		if got := c.r.Contains(c.v); got != c.want {
+			t.Errorf("%+v.Contains(%s) = %v, want %v", c.r, c.v, got, c.want)
+		}
 	}
 }

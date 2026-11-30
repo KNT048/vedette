@@ -1,0 +1,319 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/knt048/vedette/core/communityfeed"
+)
+
+// Limits of what the aggregator reads from the submissions branch. The relay accepts a body of at most communityfeed.MaxBody and
+// writes it again indented, so a file is a little larger than the body it came from.
+const (
+	maxSubmissionFile = 4 * communityfeed.MaxBody
+	maxSubmissionDirs = 200_000 // files looked at under the submissions directory
+	maxJSONDepth      = 16
+)
+
+// boxVersionRE is the relay's rule for box_version (communityfeed's encoder writes "dev" for anything else).
+var boxVersionRE = regexp.MustCompile(`^[0-9A-Za-z.+_-]{1,32}$`)
+
+// dayPathRE is where the relay writes a submission: YYYY/MM/DD/<contributor>-<8 hex digits>.json under the submissions directory.
+var dayPathRE = regexp.MustCompile(`^([0-9]{4})/([0-9]{2})/([0-9]{2})/[^/]+\.json$`)
+
+// shape is the set of keys a JSON value may have: an object with exactly the keys of fields (matched case-sensitively), or an
+// array of elem. A nil shape is not checked here (a scalar, or an array element checked on its own later).
+type shape struct {
+	fields map[string]*shape
+	elem   *shape
+}
+
+// shapeOf is the shape of a Go type as encoding/json writes it: the json tag names of a struct's fields (embedded structs flattened).
+func shapeOf(t reflect.Type) *shape {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	switch t.Kind() {
+	case reflect.Struct:
+		s := &shape{fields: map[string]*shape{}}
+		addFields(s, t)
+		return s
+	case reflect.Slice, reflect.Array:
+		if t.Elem().Kind() == reflect.Uint8 {
+			return nil
+		}
+		return &shape{elem: shapeOf(t.Elem())}
+	default:
+		return nil
+	}
+}
+
+func addFields(s *shape, t reflect.Type) {
+	for f := range t.Fields() {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if name == "-" || !f.IsExported() && !f.Anonymous {
+			continue
+		}
+		if f.Anonymous && name == "" && f.Type.Kind() == reflect.Struct {
+			addFields(s, f.Type)
+			continue
+		}
+		if name == "" {
+			name = f.Name
+		}
+		s.fields[name] = shapeOf(f.Type)
+	}
+}
+
+var (
+	itemShape       = shapeOf(reflect.TypeFor[communityfeed.Item]())
+	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "items": {}}}
+)
+
+// checkKeys reads one JSON document and refuses a key its shape does not have, in any letter case other than its own (encoding/json
+// would match "CVE" to "cve"; the relay does not), a key given twice, nesting deeper than maxJSONDepth and anything after the value.
+func checkKeys(data []byte, s *shape) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := scanKeys(dec, s, 0); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("data after the JSON value")
+	}
+	return nil
+}
+
+func scanKeys(dec *json.Decoder, s *shape, depth int) error {
+	if depth > maxJSONDepth {
+		return errors.New("nested too deep")
+	}
+	tok, err := dec.Token()
+	if err != nil {
+		return errors.New("not valid JSON")
+	}
+	d, ok := tok.(json.Delim)
+	if !ok {
+		return nil
+	}
+	switch d {
+	case '{':
+		seen := map[string]bool{}
+		for dec.More() {
+			kt, err := dec.Token()
+			if err != nil {
+				return errors.New("not valid JSON")
+			}
+			key, _ := kt.(string)
+			var child *shape
+			if s != nil && s.fields != nil {
+				c, known := s.fields[key]
+				if !known {
+					return fmt.Errorf("unknown field %s", printable(key))
+				}
+				child = c
+			}
+			if seen[key] && s != nil && s.fields != nil { // an object of no shape here is checked on its own later (an item)
+				return fmt.Errorf("field %s given twice", printable(key))
+			}
+			seen[key] = true
+			if err := scanKeys(dec, child, depth+1); err != nil {
+				return err
+			}
+		}
+	case '[':
+		var child *shape
+		if s != nil {
+			child = s.elem
+		}
+		for dec.More() {
+			if err := scanKeys(dec, child, depth+1); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := dec.Token(); err != nil { // the closing delimiter
+		return errors.New("not valid JSON")
+	}
+	return nil
+}
+
+// printable is a name from untrusted data as an error message may carry it: quoted, printable characters only, at most 40.
+func printable(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsPrint(r) {
+			return r
+		}
+		return '?'
+	}, s)
+	return fmt.Sprintf("%q", communityfeed.Clip(s, 40))
+}
+
+// decodeStrict decodes data into v with unknown fields refused (the keys were checked with checkKeys first).
+func decodeStrict(data []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		var te *json.UnmarshalTypeError
+		if errors.As(err, &te) && te.Field != "" {
+			return fmt.Errorf("field %s has the wrong type", printable(te.Field))
+		}
+		if errors.As(err, &te) {
+			return errors.New("a value of the wrong type")
+		}
+		return errors.New("not valid JSON for its schema")
+	}
+	return nil
+}
+
+// decodeItem reads one item of a submission: its keys exactly the schema's, then Item.Validate.
+func decodeItem(raw json.RawMessage) (communityfeed.Item, error) {
+	var it communityfeed.Item
+	if err := checkKeys(raw, itemShape); err != nil {
+		return it, err
+	}
+	if err := decodeStrict(raw, &it); err != nil {
+		return it, err
+	}
+	if err := it.Validate(); err != nil {
+		return it, errors.New(strings.TrimPrefix(err.Error(), communityfeed.ErrInvalid.Error()+": "))
+	}
+	return it, nil
+}
+
+// submitted is one valid item of a submission, with who sent it and when.
+type submitted struct {
+	communityfeed.Item
+	contributor string
+	month       string // the month of the relay's day directory ("2026-11"): a contributor id is one box only within one month
+	day         string // the relay's day directory ("2026-11-28"), "unknown" outside that layout
+	file        string // the file's path under the submissions directory
+	index       int    // the item's place in the file
+}
+
+// rejection is one file or item that was not read, and why.
+type rejection struct {
+	file   string
+	index  int // -1: the whole file
+	reason string
+}
+
+// submissions is everything read from the submissions directory.
+type submissions struct {
+	files    int
+	items    []submitted
+	rejected []rejection
+	badFiles int
+}
+
+// readSubmissions reads every JSON file under dir, in path order. A file or an item that fails is skipped and listed, never fatal;
+// only a directory that cannot be listed at all is an error.
+func readSubmissions(dir string) (submissions, error) {
+	var out submissions
+	var paths []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == dir {
+				return err
+			}
+			out.rejected = append(out.rejected, rejection{file: rel(dir, p), index: -1, reason: "could not be read"})
+			return nil
+		}
+		if d.Type().IsRegular() && strings.HasSuffix(d.Name(), ".json") {
+			if len(paths) >= maxSubmissionDirs {
+				return fmt.Errorf("more than %d submission files", maxSubmissionDirs)
+			}
+			paths = append(paths, p)
+		}
+		return nil // symbolic links and other files are not followed or read
+	})
+	if err != nil {
+		return out, fmt.Errorf("reading the submissions: %w", err)
+	}
+	slices.Sort(paths)
+	for _, p := range paths {
+		out.files++
+		name := rel(dir, p)
+		items, rejected, err := readSubmissionFile(p, name)
+		if err != nil {
+			out.badFiles++
+			out.rejected = append(out.rejected, rejection{file: name, index: -1, reason: err.Error()})
+			continue
+		}
+		out.items = append(out.items, items...)
+		out.rejected = append(out.rejected, rejected...)
+	}
+	return out, nil
+}
+
+func rel(dir, p string) string {
+	if r, err := filepath.Rel(dir, p); err == nil {
+		return filepath.ToSlash(r)
+	}
+	return filepath.ToSlash(p)
+}
+
+func readSubmissionFile(path, name string) ([]submitted, []rejection, error) {
+	f, err := os.Open(path) //nolint:gosec // G304: the path comes from listing the submissions directory the command was given
+	if err != nil {
+		return nil, nil, errors.New("could not be read")
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxSubmissionFile+1))
+	if err != nil {
+		return nil, nil, errors.New("could not be read")
+	}
+	if len(data) > maxSubmissionFile {
+		return nil, nil, fmt.Errorf("larger than %d bytes", maxSubmissionFile)
+	}
+	if err := checkKeys(data, submissionShape); err != nil {
+		return nil, nil, err
+	}
+	var sub struct {
+		Schema      string            `json:"schema"`
+		Contributor string            `json:"contributor"`
+		BoxVersion  string            `json:"box_version"`
+		Items       []json.RawMessage `json:"items"`
+	}
+	if err := decodeStrict(data, &sub); err != nil {
+		return nil, nil, err
+	}
+	switch {
+	case sub.Schema != communityfeed.Schema:
+		return nil, nil, errors.New("schema")
+	case !communityfeed.ValidContributor(sub.Contributor):
+		return nil, nil, errors.New("contributor")
+	case !boxVersionRE.MatchString(sub.BoxVersion):
+		return nil, nil, errors.New("box_version")
+	case len(sub.Items) == 0:
+		return nil, nil, errors.New("items: none")
+	case len(sub.Items) > communityfeed.MaxItems:
+		return nil, nil, fmt.Errorf("items: more than %d", communityfeed.MaxItems)
+	}
+	month, day := "unknown", "unknown"
+	if m := dayPathRE.FindStringSubmatch(name); m != nil {
+		month, day = m[1]+"-"+m[2], m[1]+"-"+m[2]+"-"+m[3]
+	}
+	var items []submitted
+	var rejected []rejection
+	for i, raw := range sub.Items {
+		it, err := decodeItem(raw)
+		if err != nil {
+			rejected = append(rejected, rejection{file: name, index: i, reason: err.Error()})
+			continue
+		}
+		items = append(items, submitted{Item: it, contributor: sub.Contributor, month: month, day: day, file: name, index: i})
+	}
+	return items, rejected, nil
+}

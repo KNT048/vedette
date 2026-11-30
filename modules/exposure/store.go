@@ -26,11 +26,12 @@ const targetColumns = `t.id, t.kind, t.value, coalesce(t.method, t.proof_method,
 	t.verified_at, t.last_check, t.created_at, t.origin, t.parent_id, t.scope_mode, t.enabled,
 	c.by_name, c.at, c.version, c.text, c.user_id, c.method,
 	r.version, r.by_name, r.at, r.text, r.user_id, r.method, coalesce(r.disruptive, 0),
-	(SELECT max(started_at) FROM core_run WHERE module = 'exposure' AND subject_kind = 'target' AND subject_id = t.id)`
+	(SELECT max(started_at) FROM core_run WHERE module = 'exposure' AND subject_kind = 'target' AND subject_id = t.id),
+	` + deepColumns
 
 // targetFrom is the FROM of targetColumns.
 const targetFrom = ` FROM exp_target t LEFT JOIN exp_consent c ON c.target_id = t.id AND c.kind = 'commitment'
-	LEFT JOIN exp_consent r ON r.target_id = t.id AND r.kind = 'terms'`
+	LEFT JOIN exp_consent r ON r.target_id = t.id AND r.kind = 'terms' LEFT JOIN exp_deep_setting d ON d.target_id = t.id`
 
 func parseTS(s string) (time.Time, error) {
 	t, err := time.Parse("2006-01-02T15:04:05.000Z", s)
@@ -71,11 +72,13 @@ func scanTarget(s scanner) (Target, error) {
 		by, byAt, noticeVer, noticeText, uid, method sql.NullString
 		tVer, tBy, tAt, tText, tUID, tMethod         sql.NullString
 		enabled, tDisruptive                         int
+		deep                                         deepRow
 	)
-	if err := s.Scan(&t.ID, &kind, &t.Value, &t.Method, &t.Token, &verified, &check, &created, &origin, &parent, &scope, &enabled,
-		&by, &byAt, &noticeVer, &noticeText, &uid, &method, &tVer, &tBy, &tAt, &tText, &tUID, &tMethod, &tDisruptive, &scanned); err != nil {
+	if err := s.Scan(append([]any{&t.ID, &kind, &t.Value, &t.Method, &t.Token, &verified, &check, &created, &origin, &parent, &scope, &enabled,
+		&by, &byAt, &noticeVer, &noticeText, &uid, &method, &tVer, &tBy, &tAt, &tText, &tUID, &tMethod, &tDisruptive, &scanned}, deep.dest()...)...); err != nil {
 		return Target{}, err
 	}
+	t.Deep = deep.settings()
 	t.Kind, t.Origin, t.Enabled = Kind(kind), Origin(origin), enabled == 1
 	t.Typed = t.Kind == KindIP && t.Origin == OriginPerson
 	t.ParentID, t.ScopeMode = parent.String, ScopeMode(scope.String)
@@ -198,6 +201,18 @@ func updateCheck(ctx context.Context, tx *sql.Tx, id string, c Check, verifiedAt
 	return nil
 }
 
+// withdrawProof records check c and clears the proof of target id (verified_at, method): it is unproved from now (INV-1).
+func withdrawProof(ctx context.Context, tx *sql.Tx, id string, c Check) error {
+	doc, err := checkDoc(&c)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE exp_target SET last_check = ?, verified_at = NULL, method = NULL WHERE id = ?`, doc, id); err != nil {
+		return fmt.Errorf("withdrawing the proof of target %s: %w", id, err)
+	}
+	return nil
+}
+
 func checkDoc(c *Check) (any, error) {
 	if c == nil {
 		return nil, nil
@@ -223,7 +238,7 @@ func nullString(s string) any {
 	return s
 }
 
-// renewIP sets the last sighting of an IP: verified_at is the time, and with it the 30 days (INV-4). An IP a person typed in that the
+// renewIP sets the last sighting of an IP: verified_at is the time, and with it the ValidDays (INV-4). An IP a person typed in that the
 // box sees as its own egress address becomes the box's: that proof is the stronger one.
 func renewIP(ctx context.Context, tx *sql.Tx, id string, now time.Time, msg string) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE exp_target SET origin = 'box', ip_token = NULL, proof_method = NULL WHERE id = ? AND kind = 'ip' AND origin = 'person'`, id); err != nil {
@@ -232,7 +247,7 @@ func renewIP(ctx context.Context, tx *sql.Tx, id string, now time.Time, msg stri
 	return updateCheck(ctx, tx, id, Check{At: store.FormatTS(now), OK: true, Message: msg}, now, methodBoxEgress)
 }
 
-// recordIPProof records a check of a typed IP's proof: the check, and when it passed (verifiedAt not zero) the time the 30 days run
+// recordIPProof records a check of a typed IP's proof: the check, and when it passed (verifiedAt not zero) the time the ValidDays run
 // from and how it was proved.
 func recordIPProof(ctx context.Context, tx *sql.Tx, id string, c Check, verifiedAt time.Time, method string) error {
 	doc, err := checkDoc(&c)

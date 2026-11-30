@@ -456,7 +456,7 @@ CREATE TABLE feeds_cve (
     ssvc_automatable  TEXT CHECK (ssvc_automatable IS NULL OR (length(ssvc_automatable) BETWEEN 1 AND 40 AND ssvc_automatable NOT GLOB '*[^a-z0-9_]*')),
     ssvc_impact       TEXT CHECK (ssvc_impact IS NULL OR (length(ssvc_impact) BETWEEN 1 AND 40 AND ssvc_impact NOT GLOB '*[^a-z0-9_]*')),
     updated_at        TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
-);
+, assigner TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE feeds_cve_metric (
     cve     TEXT NOT NULL REFERENCES feeds_cve (cve) ON DELETE CASCADE,
@@ -563,7 +563,7 @@ CREATE TABLE "feeds_distro_fix" (
     cve           TEXT    NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
     status        TEXT    NOT NULL CHECK (status IN ('fixed', 'not_affected', 'open')),
     fixed_version TEXT    CHECK ((status = 'fixed') = (fixed_version IS NOT NULL) AND (fixed_version IS NULL OR length(fixed_version) BETWEEN 1 AND 100)),
-    pro           INTEGER NOT NULL DEFAULT 0 CHECK (pro IN (0, 1)),
+    pro           INTEGER NOT NULL DEFAULT 0 CHECK (pro IN (0, 1)), reason TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (source_id, distro, release, package, cve)
 );
 
@@ -596,6 +596,82 @@ CREATE INDEX feeds_kev_announced_idx ON feeds_kev (announced_at, cve) WHERE anno
 CREATE INDEX feeds_signal_kind_idx ON feeds_signal (kind, qualifies, cve);
 
 CREATE INDEX feeds_signal_source_idx ON feeds_signal (source, kind);
+
+CREATE TABLE feeds_line_cve (
+    source_id TEXT NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    product   TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 60),
+    cve       TEXT NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
+    stated_at TEXT NOT NULL CHECK (stated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    ref       TEXT NOT NULL DEFAULT '' CHECK (length(ref) <= 500), only_builds TEXT,
+    PRIMARY KEY (source_id, product, cve)
+) WITHOUT ROWID;
+
+CREATE INDEX feeds_line_cve_cve_idx ON feeds_line_cve (cve);
+
+CREATE TABLE feeds_line_status (
+    source_id     TEXT    NOT NULL,
+    product       TEXT    NOT NULL,
+    cve           TEXT    NOT NULL,
+    line          TEXT    NOT NULL CHECK (length(line) BETWEEN 1 AND 40),
+    status        TEXT    NOT NULL CHECK (status IN ('affected', 'fixed', 'unaffected', 'hidden')),
+    introduced    TEXT    NOT NULL DEFAULT '' CHECK (length(introduced) <= 100),
+    last_affected TEXT    NOT NULL DEFAULT '' CHECK (length(last_affected) <= 100),
+    fixed         TEXT    NOT NULL DEFAULT '' CHECK (length(fixed) <= 100),
+    explicit      INTEGER NOT NULL CHECK (explicit IN (0, 1)),
+    platforms     TEXT    CHECK (platforms IS NULL OR (json_valid(platforms) AND json_type(platforms) = 'array')),
+    PRIMARY KEY (source_id, product, cve, line),
+    FOREIGN KEY (source_id, product, cve) REFERENCES feeds_line_cve (source_id, product, cve) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_line_support (
+    product        TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 60),
+    line           TEXT NOT NULL CHECK (length(line) BETWEEN 1 AND 40),
+    source_id      TEXT NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    released       TEXT NOT NULL CHECK (released GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    assessed_until TEXT CHECK (assessed_until IS NULL OR assessed_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    eol            TEXT CHECK (eol IS NULL OR eol GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    last_release   TEXT CHECK (last_release IS NULL OR last_release GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    PRIMARY KEY (product, line, source_id)
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_cna (
+    short_name    TEXT    NOT NULL PRIMARY KEY CHECK (length(short_name) BETWEEN 1 AND 64 AND short_name = lower(short_name)),
+    source_id     TEXT    NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    organization  TEXT    NOT NULL CHECK (length(organization) BETWEEN 1 AND 200),
+    may_be_vendor INTEGER NOT NULL CHECK (may_be_vendor IN (0, 1))
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_distro_triage (
+    source_id TEXT NOT NULL REFERENCES feeds_source (id) ON DELETE CASCADE,
+    distro    TEXT NOT NULL CHECK (distro IN ('ubuntu', 'debian', 'alpine')),
+    release   TEXT NOT NULL CHECK (length(release) BETWEEN 1 AND 8 AND release NOT GLOB '*[^0-9.]*'),
+    package   TEXT NOT NULL CHECK (length(package) BETWEEN 1 AND 100),
+    cve       TEXT NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
+    PRIMARY KEY (source_id, distro, release, package, cve)
+);
+
+CREATE INDEX feeds_distro_triage_cve_idx ON feeds_distro_triage (cve);
+
+CREATE TABLE feeds_identity (
+    cna     TEXT    NOT NULL CHECK (length(cna) BETWEEN 1 AND 64 AND cna = lower(cna)),
+    kind    TEXT    NOT NULL CHECK (kind IN ('contact', 'reference', 'product')),
+    domain  TEXT    NOT NULL DEFAULT '' CHECK (length(domain) <= 253 AND domain = lower(domain)),
+    vendor  TEXT    NOT NULL DEFAULT '' CHECK (length(vendor) <= 200),
+    product TEXT    NOT NULL DEFAULT '' CHECK (length(product) <= 200),
+    cpe     TEXT    NOT NULL DEFAULT '' CHECK (cpe = '' OR (cpe GLOB 'cpe:2.3:*' AND length(cpe) <= 500)),
+    records INTEGER NOT NULL DEFAULT 0 CHECK (records >= 0),
+    CHECK ((kind = 'product') = (domain = '') AND (kind = 'product') = (product <> '')),
+    PRIMARY KEY (cna, kind, domain, vendor, product)
+) WITHOUT ROWID;
+
+CREATE INDEX feeds_identity_domain_idx ON feeds_identity (domain) WHERE domain <> '';
+
+CREATE TABLE feeds_cve_copy (
+    cve     TEXT NOT NULL PRIMARY KEY REFERENCES feeds_cve (cve) ON DELETE CASCADE,
+    body    BLOB CHECK (body IS NULL OR length(body) BETWEEN 1 AND 4194304),
+    reader  TEXT NOT NULL CHECK (length(reader) BETWEEN 1 AND 40),
+    read_at TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
 
 -- module inventory
 
@@ -674,7 +750,7 @@ CREATE TABLE inv_software_reading (
     seen_at     TEXT NOT NULL CHECK (seen_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     -- the address a network scan read it at: '' for the device's main address and for sources that read the whole machine, else the
     -- id of one of the device's other addresses (inv_asset_address), as inv_service.addr_id
-    addr_id     TEXT NOT NULL DEFAULT '' CHECK (length(addr_id) <= 96), item_vendor TEXT CHECK (item_vendor IS NULL OR length(item_vendor) <= 200), item_product TEXT CHECK (item_product IS NULL OR length(item_product) <= 200), item_version TEXT CHECK (item_version IS NULL OR length(item_version) <= 400), item_kev TEXT CHECK (item_kev IS NULL OR length(item_kev) <= 400), item_instance TEXT CHECK (item_instance IS NULL OR length(item_instance) <= 120),
+    addr_id     TEXT NOT NULL DEFAULT '' CHECK (length(addr_id) <= 96), item_vendor TEXT CHECK (item_vendor IS NULL OR length(item_vendor) <= 200), item_product TEXT CHECK (item_product IS NULL OR length(item_product) <= 200), item_version TEXT CHECK (item_version IS NULL OR length(item_version) <= 400), item_kev TEXT CHECK (item_kev IS NULL OR length(item_kev) <= 400), item_instance TEXT CHECK (item_instance IS NULL OR length(item_instance) <= 120), pkg_meta TEXT,
     PRIMARY KEY (software_id, source, instance, addr_id)
 ) WITHOUT ROWID;
 
@@ -869,6 +945,28 @@ CREATE TABLE inv_merged_reading (
     PRIMARY KEY (asset_id, from_id, software_id, source, instance),
     FOREIGN KEY (asset_id, from_id) REFERENCES inv_merged_from (asset_id, from_id) ON DELETE CASCADE ON UPDATE CASCADE
 ) WITHOUT ROWID;
+
+CREATE TABLE inv_removed (
+    id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
+    -- the device as Devices named it and its main address when it was removed, for the Removed list (the address is an identifier
+    -- only through an inv_removed_id row)
+    name       TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 256),
+    ip         TEXT CHECK (ip IS NULL OR length(ip) BETWEEN 7 AND 15),
+    -- what happened to its agent: none (it had none), stopped (the person chose to stop it: its node went, and its token when it
+    -- was made for this device alone)
+    agent      TEXT NOT NULL CHECK (agent IN ('none', 'stopped')),
+    removed_by TEXT NOT NULL CHECK (length(removed_by) BETWEEN 1 AND 256),
+    removed_at TEXT NOT NULL CHECK (removed_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
+CREATE TABLE inv_removed_id (
+    removed_id TEXT NOT NULL REFERENCES inv_removed (id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL CHECK (kind IN ('mac', 'ip', 'agent')),
+    value      TEXT NOT NULL CHECK (length(value) BETWEEN 1 AND 1200),
+    PRIMARY KEY (kind, value)
+);
+
+CREATE INDEX inv_removed_id_removed ON inv_removed_id (removed_id);
 
 -- module agent-intake
 
@@ -1109,7 +1207,7 @@ CREATE TABLE fnd_finding (
     urgency_at     TEXT    NOT NULL CHECK (urgency_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     first_seen     TEXT    NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen      TEXT    NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_at     TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_at     TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), fix_channel TEXT NOT NULL DEFAULT 'public',
     CHECK ((state = 'open') = (resolution IS NULL)),
     CHECK ((state = 'open') = (via IS NULL)),
     CHECK ((state = 'open') = (resolved_by IS NULL)),
@@ -1162,7 +1260,7 @@ CREATE TABLE fnd_question (
     asked_at    TEXT    NOT NULL CHECK (asked_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     answer      TEXT    CHECK (answer IS NULL OR length(answer) BETWEEN 1 AND 200),
     answered_by TEXT    CHECK (answered_by IS NULL OR length(answered_by) BETWEEN 1 AND 320),
-    answered_at TEXT    CHECK (answered_at IS NULL OR answered_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    answered_at TEXT    CHECK (answered_at IS NULL OR answered_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), check_key TEXT NOT NULL DEFAULT '',
     CHECK ((answer IS NULL) = (answered_by IS NULL) AND (answer IS NULL) = (answered_at IS NULL))
 );
 
@@ -1179,6 +1277,111 @@ CREATE TABLE fnd_reach_run (
     unreachable TEXT    NOT NULL CHECK (json_valid(unreachable) AND json_type(unreachable) = 'object'),
     added       TEXT    NOT NULL CHECK (json_valid(added) AND json_type(added) = 'object')
 );
+
+CREATE INDEX fnd_question_check_key_ix ON fnd_question (check_key) WHERE check_key <> '';
+
+CREATE TABLE fnd_possible_check (
+    check_key     TEXT    NOT NULL PRIMARY KEY CHECK (length(check_key) = 64 AND check_key NOT GLOB '*[^0-9a-f]*'),
+    cve           TEXT    NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
+    product_key   TEXT    NOT NULL CHECK (length(product_key) BETWEEN 1 AND 300),
+    line          TEXT    NOT NULL CHECK (length(line) BETWEEN 1 AND 200),
+    version       TEXT    NOT NULL CHECK (length(version) BETWEEN 1 AND 200),
+    evidence_hash TEXT    NOT NULL CHECK (length(evidence_hash) = 64),
+    decided_by    TEXT    NOT NULL CHECK (decided_by IN ('structured', 'advisory', 'ai')),
+    verdict       TEXT    NOT NULL CHECK (verdict IN ('affected', 'not_affected', 'unsure')),
+    confidence    TEXT    CHECK (confidence IS NULL OR confidence IN ('confident', 'likely')),
+    reason        TEXT    NOT NULL CHECK (length(reason) BETWEEN 1 AND 600),
+    quote         TEXT    NOT NULL DEFAULT '' CHECK (length(quote) <= 400),
+    sources       TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(sources) AND json_type(sources) = 'array'),
+    detail        TEXT    NOT NULL DEFAULT '{}' CHECK (json_valid(detail) AND json_type(detail) = 'object'),
+    model         TEXT    CHECK (model IS NULL OR length(model) BETWEEN 1 AND 80),
+    profile       TEXT    CHECK (profile IS NULL OR length(profile) BETWEEN 1 AND 160),
+    activity_id   TEXT    CHECK (activity_id IS NULL OR length(activity_id) <= 96),
+    checked_by    TEXT    NOT NULL CHECK (length(checked_by) BETWEEN 1 AND 320),
+    checked_at    TEXT    NOT NULL CHECK (checked_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    rejected_by   TEXT    CHECK (rejected_by IS NULL OR length(rejected_by) BETWEEN 1 AND 320),
+    rejected_at   TEXT    CHECK (rejected_at IS NULL OR rejected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    CHECK ((decided_by = 'ai') = (model IS NOT NULL)),
+    CHECK (decided_by = 'ai' OR confidence IS NULL),
+    CHECK (verdict <> 'unsure' OR confidence IS NULL),
+    CHECK ((rejected_by IS NULL) = (rejected_at IS NULL)),
+    CHECK (rejected_by IS NULL OR decided_by = 'ai')
+);
+
+CREATE UNIQUE INDEX fnd_possible_check_identity_uq ON fnd_possible_check (cve, product_key, line, evidence_hash);
+
+CREATE INDEX fnd_possible_check_cve_ix ON fnd_possible_check (cve);
+
+CREATE TABLE fnd_coverage_run (
+    id     INTEGER PRIMARY KEY,
+    ran_at TEXT    NOT NULL CHECK (ran_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    counts TEXT    NOT NULL CHECK (json_valid(counts) AND json_type(counts) = 'object' AND length(counts) <= 65536)
+);
+
+CREATE TABLE fnd_line_statement (
+    statement_key TEXT    NOT NULL PRIMARY KEY CHECK (length(statement_key) = 64 AND statement_key NOT GLOB '*[^0-9a-f]*'),
+    cve           TEXT    NOT NULL CHECK (cve GLOB 'CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]*' AND length(cve) <= 32),
+    product_key   TEXT    NOT NULL CHECK (length(product_key) BETWEEN 1 AND 300),
+    line          TEXT    NOT NULL CHECK (length(line) BETWEEN 1 AND 200),
+    stated_line   TEXT    NOT NULL DEFAULT '' CHECK (length(stated_line) <= 200),
+    record_hash   TEXT    NOT NULL CHECK (length(record_hash) = 64),
+    page_hash     TEXT    NOT NULL CHECK (length(page_hash) = 64),
+    status        TEXT    NOT NULL CHECK (status IN ('affected', 'fixed', 'not_affected', 'unsure')),
+    introduced    TEXT    CHECK (introduced IS NULL OR length(introduced) BETWEEN 1 AND 100),
+    fixed_in      TEXT    CHECK (fixed_in IS NULL OR length(fixed_in) BETWEEN 1 AND 100),
+    last_affected TEXT    CHECK (last_affected IS NULL OR length(last_affected) BETWEEN 1 AND 100),
+    reason        TEXT    NOT NULL DEFAULT '' CHECK (length(reason) <= 600),
+    quote         TEXT    NOT NULL DEFAULT '' CHECK (length(quote) <= 400),
+    url           TEXT    NOT NULL DEFAULT '' CHECK (length(url) <= 2000),
+    host          TEXT    NOT NULL DEFAULT '' CHECK (length(host) <= 255),
+    vendor_page   INTEGER NOT NULL CHECK (vendor_page IN (0, 1)),
+    quote_found   INTEGER NOT NULL CHECK (quote_found IN (0, 1)),
+    model         TEXT    NOT NULL CHECK (length(model) BETWEEN 1 AND 80),
+    profile       TEXT    NOT NULL CHECK (length(profile) BETWEEN 1 AND 160),
+    activity_id   TEXT    CHECK (activity_id IS NULL OR length(activity_id) <= 96),
+    asked_by      TEXT    NOT NULL CHECK (length(asked_by) BETWEEN 1 AND 320),
+    asked_at      TEXT    NOT NULL CHECK (asked_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    seen_at       TEXT    NOT NULL CHECK (seen_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    rejected_by   TEXT    CHECK (rejected_by IS NULL OR length(rejected_by) BETWEEN 1 AND 320),
+    rejected_at   TEXT    CHECK (rejected_at IS NULL OR rejected_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), basis TEXT NOT NULL DEFAULT 'unpaired',
+    CHECK ((rejected_by IS NULL) = (rejected_at IS NULL)),
+    CHECK (status <> 'fixed' OR fixed_in IS NOT NULL OR last_affected IS NOT NULL)
+);
+
+CREATE INDEX fnd_line_statement_cve_ix ON fnd_line_statement (cve, product_key);
+
+CREATE TABLE fnd_identity (
+    publisher   TEXT    NOT NULL CHECK (length(publisher) <= 200),
+    name        TEXT    NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+    kind        TEXT    NOT NULL CHECK (kind IN ('ai', 'rejected')),
+    choice      TEXT    NOT NULL CHECK (choice IN ('product', 'none', 'unsure')),
+    fit         TEXT    NOT NULL DEFAULT '' CHECK (fit IN ('', 'exact', 'family')),
+    vendor      TEXT    NOT NULL DEFAULT '' CHECK (length(vendor) <= 200),
+    product     TEXT    NOT NULL DEFAULT '' CHECK (length(product) <= 200),
+    record      INTEGER NOT NULL DEFAULT 0 CHECK (record IN (0, 1)),
+    kev         TEXT    NOT NULL DEFAULT '' CHECK (length(kev) <= 400),
+    title       TEXT    NOT NULL DEFAULT '' CHECK (length(title) <= 200),
+    reason      TEXT    NOT NULL DEFAULT '' CHECK (length(reason) <= 200),
+    candidates  TEXT    NOT NULL DEFAULT '' CHECK (length(candidates) <= 64),
+    model       TEXT    NOT NULL DEFAULT '' CHECK (length(model) <= 80),
+    activity_id TEXT    CHECK (activity_id IS NULL OR length(activity_id) <= 96),
+    by          TEXT    NOT NULL CHECK (length(by) BETWEEN 1 AND 320),
+    at          TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    CHECK ((choice = 'product') = (vendor <> '' AND product <> '')),
+    CHECK (kind = 'ai' OR choice = 'product'),
+    CHECK ((kind = 'ai' AND choice = 'product') = (fit <> ''))
+);
+
+CREATE UNIQUE INDEX fnd_identity_ai_uq ON fnd_identity (publisher, name) WHERE kind = 'ai';
+
+CREATE UNIQUE INDEX fnd_identity_rejected_uq ON fnd_identity (publisher, name, vendor, product) WHERE kind = 'rejected';
+
+CREATE TABLE fnd_line_research (
+    statement_key TEXT NOT NULL PRIMARY KEY REFERENCES fnd_line_statement (statement_key) ON DELETE CASCADE,
+    layer TEXT NOT NULL CHECK (layer IN ('quick', 'strong')), quote_check TEXT NOT NULL CHECK (quote_check IN ('tool', 'digest', 'live', 'not_found', 'none')),
+    tokens INTEGER NOT NULL CHECK (tokens >= 0), detail TEXT NOT NULL CHECK (json_valid(detail)));
+
+CREATE INDEX fnd_line_statement_line_ix ON fnd_line_statement (cve, product_key, line, record_hash, page_hash);
 
 -- module mitigation
 
@@ -1243,13 +1446,6 @@ CREATE TABLE notify_approver (
     user_id      TEXT NOT NULL CHECK (length(user_id) BETWEEN 1 AND 96),
     address      TEXT NOT NULL CHECK (length(address) BETWEEN 1 AND 254), name TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (channel_type, user_id)
-);
-
-CREATE TABLE notify_setting (
-    key        TEXT NOT NULL PRIMARY KEY CHECK (key IN ('quiet', 'grouping')),
-    value      TEXT NOT NULL CHECK (json_valid(value)),
-    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    updated_by TEXT NOT NULL CHECK (length(updated_by) > 0)
 );
 
 CREATE TABLE notify_incident (
@@ -1390,6 +1586,24 @@ CREATE INDEX notify_slack_button_state_ix ON notify_slack_button (state, expires
 CREATE INDEX notify_slack_final_at_ix ON notify_slack_final (at);
 
 CREATE UNIQUE INDEX notify_approver_address_ux ON notify_approver (channel_type, address);
+
+CREATE INDEX notify_incident_resolved_idx ON notify_incident (dedupe_key, handled_at) WHERE status = 'resolved';
+
+CREATE TABLE notify_setting (
+    key        TEXT NOT NULL PRIMARY KEY CHECK (key IN ('quiet', 'grouping', 'triggers')),
+    value      TEXT NOT NULL CHECK (json_valid(value)),
+    updated_at TEXT NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by TEXT NOT NULL CHECK (length(updated_by) > 0)
+);
+
+CREATE TABLE notify_summary (
+    id      TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+    due_at  TEXT NOT NULL CHECK (due_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    state   TEXT NOT NULL CHECK (state IN ('due', 'sending', 'sent', 'empty', 'skipped')),
+    done_at TEXT CHECK (done_at IS NULL OR done_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
+CREATE INDEX notify_summary_due_ix ON notify_summary (due_at);
 
 -- module sensor-passive
 
@@ -1745,7 +1959,7 @@ CREATE TABLE exp_service (
     state       TEXT    NOT NULL CHECK (state IN ('open', 'closed')),
     first_seen  TEXT    NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen   TEXT    NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    last_run_id TEXT    NOT NULL CHECK (length(last_run_id) BETWEEN 1 AND 96), -- the run that last saw it; runs are pruned, so no key
+    last_run_id TEXT    NOT NULL CHECK (length(last_run_id) BETWEEN 1 AND 96), opened_at TEXT, -- the run that last saw it; runs are pruned, so no key
     UNIQUE (target_id, ip, port, proto),
     CHECK (first_seen <= last_seen)
 );
@@ -1773,7 +1987,7 @@ CREATE TABLE exp_issue (
     accepted_until TEXT    CHECK (accepted_until IS NULL OR accepted_until GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
     first_seen     TEXT    NOT NULL CHECK (first_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     last_seen      TEXT    NOT NULL CHECK (last_seen GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    last_run_id    TEXT    NOT NULL CHECK (length(last_run_id) BETWEEN 1 AND 96),
+    last_run_id    TEXT    NOT NULL CHECK (length(last_run_id) BETWEEN 1 AND 96), opened_at TEXT, exploited INTEGER,
     CHECK ((state = 'handled') = (resolution IS NOT NULL)),
     CHECK ((resolution IS NULL) = (resolved_by IS NULL) AND (resolution IS NULL) = (resolved_at IS NULL)),
     CHECK (accepted_until IS NULL OR resolution = 'accepted'),
@@ -1826,6 +2040,22 @@ CREATE TABLE exp_outside (
 );
 
 CREATE INDEX exp_attempt_ts_idx ON exp_attempt (ts);
+
+CREATE TABLE exp_deep_setting (
+    target_id   TEXT    NOT NULL PRIMARY KEY REFERENCES exp_target (id) ON DELETE CASCADE,
+    dos         INTEGER NOT NULL DEFAULT 0 CHECK (dos IN (0, 1)),
+    logins      INTEGER NOT NULL DEFAULT 1 CHECK (logins IN (0, 1)),
+    web_active  INTEGER NOT NULL DEFAULT 1 CHECK (web_active IN (0, 1)),
+    data_change INTEGER NOT NULL DEFAULT 1 CHECK (data_change IN (0, 1)),
+    openvas     INTEGER NOT NULL DEFAULT 1 CHECK (openvas IN (0, 1)),
+    speed       TEXT    NOT NULL DEFAULT 'normal' CHECK (speed IN ('normal', 'gentle')),
+    skip_ports  TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(skip_ports) AND json_type(skip_ports) = 'array'),
+    skip_paths  TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(skip_paths) AND json_type(skip_paths) = 'array'),
+    updated_at  TEXT    NOT NULL CHECK (updated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    updated_by  TEXT    NOT NULL CHECK (length(updated_by) BETWEEN 1 AND 320)
+) WITHOUT ROWID;
+
+CREATE INDEX exp_issue_exploited_idx ON exp_issue (state, exploited);
 
 -- module scan
 
@@ -1955,14 +2185,6 @@ CREATE TABLE ai_profile (
     -- a cloud profile always has a key; an internal one may have none (INV-1)
     CHECK (location = 'internal' OR secret_id IS NOT NULL),
     CHECK ((secret_id IS NULL) = (key_last4 IS NULL))
-);
-
-CREATE TABLE ai_assignment (
-    job                 TEXT NOT NULL PRIMARY KEY CHECK (job IN ('explain-finding', 'mitigation-config', 'cve-news', 'log-digest', 'log-investigate', 'ask-my-data', 'weekly-report', 'pdpl-assessment', 'translate-advisory', 'response-plan')),
-    primary_profile_id  TEXT REFERENCES ai_profile (id) ON DELETE SET NULL,
-    fallback_profile_id TEXT REFERENCES ai_profile (id) ON DELETE SET NULL,
-    CHECK (fallback_profile_id IS NULL OR primary_profile_id IS NOT NULL),
-    CHECK (fallback_profile_id IS NULL OR fallback_profile_id <> primary_profile_id)
 );
 
 CREATE TABLE ai_setting (
@@ -2162,6 +2384,14 @@ CREATE TRIGGER ai_knowledge_chunk_ad AFTER DELETE ON ai_knowledge_chunk
 BEGIN
     INSERT INTO ai_knowledge_chunk_fts (ai_knowledge_chunk_fts, rowid, text) VALUES ('delete', old.id, old.text);
 END;
+
+CREATE TABLE "ai_assignment" (
+    job                 TEXT NOT NULL PRIMARY KEY CHECK (job IN ('explain-finding', 'mitigation-config', 'cve-news', 'log-digest', 'log-investigate', 'ask-my-data', 'weekly-report', 'pdpl-assessment', 'translate-advisory', 'response-plan', 'research-cves')),
+    primary_profile_id  TEXT REFERENCES ai_profile (id) ON DELETE SET NULL,
+    fallback_profile_id TEXT REFERENCES ai_profile (id) ON DELETE SET NULL,
+    CHECK (fallback_profile_id IS NULL OR primary_profile_id IS NOT NULL),
+    CHECK (fallback_profile_id IS NULL OR fallback_profile_id <> primary_profile_id)
+);
 
 -- module reports
 

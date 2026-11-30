@@ -30,6 +30,8 @@ var jsonColumnAllowList = []string{
 	"core_schedule.weekdays",
 	"core_schedule.window_days",
 	"core_setting.value",
+	"exp_deep_setting.skip_paths", // the web paths a person skips, read whole by every scan of the target; never filtered
+	"exp_deep_setting.skip_ports", // the ports a person skips, read whole by every scan of the target; never filtered
 	"exp_issue.cves",
 	"exp_issue.detail",
 	"exp_outside.answer",
@@ -41,11 +43,16 @@ var jsonColumnAllowList = []string{
 	"feeds_cve_ref.tags",
 	"feeds_fetch_log.reject_reasons",
 	"feeds_kev.links",
+	"feeds_line_status.platforms", // the platforms a vendor line statement is limited to, read whole
 	"feeds_signal.detail",
 	"feeds_source.distro_packages",
 	"feeds_source.parser",
+	"fnd_coverage_run.counts", // a pass's coverage counts, read whole
 	"fnd_finding.evidence",
 	"fnd_finding_event.detail",
+	"fnd_line_research.detail",   // the steps of one research (models, tokens, pages read), read whole beside its reading
+	"fnd_possible_check.detail",  // the undecided reason and the evidence that blocked a decision, read whole for an audit
+	"fnd_possible_check.sources", // the pages a check read, shown whole beside its verdict
 	"fnd_question.detail",
 	"fnd_reach_run.added",
 	"fnd_reach_run.counts",

@@ -34,6 +34,8 @@ var countSaysItself = map[string]string{
 	"abusech-feodo":    "indicators",
 	"tor-exit":         "indicators",
 	"hagezi-tif":       "indicators",
+	dropFeedID:         "networks",
+	cnaFeedID:          "CNAs",
 }
 
 // The class of a count shown with no words: measured over every built-in feed, each is decided once.
@@ -125,6 +127,10 @@ func fillHeld(t *testing.T, db *store.DB) {
 		for _, id := range []string{ubuntuOSVFeedID, ubuntuVEXFeedID, debianTrackerFeedID, alpineOSVFeedID} {
 			if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version) VALUES
 (?1, 'debian', '12', 'openssh', 'CVE-2026-0001', 'fixed', '1.1'), (?1, 'debian', '13', 'openssh', 'CVE-2026-0001', 'fixed', '1.2'), (?1, 'debian', '12', 'curl', 'CVE-2025-1111', 'fixed', '8.0')`, id); err != nil {
+				return err
+			}
+			// the tier row of curl was kept for the devices' packages (a pull with the window loaded records them)
+			if _, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET distro_packages = '["curl","openssh"]' WHERE id = ?`, id); err != nil {
 				return err
 			}
 		}

@@ -1,5 +1,4 @@
 {
-  "titleLoading": "External exposure",
   "title": {
     "none": "No domain or verified public IP yet",
     "pending_one": "{{count}} target needs ownership proof before it can be scanned",
@@ -12,10 +11,7 @@
     "services_one": "{{count}} service is open to the Internet",
     "services_other": "{{count}} services are open to the Internet"
   },
-  "meta": {
-    "rule": "Only what you have proven you own and confirmed is scanned."
-  },
-  "rule": "Scanning your external surface is active scanning, so Vedette sets two conditions. First, you prove ownership of each target: a domain with a DNS TXT record (re-checked right before every scan); a public IP you type in with a token file served on it or a reverse DNS name under one of your proved domains (re-checked right before every scan; the proof lasts 30 days and the box checks it again by itself); a public IP the box finds as its own egress address is proved by that detection and renewed each time the box sees it. Second, an administrator with two-step sign-in confirms that your company owns it and that the scan is authorized: the first Scan now of a target records that confirmation, with the exact sentence shown beside the button. Until then the button stays locked for everyone else. Every verification and scan is written to the audit log.",
+  "rule": "Scanning your external surface is active scanning, so Vedette sets two conditions. First, you prove ownership of each target: a domain with a DNS TXT record; a public IP you type in with a token file served on it or a reverse DNS name under one of your proved domains; a public IP the box finds as its own egress address is proved by that detection. Every proof is looked for again right before every scan and by the box itself before it runs out; each time it is found it holds for 90 days more. A check that does not find it is shown as a warning and does not stop scans until those 90 days have passed. Second, an administrator with two-step sign-in confirms that your company owns it and that the scan is authorized: the first Scan now of a target records that confirmation, with the exact sentence shown beside the button. Until then the button stays locked for everyone else. Every verification and scan is written to the audit log.",
   "kpi": {
     "label": "External exposure at a glance",
     "targets_one": "target",
@@ -29,6 +25,7 @@
   },
   "tabs": {
     "label": "External exposure sections",
+    "scanning": "Scanning",
     "targets": "Targets",
     "ownership": "Ownership",
     "outsideView": "Outside view",
@@ -143,7 +140,13 @@
     "deepDomainInfo": "Every public IPv4 address a name under it resolves to is scanned to the depth they describe, whatever serves it (at most 3 addresses a run).",
     "deepNotDisruptive": "Disruptive checks are not included.",
     "deepDisruptive": "Disruptive checks are included.",
-    "deepDisruptiveInfo": "Denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read.",
+    "deepDomainDisruptiveOn_one": "Disruptive checks run only on {{ips}} (this box's own address); the other addresses get the deep scan without them.",
+    "deepDomainDisruptiveOn_other": "Disruptive checks run only on {{ips}} (this box's own addresses); the other addresses get the deep scan without them.",
+    "deepDomainDisruptiveNone": "Disruptive checks are not included: none of this domain's addresses is this box's own public IP, and they run only there.",
+    "deepDomainDisruptiveRule": "Disruptive checks run only on an address of this domain that is this box's own public IP; the other addresses get the deep scan without them.",
+    "deepTypedNotDisruptive": "Disruptive checks are not included: they run only on this box's own public IP, and this address was typed in.",
+    "deepSharedNotDisruptive": "Disruptive checks are not included while this box reaches the Internet through carrier-grade NAT.",
+    "deepDisruptiveInfo": "Denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read, only in a scan a person starts, never in a scheduled scan.",
     "noticeFirst": "The first Scan now asks you to confirm that you own this target and may scan it.",
     "confirmTitle": "Confirm and scan {{value}}",
     "confirmButton": "Confirm and scan",
@@ -153,6 +156,9 @@
     "needTwoStep": "Turn on two-step sign-in for your account before the first scan of {{value}}: that scan records your confirmation of ownership and authorization.",
     "needTwoStepLink": "Turn on two-step sign-in",
     "deepButton": "Deep scan now",
+    "deepConfirmTitle": "Deep scan {{value}}",
+    "deepConfirmButton": "Start deep scan",
+    "deepLoad": "A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs. Start it at a time when that does not matter.",
     "acceptTerms": "For a deep scan, accept the testing terms: Ownership tab"
   },
   "step": {
@@ -182,21 +188,22 @@
     },
     "dnsHint": "Paste the value without quotes.",
     "dnsHintInfo": "This record only proves you control the DNS. It gives Vedette no other access. Type the Name as shown: your DNS provider adds the zone to it by itself. DNS usually updates within minutes, can take up to 72 hours (as in Google domain verification guidance). Keep the record in DNS after verification: Vedette checks it again before each scan.",
-    "doneDomain": "Verified with a DNS TXT record on {{time}}.",
-    "doneDomainInfo": "Vedette re-checks the record right before every scan.",
-    "keepRecord": "Keep the TXT record in DNS: if it disappears, scanning is blocked until you add it back.",
-    "paused": "Scans paused: the box no longer reaches the Internet through this IP (last seen {{time}}).",
-    "pausedInfo": "Scanning resumes when the box goes out through it again. Select Verify again to check now.",
-    "pausedChip": "Paused",
+    "doneDomain": "The DNS TXT record was last found on {{time}}.",
+    "doneDomainInfo": "Vedette checks the record again right before every scan, and by itself before the proof runs out. Each time it is found, the proof holds for 90 days more.",
+    "keepRecord": "Keep the TXT record in DNS: if it is not found, the proof still holds for 90 days from the last time it was, then scanning stops until you add it back.",
+    "paused": "The box does not go out through this IP now (last seen {{time}}). It stays scannable until its proof expires.",
+    "pausedInfo": "The proof of this IP holds for 90 days from the last time the box saw it, so an office with two Internet lines keeps scanning both. An IP last seen before the box's current address was first seen was replaced (a dynamic address the provider took back): it is scanned only while the box goes out through it again. Select Verify again to check now.",
+    "replaced": "Replaced by {{ip}} on {{date}}: no longer scanned unless the box goes out through it again.",
+    "pausedChip": "Not in use now",
     "ipStatus": "Status",
     "valid": "Valid",
     "verifiedOn": "Last seen by the box",
     "expiresOn": "Expires on",
-    "ipExpired": "The box has not seen this IP for 30 days, so it cannot be scanned.",
+    "ipExpired": "The box has not seen this IP for 90 days, so it cannot be scanned.",
     "ipExpiredInfo": "It becomes valid again once the box goes out through it: turn on auto-detect, or route the box through this IP (for example switch WAN) and verify again.",
     "ipRecheck": "Verify again",
     "ipRecheckHint": "Works only while this box currently reaches the Internet through {{value}}.",
-    "ipRecheckHintInfo": "Verify again runs a full check: the box asks checkip.amazonaws.com, icanhazip.com and ifconfig.me/ip over 5 rounds on new connections (15 requests), so any IP behind a load balancer is found. It renews the IP for 30 days and uses one of the 10 attempts an hour.",
+    "ipRecheckHintInfo": "Verify again runs a full check: the box asks checkip.amazonaws.com, icanhazip.com and ifconfig.me/ip over 5 rounds on new connections (15 requests), so any IP behind a load balancer is found. It renews the IP for 90 days and uses one of the 10 attempts an hour.",
     "ipWaiting": "Asking three public services for this box's IP, 5 times each… this can take up to 30 seconds.",
     "found": "Found",
     "notFound": "Not found",
@@ -316,6 +323,8 @@
       "description": "IPs you removed and chose not to add again.",
       "descriptionInfo": "The box never adds them back and never scans them. Restore lets detection add one again; it does not make it scannable: it still needs ownership proof and your confirmation.",
       "caption": "IPs on the Ignored list",
+      "summary_one": "{{count}} ignored IP",
+      "summary_other": "{{count}} ignored IPs",
       "col": {
         "ip": "IP",
         "by": "Ignored by",
@@ -330,7 +339,7 @@
     },
     "help": {
       "how": "The box asks three public \"what is my IP\" services over HTTPS: checkip.amazonaws.com (AWS), icanhazip.com (Cloudflare) and ifconfig.me/ip (Google Cloud). It accepts an IP only when at least two of them return the same one, so one wrong answer is not enough. A full check does this in 5 rounds on new connections (15 requests), so several IPs behind a load balancer all show up. The first check after install, Detect now and Verify again are full checks. The automatic checks after that ask each service once (3 requests).",
-      "result": "Each IP the box sees is added or renewed for 30 days from that moment. An IP expires only when the box has not seen it for 30 days.",
+      "result": "Each IP the box sees is added or renewed for 90 days from that moment. An IP expires only when the box has not seen it for 90 days; until then it stays scannable, even while the box goes out through another IP.",
       "why": "You cannot type an IP. Only an address the box really uses proves it belongs to your network, so nobody can verify someone else's address.",
       "refuse": "Private, reserved and shared carrier (CGNAT, 100.64.0.0/10) addresses are refused, because scanning them could hit other people.",
       "limit": "Detect now, Verify again and the DNS Check of a domain share 10 attempts per hour. Automatic checks do not use them: they can run as often as every minute, and a full check runs at most once an hour by itself. Every change is written to the audit log."
@@ -344,16 +353,20 @@
   },
   "terms": {
     "title": "Testing terms (deep scan)",
-    "description": "Accept once for this target: every scan of it is then a deep scan.",
+    "description": "Accept once for this target: every scan of it is then a deep scan, and a scan a person starts also runs the disruptive checks.",
     "descriptionInfo": "Each tool is then used to its full capability. Without them, scans stay in the scope of the Scan now sentence: no OpenVAS, read-only checks only.",
     "none": "Not accepted: scans of this target stay in the Scan now scope.",
     "changed": "The testing terms changed since they were accepted, so scans are back in the Scan now scope until an administrator accepts them again.",
     "accepted": "Accepted by {{by}}, {{time}}. Every scan of this target is a deep scan.",
     "withDisruptive": "Disruptive checks are included.",
-    "withoutDisruptive": "Disruptive checks are not included.",
+    "domainDisruptiveOn": "Disruptive checks run only on {{ips}}, a proven address of this box; the other addresses of this domain get the deep scan without them.",
+    "domainDisruptiveNone": "None of this domain's addresses is a proven address of this box, so its scans are deep scans without the disruptive checks.",
+    "domainDisruptiveRule": "Disruptive checks run only on an address of this domain that is a proven address of this box; its other addresses get the deep scan without them.",
+    "withoutDisruptiveShared": "Disruptive checks are not included, and they cannot be added while this box reaches the Internet through carrier-grade NAT (see the warning below).",
+    "disruptiveHeldShared": "Disruptive checks were included, but they do not run while this box reaches the Internet through carrier-grade NAT (see the warning below).",
+    "withoutDisruptive": "Disruptive checks are not included: this is an acceptance of the earlier terms, made without them. Accept the testing terms again to include them.",
     "textLabel": "Testing terms",
     "accept": "Accept the testing terms",
-    "acceptChange": "Accept with this choice",
     "withdraw": "Withdraw",
     "withdrawing": "Withdrawing…",
     "who": "Only an administrator with two-step sign-in can accept them; who and when go in the audit log. Withdrawing is always possible.",
@@ -361,8 +374,8 @@
     "cgnatLimit": "If your router gets its address from your provider's shared range, ask your provider before accepting.",
     "cgnatLimitInfo": "Vedette can tell carrier-grade NAT only when this box's own gateway is in 100.64.0.0/10; it cannot see your router's outside address.",
     "cgnatTopic": "Carrier-grade NAT",
-    "stops": "Withdrawing them, or taking the disruptive checks out, stops a scan of this target that is running at the higher level.",
-    "toastAccepted": "Testing terms accepted. The next scan is a deep scan.",
+    "stops": "Withdrawing them stops a deep scan of this target that is running. Scheduled scans never run the disruptive checks; only a scan a person starts does.",
+    "toastAccepted": "Testing terms accepted. The next scan is a deep scan; a scan you start also runs the disruptive checks.",
     "toastWithdrawn": "Testing terms withdrawn. The next scan is in the Scan now scope.",
     "read": "Read the accepted terms"
   },
@@ -380,11 +393,11 @@
     },
     "stateText": {
       "off": "OpenVAS is off. Scans do not use it.",
-      "starting": "OpenVAS is starting. The first start downloads its images (about 9 GB).",
+      "starting": "OpenVAS is starting.",
       "ready": "OpenVAS is ready. The next scan of an IP of this box uses it."
     },
-    "loading": "OpenVAS is loading its feed (first time takes about 2 hours)",
-    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, only once that IP's testing terms are accepted (Ownership tab): every non-disruptive check, active ones included, with safe checks on; with the disruptive checks ticked, brute force, default accounts, denial of service and generic web application scanning too, with safe checks off (this can run up to the time cap).",
+    "loading": "OpenVAS is loading its vulnerability tests.",
+    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, only once that IP's testing terms are accepted (Ownership tab): every non-disruptive check, active ones included, with safe checks on; with the disruptive checks (part of the accepted testing terms, only in a scan a person starts), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
     "apart": "Its results are shown in their own section of each scan. They never replace or hide what Vedette found by version, and finding nothing is not proof that nothing is affected.",
     "weekly": "While it is on, Vedette updates the OpenVAS feed once a week, never during a scan, and only with 60 GB free.",
     "offKeeps": "Turning it off stops its containers and keeps its images and data, so turning it on again does not download them again.",
@@ -396,7 +409,7 @@
     "feedFirstDone": "First full feed load done; the weekly update has not run yet",
     "feedFirstDoneAt": "First full feed load done (OpenVAS turned on {{time}}); the weekly update has not run yet",
     "feedNext": "Next feed update",
-    "needs": "Needs about 50 GB of disk and about 2 hours to load the OpenVAS feed the first time.",
+    "needs": "Needs about 50 GB of disk. Turning it on the first time takes 1 to 3 hours.",
     "needsInfo": "The box must have at least 6 GB of memory (under 8 GB, also 2 GB of swap) and 60 GB free.",
     "needsTopic": "What OpenVAS needs",
     "swapNote": "The first feed load uses swap on a box under 8 GB.",
@@ -407,7 +420,10 @@
     "heldOn": "It is still turned on from before: turn it off to stop its containers. Its data is kept.",
     "changedOn": "Turned on by {{by}}, {{time}}",
     "changedOff": "Turned off by {{by}}, {{time}}",
-    "toastOn": "OpenVAS is starting. Loading its feed takes about 2 hours the first time.",
+    "toastOn": "OpenVAS is starting. The first time takes 1 to 3 hours; it shows Ready when it is done.",
+    "waitTitle": "OpenVAS takes 1 to 3 hours to start the first time",
+    "waitText": "It downloads about 9 GB and loads tens of thousands of vulnerability tests. Please be patient: you can leave this page, and it shows Ready when it is done.",
+    "waitSince": "Turned on {{time}}.",
     "toastOff": "OpenVAS is off. Its data is kept."
   },
   "outside": {
@@ -461,6 +477,8 @@
     "description": "Your domains and public IPs. A name under a domain target sits under it.",
     "descriptionInfo": "A domain's ownership proof covers every name under it, so a name added under a proven domain needs no proof of its own. A name that is its own target keeps its own options and is skipped by the scan of the domain above it, so it is never scanned twice.",
     "caption": "Targets",
+    "summary_one": "{{count}} target",
+    "summary_other": "{{count}} targets",
     "under": "under {{parent}}",
     "boxIp": "This box's IP",
     "off": "Off",
@@ -491,17 +509,18 @@
       "boxIp": "This IP is proved because this box reaches the Internet through it."
     },
     "descriptionInfo": {
-      "domain": "So nobody can enter someone else's domain. Vedette checks the record again right before every scan.",
-      "ip": "Either one is enough. The proof holds for 30 days and the box checks it again by itself before it runs out. It is looked for again right before every scan.",
-      "boxIp": "It stays valid for 30 days after the box last saw it, and every sighting renews it."
+      "domain": "So nobody can enter someone else's domain. Vedette checks the record again right before every scan; each time it is found, the proof holds for 90 days more.",
+      "ip": "Either one is enough. The proof holds for 90 days and the box checks it again by itself before it runs out. It is looked for again right before every scan; a check that does not find it is a warning until the 90 days have passed.",
+      "boxIp": "It stays valid for 90 days after the box last saw it, and every sighting renews it."
     },
     "state": {
       "proven": "Ownership proven",
       "covered": "Covered",
       "missing": "Needs ownership proof",
       "expired": "Proof expired",
-      "not_current": "Paused"
+      "not_current": "Not in use now"
     },
+    "checkFailed": "Last check failed",
     "coveredBy": "by the proof of",
     "until": "Until {{date}}",
     "coveredLine": "No record is needed for {{value}}: the ownership proof of a domain above it covers it:",
@@ -574,7 +593,7 @@
     "stopping": "Stopping…",
     "stoppedToast": "Stopped the scan of {{value}}.",
     "last": "Last scan {{time}}",
-    "result": "{{services}} open services ({{newServices}} new, {{closed}} closed), {{issues}} open issues ({{newIssues}} new)."
+    "result": "{{services}} open services ({{newServices}} new, {{closed}} no longer seen), {{issues}} open issues ({{newIssues}} new)."
   },
   "seen": {
     "range": "{{first}} – {{last}}"
@@ -638,7 +657,9 @@
     "firstSeen": "First seen",
     "lastSeen": "Last seen",
     "key": "Check",
-    "evidence": "Where it was seen"
+    "evidence": "Where it was seen",
+    "zapRating": "ZAP's rating",
+    "zapValue": "{{risk}} risk, {{confidence}} confidence, found by the {{pass}} web scan"
   },
   "handle": {
     "title_one": "Mark the issue as handled",
@@ -666,7 +687,7 @@
     "view": "Show services",
     "views": {
       "open": "Open ({{count}})",
-      "closed": "Closed ({{count}})"
+      "closed": "No longer seen ({{count}})"
     },
     "caption": "Services of {{value}}",
     "col": {
@@ -685,10 +706,12 @@
     "webChip": "Web",
     "cert": "Certificate for {{names}}, until {{date}}",
     "certExpired": "Certificate for {{names}} expired on {{date}}",
+    "notReached": "Not reached since {{date}}",
+    "notReachedInfo": "The last scans could not reach this port from the box. It is kept until a scan reaches it again; 30 days after it was last seen, it is marked no longer seen.",
     "noWeb": "No open service answered HTTP, so the passive web scan had no page to read. Ports checked: {{ports}}.",
     "empty": {
       "open": "No open service",
-      "closed": "No closed service"
+      "closed": "Every service found is still seen."
     },
     "emptyNever": "Run a scan to find the services of this target."
   },
@@ -756,11 +779,98 @@
       "manual": "A person"
     },
     "emptyTitle": "No scan yet",
-    "emptyBody": "Scan now runs the first one."
+    "emptyBody": "Scan now runs the first one.",
+    "stepsNow": "Scan running now (started {{when}})",
+    "stepsLatest": "Latest scan ({{when}})",
+    "stepsOf": "Steps of the scan of {{when}}"
   },
   "schedule": {
     "name": "Scans of {{value}}",
     "needsTerms": "Paused until the testing terms are accepted (Ownership tab).",
     "neverDisruptive": "Scheduled scans never run the disruptive checks."
+  },
+  "deepSettings": {
+    "button": "Deep scan settings",
+    "title": "Deep scan settings: {{value}}",
+    "description": "How hard a deep scan may hit this target. These settings only narrow the scan: a check you leave on still runs only where the testing terms allow it.",
+    "descriptionInfo": "Use them for a production router, a fragile device or a site with a delete link. They apply to every deep scan of this target, including scheduled ones. Scheduled scans never run the disruptive checks, whatever is set here.",
+    "needTerms": "Deep scans need the testing terms of this target to be accepted (Ownership tab). Until then these settings are kept but nothing deep runs, and the disruptive checks cannot be turned on.",
+    "problem": "The stored settings cannot be read ({{problem}}). Scans of this target are refused until you save them again.",
+    "group": {
+      "dos": {
+        "label": "Denial-of-service checks",
+        "help": "May slow down or crash a service or device. Off unless you turn it on.",
+        "info": "Checks that try to exhaust or crash a service, such as slow-connection and oversized-request tests. Turning this on needs two-step sign-in on your account."
+      },
+      "logins": {
+        "label": "Password guessing and default logins",
+        "help": "Tries well-known and default passwords on the services found. May lock accounts.",
+        "info": "Includes brute-force and default-credential checks of every scan engine."
+      },
+      "web_active": {
+        "label": "Active web attacks",
+        "help": "Crawls the site and sends attack requests to its pages and forms.",
+        "info": "The active web scan: its spider and attack rules. Turn it off for a site where a request can delete or send something."
+      },
+      "data_change": {
+        "label": "Exploit checks that may change data",
+        "help": "May create or change data, for example by submitting forms.",
+        "needsWeb": "Its web checks also need Active web attacks, which is off.",
+        "info": "Checks that confirm a flaw by sending the exploit request, not only a harmless read."
+      },
+      "openvas": {
+        "label": "OpenVAS for this target",
+        "help": "Runs the OpenVAS scanner on this target when it is on for the box.",
+        "info": "OpenVAS is a long scan with many checks. Turn it off here to leave this target out while the box keeps using it for others."
+      }
+    },
+    "openvasOff": "OpenVAS is turned off for the whole box, so it cannot run on this target. Turn it on in Settings, Scanning, Engines.",
+    "speed": {
+      "label": "Speed",
+      "normal": "Normal",
+      "gentle": "Gentle",
+      "help": {
+        "normal": "Scans run at the usual pace.",
+        "gentle": "Slower, for fragile devices: scans take longer."
+      }
+    },
+    "ports": {
+      "label": "Ports to skip",
+      "help": "No scan engine is sent to these TCP ports (at most {{max}}).",
+      "info": "TCP ports only: a few discovery checks still use UDP (for example NetBIOS name lookup on port 137). Their stored services are left as they are: a scan that skipped a port never marks it closed. Separate several ports with spaces or commas.",
+      "placeholder": "For example 8080, 3389",
+      "bad": "\"{{value}}\" is not a port number (1 to 65535).",
+      "tooMany": "At most {{max}} ports can be skipped."
+    },
+    "paths": {
+      "label": "Web paths to skip",
+      "help": "Web scans leave these paths out (at most {{max}}). nmap and OpenVAS cannot skip a path: skip its port instead.",
+      "info": "Matched as written from the start of the path, not as a pattern. The web scanner skips them. nuclei leaves out every check that sends any request under one of them, or a request whose path is only built while it runs. The run page says how many checks were left out.",
+      "placeholder": "For example /admin/delete",
+      "noSlash": "\"{{value}}\" does not start with /.",
+      "tooLong": "A path is longer than {{max}} characters.",
+      "badChar": "\"{{value}}\" holds a character a path cannot have here: only letters, digits and - . _ ~ % ! & ' , ; = : @ /. Patterns, queries and spaces are not allowed.",
+      "tooMany": "At most {{max}} paths can be skipped."
+    },
+    "add": "Add",
+    "remove": "Remove {{value}}",
+    "when": "A check turned off stops a scan that is already running at its next step. Ports, paths and speed apply from the next scan.",
+    "save": "Save settings",
+    "toast": "Deep scan settings of {{value}} saved",
+    "change": "Change",
+    "summary": {
+      "dos": {
+        "on": "Denial-of-service checks: on",
+        "off": "Denial-of-service checks: off"
+      },
+      "loginsOff": "Password guessing: off",
+      "web_activeOff": "Active web attacks: off",
+      "data_changeOff": "Data-changing exploit checks: off",
+      "openvasOff": "OpenVAS: off",
+      "ports_one": "{{count}} port skipped",
+      "ports_other": "{{count}} ports skipped",
+      "paths_one": "{{count}} path skipped",
+      "paths_other": "{{count}} paths skipped"
+    }
   }
 }

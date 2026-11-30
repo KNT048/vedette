@@ -1,4 +1,4 @@
-// Shared by notify.spec.ts and notify.global.spec.ts (WP-30): the shapes of the notify API, the texts the page derives from them, small helpers.
+// Shared by notify.spec.ts and notify.global.spec.ts: the shapes of the notify API, the texts the page derives from them, small helpers.
 // Nothing here talks to the internet. The one send that can be tried on a box with no internet is an email channel pointed at a closed port on loopback
 // (SMTP to an internal host is allowed, INV-8); a webhook cannot point at loopback, and Telegram, Slack and Zalo have fixed internet addresses.
 // DEPENDENCY: a production box refuses a loopback SMTP server like a webhook (INV-8); the e2e box (TestE2EBox) is built by the tests of cmd/vedette,
@@ -22,8 +22,7 @@ export interface Ch {
   approval_last4: { app_token: string | null; bot_token: string | null }
 }
 export interface Quiet { enabled: boolean; from: string; to: string; allow_critical: boolean }
-export interface Grouping { enabled: boolean; window_min: number }
-export interface Rules { quiet: Quiet; grouping: Grouping }
+export interface Rules { quiet: Quiet }
 export interface Channels extends Rules { channels: Ch[]; email_code_users: number }
 export interface Hist { id: string; at: string; channel: ChannelType; to: string; ok: boolean; error?: string; kind: 'incident' | 'vuln' | 'approval'; what: string; link: string }
 export interface History { items: Hist[]; suppressed: { count: number; days: number } }

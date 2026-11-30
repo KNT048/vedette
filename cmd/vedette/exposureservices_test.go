@@ -58,7 +58,7 @@ func startFakeScanWorkerFull(t *testing.T, s *stack, full bool, answer func(sens
 				}
 				return true
 			}
-			if _, err := c.ActiveHeartbeat(ctx, &sensorlink.ActiveHeartbeat{Version: "1.0.0", Nmap: sensorlink.HeartbeatNmap{Present: true, Version: "7.94", Full: full}}); err != nil {
+			if _, err := c.ActiveHeartbeat(ctx, &sensorlink.ActiveHeartbeat{Version: "1.0.0", Nmap: sensorlink.HeartbeatNmap{Present: true, Version: "7.94", Full: full}, OwnProof: true}); err != nil {
 				if limited(err) {
 					continue
 				}
@@ -126,14 +126,18 @@ func onlyPorts(b []byte, ports []int) []byte {
 type gateFor struct {
 	mu     sync.Mutex
 	ok     bool
+	at     time.Time // the sighting the yes rests on (zero: none)
 	actors []string
 }
 
-func (g *gateFor) gate(_ context.Context, actor string, ip netip.Addr) (bool, error) {
+func (g *gateFor) gate(_ context.Context, actor string, ip netip.Addr) (time.Time, bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.actors = append(g.actors, actor)
-	return g.ok && ip == ownPublicIP, nil
+	if !g.ok || ip != ownPublicIP {
+		return time.Time{}, false, nil
+	}
+	return g.at, true, nil
 }
 
 // End to end through the production builder (exposureServicesFor: the module switch, sensorActiveService, the Dispatcher)
@@ -164,7 +168,8 @@ func TestExposureServiceScanEndToEndWithAFakeWorker(t *testing.T) {
 		}
 		return answer(j)
 	})
-	g := &gateFor{ok: true}
+	proven := time.Date(2026, 10, 27, 3, 53, 0, 0, time.UTC) // the sighting exposure's gate rests on: every job carries it
+	g := &gateFor{ok: true, at: proven}
 	sc := exposureServicesFor(*s.d, g.gate, nil) // the K-4 scope: ModeNow is never asked
 	for deadline := time.Now().Add(20 * time.Second); strings.Contains(s.d.SensorDispatcher.NmapHealth(), "has not reported"); waitTick(t) {
 		if time.Now().After(deadline) {
@@ -195,7 +200,7 @@ func TestExposureServiceScanEndToEndWithAFakeWorker(t *testing.T) {
 		}
 	}
 	for _, j := range jobs {
-		if j.Shape != "external" || j.Rate != 100 || len(j.Targets) != 1 || j.Targets[0] != "8.8.8.8" {
+		if j.Shape != "external" || j.Rate != 100 || len(j.Targets) != 1 || j.Targets[0] != "8.8.8.8" || j.ProvenAt == nil || !j.ProvenAt.Equal(proven) {
 			t.Fatalf("jobs = %+v", jobs)
 		}
 	}
@@ -250,17 +255,17 @@ func TestExposureServiceScanEndToEndWithAFakeWorker(t *testing.T) {
 func TestExposureServiceScanReasons(t *testing.T) {
 	t.Parallel()
 	ip := ownPublicIP
-	scanErr := func(err error) func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.OwnEgress) (sensoractive.External, error) {
-		return func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.OwnEgress) (sensoractive.External, error) {
+	scanErr := func(err error) func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, sensoractive.OwnEgress) (sensoractive.External, error) {
+		return func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, sensoractive.OwnEgress) (sensoractive.External, error) {
 			return sensoractive.External{}, err
 		}
 	}
-	yes := func(context.Context, string, netip.Addr) (bool, error) { return true, nil }
+	yes := func(context.Context, string, netip.Addr) (time.Time, bool, error) { return time.Time{}, true, nil }
 	for name, c := range map[string]struct {
 		sc   exposureServiceScan
 		want string
 	}{
-		"module off": {exposureServiceScan{on: func() bool { return false }, scan: func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.OwnEgress) (sensoractive.External, error) {
+		"module off": {exposureServiceScan{on: func() bool { return false }, scan: func(context.Context, netip.Addr, nmapargv.Kind, sensoractive.DeepSettings, sensoractive.OwnEgress) (sensoractive.External, error) {
 			panic("scanned while the module is off")
 		}, gate: yes}, "Active discovery module is off"},
 		"busy":             {exposureServiceScan{scan: scanErr(sensoractive.ErrBusy), gate: yes}, "busy with another scan"},
@@ -299,7 +304,9 @@ func TestExposureServiceScanReasons(t *testing.T) {
 	}
 }
 
-// The shape and the step's bound follow the target's mode: the K-4 scope keeps the External shape (with its 8 minutes); accepted terms are the deep scan, the disruptive tick its disruptive shape, both bounded by FullServicesTimeout.
+// The shape and the step's bound follow the target's mode: the K-4 scope keeps the External shape (with its 8 minutes); accepted terms
+// are the deep scan bounded by FullServicesTimeout, with or without the disruptive tick: the disruptive scripts are the scan's last
+// step (ScanDisruptive), never part of this first run.
 func TestExposureServiceShapeFollowsTheMode(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -309,11 +316,11 @@ func TestExposureServiceShapeFollowsTheMode(t *testing.T) {
 	}{
 		"terms not accepted":  {exposure.ScanMode{}, nmapargv.External, exposure.ServicesTimeout},
 		"deep":                {exposure.ScanMode{Full: true}, nmapargv.ExternalFull, exposure.FullServicesTimeout},
-		"deep and disruptive": {exposure.ScanMode{Full: true, Disruptive: true}, nmapargv.ExternalDisruptive, exposure.FullServicesTimeout},
+		"deep and disruptive": {modeAllGroups, nmapargv.ExternalFull, exposure.FullServicesTimeout},
 	} {
 		var kind nmapargv.Kind
 		var given time.Duration
-		sc := exposureServiceScan{scan: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, _ sensoractive.OwnEgress) (sensoractive.External, error) {
+		sc := exposureServiceScan{scan: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, _ sensoractive.DeepSettings, _ sensoractive.OwnEgress) (sensoractive.External, error) {
 			d, _ := ctx.Deadline()
 			kind, given = k, time.Until(d)
 			return sensoractive.External{}, nil
@@ -335,6 +342,53 @@ func TestExposureServiceShapeFollowsTheMode(t *testing.T) {
 		exposure.ServicesTimeout != 8*time.Minute || nmapargv.ExternalDiscoveryTimeout != 2*time.Minute || nmapargv.BatchMaxTimeout != 2*time.Minute ||
 		nmapargv.ExternalTopPorts != 1000 {
 		t.Fatalf("exposure %s against nmap's %s + %s", exposure.ServicesTimeout, nmapargv.ExternalDiscoveryTimeout, nmapargv.BatchMinTimeout)
+	}
+}
+
+// The disruptive scripts, the deep scan's last step: the adapter hands sensor-active the open ports exposure found, with exposure's
+// gate and ModeNow as the fence and DisruptiveTimeout as its bound; the terms no longer allowing them right before the job is a reason
+// the page shows; a typed IP, a domain's address or a run without the disruptive checks never gets them.
+func TestExposureDisruptiveScriptsRunOnTheOpenPorts(t *testing.T) {
+	t.Parallel()
+	var ports []int
+	var given time.Duration
+	var fence sensoractive.OwnEgress
+	sc := exposureServiceScan{scanDisruptive: func(ctx context.Context, _ netip.Addr, p []int, _ sensoractive.DeepSettings, own sensoractive.OwnEgress) (sensoractive.External, error) {
+		d, _ := ctx.Deadline()
+		ports, given, fence = p, time.Until(d), own
+		return sensoractive.External{Ports: len(p), Probed: p, Scripts: []sensoractive.ExternalScript{{Port: 22, ID: "ssh-brute", Output: "Output not stored: it can hold credentials."}}}, nil
+	}}
+	st := exposure.ScanTarget{ID: "t1", User: "admin@acme.example", Mode: modeAllGroups}
+	got, err := sc.ScanDisruptive(t.Context(), st, ownPublicIP, []int{22, 443})
+	if err != nil || !slices.Equal(ports, []int{22, 443}) || len(got.Scripts) != 1 || got.Scripts[0].IP != ownPublicIP.String() {
+		t.Fatalf("got %+v %v, ports %v", got, err, ports)
+	}
+	if given > exposure.DisruptiveTimeout || given < exposure.DisruptiveTimeout-time.Minute {
+		t.Fatalf("bound %s", given)
+	}
+	if g, ok := fence.(ownGate); !ok || g.actor != st.User || g.id != st.ID {
+		t.Fatalf("fence %+v", fence)
+	}
+	// The step's bound has room for nmap's own host timeout and the waits around it (the nmap slot, both fences, the pickup).
+	if exposure.DisruptiveTimeout < nmapargv.DisruptiveHostTimeout+2*time.Minute+70*time.Second {
+		t.Fatalf("exposure %s against nmap's %s", exposure.DisruptiveTimeout, nmapargv.DisruptiveHostTimeout)
+	}
+	sc.scanDisruptive = func(context.Context, netip.Addr, []int, sensoractive.DeepSettings, sensoractive.OwnEgress) (sensoractive.External, error) {
+		return sensoractive.External{}, sensoractive.ErrNotDisruptive
+	}
+	var un *exposure.Unavailable
+	if _, err := sc.ScanDisruptive(t.Context(), st, ownPublicIP, []int{22}); !errors.As(err, &un) || !strings.Contains(un.Reason, "no longer allow the disruptive checks") {
+		t.Fatalf("terms taken back: %v", err)
+	}
+	for name, bad := range map[string]exposure.ScanTarget{
+		"a typed IP":             {Typed: true, Mode: st.Mode},
+		"a domain's address":     {Domain: &exposure.DomainScope{}, Mode: st.Mode},
+		"no disruptive checks":   {Mode: exposure.ScanMode{Full: true}},
+		"not even the deep scan": {},
+	} {
+		if _, err := sc.ScanDisruptive(t.Context(), bad, ownPublicIP, []int{22}); !errors.As(err, &un) {
+			t.Errorf("%s: err = %v", name, err)
+		}
 	}
 }
 
@@ -373,7 +427,9 @@ func TestExposureDeepScanEndToEndWithAFakeWorker(t *testing.T) {
 		}
 	}
 	ctx := t.Context()
-	target := exposure.ScanTarget{ID: "t1", Kind: exposure.KindIP, Value: ownPublicIP.String(), User: "ops@acme.example", Mode: exposure.ScanMode{Full: true}}
+	// every group of the full sweep allowed by the target's settings: the line of before, which this worker runs
+	target := exposure.ScanTarget{ID: "t1", Kind: exposure.KindIP, Value: ownPublicIP.String(), User: "ops@acme.example", Mode: exposure.ScanMode{Full: true},
+		Groups: exposure.GroupDoS | exposure.GroupLogins | exposure.GroupChange}
 	got, err := sc.ScanServices(ctx, target, ownPublicIP)
 	if err != nil {
 		t.Fatal(err)

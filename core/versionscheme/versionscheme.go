@@ -33,6 +33,9 @@ type Version struct {
 	Rank int
 	// Build is the place inside the train: ESXi [24585383], NetScaler [73 37], Linux [149].
 	Build []int
+	// Patch is a build of the release the vendor numbers apart from its place, 0 when the version states none: Java's b33 in Oracle's
+	// bundled patch release 8u511b33 (1.8.0_511-b33). Compare never reads it; ComparePatch does, only where the bound states one.
+	Patch int
 	// Train names the release train ("8.0 U3", "14.1 FIPS", "6.1"); Label the release in the vendor's words ("8.0 U3d",
 	// "14.1-73.37"); Display the release with its build when the label does not say it ("8.0 U3d (build 24585383)").
 	Train, Label, Display string
@@ -69,6 +72,18 @@ func order(a, b Version) (int, bool) {
 // Compare compares two versions of one scheme in release order (line, train, place inside the train): -1, 0 or 1. ok is false for
 // two variants, which never compare.
 func Compare(a, b Version) (int, bool) { return order(a, b) }
+
+// ComparePatch compares an installed version with a bound as Compare does and, for one release, by the bound's patch build when the
+// bound states one: a version of that release with an earlier build, or one that states no build, is before it ("1.8.0_511" and
+// "1.8.0_511-b09" are before Oracle's 8u511b33, "1.8.0_511-b34" after it). A bound that states no build is the whole release: every
+// build of it is equal to it.
+func ComparePatch(v, bound Version) (int, bool) {
+	c, ok := order(v, bound)
+	if !ok || c != 0 || bound.Patch == 0 {
+		return c, ok
+	}
+	return cmp.Compare(v.Patch, bound.Patch), true
+}
 
 // LineStart is the start of v's release line, before every release of it ("7.2.1" for DSM 7.2.1-69057-5).
 func LineStart(v Version) Version {
@@ -320,26 +335,43 @@ func Judge(installed Version, spans []Span) Verdict {
 	return decide(spans)
 }
 
-// Conflicts is the trains (Version.Train) in which two ranges of one product end at two different releases: the notation did not say
-// which line each belongs to (NetScaler's FIPS build "13.1-37.282" written without the word, beside "13.1-64.28"), so nothing in that
-// train is compared and no fixed release is named for it.
+// Conflicts is the trains (Version.Train) in which two ranges of one product end at two different releases while naming the same
+// stretch of the train: the notation did not say which line each belongs to (NetScaler's FIPS build "13.1-37.282" written without the
+// word, beside "13.1-64.28", both from the line's start), so nothing in that train is compared and no fixed release is named for it.
+// Two ranges one of which starts at or after the other's end name two stretches, not two lines (Juniper's fix per maintenance branch,
+// "22.3 lessThan 22.3R2-S2" and "22.3R3 lessThan 22.3R3-S1"; a hotfix hole split into stretches): no conflict.
 func Conflicts(spans []Span) map[string]bool {
 	out := map[string]bool{}
-	ends := map[string]Version{}
+	byTrain := map[string][]Span{}
 	for _, sp := range spans {
 		if sp.End == nil {
 			continue
 		}
 		e := *sp.End
-		if prev, ok := ends[e.Train]; ok && sameTrain(prev, e) {
-			if c, _ := order(prev, e); c != 0 {
+		for _, prev := range byTrain[e.Train] {
+			if !sameTrain(*prev.End, e) {
+				continue
+			}
+			if c, _ := order(*prev.End, e); c != 0 && !apart(prev, sp) {
 				out[e.Train] = true
 			}
-			continue
 		}
-		ends[e.Train] = e
+		byTrain[e.Train] = append(byTrain[e.Train], sp)
 	}
 	return out
+}
+
+// apart says one of two ranges with an end starts at or after the other's end (after it, for an included end): they name two
+// stretches that do not overlap.
+func apart(a, b Span) bool {
+	after := func(x, y Span) bool {
+		if x.Start == nil || x.Start.LineStart {
+			return false
+		}
+		c, ok := order(*x.Start, *y.End)
+		return ok && (c > 0 || c == 0 && !y.EndIncl)
+	}
+	return after(a, b) || after(b, a)
 }
 
 func ptrOr(p *Version, v Version) Version {

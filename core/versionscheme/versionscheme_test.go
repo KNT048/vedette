@@ -223,6 +223,22 @@ func TestJunos(t *testing.T) {
 	}
 }
 
+// Juniper's fix per maintenance branch ("22.3 before 22.3R2-S2, 22.3R3-S1") is two stretches of one train, not two lines: each decides
+// its own releases. Two ranges of one train from the same start that end at different releases still conflict (NetScaler's FIPS build
+// written without the word): nothing in that train is compared.
+func TestJunos_FixPerBranch(t *testing.T) {
+	t.Parallel()
+	sp := spans(t, Junos, [3]string{"22.3", "22.3R2-S2", ""}, [3]string{"22.3R3", "22.3R3-S1", ""})
+	runJudge(t, Junos, sp, []judgeCase{
+		{name: "the R2 branch before its fix", version: "22.3R2-S1", want: Affected, fixLabel: "22.3R2-S2"},
+		{name: "the R2 branch fixed", version: "22.3R2-S3", want: NotAffected},
+		{name: "the R3 branch before its fix", version: "22.3R3", want: Affected, fixLabel: "22.3R3-S1"},
+		{name: "the R3 branch fixed", version: "22.3R3-S2", want: NotAffected},
+	})
+	both := spans(t, Junos, [3]string{"22.3", "22.3R2-S2", ""}, [3]string{"22.3", "22.3R3-S1", ""})
+	runJudge(t, Junos, both, []judgeCase{{name: "two ends of one stretch", version: "22.3R2-S3", want: NotComparable}})
+}
+
 // A range from a line's start to that same start ("7.2.1" before "7.2.1") is empty: the vendor says no release of the line is
 // affected. It reads as a span that ends in the line's own train before its first release, so a release of the line is judged by it
 // (not affected), never by release order against another line's fix.
@@ -278,5 +294,71 @@ func TestRelease_ReadsTheNamesThisPackageWrites(t *testing.T) {
 		if v, ok := VMwareESXi.Release(text); ok {
 			t.Errorf("Release(%q) = %+v, want no release", text, v)
 		}
+	}
+}
+
+// Class count: fixed releases, in every notation a scheme reads from a vendor, whose name as this package writes it (Version.Display, the
+// form a finding's fix is stored in) does not read back to the same release. A stored fix that does not read back cannot be ordered with
+// the other fixes of its line, so the line's fixes no longer combine into one update. Before a security-only ESXi patch with two letters
+// was read back: 2 of 23 ("7.0 U3si", "8.0 U3se"). After: 0.
+func TestRelease_Count_WrittenNamesThatDoNotReadBack(t *testing.T) {
+	t.Parallel()
+	dsm, _ := Lookup("synology-dsm")
+	corpus := map[*Scheme][]string{
+		VMwareESXi: {"ESXi80U3d-24585383", "ESXi70U3s-24585291", "ESXi80b-21203435", "ESXi80-20513097", "ESXi70U3si-20841705",
+			"ESXi80U3se-24659227", "ESXi80U3k-25595708", "ESXi-9.0.2.0100-25595025"},
+		dsm:         {"7.2.1-69057-6", "7.2-64570-4", "7.2.2-72806-1"},
+		NetScaler:   {"14.1-73.37", "13.1-37.247 FIPS"},
+		LinuxKernel: {"6.1.149", "6.6.30"},
+		Java:        {"1.8.0_441", "17.0.14"},
+		Junos:       {"21.4R3-S7", "21.4R3-S7.2", "15.1X49-D240", "22.4R3-S2-EVO", "19.1R3-S9", "23.2R2-S7.7"},
+	}
+	n, bad := 0, 0
+	for s, texts := range corpus {
+		for _, text := range texts {
+			v, ok := s.Parse(text)
+			if !ok || v.LineStart {
+				t.Fatalf("%s: %q does not read as a release", s.Name, text)
+			}
+			n++
+			again, ok := s.Release(v.Display)
+			if c, same := Compare(again, v); !ok || !same || c != 0 || !sameTrain(again, v) {
+				bad++
+				t.Logf("%s %q writes %q, which reads back as %+v (%v)", s.Name, text, v.Display, again, ok)
+			}
+		}
+	}
+	t.Logf("written names that do not read back: %d of %d", bad, n)
+	if bad != 0 {
+		t.Errorf("%d of %d written release names do not read back", bad, n)
+	}
+}
+
+// A Java patch build ("-b33") orders only against a bound that states one: Oracle's bundled patch release 8u511b33 is after 8u511 with
+// no build or an earlier build and before 8u521; a bound with no build is the whole release, every build of it equal to it. Compare
+// never reads the build.
+func TestComparePatch_Java(t *testing.T) {
+	t.Parallel()
+	read := func(s string) Version {
+		v, ok := Java.Parse(s)
+		if !ok {
+			t.Fatalf("%q not read", s)
+		}
+		return v
+	}
+	for _, tc := range []struct {
+		v, bound string
+		want     int
+	}{
+		{"1.8.0_511", "1.8.0_511-b33", -1}, {"1.8.0_511-b09", "8u511b33", -1}, {"1.8.0_511-b33", "8u511b33", 0},
+		{"1.8.0_511-b34", "1.8.0_511-b33", 1}, {"1.8.0_521", "1.8.0_511-b33", 1}, {"1.8.0_501-b40", "1.8.0_511-b33", -1},
+		{"1.8.0_491-b10", "1.8.0_491", 0}, {"1.8.0_491-b10", "8u491", 0}, {"21.0.7", "21.0.11", -1},
+	} {
+		if got, ok := ComparePatch(read(tc.v), read(tc.bound)); !ok || got != tc.want {
+			t.Errorf("ComparePatch(%s, %s) = %d %v, want %d", tc.v, tc.bound, got, ok, tc.want)
+		}
+	}
+	if c, _ := Compare(read("1.8.0_511-b34"), read("1.8.0_511-b33")); c != 0 {
+		t.Errorf("Compare read the patch build: %d", c)
 	}
 }

@@ -23,7 +23,8 @@ type Catalog struct {
 	byID     map[string]*catEntry
 	kevCount map[string]int
 	kev      []KEVProduct
-	byCPE    map[string][]string // "part:vendor:product" -> the KEV keys of the curated entry that names it (curatedRow.CPE)
+	kevNames []productid.ListName // kev's names read once: keysFor matches every curated fragment against every one
+	byCPE    map[string][]string  // "part:vendor:product" -> the KEV keys of the curated entry that names it (curatedRow.CPE)
 }
 
 type catEntry struct {
@@ -103,8 +104,10 @@ func NewCatalog(curatedJSON []byte, kev []KEVProduct) (*Catalog, error) {
 		return nil, fmt.Errorf("inventory: curated catalog: %w", err)
 	}
 	c := &Catalog{byID: map[string]*catEntry{}, kevCount: map[string]int{}, kev: kev, byCPE: map[string][]string{}}
-	for _, r := range kev {
+	c.kevNames = make([]productid.ListName, len(kev))
+	for i, r := range kev {
 		c.kevCount[productid.Key(r.Vendor, r.Product)] = r.Count
+		c.kevNames[i] = productid.ReadListName(r.Vendor, r.Product)
 	}
 	for i, r := range rows {
 		if !validKind(r.Kind) {
@@ -195,8 +198,9 @@ func (c *Catalog) keysFor(matches []string, fallback string) []string {
 	var keys []string
 	seen := map[string]bool{}
 	for _, m := range matches {
-		for _, r := range c.kev {
-			if productid.FragmentMatch(m, r.Vendor, r.Product) {
+		f := productid.ParseFragment(m)
+		for i, r := range c.kev {
+			if f.Names(c.kevNames[i]) {
 				if k := productid.Key(r.Vendor, r.Product); !seen[k] {
 					seen[k] = true
 					keys = append(keys, k)
@@ -586,7 +590,7 @@ func (c *Catalog) vendorKnowsWordAs(vendor, word string, as *catEntry) bool {
 
 // ---- the KEV data behind it ----
 
-// EmbeddedKEV is the KEV stand-in until feeds (WP-20) implements KEV: the vendor/product pairs come from
+// EmbeddedKEV is the KEV stand-in until feeds implements KEV: the vendor/product pairs come from
 // content/catalog/kev-products.json, and no CVE ids are known, so nothing is matched (deferred).
 type EmbeddedKEV struct{}
 

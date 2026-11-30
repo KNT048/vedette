@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -64,18 +65,24 @@ const (
 	notDeepPrivate = "Private addresses (%s): listed, never contacted."
 	notDeepNone    = "Deep scan of the names' addresses: no name under this domain resolves to a public IPv4 address."
 
-	deepNotPublic  = "it is not a public IPv4 address, so nothing was sent."
-	deepTerms      = "the testing terms of this domain are no longer accepted (withdrawn, or new terms to accept), so nothing was sent."
-	deepGone       = "this domain can no longer be scanned (its TXT record is gone, or it was removed, paused or needs the scan confirmed again), so nothing was sent."
-	deepNotBox     = "this address is no longer this box's own verified IP, so nothing was sent."
-	deepUnchecked  = "the box could not check this domain's ownership, its testing terms or this box's own address right now, so nothing was sent."
-	deepNoFence    = "this box needs the Vedette host's domain fence (update the box), so nothing was sent."
-	deepNoLookup   = "the box cannot look up names to check that one still resolves to this address, so nothing was sent."
-	deepMoved      = "no name under this domain resolves to this address any more (looked up right before the step), so nothing was sent."
-	deepNoAnswer   = "the DNS resolver did not answer the check that a name still resolves to this address, so nothing was sent."
-	deepFenceDown  = "the Vedette host did not give this domain's fence token, so nothing was sent."
-	deepNoNmap     = "service identification did not finish, so its ports are not known this run: it goes back in line."
-	notDeepOutside = "%s: reached only through a name that points (CNAME) outside this domain, so the disruptive checks were not run there."
+	deepNotPublic = "it is not a public IPv4 address, so nothing was sent."
+	deepTerms     = "the testing terms of this domain are no longer accepted (withdrawn, or new terms to accept), so nothing was sent."
+	deepGone      = "this domain can no longer be scanned (its ownership proof was withdrawn or has not been found for 90 days, or it was removed, switched off or needs the scan confirmed again), so nothing was sent."
+	deepNotBox    = "this address is no longer this box's own verified IP, so nothing was sent."
+	deepUnchecked = "the box could not check this domain's ownership, its testing terms or this box's own address right now, so nothing was sent."
+	// deepSettingsUnread: the address is an IP target too, whose stored deep-scan settings cannot be read.
+	deepSettingsUnread = "this address is also an IP target of this box, and its stored deep-scan settings cannot be read, so nothing was sent. Save that target's settings again."
+	deepNoFence        = "this box needs the Vedette host's domain fence (update the box), so nothing was sent."
+	deepNoLookup       = "the box cannot look up names to check that one still resolves to this address, so nothing was sent."
+	deepMoved          = "no name under this domain resolves to this address any more (looked up right before the step), so nothing was sent."
+	deepNoAnswer       = "the DNS resolver did not answer the check that a name still resolves to this address, so nothing was sent."
+	deepFenceDown      = "the Vedette host did not give this domain's fence token, so nothing was sent."
+	deepNoNmap         = "service identification did not finish, so its ports are not known this run: it goes back in line."
+	notDeepOutside     = "%s: reached only through a name that points (CNAME) outside this domain, so the disruptive checks were not run there."
+	// notDeepNotOwn follows an address of a domain that is not a proven address of this box (hosting, a CDN, a typed IP): the
+	// disruptive checks go only to the box's own public IPs inside their proof.
+	notDeepNotOwn  = "not a proven address of this box, so the deep scan ran there without the disruptive checks."
+	notDeepNAT     = "this box's gateway is in 100.64.0.0/10 (carrier-grade NAT) or could not be read, so the deep scan ran there without the disruptive checks."
 	notDeepNoCNAME = "%s: the box could not confirm right before the scan that its name stays inside this domain (CNAME lookup), so the disruptive checks were not run there."
 )
 
@@ -142,12 +149,12 @@ func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr, na
 	case reason != "":
 		return st, deepGone, nil
 	}
-	m := t.mode()
+	m := narrow(t.mode(), t.Deep) // the terms and the deep-scan settings as they are now
 	if !m.Full {
 		return st, deepTerms, nil
 	}
 	out := st
-	out.Mode, out.Domain = ScanMode{Full: true, Disruptive: m.Disruptive && st.Mode.Disruptive}, nil
+	out.Mode, out.Domain = m.And(st.Mode), nil
 	box, err := s.ScannableIP(ctx, st.User, ip)
 	switch {
 	case ctx.Err() != nil:
@@ -156,12 +163,21 @@ func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr, na
 		s.cfg.Log.ErrorContext(ctx, "exposure: checking whether a domain's address is the box's own failed", "target", st.Value, "ip", ip, "error", err)
 		return st, deepUnchecked, nil
 	case box:
+		if it, found, err := loadTargetByValue(ctx, s.cfg.DB.Reader(), ip.String()); err != nil { // the address is an IP target too: both targets' settings
+			s.cfg.Log.ErrorContext(ctx, "exposure: reading the settings of a domain's address that is an IP target failed", "target", st.Value, "ip", ip, "error", err)
+			return st, deepUnchecked, nil
+		} else if found {
+			if it.Deep.Problem != nil { // never a scan without that target's exclusions
+				return st, deepSettingsUnread, nil
+			}
+			out = withSettings(out, it.Deep)
+		}
 		if tt, typed := s.typedAddr(ctx, ip); typed { // a typed IP of the box's list, not the box's own egress: its own proof goes to the executors
-			tm := tt.mode() // a separate asset with its own consent: the stricter of the two targets' terms and disruptive settings
+			tm := tt.mode() // a separate asset with its own consent: the stricter of the two targets' terms
 			if !tm.Full {
 				return st, deepTerms, nil
 			}
-			out.Mode.Disruptive = out.Mode.Disruptive && tm.Disruptive
+			out = dropDisruptive(out, dropNotOwn) // a typed IP proves control of a web port, not that the address is the customer's own
 			scope, why := s.typedScope(ctx, tt)
 			if scope == nil {
 				return st, why, nil
@@ -169,8 +185,13 @@ func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr, na
 			out.Domain = scope
 			return out, "", nil
 		}
-		if out.Mode.Disruptive && len(names) > 0 { // r2-M1: the box's own IP reached through a name: the same CNAME rule
-			out.Mode.Disruptive = s.cnameInZone(ctx, names, st.Value)
+		if out.Mode.Disruptive && len(names) > 0 && !s.cnameInZone(ctx, names, st.Value) { // r2-M1: the box's own IP reached through a name: the same CNAME rule
+			out = dropDisruptive(out, dropCNAME)
+		}
+		if out.Mode.Disruptive { // the box's own IP behind carrier-grade NAT is the provider's (runMode's rule, at this step)
+			if _, shared, err := s.sharedGateway(ctx); err != nil || shared {
+				out = dropDisruptive(out, dropNAT)
+			}
 		}
 		return out, "", nil
 	case len(names) == 0: // a step of the box's pipeline (no scope) whose address is not the box's any more
@@ -237,10 +258,35 @@ func (s *Service) deepGate(ctx context.Context, st ScanTarget, ip netip.Addr, na
 		}
 	}
 	out.Domain = &DomainScope{Domain: fd, Name: name, Token: tok, ProofAt: proofAt, Chain: s.cnameChain(ctx, name)}
-	if out.Mode.Disruptive { // r2-M1: fail closed: the disruptive checks only when the name is seen to stay inside the domain now
-		out.Mode.Disruptive = s.cnameInZone(ctx, []string{name}, st.Value)
+	// An address that is not the box's own (hosting, a CDN, a proxy): the deep scan without the disruptive checks, whatever the
+	// terms. They go only to an address proven as the customer's own, the box's public IP inside its proof (above).
+	return dropDisruptive(out, dropNotOwn), "", nil
+}
+
+// Why deepGate took the disruptive checks out of a step (ScanTarget.dropped).
+const (
+	dropNotOwn = "not_own" // not a proven address of this box
+	dropCNAME  = "cname"   // the box's IP reached through a name whose CNAME could not be seen to stay inside the domain
+	dropNAT    = "nat"     // the box's gateway is in 100.64.0.0/10 or could not be read
+)
+
+// dropDisruptive takes the disruptive checks out of a step that the run allowed them on, saying why.
+func dropDisruptive(st ScanTarget, why string) ScanTarget {
+	if st.Mode.Disruptive {
+		st.Mode, st.dropped = st.Mode.withoutDisruptive(), why
 	}
-	return out, "", nil
+	return st
+}
+
+// withSettings narrows a step by the deep-scan settings of a second target that holds its address (the box's IP target reached
+// through a domain's name): its groups are cleared too, and its exclusions and speed add to the step's.
+func withSettings(st ScanTarget, d DeepSettings) ScanTarget {
+	st.Mode = narrow(st.Mode, d)
+	both := intersect(DeepSettings{DoS: true, Logins: true, WebActive: true, DataChange: true, OpenVAS: true, SkipPorts: st.SkipPorts, SkipPaths: st.SkipPaths,
+		Speed: map[bool]string{true: SpeedGentle, false: SpeedNormal}[st.Gentle]}, d)
+	st.SkipPorts, st.SkipPaths, st.Gentle = both.SkipPorts, both.SkipPaths, both.Gentle()
+	st.Groups &= d.Groups()
+	return st
 }
 
 // CNAMEResolver looks up a name's canonical name; *net.Resolver satisfies it (it answers the name itself when there is no CNAME).
@@ -382,8 +428,10 @@ func (s *Service) deepDomain(ctx context.Context, st ScanTarget, c Content) (Con
 		}
 		s.cfg.Log.ErrorContext(ctx, "exposure: reading the shared safety settings failed", "target", st.Value, "error", err)
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "deep", Text: notSafetyRead})
+		noAddressStep(ctx, notSafetyRead)
 		return c, nil, nil
 	}
+	rs := runStepsOf(ctx)
 	now := store.FormatTS(s.clock())
 	for _, a := range addrs {
 		if sf.excluded(a.ip) {
@@ -419,10 +467,18 @@ func (s *Service) deepDomain(ctx context.Context, st ScanTarget, c Content) (Con
 			}
 			continue
 		}
-		got, err := s.deepIP(ctx, deepMode(st, a), a, &c)
+		key, nc, nn := addressKey(a.ip.String()), len(c.Checks), len(c.NotChecked)
+		rs.add(ctx, stepDef{key, "Deep scan of " + a.label()})
+		rs.start(ctx, key)
+		got, err := s.deepIP(withinAddress(ctx, rs, key), deepMode(st, a), a, &c)
 		if err != nil {
-			return c, scanned, err
+			return c, scanned, err // the run ends the step: stopped, or failed
 		}
+		if why := s.observerOf(ctx).sweepCut(a.ip.String()); why != "" && got == DeepScanned { // its sweep did not see everything it probed
+			rs.incompleteOn(key, why)
+			rs.problem(clipText(a.label()+": "+why, maxLineText))
+		}
+		addressStepEnd(ctx, rs, key, a.label(), got, c.Checks[nc:], c.NotChecked[nn:])
 		switch got {
 		case DeepRefused: // nothing was sent: it does not take a place
 			refused++
@@ -432,7 +488,11 @@ func (s *Service) deepDomain(ctx context.Context, st ScanTarget, c Content) (Con
 			state[a.ip.String()] = HostIP{Deep: DeepIncomplete, LastTried: now}
 		default:
 			took++
-			state[a.ip.String()] = HostIP{Deep: DeepScanned, LastDeep: now, LastTried: now}
+			lastDeep := now
+			if src := s.observerOf(ctx).reusedOf(a.ip.String()); src != nil { // its address-level layer is as old as the run it came from
+				lastDeep = store.FormatTS(src.started)
+			}
+			state[a.ip.String()] = HostIP{Deep: DeepScanned, LastDeep: lastDeep, LastTried: now}
 			scanned = append(scanned, a)
 		}
 		if !a.inZone && st.Mode.Disruptive {
@@ -441,6 +501,14 @@ func (s *Service) deepDomain(ctx context.Context, st ScanTarget, c Content) (Con
 	}
 	if waiting > maxCapLines {
 		lines = append(lines, NotCheckedRow{Kind: "deep", Text: fmt.Sprintf(notDeepCapMore, plural(waiting-maxCapLines, "more address"), MaxDeepIPs)})
+	}
+	if waiting > 0 {
+		rs.add(ctx, stepDef{stepKeyWaiting, stepNameWaiting})
+		rs.skip(ctx, stepKeyWaiting, fmt.Sprintf("%s wait for the next scans: one scan deep-scans at most %d addresses, those scanned longest ago first.",
+			nouns(waiting, "address", "addresses"), MaxDeepIPs))
+	}
+	if len(queue) == 0 {
+		noAddressStep(ctx, firstNotChecked(Content{NotChecked: lines}, notDeepNone, "deep"))
 	}
 	if private > 0 {
 		lines = append(lines, NotCheckedRow{Kind: "deep", Text: fmt.Sprintf(notDeepPrivate, plural(private, "address"))})
@@ -462,11 +530,46 @@ func (s *Service) deepDomain(ctx context.Context, st ScanTarget, c Content) (Con
 	return c, scanned, nil
 }
 
+// addressStepEnd ends the step of one of a domain's addresses by what its deep scan did, with the line it added (checks, not: the
+// lines of this address), without the address in front that the step's name already says.
+func addressStepEnd(ctx context.Context, rs *runSteps, key, label, got string, checks []CheckRow, not []NotCheckedRow) {
+	own := func(text string) string { return strings.TrimPrefix(text, label+": ") }
+	last := func(or string, kinds ...string) string {
+		for i := len(not) - 1; i >= 0; i-- {
+			if slices.Contains(kinds, not[i].Kind) {
+				return own(not[i].Text)
+			}
+		}
+		return or
+	}
+	switch got {
+	case DeepRefused:
+		rs.skip(ctx, key, last("Not scanned at depth: the re-check right before refused it.", "deep"))
+	case DeepIncomplete:
+		rs.end(ctx, key, corerun.Partial, last(deepNoNmap, "services", "deep"))
+	default:
+		note := "Services identified and templates run."
+		for _, r := range checks {
+			if r.Kind == "services" {
+				note = own(r.Text)
+			}
+		}
+		rs.end(ctx, key, corerun.Done, note)
+	}
+}
+
+// noAddressStep is the one step of a domain's deep scan that reached no address: skipped, with why.
+func noAddressStep(ctx context.Context, why string) {
+	rs := runStepsOf(ctx)
+	rs.add(ctx, stepDef{addressKey("none"), "Deep scan of the names' addresses"})
+	rs.skip(ctx, addressKey("none"), why)
+}
+
 // deepMode is the run's ScanTarget for one address: an address reached only through a name that points (CNAME) outside the domain
-// never gets the disruptive checks, whatever the tick: the owner of that other name chooses the address.
+// never gets the disruptive checks, whatever the terms: the owner of that other name chooses the address.
 func deepMode(st ScanTarget, a deepAddr) ScanTarget {
 	if !a.inZone {
-		st.Mode.Disruptive = false
+		st.Mode = st.Mode.withoutDisruptive()
 	}
 	return st
 }
@@ -485,36 +588,40 @@ func (s *Service) deepIP(ctx context.Context, st ScanTarget, a deepAddr, c *Cont
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "deep", Text: clipText(label+": not scanned at depth: "+line, maxLineText)})
 		return DeepRefused, nil
 	}
+	if extra := slices.DeleteFunc(slices.Clone(stD.SkipPorts), st.Skips); len(extra) > 0 { // the address's IP target skips more
+		s.observerOf(ctx).noteSkipped(a.ip.String(), extra)
+		c.Ports = slices.DeleteFunc(c.Ports, func(p PortRow) bool { return ipKey(p.IP) == a.ip.String() && stD.Skips(p.Port) })
+		c.AdminPanels = slices.DeleteFunc(c.AdminPanels, func(p AdminRow) bool { return ipKey(p.IP) == a.ip.String() && stD.Skips(p.Port) })
+	}
 	sub := Content{}
 	for _, p := range c.Ports {
 		if ipKey(p.IP) == a.ip.String() {
 			sub.Ports = append(sub.Ports, p)
 		}
 	}
-	if st.Mode.Disruptive && !stD.Mode.Disruptive { // r2-M1: the CNAME re-check could not confirm the name stays in the domain
+	switch stD.dropped { // the run allowed the disruptive checks; this address does not get them
+	case dropNotOwn:
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "deep", Text: clipText(label+": "+notDeepNotOwn, maxLineText)})
+	case dropCNAME: // r2-M1: the CNAME re-check could not confirm the name stays in the domain
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "deep", Text: clipText(fmt.Sprintf(notDeepNoCNAME, label), maxLineText)})
+	case dropNAT:
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "deep", Text: clipText(label+": "+notDeepNAT, maxLineText)})
 	}
 	how := "this box's own verified IP"
 	if stD.Domain != nil {
 		how = "through the domain fence, name " + stD.Domain.Name
 	}
+	// INV-47: a fresh deep scan of the address itself at an equal or wider scope gives the address-level layer; the web layer runs here
+	if src, why := s.reuseFor(ctx, st, stD, a, sub.Ports); src != nil {
+		return s.reuseIP(ctx, stD, a, src, sub, how, c)
+	} else if why != "" {
+		s.cfg.Log.InfoContext(ctx, "exposure: a domain's address is scanned, not reused", "target", st.Value, "ip", a.ip, "why", why)
+	}
 	sub.Checks = append(sub.Checks, CheckRow{Kind: "deep", At: store.FormatTS(s.clock()), Text: "deep scan at the testing terms depth (" + how + ")."})
 	if sub, err = s.identifyIP(ctx, stD, a.ip, sub); err != nil {
 		return DeepIncomplete, err
 	}
-	c.Ports = addServicePorts(c.Ports, sub.Services, sub.Scripts, a.ip.String()) // an open port the deep scan found is an open port of the domain (counts, the day diff, INV-22)
-	c.Services = append(c.Services, sub.Services...)
-	c.Scripts = append(c.Scripts, sub.Scripts...)
-	c.Templates = append(c.Templates, sub.Templates...)
-	c.TemplatesRan, c.ScriptsRan = append(c.TemplatesRan, sub.TemplatesRan...), append(c.ScriptsRan, sub.ScriptsRan...)
-	for _, r := range sub.Checks {
-		r.Text = clipText(label+": "+r.Text, maxLineText)
-		c.Checks = append(c.Checks, r)
-	}
-	for _, r := range sub.NotChecked {
-		r.Text = clipText(label+": "+r.Text, maxLineText)
-		c.NotChecked = append(c.NotChecked, r)
-	}
+	mergeAddress(c, sub, label, a.ip.String())
 	// "scanned" only when nmap -sV really ran on the address (its Checked line); otherwise nothing is known of its ports
 	if !slices.ContainsFunc(sub.Checks, func(r CheckRow) bool { return r.Kind == "services" }) {
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "deep", Text: clipText(label+": "+deepNoNmap, maxLineText)})
@@ -544,6 +651,9 @@ func (s *Service) greenboneDomain(ctx context.Context, st ScanTarget, addrs []de
 			n.Text = clipText(a.label()+": "+n.Text, maxLineText)
 			out.not = append(out.not, n)
 		}
+		for _, m := range o.missed {
+			out.missed = append(out.missed, clipText(a.label()+": "+m, maxLineText))
+		}
 		if o.audit != "" {
 			audits = append(audits, a.ip.String()+": "+o.audit)
 		}
@@ -561,7 +671,11 @@ func (s *Service) greenboneDomain(ctx context.Context, st ScanTarget, addrs []de
 			merge(a, gbOutcome{not: []NotCheckedRow{{Kind: "greenbone", Text: "OpenVAS did not scan: " + line}}, audit: "not done: the re-check refused it", state: GBRunNotRun})
 			continue
 		}
-		o, err := s.greenboneAt(ctx, stD, a.ip, gbPorts(ports, a.ip))
+		if src := s.observerOf(ctx).reusedOf(a.ip.String()); src != nil && src.openVAS { // INV-47: its results came with the address's own deep scan
+			merge(a, gbOutcome{not: []NotCheckedRow{{Kind: "greenbone", Text: "OpenVAS did not scan again: " + s.reuseLine(src) + "."}}, audit: "reused from run " + src.runID, state: GBRunNotRun})
+			continue
+		}
+		o, err := s.greenboneAt(ctx, stD, a.ip, gbPorts(ports, a.ip, stD.SkipPorts))
 		merge(a, o)
 		if err != nil {
 			return out, err

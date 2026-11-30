@@ -57,7 +57,8 @@ func loadGolden(t *testing.T, path string) []Vuln {
 		x.DateAdded, _ = time.Parse(time.DateOnly, v.DateAdded)
 		x.Published, _ = time.Parse(time.DateOnly, v.Published)
 		for _, a := range v.Affected {
-			x.Affected = append(x.Affected, Affected{CPE: a.CPE, Range: VersionRange{StartIncl: a.StartIncl, StartExcl: a.StartExcl, EndIncl: a.EndIncl, EndExcl: a.EndExcl}})
+			// the fixtures keep NVD's rows without the record's assigner: they are read as the vendor's own list, as before the box knew it
+			x.Affected = append(x.Affected, Affected{CPE: a.CPE, VendorCNA: true, Range: VersionRange{StartIncl: a.StartIncl, StartExcl: a.StartExcl, EndIncl: a.EndIncl, EndExcl: a.EndExcl}})
 		}
 		out = append(out, x)
 	}
@@ -138,7 +139,7 @@ func agentPkg(vendor, product, version string) Software {
 	return Software{ID: "s-" + strings.ToLower(product), Display: product, Vendor: vendor, Product: product, Version: version, KevKeys: []string{productid.Key(vendor, product)}, Source: "agent"}
 }
 
-// ubuntuServer is the test box "byn": Ubuntu 26.04.1, every version from osquery.
+// ubuntuServer is the test box "srv01": Ubuntu 26.04.1, every version from osquery.
 func ubuntuServer() []Software {
 	return []Software{
 		agentPkg("Linux", "Kernel", "7.0.0"), agentPkg("OpenSSL", "OpenSSL", "3.5.5"), agentPkg("GNU", "GNU Bash", "5.3"),
@@ -162,7 +163,7 @@ func TestAliases_DataIsValid(t *testing.T) {
 func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	t.Parallel()
 	vulns := goldenVulns(t)
-	res := MatchAsset(Asset{ID: "a", Name: "byn", OS: "Ubuntu 26.04.1 LTS", AgentOS: "Ubuntu 26.04.1 LTS", Software: ubuntuServer()}, vulns, nil, t0)
+	res := MatchAsset(Asset{ID: "a", Name: "srv01", OS: "Ubuntu 26.04.1 LTS", AgentOS: "Ubuntu 26.04.1 LTS", Software: ubuntuServer()}, vulns, nil, t0)
 	var got []string
 	for _, m := range res.New {
 		got = append(got, m.CVE+" "+string(m.Basis))
@@ -177,17 +178,20 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 		t.Fatalf("findings %v, items %+v; want %v", got, res.NeedVersion, want)
 	}
 	// The box already has the old flood (every KEV CVE of these products, by product). The four stay; every
-	// other one is proved outside its ranges (or, CVE-2021-3493, outside the OS releases it lists) and closes by itself.
-	byn := Asset{ID: "a", Name: "byn", OS: "Ubuntu 26.04.1 LTS", AgentOS: "Ubuntu 26.04.1 LTS", Software: ubuntuServer()}
+	// other one is proved outside its ranges (or, CVE-2021-3493, outside the OS releases it lists) and closes by itself, except where
+	// the only rows of the version's line are a list of exact releases, which never says what an unlisted release is: CVE-2014-6278
+	// (NVD enumerates bash 1.14.0 to 4.3, nothing of 5.x) and CVE-2026-31431 (NVD lists 7.0 rc1 to rc6 of the kernel's 7.0 line) stay
+	// open, neither kept as a finding nor closed.
+	srv01 := Asset{ID: "a", Name: "srv01", OS: "Ubuntu 26.04.1 LTS", AgentOS: "Ubuntu 26.04.1 LTS", Software: ubuntuServer()}
 	flood := map[string]bool{}
 	for _, v := range vulns {
-		for _, sw := range byn.Software {
+		for _, sw := range srv01.Software {
 			if keyedTo(sw, v) {
 				flood[v.CVE] = true
 			}
 		}
 	}
-	res = MatchAsset(byn, vulns, flood, t0)
+	res = MatchAsset(srv01, vulns, flood, t0)
 	var kept, closed []string
 	for _, m := range res.Existing {
 		kept = append(kept, m.CVE+" "+string(m.Basis))
@@ -196,7 +200,13 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 		closed = append(closed, m.CVE)
 	}
 	slices.Sort(kept)
-	if !slices.Equal(kept, want) || len(res.New) != 0 || len(kept)+len(closed) != len(flood) {
+	open := 0
+	for _, c := range cves("CVE-2014-6278 CVE-2026-31431") {
+		if flood[c] && !slices.Contains(closed, c) {
+			open++
+		}
+	}
+	if !slices.Equal(kept, want) || len(res.New) != 0 || len(kept)+len(closed)+open != len(flood) {
 		t.Fatalf("kept %v, closed %d of %d flood findings; want %v kept, the rest closed", kept, len(closed), len(flood), want)
 	}
 	for _, c := range cves("CVE-2014-0160 CVE-2014-6271 CVE-2021-4034 CVE-2021-3156 CVE-2023-4911 CVE-2016-5195 CVE-2022-0847 CVE-2021-3493 CVE-2026-123158") {
@@ -204,7 +214,7 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 			t.Errorf("%s is not closed", c)
 		}
 	}
-	t.Logf("byn: %d old findings, %d kept, %d closed by auto-resolve", len(flood), len(kept), len(closed))
+	t.Logf("srv01: %d old findings, %d kept, %d closed by auto-resolve", len(flood), len(kept), len(closed))
 	// the same server years ago is caught by version, not by product
 	old := []Software{agentPkg("OpenSSL", "OpenSSL", "1.0.1f"), agentPkg("Sudo", "Sudo", "1.8.31"), agentPkg("Red Hat", "Polkit", "0.105"),
 		agentPkg("Linux", "Kernel", "4.4.0"), agentPkg("GNU", "GNU C Library", "2.35")}

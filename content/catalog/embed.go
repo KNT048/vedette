@@ -1,9 +1,9 @@
 // Package catalogdata embeds the data files of the product catalog, which the web interface imports too:
-// ONE data source for both sides (INV-12, D-58: knowledge about products is data, not code).
+// ONE data source for both sides (INV-12: knowledge about products is data, not code).
 //
 //   - curated.json: products small businesses use, by commercial name, in popularity order.
 //   - kev-products.json: every vendor/product pair ever in CISA KEV (CC0), made by `pnpm fixtures`. It is a
-//     stand-in until feeds (WP-20) supplies the live list through inventory.KEV.
+//     stand-in until feeds supplies the live list through inventory.KEV.
 package catalogdata
 
 import "embed"
@@ -53,3 +53,21 @@ var ExploitAuthors []byte
 //
 //go:embed cwe-names.json
 var CWENames []byte
+
+// LineSources is line-sources.json: the vendor sources that state per release line whether a CVE affects it, with how each is read
+// (what a listed row states, what an unlisted line means), and the sources of line support, read by feeds.
+//
+//go:embed line-sources.json
+var LineSources []byte
+
+// UbuntuReleases is distro-info/ubuntu.csv: an unchanged copy of Debian's distro-info-data (ISC licence, THIRD_PARTY_NOTICES.md),
+// the version, codename, creation, release and end-of-life days of every Ubuntu release, read by findings (the day each release was
+// published).
+//
+//go:embed distro-info/ubuntu.csv
+var UbuntuReleases []byte
+
+// DebianReleases is distro-info/debian.csv, the same for every Debian release.
+//
+//go:embed distro-info/debian.csv
+var DebianReleases []byte

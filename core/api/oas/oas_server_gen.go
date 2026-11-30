@@ -57,6 +57,12 @@ type Handler interface {
 	//
 	// GET /ai/activity/verify
 	AiGetAiActivityVerify(ctx context.Context) (*AiGetAiActivityVerifyOK, error)
+	// AiGetAiAskConnections implements ai_get_ai_ask_connections operation.
+	//
+	// Connections outside the network that Ask may use, each only after an administrator allows it.
+	//
+	// GET /ai/ask/connections
+	AiGetAiAskConnections(ctx context.Context) (*AiGetAiAskConnectionsOK, error)
 	// AiGetAiAsks implements ai_get_ai_asks operation.
 	//
 	// Recent "Ask your data" questions.
@@ -233,6 +239,12 @@ type Handler interface {
 	//
 	// PUT /ai/activity/settings
 	AiPutAiActivitySettings(ctx context.Context, req *AiPutAiActivitySettingsReq) (*AiPutAiActivitySettingsOK, error)
+	// AiPutAiAskConnectionsID implements ai_put_ai_ask_connections_id operation.
+	//
+	// Allow or forbid Ask to use one connection outside the network.
+	//
+	// PUT /ai/ask/connections/{id}
+	AiPutAiAskConnectionsID(ctx context.Context, req *AiPutAiAskConnectionsIDReq, params AiPutAiAskConnectionsIDParams) (*AiPutAiAskConnectionsIDOK, error)
 	// AiPutAiAssignments implements ai_put_ai_assignments operation.
 	//
 	// Save job assignments and the "internal data only to internal profiles" rule.
@@ -241,7 +253,8 @@ type Handler interface {
 	AiPutAiAssignments(ctx context.Context, req *AiPutAiAssignmentsReq) (*AiPutAiAssignmentsOK, error)
 	// AiPutAiConfig implements ai_put_ai_config operation.
 	//
-	// Save token tier, shared monthly budget and PII redaction.
+	// Save token tier, shared monthly budget, PII redaction and the automatic reading of vendor advisories
+	// (on or off, calls a day).
 	//
 	// PUT /ai/config
 	AiPutAiConfig(ctx context.Context, req *AiPutAiConfigReq) (*AiPutAiConfigOK, error)
@@ -382,7 +395,7 @@ type Handler interface {
 	CoreGetCoreDataRestoreRun(ctx context.Context) (NilCoreGetCoreDataRestoreRunOK, error)
 	// CoreGetCoreGeneral implements core_get_core_general operation.
 	//
-	// Organization name and time zone.
+	// Organization name and the box's time zone, and whether the operating system uses that zone too.
 	//
 	// GET /core/general
 	CoreGetCoreGeneral(ctx context.Context) (*CoreGetCoreGeneralOK, error)
@@ -425,7 +438,7 @@ type Handler interface {
 	CoreGetCoreOidc(ctx context.Context) (*CoreGetCoreOidcOK, error)
 	// CoreGetCorePrivacy implements core_get_core_privacy operation.
 	//
-	// The 14 data flows leaving the box and the verbatim anonymous-signal payload.
+	// The data flows leaving the box and the verbatim anonymous-signal payload.
 	//
 	// GET /core/privacy
 	CoreGetCorePrivacy(ctx context.Context) (*CoreGetCorePrivacyOK, error)
@@ -516,7 +529,8 @@ type Handler interface {
 	CorePatchCoreAccount(ctx context.Context, req *CorePatchCoreAccountReq) (*CorePatchCoreAccountOK, error)
 	// CorePatchCorePrivacy implements core_patch_core_privacy operation.
 	//
-	// Turn the anonymous signal and update checks on/off.
+	// Turn the anonymous signal, update checks and the shared research (send, receive, relay address)
+	// on/off.
 	//
 	// PATCH /core/privacy
 	CorePatchCorePrivacy(ctx context.Context, req *CorePatchCorePrivacyReq) (*CorePatchCorePrivacyOK, error)
@@ -693,6 +707,36 @@ type Handler interface {
 	//
 	// POST /core/data/restore
 	CorePostCoreDataRestore(ctx context.Context, req *CorePostCoreDataRestoreReq) (*CorePostCoreDataRestoreAccepted, error)
+	// CorePostCoreDataRestoreFile implements core_post_core_data_restore_file operation.
+	//
+	// Restore from a file, step 2: restore the uploaded backup as this box's data. As a restore of a kept
+	// backup: 409 confirm_required without confirm_data_loss: true, then the current password (400
+	// wrong_password, counted like a failed sign-in, 429 rate_limited) and, when two-step sign-in is on, a
+	// fresh code (400 code_required / invalid_code); core first takes a copy of the current data, kept as
+	// a pre_restore backup and put back by the helper when the restored data does not start. The saved
+	// secrets come back with the key inside a protected file (key_included), with this box's own key when
+	// it opens them (box_key), or with key (the key file of the box the backup comes from, base64: 400
+	// invalid_key when not 32 bytes, 400 wrong_key when it opens none of them); otherwise
+	// confirm_without_key: true is required (409 confirm_required). Everything is checked before anything
+	// changes. 404 upload_unknown when the upload is gone (older than an hour); 409 busy, low_disk,
+	// schema_newer, not_appliance as for a restore.
+	//
+	// POST /core/data/restore/file
+	CorePostCoreDataRestoreFile(ctx context.Context, req *CorePostCoreDataRestoreFileReq) (*CorePostCoreDataRestoreFileAccepted, error)
+	// CorePostCoreDataRestoreUpload implements core_post_core_data_restore_upload operation.
+	//
+	// Restore from a file, step 1: upload a backup downloaded from Settings -> Data (the .tar.gz, or the
+	// password-protected .tar.gz.age with X-Backup-Password, as the body). The box checks the file as the
+	// first-run upload does (400 not_a_backup: not a Vedette backup, damaged, or of a box never set up;
+	// 409 schema_newer: made by a newer Vedette), keeps it for an hour (one upload at a time: a new one
+	// replaces it) and says what it holds and whether the saved secrets come back (key_included: the key
+	// inside the protected file opens them; box_key: this box's own key opens them). Nothing on the box
+	// changes. A wrong password is 400 wrong_backup_password, counted like a wrong setup code (429
+	// rate_limited); a protected file without one 409 backup_password_required. 409 busy while another
+	// upload is checked or a restore or update runs, 409 low_disk, 409 not_appliance, 413 over 4 GiB.
+	//
+	// POST /core/data/restore/upload
+	CorePostCoreDataRestoreUpload(ctx context.Context, req CorePostCoreDataRestoreUploadReq, params CorePostCoreDataRestoreUploadParams) (*CorePostCoreDataRestoreUploadOK, error)
 	// CorePostCoreMcpTokens implements core_post_core_mcp_tokens operation.
 	//
 	// Create a read-only token by scope; returns the full token once. At most 10 tokens (400 too_many).
@@ -851,7 +895,8 @@ type Handler interface {
 	CorePutCoreConnectionsID(ctx context.Context, req *CorePutCoreConnectionsIDReq, params CorePutCoreConnectionsIDParams) (*CorePutCoreConnectionsIDOK, error)
 	// CorePutCoreGeneral implements core_put_core_general operation.
 	//
-	// Save organization name and time zone.
+	// Save organization name and the box's time zone: the schedules move with it and the box sets the
+	// operating system to it (os_time_zone says how that went; the save stands either way).
 	//
 	// PUT /core/general
 	CorePutCoreGeneral(ctx context.Context, req *CorePutCoreGeneralReq) (*CorePutCoreGeneralOK, error)
@@ -1090,7 +1135,7 @@ type Handler interface {
 	//
 	// "Detect now": the box asks three public "what is my IP" services (checkip.amazonaws.com,
 	// icanhazip.com, ifconfig.me/ip) over several rounds of new connections, accepts an IP only when at
-	// least two of the three agree in a round, and adds or renews (30 days from now) every IP that passed,
+	// least two of the three agree in a round, and adds or renews (90 days from now) every IP that passed,
 	// except those on the Ignored list, so several egress IPs behind a load balancer are all found. Takes
 	// no IP input; refuses private, reserved and CGNAT results (400 not_public when none is public); 502
 	// unreachable when no round gave an IP (no service answered, or they did not agree); rate limited to
@@ -1128,9 +1173,10 @@ type Handler interface {
 	// /.well-known/vedette-verify.txt on the IP (http or https, no redirect off the IP, the ACME HTTP-01
 	// model), or forward-confirmed reverse DNS (its PTR is a name under a domain this box has proved, and
 	// that name resolves back to the IP). An A record of a proved domain pointing at the IP is not proof.
-	// The proof lasts 30 days and the box checks it again by itself (expires_at, next_check_at). 400
-	// ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an address on the Ignored
-	// list. The IP the box finds as its own egress address is added by detection, not here.
+	// The proof lasts 90 days from its last pass and the box checks it again by itself (expires_at,
+	// next_check_at). 400 ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an
+	// address on the Ignored list. The IP the box finds as its own egress address is added by detection,
+	// not here.
 	//
 	// POST /exposure/targets
 	ExposurePostExposureTargets(ctx context.Context, req *ExposurePostExposureTargetsReq) (*ExposurePostExposureTargetsCreated, error)
@@ -1142,12 +1188,11 @@ type Handler interface {
 	// checks the open TCP ports that scan found, and its outcome replaces that step in the same snapshot;
 	// the other results are kept. Answers at once with 202 and the run (openvas_only, phase greenbone);
 	// the page polls GET /exposure/scan and can stop it. The same refusals as Scan now come first (409
-	// not_verified, expired, ip_not_current; 400 commitment_required when the target has no current
-	// commitment; 400 out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400
-	// bad_value for a domain (run its deep scan again), 409 nothing_to_rerun when the newest scan has no
-	// such step or started more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now
-	// (off, starting, loading its feed, testing terms not accepted). Every attempt is audited as
-	// exposure.scan.
+	// not_verified, expired; 400 commitment_required when the target has no current commitment; 400
+	// out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400 bad_value for a domain
+	// (run its deep scan again), 409 nothing_to_rerun when the newest scan has no such step or started
+	// more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now (off, starting, loading
+	// its feed, testing terms not accepted). Every attempt is audited as exposure.scan.
 	//
 	// POST /exposure/targets/{id}/openvas
 	ExposurePostExposureTargetsIDOpenvas(ctx context.Context, params ExposurePostExposureTargetsIDOpenvasParams) (*ExposurePostExposureTargetsIDOpenvasAccepted, error)
@@ -1167,49 +1212,52 @@ type Handler interface {
 	//
 	// Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in
 	// the background and the page polls GET /exposure/scan. The checks below still answer synchronously.
-	// 409 when not verified, verification expired or the DNS TXT record is gone (re-checked right before
-	// the scan); 409 proof_missing when the proof of a typed IP is not found now (looked for again right
-	// before the scan); 409 ip_not_current when an IP is no longer the one the box goes out through (the
-	// latest check, or a fresh full check just before the scan, must see it); 400 commitment_required when
-	// the commitment is missing and the caller is an operator (an administrator must run the first scan).
-	// For an administrator that first scan IS the confirmation: it needs two-step sign-in on the account
-	// (403 twofa_required otherwise) and `notice_version` of the sentence shown next to the button (400
-	// commitment_required when left out, 409 notice_changed when it is not the current one); the
-	// commitment is then recorded with who, when and that exact sentence, and the scan goes on. A target
-	// whose commitment is of the current sentence records nothing again; one of an older sentence is asked
-	// again once: it counts as missing (operators get 400 commitment_required "the confirmation text
-	// changed"), a request without notice_version gets 409 notice_changed, and the administrator's press
-	// replaces it. After those checks the scan module's runner does the scan (it follows this module's
-	// switch, so the Vulnerability scans module may be off): ports and pages are scanned on the box's own
-	// verified public IPs and on a typed public IP while its proof is found (looked for again right
-	// before, one live result reused for 5 minutes); a domain's names from certificate transparency, its
-	// MX and NS records and a list of common names (looked up through the box's DNS resolver) are listed
-	// with the kind of each address (INV-27) and get one GET of / by name on ports 80 and 443; the deep
-	// steps beyond that go to the box's own address, and to a typed IP or an address of a domain through
-	// the executors' own fence. 409 module_off while the External exposure module is off. While another
-	// scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status queued and
-	// the queue, the checks above run again right before it starts, and GET /exposure/scan lists it until
-	// then (409 busy only for the target whose scan runs now). 429 rate_limited within 10 minutes of the
-	// target's last scan. Failures that come while the scan runs (400 too_many when the domain has more
-	// than 300 names in the logs; 502 unreachable when the certificate-transparency search (crt.sh) does
-	// not answer or the scan does not finish within 5 minutes; module_off when the module is switched off
-	// meanwhile) end the run as status failed with that code and text, and nothing is saved. Every attempt
-	// is audited.
+	// 409 not_verified when never proved or the proof was withdrawn, 409 expired when the proof has not
+	// passed for 90 days. Right before the scan the proof is looked for again (a domain's TXT record, a
+	// typed IP's file or name, a fresh full check that the box goes out through its own IP): found renews
+	// it for 90 days; not found is recorded in last_check as a warning and the scan goes on while the
+	// proof is inside its 90 days; 400 commitment_required when the commitment is missing and the caller
+	// is an operator (an administrator must run the first scan). For an administrator that first scan IS
+	// the confirmation: it needs two-step sign-in on the account (403 twofa_required otherwise) and
+	// `notice_version` of the sentence shown next to the button (400 commitment_required when left out,
+	// 409 notice_changed when it is not the current one); the commitment is then recorded with who, when
+	// and that exact sentence, and the scan goes on. A target whose commitment is of the current sentence
+	// records nothing again; one of an older sentence is asked again once: it counts as missing (operators
+	// get 400 commitment_required "the confirmation text changed"), a request without notice_version gets
+	// 409 notice_changed, and the administrator's press replaces it. After those checks the scan module's
+	// runner does the scan (it follows this module's switch, so the Vulnerability scans module may be
+	// off): ports and pages are scanned on the box's own verified public IPs and on a typed public IP
+	// while its proof is found (looked for again right before, one live result reused for 5 minutes); a
+	// domain's names from certificate transparency, its MX and NS records and a list of common names
+	// (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get
+	// one GET of / by name on ports 80 and 443; the deep steps beyond that go to the box's own address,
+	// and to a typed IP or an address of a domain through the executors' own fence. 409 module_off while
+	// the External exposure module is off. While another scan runs on the box (or others wait) the scan
+	// waits in the box's queue: 202 with status queued and the queue, the checks above run again right
+	// before it starts, and GET /exposure/scan lists it until then (409 busy only for the target whose
+	// scan runs now). 429 rate_limited within 10 minutes of the target's last scan. Failures that come
+	// while the scan runs (400 too_many when the domain has more than 300 names in the logs; 502
+	// unreachable when the certificate-transparency search (crt.sh) does not answer, the scan does not
+	// finish within 5 minutes, or nothing of the target answered while the box could not reach the public
+	// IP services either (the box's own network failed: the run is incomplete and the target keeps the
+	// results of its last complete scan); module_off when the module is switched off meanwhile) end the
+	// run as status failed with that code and text, and nothing is saved. Every attempt is audited.
 	//
 	// POST /exposure/targets/{id}/scan
 	ExposurePostExposureTargetsIDScan(ctx context.Context, req OptExposurePostExposureTargetsIDScanReq, params ExposurePostExposureTargetsIDScanParams) (*ExposurePostExposureTargetsIDScanAccepted, error)
 	// ExposurePostExposureTargetsIDVerify implements exposure_post_exposure_targets_id_verify operation.
 	//
 	// Re-check ownership: domain = DNS TXT record; typed IP = its token file, then reverse DNS (a pass
-	// renews it for 30 days; once every 30 seconds per target, and inside the box-wide bound of domain
-	// checks); IP the box found = the box must currently egress through this same IP (renews it for 30
-	// days). Not found is a normal answer (verified:false). Rate limited: a domain once every 30 seconds
-	// per target, and a box-wide burst of 20 domain checks then one more every 10 seconds, the check of a
-	// name just added included (429 rate_limited says in how many seconds the next check is allowed), an
-	// IP within the 10 attempts an hour of the box. A domain already covered by the proof of another
-	// target of the box (a TXT record on its registered domain covers that name and the names under it) is
-	// verified with the message "Ownership already proven by the TXT record at example.com (checked 18 Nov
-	// 2026, 10:00)".
+	// renews it for 90 days; once every 30 seconds per target, and inside the box-wide bound of domain
+	// checks); IP the box found = the box must currently egress through this same IP (renews it for 90
+	// days). A domain's record found renews it for 90 days too. Not found is a normal answer
+	// (verified:false) and, inside the 90 days of the last pass, a warning only. Rate limited: a domain
+	// once every 30 seconds per target, and a box-wide burst of 20 domain checks then one more every 10
+	// seconds, the check of a name just added included (429 rate_limited says in how many seconds the next
+	// check is allowed), an IP within the 10 attempts an hour of the box. A domain already covered by the
+	// proof of another target of the box (a TXT record on its registered domain covers that name and the
+	// names under it) is verified with the message "Ownership already proven by the TXT record at
+	// example.com (checked 18 Nov 2026, 10:00)".
 	//
 	// POST /exposure/targets/{id}/verify
 	ExposurePostExposureTargetsIDVerify(ctx context.Context, params ExposurePostExposureTargetsIDVerifyParams) (*ExposurePostExposureTargetsIDVerifyOK, error)
@@ -1254,7 +1302,7 @@ type Handler interface {
 	//
 	// Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory
 	// or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the
-	// background (starting, then loading while it loads its feed, about 2 hours the first time). Off: no
+	// background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no
 	// scan uses it, its containers stop and its data is kept (502 host_error when they could not be
 	// stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a
 	// target whose testing terms are accepted. Audited.
@@ -1263,25 +1311,40 @@ type Handler interface {
 	ExposurePutExposureGreenbone(ctx context.Context, req *ExposurePutExposureGreenboneReq) (*ExposurePutExposureGreenboneOK, error)
 	// ExposurePutExposureTargetsIDTerms implements exposure_put_exposure_targets_id_terms operation.
 	//
-	// Accept the testing terms of a verified target: every scan of it is then a deep scan; disruptive adds
-	// denial-of-service, password-guessing, default-password checks and exploit checks that send more than
-	// a harmless read (off by default). Admin with two-step sign-in (403 twofa_required); 409
-	// notice_changed when version is not the current terms_notice.version; 409 not_verified, expired or
-	// ip_not_current (a paused IP); 409 shared_address for disruptive on an IP behind carrier-grade NAT
-	// (terms_warning). Lowering or withdrawing them stops a scan of this target that runs above the new
-	// level (ScanRun.stop_reason). Also records the Scan now commitment when the target has none of the
-	// current sentence. Accepting what is accepted changes nothing. Audited (exposure.terms_accept, with
-	// the flag).
+	// Accept the testing terms of a verified target, one acceptance: every scan of it is then a deep scan,
+	// and a scan a person starts also runs the disruptive checks (denial of service, password guessing,
+	// default-password checks and exploit checks that send more than a harmless read); scheduled scans
+	// never do. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not
+	// the current terms_notice.version; 409 not_verified or expired (the box's own IP it does not go out
+	// through now can accept them while its 90-day proof holds); 409 shared_address for the box's IP
+	// behind carrier-grade NAT (terms_warning). Every refusal is logged (WARN, code and target id). Also
+	// records the Scan now commitment when the target has none of the current sentence. Accepting what is
+	// accepted changes nothing; over an older acceptance it replaces it. Audited (exposure.terms_accept,
+	// with the flag).
 	//
 	// PUT /exposure/targets/{id}/terms
 	ExposurePutExposureTargetsIDTerms(ctx context.Context, req *ExposurePutExposureTargetsIDTermsReq, params ExposurePutExposureTargetsIDTermsParams) (*ExposurePutExposureTargetsIDTermsOK, error)
+	// ExposurePutExposureTreeIDDeepSettings implements exposure_put_exposure_tree_id_deep_settings operation.
+	//
+	// Save the deep-scan settings of a node, whole. They only narrow: a group turned on here still runs
+	// only where the testing terms and the scan's rules allow it. Turning dos on needs two-step sign-in
+	// (403 twofa_required); 400 invalid_settings for a port outside 1-65535, more than 64 ports, a path
+	// that does not start with /, holds a pattern, a query or a space, is over 200 characters, or more
+	// than 20 paths. A scan that runs now takes a group turned off at its next step and never a group
+	// turned on; the ports and web paths to skip and the speed apply from the next scan. Audited
+	// (exposure.deep_settings, before and after).
+	//
+	// PUT /exposure/tree/{id}/deep-settings
+	ExposurePutExposureTreeIDDeepSettings(ctx context.Context, req *ExposurePutExposureTreeIDDeepSettingsReq, params ExposurePutExposureTreeIDDeepSettingsParams) (*ExposurePutExposureTreeIDDeepSettingsOK, error)
 	// ExposurePutExposureTreeIDTerms implements exposure_put_exposure_tree_id_terms operation.
 	//
-	// Accept the testing terms of a proven or covered node: its scans are then deep scans; disruptive adds
-	// the disruptive checks. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when
-	// version is not terms_notice.version; 409 not_verified; 409 shared_address for disruptive behind
-	// carrier-grade NAT. Records the scan confirmation too when the node has none of the current sentence.
-	// Audited.
+	// Accept the testing terms of a node whose proof holds (proven, covered, or the box's own IP it does
+	// not go out through now), one acceptance: its scans are then deep scans, and a scan a person starts
+	// also runs the disruptive checks; scheduled scans never do. Admin with two-step sign-in (403
+	// twofa_required); 409 notice_changed when version is not terms_notice.version; 409 not_verified or
+	// expired; 409 shared_address for the box's IP behind carrier-grade NAT. Every refusal is logged
+	// (WARN, code and node id). Records the scan confirmation too when the node has none of the current
+	// sentence. Audited.
 	//
 	// PUT /exposure/tree/{id}/terms
 	ExposurePutExposureTreeIDTerms(ctx context.Context, req *ExposurePutExposureTreeIDTermsReq, params ExposurePutExposureTreeIDTermsParams) (*ExposurePutExposureTreeIDTermsOK, error)
@@ -1335,6 +1398,12 @@ type Handler interface {
 	//
 	// GET /feeds/weekly
 	FeedsGetFeedsWeekly(ctx context.Context) (*FeedsGetFeedsWeeklyOK, error)
+	// FeedsGetFeedsWindow implements feeds_get_feeds_window operation.
+	//
+	// Which CVEs the box reports: the last 12 months and older ones exploited in the wild, or every age.
+	//
+	// GET /feeds/window
+	FeedsGetFeedsWindow(ctx context.Context) (*FeedsGetFeedsWindowOK, error)
 	// FeedsPostFeedsCustom implements feeds_post_feeds_custom operation.
 	//
 	// Add your own feed (vulnerabilities or IOC) with its parsing rules.
@@ -1372,6 +1441,14 @@ type Handler interface {
 	//
 	// PUT /feeds/sources/{id}
 	FeedsPutFeedsSourcesID(ctx context.Context, req *FeedsPutFeedsSourcesIDReq, params FeedsPutFeedsSourcesIDParams) (*FeedsPutFeedsSourcesIDOK, error)
+	// FeedsPutFeedsWindow implements feeds_put_feeds_window operation.
+	//
+	// Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the
+	// default). Switched off, the older CVEs leave the data and their open findings close as outside the
+	// reporting window.
+	//
+	// PUT /feeds/window
+	FeedsPutFeedsWindow(ctx context.Context, req *FeedsPutFeedsWindowReq) (*FeedsPutFeedsWindowOK, error)
 	// FindingsGetFindings implements findings_get_findings operation.
 	//
 	// The findings of one device in every state, newest first, each with its history: what a version
@@ -1386,6 +1463,13 @@ type Handler interface {
 	//
 	// GET /findings/answered
 	FindingsGetFindingsAnswered(ctx context.Context, params FindingsGetFindingsAnsweredParams) (*FindingsGetFindingsAnsweredOK, error)
+	// FindingsGetFindingsCoverage implements findings_get_findings_coverage operation.
+	//
+	// Decision coverage of the last match pass: pairs decided by source, undecided by cause, lines by
+	// identity method.
+	//
+	// GET /findings/coverage
+	FindingsGetFindingsCoverage(ctx context.Context) (*FindingsGetFindingsCoverageOK, error)
 	// FindingsGetFindingsDevices implements findings_get_findings_devices operation.
 	//
 	// By device: one card per device with open findings (devices not added yet included, ignored ones only
@@ -1433,11 +1517,42 @@ type Handler interface {
 	//
 	// GET /findings/overview
 	FindingsGetFindingsOverview(ctx context.Context) (*FindingsGetFindingsOverviewOK, error)
+	// FindingsGetFindingsPossible implements findings_get_findings_possible operation.
+	//
+	// Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left
+	// out), each with why it is undecided and any check of its advisories; never part of the open totals.
+	// A finding of the same device, CVE and line wins.
+	//
+	// GET /findings/possible
+	FindingsGetFindingsPossible(ctx context.Context, params FindingsGetFindingsPossibleParams) (*FindingsGetFindingsPossibleOK, error)
+	// FindingsGetFindingsPossibleAudit implements findings_get_findings_possible_audit operation.
+	//
+	// Every possible CVE grouped by why it is undecided, with the rows or advisory text that blocked the
+	// decision: what to teach the box to decide by itself.
+	//
+	// GET /findings/possible/audit
+	FindingsGetFindingsPossibleAudit(ctx context.Context) (*FindingsGetFindingsPossibleAuditOK, error)
+	// FindingsGetFindingsPossibleCheck implements findings_get_findings_possible_check operation.
+	//
+	// Whether a check of possible findings can run, and how the last one stands.
+	//
+	// GET /findings/possible/check
+	FindingsGetFindingsPossibleCheck(ctx context.Context) (*FindingsGetFindingsPossibleCheckOK, error)
+	// FindingsGetFindingsReview implements findings_get_findings_review operation.
+	//
+	// Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by
+	// themselves and wait for a person (ignored devices left out), exploited first, with how the AI
+	// researched each.
+	//
+	// GET /findings/review
+	FindingsGetFindingsReview(ctx context.Context, params FindingsGetFindingsReviewParams) (*FindingsGetFindingsReviewOK, error)
 	// FindingsPostFindingsHandle implements findings_post_findings_handle operation.
 	//
 	// Mark findings of one device as handled, with one note: by ids (at most 500) or every open finding of
 	// one fix on one device; findings that already have this handling are skipped; one history and audit
-	// row per finding, all or nothing.
+	// row per finding, all or nothing. 409 still_reported: patched on a finding the device's latest
+	// reading still shows inside the affected versions (the message names the reading); nothing is
+	// written, and the same request with confirm keeps the mark.
 	//
 	// POST /findings/handle
 	FindingsPostFindingsHandle(ctx context.Context, req *FindingsPostFindingsHandleReq) (*FindingsPostFindingsHandleOK, error)
@@ -1453,6 +1568,17 @@ type Handler interface {
 	//
 	// POST /findings/{id}/applied
 	FindingsPostFindingsIDApplied(ctx context.Context, req *FindingsPostFindingsIDAppliedReq, params FindingsPostFindingsIDAppliedParams) (*FindingsPostFindingsIDAppliedOK, error)
+	// FindingsPostFindingsIDIdentityReject implements findings_post_findings_id_identity_reject operation.
+	//
+	// Not this product: the software of a finding opened through a chosen product (the AI's
+	// identification, or the package's metadata) is not that product. Stored for the software's name
+	// (every device with it; for metadata, per package name and vendor), it wins: that product is never
+	// chosen for the name again, and every finding resting on the choice closes at once (matched again). A
+	// second click changes nothing. 404 not_found when the finding does not rest on a chosen product.
+	// Audit findings.ai_identity_rejected or findings.metadata_identity_rejected.
+	//
+	// POST /findings/{id}/identity/reject
+	FindingsPostFindingsIDIdentityReject(ctx context.Context, params FindingsPostFindingsIDIdentityRejectParams) (*FindingsPostFindingsIDIdentityRejectOK, error)
 	// FindingsPostFindingsIDReopen implements findings_post_findings_id_reopen operation.
 	//
 	// Open a handled finding again (a person's handling was a mistake); history and audit.
@@ -1473,6 +1599,63 @@ type Handler interface {
 	//
 	// POST /findings/{id}/verify
 	FindingsPostFindingsIDVerify(ctx context.Context, req *FindingsPostFindingsIDVerifyReq, params FindingsPostFindingsIDVerifyParams) (*FindingsPostFindingsIDVerifyOK, error)
+	// FindingsPostFindingsPossibleCheck implements findings_post_findings_possible_check operation.
+	//
+	// Check possible findings (of one device, or all): queued in front of the research worker, which
+	// checks them at once beside what is due, each possible CVE with no check yet (at most 40 evidence
+	// identities), once per evidence: the box reads the CVE's reference pages itself and decides when the
+	// vendor's ranges do; only the rest goes to the AI. 409 ai_unavailable, nothing_to_check. Audit
+	// findings.possible_checked.
+	//
+	// POST /findings/possible/check
+	FindingsPostFindingsPossibleCheck(ctx context.Context, req *FindingsPostFindingsPossibleCheckReq) (*FindingsPostFindingsPossibleCheckOK, error)
+	// FindingsPostFindingsPossibleChecksKeyReject implements findings_post_findings_possible_checks_key_reject operation.
+	//
+	// Reject an AI proposal, or the AI's reading of a vendor's statement (the key of a check or of a
+	// reading): it stays stored (the same evidence or page is never applied again) and the CVE is possible
+	// again on every device that shares it; a finding the reading opened closes at once (every device on
+	// the line is matched again). Audit findings.proposal_rejected or findings.ai_reading_rejected.
+	//
+	// POST /findings/possible/checks/{key}/reject
+	FindingsPostFindingsPossibleChecksKeyReject(ctx context.Context, params FindingsPostFindingsPossibleChecksKeyRejectParams) (*FindingsPostFindingsPossibleChecksKeyRejectOK, error)
+	// FindingsPostFindingsPossibleConfirm implements findings_post_findings_possible_confirm operation.
+	//
+	// Confirm every AI proposal of one class (verdict and confidence) at once, of one device or all, at
+	// most 500; an exploited CVE proposed not affected is never among them. affected needs an admin.
+	//
+	// POST /findings/possible/confirm
+	FindingsPostFindingsPossibleConfirm(ctx context.Context, req *FindingsPostFindingsPossibleConfirmReq) (*FindingsPostFindingsPossibleConfirmOK, error)
+	// FindingsPostFindingsPossibleIDConfirm implements findings_post_findings_possible_id_confirm operation.
+	//
+	// Confirm the AI proposal of one possible CVE (the question): affected records the finding, its
+	// confirmation from who stated the version, never from the AI (admin, as answering affected); not
+	// affected answers the question not affected (operator). 404 not_found when there is no waiting
+	// proposal. Audit findings.proposal_confirmed.
+	//
+	// POST /findings/possible/{id}/confirm
+	FindingsPostFindingsPossibleIDConfirm(ctx context.Context, params FindingsPostFindingsPossibleIDConfirmParams) (*FindingsPostFindingsPossibleIDConfirmOK, error)
+	// FindingsPostFindingsPossibleIDResearch implements findings_post_findings_possible_id_research operation.
+	//
+	// Research deeper: the customer's AI researches the release line of this possible CVE again now with
+	// its strong profile (the research job's second profile; the first when there is none), queued in
+	// front of the research worker (never twice for a line queued or being researched); the answer
+	// replaces the line's reading. Costs tokens (GET /ai/config research_estimates.thorough), never money.
+	// 409 ai_unavailable; 404 not_found when the CVE cannot be researched.
+	//
+	// POST /findings/possible/{id}/research
+	FindingsPostFindingsPossibleIDResearch(ctx context.Context, params FindingsPostFindingsPossibleIDResearchParams) (*FindingsPostFindingsPossibleIDResearchOK, error)
+	// FindingsPostFindingsQuestionsAcceptRisk implements findings_post_findings_questions_accept_risk operation.
+	//
+	// Accept the risk of one device, or of one software line of it, until a day, on your word: every open
+	// question there is answered "affected", the finding of each CVE it asks about is recorded and
+	// accepted until the day, and so is every open finding of the same scope, confirmed or suspected; one
+	// transaction, one summary audit row plus one history row per finding. The findings open again after
+	// the day; a CVE that matches later is a new question. "Vedette cannot check this device" is left. It
+	// records "affected" on your word, so it needs an admin as answering affected does (an operator gets
+	// 403 forbidden).
+	//
+	// POST /findings/questions/accept-risk
+	FindingsPostFindingsQuestionsAcceptRisk(ctx context.Context, req *FindingsPostFindingsQuestionsAcceptRiskReq) (*FindingsPostFindingsQuestionsAcceptRiskOK, error)
 	// FindingsPostFindingsQuestionsIDAnswer implements findings_post_findings_questions_id_answer operation.
 	//
 	// Answer a question about one CVE on one device: affected records a finding confirmed by the person
@@ -1488,6 +1671,23 @@ type Handler interface {
 	//
 	// POST /findings/questions/{id}/unanswer
 	FindingsPostFindingsQuestionsIDUnanswer(ctx context.Context, params FindingsPostFindingsQuestionsIDUnanswerParams) (*FindingsPostFindingsQuestionsIDUnanswerOK, error)
+	// FindingsPostFindingsQuestionsIgnore implements findings_post_findings_questions_ignore operation.
+	//
+	// Ignore (bypass) every open question of one device, or of one software line of it: each is answered
+	// "not affected" in one transaction with one audit row; each is listed under Answered and can be asked
+	// again one by one. "Vedette cannot check this device" is left (operator).
+	//
+	// POST /findings/questions/ignore
+	FindingsPostFindingsQuestionsIgnore(ctx context.Context, req *FindingsPostFindingsQuestionsIgnoreReq) (*FindingsPostFindingsQuestionsIgnoreOK, error)
+	// FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm operation.
+	//
+	// Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is
+	// answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when
+	// include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit
+	// findings.proposal_confirmed.
+	//
+	// POST /findings/review/confirm
+	FindingsPostFindingsReviewConfirm(ctx context.Context, req *FindingsPostFindingsReviewConfirmReq) (*FindingsPostFindingsReviewConfirmOK, error)
 	// HoneypotDeleteHoneypotTokensID implements honeypot_delete_honeypot_tokens_id operation.
 	//
 	// Delete a honey token; the planted copy stops alerting.
@@ -1600,8 +1800,14 @@ type Handler interface {
 	InventoryDeleteInventoryAgentsWazuh(ctx context.Context) error
 	// InventoryDeleteInventoryDevicesID implements inventory_delete_inventory_devices_id operation.
 	//
-	// Delete a device from the inventory, along with its findings (409 for the Vedette box itself, which
-	// is always the first device).
+	// Remove a device from the inventory, along with its findings (409 for the Vedette box itself, which
+	// is always the first device). The removal stays: discovery does not add the device again by its
+	// burned-in MAC, or by its address when it has none (GET /inventory/removed). agent=stop (admin) also
+	// stops the osquery agent bound to it: its record goes, so its next call gets node_invalid, and its
+	// token goes too when it was made for this device and no other machine uses it; a token other machines
+	// share is never revoked, the machine is refused when it enrols again with it. agent=keep (default)
+	// leaves the agent running: it adds the device back on its next report, so nothing is kept. 403
+	// forbidden: agent=stop by an operator. Audit inventory.delete names the choice.
 	//
 	// DELETE /inventory/devices/{id}
 	InventoryDeleteInventoryDevicesID(ctx context.Context, params InventoryDeleteInventoryDevicesIDParams) error
@@ -1612,6 +1818,14 @@ type Handler interface {
 	//
 	// DELETE /inventory/devices/{id}/software/{sid}
 	InventoryDeleteInventoryDevicesIDSoftwareSid(ctx context.Context, params InventoryDeleteInventoryDevicesIDSoftwareSidParams) error
+	// InventoryDeleteInventoryRemovedID implements inventory_delete_inventory_removed_id operation.
+	//
+	// Forget a removal: the device comes back under To review the next time a sensor sees it, and its
+	// agent may enrol again. Adding a device by hand at the address of a removal kept by its address does
+	// the same. 404 not_found. Audit inventory.removal_forget.
+	//
+	// DELETE /inventory/removed/{id}
+	InventoryDeleteInventoryRemovedID(ctx context.Context, params InventoryDeleteInventoryRemovedIDParams) error
 	// InventoryDeleteInventorySnmpDevicesID implements inventory_delete_inventory_snmp_devices_id operation.
 	//
 	// Remove the SNMP settings of one device and its secrets; what it said stays in the inventory; its
@@ -1715,6 +1929,12 @@ type Handler interface {
 	//
 	// GET /inventory/possible-same
 	InventoryGetInventoryPossibleSame(ctx context.Context) (*InventoryGetInventoryPossibleSameOK, error)
+	// InventoryGetInventoryRemoved implements inventory_get_inventory_removed operation.
+	//
+	// The devices a person removed that discovery keeps out, newest first.
+	//
+	// GET /inventory/removed
+	InventoryGetInventoryRemoved(ctx context.Context) (*InventoryGetInventoryRemovedOK, error)
 	// InventoryGetInventorySensors implements inventory_get_inventory_sensors operation.
 	//
 	// Sensors of this box only (multiple sites not supported yet).
@@ -1763,8 +1983,15 @@ type Handler interface {
 	// INV-6c); a later edit of the version or product makes it an ordinary correction; DELETE clears it.
 	// Audit inventory.mark_not_installed. The device is matched again. 400 bad_edit (nothing to change;
 	// not_installed with another field; not_installed on a row a person added, which DELETE removes),
-	// bad_version, bad_pkg_version, unknown_product, incomplete_product, bad_product. 409
-	// duplicate_software; 409 box_device (not_installed on the box's own software).
+	// bad_version, bad_pkg_version, unknown_product, incomplete_product, bad_product, not_a_package (a
+	// package release on a line that is no distribution package, SoftwareLine.package_line false, unless
+	// the text itself is a distribution's release). 409 duplicate_software; 409 box_device (not_installed
+	// on the box's own software); 409 contradicts_device (the version differs from the release the device
+	// itself states: its agent, its SNMP answer, the OS it states over LLDP; the message names it; send
+	// confirm to keep the version); 409 version_read (version "" with no package release on a line a
+	// source reads a release of: an entry without a version never hides what a source reads, so the clear
+	// is refused; the message names the reading, who read it and when). An edit that changes nothing
+	// writes nothing: changed false.
 	//
 	// PATCH /inventory/devices/{id}/software/{sid}
 	InventoryPatchInventoryDevicesIDSoftwareSid(ctx context.Context, req *InventoryPatchInventoryDevicesIDSoftwareSidReq, params InventoryPatchInventoryDevicesIDSoftwareSidParams) (*InventoryPatchInventoryDevicesIDSoftwareSidOK, error)
@@ -2210,9 +2437,9 @@ type Handler interface {
 	// NotifyPostNotifyNoticesIDSend implements notify_post_notify_notices_id_send operation.
 	//
 	// Send now a vulnerability alert that no channel delivered (History, Not sent): written again from its
-	// findings as they are now, queued on every channel that is on whatever its minimum severity, quiet
-	// hours or grouping; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent)
-	// or channel_not_ready.
+	// findings as they are now, queued on every channel that is on whatever its minimum severity or quiet
+	// hours; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent) or
+	// channel_not_ready.
 	//
 	// POST /notify/notices/{id}/send
 	NotifyPostNotifyNoticesIDSend(ctx context.Context, params NotifyPostNotifyNoticesIDSendParams) (*NotifyPostNotifyNoticesIDSendOK, error)
@@ -2266,6 +2493,13 @@ type Handler interface {
 	//
 	// PUT /notify/rules
 	NotifyPutNotifyRules(ctx context.Context, req *NotifyPutNotifyRulesReq) (*NotifyPutNotifyRulesOK, error)
+	// NotifyPutNotifyTriggers implements notify_put_notify_triggers operation.
+	//
+	// Save which kinds of event send an alert and from which severity (a trigger left out keeps its rule);
+	// audited with each change. 400 unknown_trigger, duplicate_trigger or bad_min.
+	//
+	// PUT /notify/triggers
+	NotifyPutNotifyTriggers(ctx context.Context, req *NotifyPutNotifyTriggersReq) (*NotifyPutNotifyTriggersOK, error)
 	// ReportsGetReportsDefinition implements reports_get_reports_definition operation.
 	//
 	// The report definition: name, options, section switches, recipients and the key of its schedule.
@@ -2693,7 +2927,9 @@ type Handler interface {
 	ScanPostScansCredentialedIDTest(ctx context.Context, params ScanPostScansCredentialedIDTestParams) (*ScanPostScansCredentialedIDTestOK, error)
 	// ScanPostScansRuns implements scan_post_scans_runs operation.
 	//
-	// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked).
+	// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen
+	// device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when
+	// none has anything.
 	//
 	// POST /scans/runs
 	ScanPostScansRuns(ctx context.Context, req *ScanPostScansRunsReq) (*ScanPostScansRunsCreated, error)

@@ -57,7 +57,7 @@ func (u notifyUsers) EmailCodeUsers(ctx context.Context) (int, error) {
 }
 
 // notifyDevices implements notify.DeviceDirectory over the inventory: the device as the Devices page names it, with its
-// address when that is not the name already, so a notice says "byn (192.168.142.181)" and not an asset id.
+// address when that is not the name already, so a notice says "srv01 (10.142.0.181)" and not an asset id.
 type notifyDevices struct{ inv *inventory.Service }
 
 func (a notifyDevices) DeviceName(ctx context.Context, assetID string) (string, bool, error) {
@@ -269,6 +269,17 @@ func (w *hitRows) Write(p []byte) (int, error) {
 // listen on 127.0.0.1, which notify refuses as an SMTP server (in a container loopback is core itself).
 var notifySMTPLoopback bool
 
+// incidentResolvedSince is notify's ResolvedSince for a module that holds back repeats of an incident key (ids, logs, honeypot): whether the
+// incident an event would count on was resolved at or after since with none of its key open. False while notify is off.
+func incidentResolvedSince(d *deps) func(ctx context.Context, event string, data any, since time.Time) (bool, error) {
+	return func(ctx context.Context, event string, data any, since time.Time) (bool, error) {
+		if d.Reg != nil && !d.Reg.Enabled(notify.ModuleID) {
+			return false, nil
+		}
+		return newNotify(d).ResolvedSince(ctx, event, data, since)
+	}
+}
+
 func newNotify(d *deps) *notify.Service {
 	notifyMu.Lock()
 	defer notifyMu.Unlock()
@@ -282,8 +293,12 @@ func newNotify(d *deps) *notify.Service {
 		c.Devices = notifyDevices{d.Inventory}
 	}
 	c.Hits = notifyHits{d}
+	c.Sessions = notifyHits{d}
 	c.Findings = notifyFindings{d} // d.Findings and the feeds store are built after notify: read when asked
 	c.Signals = notifySignals{d}
+	// The daily summary's count of new findings with no sign of exploitation; the AI answers waiting for review and the tokens of the
+	// AI's research of CVEs are wired by the module that keeps them (SummarySources.AIReview, AITokens).
+	c.Summary = notify.SummarySources{Updates: notifyUpdates(d), Exposure: notifyExposureNews(d)}
 	if d.Reg != nil { // a nil *modreg.Registry inside the interface would not compare equal to nil, and OnChange would panic
 		c.Modules = d.Reg
 	}
@@ -296,6 +311,11 @@ func newNotify(d *deps) *notify.Service {
 	}
 	if d.Bus != nil {
 		svc.Subscribe(d.Bus) // handlers ignore events while the module is off; the box lives as long as the process
+	}
+	if d.Schedules != nil {
+		if err := d.Schedules.Register(svc.ScheduleOwner()); err != nil { // the daily summary's time (INV-32)
+			panic("vedette: " + err.Error()) // the owner is a constant of the package: registered once per database
+		}
 	}
 	notifyServices[d.DB] = svc
 	return svc
@@ -355,4 +375,65 @@ func homeFirstRun(svc *notify.Service) func(ctx context.Context, since time.Time
 		}
 		return out, nil
 	}
+}
+
+// SourceHits implements notify.HitSessions over the same export: the hits of src from through to, oldest first, without test hits,
+// at most limit (a trap session is minutes long; the honeypot caps its hits per source and hour).
+func (h notifyHits) SourceHits(ctx context.Context, src string, from, to time.Time) ([]notify.SessionHit, error) {
+	if h.d.Honeypot == nil {
+		return nil, errors.New("honeypot is not ready")
+	}
+	w := &sourceRows{src: src, limit: 500}
+	if err := h.d.Honeypot.ExportHits(ctx, from, to, w); err != nil {
+		return nil, err
+	}
+	return w.out, nil
+}
+
+// sourceRows reads the JSON lines ExportHits writes, keeping the hits of one source address, one line held at a time (maxHitRow).
+type sourceRows struct {
+	src   string
+	limit int
+	out   []notify.SessionHit
+	part  []byte
+}
+
+func (w *sourceRows) Write(p []byte) (int, error) {
+	n := len(p)
+	for len(p) > 0 {
+		i := bytes.IndexByte(p, '\n')
+		if i < 0 {
+			if len(w.part)+len(p) > maxHitRow {
+				return 0, errors.New("honeypot hit row too long")
+			}
+			w.part = append(w.part, p...)
+			break
+		}
+		w.part = append(w.part, p[:i]...)
+		var row struct {
+			ID      string          `json:"id"`
+			TS      string          `json:"ts"`
+			Kind    string          `json:"kind"`
+			Service *string         `json:"service"`
+			Label   string          `json:"label"`
+			SrcIP   string          `json:"src_ip"`
+			IsTest  json.RawMessage `json:"is_test"`
+		}
+		if json.Unmarshal(w.part, &row) == nil && row.SrcIP == w.src && !jsonTrue(row.IsTest) && len(w.out) < w.limit {
+			at, _ := time.Parse(time.RFC3339Nano, row.TS)
+			hit := notify.SessionHit{ID: row.ID, At: at, Kind: row.Kind, Label: row.Label}
+			if row.Service != nil {
+				hit.Service = *row.Service
+			}
+			w.out = append(w.out, hit)
+		}
+		w.part, p = w.part[:0], p[i+1:]
+	}
+	return n, nil
+}
+
+// jsonTrue is a JSON value that says yes: true or a number other than 0 (SQLite keeps a flag as an integer).
+func jsonTrue(v json.RawMessage) bool {
+	s := string(bytes.TrimSpace(v))
+	return s == "true" || (s != "" && s != "0" && s != "false" && s != "null" && s != "0.0")
 }

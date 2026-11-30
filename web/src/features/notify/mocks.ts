@@ -13,7 +13,7 @@ import { identityStore, isLinked } from '@/features/response/state'
 import { CHANNEL_TYPES, FIELDS, OWN_TEXT, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { OAUTH_HOST, emailBinding, emailProvider, isOAuth, isUserSignin, savedFor } from './emailProviders'
-import type { Approver, Channel, ChannelInput, ChannelType, EmailSignin, Grouping, HistoryItem, Incident, IncidentDetail, IncidentStatus, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
+import type { AlertTrigger, AlertTriggerView, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
 
 const SEV: Record<Severity, string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' }
 
@@ -31,10 +31,17 @@ const channels = collection<StoredChannel[]>('notify_channels', () => [
   { type: 'email', configured: true, enabled: true, fields: { host: 'smtp.acme.example', port: '587', security: 'starttls', username: 'alerts@acme.example', from: 'alerts@acme.example', to: 'it@acme.example, director@acme.example' }, secret: 'MatKhauMau-m3Tz', min_severity: 'high', approvals: true, approvers: [{ user_id: 'u-admin', address: 'admin@acme.example' }], last_test: { at: daysAgo(6), ok: true, detail: 'Test email sent to it@acme.example, director@acme.example.' } },
   blank('webhook'),
 ], () => CHANNEL_TYPES.map(blank))
-const rules = collection<{ quiet: Quiet; grouping: Grouping }>('notify_rules', () => ({
+const rules = collection<{ quiet: Quiet }>('notify_rules', () => ({
   quiet: { enabled: true, from: '22:00', to: '06:30', allow_critical: true },
-  grouping: { enabled: true, window_min: 60 },
 }))
+// Alert triggers: the box's defaults (modules/notify/triggers.go defaultTriggers), the stored rule over them.
+const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium']] as const)
+  .map(([id, on, min]) => ({ id, on, min, default_on: on, default_min: min }))
+const triggers = collection<AlertTriggerView[]>('notify_triggers', () => TRIGGER_DEFAULTS.map((t) => ({ ...t })))
+// The vulnerability trigger: on or off only (a finding alerts only when exploited in the wild, always Critical).
+const vulnTrigger = collection<{ on: boolean; default_on: boolean }>('notify_vuln_trigger', () => ({ on: true, default_on: true }))
+const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen' }
+const triggerWords = (t: AlertTrigger) => (!t.on ? 'off' : t.min === 'low' ? 'on' : `on from ${t.min}`)
 
 // Vulnerability notices: messages about a finding. They are not incidents; the finding page shows them (slot finding.panels) and Settings, Alert channels, History lists them.
 interface Notice { id: string; finding_ids: string[]; cves: string[]; product: string; created_at: string; sends: SendRecord[] }
@@ -94,6 +101,14 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
       action: 'Open Logs and look at this connection. If nobody expected this device to talk to that address, take it off the network and ask its user what it was doing.',
       sends: [], handled_by: 'system', handled_at: daysAgo(5), note: null, resolved_reason: 'Closed by Vedette: no new activity for 7 days.', first_run_summary: true,
       not_sent: { reason: 'first_run_summary', text: 'Not sent on its own: it was in the first-run summary sent at 10:00.' } },
+    // Long names and failed email, to check the list at 1280 px: a hostname with a domain, a range of times, an email that failed
+    // Extra rows for the sample UI only (make dev); the tests count the incidents above.
+    ...(import.meta.env.MODE === 'test' ? [] : ['File token Passwords', 'File token Payroll-2026', 'File token VPN-setup', 'SSH trap', 'FTP trap', 'URL token Router admin']).map((what, n): StoredIncident => {
+      const t = daysAgo(0, 3 + n)
+      return { id: `al-long-${n}`, kind: 'trap', attempt: false, link: '/honeypot', title: `10.0.0.118 opened the ${what}`, asset_ids: ['sales-laptop-07.corp.example.com'], severity: 'critical', status: 'new', first_seen: n === 5 ? p(t, -1) : t, last_seen: t, count: n + 1,
+        what: 'A machine opened a trap.', action: 'Take the machine off the network.',
+        sends: [s(`sd-long-${n}`, 'email', 'it@acme.example', plus(t, 4), false, 'The SMTP server rejected the login (code 535).')], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null }
+    }),
   ]
 }, () => [])
 
@@ -216,7 +231,7 @@ const googleKeyOk = (raw: string) => {
     return k.type === 'service_account' && typeof k.client_email === 'string' && EMAIL_RE.test(k.client_email) && typeof k.private_key === 'string' && /^-----BEGIN (RSA )?PRIVATE KEY-----/.test(k.private_key)
   } catch { return false }
 }
-const SECRET_NAME: Record<string, string> = { password: 'Enter the password or API key', token_as_user: 'Enter the server API token', microsoft_oauth: 'Enter the client secret', google_oauth: 'Choose the service account key', microsoft_user: 'Sign in with Microsoft', google_user: 'Sign in with Google' }
+const SECRET_NAME: Record<string, string> = { password: 'Enter the password or API key', token_as_user: 'Enter the server API token', microsoft_oauth: 'Enter the client secret', microsoft_graph: 'Enter the client secret', google_oauth: 'Choose the service account key', microsoft_user: 'Sign in with Microsoft', google_user: 'Sign in with Google' }
 // eslint-disable-next-line no-control-regex
 const ONE_LINE = /^[^\u0000-\u001f\u007f]+$/
 
@@ -284,9 +299,11 @@ function validateEmail(f: Record<string, string>, secret: string, cur: StoredCha
     const bad = signinFieldError(prov.id, f.tenant_id ?? '', f.client_id ?? ''); if (bad) return bad
     if (!has) return needSecret(prov.auth === 'google_user' ? 'Sign in with Google first.' : 'Sign in with Microsoft first.')
   } else if (isOAuth(prov.auth)) {
-    if (pinned && host.toLowerCase().replace(/\.$/, '') !== pinned) return fail(400, 'bad_host', `This sign-in sends its token only to ${pinned}. Enter ${pinned} as the SMTP server.`)
+    const graph = prov.auth === 'microsoft_graph'
+    if (pinned && host.toLowerCase().replace(/\.$/, '') !== pinned) return fail(400, 'bad_host', graph ? `Microsoft Graph sends its token only to ${pinned}. Choose the Microsoft Graph provider again.` : `This sign-in sends its token only to ${pinned}. Enter ${pinned} as the SMTP server.`)
+    if (graph && (port !== 443 || f.security !== 'ssl')) return fail(400, 'bad_port', 'Microsoft Graph is reached over HTTPS on port 443. Choose the Microsoft Graph provider again.')
     if (!EMAIL_RE.test((f.username ?? '').trim())) return fail(400, 'bad_username', 'Enter the mailbox Vedette sends as, for example alerts@company.com.')
-    if (prov.auth === 'microsoft_oauth') {
+    if (prov.auth === 'microsoft_oauth' || graph) {
       const tenant = (f.tenant_id ?? '').trim()
       if (!GUID_RE.test(tenant) && !DOMAIN_RE.test(tenant)) return fail(400, 'bad_tenant_id', 'The tenant ID is the Directory (tenant) ID of the app registration, for example 72f988bf-86f1-41af-91ab-2d7cd011db47, or your domain such as company.onmicrosoft.com.')
       if (!GUID_RE.test((f.client_id ?? '').trim())) return fail(400, 'bad_client_id', 'The client ID is the Application (client) ID of the app registration, for example 0a1b2c3d-4e5f-6789-abcd-ef0123456789.')
@@ -650,7 +667,7 @@ export const handlers = [
   http.get(`${API}/notify/channels`, () => {
     const denied = guard('admin'); if (denied) return denied
     const cur = channels.get()
-    return HttpResponse.json({ channels: CHANNEL_TYPES.map((t) => pub(cur.find((c) => c.type === t) ?? blank(t))), ...rules.get(), email_code_users: emailCodeUserCount() })
+    return HttpResponse.json({ channels: CHANNEL_TYPES.map((t) => pub(cur.find((c) => c.type === t) ?? blank(t))), ...rules.get(), triggers: triggers.get(), vulnerability_trigger: vulnTrigger.get(), email_code_users: emailCodeUserCount() })
   }),
 
   http.put(`${API}/notify/channels/:type`, async ({ params, request }) => {
@@ -675,8 +692,8 @@ export const handlers = [
       // only the fields the provider uses (channels.go emailFields): tenant and client IDs are Microsoft 365's; Postmark's username is its token
       const auth = emailProvider(fields.provider)!.auth
       if (!fields.provider) delete fields.provider
-      if (auth !== 'microsoft_oauth' && auth !== 'microsoft_user') delete fields.tenant_id
-      if (!['microsoft_oauth', 'microsoft_user', 'google_user'].includes(auth)) delete fields.client_id
+      if (!['microsoft_oauth', 'microsoft_graph', 'microsoft_user'].includes(auth)) delete fields.tenant_id
+      if (!['microsoft_oauth', 'microsoft_graph', 'microsoft_user', 'google_user'].includes(auth)) delete fields.client_id
       if (auth === 'token_as_user') delete fields.username
     }
     const zalo = type === 'zalo-personal'
@@ -780,15 +797,45 @@ export const handlers = [
 
   http.put(`${API}/notify/rules`, async ({ request }) => {
     const denied = guard('admin'); if (denied) return denied
-    const b = await body<{ quiet: Quiet; grouping: Grouping }>(request)
-    const q = b.quiet, g = b.grouping
+    const b = await body<{ quiet: Quiet }>(request)
+    const q = b.quiet
     if (!q || !HM.test(q.from) || !HM.test(q.to)) return fail(400, 'bad_time', 'Enter quiet hours like 22:00.')
     if (q.enabled === true && q.from === q.to) return fail(400, 'bad_quiet', 'The start and end times must not be the same.')
-    if (!g || ![15, 60, 240].includes(g.window_min)) return fail(400, 'bad_window', 'The grouping window must be 15, 60 or 240 minutes.')
-    const next = { quiet: { enabled: q.enabled === true, from: q.from, to: q.to, allow_critical: q.allow_critical === true }, grouping: { enabled: g.enabled === true, window_min: g.window_min } }
+    const next = { quiet: { enabled: q.enabled === true, from: q.from, to: q.to, allow_critical: q.allow_critical === true } }
     rules.set(next)
-    audit('notify.rules_save', 'quiet hours and grouping')
+    audit('notify.rules_save', 'quiet hours')
     return HttpResponse.json(next)
+  }),
+
+  http.put(`${API}/notify/triggers`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ triggers?: AlertTrigger[]; vulnerability_trigger?: { on: boolean } }>(request)
+    const list = b.triggers ?? []
+    const seen = new Set<string>()
+    for (const t of list) {
+      if (!(t.id in TRIGGER_NAMES)) return fail(400, 'unknown_trigger', `There is no alert trigger "${t.id}".`)
+      if (seen.has(t.id)) return fail(400, 'duplicate_trigger', `The alert trigger "${t.id}" is listed twice.`)
+      seen.add(t.id)
+      if (!['critical', 'high', 'medium', 'low'].includes(t.min)) return fail(400, 'bad_min', 'The lowest severity must be critical, high, medium or low.')
+    }
+    const cur = triggers.get()
+    const changes: string[] = []
+    const next = cur.map((c) => {
+      const t = list.find((x) => x.id === c.id)
+      if (!t || (t.on === c.on && t.min === c.min)) return c
+      const [from, to] = triggerWords(c) === triggerWords(t) ? [`${triggerWords(c)} (from ${c.min})`, `${triggerWords(t)} (from ${t.min})`] : [triggerWords(c), triggerWords(t)]
+      changes.push(`${TRIGGER_NAMES[c.id]}: ${from} -> ${to}`)
+      return { ...c, on: t.on === true, min: t.min }
+    })
+    const v = vulnTrigger.get()
+    const vNext = b.vulnerability_trigger && b.vulnerability_trigger.on !== v.on ? { ...v, on: b.vulnerability_trigger.on === true } : v
+    if (vNext !== v) changes.push(`vulnerability exploited in the wild: ${v.on ? 'on' : 'off'} -> ${vNext.on ? 'on' : 'off'}`)
+    if (changes.length > 0) {
+      triggers.set(next)
+      vulnTrigger.set(vNext)
+      audit('notify.triggers_save', 'alert triggers', changes.join('; '))
+    }
+    return HttpResponse.json({ triggers: next, vulnerability_trigger: vNext })
   }),
 ]
 

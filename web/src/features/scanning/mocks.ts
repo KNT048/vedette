@@ -11,6 +11,7 @@ import { mockDeviceProgress } from '@/lib/progress'
 import { BOX_ID, inventorySettingsStore, SAFETY_CHANGED, safetyVersion, snmpStore } from '@/features/inventory/mocks'
 import { cidrRange, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from '@/features/inventory/validate'
 import { exposureMockRun, greenboneMock } from '@/features/exposure/mocks'
+import { exposureStepRuns } from './runStepsMock'
 import { lastScanRun, liveScanRuns, runs as scanRunStore } from '@/features/scan/mocks'
 import type { DiscoveryRunInput, Engine, EngineId, EnginePatch, ExclusionAdd, HistoryRun, RangeAdd, Run as RunSchema, RunDetail, RunningJob, RunStatus, Scanning, SafetyInput } from './contract'
 
@@ -126,7 +127,7 @@ function engine(d: Def, running: Run[]): EngineT {
     const g = greenboneMock.view()
     if (g.state === 'unavailable') { state = 'unavailable'; reason = g.reason }
     else if (!g.preflight.ok && !g.enabled) { state = 'unavailable'; reason = g.preflight.reason }
-    else if (g.state === 'starting' || g.state === 'loading') { state = 'starting'; reason = g.reason ?? 'OpenVAS is loading its feed (first time takes about 2 hours).' }
+    else if (g.state === 'starting' || g.state === 'loading') { state = 'starting'; reason = g.reason ?? 'OpenVAS is loading its feed (first time takes 1 to 3 hours).' }
     else if (g.state === 'error') { state = 'error'; reason = g.reason }
     if (running.some((r) => r.engine === 'openvas')) state = 'running'
   }
@@ -249,11 +250,20 @@ export const runsStore = collection<RunRow[]>('core_runs', () => [
       { seq: 2, subject_kind: 'port', subject_id: '203.0.113.10:8444', label: '203.0.113.10:8444', outcome: 'checked_top', note: null },
     ],
     items_total: 2 }),
+  runBase({ id: 'run-m9', module: 'exposure', kind: 'exposure_scan', lane: 'exposure', title: 'Scan of example.com',
+    subject: { kind: 'target', id: 'et-2', label: 'example.com' }, status: 'done', queued_at: minAgo(200), started_at: minAgo(200), ended_at: minAgo(190), updated_at: minAgo(190),
+    items: [
+      { seq: 1, subject_kind: 'address', subject_id: '203.0.113.10', label: 'example.com 203.0.113.10', outcome: 'deep_scanned', note: null },
+      { seq: 2, subject_kind: 'run', subject_id: 'run-m5', label: 'Deep scan of 203.0.113.10 at 09:20', outcome: 'reused',
+        note: "Its ports, services and nmap's scripts at 203.0.113.10 were reused by this scan; this scan ran its own web checks there." },
+    ],
+    items_total: 2 }),
   runBase({ id: 'run-m6', module: 'exposure', kind: 'zap_passive', lane: 'zap', title: 'ZAP passive scan of www.example.com', parent_id: 'run-m5',
     subject: { kind: 'target', id: 'et-1', label: 'www.example.com' }, status: 'done', queued_at: minAgo(290), started_at: minAgo(290), ended_at: minAgo(265), updated_at: minAgo(265) }),
   runBase({ id: 'run-m7', module: 'sensor-active', kind: 'snmp_read', lane: 'snmp', title: 'SNMP read of 3 devices', trigger: 'schedule', requested_by: 'system',
     status: 'stopped', stop_reason: 'Vedette restarted', queued_at: minAgo(2000), started_at: minAgo(2000), ended_at: minAgo(1990), updated_at: minAgo(1990),
     log: [{ ts: minAgo(2000), level: 'info', text: 'Started' }, { ts: minAgo(1990), level: 'warn', text: 'Stopped: Vedette restarted' }] }),
+  ...exposureStepRuns(),
 ].map(withButtons), () => [])
 /** The buttons, by the one rule of core/run: stop while queued, waiting or running; resume while waiting, or stopped with a step left. */
 function withButtons(r: RunRow): RunRow {
@@ -310,7 +320,7 @@ function allRunRows(): RunRow[] {
 }
 /** What the box adds as it reads a run (core/run summary.go): the line of words, the run a queued one waits for, and the buttons of the
  *  person asking (an operator stops and resumes; a LAN sweep resumes for an administrator only). */
-const UNITS: Record<string, string> = { lan_sweep: 'addresses', device_check: 'devices', snmp_read: 'devices', all_ports: 'devices', vuln_check: 'devices' }
+const UNITS: Record<string, string> = { lan_sweep: 'addresses', device_check: 'devices', snmp_read: 'devices', all_ports: 'devices', vuln_check: 'devices', exposure_scan: 'steps' }
 const n = (x: number) => x.toLocaleString('en-US')
 function present(r: RunRow, all: RunRow[]): RunRow {
   const role = currentUser()?.role

@@ -304,12 +304,17 @@ type zapWorld struct {
 	loaded     string // the ruleset of the last nft -f -
 	runCode    int
 	report     []byte // what the run writes as out.json (nil: nothing)
+	passive    []byte // what the run writes as passive.json before it may hang (nil: nothing)
+	runs       int    // podman runs so far
 	linkReport bool   // the run writes out.json as a symlink
 	runGate    chan struct{}
 	runStarted chan struct{}
 	ctr        string // the container vedette-zap: "" none, "ours" (carries the label), "foreign"
 	rmCode     int    // exit code of podman rm (-1: it did not answer within its bound)
 	leaveCtr   bool   // the run's container survives podman run (the client was killed at the limit)
+	runOut     []byte // what podman run prints on stdout
+	plan       string // the plan of the last active run, as the container would read it
+	runArgv    []string
 }
 
 const zapOurNet = `[{"name":"vedette-zap","id":"ab","driver":"bridge","network_interface":"vedette-zap0","created":"2026-11-14T10:00:00Z","subnets":[{"subnet":"10.89.3.0/24","gateway":"10.89.3.1"}],"ipv6_enabled":false,"internal":false,"dns_enabled":false,"labels":{"io.vedette.owner":"vedette-host"},"ipam_options":{"driver":"host-local"}}]`
@@ -456,10 +461,27 @@ func (w *zapWorld) exec(ctx context.Context, name string, stdin io.Reader, args 
 		if w.runStarted != nil {
 			w.runStarted <- struct{}{}
 		}
-		if w.runGate != nil {
-			<-w.runGate
-		}
 		wrk, _ := strings.CutSuffix(args[slices.Index(args, "--volume")+1], ":/zap/wrk:rw,nosuid,nodev,noexec")
+		plan, _ := os.ReadFile(filepath.Join(wrk, zapPlanName)) //nolint:gosec // the test's own work folder
+		if w.passive != nil {                                   // the passive report of a run with its passive pass comes before the active scan
+			if err := os.WriteFile(filepath.Join(wrk, zapPassiveReportName), w.passive, 0o600); err != nil {
+				w.t.Error(err)
+			}
+		}
+		w.mu.Lock()
+		w.plan, w.runArgv = string(plan), slices.Clone(args)
+		w.runs++
+		if w.leaveCtr { // the container runs while podman run does
+			w.ctr = "ours"
+		}
+		w.mu.Unlock()
+		if w.runGate != nil {
+			select { // podman run is killed when its context ends; the container it started may stay (leaveCtr)
+			case <-w.runGate:
+			case <-ctx.Done():
+				return vexec.Result{}, -1, ctx.Err()
+			}
+		}
 		if w.leaveCtr {
 			w.mu.Lock()
 			w.ctr = "ours"
@@ -476,7 +498,7 @@ func (w *zapWorld) exec(ctx context.Context, name string, stdin io.Reader, args 
 				w.t.Error(err)
 			}
 		}
-		return vexec.Result{}, w.runCode, nil
+		return vexec.Result{Stdout: w.runOut}, w.runCode, nil
 	}
 	w.t.Errorf("unexpected call %s", line)
 	return vexec.Result{}, -1, errors.New("unexpected")
@@ -749,6 +771,46 @@ func TestZapBaseline_ADiskTooSmallIsNotPulledInto(t *testing.T) {
 		w.o.zapMu.Unlock()
 		if !strings.Contains(reason, "MiB free") || slices.Contains(w.Calls(), "podman "+strings.Join(zapPullArgv(), " ")) {
 			t.Fatalf("reason %q, calls %q", reason, w.Calls())
+		}
+	})
+}
+
+// zap.prepare fetches the image before the first scan needs it: a missing image's download starts at once (once, however often it
+// is asked while it runs), the command answers without waiting for it, a failed download is said and tried again, and an image on the
+// box is just "ready". It never runs ZAP.
+func TestZapPrepare_FetchesTheImageBeforeTheFirstScan(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		w := newZapWorld(t, Deps{})
+		w.image, w.pullCode = false, 1
+		pulls := func() int {
+			n := 0
+			for _, c := range w.Calls() {
+				if c == "podman "+strings.Join(zapPullArgv(), " ") {
+					n++
+				}
+			}
+			return n
+		}
+		r, err := w.o.zapPrepare(context.Background(), nolog)
+		if err != nil || r.State != api.ZapImagePulling || r.LastError != "" {
+			t.Fatalf("first: %+v %v", r, err)
+		}
+		synctest.Wait() // the download failed
+		w.mu.Lock()
+		w.pullCode = 0
+		w.mu.Unlock()
+		r, err = w.o.zapPrepare(context.Background(), nolog)
+		if err != nil || r.State != api.ZapImagePulling || !strings.Contains(r.LastError, "podman pull failed") {
+			t.Fatalf("after a failed download: %+v %v", r, err)
+		}
+		synctest.Wait() // the second try worked
+		r, err = w.o.zapPrepare(context.Background(), nolog)
+		if err != nil || r.State != api.ZapImageReady {
+			t.Fatalf("after the download: %+v %v", r, err)
+		}
+		if pulls() != 2 || slices.Contains(w.Calls(), "podman run") {
+			t.Fatalf("calls %q", w.Calls())
 		}
 	})
 }

@@ -41,6 +41,33 @@ type WebScanner interface {
 	Baseline(ctx context.Context, t ScanTarget, page WebPage) (WebScan, error)
 }
 
+// ImagePreparer is implemented by a WebScanner whose engine runs from an image the box downloads (ZAP's, about 1.2 GB): PrepareImage
+// starts that download when the image is not on the box and returns without waiting for it. The module asks it when it is switched on
+// and at the box's start with the module on (after an install or an update), so the first scan does not find the image missing.
+type ImagePreparer interface {
+	PrepareImage(ctx context.Context) error
+}
+
+// prepareTimeout bounds one PrepareImage: the host answers at once, the download runs on its side.
+const prepareTimeout = 2 * time.Minute
+
+// PrepareEngines fetches the images of the scan engines while the module is on (ImagePreparer). A failure is logged: a scan whose engine
+// image is still missing then skips that step and says so.
+func (s *Service) PrepareEngines(ctx context.Context) {
+	s.runMu.Lock()
+	off := s.off || s.closed
+	s.runMu.Unlock()
+	p, ok := s.cfg.Web.(ImagePreparer)
+	if off || !ok {
+		return
+	}
+	pctx, cancel := context.WithTimeout(ctx, prepareTimeout)
+	defer cancel()
+	if err := p.PrepareImage(pctx); err != nil {
+		s.cfg.Log.WarnContext(ctx, "exposure: fetching the ZAP image failed; a scan skips the web step until it is on the box", "error", err)
+	}
+}
+
 // PageSkipped is a page the WebScanner did not scan for a reason of this page alone (its name no longer points at the address
 // exposure approved); the scan says why on that page's line and goes on with the next page.
 type PageSkipped struct{ Reason string }
@@ -73,9 +100,25 @@ type WebProbeLog interface {
 	RecordWebProbe(ctx context.Context, p WebProbe) error
 }
 
-// WebScan is what one baseline run produced: ZAP's JSON report as it was written.
+// WebScan is what one run produced: ZAP's JSON report as it was written. CutShort (active scan only) says the active scan reached its
+// time limit before it finished: the report holds what it found until then.
 type WebScan struct {
-	Report []byte
+	Report   []byte
+	CutShort bool
+	// DisruptiveRules (active scan only) are the ZAP plugin ids the host runs only with the disruptive rules, or more strongly with
+	// them (its rule split): an alert of one of them in a pass with the disruptive rules is closed only by another such pass. Empty
+	// (an older host): every alert of a pass with the disruptive rules counts as one of them.
+	DisruptiveRules []string
+	// DisruptiveRefused (active scan only) is set when the step asked for the disruptive rules and the host ran the page without them
+	// (its own checks: no grant of a person's press that holds, or the box's gateway behind carrier-grade NAT or unreadable): the
+	// plain reason. The page then counts as a page of a pass without them.
+	DisruptiveRefused string
+	// SkippedRules (active scan only) are the ZAP plugin ids the host left out of this page, or ran with weaker payloads, because of
+	// the target's deep-scan settings: an alert of one of them is not "gone" from this page.
+	SkippedRules []string
+	// Rules (an active scan run with its page's passive scan, CombinedWebScanner) are the ZAP plugin ids of the active rules it ran:
+	// the report's alerts of other rules are the passive ones of the same run, which the passive step read.
+	Rules []string
 }
 
 // Limits of the passive web scan (INV-24).
@@ -107,8 +150,13 @@ const (
 	notWebTarpit  = "Passive web scan (ZAP) did not run: this address answers on more ports than a normal box exposes, so its web ports cannot be told apart."
 	notWebFail    = "Passive web scan (ZAP) failed, so the page was not checked. The box log has the error."
 	notWebSlow    = "Passive web scan (ZAP) did not finish within 8 minutes, so the page was not checked."
-	notWebUnread  = "Passive web scan (ZAP) returned a report that could not be read, so the page was not checked."
-	notWebNoPage  = "ZAP reported no page at this address (no answer, a different protocol or a blocked request), so nothing was checked there."
+	// notActiveNotRead is a page attacked in one run with its passive scan whose passive report gave no page or could not be read:
+	// the active pass takes only pages the passive scan read, so its active results are not used (and close nothing).
+	notActiveNotRead = "Active web scan (ZAP) ran in the same run as the passive scan, but that run's passive report gave no page that could be read, so its active results are not used."
+	// notWebSlowAhead is notWebSlow of a page whose passive and active scans ran in one ZAP run (CombinedScanTimeout).
+	notWebSlowAhead = "Web scan (ZAP, passive and active rules in one run) did not finish within 25 minutes, so the page was not checked."
+	notWebUnread    = "Passive web scan (ZAP) returned a report that could not be read, so the page was not checked."
+	notWebNoPage    = "ZAP reported no page at this address (no answer, a different protocol or a blocked request), so nothing was checked there."
 )
 
 // WebFindingRow is one ZAP alert on one scanned page (contract.ts WebFinding): a passive rule matched something in the responses.
@@ -128,6 +176,11 @@ type WebFindingRow struct {
 	// zaprules.go: Group is "fix" or "hardening" by content/zap/vedette-baseline.conf; Software the versions ZAP read.
 	Group    string        `json:"group"`
 	Software []WebSoftware `json:"software"`
+	// Pass is "active" for an alert of ZAP's active scan (an attack request showed it), "" for one of the passive baseline.
+	Pass string `json:"pass,omitempty"`
+	// Disruptive (active only) says the alert came from a rule that runs only with the disruptive rules (WebScan.DisruptiveRules) in
+	// a pass that ran them: only another such pass closes its issue.
+	Disruptive bool `json:"disruptive,omitempty"`
 }
 
 var (
@@ -323,6 +376,9 @@ func plainText(s string, n int) string {
 // cleanWebRow is the one check a web finding passes before it is stored (INV-10, INV-24); ok is false for a row that is not one.
 func cleanWebRow(r WebFindingRow) (WebFindingRow, bool) {
 	r.Name, r.PluginID = plainText(r.Name, maxWebName), field(r.PluginID, 12)
+	if r.Pass != passActive {
+		r.Pass, r.Disruptive = "", false
+	}
 	r.Description, r.Solution = plainText(r.Description, maxWebText), plainText(r.Solution, maxWebText)
 	if r.Name == "" || r.PluginID == "" || !slices.Contains(zapRisks, r.Risk) || !slices.Contains(zapConfidences[1:], r.Confidence) {
 		return WebFindingRow{}, false
@@ -510,6 +566,9 @@ func webPages(st ScanTarget, c Content) (pages, skipped []WebPage) {
 		}
 	}
 	for _, w := range web {
+		if st.Skips(w.port) { // a port this target's settings skip gets no page
+			continue
+		}
 		if st.Kind == KindIP {
 			add(WebPage{URL: pageURL(w.tls, w.ip.String(), w.port), Host: w.ip.String(), IP: w.ip, Port: w.port}, w)
 			continue
@@ -577,14 +636,65 @@ func pageURL(tls bool, host string, port int) string {
 	return fmt.Sprintf("%s://%s:%d/", scheme, host, port)
 }
 
+// PathExcluder is implemented by a WebScanner whose ZAP runs leave out the URL path prefixes of ScanTarget.SkipPaths (its spider and
+// its rules never request them). Without it, a scan with paths to skip sends ZAP nothing: its spider follows links wherever they go.
+type PathExcluder interface {
+	ExcludesPaths() bool
+}
+
+// notWebPaths is the line of a ZAP step left out because this box's ZAP cannot leave out the target's web paths to skip.
+const notWebPaths = notSettings + " This target has web paths to skip, and this box's web scan cannot leave them out yet, so it did not run (it follows links wherever they go)."
+
+// addSkippedPaths adds the web paths to skip of a pass on page to list (Content.WebSkippedPaths), each once.
+func addSkippedPaths(list []string, page string, paths []string) []string {
+	for _, p := range paths {
+		if k := siteOf(page) + " " + p; !slices.Contains(list, k) {
+			list = append(list, k)
+		}
+	}
+	return list
+}
+
+// underSkippedPath says one of urls (an issue's evidence) is under a path prefix of prefixes, as the host's excludes match it: the
+// prefix as written, in any case, at the start of the URL's path.
+func underSkippedPath(urls, prefixes []string) bool {
+	for _, raw := range urls {
+		u, err := url.Parse(raw)
+		if err != nil {
+			continue
+		}
+		p := strings.ToLower(u.EscapedPath())
+		if slices.ContainsFunc(prefixes, func(prefix string) bool { return strings.HasPrefix(p, strings.ToLower(prefix)) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// webKeepsPaths says the web scans may run on st: it has no web path to skip, or the web scanner leaves them out.
+func (s *Service) webKeepsPaths(st ScanTarget) bool {
+	if len(st.SkipPaths) == 0 {
+		return true
+	}
+	pe, ok := s.cfg.Web.(PathExcluder)
+	return ok && pe.ExcludesPaths()
+}
+
 // webPassive is the web step of a scan (INV-24), after service identification and before the snapshot is stored: ZAP's baseline on
 // each page webPages lists, one after the other, each page in the probe log first. Without a WebScanner the scan records
 // notSetUpWeb. Like identify it ends the scan only when the run is stopped: a page that failed, was unavailable or whose report could
 // not be read is a "Not checked" line, and the pages already scanned and the rest are kept. A report that could not be read is never
 // "no alerts".
-func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Content, error) {
+//
+// act is the target of the active pass (webActive): a page whose active scan this run takes anyway runs both scans in one ZAP run
+// when the scanner can (aheadCall, CombinedWebScanner), and the active pass then takes its outcome (c.webAhead).
+func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act ScanTarget) (Content, error) {
 	if s.cfg.Web == nil {
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notSetUpWeb})
+		return c, nil
+	}
+	if !s.webKeepsPaths(st) { // its spider would follow links into the paths to skip
+		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: "Passive web scan (ZAP): " + notWebPaths})
 		return c, nil
 	}
 	pages, skipped := webPages(st, c)
@@ -610,6 +720,16 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Con
 		kept = append(kept, p)
 	}
 	pages = kept
+	if len(pages) > 0 { // the ports seen open earlier must still answer (probes.go): a page on a port that stopped answering is not read
+		if !s.beforeEngine(ctx, st, &c, stepKeyZAP, stepNameZAP, "web") {
+			return c, nil
+		}
+		pages = slices.DeleteFunc(pages, func(p WebPage) bool { return s.lostPort(ctx, p.IP.String(), p.Port) })
+		if len(pages) == 0 {
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText("Passive web scan (ZAP) did not run. "+s.lostText(ctx, st, s.observerOf(ctx).lostOf()), maxLineText)})
+			return c, nil
+		}
+	}
 	if len(pages) == 0 {
 		text := fmt.Sprintf(notWebNone, checkedWebPorts(st, c))
 		if gap, why := identificationIncomplete(c); gap && st.Kind == KindIP {
@@ -626,11 +746,44 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Con
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notWebNoLog})
 		return c, nil
 	}
-	var scanned []string
+	var scanned, together []string // together: the pages read in one run with their active scan
 	alerts := 0
 	steps := stepsOf(ctx) // INV-30: each page ZAP is asked for is a call of the ZAP step
+	rs := runStepsOf(ctx)
+	noAhead := false // the host cannot run both scans of a page in one run (ErrNoCombined): the pages run one scan at a time
 	for i, page := range pages {
-		if err := plog.RecordWebProbe(ctx, WebProbe{ID: store.NewID("pb"), IP: page.IP.String(), Port: page.Port, URL: page.URL, Tool: webTool}); err != nil { // LEGAL §3: logged before ZAP starts
+		pst := st
+		if st.Kind == KindDomain { // a page on an address that is an IP target too: that target's web paths to skip apply as well
+			it, found, err := loadTargetByValue(ctx, s.cfg.DB.Reader(), page.IP.Unmap().String())
+			switch {
+			case err != nil:
+				s.cfg.Log.ErrorContext(ctx, "exposure: reading the settings of a page's address failed", "target", st.Value, "page", page.URL, "error", err)
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebFail, maxLineText)})
+				continue
+			case found && it.Deep.Problem != nil:
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+deepSettingsUnread, maxLineText)})
+				continue
+			case found:
+				pst.SkipPaths = intersect(DeepSettings{SkipPaths: st.SkipPaths}, it.Deep).SkipPaths
+			}
+			if !s.webKeepsPaths(pst) { // that target's paths, which this box's ZAP cannot leave out
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebPaths, maxLineText)})
+				continue
+			}
+		}
+		call, ahead := activeCall{}, false
+		if !noAhead {
+			var err error
+			if call, ahead, err = s.aheadCall(ctx, act, pst, page, c.webAheadAt); err != nil {
+				return c, err
+			}
+		}
+		tool, wait, say := webTool, WebScanTimeout, fmt.Sprintf("page %d of %d: %s", i+1, len(pages), page.URL)
+		if ahead {
+			tool, wait, say = call.tool, CombinedScanTimeout, say+" (passive and active rules in one ZAP run)"
+		}
+		rs.say(stepKeyZAP, say)
+		if err := plog.RecordWebProbe(ctx, WebProbe{ID: store.NewID("pb"), IP: page.IP.String(), Port: page.Port, URL: page.URL, Tool: tool}); err != nil { // LEGAL §3: logged before ZAP starts
 			if ctx.Err() != nil {
 				return c, err
 			}
@@ -639,18 +792,20 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Con
 			skipped = append(skipped, pages[i:]...)
 			break
 		}
-		wctx, cancel := context.WithTimeout(ctx, WebScanTimeout)
 		steps.begin(StepZAP, false)
-		res, err := s.cfg.Web.Baseline(wctx, st, page)
-		slow := wctx.Err() != nil
-		cancel()
+		res, slow, err := s.webPage(ctx, pst, page, call, ahead, wait, &c, &noAhead)
 		if err == nil {
 			rows, perr := parseZAPWithRules(res.Report, page.URL) // The rule list applied
+			c.WebSkippedPaths = addSkippedPaths(c.WebSkippedPaths, page.URL, pst.SkipPaths)
 			switch {
 			case perr == nil:
-				c.WebFindings = append(c.WebFindings, rows...)
+				c.WebFindings = mergeWebRows(c.WebFindings, rows)
 				c.WebPages = append(c.WebPages, page.URL)
+				c.webOK = append(c.webOK, page)
 				scanned, alerts = append(scanned, page.URL), alerts+len(rows)
+				if c.webAhead[page.URL] != nil {
+					together = append(together, page.URL)
+				}
 				steps.end(StepZAP, callRan, len(rows), s.clock())
 			case errors.Is(perr, ErrNoPage): // ZAP ran and found no page there
 				c.WebPages = append(c.WebPages, page.URL)
@@ -660,6 +815,9 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Con
 				s.cfg.Log.ErrorContext(ctx, "exposure: unreadable ZAP report", "target", st.Value, "page", page.URL, "error", perr)
 				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebUnread, maxLineText)})
 				steps.end(StepZAP, callFailed, 0, s.clock())
+			}
+			if perr != nil && c.webAhead[page.URL] != nil { // attacked in the same run, but the active pass takes only pages read here
+				c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notActiveNotRead, maxLineText)})
 			}
 			continue
 		}
@@ -676,9 +834,15 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Con
 		switch {
 		case errors.As(err, &un):
 			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText("Passive web scan (ZAP) did not run: "+un.Reason, maxLineText)})
+			if un.Pending { // the engine's image is not on the box yet: the run did not do what it should have, and says so
+				rs.problem("Passive web scan (ZAP) did not run: " + un.Reason)
+			}
 			skipped = append(skipped, pages[i+1:]...) // the same reason holds for the pages not tried: one line, and the pages already scanned stay recorded
 		case errors.As(err, &skip): // this page only: the next pages still run
 			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": passive web scan (ZAP) did not run: "+skip.Reason, maxLineText)})
+			continue
+		case slow && ahead:
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebSlowAhead, maxLineText)})
 			continue
 		case slow:
 			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: clipText(page.URL+": "+notWebSlow, maxLineText)})
@@ -702,8 +866,52 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content) (Con
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: fmt.Sprintf("%s of the web scan are not shown: only %d are kept, the ones to fix first, then the highest risk.", plural(len(c.WebFindings)-maxWebFindings, "alert"), maxWebFindings)})
 	}
 	if len(scanned) > 0 {
+		how := "ZAP baseline: spider and passive rules, no form sent"
+		switch {
+		case len(together) == len(scanned):
+			how = "ZAP: passive rules on the pages of the active scan's spider, in the same run"
+		case len(together) > 0:
+			how = "ZAP: spider and passive rules, no form sent, except on " + strings.Join(together, ", ") + ", read by the active scan's spider in the same run"
+		}
 		c.Checks = append(c.Checks, CheckRow{Kind: "web", At: store.FormatTS(s.clock()), Text: clipText(fmt.Sprintf(
-			"Passive web scan (ZAP baseline: spider and passive rules, no form sent) of %s: %s. %s.", plural(len(scanned), "page"), strings.Join(scanned, ", "), plural(alerts, "alert")), maxLineText)})
+			"Passive web scan (%s) of %s: %s. %s.", how, plural(len(scanned), "page"), strings.Join(scanned, ", "), plural(alerts, "alert")), maxLineText)})
 	}
 	return c, nil
+}
+
+// webPage runs the passive scan of one page and returns its report, whether the run's wait for it ran out, and its error: with ahead,
+// in one ZAP run with the page's active scan (call), whose outcome it keeps in c.webAhead for the active pass; else, or when the host
+// cannot run both in one run (noAhead is then set for the rest of the pass), ZAP's baseline alone, with its own probe-log row.
+func (s *Service) webPage(ctx context.Context, pst ScanTarget, page WebPage, call activeCall, ahead bool, wait time.Duration, c *Content, noAhead *bool) (WebScan, bool, error) {
+	wctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if ahead {
+		start := s.clock()
+		res, act, actErr, err := s.cfg.Web.(CombinedWebScanner).Combined(wctx, call.st, page)
+		if !errors.Is(err, ErrNoCombined) {
+			if err == nil {
+				if actErr == nil && len(act.Rules) == 0 { // without its rules the active report cannot be told from the passive one
+					actErr = errors.New("exposure: the active report of a run with its passive scan came without its rule list")
+				}
+				if c.webAhead == nil {
+					c.webAhead = map[string]*aheadRun{}
+				}
+				c.webAhead[page.URL] = &aheadRun{st: call.st, narrowed: call.narrowed, res: act, err: actErr}
+				if c.webAheadAt.IsZero() {
+					c.webAheadAt = start
+				}
+			}
+			return res, wctx.Err() != nil, err
+		}
+		*noAhead = true // nothing was started: the baseline now, the active scan in the active pass, as before
+		plog, _ := s.cfg.Probes.(WebProbeLog)
+		if err := plog.RecordWebProbe(ctx, WebProbe{ID: store.NewID("pb"), IP: page.IP.String(), Port: page.Port, URL: page.URL, Tool: webTool}); err != nil {
+			return WebScan{}, false, err
+		}
+		cancel()
+		wctx, cancel = context.WithTimeout(ctx, WebScanTimeout)
+		defer cancel()
+	}
+	res, err := s.cfg.Web.Baseline(wctx, pst, page)
+	return res, wctx.Err() != nil, err
 }

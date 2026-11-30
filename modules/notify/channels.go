@@ -226,7 +226,12 @@ func (s *Service) Channels(ctx context.Context) (ChannelsView, error) {
 	if err != nil {
 		return out, err
 	}
-	out.Quiet, out.Grouping = r.Quiet, r.Grouping
+	out.Quiet = r.Quiet
+	ts, err := loadTriggers(ctx, db)
+	if err != nil {
+		return out, err
+	}
+	out.Triggers, out.Vulnerability = triggerViews(ts), vulnView(ts)
 	if out.EmailCodeUsers, err = s.cfg.Users.EmailCodeUsers(ctx); err != nil {
 		return out, fmt.Errorf("notify: count email code users: %w", err)
 	}
@@ -474,7 +479,7 @@ func (s *Service) checkApprovers(ctx context.Context, t channel.Type, in Channel
 	return nil
 }
 
-// emailFields keeps only the fields the email provider uses: the tenant and client IDs belong to Microsoft 365, and Postmark's
+// emailFields keeps only the fields the email provider uses: the tenant and client IDs belong to Microsoft, and Postmark's
 // username is its server token, a secret, so it is never a field.
 func emailFields(fields map[string]string) error {
 	if fields["provider"] == "" {
@@ -484,10 +489,11 @@ func emailFields(fields map[string]string) error {
 	if !ok {
 		return badRequest("bad_provider", "Choose an email provider from the list, or Custom SMTP.")
 	}
-	if auth != channel.AuthMicrosoft && auth != channel.AuthMicrosoftUser {
+	ms := auth == channel.AuthMicrosoft || auth == channel.AuthMicrosoftGraph || auth == channel.AuthMicrosoftUser
+	if !ms {
 		delete(fields, "tenant_id")
 	}
-	if auth != channel.AuthMicrosoft && auth != channel.AuthMicrosoftUser && auth != channel.AuthGoogleUser {
+	if !ms && auth != channel.AuthGoogleUser {
 		delete(fields, "client_id")
 	}
 	if auth == channel.AuthTokenAsUser {
@@ -521,7 +527,7 @@ func (c channelRow) savedFor() string {
 
 // emailSecretName starts the sentence that asks for the secret again.
 var emailSecretName = map[string]string{channel.AuthPassword: "Enter the password or API key", channel.AuthTokenAsUser: "Enter the server API token",
-	channel.AuthMicrosoft: "Enter the client secret", channel.AuthGoogle: "Choose the service account key",
+	channel.AuthMicrosoft: "Enter the client secret", channel.AuthMicrosoftGraph: "Enter the client secret", channel.AuthGoogle: "Choose the service account key",
 	channel.AuthMicrosoftUser: "Sign in with Microsoft", channel.AuthGoogleUser: "Sign in with Google"}
 
 // SaveChannel stores the configuration of one channel (PUT /notify/channels/{type}, PRE-3, INV-1, INV-7, INV-8).
@@ -983,13 +989,13 @@ func (s *Service) TestChannel(ctx context.Context, actor string, t channel.Type)
 
 // ---- rules ----
 
-var (
-	defaultQuiet    = Quiet{Enabled: false, From: "22:00", To: "06:30", AllowCritical: true}
-	defaultGrouping = Grouping{Enabled: true, WindowMin: 60}
-)
+var defaultQuiet = Quiet{Enabled: false, From: "22:00", To: "06:30", AllowCritical: true}
+
+// A stored "grouping" row of an earlier build is ignored: since only findings exploited in the wild alert (INV-32), every finding's alert
+// is critical, which grouping never held, so the rule changed nothing and is gone.
 
 func loadRules(ctx context.Context, q dbtx) (Rules, error) {
-	r := Rules{Quiet: defaultQuiet, Grouping: defaultGrouping}
+	r := Rules{Quiet: defaultQuiet}
 	rows, err := q.QueryContext(ctx, `SELECT key, value FROM notify_setting`)
 	if err != nil {
 		return r, fmt.Errorf("notify: load rules: %w", err)
@@ -1003,8 +1009,6 @@ func loadRules(ctx context.Context, q dbtx) (Rules, error) {
 		switch k {
 		case "quiet":
 			err = json.Unmarshal([]byte(v), &r.Quiet)
-		case "grouping":
-			err = json.Unmarshal([]byte(v), &r.Grouping)
 		}
 		if err != nil {
 			return r, fmt.Errorf("notify: stored rule %s: %w", k, err)
@@ -1013,7 +1017,7 @@ func loadRules(ctx context.Context, q dbtx) (Rules, error) {
 	return r, rows.Err()
 }
 
-// SaveRules stores quiet hours and grouping (PUT /notify/rules, INV-3, INV-5).
+// SaveRules stores quiet hours (PUT /notify/rules, INV-5).
 func (s *Service) SaveRules(ctx context.Context, actor string, r Rules) (Rules, error) {
 	if _, err := minutes(r.Quiet.From); err != nil {
 		return r, badRequest("bad_time", "Enter quiet hours like 22:00.")
@@ -1024,11 +1028,8 @@ func (s *Service) SaveRules(ctx context.Context, actor string, r Rules) (Rules, 
 	if r.Quiet.Validate() != nil {
 		return r, badRequest("bad_quiet", "The start and end times must not be the same.")
 	}
-	if r.Grouping.Validate() != nil {
-		return r, badRequest("bad_window", "The grouping window must be 15, 60 or 240 minutes.")
-	}
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		for k, v := range map[string]any{"quiet": r.Quiet, "grouping": r.Grouping} {
+		for k, v := range map[string]any{"quiet": r.Quiet} {
 			j, err := json.Marshal(v)
 			if err != nil {
 				return fmt.Errorf("notify: encode rule %s: %w", k, err)
@@ -1039,7 +1040,7 @@ func (s *Service) SaveRules(ctx context.Context, actor string, r Rules) (Rules, 
 				return fmt.Errorf("notify: save rule %s: %w", k, err)
 			}
 		}
-		return s.record(ctx, tx, actor, "notify.rules_save", "quiet hours and grouping", "")
+		return s.record(ctx, tx, actor, "notify.rules_save", "quiet hours", "")
 	})
 	return r, err
 }

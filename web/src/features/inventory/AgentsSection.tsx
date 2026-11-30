@@ -50,7 +50,7 @@ function NoBoxAddress() {
   const install = useInstallKind()
   return (
     <Notice tone="warn" role="status" className="mb-0" title={t('agents.noAddress.title')}
-      actions={install === 'container' ? undefined : <Link to="/settings/network?tab=box-address" className="text-sm font-medium text-accent underline-offset-4 hover:underline">{t('agents.boxAddress.change')}</Link>}
+      actions={install === 'container' ? undefined : <Link to="/settings/network?tab=box-address" className="text-sm text-accent underline-offset-4 hover:underline">{t('agents.boxAddress.change')}</Link>}
       info={<><p>{t(install === 'container' ? 'agents.noAddress.container' : 'agents.noAddress.appliance')}</p><p>{t('agents.noAddress.token')}</p></>}>
       <p className="text-ink">{t('agents.noAddress.body')}</p>
     </Notice>
@@ -106,7 +106,7 @@ function PackageTable({ packages }: { packages: OsqueryPackage[] }) {
             <tr key={p.file} className="border-t border-rule align-top">
               <td className="py-1.5 pr-3">
                 <a href={`/api/v1/install/osquery/${encodeURIComponent(p.file)}`} download={p.file} aria-label={t('agents.download.link', { file: p.file })}
-                  className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-accent underline-offset-4 hover:underline">
+                  className="inline-flex items-center gap-1 whitespace-nowrap text-accent underline-offset-4 hover:underline">
                   <Download className="size-3.5 shrink-0" aria-hidden />{p.file}
                 </a>
               </td>
@@ -385,7 +385,7 @@ export function WazuhSection() {
   const on = useModuleEnabled('agent-intake') === true
   const q = useAgents(on)
   return (
-    <Section id="wazuh" title={t('agents.wazuh.title')} description={t('agents.wazuh.intro')} info={t('agents.wazuh.introInfo')} stories={['S-INV-4']}>
+    <Section id="wazuh" label={t('agents.wazuh.title')} description={t('agents.wazuh.intro')} info={t('agents.wazuh.introInfo')} stories={['S-INV-4']}>
       <RequireModule module="agent-intake" fallback={<ModuleOff module="agent-intake">{t('agents.off')}</ModuleOff>}>
         <QueryState query={q}>{(d) => <WazuhCard w={d.wazuh} />}</QueryState>
       </RequireModule>
@@ -430,7 +430,7 @@ function MachinesTable({ nodes, box }: { nodes: AgentNode[]; box: string }) {
   ]
   return (
     <div className="grid gap-1.5">
-      <h4 className="text-sm font-medium">{t('agents.machines.title')}</h4>
+      <h3 className="text-sm font-medium">{t('agents.machines.title')}</h3>
       <p className="max-w-3xl text-meta text-muted">{t('agents.machines.body')}</p>
       {nodes.length ? <DataTable urlKey="agents-machines" caption={t('agents.machines.caption')} data={nodes} columns={columns} /> : <p className="text-meta text-muted">{t('agents.machines.none')}</p>}
     </div>
@@ -469,7 +469,7 @@ export function AgentsSection() {
     ) },
   ]
   return (
-    <Section id="agents" title={t('agents.title')} description={t('agents.description')} info={<><p>{t('agents.descriptionInfo')}</p><p>{t('agents.osquery.introInfo')}</p></>} stories={['S-INV-4']}>
+    <Section id="agents" label={t('agents.title')} description={t('agents.description')} info={<><p>{t('agents.descriptionInfo')}</p><p>{t('agents.osquery.introInfo')}</p></>} stories={['S-INV-4']}>
       <RequireModule module="agent-intake" fallback={<ModuleOff module="agent-intake">{t('agents.off')}</ModuleOff>}>
         <QueryState query={q}>
           {(d) => (
@@ -478,7 +478,7 @@ export function AgentsSection() {
                 <div className="grid gap-2">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="grid gap-1">
-                      <div className="flex items-center gap-1"><h3 className="text-sm font-semibold">{t('agents.page.tokenTitle')}</h3><InfoTip topic={t('agents.page.tokenTitle')}><p>{t('agents.page.tokenBody')}</p><p>{t('agents.page.tokenBodyInfo')}</p></InfoTip></div>
+                      <div className="flex items-center gap-1"><h2 className="text-sm font-semibold">{t('agents.page.tokenTitle')}</h2><InfoTip topic={t('agents.page.tokenTitle')}><p>{t('agents.page.tokenBody')}</p><p>{t('agents.page.tokenBodyInfo')}</p></InfoTip></div>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {/* empty-guard: a toast after the action, not a link or button that leads anywhere */}

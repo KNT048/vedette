@@ -35,6 +35,29 @@ type Settings struct {
 	Tier          Tier `json:"tier"`
 	MonthlyBudget int  `json:"monthly_budget"`
 	RedactPII     bool `json:"redact_pii"`
+	// AutoReadOff switches off the automatic reading of vendor advisories for possible findings after each match pass (on by default,
+	// so a box saved before it existed reads them); a person's "Check with AI" still runs.
+	AutoReadOff bool `json:"auto_read_off,omitempty"`
+	// DailyReads is how many AI calls the automatic reading may make a day (0: DefaultDailyReads).
+	DailyReads int `json:"daily_reads,omitempty"`
+	// ResearchMode is how the research of CVEs escalates: economy, balanced or thorough ("": balanced).
+	ResearchMode string `json:"research_mode,omitempty"`
+	// ResearchShare is the percent of the monthly budget the automatic research may spend (0: DefaultResearchShare).
+	ResearchShare int `json:"research_share,omitempty"`
+}
+
+// The automatic reading's calls a day: the default and the range an administrator may set.
+const (
+	DefaultDailyReads = 300
+	MaxDailyReads     = 5000
+)
+
+// dailyReads is the automatic reading's calls a day.
+func (s Settings) dailyReads() int {
+	if s.DailyReads <= 0 {
+		return DefaultDailyReads
+	}
+	return s.DailyReads
 }
 
 // hookTimeout is the time one after_ai pass or one hook test may take.
@@ -58,6 +81,15 @@ func (s Settings) validate() error {
 	if !ValidMonthlyBudget(s.MonthlyBudget) {
 		return perr("invalid_cap", "The monthly AI budget must be a whole number of tokens from %d to %d.", MinMonthlyBudget, MaxMonthlyBudget)
 	}
+	if s.DailyReads < 0 || s.DailyReads > MaxDailyReads {
+		return perr("invalid_daily_reads", "The automatic reads a day must be a whole number from 1 to %d.", MaxDailyReads)
+	}
+	if s.ResearchMode != "" && !ValidResearchMode(s.ResearchMode) {
+		return perr("invalid_research_mode", "Pick a research mode: economy, balanced or thorough.")
+	}
+	if s.ResearchShare < 0 || s.ResearchShare > maxResearchShare {
+		return perr("invalid_research_share", "The research share must be a whole percent from 1 to %d.", maxResearchShare)
+	}
 	return nil
 }
 
@@ -69,6 +101,9 @@ type Config struct {
 	Log     *slog.Logger
 
 	Clock func() time.Time // nil = time.Now
+	// Sleep waits d on Clock, or until ctx ends (its error then): how the automatic reading keeps its pace. nil = a timer; a test with
+	// its own clock moves it instead.
+	Sleep func(ctx context.Context, d time.Duration) error
 	// Zone returns the IANA name of the box time zone (core_org.timezone). The meter reads it once when the service starts: a
 	// change of zone applies after a restart. nil or empty or unknown = DefaultTimeZone.
 	Zone func(context.Context) string
@@ -176,29 +211,33 @@ func cloneAssign(a Assignments) Assignments {
 // Every change is validated against the router's rules first, then written with its audit row in one transaction, and only then
 // handed to the router, so the router never runs a state the rules forbid (INV-3).
 type Service struct {
-	modelsMu   sync.Mutex             // guards modelsAt (the rate limit of ListModels)
-	modelsAt   map[string][]time.Time // per admin: when the last model-list calls started
-	cfg        Config
-	router     *Router
-	meter      *Meter
-	loc        *time.Location                  // the box time zone: the day of the meter and of "today" in the usage view
-	harness    atomic.Pointer[harness]         // the rules, the hooks and the switches of the built-in hooks in force (slice 4a)
-	skillsOff  atomic.Pointer[map[string]bool] // the skills switched off (slice 4b); never nil after New
-	degraded   string                          // why the saved settings could not be loaded; "" = loaded
-	mu         sync.Mutex                      // serialises changes
-	testSlot   chan struct{}                   // one place: a hook test runs while it holds it, so tests cannot pile up work
-	indexSlot  chan struct{}                   // one place: the documents of the knowledge base are read one at a time (slice 4c)
-	digestSlot chan struct{}                   // one place: a log digest is made by one caller at a time, the next one finds it stored (no tokens twice)
-	queued     atomic.Int64                    // uploads that hold their bytes in memory until they are read
-	indexing   sync.WaitGroup                  // the readers in flight: a test waits for them
-	snap       atomic.Pointer[snapshot]
-	drafts     map[string]draftTest   // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
-	alerted    atomic.Pointer[string] // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
-	news       *newsFetcher           // the box's own fetcher of public pages for CVE news (S-AI-3)
-	fuseMu     sync.Mutex             // guards fuse
-	fuse       map[Job]*fuseWindow    // calls of each job in the current minute (the runaway fuse)
-	pauseMonth string                 // the month the reasons in pauseNoted belong to (fuseMu)
-	pauseNoted map[string]bool        // the reasons of scheduled-job stops already logged this month (fuseMu): one line a month per reason
+	// settingsHook is run after the settings changed (OnSettingsChanged); nil = none
+	settingsHook atomic.Pointer[func()]
+	modelsMu     sync.Mutex             // guards modelsAt (the rate limit of ListModels)
+	modelsAt     map[string][]time.Time // per admin: when the last model-list calls started
+	cfg          Config
+	router       *Router
+	meter        *Meter
+	loc          *time.Location                  // the box time zone: the day of the meter and of "today" in the usage view
+	harness      atomic.Pointer[harness]         // the rules, the hooks and the switches of the built-in hooks in force (slice 4a)
+	skillsOff    atomic.Pointer[map[string]bool] // the skills switched off (slice 4b); never nil after New
+	degraded     string                          // why the saved settings could not be loaded; "" = loaded
+	mu           sync.Mutex                      // serialises changes
+	testSlot     chan struct{}                   // one place: a hook test runs while it holds it, so tests cannot pile up work
+	indexSlot    chan struct{}                   // one place: the documents of the knowledge base are read one at a time (slice 4c)
+	digestSlot   chan struct{}                   // one place: a log digest is made by one caller at a time, the next one finds it stored (no tokens twice)
+	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
+	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
+	snap         atomic.Pointer[snapshot]
+	drafts       map[string]draftTest   // per admin, the last test of settings not saved yet, kept for the profile saved with them; under mu
+	alerted      atomic.Pointer[string] // the break the last alert named (its first bad row, or "tail"): the same break is not raised again until a restart
+	news         *newsFetcher           // the box's own fetcher of public pages for CVE news (S-AI-3)
+	refs         *refFetcher            // the box's own fetcher of a possible CVE's reference pages
+	fuseMu       sync.Mutex             // guards fuse
+	fuse         map[Job]*fuseWindow    // calls of each job in the current minute (the runaway fuse)
+	pauseMonth   string                 // the month the reasons in pauseNoted belong to (fuseMu)
+	pauseNoted   map[string]bool        // the reasons of scheduled-job stops already logged this month (fuseMu): one line a month per reason
+	autoNext     time.Time              // the earliest start of the next automatic reading or identification call (fuseMu, paceAuto)
 }
 
 // New loads the settings and builds the router and the meter. A saved state that the rules refuse is an error: the service does
@@ -209,6 +248,9 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
+	}
+	if cfg.Sleep == nil {
+		cfg.Sleep = sleep
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
@@ -229,7 +271,7 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), digestSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock)}
+	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), digestSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil)}
 	s.harness.Store(h0)
 	none := map[string]bool{}
 	s.skillsOff.Store(&none)
@@ -434,7 +476,18 @@ func (s *Service) apply(ctx context.Context, next *snapshot) error {
 		return fmt.Errorf("ai: apply settings: %w", err)
 	}
 	s.snap.Store(next)
+	s.settingsChanged()
 	return nil
+}
+
+// OnSettingsChanged sets what runs after the AI settings changed (the budget, the research share or mode, the automatic reading, a
+// profile or the job routing): the binary resumes the research worker of findings with it, so a raised budget goes on at once.
+func (s *Service) OnSettingsChanged(fn func()) { s.settingsHook.Store(&fn) }
+
+func (s *Service) settingsChanged() {
+	if fn := s.settingsHook.Load(); fn != nil && *fn != nil {
+		(*fn)()
+	}
 }
 
 func nullable(s string) any {

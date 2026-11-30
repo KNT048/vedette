@@ -1,4 +1,5 @@
-// Mock of the findings model API (contract.ts, "The findings model"): lists grouped by device and by fix, Needs your input,
+// Mock of the findings model API (contract.ts, "The findings model"): lists grouped by device and by fix, the possible findings
+// (possibleMocks.ts), the older Needs your input queue,
 // Handled, a finding's View, handling and Home. Rows live in fnd_finding_model and fnd_question, apart from findingsStore, which the
 // finding page's detail (GET /findings/{id}) and the per-device list (GET /findings?asset=) read; a write on an id of findingsStore
 // passes through to mocks.ts. Every string shown is English.
@@ -10,14 +11,15 @@ import { assetsStore, isOn } from '@/mocks/stores'
 import { SAMPLE_SEVERITY, seedFindingRecords, seedQuestions, type FindingRecord, type QuestionRecord } from '@/mocks/seed/findings'
 import type { Asset } from '@/lib/types'
 import { displayName } from '@/features/inventory/nameOf'
-import { BOX_ID, metaStore } from '@/features/inventory/mocks'
+import { BOX_ID, isQuiet, metaStore, stateOf } from '@/features/inventory/mocks'
 import { openIncidents, sentSince } from '@/features/notify/mocks'
 import { dayAfter, untilOk } from './accept'
+import { checkOfQuestion, possibleCounts } from './possibleMocks'
 import { OPEN_FINDING_STATUSES as OPEN_STATUSES, FINDING_RESOLUTIONS } from '@/lib/statusCodes'
 import { FIRST_TOP, MAX_HANDLE, PAGE_DEFAULT, PAGE_MAX, TREND_DAYS } from './contract'
 import type {
-  CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow,
-  AnsweredList, AnsweredQuestion, InputItem, InputList, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View,
+  Coverage, CveRow, CveSeverity, DeviceCard, DeviceCards, DeviceRef, DeviceStatus, FixBlock, FixCard, FixCards, FixDevice, HandledList, HandledRow,
+  AnsweredList, AnsweredQuestion, InputGroupItem, InputItem, InputList, InputQuestionItem, InputUncheckedItem, InputUnconfirmedItem, OpenStatus, Overview, Resolution, SeverityCounts, StatusCode, StatusCounts, View, PossibleCheckState, PossibleList,
 } from './types'
 
 export const records = collection<FindingRecord[]>('fnd_finding_model', seedFindingRecords, () => [])
@@ -25,17 +27,30 @@ export const questions = collection<QuestionRecord[]>('fnd_question', seedQuesti
 
 /** CVEs the scan's safe checks cover (the sample ones). */
 const SAFE_CHECKS = new Set(['CVE-2024-4577', 'CVE-2022-27593', 'CVE-2026-119977'])
+/** What a vulnerability check of the device can do (the box's scan checkCount, read by GET /scans/targets): its open findings not
+ *  confirmed yet (distinct CVEs), how many of those have a safe check, and how many confirmed ones have one to run again. */
+export function checkCounts(assetId: string): { suspected: number; checkable: number; again: number } {
+  const seen = new Set<string>()
+  const c = { suspected: 0, checkable: 0, again: 0 }
+  for (const r of records.get()) {
+    if (r.asset_id !== assetId || r.state !== 'open' || seen.has(r.cve)) continue
+    seen.add(r.cve)
+    const safe = SAFE_CHECKS.has(r.cve)
+    if (r.verified === 'no') { c.suspected++; if (safe) c.checkable++ } else if (safe) c.again++
+  }
+  return c
+}
 const RESOLUTIONS: readonly Resolution[] = FINDING_RESOLUTIONS
 const NOTE_NEEDED: Resolution[] = ['false_positive', 'not_relevant', 'accepted']
 
 // ---- reading the rows
 
-const assetOf = (id: string): Asset | undefined => assetsStore.get().find((a) => a.id === id)
-const isIgnored = (id: string) => !!metaStore.get()[id]?.ignored_at
-function deviceRef(a: Asset): DeviceRef {
+export const assetOf = (id: string): Asset | undefined => assetsStore.get().find((a) => a.id === id)
+export const isIgnored = (id: string) => !!metaStore.get()[id]?.ignored_at
+export function deviceRef(a: Asset): DeviceRef {
   return { id: a.id, name: displayName(a) || a.software[0]?.display || a.ip || a.kind, ip: a.ip || null, kind: a.kind, added: a.approved, ignored: isIgnored(a.id) }
 }
-const severityOf = (cve: string): CveSeverity | null => SAMPLE_SEVERITY[cve] ?? null
+export const severityOf = (cve: string): CveSeverity | null => SAMPLE_SEVERITY[cve] ?? null
 const statusOf = (r: FindingRecord): StatusCode => (r.state === 'open' ? OPEN_STATUSES[r.layer - 1]! : r.resolution!)
 const layerOf = (s: OpenStatus) => OPEN_STATUSES.indexOf(s) + 1
 const SEV_RANK: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3, none: 4 }
@@ -50,8 +65,8 @@ function expireAccepted() {
   records.update((l) => l.map((r) => (r.resolution === 'accepted' && r.accepted_until! < t
     ? { ...r, ...unhandled, reopened: { why: 'acceptance_expired', at: nowIso(), by: null }, events: [...r.events, event('system', 'acceptance_expired')] } : r)))
 }
-const unhandled = { state: 'open' as const, resolution: null, via: null, resolved_by: null, resolved_at: null, note: null, accepted_until: null, from_version: null, to_version: null }
-const event = (actor: string, kind: FindingRecord['events'][number]['kind'], extra: Partial<FindingRecord['events'][number]> = {}) =>
+export const unhandled = { state: 'open' as const, resolution: null, via: null, resolved_by: null, resolved_at: null, note: null, accepted_until: null, from_version: null, to_version: null }
+export const event = (actor: string, kind: FindingRecord['events'][number]['kind'], extra: Partial<FindingRecord['events'][number]> = {}) =>
   ({ ts: nowIso(), actor, kind, layer: null, resolution: null, via: null, note: null, ...extra })
 
 /** The rows on devices that still exist (a removed device takes its findings with it). */
@@ -80,21 +95,22 @@ const mostUrgent = (l: FindingRecord[]) => [...l].sort((a, b) => a.layer - b.lay
 
 function block(l: FindingRecord[]): FixBlock {
   const top = mostUrgent(l)
-  return { fix: { ...top.fix }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map(cveRow) }
+  return { fix: { channel: 'public' as const, ...top.fix }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map(cveRow) }
 }
 const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m }
 /** Urgency first, then the most findings, then the name: the order of cards and blocks. */
 const byUrgency = (a: { layer: number; n: number; name: string }, b: { layer: number; n: number; name: string }) => a.layer - b.layer || b.n - a.n || a.name.localeCompare(b.name)
 
-/** The device badge: the most urgent open status with its distinct CVEs, else needs_input when only the queue has items for it. */
+/** The device badge: the most urgent open status with its distinct CVEs, else possible with its possible CVEs. */
 export function deviceStatus(assetId: string): DeviceStatus {
   const open = rows().filter((r) => r.asset_id === assetId && r.state === 'open')
   if (open.length) {
     const layer = Math.min(...open.map((r) => r.layer))
     return { code: OPEN_STATUSES[layer - 1]!, count: new Set(open.filter((r) => r.layer === layer).map((r) => r.cve)).size }
   }
-  const n = inputItems().filter((i) => i.device.id === assetId).length
-  return n ? { code: 'needs_input', count: n } : null
+  const c = possibleCounts(assetId)
+  const n = c.possible + c.older_build
+  return n ? { code: 'possible', count: n, ...(c.older_build ? { older_build: c.older_build } : {}) } : null
 }
 
 function card(asset: Asset, l: FindingRecord[]): DeviceCard {
@@ -111,19 +127,55 @@ function inputItems(): InputItem[] {
       const layer = Math.min(...l.map((r) => r.layer))
       return { kind: 'device_not_added', id: `device:${l[0]!.asset_id}`, device: deviceRef(l[0]!.asset), status: { code: OPEN_STATUSES[layer - 1]!, count: new Set(l.filter((r) => r.layer === layer).map((r) => r.cve)).size }, findings: l.length }
     })
+  // the devices of To review with no open finding: one card for all of them, last, as the server lists it
+  const withFindings = new Set(all.filter((r) => r.state === 'open').map((r) => r.asset_id))
+  const rest = assetsStore.get().filter((a) => !a.approved && a.id !== BOX_ID && visible(a.id) && !isQuiet(a) && !withFindings.has(a.id)).length
+  const group: InputItem[] = rest > 0 ? [{ kind: 'devices_not_added', id: 'devices_not_added', count: rest }] : []
   const unconfirmed = all.filter((r) => r.state === 'open' && r.layer <= 4 && r.verified === 'no' && visible(r.asset_id)).sort((a, b) => a.layer - b.layer || bySeverity(a, b))
-    .map((r): InputItem => ({ kind: 'unconfirmed', id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: OPEN_STATUSES[r.layer - 1] as 'exploited',
+    .map((r): InputUnconfirmedItem => ({ kind: 'unconfirmed', id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: OPEN_STATUSES[r.layer - 1] as 'exploited',
       severity: severityOf(r.cve), basis: r.basis, safe_check: SAFE_CHECKS.has(r.cve) }))
   const assets = new Map(assetsStore.get().map((a) => [a.id, a]))
-  const asked = questions.get().filter((x) => !x.answered && assets.has(x.asset_id) && visible(x.asset_id)).sort((a, b) => b.cves - a.cves || a.asked_at.localeCompare(b.asked_at))
-    .map((x): InputItem => ({ kind: 'question', id: x.id, question: x.kind, device: deviceRef(assets.get(x.asset_id)!), software: x.software, cve: x.cve, cves: x.cves,
+  // the CVEs waiting for the distribution live in their own group, not here (the server's distroPendingQuestion)
+  const asked = questions.get().filter((x) => !x.answered && assets.has(x.asset_id) && visible(x.asset_id) && !x.undecided?.reason.startsWith('distro_')).sort((a, b) => b.cves - a.cves || a.asked_at.localeCompare(b.asked_at))
+    .map((x): InputQuestionItem => ({ kind: 'question', id: x.id, question: x.kind, device: deviceRef(assets.get(x.asset_id)!), software: x.software, cve: x.cve, cves: x.cves,
       asked_at: x.asked_at, url: x.url, command: x.command, choices: x.choices, cve_list: x.cve_list ?? [], fixes: x.fixes ?? [], line: x.line ?? null,
-      versions_listed: x.versions_listed ?? false }))
+      versions_listed: x.versions_listed ?? false, attribute: x.attribute ?? null }))
   // a device a person added that Vedette knows nothing to check by: no installed software line and no OS beyond a scan's fingerprint guess
   const unchecked = assetsStore.get().filter((a) => a.approved && a.id !== BOX_ID && visible(a.id) && !(a.origin === 'manual' && !a.hostname && !a.ip) &&
     !a.software.some((s) => !s.not_installed) && (!a.os || (a.os.source === 'nmap' && !a.os.value.includes('(build '))))
-    .map((a): InputItem => ({ kind: 'device_unchecked', id: `unchecked:${a.id}`, device: deviceRef(a) }))
-  return [...notAdded, ...unchecked, ...unconfirmed, ...asked]
+    .map((a): InputUncheckedItem => ({ kind: 'device_unchecked', id: `unchecked:${a.id}`, device: deviceRef(a) }))
+  return [...notAdded, ...groupNeeds([...unchecked, ...unconfirmed, ...asked]), ...group]
+}
+
+/** One card per device: its questions grouped by software line (the CVEs of a line counted once), with its unconfirmed findings and its
+ *  "cannot check" item, as the server groups the queue. */
+function groupNeeds(items: (InputQuestionItem | InputUnconfirmedItem | InputUncheckedItem)[]): InputItem[] {
+  const cards = new Map<string, Extract<InputItem, { kind: 'device_needs' }>>()
+  const lines = new Map<string, { g: InputGroupItem; cves: Set<string> }>()
+  const card = (d: DeviceRef) => {
+    let c = cards.get(d.id)
+    if (!c) { c = { kind: 'device_needs', id: `needs:${d.id}`, device: d, entries: [] }; cards.set(d.id, c) }
+    return c
+  }
+  for (const it of items) {
+    const c = card(it.device)
+    if (it.kind !== 'question') { c.entries.push(it); continue }
+    const key = it.software ? `${it.device.id}|${it.software.id}` : it.id
+    let l = lines.get(key)
+    if (!l) {
+      l = { g: { kind: 'software_group', id: `sw:${it.software?.id ?? it.id}`, software: it.software, cves: 0, questions: [] }, cves: new Set() }
+      lines.set(key, l)
+      c.entries.push(l.g)
+    }
+    if (it.cve) l.cves.add(it.cve)
+    for (const v of it.cve_list) l.cves.add(v)
+    if (!it.cve && !it.cve_list.length) l.g.cves += Math.max(it.cves, 1)
+    l.g.questions.push(it)
+  }
+  for (const l of lines.values()) l.g.cves = Math.max(l.g.cves + l.cves.size, 1)
+  const order = ['version_needed', 'not_comparable', 'platform', 'package_release', 'older_line', 'no_range_data']
+  for (const l of lines.values()) l.g.questions.sort((a, b) => order.indexOf(a.question) - order.indexOf(b.question) || b.cves - a.cves)
+  return [...cards.values()]
 }
 
 function view(r: FindingRecord & { asset: Asset }): View {
@@ -135,9 +187,9 @@ function view(r: FindingRecord & { asset: Asset }): View {
     verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at },
     handled: r.state === 'handled' ? { resolution: r.resolution!, via: r.via!, by: r.resolved_by!, at: r.resolved_at!, note: r.note, accepted_until: r.accepted_until, from_version: r.from_version, to_version: r.to_version } : null,
     reopened: r.state === 'open' && r.reopened ? { by: null, ...r.reopened } : null,
-    fix: { ...r.fix },
+    fix: { channel: 'public' as const, ...r.fix },
     same_cve: same.map((x) => ({ id: x.id, software: x.software, status: statusOf(x) })),
-    first_seen: r.first_seen, last_seen: r.last_seen, events: r.events,
+    first_seen: r.first_seen, last_seen: r.last_seen, events: r.events, ai_check: r.ai_check ?? null, identity: r.identity ?? null,
   }
 }
 
@@ -187,9 +239,14 @@ export function fixCards(p: URLSearchParams): FixCards {
   const l = filtered(p)
   const cards = [...groupBy(l, (r) => r.fix.key).values()].map((g): FixCard => {
     const top = mostUrgent(g)
-    const items = [...groupBy(g, (r) => r.asset_id).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length }))
+    const others = (d: typeof g) => { // the line's other steps, the most findings first, as the backend's otherSteps
+      const sw = mostUrgent(d).software?.id
+      const rest = sw ? l.filter((r) => r.asset_id === d[0]!.asset_id && r.software?.id === sw && r.fix.key !== top.fix.key) : []
+      return [...groupBy(rest, (r) => r.fix.key).values()].sort((a, b) => b.length - a.length || a[0]!.fix.key.localeCompare(b[0]!.fix.key)).map((x) => ({ channel: 'public' as const, ...x[0]!.fix }))
+    }
+    const items = [...groupBy(g, (r) => r.asset_id).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, others: others(d) }))
       .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.device.name }, { layer: layerOf(b.status), n: b.findings, name: b.device.name }))
-    return { fix: { ...top.fix }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: items.length, findings: g.length, severity: severityCounts(g), items }
+    return { fix: { channel: 'public' as const, ...top.fix }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: items.length, findings: g.length, severity: severityCounts(g), items }
   }).sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.fix.product }, { layer: layerOf(b.status), n: b.findings, name: b.fix.product }))
   return { items: slice(cards), total: cards.length, findings: l.length }
 }
@@ -205,13 +262,17 @@ function handledList(p: URLSearchParams): HandledList {
   const l = rows().filter((r) => r.state === 'handled' && !isIgnored(r.asset_id) && matches(r, q) && (!res || res.includes(r.resolution!)) && (!device || r.asset_id === device)
     && (!from || r.resolved_at! >= from) && (!to || r.resolved_at! <= to))
     .sort((a, b) => b.resolved_at!.localeCompare(a.resolved_at!) || a.id.localeCompare(b.id))
-  return { items: slice(l.map((r): HandledRow => ({ id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: r.resolution!, severity: severityOf(r.cve), handled: view(r).handled! }))), total: l.length }
+  // Vedette's corrections of its own match are left out unless asked for, and counted either way (the backend's HandledFilter.Corrections)
+  const correction = (r: (typeof l)[number]) => r.via === 'data_corrected' && r.resolved_by === 'system'
+  const corrections = l.filter(correction).length
+  const shown = p.get('corrections') === 'true' ? l : l.filter((r) => !correction(r))
+  return { items: slice(shown.map((r): HandledRow => ({ id: r.id, cve: r.cve, device: deviceRef(r.asset), software: r.software, status: r.resolution!, severity: severityOf(r.cve), handled: view(r).handled! }))), total: shown.length, corrections }
 }
 
 export function overview(): Overview {
   const open = openRows()
   const assets = assetsStore.get().filter((a) => !isIgnored(a.id))
-  const byStatus = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0, needs_input: 0 }
+  const byStatus = { under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: 0, possible: 0 }
   for (const a of assets) { const s = deviceStatus(a.id); if (s) byStatus[s.code] += 1 }
   // devices with open findings by their most urgent status, the box included (it carries no badge on the real box)
   const affected = statusCounts([...groupBy(open, (r) => r.asset_id).values()].map(mostUrgent))
@@ -228,8 +289,10 @@ export function overview(): Overview {
   const notifyOn = isOn('notify')
   return {
     open: { findings: open.length, by_status: statusCounts(open) },
-    devices: { total: assets.length, not_added: assets.filter((a) => !a.approved).length, by_status: byStatus, affected },
-    input: inputItems().length,
+    // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count
+    devices: { total: assets.filter((a) => stateOf(a) === 'added').length, not_added: assets.filter((a) => stateOf(a) === 'review').length, by_status: byStatus, affected },
+    input: inputItems().filter((i) => i.kind !== 'devices_not_added').length,
+    possible: possibleCounts(),
     first, trend, trend_start: dayOf(new Date(Date.now() - (TREND_DAYS - 1) * 864e5).toISOString()),
     alerts: notifyOn ? { ...sentSince(new Date(Date.now() - 7 * 864e5).toISOString()), days: 7 } : null,
     incidents: notifyOn ? openIncidents() : null,
@@ -259,12 +322,38 @@ export const modelHandlers = [
     const q = (p.get('q') ?? '').trim().toLowerCase()
     // the server's search: the device's name or address, the software's name or the CVE id contains q
     const has = (v?: string | null) => !!v && v.toLowerCase().includes(q)
-    const items = inputItems().filter((i) => (!device || i.device.id === device)
-      && (!q || has(i.device.name) || has(i.device.ip) || ('software' in i && has(i.software?.name)) || ('cve' in i && has(i.cve))))
+    // the grouped card names no device: not in a queue of one device or a search
+    const inside = (item: object): boolean => {
+      const e = item as { software?: { name: string } | null; cve?: string | null; questions?: object[]; entries?: object[] }
+      return has(e.software?.name) || has(e.cve) || !!e.questions?.some(inside) || !!e.entries?.some(inside)
+    }
+    const items = inputItems().filter((i) => i.kind === 'devices_not_added' ? !device && !q : (!device || i.device.id === device)
+      && (!q || has(i.device.name) || has(i.device.ip) || inside(i)))
     return { items: slice(items), total: items.length } satisfies InputList
   })),
   http.get(`${API}/findings/handled`, ({ request }) => read(() => handledList(query(request)))),
   http.get(`${API}/findings/overview`, () => read(overview)),
+  // possible findings: the sample box has none yet, and no AI profile to check them with
+  http.get(`${API}/findings/possible`, () => read(() => ({ items: [], total: 0, counts: { possible: 0, older_build: 0, distro_pending: 0, distro_pending_exploited: 0, deferred: 0, proposals: 0, researched: 0, unchecked: 0, settled: 0, causes: { vendor_silent: 0, page_unreadable: 0, needs_reading: 0, ai_unsure: 0, ai_budget: 0, identity_unproven: 0, version_needed: 0, pending_nvd: 0, needs_person: 0, distro_silent: 0 } } }) satisfies PossibleList)),
+  http.get(`${API}/findings/possible/audit`, () => read(() => ({ groups: [] }))),
+  // Settings → Diagnostics: the coverage of the sample box's last match pass (illustrative counts)
+  http.get(`${API}/findings/coverage`, () => guard('admin') ?? HttpResponse.json({
+    at: nowIso(), devices: 12, lines: 2140, pairs: 47940, outside_window: 3,
+    decided: [{ by: 'distro', affected: 412, not_affected: 39870 }, { by: 'nvd', affected: 96, not_affected: 5310 }, { by: 'cna', affected: 21, not_affected: 1288 },
+      { by: 'vendor_line', affected: 6, not_affected: 64 }, { by: 'person', affected: 2, not_affected: 11 }, { by: 'ai_confirmed', affected: 1, not_affected: 9 }, { by: 'platform_list', affected: 0, not_affected: 9 }],
+    possible: [
+      { cause: 'version_needed', count: 418, details: [{ detail: 'no_version', count: 402 }, { detail: 'platform_unknown', count: 16 }] },
+      { cause: 'needs_reading', count: 402, details: [{ detail: 'version_scheme_mismatch', count: 211 }, { detail: 'exact_releases_only', count: 117 }, { detail: 'product_not_named', count: 74 }] },
+      { cause: 'other_distro_silent', count: 31, details: [] },
+    ],
+    identity: [{ method: 'stated', lines: 1795 }, { method: 'catalogue', lines: 61 }, { method: 'record', lines: 23 }, { method: 'metadata', lines: 6 }, { method: 'ai', lines: 49 }, { method: 'ai_family', lines: 5 }, { method: 'none', lines: 207 }],
+    no_fix: [],
+  } satisfies Coverage)),
+  http.get(`${API}/findings/possible/check`, () => read(() => ({ ready: false, reason: 'The preview has no AI profile to check possible findings with.', run: null }) satisfies PossibleCheckState)),
+  http.post(`${API}/findings/possible/check`, () => guard('operator') ?? fail(409, 'ai_unavailable', 'The preview has no AI profile to check possible findings with.')),
+  http.post(`${API}/findings/possible/confirm`, () => guard('operator') ?? HttpResponse.json({ confirmed: 0 })),
+  http.post(`${API}/findings/possible/:id/confirm`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
+  http.post(`${API}/findings/possible/checks/:key/reject`, () => guard('operator') ?? fail(404, 'not_found', 'No such proposal: it was answered, rejected or the evidence changed.')),
   http.get(`${API}/findings/:id/view`, ({ params }) => {
     const denied = guard('viewer'); if (denied) return denied
     const r = one(String(params.id))
@@ -297,6 +386,19 @@ export const modelHandlers = [
     return HttpResponse.json({ handled: change.length, skipped: found.length - change.length })
   }),
 
+  // Not this product: every open finding resting on the same AI identification of the same software closes as the person's correction
+  http.post(`${API}/findings/:id/identity/reject`, ({ params }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const r = one(String(params.id))
+    if (!r?.identity) return fail(404, 'not_found', 'This finding does not rest on the AI\'s identification of its software.')
+    const same = (x: FindingRecord) => x.state === 'open' && x.identity?.product === r.identity!.product && x.identity.vendor === r.identity!.vendor && x.software?.name === r.software?.name
+    const ids = rows().filter(same).map((x) => x.id)
+    const user = who(), at = nowIso()
+    patch(ids, (x) => ({ ...x, state: 'handled', resolution: 'not_relevant', via: 'data_corrected', resolved_by: user, resolved_at: at,
+      events: [...x.events, event(user, 'handled', { note: `A person said this software is not ${r.identity!.title}.` })] }))
+    if (ids.length) audit('findings.ai_identity_rejected', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" is not ${r.identity.title} (${r.identity.vendor}:${r.identity.product}), as the AI chose; applies to every device with it`)
+    return HttpResponse.json({ ok: true })
+  }),
   http.post(`${API}/findings/:id/reopen`, async ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied
     const r = one(String(params.id))
@@ -355,8 +457,8 @@ export const modelHandlers = [
       const id = finding
       records.update((l) => [...l, {
         id, asset_id: x.asset_id, cve: x.cve!, software: x.software, verified: 'person', basis: 'person', verified_by: user, verified_at: at,
-        fix: { key: `${x.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown', product: x.software?.name ?? x.cve!, version: null, ref: null, url: x.url },
-        ...unhandled, layer: 5, urgency_at: at, reasons: [], internet: null, first_seen: at, last_seen: at, reopened: null,
+        fix: { key: `${x.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown', product: x.software?.name ?? x.cve!, version: null, ref: null, channel: 'public', url: x.url },
+        ...unhandled, layer: 5 as const, urgency_at: at, reasons: [], internet: null, first_seen: at, last_seen: at, reopened: null,
         events: [event(user, 'created', { note: note || null }), event(user, 'confirmed', { note: note || null })],
       }])
     }
@@ -373,9 +475,55 @@ export const modelHandlers = [
     const l = questions.get().filter((x) => x.answered && assets.has(x.asset_id) && !isIgnored(x.asset_id) && (!device || x.asset_id === device))
       .sort((a, b) => b.answered!.at.localeCompare(a.answered!.at))
     const items: AnsweredQuestion[] = page(p)(l).map((x) => ({ id: x.id, question: x.kind, device: deviceRef(assets.get(x.asset_id)!), software: x.software,
-      cve: x.cve, cves: x.cves, answer: 'not_affected', by: x.answered!.by, at: x.answered!.at }))
+      cve: x.cve, cves: x.cves, answer: 'not_affected', by: x.answered!.by, at: x.answered!.at, check: checkOfQuestion(x) }))
     return { items, total: l.length } satisfies AnsweredList
   })),
+
+  http.post(`${API}/findings/questions/ignore`, async ({ request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const b = await body<{ device: string; software?: string; note: string }>(request)
+    if (typeof b.device !== 'string' || !b.device || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
+    const user = who(), at = nowIso()
+    const hit = (q: { id: string; asset_id: string; answered?: unknown; kind: string; software: { id: string } | null }) =>
+      !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software)
+    const n = questions.get().filter(hit).length
+    if (!n) return fail(404, 'not_found', 'This device has no open question to ignore.')
+    questions.update((l) => l.map((q) => (hit(q) ? { ...q, answered: { by: user, at } } : q)))
+    audit('findings.questions_ignored', b.software ?? b.device, `${n} questions on ${b.device} answered not affected${b.note.trim() ? `: ${b.note.trim()}` : ''}`)
+    return HttpResponse.json({ answered: n })
+  }),
+
+  http.post(`${API}/findings/questions/accept-risk`, async ({ request }) => {
+    const denied = guard('admin'); if (denied) return denied
+    const b = await body<{ device: string; software?: string; question?: string; note: string; until: string }>(request)
+    if (typeof b.device !== 'string' || !b.device || typeof b.note !== 'string' || b.note.length > 500) return fail(400, 'invalid', 'The request is not valid.')
+    const note = b.note.trim()
+    if (note.length < 3) return fail(400, 'note_required', 'Write why this is a false positive, not relevant or an accepted risk (at least 3 characters) so the next person understands.')
+    if (!untilOk(String(b.until ?? ''))) return fail(400, 'bad_until', 'Accept the risk until a date from tomorrow up to one year from today.')
+    const user = who(), at = nowIso()
+    const hit = (q: { id: string; asset_id: string; answered?: unknown; kind: string; software: { id: string } | null }) =>
+      !q.answered && q.kind !== 'nothing_to_check' && q.asset_id === b.device && (!b.software || q.software?.id === b.software) && (!b.question || q.id === b.question)
+    const qs = questions.get().filter(hit)
+    if (!qs.length) return fail(404, 'not_found', 'Nothing is open on this device or software to accept the risk of.')
+    const made = qs.filter((q) => q.cve).map((q) => ({
+      id: newId('fv'), asset_id: q.asset_id, cve: q.cve!, software: q.software, verified: 'person' as const, basis: 'person' as const, verified_by: user, verified_at: at,
+      fix: { key: `${q.software?.name.toLowerCase() ?? 'unknown'}|unknown|`, kind: 'unknown' as const, product: q.software?.name ?? q.cve!, version: null, ref: null, channel: 'public' as const, url: q.url },
+      ...unhandled, layer: 5 as const, urgency_at: at, reasons: [], internet: null, first_seen: at, last_seen: at, reopened: null,
+      state: 'handled' as const, resolution: 'accepted' as const, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: b.until as string,
+      events: [event(user, 'created', { note }), event(user, 'confirmed', { note }), event(user, 'handled', { resolution: 'accepted', via: 'person', note })],
+    }))
+    // a device or line scope also takes the open findings already there, confirmed or suspected
+    const swept = (r: { state: string; asset_id: string; software: { id: string } | null }) =>
+      !b.question && r.state === 'open' && r.asset_id === b.device && (!b.software || r.software?.id === b.software)
+    const nSwept = records.get().filter(swept).length
+    records.update((l) => [...l.map((r) => (swept(r)
+      ? { ...r, state: 'handled' as const, resolution: 'accepted' as const, via: 'person' as const, resolved_by: user, resolved_at: at, note, accepted_until: b.until as string,
+        events: [...r.events, event(user, 'handled', { resolution: 'accepted', via: 'person', note })] } : r)), ...made])
+    questions.update((l) => l.filter((q) => !hit(q)))
+    const total = made.length + nSwept
+    audit('findings.risk_accepted_in_bulk', b.software ?? b.device, `risk accepted on ${b.device} until ${b.until}: ${qs.length} questions answered affected, ${total} findings accepted: ${note}`)
+    return HttpResponse.json({ questions: qs.length, findings: total })
+  }),
 
   http.post(`${API}/findings/questions/:id/unanswer`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied

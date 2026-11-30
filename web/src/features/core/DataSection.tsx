@@ -22,6 +22,9 @@ import { useAccount, useBoxBackups, useDownloadBackup, useDownloadKey, usePurge,
 import { useInstallKind, useModuleAvailable } from '@/lib/modules'
 import { useScope } from '@/lib/v1'
 import { ContainerBackup, InstallPending } from './ContainerOnly'
+import { RestoreFile } from './RestoreFile'
+import { RestartSlow } from './RestartSlow'
+import { useRestartWait } from './useRestartWait'
 import type { BoxBackup } from './types'
 import { dayOf, fmtDateTime, fmtTime } from '@/lib/format'
 import { errMsg, useGate } from './parts'
@@ -81,7 +84,7 @@ export default function DataSection() {
 
   return (
     <>
-      <PageHeader title={t('data.title')} meta={install === 'container' ? t('container.data.meta') : t('data.meta')} info={install === 'container' ? t('container.data.metaInfo') : t('data.metaInfo')} stories={['S-CORE-1']} />
+      <PageHeader title={t('settings.data')} meta={install === 'container' ? t('container.data.meta') : t('data.meta')} info={install === 'container' ? t('container.data.metaInfo') : t('data.metaInfo')} stories={['S-CORE-1']} />
       {install === 'container' ? <ContainerBackup /> : install === 'appliance' ? (
         <>
           <Section id="backup" title={t('data.backup.title')} description={t('data.backup.desc')} info={t('data.backup.info')}>
@@ -231,11 +234,15 @@ function BackupDownload({ disabled, title }: { disabled: boolean; title?: string
   )
 }
 
-/** Backups the helper keeps on the box and Restore (S-CORE-1): the dialog says what is replaced and that a copy of the current data is kept first. */
+/** Backups the helper keeps on the box and Restore (S-CORE-1), and Restore from a file for a backup downloaded earlier: the dialogs say what is replaced and that a copy of the current data is kept first. */
 function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) {
   const { t } = useTranslation('core')
   const list = useBoxBackups()
-  const run = useRestoreRun().data
+  const runQ = useRestoreRun()
+  const run = runQ.data
+  // Vedette restarts during the run: the shared waiting rule says when it is back, and takes the person to sign in when the
+  // restored data does not know this browser's session (the restore is over then).
+  const wait = useRestartWait(run?.status === 'running', runQ.error, 'restore')
   const restore = useRestore()
   const me = useMe().data
   const [pick, setPick] = useState<BoxBackup | null>(null)
@@ -267,11 +274,13 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
   ]
   return (
     <div className="grid gap-3">
+      <RestoreFile disabled={disabled || running} title={title} />
       {run ? (
         <p role="status" className={run.status === 'done' || run.status === 'running' ? 'text-sm' : 'text-sm text-danger'}>
           {run.status === 'failed' ? t('data.restore.failed', { error: run.error ?? '' }) : t(`data.restore.${run.status}`, { when })}
         </p>
       ) : null}
+      <RestartSlow wait={wait} />
       {list.isSuccess ? (
         <DataTable urlKey="restore-points" data={rows} columns={columns} caption={t('data.restore.title')} pageSize={20} empty={t('data.restore.empty')}
           mobileRow={(b) => (

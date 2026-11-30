@@ -11,6 +11,13 @@ type Package struct {
 	Version string `json:"version"`
 	Arch    string `json:"arch"`
 	Source  string `json:"source"`
+	// Who built it (added later; an older host sends none of them): the domain of its Maintainer's address (never the name or the
+	// address), the host of its Homepage, and the Origin label and host of the apt archive whose list holds this version ("" when
+	// none does, or archives of different Origins do).
+	MaintainerDomain string `json:"maintainer_domain,omitempty"`
+	HomepageHost     string `json:"homepage_host,omitempty"`
+	Archive          string `json:"archive,omitempty"`
+	RepoHost         string `json:"repo_host,omitempty"`
 }
 
 // PackagesState is the body of GET /v1/state/packages: the packages whose files are on the box (dpkg status installed,

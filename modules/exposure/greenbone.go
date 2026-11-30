@@ -64,6 +64,10 @@ type GreenboneProbe struct {
 	PortList string
 	Config   string
 	Note     string
+	// Result is "" at the row's first write, before the task starts (the probe log reads it as sent, no answer yet). The second write
+	// with the same ID completes the row with how the scan ended: matched (it reported results), not_matched (it scanned and reported
+	// none) or not_run (it never started scanning); a scan that failed, was stopped or whose results were discarded keeps "".
+	Result string
 }
 
 // GreenboneProbeLog is implemented by the ProbeLog of Config.Probes next to the template and web probes: the row must be written
@@ -88,7 +92,7 @@ type KEVEntry struct {
 }
 
 // GreenboneRow is one result of Greenbone's report (contract.ts GreenboneResult): severity (CVSS 0.1 to 10), the test's name, the port
-// ("443/tcp", "general/tcp"; "" when it gave none that reads as one), QoD (70 to 100), the CVE ids the test names, Greenbone's advice
+// ("443/tcp", "general/tcp"; "" when it gave none that reads as one), QoD (70 to 100; an allowlisted configuration fact any), the CVE ids the test names, Greenbone's advice
 // (clipped) and the test's OID. IP is the scanned address.
 type GreenboneRow struct {
 	IP       string   `json:"ip"`
@@ -99,6 +103,9 @@ type GreenboneRow struct {
 	CVEs     []string `json:"cves"`
 	Solution string   `json:"solution"`
 	OID      string   `json:"oid"`
+	// Description is what the result says, for its issue's detail only (not stored in the snapshot): the test's summary, the
+	// detection result on this host, the insight, the affected software and the impact (gmpDescription).
+	Description string `json:"-"`
 }
 
 // Limits and timing of the deep scan (INV-25).
@@ -153,7 +160,7 @@ const (
 	GBUnavailable = "unavailable" // no GreenboneHost on this box
 	GBOff         = "off"
 	GBStarting    = "starting"
-	GBLoading     = "loading" // the feed loads (the first time about 2 hours): a phase, not a hang
+	GBLoading     = "loading" // the feed loads (the first time 1 to 3 hours): a phase, not a hang
 	GBReady       = "ready"
 	GBError       = "error"
 )
@@ -162,15 +169,20 @@ const (
 const (
 	NotAvailableGreenbone = "OpenVAS is not available on this box."
 	notGBOff              = "Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page."
+	notGBSettings         = "OpenVAS: " + NotBySettings
 	notGBProof            = "OpenVAS did not scan: the proof of this IP (its token file or reverse DNS name) was not found just now."
 	notGBDomain           = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
 	// notGBNoDeep: a domain with accepted terms whose deep scan reached no address this run.
 	notGBNoDeep   = "OpenVAS did not scan: no address of this domain's names got the deep scan this run."
-	notGBStarting = "OpenVAS did not scan: it is still starting."
-	notGBLoading  = "OpenVAS did not scan: it is loading its feed (the first time takes about 2 hours)."
+	notGBStarting = "OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan."
+	notGBLoading  = "OpenVAS did not scan: it is loading its feed (the first time takes 1 to 3 hours); it will run in the next scan once it is ready."
 	notGBGate     = "OpenVAS did not scan: this IP can no longer be scanned (it was removed, paused, no longer verified or needs the scan confirmed again), so nothing was sent."
-	notGBNoLog    = "OpenVAS did not scan: the probe log is not available, and nothing is sent without it."
-	notGBSlow     = "OpenVAS did not finish within 90 minutes, and what it had found by then could not be read, so its results are not shown."
+	// notGBNotOwn: the address is not the box's own proven IP (no sighting inside its days, or a typed IP without its scope), so
+	// OpenVAS, which has no fence of its own on the host, gets nothing (INV-13).
+	notGBNotOwn      = "OpenVAS did not scan: this IP is not the box's own proven address (the box has not seen it as its address within the last 90 days, or it is a typed IP without its proof), so nothing was sent."
+	notGBNoLog       = "OpenVAS did not scan: the probe log is not available, and nothing is sent without it."
+	notGBFactsUnread = "OpenVAS's configuration facts (password logins, TRACE, certificate and key exchange notes) could not be read this time; its other results are shown."
+	notGBSlow        = "OpenVAS did not finish within 90 minutes, and what it had found by then could not be read, so its results are not shown."
 	// notGBPartial and notGBPartialNone: the cap stopped the task and its report was read: the rows found by then are shown.
 	notGBPartial     = "OpenVAS was stopped after 90 minutes; these are the results it had found by then."
 	notGBPartialNone = "OpenVAS was stopped after 90 minutes; by then it had found no result with QoD 70 or more. Finding nothing is not proof the services are not affected."
@@ -188,7 +200,7 @@ const (
 	notGBFail         = "OpenVAS failed, so its results are not shown. The box log has the error."
 	notGBUnread       = "OpenVAS returned an answer that could not be read, so its results are not shown."
 	notGBNotCompared  = "The CVEs OpenVAS named were not compared with the list of exploited vulnerabilities: that comparison is not set up on this box yet."
-	gbLoadingReason   = "OpenVAS is loading its feed (first time takes about 2 hours)"
+	gbLoadingReason   = "OpenVAS is loading its feed (first time takes 1 to 3 hours)"
 	gbNotAnswering    = "OpenVAS does not answer on its socket. Turn it off and on again to restart it."
 	gbAuthFailed      = "Vedette could not sign in to OpenVAS (GMP): it refused the login the box set for it. If OpenVAS has finished loading its feed, turn it off and on again so the box sets the login again."
 	gbUnreadable      = "OpenVAS answered in a way Vedette could not read."
@@ -740,6 +752,9 @@ func (s *Service) greenbonePlan(ctx context.Context, st ScanTarget) (run bool, l
 	if !st.Mode.Full { // Greenbone's checks are covered by the testing terms only
 		return false, notGBTerms, nil
 	}
+	if !st.Mode.OpenVAS { // the target's settings turned OpenVAS off
+		return false, notGBSettings, nil
+	}
 	if st.Kind == KindIP && st.Typed { // a typed IP: the proof is looked for again (the cached live result of this scan) before OpenVAS starts
 		t, err := loadTarget(ctx, s.cfg.DB.Reader(), st.ID)
 		if err != nil {
@@ -840,6 +855,10 @@ type gbOutcome struct {
 	state  string          // GreenboneRun.State after the step
 	addrs  []GreenboneAddr // a domain's: the state of each address
 	stop   *GreenboneStop  // why a stopped step was stopped (GreenboneRun.Stop)
+	// missed are the lines of an OpenVAS scan that was due and did not get going (queued for 90 minutes, ended before it scanned, the
+	// engine not available, no probe log): the run ends partly done with them. Nothing to scan (gbPortsLine) and a refusal of the
+	// gate, the terms, the own IP or the domain fence are decisions, not misses: a plain skip.
+	missed []string
 }
 
 // gbRunOf is the state of OpenVAS over several addresses of a domain: stopped, else ended, else partial, else done, else failed,
@@ -854,11 +873,12 @@ func gbRunOf(states []string) string {
 }
 
 // gbPorts is what OpenVAS checks on ip: the TCP ports this run found open there (the surface scan and service
-// identification), ascending, without repeats; a row an earlier scan left (not seen, not checked) is not one.
-func gbPorts(rows []PortRow, ip netip.Addr) []int {
+// identification), ascending, without repeats; a row an earlier scan left (not seen, not checked) is not one, nor a port the
+// target's settings skip.
+func gbPorts(rows []PortRow, ip netip.Addr, skip []int) []int {
 	var out []int
 	for _, p := range rows {
-		if ipKey(p.IP) == ip.String() && p.Port >= 1 && p.Port <= 65535 && p.Misses == 0 && !p.Unchecked && !slices.Contains(out, p.Port) {
+		if ipKey(p.IP) == ip.String() && p.Port >= 1 && p.Port <= 65535 && p.Misses == 0 && !p.Unchecked && !slices.Contains(out, p.Port) && !slices.Contains(skip, p.Port) {
 			out = append(out, p.Port)
 		}
 	}
@@ -886,6 +906,23 @@ func (s *Service) greenboneStep(ctx context.Context, st ScanTarget, ports []int)
 		return gbOutcome{}, fmt.Errorf("exposure: Greenbone on %q: %w", st.Value, err)
 	}
 	return s.greenboneAt(ctx, st, ip, ports)
+}
+
+// gbOwnNow says that OpenVAS may start on ip, an address without a domain scope: only the box's own IP, proven by the box's sighting
+// of it inside its ValidDays (OwnIPProof, the gate of the address, fail closed); a typed IP never (it reaches OpenVAS only with its
+// live proof as the scope). An IP of the box that the box does not go out through right now (a second Internet line, a router that
+// balances two lines) is scannable by every step for its whole proof window (INV-13), OpenVAS included, as the scan worker's and the
+// host's own-IP fences take it on the same proof.
+func (s *Service) gbOwnNow(ctx context.Context, actor string, ip netip.Addr) (bool, error) {
+	t, ok, err := loadTargetByValue(ctx, s.cfg.DB.Reader(), ip.String())
+	if err != nil || !ok || t.Kind != KindIP {
+		return false, err
+	}
+	if t.Typed { // a typed IP reaches OpenVAS only with its live proof as the domain scope (the host's fence); never bare
+		return false, nil
+	}
+	at, ok, err := s.OwnIPProof(ctx, actor, ip) // the gate of the address: a sighting now renews the proof, and it holds for ValidDays
+	return ok && !at.IsZero(), err
 }
 
 // GreenboneFence is implemented by a GreenboneHost whose host checks the domain fence itself before OpenVAS scans an address of a
@@ -930,6 +967,8 @@ func domainNote(st ScanTarget) string {
 // then carries the domain (and, for an address that is not the box's, its scope, which the host checks through GreenboneFence). ports
 // are the TCP ports this run found open there (gbPorts): OpenVAS checks those only.
 func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr, ports []int) (gbOutcome, error) {
+	// line is a step that did not scan by decision (nothing to scan, or a refusal of the gate, the terms, the own IP or the domain
+	// fence): a plain skip with the reason, not a miss of the run.
 	line := func(text, audit string) (gbOutcome, error) {
 		return gbOutcome{not: []NotCheckedRow{{Kind: "greenbone", Text: clipText(text, maxLineText)}}, audit: audit, state: GBRunNotRun}, nil
 	}
@@ -947,13 +986,28 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 		}
 		return line(notGBGate, "not done: the gate refused")
 	}
-	// The testing terms again: withdrawn meanwhile, nothing is sent; the tick taken back, the deep config, not the disruptive.
-	m := t.mode()
+	// The testing terms again: withdrawn meanwhile, nothing is sent; without the disruptive checks now, the deep config, not the disruptive.
+	m := narrow(t.mode(), t.Deep) // the terms and the target's deep-scan settings as they are now
 	if !m.Full {
 		return line(notGBTerms, "not done: the testing terms are not accepted")
 	}
-	// Never above the run's snapshot: a tick taken back stops the run, a tick added while it runs waits for the next one
-	st.Mode = ScanMode{Full: true, Disruptive: m.Disruptive && st.Mode.Disruptive}
+	if st.Domain == nil { // no domain scope: the host has no fence for OpenVAS, so the core checks the box's own address here (INV-13)
+		own, err := s.gbOwnNow(ctx, st.User, ip)
+		if ctx.Err() != nil {
+			return gbOutcome{}, ctx.Err()
+		}
+		if err != nil {
+			s.cfg.Log.ErrorContext(ctx, "exposure: checking the box's own address before Greenbone failed", "target", st.Value, "ip", ip, "error", err)
+		}
+		if !own {
+			return line(notGBNotOwn, "not done: not the box's own proven IP (no sighting within its 90 days, or a typed IP without its scope)")
+		}
+	}
+	// Never above the run's snapshot: withdrawing the terms stops the run; the disruptive checks added while it runs wait for the next one
+	st.Mode = m.And(st.Mode) // the config follows the groups this allows (levelOf)
+	if !st.Mode.OpenVAS {    // the settings turned OpenVAS off for this target (or the address's IP target) while the run ran
+		return line(notGBSettings, "not done: turned off in the target's settings")
+	}
 	if st.Domain != nil { // An address of a domain that is not the box's: the host checks the fence itself, or nothing is sent
 		f, ok := s.cfg.Greenbone.(GreenboneFence)
 		if !ok {
@@ -969,13 +1023,16 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	}
 	plog, _ := s.cfg.Probes.(GreenboneProbeLog)
 	if plog == nil {
-		return line(notGBNoLog, "not done: no probe log")
+		o, err := line(notGBNoLog, "not done: no probe log")
+		o.missed = []string{notGBNoLog} // due and could not start: a miss of the run
+		return o, err
 	}
 	g := s.gb()
 	g.mu.Lock()
 	poll, limit := g.poll, g.cap
 	g.mu.Unlock()
-	res, err := s.runGreenbone(ctx, limit, st, ip, ports, plog, poll)
+	fu := &factsUnread{}
+	res, err := s.runGreenbone(context.WithValue(ctx, factsUnreadKey{}, fu), limit, st, ip, ports, plog, poll)
 	rows, problems := res.rows, res.problems
 	var out gbOutcome
 	if len(problems) > 0 {
@@ -985,6 +1042,9 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 	add := func(state, text, audit string) (gbOutcome, error) {
 		out.not = append([]NotCheckedRow{{Kind: "greenbone", Text: clipText(text, maxLineText)}}, out.not...)
 		out.audit, out.state = audit, state
+		if state == GBRunNotRun { // it was due and never got going
+			out.missed = append(out.missed, clipText(text, maxLineText))
+		}
 		if len(problems) > 0 {
 			out.audit += "; " + strings.Join(problems, "; ")
 		}
@@ -1033,11 +1093,19 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 			cves[id] = true
 		}
 	}
-	low := 0
+	// A configuration fact is read at any QoD (gmpFacts): it is counted on its own, so "QoD 70 or more" stays true of the rest.
+	low, facts := 0, 0
 	for _, r := range rows {
-		if r.Severity < GreenboneLowBelow {
+		switch {
+		case isFactOID(r.OID):
+			facts++
+		case r.Severity < GreenboneLowBelow:
 			low++
 		}
+	}
+	factText := ""
+	if facts > 0 {
+		factText = " and " + plural(facts, "configuration fact")
 	}
 	out.rows, out.state = rows, GBRunDone
 	how, text, audit := "scanned", "", "done"
@@ -1051,10 +1119,17 @@ func (s *Service) greenboneAt(ctx context.Context, st ScanTarget, ip netip.Addr,
 		how, out.state, text, audit = "partly scanned", GBRunEnded, notGBEnded+res.reason, "ended by OpenVAS"
 	}
 	out.checks = []CheckRow{{Kind: "greenbone", At: store.FormatTS(s.clock()), Text: clipText(fmt.Sprintf(
-		"OpenVAS %s %s from outside without logging in (%s; %s): %s with QoD %d or more (%d high or medium, %s), %s named.",
-		how, ip, levelOf(st.Mode).text, gbPortsText(ports), plural(len(rows), "result"), GreenboneMinQoD, len(rows)-low, plural(low, "hardening note"), plural(len(cves), "CVE")), maxLineText)}}
+		"OpenVAS %s %s from outside without logging in (%s; %s): %s with QoD %d or more (%d high or medium, %s)%s, %s named.",
+		how, ip, levelOf(st.Mode).text, gbPortsText(ports), plural(len(rows)-facts, "result"), GreenboneMinQoD, len(rows)-facts-low, plural(low, "hardening note"), factText,
+		plural(len(cves), "CVE")), maxLineText)}}
 	if text != "" {
 		out.not = append([]NotCheckedRow{{Kind: "greenbone", Text: clipText(text, maxLineText)}}, out.not...)
+	}
+	if l := gbSafeChecksLine(st.Mode); l != "" {
+		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: l})
+	}
+	if fu.failed.Load() {
+		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: notGBFactsUnread})
 	}
 	if len(rows) > maxGreenboneRows {
 		out.not = append(out.not, NotCheckedRow{Kind: "greenbone", Text: fmt.Sprintf("OpenVAS: only the %d highest-severity of %d results are kept.", maxGreenboneRows, len(rows))})
@@ -1154,17 +1229,18 @@ func (s *Service) runGreenbone(ctx context.Context, limit time.Duration, st Scan
 	if target, err = g.createTarget(gctx, name, ip.String(), portList); err != nil {
 		return res, err
 	}
-	if task, err = g.createTask(gctx, name, target, config); err != nil {
+	if task, err = g.createTask(gctx, name, target, config, st.Gentle); err != nil {
 		return res, err
 	}
-	if err := plog.RecordGreenboneProbe(gctx, GreenboneProbe{ID: store.NewID("pb"), IP: ip.String(), Fence: domainNote(st), PortList: gbProbePorts(ports),
-		Config: lv.name + " (" + lv.text + ")", Note: gbNote}); err != nil { // LEGAL §3: logged before the task starts
+	probe := GreenboneProbe{ID: store.NewID("pb"), IP: ip.String(), Fence: domainNote(st), PortList: gbProbePorts(ports), Config: lv.name + " (" + lv.text + ")", Note: gbNote}
+	if err := plog.RecordGreenboneProbe(gctx, probe); err != nil { // LEGAL §3: logged before the task starts
 		if gctx.Err() != nil {
 			return res, gctx.Err()
 		}
 		s.cfg.Log.ErrorContext(ctx, "exposure: writing the Greenbone probe log failed", "target", st.Value, "error", err)
 		return res, errGBNoLog
 	}
+	defer func() { s.gbProbeDone(ctx, plog, probe, gbProbeResult(ctx, res, err)) }()
 	report, err := g.startTask(gctx, task)
 	if err != nil {
 		running = true // it may have started: stop it to be sure
@@ -1212,6 +1288,38 @@ func (s *Service) runGreenbone(ctx context.Context, limit time.Duration, st Scan
 	res.rows, res.end = p.rows, p.end
 	return res, nil
 }
+
+// gbProbeResult is how one OpenVAS scan ended, for its probe log row: matched when it reported results, not_matched when it scanned
+// and its report held none, not_run when it never started scanning. A stop of the run, an error, a report that could not be read and
+// results the domain fence discarded keep "" (the probe log's no_response: sent, no usable answer).
+func gbProbeResult(ctx context.Context, res gbResult, err error) string {
+	switch {
+	case ctx.Err() != nil, err != nil, res.unread, res.end == gbEndFenced:
+		return ""
+	case len(res.rows) > 0:
+		return "matched"
+	case res.end == gbEndQueued, res.end == gbEndByGVM && !res.scanned:
+		return "not_run"
+	}
+	return "not_matched"
+}
+
+// gbProbeDone completes the probe log row of an OpenVAS scan with how it ended (gbProbeResult), on its own short context so a stopped
+// run still writes it. "" leaves the row as it was written before the task started. A failure is logged: the scan's results stand.
+func (s *Service) gbProbeDone(ctx context.Context, plog GreenboneProbeLog, p GreenboneProbe, result string) {
+	if result == "" {
+		return
+	}
+	p.Result = result
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), gbProbeWrite)
+	defer cancel()
+	if err := plog.RecordGreenboneProbe(wctx, p); err != nil {
+		s.cfg.Log.WarnContext(ctx, "exposure: completing the Greenbone probe log row failed", "ip", p.IP, "error", err)
+	}
+}
+
+// gbProbeWrite bounds the write that completes an OpenVAS probe log row.
+const gbProbeWrite = 10 * time.Second
 
 // gbWaited is how gbWait ended: end is "" when the task was not seen to end (err says why); scanned says it was seen scanning
 // (Running or Processing, or a progress above 0).
@@ -1409,7 +1517,7 @@ func (s *Service) gbCleanup(ctx context.Context, task, target, ports string, run
 
 // cleanGreenboneRow is the one check a Greenbone row passes before it is stored (INV-10, INV-25); ok is false for a row that is not one.
 func cleanGreenboneRow(r GreenboneRow) (GreenboneRow, bool) {
-	r.Name, r.Solution = plainText(r.Name, gmpMaxName), plainText(r.Solution, gmpMaxText)
+	r.Name, r.Solution, r.Description = plainText(r.Name, gmpMaxName), plainText(r.Solution, gmpMaxText), plainLines(r.Description)
 	if !gmpPort.MatchString(r.Port) {
 		r.Port = ""
 	}
@@ -1427,7 +1535,7 @@ func cleanGreenboneRow(r GreenboneRow) (GreenboneRow, bool) {
 	}
 	r.CVEs = cves
 	r.Severity = float64(int(r.Severity*10+0.5)) / 10
-	if r.Name == "" || r.Severity <= 0 || r.Severity > 10 || r.QoD < GreenboneMinQoD || r.QoD > 100 {
+	if r.Name == "" || r.Severity <= 0 || r.Severity > 10 || (r.QoD < GreenboneMinQoD && !isFactOID(r.OID)) || r.QoD > 100 {
 		return GreenboneRow{}, false
 	}
 	return r, true

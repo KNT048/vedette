@@ -21,6 +21,7 @@ import (
 	"github.com/knt048/vedette/core/logexport"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/server"
+	"github.com/knt048/vedette/core/versionscheme"
 	hostclient "github.com/knt048/vedette/host/client"
 	agentintake "github.com/knt048/vedette/modules/agent-intake"
 	authoidc "github.com/knt048/vedette/modules/auth-oidc"
@@ -79,7 +80,7 @@ func (a feedsInventory) NotAffected(ctx context.Context, cve, vendor, product st
 	now := time.Now()
 	fixes := make([]findings.DistroFix, len(distro)) // the release a person gave is read against the distribution's feed
 	for i, d := range distro {
-		fixes[i] = findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro}
+		fixes[i] = findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason}
 	}
 	for _, id := range ids {
 		d, ok, err := findingsInventory(a).MatchInput(ctx, id)
@@ -106,12 +107,20 @@ func (a feedsInventory) Settle(ctx context.Context, tx *sql.Tx, committed bool) 
 // Distros implements feeds.DistroLister: the distributions of the devices whose packages the distributions' data names, as
 // findings decides it, each with those devices' source packages as the security data names them (findings.DevicePackages), so a distribution feed is pulled only while a device needs it and keeps tier rows for those packages;
 // and "alpine" while a device states Alpine Linux (findings.StatesAlpine), with its apk source packages when an agent read them.
-func (a feedsInventory) Distros(ctx context.Context) (map[string]map[string]bool, error) {
+func (a feedsInventory) Distros(ctx context.Context) (map[string]feeds.DistroDevices, error) {
 	ids, err := a.inv.AssetIDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]map[string]bool{}
+	out := map[string]feeds.DistroDevices{}
+	add := func(dist string) feeds.DistroDevices {
+		d, ok := out[dist]
+		if !ok {
+			d = feeds.DistroDevices{Packages: map[string]bool{}}
+			out[dist] = d
+		}
+		return d
+	}
 	for _, id := range ids {
 		d, ok, err := a.inv.MatchInput(ctx, id)
 		if err != nil {
@@ -122,18 +131,23 @@ func (a feedsInventory) Distros(ctx context.Context) (map[string]map[string]bool
 		}
 		// the same rows as the matcher's (vendor and product too: a person's Debian release names its source package by them)
 		fa := findingsAsset(d)
-		if findings.StatesAlpine(fa) && out[findings.DistroAlpine] == nil { // fetched while a device states Alpine, even with no apk row yet
-			out[findings.DistroAlpine] = map[string]bool{}
+		if findings.StatesAlpine(fa) { // fetched while a device states Alpine, even with no apk row yet
+			add(findings.DistroAlpine)
 		}
-		dist, _, pkgs := findings.DevicePackages(fa)
+		dist, rel, pkgs := findings.DevicePackages(fa)
 		if dist == "" {
 			continue
 		}
-		if out[dist] == nil {
-			out[dist] = map[string]bool{}
-		}
+		dd := add(dist)
 		for _, p := range pkgs {
-			out[dist][p] = true
+			dd.Packages[p] = true
+		}
+		if rel != "" { // "" (Alpine): every release's rows are read
+			if dd.Releases == nil {
+				dd.Releases = map[string]bool{}
+			}
+			dd.Releases[rel] = true
+			out[dist] = dd
 		}
 	}
 	return out, nil
@@ -225,6 +239,11 @@ func (a findingsInventory) AssetIDs(ctx context.Context) ([]string, error) {
 	return a.inv.AssetIDs(ctx)
 }
 
+// ToReviewIDs lists the devices of To review for findings' Needs your input (inventory.ToReviewIDs).
+func (a findingsInventory) ToReviewIDs(ctx context.Context) ([]string, error) {
+	return a.inv.ToReviewIDs(ctx)
+}
+
 // Lines names software lines for findings' lists (inventory.LineRefs).
 func (a findingsInventory) Lines(ctx context.Context, ids []string) (map[string]findings.Line, error) {
 	refs, err := a.inv.LineRefs(ctx, ids)
@@ -277,8 +296,26 @@ func (a findingsInventory) IsIgnored(ctx context.Context, id string) (bool, erro
 	return a.inv.IsIgnored(ctx, id)
 }
 
-// findingsJobs is findings' reconcile job: it heals what a lost event left behind; and its KEV reachability audit (reachJob).
-func findingsJobs(d deps) []jobs.Job { return append(findings.Jobs(d.Findings), reachJob(d)) }
+// findingsJobs is findings' reconcile job: it heals what a lost event left behind; its KEV reachability audit (reachJob); and the
+// shared research feed (communityJobs).
+func findingsJobs(d deps) []jobs.Job {
+	return append(append(findings.Jobs(d.Findings), reachJob(d)), communityJobs(d)...)
+}
+
+// communityJobs share the research readings with the relay an administrator set and receive the signed feed (core community.go,
+// PRIVACY.md flow 17). They run while findings is on: the readings are findings', and so is what the feed is applied to.
+func communityJobs(d deps) []jobs.Job {
+	m, err := core.NewCommunity(core.CommunityConfig{DB: d.DB, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Version: version, Source: d.Findings,
+		Trust: d.PackTrust})
+	if err != nil {
+		d.Log.Error("core: the shared research feed is not wired", "error", err)
+		return nil
+	}
+	return []jobs.Job{
+		{Module: "findings", Name: "community-share", Every: core.CommunityTick, Run: m.Share},
+		{Module: "findings", Name: "community-feed", Every: core.CommunityFeedRun, Run: m.Feed},
+	}
+}
 
 func (a findingsInventory) MatchInput(ctx context.Context, assetID string) (findings.Asset, bool, error) {
 	d, ok, err := a.inv.MatchInput(ctx, assetID)
@@ -327,7 +364,7 @@ func declaredOS(d inventory.MatchDevice, candidates []string) (id, version strin
 func findingsSoftware(s inventory.MatchSoftware) findings.Software {
 	out := findings.Software{ID: s.ID, Display: s.Display, Vendor: s.Vendor, Product: s.Product, Version: s.Version, KevKeys: s.KevKeys, CPE: s.CPE,
 		Source: s.Source, Packaged: s.Packaged, PkgVersion: s.PkgVersion, PkgSource: s.PkgSource, ReportedSource: s.ReportedSource, Correction: s.Correction, Superseded: s.Superseded,
-		Key: s.Key, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy}
+		Key: s.Key, MarkedBy: s.MarkedBy, Guess: s.Guess, SetBy: s.SetBy, PkgOrigin: s.PkgOrigin, Meta: s.Meta}
 	if t, err := time.Parse(time.RFC3339Nano, s.MarkedAt); err == nil {
 		out.MarkedAt = t
 	}
@@ -352,6 +389,17 @@ type vulnCache struct {
 	// productsStamp and products: feeds' RangeProducts as read under that stamp
 	productsStamp string
 	products      []feeds.RangeProduct
+}
+
+// Exploited is feeds' reading of every exploitation signal of any age (findings.Feeds.Exploited): findings never groups such a CVE under
+// a fix its line already needs, it researches it.
+func (a findingsFeeds) Exploited(ctx context.Context, cves []string) (map[string]bool, error) {
+	return a.st.ExploitationSignalled(ctx, cves)
+}
+
+// Unsupported is feeds' reading of the CVE Program's unsupported-when-assigned tag (findings.Feeds.Unsupported).
+func (a findingsFeeds) Unsupported(ctx context.Context, cves []string) (map[string]bool, error) {
+	return a.st.UnsupportedWhenAssigned(ctx, cves)
 }
 
 func (a findingsFeeds) KevInfo(ctx context.Context, cves []string) (map[string]findings.KevInfo, error) {
@@ -440,22 +488,38 @@ func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
 	if err != nil {
 		return nil, err
 	}
+	on, err := a.st.DistroOn(ctx) // a package Ubuntu or Debian built is judged by its data alone while its feeds are on
+	if err != nil {
+		return nil, err
+	}
 	published, err := a.st.KevPublished(ctx) // An old KEV CVE is a finding only on confirmed evidence
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(rows))
+	for i, v := range rows {
+		ids[i] = v.CVE
+	}
+	stamps, err := a.st.RecordStamps(ctx, ids) // a check of a CVE's advisories is keyed on its record
+	if err != nil {
+		return nil, err
+	}
+	unaffected, err := a.st.UnlistedUnaffected(ctx, ids) // the vendor's own word on the versions its record does not list
 	if err != nil {
 		return nil, err
 	}
 	out := make([]findings.Vuln, len(rows))
 	for i, v := range rows {
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
-			DistroLoading: loading}
+			DistroLoading: loading, DistroOn: on, Stamp: stamps[v.CVE], UnlistedUnaffected: unaffected[v.CVE]}
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
-			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE,
-				Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
+			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, LineFix: r.LineFix,
+				Platforms: r.Platforms, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
-			out[i].Distro = append(out[i].Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro})
+			out[i].Distro = append(out[i].Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
 		}
 		if t, err := time.Parse(time.DateOnly, v.DateAdded); err == nil { // an unreadable date stays zero: backlog, never news
 			out[i].DateAdded = t
@@ -471,9 +535,10 @@ func (a findingsFeeds) readVulns(ctx context.Context) ([]findings.Vuln, error) {
 // MatchSet is what findings' match pass compares the devices with (findings.Feeds.MatchSet): the exploited lists' entries (Vulns),
 // then every other catalogue CVE whose ranges name a product the devices run (scope.Keep), whose vendor states versions of such a
 // product in its own notation (SchemeCVEs), that a distribution fixed in a package the devices run (scope.Packages) or that a finding
-// holds (scope.Pinned), with the ranges the catalogue's precedence gives (feeds' rangeOrigin: NVD's when NVD has any, else the CVE
-// record's), the vendor's rows read in the product's version scheme (Schemed), the publication day, EPSS and the distributions' word.
-// Every entry, the exploited lists' included, carries the same data whichever of these found it. Nothing while the feeds module is off.
+// holds (scope.Pinned), with the ranges as feeds reads them for matching (matchRows: NVD's with the CVE record's CNA rows beside them,
+// else the record's), the vendor's rows read in the product's version scheme (Schemed), the publication day, EPSS and the distributions' word.
+// Every entry, the exploited lists' included, carries the same data whichever of these found it; a catalogue CVE outside the reporting
+// window is marked (OutsideWindow), never left out, so findings closes what it held of it. Nothing while the feeds module is off.
 func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) ([]findings.Vuln, error) {
 	if a.on != nil && !a.on() {
 		return nil, nil
@@ -483,6 +548,13 @@ func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) 
 		return nil, err
 	}
 	out := slices.Clone(kev) // the cached list is never written: Schemed is added to the copy
+	if scope.PinnedOnly() {  // a reader of a few CVEs (findings.Feeds.MatchSet): their entries alone, the vendor rows of those alone
+		pinned := make(map[string]bool, len(scope.Pinned))
+		for _, c := range scope.Pinned {
+			pinned[c] = true
+		}
+		out = slices.DeleteFunc(out, func(v findings.Vuln) bool { return !pinned[v.CVE] })
+	}
 	listed := make(map[string]bool, len(kev))
 	for _, v := range kev {
 		listed[v.CVE] = true
@@ -491,18 +563,78 @@ func (a findingsFeeds) MatchSet(ctx context.Context, scope findings.MatchScope) 
 	if err != nil {
 		return nil, err
 	}
+	// the reporting window: a catalogue CVE outside it (old, not exploited, no new exploit) is marked, and findings sets it aside; an
+	// exploited list's entry never is. A reader of pinned CVEs alone matches no device (a fix's target, a CVE's page): it reads their
+	// ranges, not the mark, whose reading of every signal costs more than the rest of its set
+	if !scope.PinnedOnly() {
+		cves := make([]string, len(more))
+		for i, v := range more {
+			cves[i] = v.CVE
+		}
+		outside, err := a.st.OutsideWindow(ctx, cves, time.Now())
+		if err != nil {
+			return nil, err
+		}
+		for i := range more {
+			more[i].OutsideWindow = outside[more[i].CVE]
+		}
+	}
 	out = append(out, more...)
 	if err := a.withSchemed(ctx, out); err != nil {
+		return nil, err
+	}
+	if err := a.withLines(ctx, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// catalogueEntries is MatchSet's part beyond the exploited lists (listed): the catalogue CVEs the scope reaches, each once.
-func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]findings.Vuln, error) {
+// withLines adds to each entry of vulns what the vendor line sources that are on state about its CVE (findings M-13): the rows per
+// release line, the products they speak about it for (with the source's convention and freshness) and the support of those
+// products' lines. An entry no line source speaks about is left without any.
+func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) error {
+	at := make(map[string]int, len(vulns))
+	cves := make([]string, len(vulns))
+	for i, v := range vulns {
+		cves[i], at[v.CVE] = v.CVE, i
+		vulns[i].Lines, vulns[i].LineCovers, vulns[i].LineSupport = nil, nil, nil // a copy of a cached entry shares its slices
+	}
+	now := time.Now()
+	rows, covers, support, err := a.st.LineData(ctx, cves, now)
+	if err != nil {
+		return err
+	}
+	sup := map[string][]findings.LineSupport{}
+	for _, l := range support {
+		sup[l.Product] = append(sup[l.Product], findings.LineSupport{Source: l.Source, Product: l.Product, Line: l.Line, Released: l.Released, AssessedUntil: l.AssessedUntil,
+			Ended: !l.AssessedUntil.IsZero() && !l.AssessedUntil.After(now)})
+	}
+	for _, c := range covers {
+		i := at[c.CVE]
+		vulns[i].LineCovers = append(vulns[i].LineCovers, findings.LineCover{Source: c.Source, Product: c.Product, Ref: c.Ref, Name: c.Name, StatedAt: c.StatedAt, Absent: c.Absent, Builds: c.Builds,
+			OnlyBuilds: c.OnlyBuilds, Stale: c.Stale})
+		if !slices.ContainsFunc(vulns[i].LineSupport, func(l findings.LineSupport) bool { return l.Product == c.Product }) {
+			vulns[i].LineSupport = append(vulns[i].LineSupport, sup[c.Product]...)
+		}
+	}
+	for _, r := range rows {
+		i := at[r.CVE]
+		vulns[i].Lines = append(vulns[i].Lines, findings.LineRow{Source: r.Source, Product: r.Product, Line: r.Line, Status: r.Status,
+			Introduced: r.Introduced, LastAffected: r.LastAffected, Fixed: r.Fixed, Explicit: r.Explicit, Platforms: r.Platforms})
+	}
+	return nil
+}
+
+// reachedCVEs are the catalogue CVEs the scope's products reach: by a generic range (named) and by a vendor's own rows, a distribution's
+// word or a line source (reached). None for a scope of pinned CVEs alone (PinnedOnly): it reaches no product.
+func (a findingsFeeds) reachedCVEs(ctx context.Context, scope findings.MatchScope) ([]string, map[string]bool, error) {
+	reached := map[string]bool{}
+	if scope.PinnedOnly() {
+		return nil, reached, nil
+	}
 	products, err := a.rangeProducts(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var keys []feeds.ProductKey
 	for _, k := range products {
@@ -511,14 +643,13 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 			keys = append(keys, feeds.ProductKey{Vendor: k.Vendor, Product: k.Product})
 		}
 	}
-	ranges, err := a.st.Ranges(ctx, keys)
+	named, err := a.st.RangeCVEs(ctx, keys)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	reached := map[string]bool{} // CVEs found by a vendor's own rows or a distribution's word, beside the generic ranges
 	schemeCVEs, err := a.st.SchemeCVEs(ctx, keys)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	pkgs := make([]feeds.DistroPackage, len(scope.Packages))
 	for i, p := range scope.Packages {
@@ -526,47 +657,64 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	}
 	distroCVEs, err := a.st.DistroCVEs(ctx, pkgs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	for _, c := range slices.Concat(schemeCVEs, distroCVEs) {
-		reached[c] = true
-	}
-	var pins []string
-	pinSet := map[string]bool{}
-	for _, c := range scope.Pinned {
-		if !listed[c] && !pinSet[c] {
-			pins = append(pins, c)
-			pinSet[c] = true
+	var lineProducts []string // the catalogue products of the scope a vendor line source may speak about
+	for _, key := range feeds.LineProducts() {
+		if p, ok := productid.ByKey(key); ok && scope.Keep(p.Vendor, p.Product, false) {
+			lineProducts = append(lineProducts, key)
 		}
 	}
-	pinned, err := a.st.RangesOf(ctx, pins)
+	lineCVEs, err := a.st.LineCVEs(ctx, lineProducts)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, c := range slices.Concat(schemeCVEs, distroCVEs, lineCVEs) {
+		reached[c] = true
+	}
+	return named, reached, nil
+}
+
+// catalogueEntries is MatchSet's part beyond the exploited lists (listed): the catalogue CVEs the scope reaches, each once.
+func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.MatchScope, listed map[string]bool) ([]findings.Vuln, error) {
+	named, reached, err := a.reachedCVEs(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	// Every CVE the scope reaches (a range of its products, a finding's pin, a vendor's or a distribution's word) carries every range of
+	// it, as an exploited list's entry does: the rows of a CVE never depend on which devices one pass matches or which findings they
+	// hold, so the match after one device's change and the hourly pass over every device decide each (device, CVE) alike.
+	pinSet := map[string]bool{}
+	for _, c := range scope.Pinned {
+		pinSet[c] = true
+	}
+	want := map[string]bool{}
+	for _, c := range slices.Concat(named, scope.Pinned, slices.Collect(maps.Keys(reached))) {
+		if !listed[c] {
+			want[c] = true
+		}
+	}
+	cves := slices.Sorted(maps.Keys(want)) // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
+	if len(cves) == 0 {
+		return nil, nil
+	}
+	all, err := a.st.RangesOf(ctx, cves)
 	if err != nil {
 		return nil, err
 	}
 	byCVE := map[string][]feeds.Range{}
-	for _, r := range pinned { // every range of a pinned CVE
+	for _, r := range all {
 		byCVE[r.CVE] = append(byCVE[r.CVE], r)
 	}
-	for _, r := range ranges { // the ranges of the scope's products of the others
-		if !listed[r.CVE] && !pinSet[r.CVE] {
-			byCVE[r.CVE] = append(byCVE[r.CVE], r)
-		}
-	}
-	cves := slices.Sorted(maps.Keys(byCVE))
-	for _, c := range pins { // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
-		if _, ok := byCVE[c]; !ok {
-			cves = append(cves, c)
-		}
-	}
-	for _, c := range slices.Sorted(maps.Keys(reached)) {
-		if _, ok := byCVE[c]; !ok && !listed[c] && !pinSet[c] {
-			cves = append(cves, c)
-		}
-	}
-	if len(cves) == 0 {
-		return nil, nil
-	}
 	cat, err := a.st.Catalogue(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
+	stamps, err := a.st.RecordStamps(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
+	unaffected, err := a.st.UnlistedUnaffected(ctx, cves) // the vendor's own word on the versions its record does not list
 	if err != nil {
 		return nil, err
 	}
@@ -578,20 +726,37 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	if err != nil {
 		return nil, err
 	}
+	on, err := a.st.DistroOn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// any exploitation signal of any age: a distribution's "affected, no fix yet" of such a CVE is a finding, of any other a decided pair
+	signalled, err := a.st.ExploitationSignalled(ctx, cves)
+	if err != nil {
+		return nil, err
+	}
 	var out []findings.Vuln
 	for _, cve := range cves {
 		e, inCatalogue := cat[cve]
-		rows := byCVE[cve]
+		rows := feeds.CutCatchAll(byCVE[cve]) // a record's "every later version" row stops at the trains it names fixes for
 		if len(rows) == 0 && !inCatalogue {
 			continue // not in the catalogue at all: nothing says anything about it, so it is not judged
 		}
-		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, Origin: recordOrigin(rows)}
+		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), DistroLoading: loading, DistroOn: on, Origin: recordOrigin(rows), Stamp: stamps[cve],
+			UnlistedUnaffected: unaffected[cve], Signalled: signalled[cve]}
 		complete := true
 		for _, r := range rows {
-			complete = complete && (r.DefaultStatus == feeds.DefaultAffected || r.DefaultStatus == feeds.DefaultUnaffected)
+			// the list is complete when its author's every row says what is not listed (the CNA's, as an exploited-list entry reads
+			// it): another publisher's row beside it (an ADP's row of another product) neither completes nor breaks it. Such a row that
+			// does not say what it does not list only ever says "affected": the author's complete word is about its own products, so a
+			// version outside that row proves nothing
+			stated := r.StatesUnlisted() // never a lost row's, nor a third party's "every version" on one system
+			if r.Origin == v.Origin {
+				complete = complete && stated
+			}
 			if row, ok := r.MatchRow(); ok {
-				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE,
-					Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
+				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA,
+					LineFix: row.LineFix, Platforms: row.Platforms, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
 			}
 		}
 		switch {
@@ -608,7 +773,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 			v.EPSS = *e.EPSS
 		}
 		for _, d := range distro[cve] {
-			v.Distro = append(v.Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro})
+			v.Distro = append(v.Distro, findings.DistroFix{Distro: d.Distro, Release: d.Release, Package: d.Package, Status: d.Status, Fixed: d.Fixed, Pro: d.Pro, Reason: d.Reason})
 		}
 		if len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[cve] || reached[cve] {
 			out = append(out, v)
@@ -618,7 +783,8 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 }
 
 // withSchemed adds to each entry of vulns the ranges its vendor states in its own notation, read in the version scheme of the
-// product they name (feeds.RangeScheme): what the matcher and findings.FixOf read the vendor's fixed release of a device's train from.
+// product they name (feeds.RangeScheme): what the matcher and findings.FixOf read the vendor's fixed release of a device's train from;
+// and the rows that only support "not affected" (feeds.StatementScheme: ranges the vendor states unaffected, model-limited ranges).
 // An entry no such range names is left without any.
 func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) error {
 	if len(vulns) == 0 {
@@ -636,16 +802,36 @@ func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) e
 		return err
 	}
 	for _, r := range rows {
+		unaffected, modelOnly := false, false
 		s, sp, _, ok := feeds.RangeScheme(r)
-		if !ok {
-			continue
+		if !ok { // a range the vendor states unaffected, or one limited to some models: only ever "not affected"
+			if s, sp, unaffected, ok = feeds.StatementScheme(r); !ok {
+				// a vendor's affected row of a product with a scheme that does not read in it (Juniper's "22.2" lessThan "22.2*"):
+				// kept as unread, so the rows that do read are not taken as the vendor's whole word
+				if p, found := productid.ByRangeName(r.Part, r.Vendor, r.Product); found && p.Scheme != "" && r.Origin != feeds.OriginNVD && !r.Unaffected() {
+					if ps, found := versionscheme.Lookup(p.Scheme); found {
+						i := at[r.CVE]
+						vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true})
+					}
+				}
+				continue
+			}
+			modelOnly = !unaffected
 		}
 		p, ok := productid.ByRangeName(r.Part, r.Vendor, r.Product)
 		if !ok {
 			continue
 		}
 		i := at[r.CVE]
-		vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin})
+		// Complete: the vendor's own record states the rest unaffected. A row kept in the vendor's notation keeps the record's
+		// defaultStatus whoever assigned it (feeds trustRow), so the assigner is checked here (VendorCNA); NVD's and an ADP's rows
+		// never say what an unlisted version is
+		sr := findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin, Unaffected: unaffected, ModelOnly: modelOnly,
+			Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected}
+		if modelOnly { // the hardware it holds on
+			sr.Platforms = r.Platforms
+		}
+		vulns[i].Schemed = append(vulns[i].Schemed, sr)
 	}
 	return nil
 }
@@ -766,7 +952,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.OIDC, err = authoidc.New(authoidc.Deps{DB: d.DB, Secrets: d.Secrets, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d)}); err != nil {
 		return fmt.Errorf("auth-oidc: %w", err)
 	}
-	intakeCfg := agentintake.Config{DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
+	intakeCfg := agentintake.Config{DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Removed: d.Inventory.RemovedAgent, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
 		TrustAnchor: d.TrustAnchor, HostAllowed: d.HostAllowed, BoxURL: d.BaseURL, MirrorDir: d.OsqueryDir}
 	if d.Schedules != nil { // a nil *schedule.Service inside the field would not compare equal to nil
 		intakeCfg.Schedules = d.Schedules
@@ -817,6 +1003,9 @@ func buildServices(ctx context.Context, d *deps) error {
 	if err != nil {
 		return fmt.Errorf("feeds: %w", err)
 	}
+	// The stored Windows releases are known before findings exists, so no match (an event's or the hourly pass's, a run the start
+	// resumes, a sensor's report) ever reads a build with the hand table alone and decides it differently from the next one.
+	learnWindowsReleases(ctx, *d)
 	inv := findingsInventory{d.Inventory}
 	feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
 	if d.Reg != nil {
@@ -832,6 +1021,9 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.Bus != nil {
 		cfg.Publisher = findingsPublisher{d.Bus}
 	}
+	// a vendor's package no catalogue names gets its product from its package metadata and feeds' identity index (metaidentity.go)
+	makers := &findingsMakers{st: fs.Store(), on: feed.on}
+	cfg.Makers = makers.answer
 	if d.Findings, err = findings.NewService(cfg); err != nil {
 		return err
 	}
@@ -856,6 +1048,15 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.AI, err = newAI(ctx, d, d.AIFacts, ask, ask); err != nil { // ask is also device_updates' door, typed (#935)
 		return fmt.Errorf("ai: %w", err)
 	}
+	// a check of possible findings reads a CVE's references and asks the AI through this door (findings imports neither)
+	d.Findings.SetChecker(possibleChecker{feeds: fs.Store(), ai: d.AI, reg: d.Reg})
+	d.AI.OnSettingsChanged(d.Findings.ResumeResearch) // a raised budget or the research turned on goes on at once
+	// software no standard data names is identified by the AI among the catalogue's products through this door (aiidentity.go)
+	ident := softwareIdentifier{feeds: fs.Store(), ai: d.AI, inv: inv}
+	if d.Auth != nil {
+		ident.users = d.Auth.ListUsers
+	}
+	d.Findings.SetIdentifier(ident)
 	aiDoor := aiMitigation{svc: d.AI, cases: cases, inv: d.Inventory, log: d.Log}
 	if d.HostSocket != "" { // the box's subnets and gateways decide which firewalls are on a device's path; no host, not known
 		aiDoor.net = aiNetReader(hostclient.New(d.HostSocket))

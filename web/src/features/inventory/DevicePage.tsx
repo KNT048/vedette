@@ -1,4 +1,4 @@
-import { memo, useState } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -10,7 +10,7 @@ import { Notice, PageHeader, Section } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { PageTabs } from '@/components/common/PageFrame'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { EmptyState, ErrorState, Loading, ModuleOff, RequireModule, SampleDataNote } from '@/components/common/States'
+import { EmptyState, ErrorState, Loading, ModuleOff, RequireModule } from '@/components/common/States'
 import { SourceBadge } from '@/components/common/SourceBadge'
 import { Slot } from '@/components/common/Slot'
 import { Chip } from '@/components/common/StatusChip'
@@ -223,7 +223,7 @@ function RenameForm({ d, onClose }: { d: DeviceDetail; onClose: () => void }) {
   )
 }
 
-const Observations = memo(function Observations({ list }: { list: Observation[] }) {
+const Observations = memo(function Observations({ list, info }: { list: Observation[]; info?: ReactNode }) {
   const { t } = useTranslation('inventory')
   const columns: ColumnDef<Observation>[] = [
     { id: 'field', header: t('obs.field'), accessorFn: (o) => t(`obs.fields.${o.field}`), cell: ({ getValue }) => <span className="whitespace-nowrap font-medium">{getValue() as string}</span> },
@@ -234,6 +234,7 @@ const Observations = memo(function Observations({ list }: { list: Observation[] 
   ]
   return (
     <DataTable urlKey="observations" caption={t('obs.caption')} data={list} columns={columns} pageSize={100}
+      summary={list.length ? <>{t('obs.summary', { count: list.length })}{info ? <InfoTip topic={t('obs.title')}>{info}</InfoTip> : null}</> : null}
       mobileRow={(o) => (
         <div className="grid gap-1">
           <div className="flex items-start justify-between gap-3">
@@ -254,7 +255,7 @@ const Observations = memo(function Observations({ list }: { list: Observation[] 
  *  sensor scans the rest. */
 type PortsBy = 'box' | 'boxContainer' | 'agent' | 'fragile' | 'scan'
 
-const Services = memo(function Services({ list, by, asset }: { list: Service[]; by: PortsBy; asset: DeviceDetail['asset'] }) {
+const Services = memo(function Services({ list, by, asset, info }: { list: Service[]; by: PortsBy; asset: DeviceDetail['asset']; info?: ReactNode }) {
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const scanning = useScanning().data
   // On the box its own ports (source agent, host INV-9b) are read by the box itself, as its software is: "This box", not "Agent".
@@ -283,6 +284,7 @@ const Services = memo(function Services({ list, by, asset }: { list: Service[]; 
   ]
   return (
     <DataTable urlKey="services" caption={t('services.caption')} data={list} columns={columns}
+      summary={<>{t('services.summary', { count: list.length })}{info ? <InfoTip topic={t('services.title')}>{info}</InfoTip> : null}</>}
       mobileRow={(sv) => (
         <div className="grid gap-1">
           <span className="text-sm font-medium">{sv.port}/{sv.proto} {sv.name}{where ? <span className="ml-2 font-normal tabular-nums text-muted">{where(sv)}</span> : null}</span>
@@ -306,7 +308,7 @@ function AlsoSeenLine({ also }: { also: AlsoSeen[] }) {
 
 // The tables' cells are drawn by functions made on each render, so a table drawn again mounts its cells again (an open row menu
 // closes). The page's header and tab counts change as the findings answer arrives: the tables are drawn again only when their device does.
-const SoftwareList = memo(function SoftwareList({ d }: { d: DeviceDetail }) {
+const SoftwareList = memo(function SoftwareList({ d, info, listActions }: { d: DeviceDetail; info?: ReactNode; listActions?: ReactNode }) {
   const { t } = useTranslation(['inventory', 'findings', 'scanning'])
   const can = useCan('operator')
   const act = useDeviceAction(d.asset.id)
@@ -351,16 +353,24 @@ const SoftwareList = memo(function SoftwareList({ d }: { d: DeviceDetail }) {
     // INV-50: the one notice, only when another source reads another release (`differs`); the same release is quiet evidence below
     const differing = sw.differs ? sw.also_seen.find((o) => !o.same_release && o.source !== 'manual') : undefined
     const v = differing?.version ?? ''
+    // a package a source read from the device's package database is matched on its full package release: that is the version shown,
+    // the upstream version under it (a person's own entry says its release in EnteredNote)
+    const pkg = sw.source !== 'manual' ? sw.pkg_version : null
     return (
       <div className="grid gap-1">
-        <span>{sw.version || <span className="text-muted">{t(sw.basis === 'guess' ? 'software.guessNoVersion' : 'software.noVersion')}</span>}</span>
+        {pkg ? (
+          <span className="grid gap-0.5" data-testid="software-package-release">
+            <span className="[overflow-wrap:anywhere]">{pkg}</span>
+            {sw.version && sw.version !== pkg ? <span className="text-caption text-muted">{t('software.upstreamVersion', { version: sw.version })}</span> : null}
+          </span>
+        ) : <span>{sw.version || <span className="text-muted">{t(sw.basis === 'guess' ? 'software.guessNoVersion' : 'software.noVersion')}</span>}</span>}
         <EnteredNote assetId={d.asset.id} sw={sw} />
         {differing ? (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-warn" data-testid="software-differs">
             {t('software.differs', { version: v || t('software.noVersion'), source: t(`common:source.${differing.source}`), when: fmtRelative(differing.seen_at) })}
             {sw.source === 'manual' && VERSION_RE.test(v) ? (
               <Button size="sm" variant="secondary" disabled={!can || act.setVersion.isPending} busy={act.setVersion.isPending && act.setVersion.variables?.sid === sw.id} busyLabel={t('common:busy.saving')} title={needRole} aria-label={t('software.acceptLabel', { version: v, name: sw.display })}
-                onClick={() => act.setVersion.mutate({ sid: sw.id, version: v }, { onSuccess: () => toast.success(t('software.edited', { name: sw.display, version: v })), onError: (e) => toast.error(errMsg(e)) })}>
+                onClick={() => takeVersion(sw, v)}>
                 {t('software.accept', { version: v })}
               </Button>
             ) : null}
@@ -370,6 +380,15 @@ const SoftwareList = memo(function SoftwareList({ d }: { d: DeviceDetail }) {
       </div>
     )
   }
+  // "Use <version>": the version a differing source reads becomes the person's entry. A version the device itself states otherwise is
+  // said back once (409 contradicts_device) with "Save anyway", as in the version dialog.
+  const takeVersion = (sw: SoftwareLine, v: string, confirm = false) => act.setVersion.mutate({ sid: sw.id, version: v, ...(confirm ? { confirm: true } : {}) }, {
+    onSuccess: () => toast.success(t('software.edited', { name: sw.display, version: v })),
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === 'contradicts_device') toast.warning(e.message, { action: { label: t('software.saveAnyway'), onClick: () => takeVersion(sw, v, true) } })
+      else toast.error(errMsg(e))
+    },
+  })
   // The row's actions in one "More" menu. Every line can be corrected (INV-41): the version a person gives stands until a source
   // reports a newer one. A person's correction can be changed or undone; software a person declared is changed or removed; a reported
   // line can also be marked not installed, and an agent's line can ask the agent to report now. "Not installed" keeps its Clear button.
@@ -431,7 +450,8 @@ const SoftwareList = memo(function SoftwareList({ d }: { d: DeviceDetail }) {
   return (
     <>
       {osBox ?? <OsNeeds assetId={d.asset.id} needs={needs} />}
-      <DataTable urlKey="software" caption={t('software.caption')} data={list} columns={columns}
+      <DataTable urlKey="software" caption={t('software.caption')} data={list} columns={columns} actions={listActions}
+        summary={list.length ? <>{t('software.summary', { count: list.length })}{info ? <InfoTip topic={t('software.title')}>{info}</InfoTip> : null}</> : null}
         mobileRow={(sw) => (
           <div className="flex items-start justify-between gap-3">
             <div className="grid min-w-0 gap-1">
@@ -475,16 +495,16 @@ function Approval({ d }: { d: DeviceDetail }) {
   const name = nameOf(d.asset, kindLabel(d.asset.kind))
   const fail = (e: unknown) => toast.error(errMsg(e))
   return (
-    <Notice tone="warn" title={d.suspicious ? t('approval.suspicious') : d.asset.quiet ? t('approval.quiet') : t('approval.pending')} info={t('approval.bodyInfo')} actions={<>
+    <Notice tone="warn" title={d.suspicious ? t('approval.suspicious') : d.asset.state === 'seen' ? t('approval.quiet') : t('approval.pending')} info={t('approval.bodyInfo')} actions={<>
         <Button variant="primary" disabled={!can} busy={act.approve.isPending} busyLabel={t('inventory:pending.adding')} onClick={() => act.approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name }), { description: t('pending.findLater') }), onError: fail })}>{t('pending.approve')}</Button>
         <Button disabled={!can} busy={act.ignore.isPending} busyLabel={t('common:busy.saving')} onClick={() => setIgn(true)}>{t('pending.ignore')}</Button>
         <Button disabled={!can} onClick={() => setDel(true)}>{t('pending.delete')}</Button>
       </>}>
-      {d.asset.quiet ? t('approval.quietBody') : t('approval.body')}
+      {d.asset.state === 'seen' ? t('approval.quietBody') : t('approval.body')}
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={d.asset.mac} findings={d.findings_count} pending={act.ignore.isPending}
         onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) }, onError: fail })} />
-      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending}
-        onConfirm={() => act.remove.mutate(undefined, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') }, onError: fail })} />
+      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} privateMac={d.asset.private_mac} keepsOut={d.removal_keeps}
+        onConfirm={(agent) => act.remove.mutate(agent, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') }, onError: fail })} />
     </Notice>
   )
 }
@@ -528,7 +548,7 @@ function Body() {
   return (
     <>
       <PageHeader breadcrumbs={crumbs} title={<span className="[overflow-wrap:anywhere]">{name}</span>} stories={['S-INV-1', 'S-INV-2', 'S-INV-3']}
-        meta={<span className="inline-flex flex-wrap items-center gap-2">{a.is_box ? <Chip tone="accent">{t('box.badge')}</Chip> : null}<DeviceBadge id={a.id} badge={badge} label={!summary && d.risk ? `${riskWord(t, d.risk)}: ${riskDescription(t, d.risk)}` : undefined} />{d.risk_unavailable ? <span>{t('risk.unavailableOne')}</span> : null}<span>{neverSeen(a) ? t('detail.metaLineNeverSeen', { kind: headerKind, when: fmtRelative(a.first_seen) }) : t('detail.metaLine', { kind: headerKind, when: fmtRelative(a.last_seen) })}</span><SampleDataNote /></span>}
+        meta={<span className="inline-flex flex-wrap items-center gap-2">{a.is_box ? <Chip tone="accent">{t('box.badge')}</Chip> : null}<DeviceBadge id={a.id} badge={badge} label={!summary && d.risk ? `${riskWord(t, d.risk)}: ${riskDescription(t, d.risk)}` : undefined} />{d.risk_unavailable ? <span>{t('risk.unavailableOne')}</span> : null}<span>{neverSeen(a) ? t('detail.metaLineNeverSeen', { kind: headerKind, when: fmtRelative(a.first_seen) }) : t('detail.metaLine', { kind: headerKind, when: fmtRelative(a.last_seen) })}</span></span>}
         titleAction={<RenameDevice d={d} />} />
       {a.is_box ? <BoxNotice assetId={a.id} /> : null}
       {/* #829: before the approval, since merging a new row into the known device answers its approval too */}
@@ -552,18 +572,18 @@ function Body() {
         ) },
         ...(findingsOn ? [{ id: 'findings', label: t('findings:device.tab'), badge: summary ? tabCount(summary.open, t('findings:device.tabCount')) : undefined, panel: <DeviceFindings assetId={a.id} summary={summary} /> }] : []),
         { id: 'software', label: t('detail.tabs.software'), badge: tabCount(a.software.length, t('detail.tabs.softwareCount')), panel: (
-          <Section id="software" title={t('software.title')} info={<><p>{t('software.description')}</p><p>{t('software.descriptionInfo')}</p></>}
-            actions={<Button disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('software.add')}</Button>}>
-            <SoftwareList d={d} />
-          </Section>
+          <section id="software" aria-label={t('software.title')}>
+            <SoftwareList d={d} info={<><p>{t('software.description')}</p><p>{t('software.descriptionInfo')}</p></>}
+              listActions={<Button disabled={!can} title={needRole} onClick={() => setAdding(true)}><Plus />{t('software.add')}</Button>} />
+          </section>
         ) },
         { id: 'services', label: t('detail.tabs.services'), badge: tabCount(a.services.length, t('detail.tabs.servicesCount')), panel: (
-          <Section id="services" title={t('services.title')} info={<><p>{t('services.description')}</p><p>{t('services.descriptionInfo')}</p><p>{t('services.descriptionInfo2')}</p></>}><Services asset={a} list={a.services} by={a.is_box ? (/container-only/.test(a.model?.value ?? '') ? 'boxContainer' : 'box') : [...d.observations, ...a.software].some((x) => x.source === 'agent') ? 'agent' : a.fragile ? 'fragile' : 'scan'} /></Section>
+          <section id="services" aria-label={t('services.title')}><Services info={<><p>{t('services.description')}</p><p>{t('services.descriptionInfo')}</p><p>{t('services.descriptionInfo2')}</p></>} asset={a} list={a.services} by={a.is_box ? (/container-only/.test(a.model?.value ?? '') ? 'boxContainer' : 'box') : [...d.observations, ...a.software].some((x) => x.source === 'agent') ? 'agent' : a.fragile ? 'fragile' : 'scan'} /></section>
         ) },
         { id: 'observations', label: t('detail.tabs.observations'), panel: (
-          <Section id="obs" title={t('obs.title')} info={<><p>{t('obs.description')}</p><p>{t('obs.descriptionInfo')}</p><p>{t('detail.meta')}</p></>}>
-            <Observations list={d.observations} />
-          </Section>
+          <section id="obs" aria-label={t('obs.title')}>
+            <Observations list={d.observations} info={<><p>{t('obs.description')}</p><p>{t('obs.descriptionInfo')}</p><p>{t('detail.meta')}</p></>} />
+          </section>
         ) },
       ]} />
       {/* Ignore and Remove live in one place: a waiting device has them in its notice above, every other device here; the box has
@@ -585,8 +605,8 @@ function Body() {
         <MergeFlow start={{ pickFor: { id: a.id, label: name, name: a.name, hostname: a.hostname, vendor: a.vendor, model: a.model, macs: (d.addresses ?? []).map((x) => x.mac).filter((x): x is string => !!x) },
           suggested: (d.possible_same ?? []).map((p) => ({ id: p.id, reason: p.reason, why: p.why })) }} onClose={() => setMerging(false)} onMerged={onMerged} />
       ) : null}
-      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending}
-        onConfirm={() => act.remove.mutate(undefined, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') }, onError: (e) => toast.error(errMsg(e)) })} />
+      <DeleteDialog open={del} onOpenChange={setDel} name={name} findings={d.findings_count} pending={act.remove.isPending} agent={d.agent} privateMac={a.private_mac} keepsOut={d.removal_keeps}
+        onConfirm={(agent) => act.remove.mutate(agent, { onSuccess: () => { toast.success(t('delete.done', { name })); void navigate('/devices') }, onError: (e) => toast.error(errMsg(e)) })} />
       <IgnoreDialog open={ign} onOpenChange={setIgn} name={name} mac={a.mac} findings={d.findings_count} pending={act.ignore.isPending}
         onConfirm={() => act.ignore.mutate(true, { onSuccess: () => { setIgn(false); toast.success(t('pending.ignored', { name }), { description: t('pending.ignoredLater') }) }, onError: (e) => toast.error(errMsg(e)) })} />
     </>

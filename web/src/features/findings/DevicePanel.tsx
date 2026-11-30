@@ -1,21 +1,21 @@
 // The findings of one device, on its page: the badge and the counts per status (Overview's summary line and the Findings tab's
 // count) and the Findings tab itself, which is this device's By device card: the same component and the same answer as the
-// Findings screen (fix blocks, the most urgent first, each CVE one click from its finding, Mark as handled… in place).
+// Findings screen (fix blocks, the most urgent first, each CVE one click from its finding, Mark as handled… in place), then the
+// device's possible findings (CVEs Vedette cannot decide), what a check settled not affected, and the answers given.
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Card } from '@/components/common/Card'
 import { useKeepListParams } from '@/components/common/listParams'
-import { ListSearch } from '@/components/common/Pager'
-import { Section } from '@/components/common/PageHeader'
+import { ListToolbar } from '@/components/common/ListParts'
 import { QueryState } from '@/components/common/States'
 import { StatusBadge } from '@/components/common/status'
 import { useModuleEnabled } from '@/lib/modules'
 import { OPEN_FINDING_STATUSES, type OpenFindingStatus } from '@/lib/statusCodes'
 import type { DeviceBadgeValue } from '@/features/inventory/RiskMarker'
-import { useDeviceCards, useHandledList, useInputList } from './api'
+import { useDeviceCards, useHandledList, usePossibleCounts } from './api'
 import { DeviceCardView, type Handling } from './ByDevice'
 import { HandleDialog } from './HandleDialog'
+import { DevicePossible, usePossibleCheckWatch } from './Possible'
 import { StatusFilter, statusesOf } from './StatusFilter'
 import type { DeviceCard } from './types'
 
@@ -29,24 +29,32 @@ export type DeviceFindingsSummary = {
   open: number
   /** Open findings per status. */
   counts: Record<OpenFindingStatus, number> | null
-  /** Items of Needs your input for this device (0 when not known). */
-  input: number
+  /** Possible CVEs of this device (0 when not known): counted apart from the open findings. */
+  possible: number
+  /** Possible CVEs reported only for an older build (0 when none or not known): counted apart from possible. */
+  olderBuild: number
+  /** Possible CVEs waiting for the distribution (0 when none or not known): counted apart, not in the badge. */
+  distroPending: number
 }
 
 /** The device's findings summary; undefined while loading or when the findings module is off. */
 export function useDeviceFindingsSummary(assetId: string): DeviceFindingsSummary | undefined {
   const on = useModuleEnabled('findings') === true
   const cards = useDeviceCards({ device: assetId }, ONE, on)
-  const input = useInputList({ device: assetId }, ONE, on && cards.isSuccess)
+  const counts = usePossibleCounts(assetId, on && cards.isSuccess)
   if (!on) return undefined
   if (!cards.data) return undefined
   const card = cards.data.items.find((c) => c.device.id === assetId) ?? null
-  const waiting = input.data?.total ?? 0
+  const possible = counts.data?.possible ?? 0
+  const olderBuild = counts.data?.older_build ?? 0
   return {
-    badge: card?.status ?? (waiting ? { code: 'needs_input', count: waiting } : null),
+    // never hidden: a device whose only possible CVEs are reported for an older build keeps a badge that says so
+    badge: card?.status ?? (possible + olderBuild ? { code: 'possible', count: possible + olderBuild, ...(olderBuild ? { older_build: olderBuild } : {}) } : null),
     open: card?.findings ?? 0,
     counts: card?.counts ?? Object.fromEntries(OPEN_FINDING_STATUSES.map((s) => [s, 0])) as Record<OpenFindingStatus, number>,
-    input: waiting,
+    possible,
+    olderBuild,
+    distroPending: counts.data?.distro_pending ?? 0,
   }
 }
 
@@ -60,13 +68,16 @@ export function DeviceFindingsLine({ summary }: { summary: DeviceFindingsSummary
       <span className="text-sm font-medium">{summary.open ? t('device.open', { count: summary.open }) : t('device.noOpen')}</span>
       {/* the counts per status; the title's badge already leads to the most urgent ones, View findings to all */}
       {statuses.map((s) => <StatusBadge key={s} code={s} count={summary.counts![s]} />)}
-      {summary.open ? <Link to={keep('?tab=findings')} className="text-sm font-medium text-accent underline-offset-4 hover:underline">{t('device.view')}</Link> : null}
+      {summary.open ? <Link to={keep('?tab=findings')} className="text-sm text-accent underline-offset-4 hover:underline">{t('device.view')}</Link> : null}
+      {summary.possible ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm text-accent underline-offset-4 hover:underline">{t('possible.countLink', { count: summary.possible })}</Link> : null}
+      {summary.distroPending ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm text-accent underline-offset-4 hover:underline">{t('possible.countLinkDistro', { count: summary.distroPending })}</Link> : null}
+      {summary.olderBuild ? <Link to={`${keep('?tab=findings')}#possible`} className="text-sm text-accent underline-offset-4 hover:underline">{t('possible.countLinkOlder', { count: summary.olderBuild })}</Link> : null}
     </div>
   )
 }
 
-/** The Findings tab: the device's card (filtered by the status toggles above it), Mark as handled… in place, and the way to what
- *  waits for an answer and to what was handled. */
+/** The Findings tab: the device's card (filtered by the status toggles above it), Mark as handled… in place, the device's possible
+ *  findings, and the way to what was handled. */
 export function DeviceFindings({ assetId, summary }: { assetId: string; summary: DeviceFindingsSummary | undefined }) {
   const { t } = useTranslation('findings')
   const [params, setParams] = useSearchParams()
@@ -82,29 +93,30 @@ export function DeviceFindings({ assetId, summary }: { assetId: string; summary:
   const handled = useHandledList({ device: assetId }, ONE, cards.isSuccess)
   const [handling, setHandling] = useState<Handling | null>(null)
   const id = encodeURIComponent(assetId)
-  const input = summary?.input ?? 0
   const done = handled.data?.total ?? 0
+  usePossibleCheckWatch() // a check of this device's possible findings runs in the background: its end is said here
   return (
-    <Section id="device-findings" title={t('device.title')} stories={['S-MIT-1']}>
+    <section id="device-findings" aria-label={t('device.title')}>
       <div className="grid gap-3">
         {/* the toggles help only when the device has findings of two statuses or more (or a link brought one pressed) */}
-        {summary?.counts && (status || OPEN_FINDING_STATUSES.filter((s) => summary.counts![s] > 0).length > 1) ? <StatusFilter counts={summary.counts} /> : null}
-        {summary?.open || q ? <ListSearch value={q} onChange={setQ} label={t('device.search')} /> : null}
+        <ListToolbar search={summary?.open || q ? { value: q, onChange: setQ, label: t('device.search') } : undefined}>
+          {summary?.counts && (status || OPEN_FINDING_STATUSES.filter((s) => summary.counts![s] > 0).length > 1) ? <StatusFilter counts={summary.counts} /> : null}
+        </ListToolbar>
         <QueryState query={cards}>
           {(d) => {
             const card: DeviceCard | undefined = d.items.find((c) => c.device.id === assetId)
             if (!card) return <p className="text-sm text-muted">{q ? t('device.noneMatch', { q }) : status ? t('device.noneWithStatus') : t('device.none')}</p>
-            return <Card><DeviceCardView own card={card} narrowed={!!status || !!q} onHandle={setHandling} /></Card>
+            return <DeviceCardView own card={card} narrowed={!!status || !!q} onHandle={setHandling} />
           }}
         </QueryState>
-        {input || done ? (
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            {input ? <Link to={`/findings?tab=input&device=${id}`} className="font-medium text-accent underline-offset-4 hover:underline">{t('device.input', { count: input })}</Link> : null}
-            {done ? <Link to={`/findings?tab=handled&device=${id}`} className="text-accent underline-offset-4 hover:underline">{t('device.handled', { count: done })}</Link> : null}
+        <DevicePossible assetId={assetId} />
+        {done ? (
+          <p className="text-sm">
+            <Link to={`/findings?tab=handled&device=${id}`} className="text-accent underline-offset-4 hover:underline">{t('device.handled', { count: done })}</Link>
           </p>
         ) : null}
       </div>
       {handling ? <HandleDialog {...handling} onClose={() => setHandling(null)} /> : null}
-    </Section>
+    </section>
   )
 }

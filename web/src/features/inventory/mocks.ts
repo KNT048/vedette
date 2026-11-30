@@ -1,4 +1,4 @@
-// Mock API module inventory (S-INV-1..4). Tài sản nằm ở assetsStore dùng chung; bảng riêng của module tiền tố inv_.
+// Mock API for the inventory module. Assets live in the shared assetsStore; the module's own tables are prefixed inv_.
 // An observation is never overwritten (ARCHITECTURE §4): a manual edit only adds one observation with the source "manual".
 import { http, HttpResponse } from 'msw'
 import kev from '@/mocks/fixtures/kev.json'
@@ -18,6 +18,7 @@ import type {
   InventorySettings, KeepSeparateInput, MergeField, MergeInput, MergePreview, MergeSide, ObsField, Observation, OsqueryPackage, PossibleSame, RegularScan, SamePairs, Sensor, SettingsInput,
   DeviceSnmp, DeviceSnmpInput, SnmpAnswer, SnmpAuth, SnmpCheckResult, SnmpNotice, SnmpPriv, SnmpReason, SnmpResponse, SnmpVersion,
   DeviceSourceRow, DeviceSourcesView, SoftwareLine, SoftwareName, SplitInput, WazuhConnection, WazuhInput,
+  DeviceState, RemovedDevice, RemovedList,
 } from './types'
 import { KINDS } from './types'
 import { cidrRange, hasHostBits, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from './validate'
@@ -137,8 +138,19 @@ const rand = (n: number, alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789') => {
 const LABEL_RE = /^[^<>\u0000-\u001f]{1,64}$/
 const VERSION_RE = /^[\w.\-+() ]{1,40}$/u
 const hasIp = (a: Asset) => a.ip !== '' && a.ip !== '—'
-/** Reads the settings; a range stored with host bits ("192.168.142.5/24") is reduced to the network address. A range without /prefix is kept as is so the UI shows the error on that row and does not block other actions. */
+/** Reads the settings; a range stored with host bits ("10.142.0.5/24") is reduced to the network address. A range without /prefix is kept as is so the UI shows the error on that row and does not block other actions. */
 /** A short hash of a string (FNV-1a), for the mock's versions. */
+/** Who read a row, for a person (inventory readBy): how the device stated it, a network scan, or network traffic. */
+function readBy(source: string): string {
+  switch (source) {
+    case 'agent': return 'its agent'
+    case 'snmp': return 'its SNMP answer'
+    case 'nmap': case 'scan': return 'a network scan'
+    case 'passive': return 'network traffic'
+  }
+  return source
+}
+
 export function hashOf(s: string): string {
   let h = 0x811c9dc5
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
@@ -322,10 +334,12 @@ const scanInfo = (a: Asset) => ({
 /** INV-49: a private (randomised) Wi-Fi address: the locally administered bit is set and the prefix is not a stable virtual one (QEMU/KVM, Docker, VirtualBox). */
 export const isPrivateMac = (mac: string | null) => !!mac && mac.length === 17 && (parseInt(mac.slice(0, 2), 16) & 2) !== 0 && !['52:54:00', '02:42', '0a:00:27'].some((p) => mac.toLowerCase().startsWith(p))
 /** INV-49: not approved but held out of To review: a private-address device with no open service that has not stayed past a day. */
-const isQuiet = (a: Asset) => !a.approved && a.origin === 'discovered' && a.id !== BOX_ID && !metaStore.get()[a.id]?.suspicious && !metaStore.get()[a.id]?.ignored_at && isPrivateMac(a.mac)
+export const isQuiet = (a: Asset) => !a.approved && a.origin === 'discovered' && a.id !== BOX_ID && !metaStore.get()[a.id]?.suspicious && !metaStore.get()[a.id]?.ignored_at && isPrivateMac(a.mac)
   && a.services.length === 0 && new Date(a.last_seen).getTime() - new Date(a.first_seen).getTime() <= 24 * 3600_000
+/** The one state rule (inventory stateSQL): ignored, added (approved), seen (quiet), else review. */
+export const stateOf = (a: Asset): DeviceState => metaStore.get()[a.id]?.ignored_at ? 'ignored' : a.approved ? 'added' : isQuiet(a) ? 'seen' : 'review'
 /** The wire shape adds the source of the kind and the rules' guess, only while the kind is unknown. */
-const live = (a: Asset) => ({ ...a, private_mac: isPrivateMac(a.mac), quiet: isQuiet(a), name: a.name ?? null, ...(a.id === BOX_ID ? { last_seen: nowIso() } : {}), kind_source: a.kind_source ?? (a.kind === 'unknown' ? null : a.origin === 'manual' ? 'manual' as const : 'nmap' as const), guess: a.kind === 'unknown' ? a.guess ?? null : null, os: a.os && osGuess(a.os) ? { ...a.os, basis: 'guess' as const } : a.os })
+const live = (a: Asset) => ({ ...a, private_mac: isPrivateMac(a.mac), state: stateOf(a), name: a.name ?? null, ...(a.id === BOX_ID ? { last_seen: nowIso() } : {}), kind_source: a.kind_source ?? (a.kind === 'unknown' ? null : a.origin === 'manual' ? 'manual' as const : 'nmap' as const), guess: a.kind === 'unknown' ? a.guess ?? null : null, os: a.os && osGuess(a.os) ? { ...a.os, basis: 'guess' as const } : a.os })
 /** #849: what feeds a device, in the words of the Devices search. Agent data is osquery's when osquery reports the device (its node is
  * bound to it) and Wazuh's when the saved Wazuh connection delivered it (both when both do); not Wazuh's once that connection is gone. */
 const DEVICE_SOURCES: readonly DeviceSource[] = ['manual', 'passive', 'scan', 'snmp', 'osquery', 'wazuh']
@@ -347,7 +361,7 @@ function sourcesOf(a: Asset): DeviceSource[] {
 const csvRisk = (r: DeviceRow['risk']) => {
   if (!r) return ''
   const words: Record<string, string> = { under_attack: `${r.count} under attack here`, exploited: `${r.count} exploited`, public_exploit: `${r.count} with a public exploit`,
-    critical_edge: `${r.count} critical on an edge device`, update_recommended: 'Update recommended', needs_input: 'Needs your input' }
+    critical_edge: `${r.count} critical on an edge device`, update_recommended: 'Update recommended', possible: `${r.count} possible` }
   return words[r.code] ?? ''
 }
 /** The asks of "I updated it: ask the agent now" by device (agent-intake INV-23), and how the backend times them. */
@@ -365,8 +379,12 @@ function agentStateOf(a: Asset): { state: 'reporting' | 'quiet'; quiet_since: st
 }
 /** Agent records a person removed in Settings > Agents (by device id; the mock has one record per device). */
 const removedNodes = collection<string[]>('agent_nodes_removed', () => [], () => [])
+/** The removals that keep devices out of discovery (GET /inventory/removed), newest first. */
+const removedStore = collection<RemovedDevice[]>('inv_removed', () => [], () => [])
+/** An osquery node is bound to the device: removing it asks whether to stop the agent. */
+const hasAgentNode = (a: Asset) => a.id !== BOX_ID && sourcesOf(a).includes('osquery') && !removedNodes.get().includes(a.id)
 function agentNodes(): AgentNode[] {
-  return allAssets().filter((a) => a.id !== BOX_ID && sourcesOf(a).includes('osquery') && !removedNodes.get().includes(a.id)).map((a) => ({
+  return allAssets().filter(hasAgentNode).map((a) => ({
     id: `node-${a.id}`, token_id: 'tk-osquery', host: a.hostname ?? a.ip, os: agentOs(a), ...agentStateOf(a),
     enrolled_at: a.first_seen, last_seen: a.last_seen, last_result_at: a.last_seen, rhythm_s: RHYTHM_S,
   })).sort((x, y) => Number(y.state === 'quiet') - Number(x.state === 'quiet') || x.host.localeCompare(y.host))
@@ -403,6 +421,12 @@ const sameRelease = (x: { version?: string | null; pkg_version?: string | null }
   const p = upstreamOf(x.pkg_version || x.version || ''), q = upstreamOf(y.pkg_version || y.version || '')
   return !!p && !!q && (p === q || (q.startsWith(p) && /^p\d*$/.test(q.slice(p.length))) || (p.startsWith(q) && /^p\d*$/.test(p.slice(q.length))))
 }
+/** The server's packageLine: a distribution package when the device runs a Linux distribution or a source read the line from a
+ *  package database or with a package release (a person's own entry does not count). */
+const DISTRO_RE = /\b(alpine|ubuntu|debian|raspbian|red ?hat|rhel|centos|rocky|almalinux|oracle linux|fedora|amazon linux|(open)?suse|sles)\b/i
+const packageLine = (a: Asset, g: Software[]) => DISTRO_RE.test(a.os?.value ?? '') || g.some((o) => o.source !== 'manual' && (o.source === 'agent' || !!o.pkg_version))
+/** A package release's own shape says it is one (pkgrel.Release): apk, a distribution's mark, a Debian epoch. */
+const PKG_RELEASE_RE = /-r\d+$|ubuntu|[+~.-]deb\d|\.(el|fc)\d|^\d+:/i
 export function linesOf(a: Asset): SoftwareLine[] {
   const groups = new Map<string, Software[]>()
   for (const s of a.software) { const k = `${s.vendor}|${s.product}`.toLowerCase(); groups.set(k, [...(groups.get(k) ?? []), s]) }
@@ -426,6 +450,7 @@ export function linesOf(a: Asset): SoftwareLine[] {
       set_by: top.source === 'manual' ? (currentUser()?.email ?? '') : '', seen_at: at(top), not_installed: !!marked, also_seen: marked ? [] : also,
       differs: !marked && g.some((o) => o !== top && o !== det && !o.not_installed && o.source !== 'manual' && !sameRelease(top, o)), corrected: !marked && top === corr && disagrees,
       corrected_from: !marked && top === corr && disagrees && det ? { source: det.source, version: det.version ?? '', pkg_version: det.pkg_version ?? '' } : null, can_correct: true,
+      package_line: packageLine(a, g),
       ...(corr ? { correction: { set_at: corr.set_at ?? nowIso(), set_by: currentUser()?.email ?? '', active: true, disagrees, ...(marked ? { not_installed: true } : {}),
         detected: det ? { id: det.id, display: det.display, version: det.version, pkg_version: det.pkg_version ?? null, source: det.source, seen_at: at(det) } : null } } : {}),
     }
@@ -485,7 +510,7 @@ function deviceFilter(url: string): ((r: DeviceRow) => boolean) | Response {
   const macBytes = (q.replace(/[:.-]/g, '').match(/../g) ?? []).join(':')
   return (r) =>
     (r.ignored_at !== null) === (ignored === true) // An ignored device only when asked for
-    && (approved === null || (approved ? r.approved || r.quiet : !r.approved && !r.quiet))
+    && (approved === null || r.approved === approved)
     && (fragile === null || r.fragile === fragile)
     && (hasFindings === null || hasOpenFindings(r) === hasFindings)
     && (!types.length || types.includes(r.kind) || types.includes(actsAs(r.kind)))
@@ -515,8 +540,13 @@ function samePairs(): { a: Asset; b: Asset; why: string }[] {
 }
 const sameRef = (a: Asset) => ({ id: a.id, name: nameOf(a, a.kind), approved: a.approved, last_seen: a.last_seen, never_seen: neverSeen(a) })
 /** A device's addresses besides its main one (inventory INV-57): a merge keeps the merged device's address here, a split takes one out. */
-const addrStore = collection<Record<string, DeviceAddress[]>>('inv_addresses', () => ({}))
+export const addrStore = collection<Record<string, DeviceAddress[]>>('inv_addresses', () => ({}))
 /** Every address of a device as the box lists them: the main one first, then the others. */
+/** What a removal would keep (inventory removedIdentifiers): a fixed card on any of its addresses, or an address when it has no card. */
+const removalKeeps = (a: Asset) => {
+  const macs = addressesOf(a).map((x) => x.mac).filter((m): m is string => !!m)
+  return macs.length ? macs.some((m) => !isPrivateMac(m)) : addressesOf(a).some((x) => !!x.ip)
+}
 function addressesOf(a: Asset): DeviceAddress[] {
   const ip = a.ip && a.ip !== '—' ? a.ip : null
   const main: DeviceAddress[] = ip || a.mac ? [{ ip, mac: a.mac ?? null, main: true, source: hasAgent(a) ? 'agent' : a.origin === 'manual' ? 'manual' : 'passive', first_seen: a.first_seen, last_seen: a.last_seen, agent: hasAgent(a) }] : []
@@ -924,8 +954,8 @@ function sourceRowsOf(a: Asset): DeviceSourcesView {
   const cls = (src: string) => (src === 'nmap' ? 'scan' : src)
   for (const o of obsOf(a)) times.set(cls(o.source), [times.get(cls(o.source)) ?? '', o.seen_at].sort().at(-1)!)
   for (const x of [...a.software, ...a.services]) if (!times.has(cls(x.source))) times.set(cls(x.source), 'set_at' in x && x.set_at ? x.set_at : a.last_seen)
-  const dot = (state: DeviceSourceRow['state']): DeviceSourceRow['dot'] => (state === 'working' || state === 'reporting' ? 'green' : state === 'quiet' || state === 'never_reported' ? 'amber' : state === 'not_answering' ? 'red' : 'grey')
-  const row = (r: Omit<DeviceSourceRow, 'dot' | 'next_at'> & { next_at?: string | null }): DeviceSourceRow => ({ ...r, next_at: r.next_at ?? null, dot: dot(r.state) })
+  const dot = (state: DeviceSourceRow['state']): DeviceSourceRow['dot'] => (state === 'working' || state === 'reporting' ? 'green' : state === 'quiet' || state === 'never_reported' ? 'amber' : state === 'not_answering' || state === 'cert_changed' ? 'red' : 'grey')
+  const row = (r: Omit<DeviceSourceRow, 'dot' | 'next_at' | 'refused'> & { next_at?: string | null; refused?: DeviceSourceRow['refused'] }): DeviceSourceRow => ({ ...r, next_at: r.next_at ?? null, refused: r.refused ?? null, dot: dot(r.state) })
   const ip = hasIp(a)
   const scanSwitch = sourceOf(a, 'scan_source')
   const self = a.id === BOX_ID ? 'box' as const : metaStore.get()[a.id]?.ignored_at ? 'ignored' as const : null // no switch, no button
@@ -975,8 +1005,8 @@ export const handlers = [
     const listed = (inList: (r: DeviceRow) => boolean) => kept.filter((r) => !declaredSoftwareOnly(r) && inList(r)).map((r) => byId.get(r.id)!)
     return HttpResponse.json({
       items: kept,
-      top_software: { devices: topSoftware(listed((r) => r.approved || r.quiet)), review: topSoftware(listed((r) => !r.approved && !r.quiet)) },
-      counts: { all: all.length, pending: all.filter((a) => !a.approved && !a.quiet).length, fragile: all.filter((a) => a.fragile).length, manual: all.filter((a) => a.origin === 'manual').length, ignored: rows.length - all.length },
+      top_software: { devices: topSoftware(listed((r) => r.state === 'added')), review: topSoftware(listed((r) => r.state !== 'added')) },
+      counts: { all: all.length, pending: all.filter((a) => a.state === 'review').length, fragile: all.filter((a) => a.fragile).length, manual: all.filter((a) => a.origin === 'manual').length, ignored: rows.length - all.length },
       notify_new: notifyStore.get().enabled,
       notify_available: isOn('notify'),
       risk_unavailable: false,
@@ -1012,7 +1042,7 @@ export const handlers = [
     // INV-46: the newest manual observation or manual software row; a device added by hand with neither: when it was added
     const manualAt = [...observations.filter((o) => o.source === 'manual').map((o) => o.seen_at), ...a.software.filter((s) => s.source === 'manual' && s.set_at).map((s) => s.set_at!)]
       .reduce<string | null>((m, t) => (!m || t > m ? t : m), null) ?? (a.origin === 'manual' ? a.first_seen : null)
-    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a) } satisfies DeviceDetail)
+    return HttpResponse.json({ asset: { ...live(a), ...scanInfo(a), software }, suspicious: !!metaStore.get()[a.id]?.suspicious, findings_count: findingsOf(a.id), risk: deviceRisk(a.id), risk_unavailable: false, observations, manual_at: manualAt, detected_differs: differsOf(a), kinds: KINDS, possible_same: possibleSameAs(a.id), addresses: addressesOf(a), agent: hasAgentNode(a) && isOn('agent-intake'), removal_keeps: removalKeeps(a) } satisfies DeviceDetail)
   }),
 
   http.get(`${API}/inventory/possible-same`, () => {
@@ -1226,13 +1256,37 @@ export const handlers = [
     const a = find(String(params.id))
     if (!a) return notFound(request)
     if (a.id === BOX_ID) return fail(409, 'box_device', 'This is the Vedette box itself, so it cannot be deleted. It is always the first device in the list. Its packages come from the box.')
+    const agent = new URL(request.url).searchParams.get('agent')
+    if (agent !== null && agent !== 'keep' && agent !== 'stop') return fail(400, 'invalid', 'agent is keep or stop.')
+    if (agent === 'stop') { const admin = guard('admin'); if (admin) return admin }
+    const node = hasAgentNode(a) && isOn('agent-intake') // with the Agents module off there is no choice: kept out as a device with none
+    const stop = node && agent === 'stop'
+    if (stop) removedNodes.update((l) => [...l, a.id])
+    // The removal stays, as the backend keeps it (INV-59): a burned-in MAC, or the address of a device with no MAC. "Remove only" of a
+    // device whose agent keeps reporting keeps nothing, and neither does a private Wi-Fi address (it rotates)
+    if ((!node || stop) && removalKeeps(a)) {
+      removedStore.update((l) => [{ id: newId('rm'), name: nameOf(a, a.kind), ip: a.ip !== '—' ? a.ip : null, agent: stop ? 'stopped' as const : 'none' as const, removed_by: 'admin@example.test', removed_at: nowIso(), identifiers: 1 }, ...l])
+    }
     assetsStore.update((l) => l.filter((x) => x.id !== a.id))
     metaStore.update((m) => { const { [a.id]: _gone, ...rest } = m; return rest })
     obsStore.update((m) => { const { [a.id]: _gone, ...rest } = m; return rest })
     // A finding tied to a deleted device makes no sense: remove them together so no orphan finding remains.
     const orphaned = findingsStore.get().filter((f) => f.asset_id === a.id).length
     if (orphaned) findingsStore.update((l) => l.filter((f) => f.asset_id !== a.id))
-    audit('inventory.delete', nameOf(a, a.kind), orphaned ? `${a.id}; removed ${orphaned} findings of the device` : a.id)
+    const said = stop ? '; kept out of discovery; its agent was stopped' : node ? '; its agent was left running and adds the device back on its next report' : '; kept out of discovery'
+    audit('inventory.delete', nameOf(a, a.kind), (orphaned ? `${a.id}; removed ${orphaned} findings of the device` : a.id) + said)
+    return new HttpResponse(null, { status: 204 })
+  }),
+  http.get(`${API}/inventory/removed`, () => {
+    const denied = guard('viewer'); if (denied) return denied
+    return HttpResponse.json({ items: removedStore.get() } satisfies RemovedList)
+  }),
+  http.delete(`${API}/inventory/removed/:id`, ({ params }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const r = removedStore.get().find((x) => x.id === params.id)
+    if (!r) return fail(404, 'not_found', 'Not found.')
+    removedStore.update((l) => l.filter((x) => x.id !== r.id))
+    audit('inventory.removal_forget', r.name, r.id)
     return new HttpResponse(null, { status: 204 })
   }),
 
@@ -1322,7 +1376,12 @@ export const handlers = [
     if (!a) return notFound(request)
     const v = validateAdd(request, { ...(await body<AddDeviceInput>(request)), ip: '' }, true)
     if (v.err) return fail(v.err.status, v.err.code, v.err.message)
-    if (a.software.some((s) => s.product === v.entry!.product && s.vendor === v.entry!.vendor && s.display === v.entry!.display)) return fail(409, 'duplicate_software', `${v.entry!.display} is already on this device. To change the version, remove it and add it again.`)
+    const dup = a.software.find((s) => s.product === v.entry!.product && s.vendor === v.entry!.vendor && (s.display === v.entry!.display || !v.version))
+    if (dup) {
+      return dup.source !== 'manual' && dup.version
+        ? fail(409, 'duplicate_software', `${dup.display} ${dup.version} is already on this device, read by ${readBy(dup.source)}: its findings follow that version. To correct it, edit the version on that row.`)
+        : fail(409, 'duplicate_software', `${v.entry!.display} is already on this device. To change the version, remove it and add it again.`)
+    }
     const sw: Software = { ...softwareOf(v.entry!, v.version), set_at: nowIso() }
     assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: [...x.software, sw] } : x)))
     matchAssetToKev(a.id)
@@ -1345,6 +1404,18 @@ export const handlers = [
     if (pkg === null || (pkg && !/^[A-Za-z0-9.:+~_-]{1,100}$/.test(pkg))) return fail(400, 'bad_pkg_version', 'The package release may only contain letters, digits and . : + ~ _ -, up to 100 characters, as the package manager prints it. Example 10.2_p1-r1.')
     const sw = a.software.find((s) => s.id === params.sid)
     if (!sw) return fail(404, 'not_found', 'No such software on this device.')
+    const line = linesOf(a).find((l) => l.id === sw.id || a.software.find((c) => c.corrects === sw.id)?.id === l.id)
+    if (pkg && line && !line.package_line && !PKG_RELEASE_RE.test(pkg)) {
+      return fail(400, 'not_a_package', `${sw.display} on this device is not a distribution package, so it has no package release. Give its version as the vendor writes it instead.`)
+    }
+    if (version === '' && !pkg && sw.source !== 'manual' && sw.version) { // a version-less entry never hides what a source reads
+      const day = new Date((sw as { seen_at?: string }).seen_at ?? nowIso()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+      return fail(409, 'version_read', `${sw.display} ${sw.version} is read by ${readBy(sw.source)} on ${day}; Vedette uses what it reads. To change it, type the version the device really runs, or turn that source off for this device.`)
+    }
+    const cur = sw.source === 'manual' ? sw : a.software.find((c) => c.corrects === sw.id)
+    if (cur && (version === undefined || (version || null) === cur.version) && (pkg === undefined || (pkg || null) === (cur.pkg_version ?? null))) {
+      return HttpResponse.json({ ok: true, changed: false }) // nothing changes: nothing written, nothing matched again
+    }
     const next = (s: Software): Software => ({ ...s, not_installed: false, ...(version !== undefined ? { version: version || null } : {}), ...(pkg !== undefined ? { pkg_version: pkg || null } : {}) })
     if (sw.source === 'manual') {
       assetsStore.update((l) => l.map((x) => (x.id === a.id ? { ...x, software: x.software.map((s) => (s.id === sw.id ? { ...next(s), set_at: nowIso() } : s)) } : x)))
@@ -1357,7 +1428,7 @@ export const handlers = [
     reopenNotInstalled(a.id) // a person now says what is installed (INV-41 (6))
     audit(sw.source === 'manual' && !sw.corrects ? 'inventory.set_software_version' : 'inventory.correct_software', `${nameOf(a, a.kind)}: ${sw.display}`,
       [version !== undefined ? `version ${version || 'none'}` : '', pkg !== undefined ? `package ${pkg || 'none'}` : ''].filter(Boolean).join(', '))
-    return HttpResponse.json({ ok: true })
+    return HttpResponse.json({ ok: true, changed: true })
   }),
 
   http.delete(`${API}/inventory/devices/:id/software/:sid`, ({ params, request }) => {
@@ -1475,7 +1546,7 @@ export const handlers = [
     const b = await body<SettingsInput>(request)
     if (b.version && b.version !== safetyVersion()) return fail(409, 'safety_changed', SAFETY_CHANGED)
     const adjusted: { from: string; to: string }[] = []
-    // "192.168.142.5/24" is reduced to "192.168.142.0/24" (the response says what was changed); an address without /prefix is rejected below, not guessed.
+    // "10.142.0.5/24" is reduced to "10.142.0.0/24" (the response says what was changed); an address without /prefix is rejected below, not guessed.
     const ranges = Array.isArray(b.lan_ranges) ? [...new Set(b.lan_ranges.map((x) => { const raw = String(x).trim(); const n = normalizeRange(raw); if (n.value !== raw) adjusted.push({ from: raw, to: n.value }); return n.value }))] : null
     if (!ranges) return fail(400, 'bad_ranges', 'The list of network ranges is missing.')
     if (ranges.length > 16) return fail(400, 'too_many_ranges', 'At most 16 network ranges.')

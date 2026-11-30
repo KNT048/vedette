@@ -115,10 +115,11 @@ type fakeSurface struct {
 	names   surface.Names   // the names the scan was told to reach
 	started chan struct{}   // set: the scan blocks until its context ends
 	ctx     context.Context // the context of that blocking scan, set before started is closed
+	opts    surface.Options // the target's settings the scan was given
 }
 
-func (f *fakeSurface) Domain(ctx context.Context, d string, names surface.Names, may func(context.Context, netip.Addr) bool) (surface.Result, error) {
-	f.domain, f.names = d, names
+func (f *fakeSurface) DomainWith(ctx context.Context, d string, names surface.Names, may func(context.Context, netip.Addr) bool, o surface.Options) (surface.Result, error) {
+	f.domain, f.names, f.opts = d, names, o
 	for _, a := range []string{"203.0.113.10", "203.0.113.11"} {
 		if may(ctx, netip.MustParseAddr(a)) {
 			f.allowed = append(f.allowed, a)
@@ -127,8 +128,8 @@ func (f *fakeSurface) Domain(ctx context.Context, d string, names surface.Names,
 	return f.res, f.err
 }
 
-func (f *fakeSurface) IP(ctx context.Context, ip netip.Addr) (surface.Result, error) {
-	f.ip = ip
+func (f *fakeSurface) IPWith(ctx context.Context, ip netip.Addr, o surface.Options) (surface.Result, error) {
+	f.ip, f.opts = ip, o
 	if f.started != nil {
 		f.ctx = ctx
 		close(f.started)
@@ -301,5 +302,22 @@ func TestExposureDNSProbeRowFitsTheProbeLog(t *testing.T) {
 	rows, err := scanService(d).Probes(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].IP != "acme.example" || rows[0].Template != "exposure: dns" || rows[0].Result != "banner" {
 		t.Fatalf("rows %+v, %v", rows, err)
+	}
+}
+
+// The addresses that answered the runner's connect with a reset reach exposure as answered: with nothing open there, the scan still
+// counts as a look at the address.
+func TestExposureRunnerSaysWhichAddressesAnswered(t *testing.T) {
+	t.Parallel()
+	ip := netip.MustParseAddr("203.0.113.10")
+	f := &fakeSurface{res: surface.Result{Refused: []netip.Addr{ip}}}
+	r := &exposureRunner{on: func() bool { return true }, scan: f, scope: func(context.Context, string, netip.Addr) (bool, error) { return true, nil },
+		log: slog.New(slog.DiscardHandler), running: map[*int]context.CancelCauseFunc{}}
+	c, err := r.Scan(t.Context(), exposure.ScanTarget{ID: "xt-2", Kind: exposure.KindIP, Value: "203.0.113.10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(c.Answered, map[string]bool{"203.0.113.10": true}) || len(c.Ports) != 0 {
+		t.Fatalf("answered %v, ports %v", c.Answered, c.Ports)
 	}
 }

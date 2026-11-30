@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"net"
 	"net/netip"
 	"net/url"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/auth"
+	"github.com/knt048/vedette/core/domainfence"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/store"
 	hostclient "github.com/knt048/vedette/host/client"
@@ -18,7 +18,7 @@ import (
 	"github.com/knt048/vedette/modules/notify"
 )
 
-// exposureTestConfig is a seam for the end-to-end box (cmd/vedette/e2eexposure_test.go, WP-30, #263): a test binary sets it to swap the
+// exposureTestConfig is a seam for the end-to-end box (cmd/vedette/e2eexposure_test.go, #263): a test binary sets it to swap the
 // prober, the resolver and the scan runner for loopback fakes. It is nil in the production binary, which keeps the real ones.
 var exposureTestConfig func(*exposure.Config)
 
@@ -46,7 +46,8 @@ func exposureService(d deps) *exposure.Service {
 	if err != nil { // the address is a constant of the package
 		panic("vedette: " + err.Error())
 	}
-	cfg := exposure.Config{DB: d.DB, Audit: d.Audit, Resolver: net.DefaultResolver, Prober: prober, Runner: scanRunner(d), Outside: outside, Log: d.Log, Clock: d.Clock}
+	// The system resolver; a domain's ownership check also asks the zone's own name servers when its cached answer proves nothing
+	cfg := exposure.Config{DB: d.DB, Audit: d.Audit, Resolver: domainfence.NewSystemResolver(), Prober: prober, Runner: scanRunner(d), Outside: outside, Log: d.Log, Clock: d.Clock}
 	// A snapshot's day and the times in the API's messages are those of the organization's time zone (Settings › General)
 	cfg.Zone = orgLocationAt(d)
 	if d.Auth != nil { // The first scan of a target records the commitment only for an administrator with two-step sign-in
@@ -55,7 +56,7 @@ func exposureService(d deps) *exposure.Service {
 	if d.Inventory != nil && d.Findings != nil { // a nil service would only fail at the first read
 		g := exposureGateway{inv: d.Inventory, fnd: d.Findings}
 		if d.HostSocket != "" {
-			g.state = hostclient.New(d.HostSocket)
+			g.state = &cachedNetState{r: hostclient.New(d.HostSocket), ttl: exposureNetTTL, now: d.Clock}
 		}
 		cfg.Gateway, cfg.Appliances = g, g
 	}
@@ -72,12 +73,13 @@ func exposureService(d deps) *exposure.Service {
 	// send time.
 	cfg.Schedules = d.Schedules
 	cfg.Alert = exposureAlert(d)
+	cfg.Exploited = exploitedCVEs(d) // only an issue that carries a CVE exploited in the wild alerts at once; the rest is in the daily summary
 	// S-EXP-2 (INV-19, INV-20): identified services are compared with exploited CVEs when a snapshot is read. cfg.Services is
 	// the scan container's nmap -sV on the box's own verified public IP (sensor-active ScanExternal). The commitment sentence of
 	// NoticeVersion 2026-11-14 (K-4) already names service identification, so wiring it leaves NoticeVersion alone (a second bump
 	// would ask every customer again); PRIVACY flow 9, Settings -> Privacy and the nmap row of THIRD_PARTY_NOTICES say what is sent.
-	gate := func(ctx context.Context, actor string, ip netip.Addr) (bool, error) {
-		return exposureService(d).ScannableIP(ctx, actor, ip) // called at scan time, after this function returned
+	gate := func(ctx context.Context, actor string, ip netip.Addr) (time.Time, bool, error) {
+		return exposureService(d).OwnIPProof(ctx, actor, ip) // called at scan time, after this function returned
 	}
 	// A deep scan asks exposure's ModeNow right before its job leaves core, beside the gate.
 	modeNow := func(ctx context.Context, actor, id string) (exposure.ScanMode, error) {
@@ -102,10 +104,14 @@ func exposureService(d deps) *exposure.Service {
 		m.catalog = d.Inventory.KevKeysByCPE
 	}
 	cfg.Matcher = m
-	cfg.Web = exposureWebFor(d) // INV-24: ZAP's passive baseline through vedette-host's zap.baseline
+	cfg.Web = exposureWebFor(d)          // INV-24: ZAP's passive baseline through vedette-host's zap.baseline
+	cfg.Liveness = exposureLivenessFor() // a TCP connect to the ports seen open, before each engine step of a scan
 	// INV-25: OpenVAS (Greenbone CE) through vedette-host's greenbone.* commands, off until an administrator enables it.
 	// DataDir is the disk preflight's filesystem. privacyFacts.GreenboneEnabled (flow 16) reads this same service (review r2).
 	cfg.Greenbone, cfg.DataDir = exposureGreenboneFor(d), d.DataDir
+	// INV-44: before a port a scan found open counts as the target's, plain TCP connects to never-routed addresses (RFC 5737) say
+	// whether the box's own network answers it for any destination. PRIVACY flow 9 says what they are.
+	cfg.Path = newExposurePath()
 	if exposureTestConfig != nil {
 		exposureTestConfig(&cfg)
 	}
@@ -135,6 +141,7 @@ func exposureAtStart(ctx context.Context, d deps) {
 	}
 	if d.Reg == nil || d.Reg.Enabled(exposure.ModuleID) {
 		svc.GreenboneAtStart(ctx)
+		go svc.PrepareEngines(ctx) // ZAP's image after an install or an update, so the first scan does not find it missing
 	}
 }
 

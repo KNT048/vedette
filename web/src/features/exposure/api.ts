@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Address, BoxIpDetectResult, BoxIpSettings, Greenbone, Host, Issue, OutsideView, Resolution, Scan, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
+import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, OutsideView, Resolution, Scan, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
 
 const enc = encodeURIComponent
 
@@ -76,14 +76,20 @@ export function useStopRun() {
   return useMutation({ mutationFn: (runId: string) => api.post<unknown>(`/runs/${enc(runId)}/stop`), onSuccess: inv, onError: inv })
 }
 
-/** Accept the testing terms of a node (admin with two-step), with or without the disruptive tick, or withdraw them. */
+/** Accept the testing terms of a node (admin with two-step), the disruptive checks included, or withdraw them. */
 export function useAcceptTerms(id: string) {
   const inv = useInvalidate()
-  return useMutation({ mutationFn: (b: { version: string; disruptive: boolean }) => api.put<TargetNode>(`/exposure/tree/${enc(id)}/terms`, b), onSuccess: inv })
+  return useMutation({ mutationFn: (b: { version: string }) => api.put<TargetNode>(`/exposure/tree/${enc(id)}/terms`, b), onSuccess: inv })
 }
 export function useRevokeTerms(id: string) {
   const inv = useInvalidate()
   return useMutation({ mutationFn: () => api.del<TargetNode>(`/exposure/tree/${enc(id)}/terms`), onSuccess: inv })
+}
+
+/** Save the deep-scan settings of a node, whole (admin; turning the denial-of-service group on needs two-step sign-in). */
+export function useSaveDeepSettings(id: string) {
+  const inv = useInvalidate()
+  return useMutation({ mutationFn: (b: DeepSettingsBody) => api.put<TargetNode>(`/exposure/tree/${enc(id)}/deep-settings`, b), onSuccess: inv })
 }
 
 export type HandleBody = { ids: string[]; resolution: Resolution; note: string; accepted_until?: string }
@@ -102,7 +108,7 @@ export function useRestoreIgnored() {
   const inv = useInvalidate()
   return useMutation({ mutationFn: (ip: string) => api.del<void>(`/exposure/box-ip/ignored/${enc(ip)}`), onSuccess: inv })
 }
-/** "Detect now": the box probes its own public IPs and adds or renews each one for 30 days. No IP is sent. */
+/** "Detect now": the box probes its own public IPs and adds or renews each one for 90 days. No IP is sent. */
 export function useDetectBoxIp() {
   const inv = useInvalidate()
   return useMutation({ mutationFn: () => api.post<BoxIpDetectResult>('/exposure/box-ip/verify'), onSuccess: inv, onError: inv })
@@ -121,12 +127,12 @@ export function useCheckOutside() {
   return useMutation({
     mutationFn: (id: string) => api.post<OutsideView>(`/exposure/targets/${enc(id)}/outside`),
     onSuccess: (v, id) => { qc.setQueryData(['exposure', 'outside', id], v) },
-    // a refusal may have found the IP paused, which the page must then show
+    // a refusal may have found the IP not in use now, which the page must then show
     onError: () => qc.invalidateQueries({ queryKey: ['exposure', 'node'] }),
   })
 }
 
-/** The optional deep scan with Greenbone. Asks again every 30 s while it starts or loads its feed (about 2 hours the first time). */
+/** The optional deep scan with Greenbone. Asks again every 30 s while it starts or loads its feed (1 to 3 hours the first time). */
 export const useGreenbone = () => useQuery({
   queryKey: ['exposure', 'greenbone'], queryFn: () => api.get<Greenbone>('/exposure/greenbone'),
   refetchInterval: (q) => (q.state.data?.state === 'starting' || q.state.data?.state === 'loading' ? 30_000 : false) })

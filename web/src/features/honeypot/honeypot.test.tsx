@@ -15,7 +15,7 @@ import DevicePanel from './DevicePanel'
 import TrapIpsTab from './TrapIps'
 import { feature } from './index'
 
-const addToken = async () => userEvent.click(await screen.findByRole('button', { name: 'Add a token' }))
+const addToken = async () => userEvent.click(await screen.findByRole('button', { name: 'Create custom token' }))
 
 // Respond opens the response module, which this build does not offer; this file runs it as offered, and
 // features/core/v1Scope.test.tsx runs the build's own view.
@@ -31,7 +31,7 @@ const itemOf = (name: string) => details(name).closest('li')!
 describe('honeypot: main page (S-HP-1)', () => {
   it('first sentence gives the 7-day hit count and latest source; the hits table names the Trap IP and links to the device; axe clean', async () => {
     renderApp('/honeypot?tab=hits')
-    expect(await screen.findByRole('heading', { level: 1, name: /Traps were hit 5 times in 7 days, last .* from PC-HR-01/ })).toBeInTheDocument()
+    expect(await screen.findByText(/Traps were hit 5 times in 7 days, last .* from PC-HR-01/)).toBeInTheDocument()
     const hits = await screen.findByRole('table', { name: 'Trap hits' })
     expect(within(hits).getByRole('link', { name: 'PC-HR-01' })).toHaveAttribute('href', '/devices/a-pc07')
     // Which Trap IP each hit went to, and the Trap IPs a scan touched.
@@ -67,7 +67,7 @@ describe('honeypot: main page (S-HP-1)', () => {
     const row = testChip.closest('tr')!
     expect(within(row).getByText('Vedette box (test)')).toBeInTheDocument()
     expect(within(row).getByText('FILESRV-OLD')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/5 times in 7 days/)
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')!.textContent).toMatch(/5 times in 7 days/)
   })
 
   it('"Test trap" sends the test alert through the channels that are on and says what each did', async () => {
@@ -188,7 +188,7 @@ describe('honeypot: what the box reports (S-HP-1)', () => {
   it('a Trap IP that is on but could not be set up shows an error with the host reason, not "Off" and not "No trap was hit"', async () => {
     server.use(http.get('*/api/v1/honeypot', () => HttpResponse.json(overview('failed', 'the honeypot container did not start'))))
     renderApp('/honeypot?tab=services')
-    expect(await screen.findByRole('heading', { level: 1, name: 'A Trap IP is on, but the box could not set it up' })).toBeInTheDocument()
+    expect(await screen.findByText(/A Trap IP is on, but the box could not set it up/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Reason from the box: the honeypot container did not start.')
     expect(within(svcRow(/SSH/)).getByText('Error: not set up')).toBeInTheDocument()
   })
@@ -198,7 +198,7 @@ describe('honeypot: what the box reports (S-HP-1)', () => {
     renderApp('/honeypot?tab=services')
     await screen.findByRole('table', { name: 'Services and their status' })
     expect(within(svcRow(/SSH/)).getByText('Starting')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: 'Trap IPs are starting. Nothing is listening yet.' })).toBeInTheDocument()
+    expect(screen.getByText(/Trap IPs are starting. Nothing is listening yet./)).toBeInTheDocument()
   })
 
   it('an older host program: a listening Trap IP says it answers every service and why', async () => {
@@ -344,6 +344,15 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond, coverage', () => {
     const full = await screen.findByRole('list', { name: 'Honey tokens' })
     await within(full).findByText('svc-backup-old')
     expect(full.textContent).toContain('Bk!7mQ2xv-Lr9')
+  })
+
+  it('a decoy file token says it is on the decoy share, with nothing to download or copy', async () => {
+    renderApp('/honeypot?tab=tokens', { role: 'admin' })
+    const list = await screen.findByRole('list', { name: 'Honey tokens' })
+    await within(list).findByText('Payroll-2026-Q4')
+    await waitFor(() => expect(list.textContent).toMatch(/opens it on the decoy's file share \(\\\\\S+\)/))
+    expect(list.textContent).toContain('nothing to copy')
+    expect(list.textContent).not.toMatch(/Word or Excel|hidden image|Download /)
   })
 
   it('suggests Trap IP types from the inventory, lists tokens with last triggered, links Respond, shows coverage', async () => {

@@ -23,9 +23,16 @@ import (
 type schemeRead struct {
 	installed versionscheme.Version
 	verdict   versionscheme.Verdict
-	origin    string // who stated the rows (RangeCNA, RangeADP)
-	vendor    string // the product's vendor as the catalogue names it ("VMware")
-	product   string // the product as the catalogue names it ("VMware ESXi")
+	stated    bool // not affected by what the vendor states (a range it says is unaffected, its model-limited ranges): vendorStatements
+	// before is set when the version is older than the first release the vendor lists as affected (olderThanEveryStart): not affected,
+	// the flaw came in with that release. nil otherwise.
+	before  *versionscheme.Version
+	origin  string // who stated the rows (RangeCNA, RangeADP)
+	vendor  string // the product's vendor as the catalogue names it ("VMware")
+	product string // the product as the catalogue names it ("VMware ESXi")
+	// elsewhere is set when the vendor's own record lists the product as affected only on other hardware than the device's model
+	// (otherHardware): the hardware it names. nil otherwise.
+	elsewhere []string
 }
 
 // buildRE reads the build a device states beside its version ("VMware ESXi 8.0 Update 3 (build 24022510)").
@@ -44,25 +51,85 @@ func statedBuild(s Software) string {
 // schemedSpans is the spans of v's vendor rows that name the line's product, with the product's scheme; nil when none. A
 // distribution's package is never read by a vendor scheme (the distribution's own data decides it), nor a row a distribution may
 // have built on a device that runs one (an Ubuntu kernel reports 6.8.0 while it carries fixes of later stable releases).
+// The vendor's rows that only support "not affected" (SchemedRange.Unaffected, ModelOnly) are not among them: vendorRows gives those.
 func schemedSpans(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, []versionscheme.Span, string, productid.Product) {
+	scheme, spans, origin, p, _ := vendorRows(a, s, in, v)
+	return scheme, spans, origin, p
+}
+
+// statements are the vendor's rows of one product that only support "not affected": the ranges it states unaffected and its affected
+// ranges limited to some models, with their scheme and origin.
+type statements struct {
+	scheme             *versionscheme.Scheme
+	unaffected, models []versionscheme.Span
+	origin             string
+	unread             bool // an affected row of the product did not read in its scheme (SchemedRange.Unread)
+	// elsewhere is the hardware of the vendor's own model-limited rows that are not about the device (otherHardware): left out of
+	// models, they say the product is affected on that hardware only.
+	elsewhere []string
+	// modelsTold: every row in models is the vendor's own record that states its unlisted versions unaffected (SchemedRange.Complete).
+	modelsTold bool
+	// spansTold and modelTold say, for each affected span vendorRows returns and each span of models, that its row is the vendor's own
+	// record stating every version it does not list unaffected (SchemedRange.Complete): what lets a list of exact releases close
+	// (trainCleared).
+	spansTold, modelTold []bool
+	// listedOnly: the spans are NVD's exact releases of a train read as "every release of the train up to it" (oracleTrains): they say
+	// a release up to it is affected, never that a later one is not (the list does not say which of the two readings it means).
+	listedOnly bool
+}
+
+// vendorRows is schemedSpans with the vendor's statements of the same product (statements).
+func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, []versionscheme.Span, string, productid.Product, statements) {
 	if len(v.Schemed) == 0 && len(v.Affected) == 0 || in.pkgBuilt() || distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
-		return nil, nil, "", productid.Product{}
+		return nil, nil, "", productid.Product{}, statements{}
 	}
 	if len(v.Schemed) == 0 && !oracleNamed(v) { // the common case: nothing a scheme reads, no product lookup
-		return nil, nil, "", productid.Product{}
+		return nil, nil, "", productid.Product{}, statements{}
 	}
 	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
 	if !ok || p.Scheme == "" {
-		return nil, nil, "", productid.Product{}
+		return nil, nil, "", productid.Product{}, statements{}
 	}
 	var spans []versionscheme.Span
 	var scheme *versionscheme.Scheme
+	st := statements{modelsTold: true}
 	origin := ""
 	for _, r := range v.Schemed {
-		if r.Product != p.Key || r.Scheme == nil || r.Scheme.Name != p.Scheme || fipsWithoutTheWord(r) {
+		if r.Product != p.Key || r.Scheme == nil || r.Scheme.Name != p.Scheme {
 			continue
 		}
-		spans, scheme = append(spans, r.Span), r.Scheme
+		if r.Unread {
+			st.unread = true
+			continue
+		}
+		if fipsWithoutTheWord(r) {
+			continue
+		}
+		if r.ModelOnly && r.Complete && deviceFirmware(p) && otherHardware(a.Model, r.Platforms) {
+			st.scheme = r.Scheme
+			for _, h := range r.Platforms {
+				if !slices.Contains(st.elsewhere, h) {
+					st.elsewhere = append(st.elsewhere, h)
+				}
+			}
+			if st.origin == "" || r.Origin == RangeCNA {
+				st.origin = r.Origin
+			}
+			continue
+		}
+		if r.Unaffected || r.ModelOnly {
+			if r.Unaffected {
+				st.unaffected = append(st.unaffected, r.Span)
+			} else {
+				st.models, st.modelTold = append(st.models, r.Span), append(st.modelTold, r.Complete)
+				st.modelsTold = st.modelsTold && r.Complete
+			}
+			if st.scheme = r.Scheme; st.origin == "" || r.Origin == RangeCNA {
+				st.origin = r.Origin
+			}
+			continue
+		}
+		spans, scheme, st.spansTold = append(spans, r.Span), r.Scheme, append(st.spansTold, r.Complete)
 		if origin == "" || r.Origin == RangeCNA {
 			origin = r.Origin
 		}
@@ -70,9 +137,10 @@ func schemedSpans(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 	if p.Scheme == versionscheme.Java.Name {
 		if tr := oracleTrains(v); len(tr) > 0 && scheme == nil {
 			spans, scheme, origin = tr, versionscheme.Java, v.rangeOrigin()
+			st.spansTold, st.listedOnly = make([]bool, len(tr)), true
 		}
 	}
-	return scheme, spans, origin, p
+	return scheme, spans, origin, p, st
 }
 
 // javaOneRelease says a Java version names one release of a train: an update of Java 8 or earlier ("1.8.0_411"), or a version of three
@@ -94,7 +162,8 @@ func oracleNamed(v Vuln) bool {
 // oracleTrains reads Oracle's way of stating Java SE's affected versions: its critical patch update lists the newest affected release
 // of each supported train ("Oracle Java SE: 8u411, 17.0.11, 21.0.3"), which NVD writes as exact versions
 // (cpe:2.3:a:oracle:jdk:17.0.11, cpe:2.3:a:oracle:jre:1.8.0:update411). Every earlier release of a listed train is affected too, so
-// each listed release is the span from the start of its train to it, included; a train Oracle does not list is not read here.
+// each listed release is the span from the start of its train to it, included; a train Oracle does not list is not read here. The
+// spans only ever say "affected" (statements.listedOnly): NVD's exact rows do not say a later release of the train is not affected.
 func oracleTrains(v Vuln) []versionscheme.Span {
 	var out []versionscheme.Span
 	for _, af := range v.Affected {
@@ -136,24 +205,147 @@ func cmpOr(a, b string) string {
 // comparable". The verdict is then the vendor's: affected (with the fixed release of the device's train, when the vendor states one)
 // or not affected.
 func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
-	scheme, spans, origin, p := schemedSpans(a, s, in, v)
-	if scheme == nil {
+	scheme, spans, origin, p, st := vendorRows(a, s, in, v)
+	read := scheme
+	if read == nil {
+		read = st.scheme
+	}
+	if read == nil {
 		return schemeRead{}, false
 	}
-	installed, ok := scheme.Installed(in.ver, statedBuild(s))
-	if !ok || !namesLine(spans, installed) {
+	installed, ok := read.Installed(in.ver, statedBuild(s))
+	if !ok {
 		return schemeRead{}, false
 	}
-	verdict := versionscheme.Judge(installed, spans)
-	switch {
-	case verdict.State == versionscheme.NotComparable:
-		return schemeRead{}, false
-	case verdict.State == versionscheme.NotAffected && !endsInTrain(spans, installed):
-		// the vendor's rows are silent on the device's own train (VMware's U3 row missing while NVD lists 8.0 update_3): "not affected"
-		// by release order is no proof, and on a disagreement the affected side wins, so NVD's ranges decide
-		return schemeRead{}, false
+	out := schemeRead{installed: installed, origin: origin, vendor: p.Vendor, product: cmpOr(p.Display, s.Display)}
+	if scheme != nil && namesLine(spans, installed) {
+		verdict := versionscheme.Judge(installed, spans)
+		switch {
+		case verdict.State == versionscheme.Affected:
+			out.verdict = verdict
+			return out, true
+		case verdict.State == versionscheme.NotAffected && !st.listedOnly && trainCleared(installed, spans, st.spansTold) && !inside(installed, st.models):
+			out.verdict = verdict
+			return out, true
+		}
+		// not comparable, or "not affected" by release order only (the vendor's rows are silent on the device's own train: VMware's
+		// U3 row missing while NVD lists 8.0 update_3; on a disagreement the affected side wins, so NVD's ranges decide), or only by a
+		// list of exact releases that does not say what an unlisted release is (trainCleared), or inside a model-limited range: only
+		// the vendor's statements below may still say "not affected"
 	}
-	return schemeRead{installed: installed, verdict: verdict, origin: origin, vendor: p.Vendor, product: cmpOr(p.Display, s.Display)}, true
+	// only Junos OS's numbering is read for where a branch starts (branchStart): another scheme's first release of a line is a build
+	// number that reads as a release inside it, so the rule would close an older line the rows say nothing about
+	// with no row for every device, the vendor's own model-limited rows say where the flaw came in on the hardware they name, and the
+	// rest of the product is unaffected by the same record (modelsTold): a release older than each of their starts is not affected
+	starts := spans
+	if len(spans) == 0 && st.modelsTold {
+		starts = st.models
+	}
+	if read == versionscheme.Junos && !st.unread && !namesLine(spans, installed) && !inside(installed, st.models) {
+		if first, ok := olderThanEveryStart(installed, starts); ok && !nvdCovers(in, v) {
+			out.verdict, out.before = versionscheme.Verdict{State: versionscheme.NotAffected}, first
+			return out, true
+		}
+	}
+	if notAffectedByStatements(installed, spans, st) && !nvdCovers(in, v) {
+		out.verdict, out.stated, out.origin = versionscheme.Verdict{State: versionscheme.NotAffected}, true, cmpOr(st.origin, origin)
+		return out, true
+	}
+	// every row of the vendor's own record is for other hardware than the device's model: the product is affected there only
+	if len(st.elsewhere) > 0 && len(spans) == 0 && len(st.models) == 0 && !st.unread && !nvdCovers(in, v) {
+		out.verdict, out.elsewhere, out.origin = versionscheme.Verdict{State: versionscheme.NotAffected}, st.elsewhere, cmpOr(st.origin, origin)
+		return out, true
+	}
+	return schemeRead{}, false
+}
+
+// notAffectedByStatements says the vendor's statements prove installed not affected: it is inside a range the vendor states
+// unaffected (for every device: feeds keeps no other) and inside none of the vendor's affected ranges, of every device or of some models; or it is outside
+// every affected range, in a train one of them ends in, when some are model-limited (the vendor's word on the train, as schemeJudge
+// reads its rows). Never "affected": a model-limited range does not say this device's model has the flaw.
+// schemeJudge reads it only when no NVD row covers the version (nvdCovers).
+func notAffectedByStatements(installed versionscheme.Version, spans []versionscheme.Span, st statements) bool {
+	if inside(installed, spans) || inside(installed, st.models) {
+		return false
+	}
+	if inside(installed, st.unaffected) {
+		return true
+	}
+	if len(st.models) == 0 {
+		return false
+	}
+	all := append(slices.Clone(spans), st.models...)
+	told := append(slices.Clone(st.spansTold), st.modelTold...)
+	return namesLine(all, installed) && trainCleared(installed, all, told)
+}
+
+// olderThanEveryStart says the version is older than the first release every one of the vendor's affected ranges starts at, and that
+// first release is one inside its branch (Juniper's "23.2 versions from 23.2R2-S1 before 23.2R2-S5"): the vendor states where the flaw
+// came in, so an older release is not affected. It returns that first release. Not when a range has no start ("all versions before
+// 21.4R3-S9" reaches every older release: affected), when a start does not compare with the version (another variant), or when the
+// first start is the start or first release of a branch ("24.2 before 24.2R2-S3"): a vendor lists only the branches it supports, so
+// silence about an older branch is no statement (the line stays a question, olderLine).
+func olderThanEveryStart(installed versionscheme.Version, spans []versionscheme.Span) (*versionscheme.Version, bool) {
+	if len(spans) == 0 {
+		return nil, false
+	}
+	var first *versionscheme.Version
+	for _, sp := range spans {
+		if sp.Start == nil {
+			return nil, false
+		}
+		if oneRelease(sp) {
+			return nil, false // one release (perhaps the newest affected update of a train), not where the flaw came in
+		}
+		c, ok := versionscheme.Compare(installed, *sp.Start)
+		if !ok || c >= 0 {
+			return nil, false
+		}
+		if first == nil {
+			first = sp.Start
+		} else if c, ok := versionscheme.Compare(*sp.Start, *first); ok && c < 0 {
+			first = sp.Start
+		}
+	}
+	if branchStart(*first) {
+		return nil, false
+	}
+	return first, true
+}
+
+// branchStart says a range start is the start of a release branch or its first release ("24.2", "24.2R1", or a respin of it,
+// "24.2R1.12"), not a release inside the branch where a flaw came in ("23.2R2-S1"). It reads Junos OS's builds: R<n>, S<m>, respin
+// (the last number: the same release rebuilt).
+func branchStart(v versionscheme.Version) bool {
+	if v.LineStart {
+		return true
+	}
+	if v.Rank != 0 || len(v.Build) == 0 {
+		return v.Rank == 0 && len(v.Build) == 0
+	}
+	if v.Build[0] > 1 {
+		return false
+	}
+	for _, b := range v.Build[1:max(1, len(v.Build)-1)] {
+		if b != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// nvdCovers says one of NVD's affected rows (a range or an exact release) covers the line's version (decide: Yes). On a
+// disagreement the affected side wins: the vendor's statements never close what NVD lists as affected, NVD's rows decide it.
+func nvdCovers(in swInfo, v Vuln) bool {
+	t, _, _, _ := decide(in, v, keyIDs(v))
+	return t == Yes
+}
+
+// inside says installed is inside one of spans, each read alone (versionscheme.Judge on one span: its bounds, in release order).
+func inside(installed versionscheme.Version, spans []versionscheme.Span) bool {
+	return slices.ContainsFunc(spans, func(sp versionscheme.Span) bool {
+		return versionscheme.Judge(installed, []versionscheme.Span{sp}).State == versionscheme.Affected
+	})
 }
 
 // fipsWithoutTheWord says a NetScaler row ends at a plain 13.1 build of the 37 series ("13.1 lessThan 13.1-37.235"): Citrix's FIPS and
@@ -164,6 +356,60 @@ func fipsWithoutTheWord(r SchemedRange) bool {
 	e := r.Span.End
 	return r.Scheme.Name == versionscheme.NetScaler.Name && e != nil && e.Variant == "" && len(e.Line) == 2 && e.Line[0] == 13 && e.Line[1] == 1 &&
 		len(e.Build) > 0 && e.Build[0] == 37
+}
+
+// trainCleared says the vendor's rows prove installed not affected by their word on its own release train: no span contains it, a
+// span ends in its train (endsInTrain), and the proof does not rest on a list of exact releases the record leaves open. A row that is
+// one release (oneRelease: "21.0.12", "8u501") is read two ways by vendors, and the record does not say which: the exact releases
+// affected, or the newest affected release of the train (every earlier release of the train is affected too). A release of the train
+// is closed only where both readings say "not affected":
+//   - below a listed release of its train: only when the record states every unlisted version unaffected (told: defaultStatus
+//     "unaffected" from the product's own CNA, SchemedRange.Complete) and shows it is an exact list, by listing two releases of the
+//     train or a range of it beside the release;
+//   - past every listed release of its train: when a range of the train ends at or before it (the vendor's stated fixed release), or
+//     the record states every unlisted version unaffected;
+//   - a train with only ranges: as their ends say (the vendor's fixed release of the train).
+//
+// told[i] is the word of spans[i]'s row on unlisted versions; a missing entry is false.
+func trainCleared(installed versionscheme.Version, spans []versionscheme.Span, told []bool) bool {
+	if !endsInTrain(spans, installed) || versionscheme.Judge(installed, spans).State != versionscheme.NotAffected {
+		return false
+	}
+	var exact []versionscheme.Version // the distinct releases listed alone: one release in two rows (two models, two entries) is one
+	bounded, ended, above, allTold := false, false, false, true
+	for i, sp := range spans {
+		if sp.End == nil || sp.End.LineStart || sp.End.Variant != installed.Variant || sp.End.Train != installed.Train {
+			continue
+		}
+		c, ok := versionscheme.Compare(*sp.End, installed)
+		if !oneRelease(sp) {
+			bounded, ended = true, ended || ok && c <= 0 // ended: the range's end (a stated fixed release) is at or before installed
+			continue
+		}
+		if !slices.ContainsFunc(exact, func(x versionscheme.Version) bool { d, ok := versionscheme.Compare(x, *sp.End); return ok && d == 0 }) {
+			exact = append(exact, *sp.End)
+		}
+		allTold = allTold && i < len(told) && told[i]
+		if !ok || c > 0 {
+			above = true
+		}
+	}
+	switch {
+	case above:
+		return allTold && (len(exact) >= 2 || bounded)
+	case len(exact) == 0:
+		return bounded
+	}
+	return allTold || ended
+}
+
+// oneRelease says a span is one release: its start and its included end are the same release.
+func oneRelease(sp versionscheme.Span) bool {
+	if sp.Start == nil || sp.End == nil || !sp.EndIncl {
+		return false
+	}
+	c, ok := versionscheme.Compare(*sp.Start, *sp.End)
+	return ok && c == 0
 }
 
 // endsInTrain says a span ends in v's own release train: the vendor states the fixed release of that very train, so a release past it
@@ -231,6 +477,23 @@ func schemeDecision(a Asset, v Vuln, r schemeRead) (Tri, VersionRange, string) {
 		}
 		return Yes, within, ""
 	case versionscheme.NotAffected:
+		if r.before != nil {
+			// who listed the ranges: the vendor's own record, or NVD when its rows are the ones read in the scheme
+			lister, first := who, "the vendor lists"
+			if r.origin == RangeNVD {
+				lister, first = "NVD", "NVD lists"
+			}
+			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists the releases of %s that have %s starting from %s, and %s runs %s %s, older than the first affected release %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
+				lister, clean(r.product), v.CVE, clean(releaseName(*r.before)), clean(a.Name), clean(r.product), clean(release), first, clean(releaseName(*r.before)))
+		}
+		if len(r.elsewhere) > 0 {
+			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as affected by %s only on %s, and %s is a %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+				who, clean(r.product), v.CVE, clean(orList(r.elsewhere)), clean(a.Name), clean(a.Model))
+		}
+		if r.stated {
+			return No, VersionRange{}, fmt.Sprintf("Not affected: %s states which releases of %s have %s, and %s runs %s %s, which is not one of them. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+				who, clean(r.product), v.CVE, clean(a.Name), clean(r.product), clean(release))
+		}
 		return No, VersionRange{}, fmt.Sprintf("Not affected: %s states the fixed release of each release train for %s, and %s runs %s %s, which is not affected. Vedette closed this by itself and reopens it if a later match says the device is affected.",
 			who, v.CVE, clean(a.Name), clean(r.product), clean(release))
 	}

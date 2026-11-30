@@ -86,6 +86,12 @@ type Product struct {
 	Scheme string
 	Trains Trains
 	Class  Class
+	// VersionMap rewrites a version as a source reports it into the vendor's own notation before its release line is read
+	// (Canonical): Java on Windows reports "8.0.4910.10" for Java 8 Update 491 ("1.8.0_491"). Data, never per-product code.
+	VersionMap []VersionMap
+	// VersionPrefix are words a vendor writes before the release in the version a program reports ("ad " of AnyDesk's "ad 9.7.6"),
+	// lower case; OwnVersion drops them.
+	VersionPrefix []string
 
 	// Set by Resolve:
 	Distribution string // the runtime family's distribution a name stated ("Temurin"); "" when none
@@ -121,8 +127,22 @@ type fileEntry struct {
 	WindowsPrefix []string      `json:"windows_prefix"`
 	Nmap          []string      `json:"nmap"`
 	Patterns      []filePattern `json:"patterns"`
+	VersionPrefix []string      `json:"version_prefix"`
 	Record        []string      `json:"record"`
 	KEVShared     []string      `json:"kev_shared"`
+	VersionMap    []fileMap     `json:"version_map"`
+}
+
+// fileMap is one row of a product's version_map: an expression over the whole reported version and its rewrite ("$1" groups).
+type fileMap struct {
+	Re string `json:"re"`
+	To string `json:"to"`
+}
+
+// VersionMap is one rewrite of Product.VersionMap: the first row whose expression matches the version gives the vendor's notation.
+type VersionMap struct {
+	re *regexp.Regexp
+	to string
 }
 
 type filePattern struct {
@@ -200,10 +220,12 @@ func mustLoad(fsys fs.FS, curated, kev []byte) *catalogue {
 }
 
 var (
-	cpeRE   = regexp.MustCompile(`^[aoh]:[a-z0-9_.\-~+&!]+:[a-z0-9_.\-~+&!]+\*?$`)
-	idRE    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,60}$`)
-	nameRE  = regexp.MustCompile(`^[^A-Z\s][^A-Z]{0,99}$`) // a lower-case package or program name
-	errData = errors.New("catalogue data")
+	cpeRE  = regexp.MustCompile(`^[aoh]:[a-z0-9_.\-~+&!]+:[a-z0-9_.\-~+&!]+\*?$`)
+	idRE   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,60}$`)
+	nameRE = regexp.MustCompile(`^[^A-Z\s][^A-Z]{0,99}$`) // a lower-case package or program name
+	// versionPrefixRE is a vendor's word before a release: letters, then a space or a hyphen ("ad ")
+	versionPrefixRE = regexp.MustCompile(`^[a-z]{1,20}[ -]$`)
+	errData         = errors.New("catalogue data")
 )
 
 func load(fsys fs.FS, curated, kev []byte) (*catalogue, error) {
@@ -265,7 +287,19 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 		return nil, fmt.Errorf("scheme %q is not a core/versionscheme scheme", fe.Scheme)
 	}
 	p := Product{ID: fe.ID, Display: fe.Display, Vendor: fe.Vendor, Product: fe.Product, Key: Key(fe.Vendor, fe.Product), Also: fe.Also,
-		Scheme: fe.Scheme, Trains: fe.Trains, Class: fe.Class}
+		Scheme: fe.Scheme, Trains: fe.Trains, Class: fe.Class, VersionPrefix: fe.VersionPrefix}
+	for _, w := range fe.VersionPrefix {
+		if !versionPrefixRE.MatchString(w) {
+			return nil, fmt.Errorf("version_prefix %q must be lower-case letters, then a space or a hyphen", w)
+		}
+	}
+	for _, m := range fe.VersionMap {
+		re, err := regexp.Compile(m.Re)
+		if err != nil || !strings.HasPrefix(m.Re, "^") || !strings.HasSuffix(m.Re, "$") || strings.TrimSpace(m.To) == "" {
+			return nil, fmt.Errorf("version_map %q must compile, match the whole version (^…$) and rewrite it to something", m.Re)
+		}
+		p.VersionMap = append(p.VersionMap, VersionMap{re: re, to: m.To})
+	}
 	p.KEV = []string{p.Key}
 	for _, k := range fe.KEV {
 		v, pr, ok := strings.Cut(k, "|")
@@ -504,9 +538,12 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 	if err := json.Unmarshal(data, &rows); err != nil {
 		return err
 	}
-	var kev []struct{ Vendor, Product string }
+	var kev []kevName
 	if err := json.Unmarshal(kevData, &kev); err != nil {
 		return err
+	}
+	for i := range kev { // read once: curatedKEV matches every curated fragment against every list name
+		kev[i].name = ReadListName(kev[i].Vendor, kev[i].Product)
 	}
 	// the list names a product of the files claims (its key and its kev list) are that product's: a curated row of a neighbour never
 	// gives them to another product ("Edge and Internet Explorer" is Internet Explorer's, "FortiClient EMS" is the EMS server's)
@@ -563,6 +600,12 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 	return nil
 }
 
+// kevName is an exploited-list product and its name read for fragment matching.
+type kevName struct {
+	Vendor, Product string
+	name            ListName
+}
+
 // curatedKEV adds to keys the exploited-list keys a curated row's kev_match fragments name (FragmentMatch: whole words, a list name
 // of several products lands on the ones it names), as the inventory's catalogue reads them. For a product the catalogue
 // files list (own set), only the product's own names are taken: a list name that holds the product's name or is held by it
@@ -570,11 +613,12 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 // neighbour the fragment also reaches (WinRAR for 7-Zip, FortiOS for FortiClient), nor a name another product of the files claims
 // (claimed: "FortiClient EMS", "Edge and Internet Explorer"). Such a product is what agents and scans read, so its keys must name it
 // alone.
-func curatedKEV(keys, match []string, kev []struct{ Vendor, Product string }, own *Product, claimed map[string]string) []string {
+func curatedKEV(keys, match []string, kev []kevName, own *Product, claimed map[string]string) []string {
 	for _, m := range match {
+		f := ParseFragment(m)
 		for _, k := range kev {
 			kk := Key(k.Vendor, k.Product)
-			if !FragmentMatch(m, k.Vendor, k.Product) || slices.Contains(keys, kk) {
+			if !f.Names(k.name) || slices.Contains(keys, kk) {
 				continue
 			}
 			if own != nil && (!ownName(own.Product, own.Vendor, k.Product) || claimed[kk] != "" && claimed[kk] != own.ID) {
@@ -625,6 +669,16 @@ func nameWords(s string) []string {
 
 // spaced writes the no-break spaces a list name may hold ("Commerce and\u202fMagento") as plain spaces.
 func spaced(s string) string { return strings.NewReplacer("\u00a0", " ", "\u202f", " ").Replace(s) }
+
+// ByID is the catalogue product of a stable id ("nodejs"); false for an id no products file lists.
+func ByID(id string) (Product, bool) {
+	for _, e := range cat.entries {
+		if e.p.ID != "" && e.p.ID == id {
+			return e.p, true
+		}
+	}
+	return Product{}, false
+}
 
 // ByKey is the product whose Key is key (lower(vendor)|lower(product)), a curated one too.
 func ByKey(key string) (Product, bool) {

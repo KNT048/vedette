@@ -144,6 +144,9 @@ type ServiceView struct {
 	State     string    `json:"state"`
 	FirstSeen string    `json:"first_seen"`
 	LastSeen  string    `json:"last_seen"`
+	// NotReachedSince is, on an open row whose newest verdicts are unreached, lost or unknown, the start of the first scan of that
+	// streak (notReachedSince): the row is kept until a scan reaches the port again or notReachedFor after it was last seen. Nil otherwise.
+	NotReachedSince *string `json:"not_reached_since"`
 }
 
 // IssueDetail is what the page shows of an issue (exp_issue.detail): for display only, never read by logic.
@@ -151,6 +154,20 @@ type IssueDetail struct {
 	Description string   `json:"description"`
 	Solution    string   `json:"solution"`
 	Evidence    []string `json:"evidence"`
+	// ZAP is, on an issue of the zap engine, ZAP's own rating of the alert and the pass that raised it (contract.ts IssueZap); nil on
+	// every other engine and on a ZAP issue stored before it was kept.
+	ZAP *IssueZAP `json:"zap,omitempty"`
+}
+
+// IssueZAP is ZAP's rating of an alert: Risk high, medium, low or info; Confidence low, medium, high or confirmed; Pass passive (the
+// baseline read it in the pages) or active (an attack request of the active scan showed it).
+type IssueZAP struct {
+	Risk       string `json:"risk"`
+	Confidence string `json:"confidence"`
+	Pass       string `json:"pass"`
+	// Disruptive: an active alert of a rule that runs only with the disruptive rules (the box's own IP), found by a pass that ran them;
+	// only another such pass closes the issue.
+	Disruptive bool `json:"disruptive,omitempty"`
 }
 
 // IssueCVE is a CVE an issue names, with its score when the catalogue has one (nil: not scored yet).
@@ -196,6 +213,8 @@ type scanSummary struct {
 	Found      *Counts         `json:"found,omitempty"`  // the numbers of what this scan itself found
 	Checks     []CheckRow      `json:"checks,omitempty"`
 	NotChecked []NotCheckedRow `json:"not_checked,omitempty"`
+	// Settings are the target's deep-scan settings this run used (written at its check step); nil on a run before them.
+	Settings *settingsSummary `json:"settings,omitempty"`
 }
 
 // ScanView is one scan of a target: its shared run, with the exposure facts (contract.ts Scan).
@@ -339,6 +358,12 @@ func (s *Service) Services(ctx context.Context, id string) ([]ServiceView, error
 	for i := range out { // names a script read without the certificate's expiry are not a certificate the page can show
 		if c := out[i].Cert; c != nil && c.ExpiresAt == "" {
 			out[i].Cert = nil
+		}
+		if out[i].State != ServiceOpen {
+			continue
+		}
+		if out[i].NotReachedSince, err = notReachedSince(ctx, db, id, portKey(out[i].IP, out[i].Port)); err != nil {
+			return nil, fmt.Errorf("exposure: listing services: %w", err)
 		}
 	}
 	return out, nil
@@ -531,8 +556,8 @@ func (s *Service) RecentScans(ctx context.Context, limit int) ([]ScanRecord, err
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT r.id, x.target_id, coalesce(r.subject_label, ''), r.started_at, r.ended_at, x.summary,
 		coalesce((SELECT st.status FROM core_run_step st WHERE st.run_id = r.id AND st.name = ? ORDER BY st.seq DESC LIMIT 1), '')
 		FROM exp_scan x JOIN core_run r ON r.id = x.run_id WHERE r.started_at IS NOT NULL
-		AND EXISTS (SELECT 1 FROM core_run_step st WHERE st.run_id = r.id AND st.name = ? AND st.status = 'done')
-		ORDER BY r.started_at DESC LIMIT ?`, stepNameOpenVAS, stepSurface, max(1, min(500, limit)))
+		AND EXISTS (SELECT 1 FROM core_run_step st WHERE st.run_id = r.id AND st.name IN (?, ?) AND st.status = 'done')
+		ORDER BY r.started_at DESC LIMIT ?`, stepNameOpenVAS, stepNameSave, stepSurface, max(1, min(500, limit)))
 	if err != nil {
 		return nil, fmt.Errorf("exposure: recent scans: %w", err)
 	}

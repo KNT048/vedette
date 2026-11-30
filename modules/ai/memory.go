@@ -14,7 +14,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Slice 4b of WP-25 (S-AI-7, INV-8): what an administrator told the box about the network (ai_memory), what the AI proposes to
+// What an administrator told the box about the network (ai_memory), what the AI proposes to
 // remember (ai_memory_suggestion, never part of a prompt), and the switch that lets the AI propose (ai_setting key `memory`).
 // Nothing is cached: a prompt reads the rows when the call starts, so an edit, a switch-off or a delete takes effect on the next call.
 
@@ -522,7 +522,7 @@ func (s *Service) memoryForCall(ctx context.Context, hooks *HookRunner, job Job)
 	defer cancel()
 	var lines strings.Builder
 	for _, l := range all {
-		r, err := hooks.Run(hctx, BeforeAI, oneLine(l.text))
+		r, err := hooks.Run(hctx, BeforeAI, normalizeUntrusted(oneLine(l.text))) // checked in the form it is sent
 		if err != nil || r.Outcome == OutcomeBlocked || r.Outcome == OutcomeHeld {
 			mc.left = append(mc.left, l.id)
 			mc.leftNames = append(mc.leftNames, r.Names()...)
@@ -533,7 +533,7 @@ func (s *Service) memoryForCall(ctx context.Context, hooks *HookRunner, job Job)
 		lines.WriteString("- " + r.Text + "\n")
 	}
 	if len(mc.ids) > 0 {
-		mc.block = DataBlock{Kind: DataMemory, Source: "notes kept by an administrator", Text: strings.TrimSuffix(lines.String(), "\n")}
+		mc.block = Untrusted(SourceMemory, "notes kept by an administrator", strings.TrimSuffix(lines.String(), "\n"))
 	}
 	return mc, nil
 }

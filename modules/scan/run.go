@@ -164,10 +164,10 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 	for _, t := range all {
 		byID[t.ID] = t
 	}
-	var chosen, picked []string
+	var chosen, picked, nothing []string
 	var first Current
 	for _, id := range ids {
-		if slices.Contains(chosen, id) {
+		if slices.Contains(chosen, id) || slices.Contains(nothing, id) {
 			continue
 		}
 		t, ok := byID[id]
@@ -176,6 +176,10 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 		}
 		if !t.Selectable {
 			return RunView{}, refusal(t)
+		}
+		if !t.checks().any() { // nothing a check could confirm, rule out or check again: not part of the run
+			nothing = append(nothing, id)
+			continue
 		}
 		if len(chosen) == 0 {
 			first = Current{Label: t.Label, IP: t.IP}
@@ -187,6 +191,13 @@ func (s *Service) StartRun(ctx context.Context, user string, ids []string) (RunV
 	}
 	if !s.scannerReady(ctx) {
 		return RunView{}, ErrScannerUnavailable
+	}
+	if len(chosen) == 0 {
+		labels := make([]string, len(nothing))
+		for i, id := range nothing {
+			labels[i] = byID[id].Label
+		}
+		return RunView{}, errNothingToCheck(labels)
 	}
 	return s.start(ctx, runSpec{trigger: "manual", user: user, ids: chosen, picked: picked, first: first})
 }
@@ -765,7 +776,7 @@ func (s *Service) plan(ctx context.Context, d Device, onlyCVEs []string) (checks
 			continue
 		}
 		seen[f.CVE] = true
-		tpls := s.cfg.Pack.ForCVE(f.CVE)
+		tpls := s.templatesOf(f)
 		if len(tpls) == 0 {
 			rows = append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "no_template", FindingID: ptr(f.ID), Note: f.CVE + ": no safe scan template yet, " + suspectedNote(f.Basis)})
 			continue
@@ -881,7 +892,7 @@ func (s *Service) scanDevice(ctx context.Context, runID string, d Device, st Set
 		}
 		return append(rows, RunRow{TargetID: d.ID, Label: d.Label, IP: d.IP, Result: "no_response", Note: fmt.Sprintf("The device did not finish within %d minutes; skipped.", mins)}), ""
 	}
-	if unresponsive(res) || allUnreachable(out.HostErrors, job.Targets) {
+	if unresponsive(res) || allUnreachable(out.HostErrors, job.Targets) || allGaveUp(nucleiout.GaveUp(res, out.Skipped), job.Targets) {
 		// A device nuclei gave up on mid-run may already have matched: those matches are recorded as usual, a
 		// no_response never drops them. Every other template of the device closes as no_response.
 		for _, c := range checks {
@@ -993,6 +1004,21 @@ func allUnreachable(he []nucleiout.HostError, targets []nucleiargv.Target) bool 
 	for _, t := range targets {
 		hp := t.Host + ":" + strconv.Itoa(t.Port)
 		if !slices.ContainsFunc(he, func(h nucleiout.HostError) bool { return h.Target == hp && h.Unreachable }) {
+			return false
+		}
+	}
+	return true
+}
+
+// allGaveUp says nuclei gave up every target of the job as unresponsive (nucleiout.GaveUp): its own -mhe count, which a refused or
+// reset connection feeds too, while the worker's host errors count only timeouts. The device is lost for this run, as in
+// allUnreachable.
+func allGaveUp(gave []string, targets []nucleiargv.Target) bool {
+	if len(targets) == 0 {
+		return false
+	}
+	for _, t := range targets {
+		if !slices.Contains(gave, t.Host+":"+strconv.Itoa(t.Port)) {
 			return false
 		}
 	}

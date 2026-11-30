@@ -19,14 +19,15 @@ import (
 
 // fakeFeeds is the Feeds port of the tests: a fixed list, a count of the lookups and the failures to answer with.
 type fakeFeeds struct {
-	mu     sync.Mutex
-	listed map[string]Listing // by "kind:value"
-	calls  []string
-	err    error
-	hook   func(ctx context.Context) // runs inside every lookup
-	noSub  bool                      // no switched-on feed lists subdomains (Subdomains says false)
-	subErr error                     // what Subdomains fails with
-	subs   int                       // calls of Subdomains
+	mu      sync.Mutex
+	listed  map[string]Listing // by "kind:value"
+	calls   []string
+	err     error
+	hook    func(ctx context.Context) // runs inside every lookup
+	noSub   bool                      // no switched-on feed lists subdomains (Subdomains says false)
+	subErr  error                     // what Subdomains fails with
+	subs    int                       // calls of Subdomains
+	credits map[string]string         // what Credits answers: feed name -> name shown
 }
 
 func (f *fakeFeeds) Lookup(ctx context.Context, kind, value string) (Listing, bool, error) {
@@ -61,6 +62,12 @@ func (f *fakeFeeds) Subdomains(context.Context) (bool, error) {
 	defer f.mu.Unlock()
 	f.subs++
 	return !f.noSub, f.subErr
+}
+
+func (f *fakeFeeds) Credits(context.Context) (map[string]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.credits, nil
 }
 
 func (f *fakeFeeds) lookups() []string {
@@ -903,7 +910,7 @@ func TestSiemSendsABadConnectionOnce(t *testing.T) {
 	}
 }
 
-// M1: a chatty device that meets listed addresses it already has hits for does not use the cap of the batch: another device's first hit is stored.
+// A chatty device that meets listed addresses it already has hits for does not use the cap of the batch: another device's first hit is stored.
 func TestIOCChattyDeviceDoesNotHideAnotherDevicesFirstHit(t *testing.T) {
 	t.Parallel()
 	e, src, ff, p := iocEnv(t)
@@ -931,7 +938,7 @@ func TestIOCChattyDeviceDoesNotHideAnotherDevicesFirstHit(t *testing.T) {
 	}
 }
 
-// M5: the events are published after the commit: a subscriber that asks for the hit by its id finds it.
+// The events are published after the commit: a subscriber that asks for the hit by its id finds it.
 func TestIOCEventsAreAfterTheCommit(t *testing.T) {
 	t.Parallel()
 	e, src, _, p := iocEnv(t)

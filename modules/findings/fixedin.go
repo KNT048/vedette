@@ -1,10 +1,11 @@
 package findings
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/knt048/vedette/core/pkgrel"
 )
 
 // FixedIn is what NVD's affected versions say about the fix of one finding, for the device it is on: the
@@ -67,6 +68,21 @@ const maxFixedBranches = 5
 // #910: a Chrome row for CISA's "Chromium V8"), the fix is that row's, the one the finding is about.
 func FixedInFor(a Asset, v Vuln) *FixedIn { return newDevRows(a).fixedInFor(v) }
 
+// FixedInOn is the release that fixes v on the finding's own line s of device a, read as FixOf reads it (the entry's key only when the line
+// carries it): a finding on no exploited list has no key that FixedInFor could find its line by, so its line is named. nil when the ranges
+// do not say.
+func FixedInOn(a Asset, s Software, v Vuln) *FixedIn {
+	in := swInfoOn(s, a)
+	if f, ok := windowsFixedIn(in, v); ok {
+		return f
+	}
+	var key []identity
+	if keyedTo(s, v) {
+		key = keyIDs(v)
+	}
+	return newDevRows(a).withRestart(s, fixedInSoftware(in, v, key))
+}
+
 // devRows is a device's software as the fix readers read it, built once per device: deviceSoftware's rows, each row's swInfo (with
 // the device's OS) and, when a reader needs them, each row's vendors (rowVendors). FixedInFor answers from it.
 type devRows struct {
@@ -81,7 +97,7 @@ func newDevRows(a Asset) *devRows {
 	sws := deviceSoftware(a)
 	infos, keys := make([]swInfo, len(sws)), make([][]string, len(sws))
 	for i, s := range sws {
-		infos[i], keys[i] = newSWInfo(s, a.OS), rowKeys(s)
+		infos[i], keys[i] = swInfoOn(s, a), rowKeys(s)
 	}
 	return &devRows{a: a, sws: sws, infos: infos, keys: keys}
 }
@@ -215,6 +231,7 @@ type fixedParts struct {
 
 func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 	var ents []fixedEntry // every entry that applies to the software, whatever its range
+	sib := siblingsOf(&v)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
@@ -224,6 +241,10 @@ func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 		byKey, _ := appliesTo(c, CPE{}, false, key)
 		if !own && !byKey || !byKey && distroRelease(c) {
 			continue
+		}
+		c, ok := in.install.judge(c, in.cpe, in.hasCPE, sib)
+		if !ok {
+			continue // a row about another build than the line's (install attributes): it neither lists nor fixes the line
 		}
 		ents = append(ents, fixedEntry{c, af.Range})
 	}
@@ -256,8 +277,8 @@ func fixedPartsOf(in swInfo, v Vuln, key []identity) fixedParts {
 
 func fixedInSoftware(in swInfo, v Vuln, key []identity) *FixedIn {
 	if d, ok := distroVerdict(in, v); ok { // The distribution's word on its own package
-		if d.kind != distroNeeded {
-			return nil // fixed here or not affected: nothing to install
+		if d.kind != distroNeeded || d.fixed == "" {
+			return nil // fixed here or not affected: nothing to install; affected with no fixed package yet: no release to name (FixOf: none_yet)
 		}
 		return &FixedIn{Kind: "distro", Version: clean(in.pkgVer), Distro: d.name, DistroFixed: clean(d.fixed), DistroRelease: d.release,
 			DistroPro: d.pro, Branches: []FixedBranch{}, Source: DistroSource(d.name)}
@@ -417,10 +438,8 @@ func distroName(in swInfo) string {
 	return ""
 }
 
-var distroMark = regexp.MustCompile(`(?i)ubuntu|[+~.-]deb\d|\.(el|fc)\d`)
-
 // distroMarked says the version string is a distribution package's ("2.4.52-1ubuntu4", "1.1.1n-0+deb11u5", "1.2-3.el9").
-func distroMarked(v string) bool { return distroMark.MatchString(v) }
+func distroMarked(v string) bool { return pkgrel.Marked(v) }
 
 // lineOf names the release line of a range by its start ("7.0.0" -> "7.0"), "" when it has none or it is not a plain
 // dotted version.

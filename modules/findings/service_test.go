@@ -74,6 +74,20 @@ func (f *fakeInv) IgnoredIDs(context.Context) ([]string, error) {
 	return slices.Sorted(maps.Keys(f.ignored)), nil
 }
 
+// ToReviewIDs is the devices the matcher can read that nobody added, ignored or is the box.
+func (f *fakeInv) ToReviewIDs(context.Context) ([]string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []string
+	for id := range f.match {
+		if a, ok := f.assets[id]; ok && !a.Approved && !a.Box && !a.Ignored && !f.ignored[id] {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
 func (f *fakeInv) IsIgnored(_ context.Context, id string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -121,6 +135,35 @@ type fakeFeeds struct {
 	vulns []Vuln
 	// onMatchSet runs when a pass reads the match set: a test can change the world while the catalogue is read.
 	onMatchSet func()
+	// unlisted are CVEs of vulns that are on no exploited list: the catalogue's (MatchSet), not Vulns.
+	unlisted map[string]bool
+	// vulnsErr, when set, is asked before each read of the exploited list; an error fails that read.
+	vulnsErr func() error
+	// signalled are the CVEs an exploitation signal of any age names (Exploited) beside those on the exploited list.
+	signalled map[string]bool
+	// unsupported are the CVEs whose record is tagged unsupported when assigned (Unsupported).
+	unsupported map[string]bool
+}
+
+func (f *fakeFeeds) Unsupported(_ context.Context, cves []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, c := range cves {
+		if f.unsupported[c] {
+			out[c] = true
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeFeeds) Exploited(ctx context.Context, cves []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	listed, _ := f.Vulns(ctx)
+	for _, c := range cves {
+		if f.signalled[c] || slices.ContainsFunc(listed, func(v Vuln) bool { return v.CVE == c }) {
+			out[c] = true
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeFeeds) KevInfo(_ context.Context, cves []string) (map[string]KevInfo, error) {
@@ -143,7 +186,23 @@ func (f *fakeFeeds) CVSS(_ context.Context, cves []string) (map[string]CVSS, err
 	return out, nil
 }
 
-func (f *fakeFeeds) Vulns(context.Context) ([]Vuln, error) { return f.vulns, nil }
+func (f *fakeFeeds) Vulns(context.Context) ([]Vuln, error) {
+	if f.vulnsErr != nil {
+		if err := f.vulnsErr(); err != nil {
+			return nil, err
+		}
+	}
+	if len(f.unlisted) == 0 {
+		return f.vulns, nil
+	}
+	var out []Vuln
+	for _, v := range f.vulns {
+		if !f.unlisted[v.CVE] {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
 
 func (f *fakeFeeds) MatchSet(context.Context, MatchScope) ([]Vuln, error) {
 	if f.onMatchSet != nil {

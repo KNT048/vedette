@@ -21,6 +21,8 @@ const (
 	DecoderNVDRecent Decoder = "nvd-recent" // RecentPageURL, WalkPageURL and ParseNVD: the catalogue's NVD records
 	// Microsoft's Windows release information pages (parseWinRelPage): the releases core/winrel learns.
 	DecoderWinRel Decoder = "windows-releases"
+	// ParseSpamhausDROP: the networks of the Spamhaus DROP list.
+	DecoderSpamhausDROP Decoder = "spamhaus-drop"
 )
 
 // Source is a built-in feed. Built-ins cannot be deleted (INV-4): the
@@ -32,13 +34,15 @@ type Source struct {
 	Format        Format
 	URL           string // default address; Reset restores it
 	License       string
-	IntervalHours int // default schedule: 1 for the CISA list (S-FEED-1) and CVE.org, 24 for the other vulnerability feeds, 6 for IOC
+	IntervalHours int // default schedule: 1 for the CISA list (S-FEED-1) and CVE.org, 24 for the other vulnerability feeds, 6 for IOC (24 for Spamhaus DROP, which asks for at most one download a day)
 	Decoder       Decoder
 	Parser        *Parser // set when Decoder == DecoderParser
 	MaxRows       int     // row limit of this source; 0 means MaxRows (50,000)
 	// BYOK: the customer's own API key is needed. The feed is off until one is saved, and what it loaded goes
 	// when the key is removed or the feed is turned off.
 	BYOK bool
+	// DefaultOff: the feed is off on a new box until an administrator turns it on (Spamhaus DROP); the box contacts its host only then.
+	DefaultOff bool
 
 	// Aggregate: the list is itself a merge of other lists (IPsum, hagezi TIF).
 	// It never reaches block alone, and counts with one of its Upstreams as one source.
@@ -50,6 +54,26 @@ type Source struct {
 	// Subdomains: every name the list holds stands for itself and all of its subdomains (hagezi TIF, "Domains (without
 	// subdomains)": a listed bad.example also means a.b.bad.example). A source without it lists each name exactly.
 	Subdomains bool
+	// Weight is how sure a listing by this built-in indicator list is that the value is bad, from 0 to 1 (IOCConfidence). The lists
+	// carry no confidence per line, so the weight is what the list is: a confirmed command-and-control list near certain, a curated
+	// compromised-host list high, an aggregate by how many lists agree, a list that only says what an address is (Tor exit relays)
+	// low. Zero for every other kind of feed.
+	Weight float64
+	// LevelInURL: the list's address names its level, the number of blocklists an address is on at least (IPsum's levels/N.txt). A
+	// listing weighs what that level says (levelWeight); an address that names no level keeps Weight.
+	LevelInURL bool
+	// C2: the list is of confirmed botnet command-and-control servers (abuse.ch Feodo Tracker). A device that reaches one runs
+	// malware, so logs rates such an incident critical.
+	C2 bool
+	// DropClass: the list is meant to be dropped outright by whoever uses it (Spamhaus DROP, "Don't Route Or Peer"): one such source
+	// is enough for the verdict block, as a CC0 list is (BlockClass).
+	DropClass bool
+	// CreditFetch: the list is credited with the time the box fetched it wherever a listing by it is named (CreditName).
+	CreditFetch bool
+	// MinHours: the source allows at most one download every MinHours hours (Spamhaus DROP: once a day). Its schedule cannot be set
+	// shorter, and neither the pull job nor Fetch now pulls it sooner after a good pull, nor sooner than an hour after any attempt
+	// (fetchFloor). 0 for every other source.
+	MinHours int
 }
 
 func (s Source) rowLimit() int {
@@ -59,9 +83,9 @@ func (s Source) rowLimit() int {
 	return MaxRows
 }
 
-// BlockClass reports a CC0 IOC list: one such source is enough for `block`
+// BlockClass reports a CC0 IOC list or one meant to be dropped outright (Spamhaus DROP): one such source is enough for `block`
 // (INV-12, "one DROP/CC0-class source").
-func (s Source) BlockClass() bool { return s.Kind == KindIOC && s.License == "CC0" }
+func (s Source) BlockClass() bool { return s.Kind == KindIOC && (s.License == "CC0" || s.DropClass) }
 
 func linesParser() *Parser {
 	p := DefaultParser(KindIOC, FormatLines)
@@ -97,6 +121,11 @@ const (
 // (https://www.microsoft.com/legal/terms-of-use); Vedette ships none of their text.
 const winRelNotice = "Facts from Microsoft's public Windows release information pages, Microsoft Terms of Use. Not endorsed by Microsoft."
 
+// dropNotice is the licence line of the Spamhaus DROP feed: the list is free under the Spamhaus DROP terms of use
+// (https://www.spamhaus.org/drop/terms/); the box fetches it from Spamhaus itself when an administrator turns it on, and Vedette
+// ships and redistributes none of it.
+const dropNotice = "Spamhaus DROP, (c) The Spamhaus Project. Free under the DROP terms of use (https://www.spamhaus.org/drop/terms/); fetched by this box from spamhaus.org, never redistributed."
+
 // builtinSources is the default list of sourcesMock.ts. Hosts must match the
 // list in PRIVACY.md (INV-13) except where the report says otherwise.
 var builtinSources = []Source{
@@ -111,6 +140,10 @@ var builtinSources = []Source{
 	{ID: debianTrackerFeedID, Name: "Debian security tracker", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://security-tracker.debian.org/tracker/data/json", License: debianNotice, IntervalHours: 24, Decoder: DecoderDebianTracker},
 	{ID: alpineOSVFeedID, Name: "Alpine fixed versions", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://osv-vulnerabilities.storage.googleapis.com/Alpine/all.zip", License: alpineNotice, IntervalHours: 24, Decoder: DecoderAlpineOSV},
 	{ID: winRelFeedID, Name: "Windows releases", Kind: KindVulnerabilities, Format: FormatLines, URL: "https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information", License: winRelNotice, IntervalHours: 24, Decoder: DecoderWinRel},
+	{ID: oracleLineFeedID, Name: "Oracle release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://www.oracle.com/a/tech/docs/security-alerts/oracle-cpu-csaf-rss.xml", License: oracleNotice, IntervalHours: 6, Decoder: DecoderOracleCSAF},
+	{ID: nodeLineFeedID, Name: "Node.js release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json", License: nodeLineNotice, IntervalHours: 24, Decoder: DecoderNodeLines},
+	{ID: cnaFeedID, Name: "CVE Program CNA list", Kind: KindVulnerabilities, Format: FormatJSON, URL: cnaListURL, License: cnaNotice, IntervalHours: 168, Decoder: DecoderCNAList},
+	{ID: eolFeedID, Name: "endoflife.date release support", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://endoflife.date/api/v1/products/full", License: eolNotice, IntervalHours: 24, Decoder: DecoderEOL},
 	{ID: "nuclei-templates", Name: "nuclei-templates", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json", License: "MIT", IntervalHours: 24, Decoder: DecoderNuclei},
 	{ID: metasploitFeedID, Name: "Metasploit modules", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json", License: metasploitNotice, IntervalHours: 24, Decoder: DecoderMetasploit},
 	{ID: exploitDBFeedID, Name: "Exploit-DB", Kind: KindVulnerabilities, Format: FormatCSV, URL: "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv", License: exploitDBNotice, IntervalHours: 24, Decoder: DecoderExploitDB},
@@ -122,11 +155,12 @@ var builtinSources = []Source{
 	{ID: androidFeedID, Name: "Android Security Bulletins", Kind: KindVulnerabilities, Format: FormatLines, URL: "https://source.android.com/docs/security/bulletin/", License: androidNotice, IntervalHours: 6, Decoder: DecoderAndroid},
 	{ID: rapid7FeedID, Name: "Rapid7 blog", Kind: KindVulnerabilities, Format: FormatRSS, URL: "https://www.rapid7.com/rss.xml", License: rapid7Notice, IntervalHours: 6, Decoder: DecoderRapid7},
 	{ID: gtiFeedID, Name: "Google Threat Intelligence blog", Kind: KindVulnerabilities, Format: FormatRSS, URL: "https://cloudblog.withgoogle.com/topics/threat-intelligence/rss/", License: gtiNotice, IntervalHours: 6, Decoder: DecoderGTI},
-	{ID: "ipsum", Name: "IPsum", Kind: KindIOC, Format: FormatLines, URL: "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt", License: "Unlicense", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Aggregate: true, Upstreams: []string{"et-open", "abusech-feodo"}},
-	{ID: "et-open", Name: "ET Open compromised IPs", Kind: KindIOC, Format: FormatLines, URL: "https://rules.emergingthreats.net/blockrules/compromised-ips.txt", License: "BSD", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser()},
-	{ID: "abusech-feodo", Name: "abuse.ch Feodo Tracker", Kind: KindIOC, Format: FormatLines, URL: "https://feodotracker.abuse.ch/downloads/ipblocklist.txt", License: "CC0", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser()},
-	{ID: "tor-exit", Name: "Tor exit list", Kind: KindIOC, Format: FormatLines, URL: "https://check.torproject.org/torbulkexitlist", License: "Attribution: torproject", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Informational: true},
-	{ID: "hagezi-tif", Name: "hagezi TIF", Kind: KindIOC, Format: FormatLines, URL: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt", License: "GPL-3.0, unmodified", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), MaxRows: 250_000, Aggregate: true, Subdomains: true},
+	{ID: "ipsum", Name: "IPsum", Kind: KindIOC, Format: FormatLines, URL: "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt", License: "Unlicense", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Aggregate: true, Upstreams: []string{"et-open", "abusech-feodo"}, Weight: 0.9, LevelInURL: true},
+	{ID: "et-open", Name: "ET Open compromised IPs", Kind: KindIOC, Format: FormatLines, URL: "https://rules.emergingthreats.net/blockrules/compromised-ips.txt", License: "BSD", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Weight: 0.85},
+	{ID: "abusech-feodo", Name: "abuse.ch Feodo Tracker", Kind: KindIOC, Format: FormatLines, URL: "https://feodotracker.abuse.ch/downloads/ipblocklist.txt", License: "CC0", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Weight: 0.95, C2: true},
+	{ID: "tor-exit", Name: "Tor exit list", Kind: KindIOC, Format: FormatLines, URL: "https://check.torproject.org/torbulkexitlist", License: "Attribution: torproject", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), Informational: true, Weight: 0.2},
+	{ID: "hagezi-tif", Name: "hagezi TIF", Kind: KindIOC, Format: FormatLines, URL: "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif.mini-onlydomains.txt", License: "GPL-3.0, unmodified", IntervalHours: 6, Decoder: DecoderParser, Parser: linesParser(), MaxRows: 250_000, Aggregate: true, Subdomains: true, Weight: 0.45},
+	{ID: dropFeedID, Name: "Spamhaus DROP", Kind: KindIOC, Format: FormatJSON, URL: "https://www.spamhaus.org/drop/drop_v4.json", License: dropNotice, IntervalHours: 24, Decoder: DecoderSpamhausDROP, MaxRows: dropMaxRows, DefaultOff: true, Weight: 0.9, DropClass: true, CreditFetch: true, MinHours: 24},
 }
 
 // BuiltinSources returns the built-in feeds in display order. The slice is a

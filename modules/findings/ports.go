@@ -32,11 +32,13 @@ type UrgencyRaisedEvent struct {
 // FirstRunEvent is the payload of findings.urgency.first_run: one first-run window's rises in one pass. Key names the window ("install",
 // or a source and the day of its first load); Layer is the most urgent of them; the lists hold up to MaxBackfillListed.
 type FirstRunEvent struct {
-	Key        string   `json:"key"`
-	At         string   `json:"at"` // the pass's time (RFC 3339): each pass's summary is its own notice; a later one says "N more"
-	Findings   int      `json:"findings"`
-	Devices    int      `json:"devices"`
-	Layer      int      `json:"layer"`
+	Key      string `json:"key"`
+	At       string `json:"at"` // the pass's time (RFC 3339): each pass's summary is its own notice; a later one says "N more"
+	Findings int    `json:"findings"`
+	Devices  int    `json:"devices"`
+	Layer    int    `json:"layer"`
+	// Exploited counts the findings of Findings that are exploited (Finding.Exploited): the only ones an alert tells, listed or not
+	Exploited  int      `json:"exploited"`
 	FindingIDs []string `json:"finding_ids"`
 	CVEList    []string `json:"cve_list"`
 }
@@ -122,6 +124,9 @@ type Inventory interface {
 	// IgnoredIDs returns the devices a person ignored (inventory INV-38), with no cap; any read error is an error. They are
 	// not in AssetIDs: reconcile closes their open findings and never treats their findings as orphaned.
 	IgnoredIDs(ctx context.Context) ([]string, error)
+	// ToReviewIDs returns the devices of the Devices list's To review, with no cap: not added yet, not quiet, not ignored, never the
+	// box. Needs your input counts the ones with no open finding as one grouped card that opens that list.
+	ToReviewIDs(ctx context.Context) ([]string, error)
 	// IsIgnored says whether a person ignored the device; false when it does not exist. Asked inside a write.
 	IsIgnored(ctx context.Context, assetID string) (bool, error)
 	// EffectiveSoftware returns the device's software as one row per software, the strongest source's reading (inventory INV-50):
@@ -186,7 +191,7 @@ type CVSS struct {
 	Vector  string  `json:"vector"`  // NVD's vector string ("CVSS:3.1/AV:N/…", v2 "AV:N/AC:L/…")
 }
 
-// Feeds is what findings reads from the feeds module (WP-20; not built yet). findings never reads
+// Feeds is what findings reads from the feeds module (not built yet). findings never reads
 // feeds_* tables (FORBID-5 of feeds).
 type Feeds interface {
 	// KevInfo returns the KEV entries of these CVEs. CVEs that are not on the list are absent.
@@ -198,6 +203,15 @@ type Feeds interface {
 	// MatchSet returns what the match pass compares the devices with: every exploited-list entry (as Vulns) and every other catalogue
 	// CVE whose ranges name a product of scope (MatchScope.Keep) or that scope pins, each with its ranges as the catalogue's precedence
 	// gives them (NVD's when NVD has any, else the CVE record's; Vuln.Origin), its publication day, EPSS and the distributions' word on
-	// the scope's packages. None while the feeds module is off.
+	// the scope's packages. None while the feeds module is off. A scope of no device (NewMatchScope(nil, pinned)) gives the pinned CVEs'
+	// entries only, exploited-list entries among them, without the reporting window's mark (OutsideWindow false): a reader of a few CVEs
+	// matches no device and pays for those alone.
 	MatchSet(ctx context.Context, scope MatchScope) ([]Vuln, error)
+	// Exploited says which of cves any exploitation signal names, whatever its age or the reporting window (feeds
+	// Store.ExploitationSignalled): an exploited-list entry, an exploited statement, a public exploit or scan template, an intrusion alert
+	// here. A claim its source's quality rule rejects is none. CVEs no signal names are absent.
+	Exploited(ctx context.Context, cves []string) (map[string]bool, error)
+	// Unsupported says which of cves have a record that states the product unsupported by its vendor when the CVE was assigned (the CVE
+	// Program's unsupported-when-assigned tag, as the record's description carries it). CVEs it does not tag are absent.
+	Unsupported(ctx context.Context, cves []string) (map[string]bool, error)
 }

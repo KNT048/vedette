@@ -3,6 +3,7 @@ package findings
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -63,10 +64,14 @@ const (
 	ViaDataCorrected Via = "data_corrected"
 	// ViaNotInstalled: a person said the software is not installed on the device.
 	ViaNotInstalled Via = "not_installed"
+	// ViaOutsideWindow: the CVE left the reporting window (feeds: published before the last 12 months, no evidence of exploitation in
+	// the wild, no public exploit in that time). Nothing changed on the device; it opens again when the CVE is back inside the window
+	// (an administrator reports CVEs of every age, or it is exploited). Never patch credit.
+	ViaOutsideWindow Via = "outside_window"
 )
 
 // Vias lists every way a finding is handled (the stored vocabulary; a test lists every value Transition writes).
-var Vias = []Via{ViaPerson, ViaVersionMoved, ViaSoftwareRemoved, ViaDistroFixed, ViaScanClear, ViaDataCorrected, ViaNotInstalled}
+var Vias = []Via{ViaPerson, ViaVersionMoved, ViaSoftwareRemoved, ViaDistroFixed, ViaScanClear, ViaDataCorrected, ViaNotInstalled, ViaOutsideWindow}
 
 // Valid reports whether v is one of the ways.
 func (v Via) Valid() bool { return validWord(string(v)) && containsVia(v) }
@@ -95,7 +100,7 @@ type Verified string
 // The verification levels, weakest first.
 const (
 	VerifiedNo     Verified = "no"     // not confirmed yet: a version read from a banner, a person's statement, a package list read by name
-	VerifiedPerson Verified = "person" // a person confirmed it on their own word
+	VerifiedPerson Verified = "person" // a person confirmed it on their own word, or the version compared is one a person entered
 	VerifiedDevice Verified = "device" // the device itself reports the affected version (its agent, its SNMP answer)
 	VerifiedScan   Verified = "scan"   // a safe check confirmed it
 )
@@ -118,6 +123,21 @@ func (v Verified) Valid() bool { return v == VerifiedNo || v.rank() > 0 }
 // sticky reports whether the level is a proof the match pass never takes back: a safe check's or a person's word. A device's own
 // report is judged again at every match.
 func (v Verified) sticky() bool { return v == VerifiedScan || v == VerifiedPerson }
+
+// proofHolds reports whether f's confirmation is one the match pass never takes back (Verified.sticky): a safe check's, or a person's
+// own Confirm or answer, whatever the finding rests on. Vedette's confirmation on the version a person entered (byEntry) is judged
+// again at every match, like the device's own report: the person stated the version, the ranges decide the flaw, so a correction of
+// the ranges closes it.
+func (f Finding) proofHolds() bool {
+	return f.Verified.sticky() && (f.Verified != VerifiedPerson || !f.byEntry)
+}
+
+// entryConfirms says a detection rests on the version a person entered (basis statement, with the person who entered it), or on the
+// distribution package release a person gave (basis package, the distribution's data deciding on that release): the person's word,
+// so the match records it as confirmed by them (VerifiedPerson), never queued for their confirmation.
+func (d Detection) entryConfirms() bool {
+	return (d.Basis == DetectStatement || d.Basis == DetectPackage) && d.SetBy != ""
+}
 
 // DetectionBasis is what a detection rests on (fnd_finding.basis). An open vocabulary.
 type DetectionBasis string
@@ -174,14 +194,37 @@ const (
 // changes it: the match pass, a safe check, a person.
 func Announced(f Finding) bool { return f.Urgency >= 1 && f.Urgency < UrgencyUpdate }
 
+// FixChannel is where a fix is published (fnd_finding.fix_channel). A closed vocabulary (the column's CHECK).
+type FixChannel string
+
+// The channels of a fix.
+const (
+	ChannelPublic    FixChannel = "public"     // the vendor's or the distribution's ordinary updates
+	ChannelUbuntuPro FixChannel = "ubuntu_pro" // only Ubuntu Pro (ESM) carries the fixed package
+	ChannelESU       FixChannel = "esu"        // only Windows Extended Security Updates carry the fixed build
+)
+
+// FixChannels lists every channel.
+var FixChannels = []FixChannel{ChannelPublic, ChannelUbuntuPro, ChannelESU}
+
 // Fix is the fix of a finding as the match pass stores it.
 type Fix struct {
 	Kind    FixKind
-	Version string // "" = none
-	Ref     string // "" = none
+	Version string     // "" = none
+	Ref     string     // "" = none
+	Channel FixChannel // "" reads ChannelPublic
 }
 
-// FixKey is the "By fix" group of a fix of product productKey: the same key on every device the same fix applies to; never empty.
+// Chan is the fix's channel, ChannelPublic when not set.
+func (f Fix) Chan() FixChannel {
+	if f.Channel == "" {
+		return ChannelPublic
+	}
+	return f.Channel
+}
+
+// FixKey is the "By fix" group of a fix of product productKey: the same key on every device the same fix applies to; never empty. A
+// fix only a subscription carries (Ubuntu Pro, Windows ESU) is its own group: the key ends in "|<channel>".
 func FixKey(productKey string, f Fix) string {
 	k := f.Kind
 	if k == "" {
@@ -190,7 +233,11 @@ func FixKey(productKey string, f Fix) string {
 	if productKey == "" {
 		productKey = "unknown"
 	}
-	return clipBytes(productKey+"|"+string(k)+"|"+f.Version, 400)
+	key := productKey + "|" + string(k) + "|" + f.Version
+	if c := f.Chan(); c != ChannelPublic {
+		key += "|" + string(c)
+	}
+	return clipBytes(key, 400)
 }
 
 // Finding is one row of fnd_finding.
@@ -224,6 +271,11 @@ type Finding struct {
 	UrgencyAt time.Time
 
 	FirstSeen, LastSeen, UpdatedAt time.Time
+
+	// byEntry says the confirmation that holds is Vedette's on the version a person entered (Detection.entryConfirms), not a person's
+	// own Confirm: the newest confirmed event is Vedette's while the finding is confirmed by a person. Read from the history when the
+	// row is loaded (findingSelect), kept up to date by Transition; no column of its own.
+	byEntry bool
 }
 
 // Open reports whether the finding needs attention.
@@ -247,6 +299,8 @@ func (f Finding) Validate() error {
 		return bad("bad range origin %q", f.RangeOrigin)
 	case !validWord(string(f.Fix.Kind)):
 		return bad("bad fix kind %q", f.Fix.Kind)
+	case !slices.Contains(FixChannels, f.Fix.Chan()):
+		return bad("bad fix channel %q", f.Fix.Channel)
 	case f.FixKey == "":
 		return bad("no fix key")
 	case f.Urgency < 1 || f.Urgency > 5:
@@ -326,7 +380,7 @@ type EventDetail struct {
 	Layer         int        `json:"layer,omitempty"`      // urgency_changed: the new layer
 	From          string     `json:"from,omitempty"`       // confirmed, unconfirmed: the verification before; fix_changed: the fix key before
 	To            string     `json:"to,omitempty"`         // confirmed, unconfirmed: the verification after; fix_changed: the fix key after
-	By            string     `json:"by,omitempty"`         // reopened detected_again: the person whose version entry made it detected again
+	By            string     `json:"by,omitempty"`         // reopened detected_again, or confirmed by Vedette: the person whose version entry made it so
 }
 
 // QuestionKind is the kind of a fnd_question row. An open vocabulary.
@@ -363,22 +417,96 @@ type Question struct {
 	Answer      string // "" = not answered
 	AnsweredBy  string
 	AnsweredAt  time.Time
+	// CheckKey is the identity of the evidence the question rests on (checkKey): a check of the CVE's advisories for it is stored under
+	// it (fnd_possible_check). "" when no such check can decide it.
+	CheckKey string
 }
 
 // QuestionDetail is the JSON of fnd_question.detail, for display.
 type QuestionDetail struct {
-	Software   string   `json:"software,omitempty"`    // the software line's name as the device page shows it
-	Version    string   `json:"version,omitempty"`     // the version read, when there is one
-	Source     string   `json:"source,omitempty"`      // who read it
-	Reason     string   `json:"reason,omitempty"`      // the matcher's reason (UncheckedReason)
-	NVDPending bool     `json:"nvd_pending,omitempty"` // no range data while NVD has not answered yet
-	Choice     string   `json:"choice,omitempty"`      // a package release a person gave that is no release of the distribution
-	CVEList    []string `json:"cve_list,omitempty"`    // version_needed: the CVEs that wait, worst first; older_line: the CVEs, by id
+	Software   string `json:"software,omitempty"`    // the software line's name as the device page shows it
+	Version    string `json:"version,omitempty"`     // the version read, when there is one
+	Source     string `json:"source,omitempty"`      // who read it
+	Reason     string `json:"reason,omitempty"`      // the matcher's reason (UncheckedReason)
+	NVDPending bool   `json:"nvd_pending,omitempty"` // no range data while NVD has not answered yet
+	// Review: an older AI reading of the line keeps its finding open while a newer one says not affected; the question waits only in
+	// Review AI answers (P-12), never in Needs your input or the possible list, until a person confirms it.
+	Review  bool     `json:"review,omitempty"`
+	Choice  string   `json:"choice,omitempty"`   // a package release a person gave that is no release of the distribution
+	CVEList []string `json:"cve_list,omitempty"` // version_needed: the CVEs that wait, worst first; older_line: the CVEs, by id
 	// Listed: no_range_data, the CVE lists versions of the software, just none that decides this one (Unchecked.Listed)
 	Listed bool     `json:"listed,omitempty"`
 	Line   string   `json:"line,omitempty"`  // older_line: the device's release line ("7.2.1")
 	Fixes  []string `json:"fixes,omitempty"` // older_line: the newest fixed release the vendor names on each later line
+	// Attribute: not_comparable, the build attribute NVD pins that decides the CVE and the box could not derive (Unchecked.Attribute)
+	Attribute string `json:"attribute,omitempty"`
+	// Undecided says, machine-readable, why the box could not decide the CVE and what blocked it (an audit groups the undecided cases by
+	// reason and by the rows or text that blocked them, to grow what the box decides by itself).
+	Undecided *Undecided `json:"undecided,omitempty"`
+	// Check is what Question.CheckKey is made of: the product, release line, version and evidence a check of the CVE's advisories is for.
+	Check *CheckID `json:"check,omitempty"`
 }
+
+// CheckID is the identity of the evidence one question rests on (checkKey): no device data, so devices with the same software share it.
+type CheckID struct {
+	Product  string `json:"product"`          // the core/productid key
+	Line     string `json:"line"`             // the release line as the product's scheme names it ("15.1"), else the version
+	Version  string `json:"version"`          // the exact version the line runs
+	Build    string `json:"build,omitempty"`  // the build the device states with it (ESXi), which the version alone does not say
+	Evidence string `json:"evidence"`         // sha256 hex of the version and the CVE record's stamp
+	Record   string `json:"record,omitempty"` // sha256 hex of the CVE record's stamp alone: what an AI reading of the line is keyed by
+}
+
+// Undecided is why a CVE stays possible: one reason of UndecidedReasons, the range rows that were read and did not decide it, and the
+// part of an advisory the box could not read as ranges, with its address.
+type Undecided struct {
+	Reason string   `json:"reason"`
+	Ranges []string `json:"ranges,omitempty"` // the rows read, as "origin cpe-or-product [start, end)" (at most undecidedRows)
+	Text   string   `json:"text,omitempty"`   // at most undecidedText bytes of advisory text that was not read as ranges
+	URL    string   `json:"url,omitempty"`    // the page Text comes from
+}
+
+// The undecided reasons (Undecided.Reason). A closed list: a test checks every possible CVE carries one of them.
+const (
+	UndecidedNoVersion        = "no_version"                  // the line has no version the box can read
+	UndecidedNetworkVersion   = "version_from_network"        // only a version read from the network, which a CVE on no exploited list is not compared with
+	UndecidedPlatform         = "platform_unknown"            // the CVE affects some platforms only and nothing says which this device runs
+	UndecidedPackage          = "package_unknown"             // the distribution's package release decides and is not known
+	UndecidedAttribute        = "attribute_unknown"           // an edition, architecture or platform of the build decides it
+	UndecidedSchemeMismatch   = "version_scheme_mismatch"     // the version does not compare with the rows' notation
+	UndecidedNVDPending       = "nvd_pending"                 // NVD has not answered for the CVE yet
+	UndecidedNoRanges         = "no_ranges"                   // the CVE names the product with no affected versions at all
+	UndecidedNotNamed         = "product_not_named"           // the CVE's rows name other products than this line's
+	UndecidedPlatformOnly     = "named_as_platform_only"      // the CVE names this operating system only as the system the affected software runs on
+	UndecidedExactOnly        = "exact_releases_only"         // the rows list exact releases, none of them this one
+	UndecidedRangesDoNotCover = "ranges_do_not_decide"        // ranges are listed, none decides this version
+	UndecidedBranchOnly       = "ranges_start_at_branch_only" // the vendor's ranges start at later branches and say nothing about this one
+	UndecidedEOLUnlisted      = "eol_line_unlisted"           // the rows list releases of later lines only; this older line is not listed
+	UndecidedThirdPartyBuild  = "third_party_tested_build"    // a third party lists the exact build it tested; this later release is not one
+	UndecidedNoReference      = "no_reference_page"           // the CVE has no reference page the box may read
+	UndecidedFetchFailed      = "fetch_failed"                // no reference page could be read
+	UndecidedUnparsedVendor   = "unparsed_vendor_text"        // the advisory was read, its ranges were not
+	UndecidedAIUnsure         = "ai_unsure"                   // the AI read the pages and could not tell
+	// The distribution's package is judged by its distribution's word alone and its data has no word on it (distroSilence, cause
+	// distro_silent): DistroNotListed, DistroTriaging, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNoData
+	// (distroSilentReasons).
+)
+
+// distroSilentReasons are the undecided reasons of a distribution's silence on its own package (DistroSilences less the version, which
+// an agent's package row without its release takes as UndecidedPackage).
+var distroSilentReasons = []string{DistroNotListed, DistroTriaging, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild, DistroNoData}
+
+// UndecidedReasons lists every reason.
+var UndecidedReasons = []string{UndecidedNoVersion, UndecidedPlatform, UndecidedPackage, UndecidedAttribute, UndecidedSchemeMismatch, UndecidedNVDPending,
+	UndecidedNoRanges, UndecidedNotNamed, UndecidedPlatformOnly, UndecidedExactOnly, UndecidedRangesDoNotCover, UndecidedBranchOnly, UndecidedEOLUnlisted, UndecidedThirdPartyBuild, UndecidedNoReference, UndecidedFetchFailed,
+	UndecidedUnparsedVendor, UndecidedAIUnsure, UndecidedNetworkVersion, DistroNotListed, DistroOtherPackages, DistroOtherReleases, DistroOtherBuild,
+	DistroNoData, DistroTriaging}
+
+// The most range rows and advisory bytes an Undecided keeps.
+const (
+	undecidedRows = 20
+	undecidedText = 500
+)
 
 // key is the question's identity on its device (the unique index).
 func (q Question) key() string {

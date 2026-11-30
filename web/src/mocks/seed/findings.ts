@@ -1,7 +1,7 @@
 // 3 sample findings tied to real KEV CVEs. Fixed ids: f-1 (NAS, confirmed), f-2 (WordPress, suspected), f-3 (Windows Server 2016, suspected).
 // The findings module owns this file (it may add findings); other modules only read through findingsStore.
 import type { Finding } from '@/lib/types'
-import type { Basis, CveSeverity, EventKind, FindingEvent, FixKind, Reason, Resolution, Verified, Via, QuestionKind } from '@/features/findings/types'
+import type { AiIdentity, Basis, CveSeverity, EventKind, FindingEvent, FixKind, PossibleCheck, PossibleDeferred, Reason, Resolution, UndecidedReason, Verified, Via, QuestionKind } from '@/features/findings/types'
 
 const D = (days: number, h = 0) => new Date(Date.now() - days * 864e5 - h * 36e5).toISOString()
 
@@ -48,7 +48,7 @@ export interface FindingRecord {
   basis: Basis
   verified_by: string | null
   verified_at: string | null
-  fix: { key: string; kind: FixKind; product: string; version: string | null; ref: string | null; url: string | null }
+  fix: { key: string; kind: FixKind; product: string; version: string | null; ref: string | null; url: string | null; channel?: 'public' | 'ubuntu_pro' | 'esu' }
   state: 'open' | 'handled'
   resolution: Resolution | null
   via: Via | null
@@ -66,6 +66,10 @@ export interface FindingRecord {
   last_seen: string
   reopened: { why: 'still_detected' | 'detected_again' | 'acceptance_expired'; at: string; by?: string | null } | null
   events: FindingEvent[]
+  /** A finding a person confirmed from an AI proposal: the AI's check it rests on. */
+  ai_check?: PossibleCheck
+  /** A finding opened through the AI's identification of its software (no standard data names it). */
+  identity?: AiIdentity
 }
 
 /** A question only a person can answer (not a finding). */
@@ -85,8 +89,16 @@ export interface QuestionRecord {
   fixes?: string[]
   line?: string | null
   versions_listed?: boolean
+  /** not_comparable: the build attribute NVD pins that decides it (edition, architecture, platform). */
+  attribute?: 'edition' | 'architecture' | 'platform' | 'unlisted_line' | null
   /** A "not affected" answer, kept so it can be taken back; absent while the question waits. */
   answered?: { by: string; at: string }
+  /** Why the CVE is undecided (a possible finding's reason); absent: the usual reason of its kind. */
+  undecided?: { reason: UndecidedReason; ranges?: string[]; text?: string; url?: string }
+  /** third_party_tested_build: the CVE record gives a fix, a workaround or the vendor's advisory (absent: it gives nothing from the vendor). */
+  vendor_word?: boolean
+  /** The update the line already needs covers this CVE: it is grouped under that action, not checked one by one. */
+  deferred?: PossibleDeferred
 }
 
 const day = (days: number) => D(days).slice(0, 10)
@@ -111,6 +123,7 @@ export const SAMPLE_SEVERITY: Record<string, CveSeverity | null> = {
   'CVE-2024-49112': { band: 'critical', score: 9.8, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' },
   'CVE-2025-21418': { band: 'high', score: 7.8, version: '3.1', vector: 'CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:H' },
   'CVE-2026-117730': { band: 'medium', score: 6.1, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N' },
+  'CVE-2026-126041': { band: 'medium', score: 5.5, version: '3.1', vector: 'CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H' },
   'CVE-2026-109112': { band: 'medium', score: 4.3, version: '3.1', vector: 'CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:N/A:N' },
 }
 
@@ -186,6 +199,16 @@ export function seedFindingRecords(): FindingRecord[] {
       reasons: [{ layer: 3, source: 'github-poc', name: 'GitHub', date: day(3), url: 'https://github.example.com/sample/java-poc', detail: '5 independent authors', due: null }] }, 5),
     open({ id: 'fv-pc01-java21-2', asset_id: 'a-pc01', cve: 'CVE-2026-117730', software: { id: 's-pc01-java21', name: 'Eclipse Temurin JDK 21', version: '21.0.7' }, verified: 'device', basis: 'device_version',
       fix: fixOf('eclipse:temurin-21', 'Java 21', 'update', '21.0.9'), layer: 5, reasons: [] }, 5),
+    // PC-ACCOUNTS-01: a program no standard data names; the customer's AI chose its product among the catalogue's, and the version is
+    // inside that product's affected range: suspected, never confirmed, since only the version is the device's word.
+    { ...open({ id: 'fv-pc01-ptracer-1', asset_id: 'a-pc01', cve: 'CVE-2026-126041', software: { id: 's-pc01-ptracer', name: 'Cisco Packet Tracer 8.2.1 64Bit', version: '8.2.1.118' },
+      verified: 'no', basis: 'device_version', fix: fixOf('cisco:packet_tracer', 'Cisco Packet Tracer', 'update', '8.2.2'), layer: 5, reasons: [] }, 2),
+      identity: { method: 'ai', title: 'Cisco Packet Tracer', vendor: 'cisco', product: 'packet_tracer', reason: 'The publisher is Cisco and the display name is Packet Tracer with its version.', model: 'gpt-5-mini' } },
+
+    // PC-ACCOUNTS-01: findings the customer's AI opened from the vendor's statement for the release line; one names the fix, one does not.
+    ...AI_FOUND.map((f) => ({ ...open({ id: `fv-pc01-ai-${f.n}`, asset_id: 'a-pc01', cve: pcCve(f.n), software: JAVA, verified: 'no', basis: 'device_version',
+      fix: { key: `temurin:jdk-21|update|${f.fixed ?? ''}`, kind: 'update' as const, product: 'Eclipse Temurin JDK 21', version: f.fixed, ref: null, url: ADVISORY }, layer: 5, reasons: [] }, 1),
+      ai_check: aiFoundCheck(f.n) })),
 
     // Handled, each with who and how.
     handled({ id: 'fv-pc02-win-1', asset_id: 'a-pc02', cve: 'CVE-2025-21333', software: { id: 's-pc1', name: 'Windows', version: '11 Pro 23H2' }, verified: 'device', basis: 'device_version',
@@ -204,18 +227,273 @@ export function seedFindingRecords(): FindingRecord[] {
 }
 
 export function seedQuestions(): QuestionRecord[] {
+  const line = (n: number, cve: string): QuestionRecord => ({ id: `fq-nas01-line-${n}`, kind: 'older_line', asset_id: 'a-nas01', software: { id: 's-nas01', name: 'Synology NAS (DSM)', version: '7.2' },
+    cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [], fixes: ['7.3.2-86009 Update 5', '7.4.1-90080 Update 1'], line: '7.2' })
   return [
     { id: 'fq-srvfile-sql', kind: 'version_needed', asset_id: 'a-srvfile', software: { id: 's-srvfile-sql', name: 'Microsoft SQL Server', version: null }, cve: null, cves: 4,
-      asked_at: D(5), url: null, command: 'SELECT @@VERSION', choices: [] },
+      asked_at: D(5), url: null, command: 'SELECT @@VERSION', choices: [], cve_list: ['CVE-2026-131810', 'CVE-2026-131811', 'CVE-2026-131812', 'CVE-2026-131813'] },
     { id: 'fq-bn340-platform', kind: 'platform', asset_id: 'a-bn340', software: { id: 's-bn340-ssh', name: 'OpenSSH', version: '10.2' }, cve: 'CVE-2026-123158', cves: 1,
       asked_at: D(2), url: 'https://security.alpinelinux.example.com/vuln/CVE-2026-123158', command: 'cat /etc/alpine-release',
       choices: [{ label: 'Alpine Linux 3.23', os: 'Alpine Linux 3.23' }, { label: 'Another system', ask: ['os', 'pkg_version'] }] },
     { id: 'fq-nas01-range', kind: 'no_range_data', asset_id: 'a-nas01', software: { id: 's-nas01', name: 'Synology NAS (DSM)', version: '7.2' }, cve: 'CVE-2026-118204', cves: 1,
       asked_at: D(1), url: 'https://www.synology.example.com/en-global/security/advisory', command: null, choices: [] },
-    { id: 'fq-nas01-line', kind: 'older_line', asset_id: 'a-nas01', software: { id: 's-nas01', name: 'Synology NAS (DSM)', version: '7.2' }, cve: null, cves: 3,
-      asked_at: D(1), url: null, command: null, choices: [], cve_list: ['CVE-2026-118210', 'CVE-2026-118211', 'CVE-2026-118212'],
-      fixes: ['7.3.2-86009 Update 5', '7.4.1-90080 Update 1'], line: '7.2' },
+    // the vendor names fixes only on newer lines: one question per CVE
+    line(1, 'CVE-2026-118210'), line(2, 'CVE-2026-118211'), line(3, 'CVE-2026-118212'),
     { id: 'fq-unk02-fgt', kind: 'not_comparable', asset_id: 'a-unk02', software: { id: 's-unk02-fgt', name: 'FortiGate', version: 'latest' }, cve: null, cves: 3,
-      asked_at: D(1), url: null, command: 'get system status', choices: [] },
+      asked_at: D(1), url: null, command: 'get system status', choices: [], cve_list: ['CVE-2026-124401', 'CVE-2026-124402', 'CVE-2026-124403'] },
+    ...routerQuestions(),
+    ...researchQuestions(),
+    ...sqlQuestions(),
+    ...olderBuildQuestions(),
+    ...distroQuestions(),
+    ...deferredQuestions(),
   ]
+}
+
+/** CVEs a distribution has no word on yet for its own packages on the web server (waiting for the distribution, listed apart): one
+ *  exploited CVE it lists for older releases only. */
+function distroQuestions(): QuestionRecord[] {
+  const curl = { id: 's-web01-curl', name: 'curl', version: '8.18.0' }
+  const q = (n: number, cve: string, reason: 'distro_not_listed' | 'distro_other_releases'): QuestionRecord => ({
+    id: `fq-web01-distro-${n}`, kind: 'no_range_data', asset_id: 'a-web01', software: curl, cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [],
+    undecided: { reason, ranges: ['cpe:2.3:a:haxx:curl:*:*:*:*:*:*:*:* [, 8.19.0)'] },
+  })
+  return [q(1, 'CVE-2026-900201', 'distro_not_listed'), q(2, 'CVE-2026-900202', 'distro_not_listed'), q(3, 'CVE-2023-900203', 'distro_other_releases')]
+}
+
+/** CVEs a third party reported for an older build it tested, on two lines of the accounting server: three the vendor never spoke
+ *  about (reported only for an older build) and one whose record gives the vendor's fix (it stays in the main list); and one on the
+ *  recorder, its only possible CVE. */
+function olderBuildQuestions(): QuestionRecord[] {
+  const remote = { id: 's-srvacc-remote', name: 'Remote Support Client', version: '6.4.2' }
+  const ftp = { id: 's-srvacc-ftp', name: 'FTP Client', version: '2.18.0' }
+  const q = (n: number, software: typeof remote, cve: string, builds: string[], extra: Partial<QuestionRecord> = {}): QuestionRecord => ({
+    id: `fq-srvacc-old-${n}`, kind: 'no_range_data', asset_id: 'a-srvacc', software, cve, cves: 1, asked_at: D(4), url: null, command: null, choices: [],
+    versions_listed: true, undecided: { reason: 'third_party_tested_build', ranges: builds.map((b) => `cpe:2.3:a:example:${software.id.slice(9)}:${b}:*:*:*:*:*:*:*`) }, ...extra,
+  })
+  return [
+    q(1, remote, 'CVE-2016-900101', ['1.2.0']),
+    q(2, remote, 'CVE-2019-900102', ['3.1.0']),
+    q(3, remote, 'CVE-2025-900103', ['4.0.3', '5.9.1']),
+    q(4, ftp, 'CVE-2019-900104', ['1.40.0']),
+    q(5, ftp, 'CVE-2026-900105', ['2.11.0'], { vendor_word: true }),
+    // a recorder whose only possible CVE is one of these: its badge and links still say so
+    { ...q(6, { id: 's-nvr01-fw', name: 'Video Recorder Firmware', version: '4.2.0' }, 'CVE-2020-900106', ['2.0.1']), id: 'fq-nvr01-old-1', asset_id: 'a-nvr01' },
+  ]
+}
+
+/** CVEs an update their line already needs covers: five on the web server's WordPress (the update to 7.1.5 is By fix's step, the
+ *  finding behind it is the anchor) and three on the recorder, whose release line the vendor no longer supports (no fix to wait for). */
+function deferredQuestions(): QuestionRecord[] {
+  const wp = { id: 's-web01-wp', name: 'WordPress website', version: '7.1.x' }
+  const fw = { id: 's-nvr01-fw', name: 'Video Recorder Firmware', version: '4.2.0' }
+  const q = (id: string, asset_id: string, software: QuestionRecord['software'], cve: string, deferred: PossibleDeferred): QuestionRecord => ({
+    id, kind: 'no_range_data', asset_id, software, cve, cves: 1, asked_at: D(1), url: null, command: null, choices: [], undecided: { reason: 'no_ranges' }, deferred,
+  })
+  const update: PossibleDeferred = { anchor: 'fv-web01-wp-1', anchor_kind: 'finding', anchor_cve: 'CVE-2026-119977', fix_key: 'wordpress:wordpress|update|7.1.5', kind: 'update', version: '7.1.5', raised: false }
+  const unsupported: PossibleDeferred = { anchor: 'fq-nvr01-old-1', anchor_kind: 'unsupported_line', anchor_cve: 'CVE-2020-900106', fix_key: null, kind: 'feature_update', version: null, raised: false }
+  return [
+    ...[1, 2, 3, 4, 5].map((n) => q(`fq-web01-wp-${n}`, 'a-web01', wp, `CVE-2026-9003${String(n).padStart(2, '0')}`, update)),
+    ...[1, 2, 3].map((n) => q(`fq-nvr01-fw-${n}`, 'a-nvr01', fw, `CVE-2021-9004${String(n).padStart(2, '0')}`, unsupported)),
+  ]
+}
+
+/** CVEs of the possible findings that are on an exploited list. */
+export const POSSIBLE_EXPLOITED = new Set(['CVE-2026-250211', 'CVE-2026-250218', 'CVE-2026-250219', 'CVE-2026-240101', 'CVE-2026-240104', 'CVE-2026-240107', 'CVE-2026-240111', 'CVE-2026-240118', 'CVE-2026-240125', 'CVE-2026-240131',
+  'CVE-2026-240133', 'CVE-2026-118204', 'CVE-2026-245502', 'CVE-2023-900203'])
+
+/** The reasons the router's 30 possible CVEs are undecided, in turn: what a real record of a network OS often looks like. */
+const ROUTER_REASONS: QuestionRecord['undecided'][] = [
+  { reason: 'no_ranges' },
+  { reason: 'exact_releases_only', ranges: ['cpe:2.3:o:mikrotik:routeros:7.15:*:*:*:*:*:*:* [7.15, 7.15]', 'cpe:2.3:o:mikrotik:routeros:7.16:*:*:*:*:*:*:* [7.16, 7.16]'] },
+  { reason: 'ranges_start_at_branch_only', ranges: ['cpe:2.3:o:mikrotik:routeros:*:*:*:*:*:*:*:* [7.16, 7.16.2)'] },
+  { reason: 'unparsed_vendor_text', text: 'RouterOS long-term releases are affected until the fix is published; stable 7.16.2 and later are not affected.', url: 'https://mikrotik.example.com/security/advisories' },
+  { reason: 'eol_line_unlisted' },
+  { reason: 'nvd_pending' },
+]
+
+/** A MikroTik router with 30 possible CVEs (exploited ones among them), some already checked: the realistic large case. */
+function routerQuestions(): QuestionRecord[] {
+  return Array.from({ length: 32 }, (_, i): QuestionRecord => {
+    const cve = `CVE-2026-2401${String(i + 1).padStart(2, '0')}`
+    const u = ROUTER_REASONS[i % ROUTER_REASONS.length]!
+    return {
+      id: `fq-rt02-${i + 1}`, kind: u.reason === 'eol_line_unlisted' ? 'older_line' : 'no_range_data', asset_id: 'a-rt02',
+      software: { id: 's-rt02', name: 'MikroTik RouterOS', version: '7.14' }, cve, cves: 1, asked_at: D(3), url: 'https://mikrotik.example.com/security/advisories',
+      command: null, choices: [], versions_listed: u.reason !== 'no_ranges', undecided: u, ...(u.reason === 'eol_line_unlisted' ? { line: '7.14', fixes: ['7.16.2 (stable)', '7.15.3 (long-term)'] } : {}),
+    }
+  })
+}
+
+/** A software line with a very long name on a server, three possible CVEs. */
+function sqlQuestions(): QuestionRecord[] {
+  const sw = { id: 's-srvacc-sql', name: 'Microsoft SQL Server 2019 Enterprise Edition (64-bit) with Reporting Services and Integration Services', version: '15.0.4385.2' }
+  return [
+    { id: 'fq-srvacc-1', kind: 'no_range_data', asset_id: 'a-srvacc', software: sw, cve: 'CVE-2026-245501', cves: 1, asked_at: D(2), url: null, command: null, choices: [], undecided: { reason: 'no_ranges' } },
+    { id: 'fq-srvacc-2', kind: 'no_range_data', asset_id: 'a-srvacc', software: sw, cve: 'CVE-2026-245502', cves: 1, asked_at: D(2), url: null, command: null, choices: [], versions_listed: true,
+      undecided: { reason: 'exact_releases_only', ranges: ['cpe:2.3:a:microsoft:sql_server_2019:15.0.4360.2:*:*:*:*:*:x64:* [15.0.4360.2, 15.0.4360.2]'] } },
+    { id: 'fq-srvacc-3', kind: 'no_range_data', asset_id: 'a-srvacc', software: sw, cve: 'CVE-2026-245503', cves: 1, asked_at: D(2), url: null, command: null, choices: [], undecided: { reason: 'fetch_failed' } },
+  ]
+}
+
+/** The evidence identity of one possible CVE (64 hex), as the match computes it from the CVE, the line and the version. */
+export function checkKeyOf(q: Pick<QuestionRecord, 'id' | 'kind' | 'software' | 'undecided'>, cve: string): string {
+  const reason = q.undecided?.reason
+  // nothing a check can read decides these: the person's input does (the version, the system, the package release, the edition)
+  if (q.kind === 'version_needed' || q.kind === 'platform' || q.kind === 'package_release' || reason === 'nvd_pending' || !q.software?.version) return ''
+  // the distribution's word or a version only the device states decides these, not the vendor's advisory
+  if (reason === 'version_from_network' || reason === 'package_unknown' || reason?.startsWith('distro_')) return ''
+  let h = 2166136261
+  let out = ''
+  for (let round = 0; round < 8; round++) {
+    for (const c of `${round}|${cve}|${q.software.id}|${q.software.version}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0
+    out += h.toString(16).padStart(8, '0')
+  }
+  return out
+}
+
+type Research = NonNullable<NonNullable<CheckRecord['reading']>['research']>
+/** How the customer's AI researched one release line, as the box stores it: the layers that ran, the pages they read, the tokens. */
+function researchOf(o: { tokens: number; pages: string[]; quote?: Research['quote_check']; inferred?: boolean; community?: boolean; confidence?: 'high' | 'medium' | 'low'; verdict?: string; fixedIn?: string; strong?: boolean; refused?: string[];
+  later?: Research['detail']['released_after_fix'] }): Research {
+  const verdict = o.verdict ?? 'not_affected'
+  const confidence = o.confidence ?? 'high'
+  const quote = o.quote ?? 'digest'
+  const step = (layer: 'quick' | 'strong', model: string, profile: string, web: 'none' | 'provider', share: number) => ({
+    layer, model, profile, web, excerpt_chars: 6200, tokens_in: Math.round(o.tokens * share * 0.8), tokens_out: Math.round(o.tokens * share * 0.2),
+    searches: web === 'provider' ? 2 : 0, pages: o.pages, verdict, confidence, quote_check: quote, ...(o.refused ? { refused: o.refused } : {}),
+  })
+  return {
+    layer: o.strong ? 'strong' : 'quick', quote_check: quote, tokens: o.tokens,
+    detail: {
+      mode: o.community ? 'community' : 'balanced', verdict, confidence: o.community ? '' : confidence, basis: o.inferred ? 'inferred' : 'stated', fixed_in: o.fixedIn ?? '', trap: '',
+      note: o.community ? 'Shared by other Vedette boxes; this box found the quote in the CVE record.' : '',
+      steps: o.community ? [] : o.strong ? [step('quick', 'qwen3:8b', 'Local quick', 'none', 0.3), step('strong', 'claude-sonnet-5', 'Strong cloud', 'provider', 0.7)] : [step('quick', 'qwen3:8b', 'Local quick', 'none', 1)],
+      reader: 4, fallback: !!o.strong, fetch: { pages: o.pages.length, bytes: 48_000 * o.pages.length, excerpt_chars: 6200 },
+      ...(o.later ? { released_after_fix: o.later } : {}),
+    },
+  }
+}
+const ADVISORY = 'https://mikrotik.example.com/security/advisories/routeros-2026-07'
+const JAVA = { id: 's-pc01-java21', name: 'Eclipse Temurin JDK 21', version: '21.0.7' }
+const SUITE = { id: 's-pc01-suite', name: 'Microsoft 365 Apps for enterprise - en-us (Click-to-Run, Current Channel, 64-bit)', version: '16.0.18227.20162' }
+/** The question about CVE n of the researched lines of PC-ACCOUNTS-01 (1 to 16 on the JDK, 17 and up on the long-named suite). */
+const pcCve = (n: number) => `CVE-2026-2502${String(n).padStart(2, '0')}`
+const pcq = (n: number) => ({ id: `fq-pc01-r-${n}`, kind: 'no_range_data' as const, software: n >= 17 ? SUITE : JAVA, undecided: { reason: 'no_ranges' as const } })
+function researchQuestions(): QuestionRecord[] {
+  return Array.from({ length: 22 }, (_, i): QuestionRecord => {
+    const q = pcq(i + 1)
+    return { id: q.id, kind: q.kind, asset_id: 'a-pc01', software: q.software, cve: pcCve(i + 1), cves: 1, asked_at: D(2), url: null, command: null, choices: [], undecided: q.undecided }
+  })
+}
+
+/** The CVEs of the router the AI's reading opened a finding for: one names the release that fixes it, one (inferred) names none. */
+const AI_FOUND = [
+  { n: 15, fixed: '21.0.9', inferred: false, quote: 'JDK 21 releases through 21.0.8 are affected; fixed in 21.0.9.' },
+  { n: 16, fixed: null, inferred: true, quote: 'The container package shares this code; every release of the package is affected.' },
+] as const
+export function aiFoundCheck(n: number): CheckRecord {
+  const f = AI_FOUND.find((x) => x.n === n)!
+  const cve = pcCve(n)
+  const key = checkKeyOf(pcq(n), cve)
+  return {
+    key, decided_by: 'ai', verdict: 'affected', confidence: 'confident', reason: 'The vendor states that this release line is affected.', quote: f.quote,
+    sources: [{ url: ADVISORY, title: 'MikroTik security advisory: RouterOS WinBox and WebFig', status: 'ok', cited: true }], model: 'qwen3:8b', checked_by: 'it@example.com', checked_at: D(0, 3), rejected: false,
+    reading: { status: f.fixed ? 'fixed' : 'affected', line: '21', stated_line: '21', introduced: null, fixed_in: f.fixed, last_affected: null, host: 'mikrotik.example.com', vendor_page: true, quote_found: true,
+      research: researchOf({ tokens: f.inferred ? 21_800 : 9_400, pages: [ADVISORY], verdict: 'affected', inferred: f.inferred, fixedIn: f.fixed ?? '', strong: f.inferred, confidence: f.inferred ? 'medium' : 'high' }) },
+  }
+}
+
+/** A stored check of a possible CVE, keyed by its evidence identity. */
+export type CheckRecord = PossibleCheck
+const AI_SOURCES = [
+  { url: 'https://mikrotik.example.com/security/advisories/routeros-2026-07', title: 'MikroTik security advisory: RouterOS WinBox and WebFig', status: 'ok' as const, cited: true },
+  { url: 'https://nvd.example.org/vuln/detail', status: 'ok' as const },
+  { url: 'https://blog.example.net/routeros-analysis', status: 'failed' as const, note: 'the page answered 403' },
+]
+
+/** The checks already made: AI proposals waiting (one exploited "not affected", confirmed one by one), an unsure one, a rejected one
+ *  and two the box settled from the vendor's advisory. */
+export function seedPossibleChecks(): Record<string, CheckRecord> {
+  const rt = (i: number) => ({ id: `fq-rt02-${i}`, kind: 'no_range_data' as const, software: { id: 's-rt02', name: 'MikroTik RouterOS', version: '7.14' }, undecided: ROUTER_REASONS[(i - 1) % ROUTER_REASONS.length] })
+  const at = D(0, 3)
+  const ai = (q: ReturnType<typeof rt>, cve: string, verdict: CheckRecord['verdict'], confidence: CheckRecord['confidence'], quote: string, reason: string, extra: Partial<CheckRecord> = {}): [string, CheckRecord] => {
+    const key = checkKeyOf(q, cve)
+    return [key, { key, decided_by: 'ai', verdict, confidence, reason, quote, sources: AI_SOURCES, model: 'qwen3:8b', checked_by: 'it@example.com', checked_at: at, rejected: false, reading: null, ...extra }]
+  }
+  // the AI's reading of the vendor's statement for the release line (stored once per line, applied to every device on it)
+  const reading = (host: string, status: NonNullable<CheckRecord['reading']>['status'], vendor: boolean, found = true, statedLine: string | null = '7.15') =>
+    ({ reading: { status, line: '7.14', stated_line: statedLine, introduced: null, fixed_in: null, last_affected: null, host, vendor_page: vendor, quote_found: found, research: null } })
+  const advisory = (q: ReturnType<typeof rt>, cve: string, quote: string): [string, CheckRecord] => {
+    const key = checkKeyOf(q, cve)
+    return [key, { key, decided_by: 'advisory', verdict: 'not_affected', confidence: null, reason: 'The vendor lists the affected releases from 7.15 on; 7.14 is older than the first affected release.',
+      quote, sources: [AI_SOURCES[0]!], model: null, checked_by: 'it@example.com', checked_at: at, rejected: false, reading: null }]
+  }
+  const sql = { id: 'fq-srvacc-1', kind: 'no_range_data' as const, software: { id: 's-srvacc-sql', name: 'Microsoft SQL Server 2019 Enterprise Edition (64-bit) with Reporting Services and Integration Services', version: '15.0.4385.2' }, undecided: { reason: 'no_ranges' as const } }
+  // the AI's "not affected" answers from its research of a release line, which wait for a person: varied confidence, pages, tokens and
+  // evidence (one inferred, one whose quote was not found, one with no quote, one exploited, one from two layers)
+  type Answer = { pages?: string[]; tokens: number; quote: string; confidence?: 'high' | 'medium' | 'low'; found?: boolean; inferred?: boolean; strong?: boolean; community?: boolean; reason?: string;
+    later?: Research['detail']['released_after_fix'] }
+  const answer = (q: ReturnType<typeof pcq>, cve: string, o: Answer): [string, CheckRecord] => {
+    const found = o.found ?? o.quote !== ''
+    const quote = !o.quote ? 'none' as const : found ? 'digest' as const : 'not_found' as const
+    return ai(q, cve, 'not_affected', found && !o.later ? 'confident' : 'likely', o.quote, o.reason ?? 'The vendor names the releases this affects; this version is not among them.',
+      { reading: { status: 'not_affected', line: '21', stated_line: '21', introduced: null, fixed_in: null, last_affected: null, host: 'vendor.example.com', vendor_page: true, quote_found: found,
+        research: researchOf({ tokens: o.tokens, pages: o.pages ?? [ADVISORY], quote, confidence: o.confidence, inferred: o.inferred || !!o.later, strong: o.strong, community: o.community, later: o.later }) } })
+  }
+  // a line the vendor's 2018 list leaves out, first released in 2023: proposed not affected on the line's dated release sentence
+  const HISTORY = 'https://vendor.example.com/java/release-history'
+  const laterLine = answer(pcq(11), pcCve(11), { tokens: 16_400, pages: [ADVISORY, HISTORY], strong: true, confidence: 'medium',
+    quote: 'Java SE 8u181, 10.0.2 and earlier are affected; fixed in 8u191 and 11.0.1.',
+    reason: 'Java SE 21 was first released on 19 Sep 2023, as the release sentence below says: after this CVE was published on 16 Oct 2018 and after the fix shipped on 16 Oct 2018, and on a later line than every release the vendor\'s statement names (the latest: 11.0.1), which leaves the line out. The fix\'s day is from the sentence dating the fix, and the vendor does not name this line: confirm it, or reject it if the line is affected.',
+    later: { line: '21', released: '2023-09-19', published: '2018-10-16', after: '2018-10-16', fix: '11.0.1', quote: 'Java SE 21 (LTS) | General availability: 19 September 2023', url: HISTORY,
+      host: 'vendor.example.com', quote_check: 'live', fix_day: '2018-10-16',
+      fix_quote: 'Java SE 11.0.1 and 8u191 were released on October 16, 2018 with the October Critical Patch Update.',
+      fix_url: 'https://vendor.example.com/security-alerts/cpuoct2018', fix_host: 'vendor.example.com', fix_check: 'live' } })
+  const PAGES = [ADVISORY, 'https://mikrotik.example.com/security/advisories', 'https://nvd.example.org/vuln/detail', 'https://cve.example.org/record']
+  const answers: [string, CheckRecord][] = [
+    answer(pcq(1), pcCve(1), { tokens: 8_200, quote: 'Only JDK 21.0.9 and later contain the affected parser; 21.0.7 is not affected.' }),
+    answer(pcq(2), pcCve(2), { tokens: 11_900, pages: PAGES.slice(0, 2), quote: 'The flaw is in the new HTTP client added in 21.0.9; earlier updates do not contain it.' }),
+    answer(pcq(3), pcCve(3), { tokens: 7_400, confidence: 'medium', quote: 'Updates before 21.0.9 do not ship the affected module.' }),
+    answer(pcq(4), pcCve(4), { tokens: 9_100, pages: PAGES.slice(0, 3), quote: 'The long-term line 21 is not affected by this issue.' }),
+    answer(pcq(5), pcCve(5), { tokens: 6_300, confidence: 'low', found: false, quote: 'We could not reproduce the issue on JDK 21.' }),
+    answer(pcq(6), pcCve(6), { tokens: 14_600, pages: PAGES, confidence: 'medium', strong: true, quote: 'JDK 21.0.7 is outside the affected range 21.0.9 to 21.0.10.' }),
+    answer(pcq(7), pcCve(7), { tokens: 18_300, pages: PAGES.slice(0, 2), confidence: 'medium', inferred: true, strong: true, quote: 'The same code ships in JDK 17 and is not affected below 17.0.15; JDK 21.0.7 predates it.' }),
+    answer(pcq(8), pcCve(8), { tokens: 5_200, confidence: 'low', quote: '', reason: 'No page names this release line; the AI concluded it from the release notes.' }),
+    answer(pcq(9), pcCve(9), { tokens: 9_800, quote: 'This issue was introduced in 21.0.9.' }),
+    answer(pcq(10), pcCve(10), { tokens: 0, community: true, quote: 'Not affected: JDK 21.0.8 and earlier.' }), // shared by other boxes (flow 17)
+    laterLine,
+    answer(pcq(12), pcCve(12), { tokens: 7_700, quote: 'Releases below 21.0.9 are unaffected.' }),
+    answer(pcq(13), pcCve(13), { tokens: 12_300, pages: PAGES.slice(0, 3), quote: 'Only the Windows installer of 21.0.10 is affected.' }),
+    answer(pcq(14), pcCve(14), { tokens: 6_900, confidence: 'medium', quote: 'The vulnerable module is not built into this update.' }),
+    answer(pcq(17), pcCve(17), { tokens: 8_100, quote: 'Only builds from 16.0.18400 are affected.' }),
+    answer(pcq(18), pcCve(18), { tokens: 10_200, pages: PAGES.slice(0, 2), quote: 'The Current Channel build 16.0.18227 is not affected.' }),
+    answer(pcq(19), pcCve(19), { tokens: 9_600, quote: 'Builds before 16.0.18300 do not include the component.' }),
+    answer(pcq(22), pcCve(22), { tokens: 13_700, pages: PAGES.slice(0, 3), quote: 'Current Channel builds before 16.0.18300 do not include the affected component.' }),
+    [aiFoundCheck(15).key, aiFoundCheck(15)], [aiFoundCheck(16).key, aiFoundCheck(16)],
+  ]
+  return Object.fromEntries([
+    ...answers,
+    ai(rt(1), 'CVE-2026-240101', 'affected', 'confident', 'RouterOS versions 7.10 through 7.15.2 are affected; upgrade to 7.15.3 or 7.16.2.',
+      'The advisory names the range 7.10 through 7.15.2, which covers 7.14.'),
+    ai(rt(2), 'CVE-2026-240102', 'not_affected', 'likely', 'Only devices running the container package are affected.', 'The advisory limits it to the container package; nothing says it is installed.'),
+    ai(rt(8), 'CVE-2026-240108', 'unsure', null, 'RouterOS 7.14 is not affected by this issue.', 'A third-party analysis says 7.14 is not affected; the vendor\'s page says nothing about it.',
+      { ...reading('blog.example.net', 'not_affected', false, true, '7.14'), sources: [{ url: 'https://blog.example.net/routeros-analysis', status: 'ok' as const, cited: true }] }),
+    ai(rt(7), 'CVE-2026-240107', 'not_affected', 'confident', 'This issue affects RouterOS 7.15 and later releases only; 7.14 is not affected.', 'The vendor names 7.15 and later; 7.14 is older.',
+      { reading: { ...reading('mikrotik.example.com', 'not_affected', true, true, '7.14').reading, research: researchOf({ tokens: 10_400, pages: PAGES.slice(0, 2), quote: 'digest', refused: ['https://cdn.example.net/mirror/routeros-advisory.html', 'https://paste.example.org/raw/7f3a'] }) } }),
+    // unsure after both layers: what the AI tried is said on the Not decided row
+    ai(rt(9), 'CVE-2026-240109', 'unsure', null, '', 'The pages do not name RouterOS versions.', {
+      reading: { ...reading('mikrotik.example.com', 'unsure', true, false, null).reading, research: researchOf({ tokens: 15_200, pages: PAGES.slice(0, 3), verdict: 'unsure', confidence: 'low', quote: 'none', strong: true }) },
+    }),
+    ai(rt(10), 'CVE-2026-240110', 'unsure', null, 'All RouterOS v7 releases before 7.16 are affected.', 'The advisory says all v7 releases before 7.16.',
+      { rejected: true, ...reading('mikrotik.example.com', 'fixed', true) }),
+    [checkKeyOf(rt(19), 'CVE-2026-240119'), { key: checkKeyOf(rt(19), 'CVE-2026-240119'), decided_by: 'structured' as const, verdict: 'unsure' as const, confidence: null,
+      reason: 'The CVE\'s reference pages have no advisory text the box can read (they may need a browser).', quote: '',
+      sources: [{ url: 'https://portal.example.com/kb/A1190', status: 'failed' as const, note: 'the page has no advisory text the box can read (it may need a browser)' }],
+      model: null, checked_by: 'system', checked_at: at, rejected: false, reading: null }],
+    ai(rt(13), 'CVE-2026-240113', 'affected', 'likely', 'Versions up to 7.15 are vulnerable when WebFig is enabled.', 'The advisory says up to 7.15 with WebFig on.'),
+    ai(sql, 'CVE-2026-245501', 'affected', 'likely', 'SQL Server 2019 CU28 and earlier are affected.', 'The bulletin lists SQL Server 2019 up to CU28; 15.0.4385.2 is CU28.'),
+    advisory(rt(31), 'CVE-2026-240131', '7.15 versions from 7.15rc1 before 7.15.3'),
+    advisory(rt(32), 'CVE-2026-240132', '7.16 versions before 7.16.2'),
+  ])
 }

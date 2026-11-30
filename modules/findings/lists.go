@@ -207,7 +207,7 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 	if status != "" {
 		sel = "(" + status + ")"
 	}
-	q := `SELECT asset_id, ifnull(software_id, ''), fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''), fix_key, count(*),
+	q := `SELECT asset_id, ifnull(software_id, ''), fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''), fix_channel, fix_key, count(*),
 		sum(CASE WHEN ` + sel + ` THEN 1 ELSE 0 END), ifnull(min(CASE WHEN ` + sel + ` THEN urgency END), 0)
 		FROM fnd_finding WHERE ` + rows + ` GROUP BY asset_id, ifnull(software_id, ''), fix_key ORDER BY asset_id, 2, fix_key`
 	all := append(append(append([]any{}, sargs...), sargs...), args...)
@@ -218,12 +218,15 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 	var out []lineGroup
 	for r.Next() {
 		var g lineGroup
-		var kind string
-		if err := r.Scan(&g.Asset, &g.Software, &kind, &g.Fix.Version, &g.Fix.Ref, &g.Key, &g.All, &g.N, &g.Urgency); err != nil {
+		var kind, channel string
+		if err := r.Scan(&g.Asset, &g.Software, &kind, &g.Fix.Version, &g.Fix.Ref, &channel, &g.Key, &g.All, &g.N, &g.Urgency); err != nil {
 			_ = r.Close()
 			return nil, fmt.Errorf("findings: grouping open findings: %w", err)
 		}
 		g.Fix.Kind = FixKind(kind)
+		if FixChannel(channel) != ChannelPublic {
+			g.Fix.Channel = FixChannel(channel)
+		}
 		g.Product = productPart(Finding{FixKey: g.Key, Fix: g.Fix})
 		out = append(out, g)
 	}
@@ -238,14 +241,15 @@ func (s *Service) lineGroups(ctx context.Context, f ListFilter) ([]lineGroup, er
 	return out, nil
 }
 
-// combine sets the block of each group: the groups of one device, line, product and fix kind with a version combine when every
-// version of them compares with the others; otherwise (or for a kind without a version) a group is its own block. Updates to
-// different releases get the lowest release that clears every CVE (planReleases, with j's ranges; nil: each CVE cleared by its own
-// fix and any later release), the other kinds the newest version of them.
+// combine sets the block of each group: the groups of one device, line, product and fix kind with a version combine, except a group
+// whose version does not compare with the others (orderable), which is its own block, as is a group of a kind without a version.
+// Updates to different releases get the lowest release that clears every CVE (planReleases, with j's ranges; nil: each CVE cleared by
+// its own fix and any later release), the other kinds the newest version of them.
 func combine(gs []lineGroup, j *releaseJudge) {
 	type bucket struct {
 		asset, software, product string
 		kind                     FixKind
+		channel                  FixChannel // a fix only a subscription carries never combines with a public one
 	}
 	idx := map[bucket][]int{}
 	for i := range gs {
@@ -253,27 +257,19 @@ func combine(gs []lineGroup, j *releaseJudge) {
 		if gs[i].Fix.Version == "" {
 			continue
 		}
-		b := bucket{gs[i].Asset, gs[i].Software, gs[i].Product, gs[i].Fix.Kind}
+		b := bucket{gs[i].Asset, gs[i].Software, gs[i].Product, gs[i].Fix.Kind, gs[i].Fix.Chan()}
 		idx[b] = append(idx[b], i)
 	}
 	for b, is := range idx {
+		is = orderable(gs, is, b.kind, b.product)
 		if len(is) < 2 {
 			continue
 		}
 		top := is[0]
-		ok := true
 		for _, i := range is[1:] {
-			c, same := compareFix(b.kind, b.product, gs[i].Fix.Version, gs[top].Fix.Version)
-			if !same {
-				ok = false
-				break
-			}
-			if c > 0 {
+			if c, _ := compareFix(b.kind, b.product, gs[i].Fix.Version, gs[top].Fix.Version); c > 0 {
 				top = i
 			}
-		}
-		if !ok {
-			continue
 		}
 		if b.kind == FixUpdate && slices.ContainsFunc(is, func(i int) bool { return gs[i].Fix.Version != gs[top].Fix.Version }) {
 			planReleases(gs, is, b.product, j)
@@ -285,6 +281,59 @@ func combine(gs []lineGroup, j *releaseJudge) {
 			gs[i].Block, gs[i].BlockFix = key, fx
 		}
 	}
+}
+
+// orderable is the groups of is whose versions all compare with one another. A version that does not compare with some others (a
+// release name no order reads) is left out, the one with the most such others first, so it stays its own block while the rest still
+// combine into one: one unreadable fix never splits a line into a step per CVE.
+func orderable(gs []lineGroup, is []int, kind FixKind, product string) []int {
+	// Each pair is compared once (a line may hold hundreds of fixes): bad[a][b] says the two do not compare, n[a] how many others a
+	// does not compare with among those still in.
+	bad := make([][]bool, len(is))
+	n := make([]int, len(is))
+	for a := range is {
+		bad[a] = make([]bool, len(is))
+	}
+	for a := range is {
+		for b := a + 1; b < len(is); b++ {
+			if _, ok := compareFix(kind, product, gs[is[a]].Fix.Version, gs[is[b]].Fix.Version); !ok {
+				bad[a][b], bad[b][a] = true, true
+				n[a]++
+				n[b]++
+			}
+		}
+	}
+	in := make([]bool, len(is))
+	for a := range in {
+		in[a] = true
+	}
+	for left := len(is); left > 1; left-- {
+		worst, most := -1, 0
+		for a := range is {
+			if !in[a] {
+				continue
+			}
+			if n[a] > most || n[a] == most && n[a] > 0 && gs[is[a]].Fix.Version > gs[is[worst]].Fix.Version {
+				worst, most = a, n[a]
+			}
+		}
+		if most == 0 {
+			break
+		}
+		in[worst] = false
+		for b := range is {
+			if in[b] && bad[worst][b] {
+				n[b]--
+			}
+		}
+	}
+	var out []int
+	for a, i := range is {
+		if in[a] {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // blockKey is the key a block of product's fix is listed under: the fix key of the catalogue's product, so lines that name one product
@@ -705,6 +754,7 @@ type FixDeviceJS struct {
 	Status   string         `json:"status"`
 	Severity SeverityCounts `json:"severity"`
 	Findings int            `json:"findings"`
+	Others   []fixJS        `json:"others"`
 	urgency  int
 }
 
@@ -784,6 +834,13 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		}
 	}
 	blocks := blocksOf(gs)
+	lineBlocks := map[[2]string][]lineGroup{} // (device, line) -> its groups with rows the list selects: the line's steps
+	for _, g := range gs {
+		if g.N > 0 && g.Software != "" {
+			k := [2]string{g.Asset, g.Software}
+			lineBlocks[k] = append(lineBlocks[k], g)
+		}
+	}
 	fs, err := s.listRows(ctx, f, keys(assets))
 	if err != nil {
 		return FixCards{}, err
@@ -822,7 +879,8 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 		}
 		for _, dvs := range per[a.key] {
 			dc := causeOf(dvs)
-			d := FixDeviceJS{Device: deviceRef(dc.Device), Software: softwareRef(dc), Status: LayerCode(dc.Finding.Urgency), Findings: len(dvs), urgency: dc.Finding.Urgency}
+			d := FixDeviceJS{Device: deviceRef(dc.Device), Software: softwareRef(dc), Status: LayerCode(dc.Finding.Urgency), Findings: len(dvs), urgency: dc.Finding.Urgency,
+				Others: otherSteps(lineBlocks[[2]string{dc.Finding.AssetID, dc.Finding.SoftwareID}], a.key, productName(dc.Finding, dc.Line))}
 			if d.Software != nil && dc.Line != nil && dc.Line.Version != "" {
 				v := dc.Line.Version
 				d.Software.Version = &v
@@ -845,6 +903,31 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 	}
 	s.linkAdvisories(ctx, fxs, causes)
 	return out, nil
+}
+
+// otherSteps are the fixes of a line's other steps than the one keyed key (combine keeps a line in several steps only when no single
+// release is known to clear every CVE of it, or some CVEs name no release), the most findings first; empty when the step is the line's
+// only one. By fix says so on the device's row, so the reader knows the steps belong together.
+func otherSteps(line []lineGroup, key, product string) []fixJS {
+	n := map[string]int{}
+	var bs []lineGroup
+	for _, g := range line {
+		if g.Block == key {
+			continue
+		}
+		if _, ok := n[g.Block]; !ok {
+			bs = append(bs, g)
+		}
+		n[g.Block] += g.N
+	}
+	slices.SortFunc(bs, func(a, b lineGroup) int {
+		return cmp.Or(cmp.Compare(n[b.Block], n[a.Block]), cmp.Compare(a.Block, b.Block))
+	})
+	out := make([]fixJS, 0, len(bs))
+	for _, g := range bs {
+		out = append(out, fixOf(g.Block, g.BlockFix, product))
+	}
+	return out
 }
 
 // FixFindings are the open findings of one device listed under one fix on one software line ("" for the block on no line): its block
@@ -909,7 +992,7 @@ func (s *Service) deviceStatuses(ctx context.Context, assets []string) (map[stri
 	return out, nil
 }
 
-// deviceCounts reads, per device, the distinct CVEs of its open findings at each layer and its questions waiting for an answer.
+// deviceCounts reads, per device, the distinct CVEs of its open findings at each layer and its possible CVEs.
 func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string]*DeviceCounts, error) {
 	filter, args := "", []any{}
 	if assets != nil {
@@ -944,59 +1027,30 @@ func (s *Service) deviceCounts(ctx context.Context, assets []string) (map[string
 	if err := errors.Join(r.Err(), r.Close()); err != nil {
 		return nil, fmt.Errorf("findings: counting device findings: %w", err)
 	}
-	r, err = q.QueryContext(ctx, `SELECT asset_id, count(*) FROM fnd_question WHERE answer IS NULL`+filter+` GROUP BY asset_id`, args...)
+	// the possible CVEs (open questions about a CVE that no finding of the same line has, less the ones an advisory settled): the badge
+	// counts them when nothing open is more urgent
+	items, err := s.possibleItems(ctx, "")
 	if err != nil {
-		return nil, fmt.Errorf("findings: counting device questions: %w", err)
+		return nil, err
 	}
-	for r.Next() {
-		var id string
-		var n int
-		if err := r.Scan(&id, &n); err != nil {
-			_ = r.Close()
-			return nil, fmt.Errorf("findings: counting device questions: %w", err)
-		}
-		get(id).Input += n
-	}
-	if err := errors.Join(r.Err(), r.Close()); err != nil {
-		return nil, fmt.Errorf("findings: counting device questions: %w", err)
-	}
-	// "Vedette cannot check this device" is in the queue only for a device a person added that is not the box (Input): the same here
-	unchecked, err := stringColumn(ctx, q, `SELECT asset_id FROM fnd_question WHERE answer IS NULL AND kind = ?`+filter, append([]any{string(QuestionNothingToCheck)}, args...)...)
-	if err != nil || len(unchecked) == 0 {
-		return out, err
-	}
-	views, err := s.cfg.Inventory.Assets(ctx, unchecked)
-	if err != nil {
-		return nil, fmt.Errorf("findings: reading the devices to check: %w", err)
-	}
-	for _, id := range unchecked {
-		if a, ok := views[id]; ok && (!a.Approved || a.Box) {
-			c := get(id)
-			if c.Input--; c.Input <= 0 && c.CVEs == [UrgencyUpdate + 1]int{} {
-				delete(out, id)
-			}
+	s.markOlderBuilds(ctx, items, s.ReadState(ctx))
+	var only map[string]bool
+	if assets != nil {
+		only = make(map[string]bool, len(assets))
+		for _, id := range assets {
+			only[id] = true
 		}
 	}
-	return out, nil
-}
-
-// stringColumn reads the one text column a query returns.
-func stringColumn(ctx context.Context, q querier, query string, args ...any) ([]string, error) {
-	r, err := q.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("findings: %w", err)
-	}
-	var out []string
-	for r.Next() {
-		var v string
-		if err := r.Scan(&v); err != nil {
-			_ = r.Close()
-			return nil, fmt.Errorf("findings: %w", err)
+	main, older := possibleByDevice(items)
+	for id, n := range main {
+		if only == nil || only[id] {
+			get(id).Possible += n
 		}
-		out = append(out, v)
 	}
-	if err := errors.Join(r.Err(), r.Close()); err != nil {
-		return nil, fmt.Errorf("findings: %w", err)
+	for id, n := range older {
+		if only == nil || only[id] {
+			get(id).OlderBuild += n
+		}
 	}
 	return out, nil
 }

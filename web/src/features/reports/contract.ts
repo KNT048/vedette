@@ -60,8 +60,8 @@ export const HandledStatus = z.enum(['patched', 'mitigated', 'accepted', 'not_re
   .describe('How a finding was handled; a handled finding\'s status is its resolution')
 export const FindingStatus = z.enum([...OpenStatus.options, ...HandledStatus.options]).describe('The one status of a finding, most urgent first')
 // Same shape as the findings contract; import it when the findings branch merges.
-export const Via = z.enum(['person', 'version_moved', 'software_removed', 'distro_fixed', 'scan_clear', 'data_corrected', 'not_installed'])
-  .describe('How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed')
+export const Via = z.enum(['person', 'version_moved', 'software_removed', 'distro_fixed', 'scan_clear', 'data_corrected', 'not_installed', 'outside_window'])
+  .describe('How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit)')
 // Same shape as the findings contract; import it when the findings branch merges.
 export const Verified = z.enum(['no', 'device', 'scan', 'person'])
 // Same shape as the findings contract; import it when the findings branch merges.
@@ -104,6 +104,7 @@ export const Fix = z.object({
   version: z.string().nullable().describe('update, distro_update, feature_update: the version or release to install; os_update: the build when known'),
   ref: z.string().nullable().describe('os_update: the KB number; none_yet: the advisory id when known'),
   url: z.url().nullable().describe('The vendor advisory or release notes'),
+  channel: z.enum(['public', 'ubuntu_pro', 'esu']).optional().describe('Where the fix is published: ubuntu_pro = only Ubuntu Pro (ESM) has it; esu = only Windows Extended Security Updates; public or absent = an ordinary update (absent in documents sent before it was kept)'),
 })
 // Same shape as the findings contract; import it when the findings branch merges.
 export const Reason = z.object({
@@ -184,10 +185,12 @@ export const ReportOpen = z.object({
   groups: z.array(z.object({
     key: z.string().describe('The device id or the CVE'), label: z.string().max(200), status: OpenStatus.describe('The most urgent status in the group'),
     items: z.array(ReportFinding),
+    total: z.number().int().optional().describe('Every open finding of the group, listed or not (items stops at the 100 rows a report lists); absent in reports sent before it was counted'),
   })).describe('Most urgent first'),
   more: z.number().int().describe('Open findings not listed (a report lists 100 at most)'),
 })
-export const ReportNew = z.object({ total: z.number().int().describe('Findings first seen in the period, open or handled since; equals summary.new'), items: z.array(ReportFinding).describe('Found in the period, with their status now (open or how it was handled)'), more: z.number().int() })
+export const ReportNew = z.object({ total: z.number().int().describe('Findings first seen in the period, open or handled since; equals summary.new'),
+  open: z.number().int().optional().describe('Of total, the findings still open at the end of the period, listed or not; absent in reports sent before it was counted'), items: z.array(ReportFinding).describe('Found in the period, with their status now (open or how it was handled)'), more: z.number().int() })
 export const ExposureService = z.object({
   ip: z.string(), port: z.number().int().min(1).max(65535), proto: z.enum(['tcp', 'udp']),
   name: z.string().max(80).nullable(), product: z.string().max(200).nullable(), version: z.string().max(80).nullable(),

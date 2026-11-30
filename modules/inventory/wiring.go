@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/content/devicetypes"
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
 )
@@ -141,6 +142,12 @@ type MatchSoftware struct {
 	// SetBy is the person who entered the version or last changed it (a person's entry, Source "manual"); "" for a reading of an
 	// agent, a scan or a sensor. Findings names this person when the version they set closes or reopens a finding.
 	SetBy string
+	// PkgOrigin is who built a packaged reading's package as the device's package manager tells (pkg_meta's origin, INV-29):
+	// observe.OriginDistribution, observe.OriginVendor, or "" when not known; "" on every other reading.
+	PkgOrigin string
+	// Meta is the reading's whole pkg_meta as kept (INV-28: hosts and labels, never a name or an address): findings tells from it who
+	// made a package no catalogue names (its maintainer's domain, its homepage and repository hosts). Zero on every other reading.
+	Meta observe.PkgMeta
 }
 
 // MatchDevice is a device with its software, for the matcher of findings.
@@ -236,7 +243,7 @@ func (s *Service) matchInput(ctx context.Context, q querier, id string, detected
 // lines a person said are not installed, for MatchDevice.NotInstalled.
 func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location) (live, notInstalled []MatchSoftware, err error) {
 	rows, err := q.QueryContext(ctx, `SELECT s.id, s.vendor, s.product, s.product_key, s.state, ifnull(s.not_installed_by, ''), ifnull(s.not_installed_at, ''),
-		`+guessLine+`, `+readingCols+`
+		`+guessLine+`, `+readingCols+`, ifnull(r.pkg_meta, '')
 		FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
 		WHERE s.asset_id = ? AND (`+liveSW+` OR `+notInstalledSW+`) ORDER BY s.display, s.id, r.source, r.instance, r.addr_id`, id)
 	if err != nil {
@@ -251,11 +258,14 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 	for rows.Next() {
 		var l line
 		var r Reading
+		var meta string
 		if err := rows.Scan(&l.id, &l.vendor, &l.product, &l.key, &l.state, &l.markedBy, &l.markedAt, &l.guess,
-			&r.Source, &r.Instance, &r.Display, &r.Version, &r.PkgVersion, &r.PkgSource, &r.CPE, &r.SetBy, &r.Packaged, &r.Confidence, &r.FirstSeen, &r.SeenAt, &r.Addr); err != nil {
+			&r.Source, &r.Instance, &r.Display, &r.Version, &r.PkgVersion, &r.PkgSource, &r.CPE, &r.SetBy, &r.Packaged, &r.Confidence, &r.FirstSeen, &r.SeenAt, &r.Addr,
+			&meta); err != nil {
 			_ = rows.Close()
 			return nil, nil, fmt.Errorf("inventory: read software: %w", err)
 		}
+		r.pkgMeta = metaOf(meta)
 		if n := len(lines); n > 0 && lines[n-1].id == l.id {
 			lines[n-1].readings = append(lines[n-1].readings, r)
 			continue
@@ -273,7 +283,7 @@ func matchSoftware(ctx context.Context, q querier, id string, loc *time.Location
 		row := func(r Reading) MatchSoftware {
 			return MatchSoftware{ID: l.id, Display: r.Display, Vendor: l.vendor, Product: l.product, Version: r.Version, CPE: r.CPE, KevKeys: slices.Clone(keys),
 				Source: sourceClass(r.Source), Packaged: r.Packaged, PkgVersion: r.PkgVersion, PkgSource: r.PkgSource, Key: l.id, SeenAt: r.SeenAt,
-				Guess: r.guess(), SetBy: r.SetBy}
+				Guess: r.guess(), SetBy: r.SetBy, PkgOrigin: r.pkgMeta.Origin, Meta: r.pkgMeta}
 		}
 		entry, det := entryOf(l.readings), detectedOf(l.readings)
 		if l.state == stateNotInstalled {
@@ -530,11 +540,13 @@ func (s *Service) AddressInUse(ctx context.Context, ip string) (bool, error) {
 	return n > 0, nil
 }
 
-// KnownMACs returns the MAC of every device that has one, with no row cap: the sensor's new-device budget counts a device
-// absent from it as new, so a capped list would make old devices eat the budget of real new ones. Lower case, ordered; a read error is
+// KnownMACs returns the MAC of every device that has one, and every card a removal keeps out (INV-59: it makes no device), with no row
+// cap: the sensor's new-device budget counts a device absent from it as new, so a capped list would make old devices eat the budget of
+// real new ones. Lower case, ordered; a read error is
 // returned, never a short list.
 func (s *Service) KnownMACs(ctx context.Context) ([]string, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT mac FROM inv_asset WHERE mac IS NOT NULL UNION SELECT mac FROM inv_asset_address WHERE mac IS NOT NULL ORDER BY 1`)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT mac FROM inv_asset WHERE mac IS NOT NULL UNION SELECT mac FROM inv_asset_address WHERE mac IS NOT NULL
+		UNION SELECT value FROM inv_removed_id WHERE kind = 'mac' ORDER BY 1`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read macs: %w", err)
 	}
@@ -840,7 +852,7 @@ func (s *Service) AddManualDevice(ctx context.Context, tx *sql.Tx, actor string,
 		kind = suggestedKind(in.Kind, a) // feeds' suggestion
 	}
 	var o outbox
-	id, err := s.createManual(ctx, tx, &o, a, kind)
+	id, err := s.createManual(ctx, tx, &o, actor, a, kind)
 	if err != nil {
 		return "", err
 	}

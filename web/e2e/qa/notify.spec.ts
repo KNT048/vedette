@@ -31,7 +31,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     const errors = collectErrors(page)
     await startWithSample(page)
     await page.goto('/incidents')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('3 new incidents')
+    await expect(page.locator('header:has(h1)').first()).toContainText('3 new incidents')
     await expect(page.locator('main')).not.toContainText('QNAP Photo Station') // vulnerabilities live in Findings, not here
     await page.getByRole('tab', { name: 'Resolved', exact: true }).click()
     await expect(visible(page.getByText('192.168.10.157 touched the RDP trap on FILESRV-OLD'))).toBeVisible()
@@ -47,7 +47,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('PC-HR-01 touched the SMB trap on FILESRV-OLD')
     await page.goBack()
     await expect(page).toHaveURL(/\/incidents(\?tab=open)?$/)
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('new incidents')
+    await expect(page.locator('header:has(h1)').first()).toContainText('new incidents')
     await noHorizontalScroll(page)
     expect(errors).toEqual([])
   })
@@ -84,7 +84,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     await page.getByRole('button', { name: 'Reopen' }).click()
     await expect(page.getByRole('button', { name: 'Acknowledge' })).toBeVisible()
     await page.goto('/incidents')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('3 new incidents')
+    await expect(page.locator('header:has(h1)').first()).toContainText('3 new incidents')
   })
 
   test('a viewer reads but cannot acknowledge or resolve; the buttons say why', async ({ page }) => {
@@ -108,6 +108,8 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
   test('History: every message of every kind, and Send again on a failed email adds a row', async ({ page }) => {
     await startWithSample(page)
     await page.goto('/settings/channels')
+    await page.getByRole('link', { name: 'History' }).click()
+    await expect(page).toHaveURL(/\/settings\/channels\/history$/)
     // under 768 px the history is a list of cards, not a table (DataTable mobileRow)
     const narrow = (page.viewportSize()?.width ?? 1366) < 768
     const table = page.getByRole(narrow ? 'list' : 'table', { name: 'Sent messages' })
@@ -116,7 +118,7 @@ test.describe('notify: incidents (S-ALERT-3)', () => {
     await expect(table.getByText('Incident').first()).toBeVisible()
     await expect(table.getByText('Vulnerability').first()).toBeVisible()
     await expect(table.getByText('Approval request').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'About History' })).toHaveAccessibleDescription(/Vedette only alerts for products you own/) // #824: the rule is behind the section's ⓘ
+    await expect(page.getByRole('button', { name: 'About Alert history' })).toHaveAccessibleDescription(/Vedette only alerts for products you own/) // #824: the rule is behind the page's ⓘ
     const rows = await rowsOf().count()
     await table.getByRole('button', { name: /^Send again via Email: / }).first().click()
     await expect(page.getByText('Sent again via Email.').first()).toBeVisible()
@@ -266,22 +268,21 @@ test.describe('notify: alert channels (S-NOT-1)', () => {
   test('quiet hours across midnight: summary is right, equal times are refused, saved values survive reload', async ({ page }) => {
     const errors = collectErrors(page)
     await startWithSample(page)
-    await page.goto('/settings/channels')
+    await page.goto('/settings/channels?tab=settings')
     await expect(page.getByText('Quiet from 22:00 this evening until 06:30 the next morning.')).toBeVisible()
     await page.getByLabel('From', { exact: true }).fill('08:00')
     await page.getByLabel('Until', { exact: true }).fill('17:30')
     await expect(page.getByText('Quiet from 08:00 to 17:30 on the same day.')).toBeVisible()
     await page.getByLabel('Until', { exact: true }).fill('08:00')
-    await page.getByRole('button', { name: 'Save quiet hours and grouping' }).click()
+    await page.getByRole('button', { name: 'Save quiet hours' }).click()
     await expect(page.getByRole('alert')).toContainText('must not be the same')
     await page.getByLabel('Until', { exact: true }).fill('23:15')
     await page.getByLabel('From', { exact: true }).fill('23:00')
-    await page.getByLabel('Group messages for the same product', { exact: true }).click()
-    await page.getByRole('button', { name: 'Save quiet hours and grouping' }).click()
-    await expect(page.getByText('Quiet hours and grouping saved.').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Save quiet hours' }).click()
+    await expect(page.getByText('Quiet hours saved.').first()).toBeVisible()
     await page.reload()
     await expect(page.getByLabel('From', { exact: true })).toHaveValue('23:00')
-    await expect(page.getByLabel('Group messages for the same product', { exact: true })).not.toBeChecked()
+    await expect(page.getByLabel('Group messages for the same product', { exact: true })).toHaveCount(0) // grouping is gone: findings that alert are critical
     expect(errors).toEqual([])
   })
 
@@ -383,7 +384,7 @@ test.describe('notify: clean install', () => {
     const errors = collectErrors(page)
     await finishClean(page)
     await page.goto('/incidents')
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('No new incidents')
+    await expect(page.locator('header:has(h1)').first()).toContainText('No new incidents')
     await expect(page.getByRole('button', { name: 'Set up alert channels' }).first()).toBeVisible() // docs/UI.md §0: set up right here
     await expect(page.locator('main')).not.toContainText(/QNAP|FILESRV-OLD|185\.220|NAS-PHOTOS/)
     await shot(page, 'notify', 'clean-incidents')
@@ -394,7 +395,6 @@ test.describe('notify: clean install', () => {
     await page.goto('/settings/channels')
     await expect(page.getByRole('button', { name: /^Set up (Telegram|Slack|Zalo OA|Zalo personal|Email|Webhook)$/ })).toHaveCount(6)
     await expect(page.locator('main')).not.toContainText(/acme\.example|-1002145678901/)
-    await expect(page.getByText('Nothing sent yet')).toBeVisible()
     await shot(page, 'notify', 'clean-channels')
     await expectAccessible(page, 'channels clean')
     await page.getByRole('button', { name: 'Set up Telegram' }).click()

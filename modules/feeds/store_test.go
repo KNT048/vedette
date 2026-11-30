@@ -81,7 +81,7 @@ func TestSeedBuiltinsMergesAndKeepsAdminChoices(t *testing.T) {
 	}
 	for i, b := range BuiltinSources() {
 		r := rows[i]
-		if r.ID != b.ID || !r.Builtin || r.Enabled == b.BYOK || r.URL != b.URL || r.DefaultURL == nil || *r.DefaultURL != b.URL || r.Status != "never" || r.Parser != nil {
+		if r.ID != b.ID || !r.Builtin || r.Enabled == (b.BYOK || b.DefaultOff) || r.URL != b.URL || r.DefaultURL == nil || *r.DefaultURL != b.URL || r.Status != "never" || r.Parser != nil {
 			t.Errorf("row %d = %+v", i, r)
 		}
 	}
@@ -267,7 +267,7 @@ func TestApplyIOCsMergesFeedsAndCountsChanges(t *testing.T) {
 	t.Parallel()
 	s, db := newStore(t)
 	ip := func(v string) iocInput { return iocInput{Kind: "ip", Value: v} }
-	conf := 0.9
+	conf := 0.3
 	added, removed := applyI(t, db, epoch0, "ipsum", []iocInput{ip("185.220.101.47"), ip("45.148.10.95"), {Kind: "domain", Value: "bad.example.net", Confidence: &conf, FirstSeen: "2026-10-01"}})
 	if added != 3 || removed != 0 {
 		t.Fatalf("first pull +%d -%d", added, removed)
@@ -281,7 +281,9 @@ func TestApplyIOCsMergesFeedsAndCountsChanges(t *testing.T) {
 		t.Fatalf("lookup %+v %v %v", rec, found, err)
 	}
 	dom, _, _ := s.IOCLookup(t.Context(), "domain", "bad.example.net")
-	if dom.FirstSeen.Format("2006-01-02") != "2026-10-01" || dom.Sightings[0].Confidence != 0.9 || dom.Sightings[0].SourceName != "IPsum" {
+	// The feed's own confidence is stored; a built-in list is rated by its weight on read (IPsum level 3).
+	if dom.FirstSeen.Format("2006-01-02") != "2026-10-01" || dom.Sightings[0].Confidence != 0.9 || dom.Sightings[0].SourceName != "IPsum" ||
+		count(t, db, `SELECT count(*) FROM feeds_ioc_source WHERE source_id = 'ipsum' AND confidence = 0.3`) != 1 {
 		t.Errorf("domain: %+v", dom)
 	}
 	// ipsum drops the domain and one address, and adds a new one.
@@ -423,5 +425,14 @@ func TestMatchStampChangesWithTheData(t *testing.T) {
 	})
 	if b, _ := s.MatchStamp(t.Context()); err != nil || b == a {
 		t.Fatalf("a pull of nvd-kev did not move the stamp: %v", err)
+	}
+	// the CNA list decides whose "unaffected" a matcher reads (trustRow): its pull moves the stamp too
+	a, _ = s.MatchStamp(t.Context())
+	err = db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE feeds_source SET last_fetch = '2026-11-13T09:00:00.000Z' WHERE id = 'cve-cna-list'`)
+		return err
+	})
+	if b, _ := s.MatchStamp(t.Context()); err != nil || b == a {
+		t.Fatalf("a pull of the CNA list did not move the stamp: %v", err)
 	}
 }

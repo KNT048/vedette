@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"math"
 	"regexp"
 	"strconv"
@@ -89,6 +90,7 @@ var sqlServerProducts = map[string]bool{"2016": true, "2017": true, "2019": true
 //     major is No (SQL Server 2022 is not SQL Server 2014), the same major is Unknown (the build does not say which service pack);
 //   - a configuration of a release's own product (microsoft:sql_server_2016 … _2025, aliases of Microsoft|SQL Server in
 //     content/catalog/products) with build ranges: a typed release other than that product's is No, the same one Unknown (a year is not a build);
+//     a build of another major is No (NVD's "sql_server_2025 before 17.0.1135.8" has no start, and a 2022 build 16.0.x is below it);
 //     a build of the product's major written with a service-pack minor ("13.2.5026.0", how SQL Server 2016 SP2's programs
 //     read) is Unknown, since NVD writes those builds as 13.0.x; any other build is left to the ranges.
 //
@@ -128,6 +130,8 @@ func sqlServerRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool)
 	switch {
 	case product && pv.rel[0] == major && pv.rel[1] != 0:
 		return Unknown, true // a service pack's "13.2.5026.0" against NVD's 13.0.x ranges
+	case product && pv.rel[0] != major:
+		return No, true // a build of another release: SQL Server 2022's 16.0.1000.6 is not inside "sql_server_2025 before 17.0.1135.8"
 	case product:
 		return Unknown, false // the ranges decide
 	case pv.rel[0] != major:
@@ -138,7 +142,9 @@ func sqlServerRelease(c CPE, r VersionRange, exact bool, ver string) (Tri, bool)
 
 // schemeClash reports whether the range and the version are written in two different schemes, so that ordering
 // them means nothing: one side starts with a year or a build-sized number (2016, 1607) and the other with a small
-// one (16.0.1, 10.0.14393). Unparseable sides are left to the ordinary comparison (it answers Unknown).
+// one (16.0.1, 10.0.14393), or one side starts with a date or timestamp written as one number (20221005, 20251015172955)
+// and the other with a number of another length (a year "2023-03-20", a date of another precision). Unparseable sides are
+// left to the ordinary comparison (it answers Unknown).
 func schemeClash(r VersionRange, ver string) bool {
 	sv, ok := parseVersion(ver)
 	if !ok {
@@ -149,11 +155,18 @@ func schemeClash(r VersionRange, ver string) bool {
 			continue
 		}
 		bv, ok := parseVersion(b)
-		if ok && (bv.rel[0] >= 1000) != (sv.rel[0] >= 1000) {
+		if ok && ((bv.rel[0] >= 1000) != (sv.rel[0] >= 1000) || dateSized(bv.rel[0], sv.rel[0])) {
 			return true
 		}
 	}
 	return false
+}
+
+// dateSized says one of two leading numbers is a date written as one number (eight digits or more: 20221005,
+// 20251015172955) and the other is not of the same length, so their numeric order is not their order in time.
+func dateSized(a, b uint64) bool {
+	const date = 10_000_000
+	return (a >= date || b >= date) && len(strconv.FormatUint(a, 10)) != len(strconv.FormatUint(b, 10))
 }
 
 // osPatterns turn the operating system inventory folds from osquery ("Ubuntu 26.04.1 LTS", "Debian GNU/Linux 12
@@ -244,6 +257,40 @@ func laterThan(c CPE, lit, ver string) bool {
 		return ok && rok && (rl > el || rl == el && ru > eu)
 	}
 	return laterRelease(lit, ver)
+}
+
+// lineOrder compares the release line of the software version ver with that of lit, the one version an exact NVD configuration c
+// names (no range), in a notation whose lines are known: a Junos release ("15.1R7.9" against "junos:24.4:r1", by its release numbers)
+// or Java SE (8 Update 491, "8.0.4910.10", against "jre:11.0.26" or "jre:1.7.0:update401"). It is negative when ver's line is older,
+// 0 for the same line, positive when newer; ok is false for every other notation: "8.0.600" against Java's "1.8.0" or an ESXi update
+// against NVD's "esxi:8.0" share no notation a line can be read from without guessing. Like laterThan it only takes a row off the
+// "could not be checked" list (newerThanListed), never a verdict about the flaw.
+func lineOrder(c CPE, lit, ver string) (int, bool) {
+	if isJunos(c) { // the release numbers only: a train of the same release (an X train beside R) is not certain to be apart
+		jv, okV := junosParse(ver)
+		e, okE := junosRelOf(lit)
+		if !okV || !okE {
+			return 0, false
+		}
+		return junosRelCmp(jv, e), true
+	}
+	rl, _, rok := javaRelease(ver)
+	if !rok {
+		return 0, false
+	}
+	if el, _, java, ok := javaEntry(c, lit); java {
+		return cmp.Compare(rl, el), ok
+	}
+	v, okV := c.Vendor.Literal()
+	p, okP := c.Product.Literal()
+	if !okV || !okP || productid.Norm(v) != "oracle" || productid.Norm(p) != "jre" && productid.Norm(p) != "jdk" {
+		return 0, false
+	}
+	el, _, ok := javaRelease(lit) // Java 9 on: "11.0.26", "24"
+	if !ok {
+		return 0, false
+	}
+	return cmp.Compare(rl, el), true
 }
 
 // leadingRE is the release numbers a version starts with and what follows them: "7.2.1" and "-69057-5" of DSM's "7.2.1-69057-5",

@@ -6,7 +6,7 @@ import { Notice, PageHeader, Section, KeyValue } from '@/components/common/PageH
 import { Card } from '@/components/common/Card'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { KpiStrip, PageTabs } from '@/components/common/PageFrame'
-import { EmptyState, QueryState, RequireModule, SampleDataNote } from '@/components/common/States'
+import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,7 @@ import { testAlertToast } from './testAlert'
 import { hitName } from './hitName'
 import { RespondLink } from './hitParts'
 import { notOffered } from '@/lib/v1'
+import { RowTitle } from '@/components/common/ListParts'
 import TrapIpsTab from './TrapIps'
 import TokensSection from './Tokens'
 import CoverageSection from './Coverage'
@@ -34,7 +35,7 @@ export default function HoneypotPage() {
   const hp = useModules().data?.modules.find((m) => m.id === 'honeypot')
   if (hp?.available === false) return (
     <>
-      <PageHeader title={t('notHere.page')} stories={['S-HP-1', 'S-CORE-9']} />
+      <PageHeader title={t('common:shell.honeypot')} stories={['S-HP-1', 'S-CORE-9']} />
       <EmptyState title={t('notHere.title')} info={t('notHere.bodyInfo')}>
         {t('notHere.body')}
         {hp.enabled ? <DependencyLink className="mt-2" reason={t('notHere.modulesWhy')} to="/settings/modules#module-honeypot" label={t('notHere.modules')} /> : null}
@@ -51,17 +52,18 @@ function HoneypotBody() {
   const overview = useOverview()
   const hits = useHits()
   const o = overview.data
-  const title = !o ? t('titleLoading')
+  const status = !o ? null
     : o.trap_ips.enabled === 0 ? t('title.noTraps')
     : o.problem ? t('title.failed')
     : o.trap_ips.listening === 0 && o.traps.some((x) => x.state === 'starting') ? t('title.starting')
-    : o.summary.today > 0 ? t('title.today', { count: o.summary.today })
+    // Today's hit count is a figure of the KPI strip under the header: the header says what the traps do, once.
+    : o.summary.today > 0 ? t('meta')
     : o.summary.week > 0 ? t('title.week', { count: o.summary.week, when: fmtRelative(o.summary.last_hit_at), src: o.summary.last_src ?? '' })
     : t('title.quiet')
   return (
     <>
-      <PageHeader title={title} stories={['S-HP-1', 'S-HP-2']} info={t('metaInfo')}
-        meta={<span className="flex flex-wrap items-center gap-2"><SampleDataNote />{o ? t('meta', { time: fmtDateTime(o.updated_at) }) : null}</span>} />
+      <PageHeader title={t('common:shell.honeypot')} stories={['S-HP-1', 'S-HP-2']} info={<><p>{t('metaInfo')}</p>{o ? <p>{t('updated', { time: fmtDateTime(o.updated_at) })}</p> : null}</>}
+        meta={status} />
       <QueryState query={overview}>
         {(data) => {
           const lan = data.lan ?? t('lanUnknown')
@@ -83,7 +85,7 @@ function HoneypotBody() {
                 { id: 'services', label: t('tabs.services'), panel: <ServicesTab data={data} /> },
                 { id: 'tokens', label: t('tabs.tokens'), panel: <TokensSection /> },
                 { id: 'hits', label: t('tabs.hits'), panel: (
-                  <Section id="hits" title={t('hits.title')} description={t('hits.description')} info={t('hits.descriptionInfo')}>
+                  <Section id="hits" label={t('hits.title')} description={t('hits.description')} info={t('hits.descriptionInfo')}>
                     <QueryState query={hits}>{(h) => <HitsTable items={h.items} anyTrapOn={data.trap_ips.enabled > 0} />}</QueryState>
                   </Section>
                 ) },
@@ -150,7 +152,7 @@ function ServicesTab({ data }: { data: HpOverview }) {
   ]
   return (
     <>
-      <Section id="services" title={t('traps.title')} description={t('traps.description')} info={<><p>{t('traps.descriptionInfo')}</p><p>{t('traps.testNote')}</p></>}>
+      <Section id="services" label={t('traps.title')} description={t('traps.description')} info={<><p>{t('traps.descriptionInfo')}</p><p>{t('traps.testNote')}</p></>}>
         <DataTable urlKey="honeypot-traps" caption={t('traps.caption')} data={data.traps} columns={columns} pageSize={data.traps.length}
           mobileRow={(tr) => (
             <div className="grid gap-2">
@@ -229,7 +231,7 @@ export function HitsTable({ items, anyTrapOn = true }: { items: Hit[]; anyTrapOn
       mobileRow={(h) => (
         <div className="grid gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link className="font-medium text-accent underline-offset-4 hover:underline" to={`/honeypot/hits/${h.id}`}>{fmtDateTime(h.ts)}</Link>
+            <RowTitle to={`/honeypot/hits/${h.id}`}>{fmtDateTime(h.ts)}</RowTitle>
             {h.is_test ? <Chip tone="off">{t('hits.test')}</Chip> : null}
           </div>
           <p className="text-sm">{hitName(t, h)} {h.port ? <span className="text-caption text-muted tabular-nums">{h.port}</span> : null}</p>

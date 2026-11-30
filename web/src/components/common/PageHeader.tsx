@@ -1,14 +1,17 @@
-import { useContext, type ReactNode, type Ref } from 'react'
+import { useContext, useEffect, useRef, type ReactNode, type Ref } from 'react'
 import { cn } from '@/lib/utils'
 import { InfoTip } from './InfoTip'
 import { StoryTag } from './StoryTag'
 import { ModuleBadge, ModuleLine } from './V1Scope'
 import { PageModule } from '@/lib/v1'
 import { Breadcrumbs, type Crumb } from './Breadcrumbs'
+import { HelpLink } from './HelpLink'
+import { CardLevel } from './Card'
+import { SampleDataNote } from './SampleDataNote'
 
 /** The first line of each page answers the persona's question (FRONTEND §3, information hierarchy).
  *  Page frame: a ~20 px heading and a short description on one line (the description wraps when there is not enough room); then KpiStrip, PageTabs (`PageFrame.tsx`). */
-/*  `meta` is one short line (about 12 words); longer explanation goes into `info` (ⓘ next to the heading, #824). */
+/*  `meta` is one short line (never two: a timestamp or a long figure goes into `info`); the "Sample data" label is drawn by the header itself, on the right before the page's actions (about 12 words); longer explanation goes into `info` (ⓘ next to the heading, #824). */
 /*  `breadcrumbs`: the parents of a detail page (docs/UI.md §3), drawn above the title. */
 /** `titleAction` sits right after the title, outside the heading (a Rename button that opens a dialog: a title is never edited in
  *  place, as no item is). */
@@ -33,14 +36,42 @@ export function PageHeader({ title, meta, info, actions, stories, breadcrumbs, t
         {mod ? <ModuleLine id={mod} turnOff /> : null}
         {stories ? <StoryTag ids={stories} /> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {/* A main screen links to its guide (docs/cookbook) on the right of its header, after the page's own actions. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
+        <SampleDataNote />
+        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        <HelpLink />
+      </div>
     </header>
   )
 }
 
 /** A content block with a heading; not a card: a border only when the content is a table/data block. */
 /*  `description` is one short line (about 12 words); how it works, why, examples go into `info` (ⓘ next to the heading, #824). */
-export function Section({ title, description, info, actions, children, id, stories }: { title: ReactNode; description?: ReactNode; info?: ReactNode; actions?: ReactNode; children: ReactNode; id?: string; stories?: string[] }) {
+/*  Without `title` it is the lead of a tab panel whose tab already names it (docs/UI.md §4): no heading that repeats the tab, its
+    one muted line with the ⓘ, its actions on the right; `label` names the region for a screen reader. */
+export function Section({ title, label, description, info, actions, children, id, stories }: { title?: ReactNode; label?: string; description?: ReactNode; info?: ReactNode; actions?: ReactNode; children: ReactNode; id?: string; stories?: string[] }) {
+  if (!title) {
+    return (
+      <section className="mb-8" aria-label={label} id={id}>
+        {description || info || actions || stories ? (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="grid gap-0.5">
+              {description || info ? (
+                <div className="flex max-w-3xl items-center gap-1 text-meta text-muted">
+                  {description ? <p>{description}</p> : null}
+                  {info ? <InfoTip topic={label}>{info}</InfoTip> : null}
+                </div>
+              ) : null}
+              {stories ? <StoryTag ids={stories} /> : null}
+            </div>
+            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+          </div>
+        ) : null}
+        <CardLevel value={2}>{children}</CardLevel>
+      </section>
+    )
+  }
   return (
     <section className="mb-8" aria-labelledby={id ? `${id}-title` : undefined} id={id}>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
@@ -54,7 +85,7 @@ export function Section({ title, description, info, actions, children, id, stori
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {children}
+      <CardLevel value={3}>{children}</CardLevel>
     </section>
   )
 }
@@ -78,8 +109,14 @@ const NOTICE = {
 export function Notice({ tone, title, children, info, actions, role, className, ref, id, ...rest }: {
   tone: keyof typeof NOTICE; title: ReactNode; children?: ReactNode; info?: ReactNode; actions?: ReactNode; role?: 'alert' | 'status' | 'note'; className?: string; 'data-testid'?: string; ref?: Ref<HTMLDivElement>; id?: string
 }) {
+  // An error that appears inside a dialog is brought into view (a long form hides it above or below the button just pressed).
+  const own = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    const el = own.current
+    if (role === 'alert' && el?.closest('[role="dialog"]')) el.scrollIntoView?.({ block: 'nearest' })
+  }, [role, title])
   return (
-    <div ref={ref} id={id} role={role} data-testid={rest['data-testid']} className={cn('mb-5 grid gap-3 rounded-md border px-4 py-3 text-sm md:grid-cols-[minmax(0,1fr)_auto] md:items-center', NOTICE[tone], className)}>
+    <div ref={(el) => { own.current = el; if (typeof ref === 'function') ref(el); else if (ref) (ref as { current: HTMLDivElement | null }).current = el }} id={id} role={role} data-testid={rest['data-testid']} className={cn('mb-5 grid gap-3 rounded-md border px-4 py-3 text-sm md:grid-cols-[minmax(0,1fr)_auto] md:items-center', NOTICE[tone], className)}>
       <div className="grid min-w-0 gap-1">
         <div className="flex items-center gap-1">
           <p className={tone === 'danger' ? 'font-medium text-danger' : 'font-medium'}>{title}</p>

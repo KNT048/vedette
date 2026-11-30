@@ -50,6 +50,15 @@ type ServiceConfig struct {
 	SafeCheck func(cve string) bool
 	// Urgency is what the urgency pass rates findings with (UrgencySources); a nil Facts: the pass does not run.
 	Urgency UrgencySources
+	// Checker reads a possible CVE's references and asks the AI (possiblecheck.go); nil: no check of possible findings (the AI module
+	// is off).
+	Checker PossibleChecker
+	// Identifier gives the AI's identification of software lines nothing else identifies its catalogue and its door to the AI
+	// (aiidentity.go); nil: no identification (the AI module is off).
+	Identifier Identifier
+	// Makers proposes who made a package no catalogue names, from its package metadata (feeds' identity index, metaidentity.go); nil:
+	// no identity from package metadata.
+	Makers Makers
 }
 
 // Have is the scope of one device declared by "I have this" (INV-11): its software of KEV key Key that has no version
@@ -69,6 +78,13 @@ type Service struct {
 	now       func() time.Time
 	gen       atomic.Uint64 // counts committed writes: GET /findings/overview drops its kept answer when it moves (overview.go)
 	stamps    stamps        // each device's match stamp of its last full match (matchstamp.go)
+	covers    covers        // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
+	// gateShadow: record the closing gate's answer in shadow beside each closing step (gateshadow.go, ShadowGate). Off by default.
+	gateShadow atomic.Bool
+	check      checkState     // the one check of possible findings at a time (possiblecheck.go)
+	idCache    identityCache  // fnd_identity as the match reads it (aiidentity.go)
+	ident      identityState  // the one identification run at a time (aiidentity.go)
+	community  communityState // the shared research feed core received, and the one pass that applies it (community.go)
 }
 
 // NewService returns the service. DB, Audit, Inventory, Feeds and Log are required.
@@ -80,7 +96,9 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{cfg: cfg, now: now}, nil
+	svc := &Service{cfg: cfg, now: now}
+	svc.cfg.Inventory = aiInventory{Inventory: cfg.Inventory, s: svc} // every match reads the AI's identifications (aiidentity.go)
+	return svc, nil
 }
 
 // publishTimeout bounds the delivery of the events of one committed change.
@@ -259,6 +277,8 @@ func viaWords(d EventDetail) string {
 		return "a safe check came back clear"
 	case ViaDataCorrected:
 		return "Vedette corrected its match; nothing changed on the device"
+	case ViaOutsideWindow:
+		return "the CVE is outside the reporting window: older than 12 months and not exploited in the wild; nothing changed on the device"
 	case ViaNotInstalled:
 		return "a person said the software is not installed"
 	}
@@ -434,6 +454,7 @@ type UpsertResult struct {
 func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertResult, error) {
 	ctx, cancel := eventContext(ctx)
 	defer cancel()
+	defer s.wakeResearch() // a new possible CVE, or a changed record, is researched now
 	a, ok, err := s.cfg.Inventory.MatchInput(ctx, assetID)
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the device to match: %w", err)
@@ -445,14 +466,19 @@ func (s *Service) OnMatchChanged(ctx context.Context, assetID string) (UpsertRes
 	if err != nil {
 		return UpsertResult{}, err
 	}
-	vulns, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope([]Asset{a}, pinned))
+	vulns, outside, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, pinned))
 	if err != nil {
 		return UpsertResult{}, fmt.Errorf("findings: reading the catalogue: %w", err)
+	}
+	closed, err := s.closeOutside(ctx, assetID, outside)
+	if err != nil {
+		return UpsertResult{}, err
 	}
 	set := newMatchSet(vulns)
 	dev := set.forDevice(a)
 	a.winList = dev
 	res, err := s.upsert(ctx, a, dev, cveSet(vulns), nil, true)
+	res.Closed += closed
 	if err != nil {
 		return res, err
 	}
@@ -585,7 +611,8 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 		if whole != nil {
 			qm = *whole
 		}
-		r, err := s.applyMatch(ctx, tx, a, vulns, judged, m, qm, existing, now, emit)
+		// the shadow of a pass's match; not of one computed again for a newer reading (MatchAsset records none)
+		r, err := s.applyMatch(ctx, tx, a, vulns, judged, m, qm, existing, now, emit, pre != nil && pre.dm.shadow && !changed)
 		res = r
 		if err != nil || pre == nil {
 			return err
@@ -838,7 +865,7 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 	if !ok {
 		return Asset{}, MatchResult{}, false, nil
 	}
-	vulns, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope([]Asset{a}, []string{cve}))
+	vulns, _, err := s.matchSet(ctx, NewMatchScope([]Asset{a}, []string{cve}))
 	if err != nil {
 		return Asset{}, MatchResult{}, false, fmt.Errorf("findings: reading the catalogue: %w", err)
 	}
@@ -855,6 +882,75 @@ func (s *Service) matchOne(ctx context.Context, assetID, cve string) (Asset, Mat
 // device (else ErrManyDevices). A finding that already has this handling is skipped. One event and one audit row per finding, all
 // or nothing.
 func (s *Service) Handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string) (handled, skipped int, err error) {
+	return s.handle(ctx, ids, res, note, until, user, false)
+}
+
+// HandleConfirmed is Handle after the person saw what still contradicts their "patched" (ErrStillReported) and keeps it.
+func (s *Service) HandleConfirmed(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string) (handled, skipped int, err error) {
+	return s.handle(ctx, ids, res, note, until, user, true)
+}
+
+// stillReported says the latest match still detects f on a version reading: the version the device (or a banner, or a person's entry)
+// reports now is inside the affected range. A person's "patched" on it contradicts that evidence (contract M-3): it is said once with
+// the evidence, and kept only when the person confirms it (the next reading that still shows the version opens it again).
+func stillReported(f Finding) bool {
+	if !f.Open() || !f.Detected || f.SoftwareID == "" || f.MatchedVersion == "" {
+		return false
+	}
+	switch f.Basis {
+	case DetectDeviceVersion, DetectPackage, DetectBannerVersion, DetectStatement:
+		return true
+	}
+	return false
+}
+
+// stillReportedError names the reading that still shows the affected version, for one finding or several.
+func stillReportedError(fs []Finding) error {
+	f := fs[0]
+	what := "The latest reading"
+	if r := f.Evidence; r != nil && r.Read != nil {
+		switch src := r.Read.Source; {
+		case src == SourceAgent || src == "osquery" || src == "wazuh" || src == "box":
+			what = "The device's agent"
+		case src == SourceSNMP:
+			what = "The device's SNMP answer"
+		case src == "manual":
+			what = "The version entered for it"
+		case f.Basis == DetectDeviceVersion:
+			what = "The device's own announcement"
+		case src != "":
+			what = "The latest " + src + " reading"
+		}
+		if !r.Read.At.IsZero() {
+			what += " (" + orgtime.CalendarDay(r.Read.At) + ")"
+		}
+	}
+	if len(fs) == 1 {
+		return &APIError{"still_reported", 409, fmt.Sprintf("%s still shows %s, inside the affected versions of %s. Mark it patched anyway if the device was updated after that: it opens again if the next reading still shows %s.",
+			what, f.MatchedVersion, f.CVE, f.MatchedVersion)}
+	}
+	return &APIError{"still_reported", 409, fmt.Sprintf("%d of the selected findings are still reported by the device (%s shows %s): %s. Mark them patched anyway if the device was updated after that: they open again if the next reading still shows that version.",
+		len(fs), what, f.MatchedVersion, shortCVEList(fs, stillListMax))}
+}
+
+// stillListMax is how many CVEs one still_reported answer names before "and N more".
+const stillListMax = 5
+
+// shortCVEList names the CVEs of fs, each once, in their order: at most n, then "and N more".
+func shortCVEList(fs []Finding, n int) string {
+	var cves []string
+	for _, f := range fs {
+		if !slices.Contains(cves, f.CVE) {
+			cves = append(cves, f.CVE)
+		}
+	}
+	if len(cves) <= n {
+		return strings.Join(cves, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(cves[:n], ", "), len(cves)-n)
+}
+
+func (s *Service) handle(ctx context.Context, ids []string, res Resolution, note string, until time.Time, user string, confirm bool) (handled, skipped int, err error) {
 	if err := ValidUser(user); err != nil {
 		return 0, 0, err
 	}
@@ -865,6 +961,7 @@ func (s *Service) Handle(ctx context.Context, ids []string, res Resolution, note
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		handled, skipped = 0, 0
 		device := ""
+		var still []Finding
 		for _, id := range uniq {
 			f, err := loadFinding(ctx, tx, id)
 			if err != nil {
@@ -874,6 +971,9 @@ func (s *Service) Handle(ctx context.Context, ids []string, res Resolution, note
 				return ErrManyDevices
 			}
 			device = f.AssetID
+			if res == ResolutionPatched && !confirm && stillReported(f) {
+				still = append(still, f) // said after every other check of the request, and nothing is written
+			}
 			_, evs, err := s.step(ctx, tx, f, false, Trigger{Kind: TrHandle, At: now, Actor: user, Resolution: res, Note: note, Until: until}, emit)
 			if err != nil {
 				return err
@@ -884,10 +984,16 @@ func (s *Service) Handle(ctx context.Context, ids []string, res Resolution, note
 			}
 			handled++
 		}
+		if len(still) > 0 {
+			return stillReportedError(still) // the write rolls back
+		}
 		return nil
 	})
 	if err != nil {
 		return 0, 0, err
+	}
+	if handled > 0 {
+		s.wakeResearch() // a handled finding is no anchor: the possible CVEs it covered are researched now (deferred.go)
 	}
 	return handled, skipped, nil
 }
@@ -923,11 +1029,34 @@ func (s *Service) personStep(ctx context.Context, id string, t Trigger) (Finding
 		quiet := func(string, any) {}
 		if t.Kind == TrReopen {
 			quiet = emit
+			if !f.Detected {
+				if t.Via, t.FromVersion, t.ToVersion, err = lastGone(ctx, tx, f); err != nil {
+					return err
+				}
+			}
 		}
 		out, _, err = s.step(ctx, tx, f, false, t, quiet)
 		return err
 	})
 	return out, err
+}
+
+// lastGone is how the data last said finding f went away: Vedette's own close when it closed it, else the newest no_longer_detected
+// event (the data moved on while a person's handling held). "" when neither says.
+func lastGone(ctx context.Context, q querier, f Finding) (Via, string, string, error) {
+	if f.State == StateHandled && f.Via != ViaPerson {
+		return f.Via, f.FromVersion, f.ToVersion, nil
+	}
+	evs, err := eventsOf(ctx, q, `f.id = ?`, f.ID)
+	if err != nil {
+		return "", "", "", err
+	}
+	for _, e := range slices.Backward(evs[f.ID]) {
+		if e.Kind == EvNoLongerDetected || e.Kind == EvHandled && e.Actor == SystemUser {
+			return e.Detail.Via, e.Detail.FromVersion, e.Detail.ToVersion, nil
+		}
+	}
+	return "", "", "", nil
 }
 
 // MaxBulk is how many findings one handle request may touch: a filtered list of a few hundred findings fits, and the one write

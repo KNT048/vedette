@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -45,6 +46,40 @@ func TestBoxPackagesMapsTheHostsDpkgList(t *testing.T) {
 	}
 }
 
+// The box tells who built each of its own packages the way an agent does: the archive the host found for the installed version,
+// against the box's own distribution (the host's os-release ID, "ubuntu" here).
+func TestBoxPackagesSayWhoBuiltThem(t *testing.T) {
+	t.Parallel()
+	h := servertest.Start(t, nil, func(o *server.Options) {
+		o.Readers.Packages = func(context.Context) (any, error) {
+			return api.PackagesState{Packages: []api.Package{
+				{Name: "acme-widget", Version: "2.1.0-1", Arch: "amd64", Source: "acme-widget", MaintainerDomain: "example.com", HomepageHost: "www.example.com",
+					Archive: "Acme Repo", RepoHost: "repo.example.com"},
+				{Name: "acme-base", Version: "1.0-1ubuntu1", Arch: "amd64", Source: "acme-base", MaintainerDomain: "lists.ubuntu.com", Archive: "Ubuntu", RepoHost: "archive.ubuntu.com"},
+				{Name: "acme-local", Version: "0.1", Arch: "all", Source: "acme-local"},
+			}}, nil
+		}
+	})
+	items, err := (boxPackages{c: h.Client}).Packages(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]observe.PkgMeta{}
+	for _, it := range items {
+		got[it.Product] = it.Meta
+	}
+	want := map[string]observe.PkgMeta{
+		"acme-widget": {Origin: observe.OriginVendor, Archive: "Acme Repo", Repo: "repo.example.com", Maint: "example.com", Home: "www.example.com"},
+		"acme-base":   {Origin: observe.OriginDistribution, Archive: "Ubuntu", Repo: "archive.ubuntu.com", Maint: "lists.ubuntu.com"},
+		"acme-local":  {},
+	}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s: %+v, want %+v", p, got[p], w)
+		}
+	}
+}
+
 // While dpkg is mid-change the host answers 409 packages_changing; that is no list (nil, nil), so the inventory keeps the
 // last good one instead of closing findings for the packages apt is replacing.
 func TestBoxPackagesKeepsTheListWhileDpkgIsChanging(t *testing.T) {
@@ -56,6 +91,22 @@ func TestBoxPackagesKeepsTheListWhileDpkgIsChanging(t *testing.T) {
 	})
 	if items, err := (boxPackages{c: h.Client}).Packages(t.Context()); items != nil || err != nil {
 		t.Fatalf("dpkg mid-change: %v, %v; want nil, nil", items, err)
+	}
+}
+
+// A read whose running kernel the host does not give (its info call failed while it was busy or restarting) keeps the last good list,
+// so the Kernel line never moves back to the lowest installed image for one read; a host that answers without a kernel keeps the old
+// reading.
+func TestBoxPackagesNeedTheRunningKernel(t *testing.T) {
+	t.Parallel()
+	if k, ok := runningKernel(api.Info{OS: api.OSInfo{Kernel: "7.0.0-44-generic"}}, nil); !ok || k != "7.0.0-44-generic" {
+		t.Fatalf("an answer: %q %v", k, ok)
+	}
+	if _, ok := runningKernel(api.Info{}, errors.New("connection refused")); ok {
+		t.Fatal("no answer still gave a kernel: every image would be the Kernel row and the lowest would win")
+	}
+	if k, ok := runningKernel(api.Info{}, nil); !ok || k != "" {
+		t.Fatalf("an answer without a kernel: %q %v", k, ok)
 	}
 }
 

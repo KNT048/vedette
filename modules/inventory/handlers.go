@@ -186,7 +186,35 @@ func (h *Handlers) InventoryDeleteInventoryDevicesID(ctx context.Context, params
 	if err != nil {
 		return err
 	}
-	return fail(h.svc.DeleteDevice(ctx, who, params.ID))
+	agent := ""
+	if v, ok := params.Agent.Get(); ok {
+		agent = string(v)
+	}
+	// Stopping an agent drops its record and may revoke its token: an administrator's, as the agents' own routes are
+	if p, ok := server.PrincipalFrom(ctx); agent == AgentStop && (!ok || p.Role != routes.Admin) {
+		return apierr.Forbidden()
+	}
+	return fail(h.svc.DeleteDevice(ctx, who, params.ID, agent))
+}
+
+// InventoryGetInventoryRemoved implements GET /inventory/removed (viewer).
+func (h *Handlers) InventoryGetInventoryRemoved(ctx context.Context) (*oas.InventoryGetInventoryRemovedOK, error) {
+	items, err := h.svc.RemovedDevices(ctx)
+	if err != nil {
+		return nil, fail(err)
+	}
+	return convert[oas.InventoryGetInventoryRemovedOK](struct {
+		Items []RemovedDevice `json:"items"`
+	}{items})
+}
+
+// InventoryDeleteInventoryRemovedID implements DELETE /inventory/removed/{id} (operator).
+func (h *Handlers) InventoryDeleteInventoryRemovedID(ctx context.Context, params oas.InventoryDeleteInventoryRemovedIDParams) error {
+	who, err := actor(ctx)
+	if err != nil {
+		return err
+	}
+	return fail(h.svc.ForgetRemoved(ctx, who, params.ID))
 }
 
 // InventoryPostInventoryDevicesIDApprove implements POST /inventory/devices/{id}/approve (operator).
@@ -342,17 +370,19 @@ func (h *Handlers) InventoryPatchInventoryDevicesIDSoftwareSid(ctx context.Conte
 	if err != nil {
 		return nil, err
 	}
-	e := SoftwareEdit{CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), NotInstalled: req.NotInstalled.Or(false)}
+	e := SoftwareEdit{CatalogID: req.CatalogID.Or(""), Vendor: req.Vendor.Or(""), Product: req.Product.Or(""), NotInstalled: req.NotInstalled.Or(false),
+		Confirm: req.Confirm.Or(false)}
 	if v, ok := req.Version.Get(); ok {
 		e.Version = &v
 	}
 	if v, ok := req.PkgVersion.Get(); ok {
 		e.PkgVersion = &v
 	}
-	if err := h.svc.EditSoftware(ctx, who, params.ID, params.Sid, e); err != nil {
+	changed, err := h.svc.Edit(ctx, who, params.ID, params.Sid, e)
+	if err != nil {
 		return nil, fail(err)
 	}
-	return &oas.InventoryPatchInventoryDevicesIDSoftwareSidOK{Ok: true}, nil
+	return &oas.InventoryPatchInventoryDevicesIDSoftwareSidOK{Ok: true, Changed: changed}, nil
 }
 
 // InventoryDeleteInventoryDevicesIDSoftwareSid implements DELETE /inventory/devices/{id}/software/{sid} (operator).
@@ -403,7 +433,7 @@ func (h *Handlers) InventoryGetInventoryImportTemplateCsv(ctx context.Context) (
 	return oas.InventoryGetInventoryImportTemplateCsvOK{Data: ImportTemplate()}, nil
 }
 
-// csvDownload makes the response a CSV file download (API_CONVENTIONS §7, §11): the generated file encoder says octet-stream and
+// csvDownload makes the response a CSV file download (API_CONVENTIONS §11): the generated file encoder says octet-stream and
 // names no file. Called only on success.
 func csvDownload(ctx context.Context, name string) {
 	if x, ok := server.ExchangeFrom(ctx); ok {

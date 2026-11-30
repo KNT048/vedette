@@ -77,8 +77,8 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 	on(EventAssetIgnored, s.assetIgnored)
 	on(EventAssetUpdated, s.assetUpdated)
 	on(EventHoneypotHit, s.hitEvent)
-	on(EventLogAnomaly, func(ctx context.Context, d any) error { return s.logEvent(ctx, d, IncidentLogAnomaly) })
-	on(EventLogBadAddress, func(ctx context.Context, d any) error { return s.logEvent(ctx, d, IncidentBadAddress) })
+	on(EventLogAnomaly, func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogAnomaly, d) })
+	on(EventLogBadAddress, func(ctx context.Context, d any) error { return s.openFrom(ctx, EventLogBadAddress, d) })
 	on(EventIntrusion, s.intrusionEvent)
 	on(EventDecisionMade, s.decisionEvent)
 	return func() {
@@ -216,8 +216,8 @@ func (s *Service) findingNotice(ctx context.Context, id, eventCVE string, eventS
 		sev = eventSeverity
 	}
 	cve := cmp.Or(f.CVE, eventCVE)
-	n := Notice{ID: "nt-" + id + "-" + string(event), Event: event, Kind: KindVuln, Severity: AlertSeverity(sev, f.Layer), Product: f.Product, FindingIDs: []string{id},
-		Devices: f.Devices, Title: titleOf(f, cve, ""), What: whatOf(f), Action: f.Action, Reasons: f.Reasons, Status: f.Status, Verification: f.Verification, Layer: f.Layer, Link: s.link("/findings/" + id), At: s.now()}
+	n := Notice{ID: "nt-" + id + "-" + string(event), Event: event, Kind: KindVuln, Severity: AlertSeverity(sev, f.Exploited), Product: f.Product, FindingIDs: []string{id},
+		Devices: f.Devices, Title: titleOf(f, cve, ""), What: whatOf(f), Action: f.Action, Reasons: f.Reasons, Status: f.Status, Verification: f.Verification, Layer: f.Layer, Exploited: f.Exploited, Link: s.link("/findings/" + id), At: s.now()}
 	if cve != "" {
 		n.CVEs = []string{cve}
 	}
@@ -227,14 +227,13 @@ func (s *Service) findingNotice(ctx context.Context, id, eventCVE string, eventS
 	return s.Publish(ctx, n)
 }
 
-// AlertSeverity is the severity a channel judges a finding's notice at (its min_severity, quiet hours, grouping): the finding's CVSS
-// band raised to the floor of its urgency layer. Layers 1–4 are the ones Vedette alerts for, so none of them is below High; a flaw
-// attackers use (under attack here, exploited in the wild) is Critical whatever its CVSS score, as the exploit-aware ratings of the
-// large scanners rate a flaw on CISA's list. So a channel on the default "Medium and above", or on "High and above", gets every finding
-// that enters layers 1–4; "Critical only" gets the exploited ones and the critical scores. An unknown band takes the floor.
-func AlertSeverity(cvss Severity, layer int) Severity {
+// AlertSeverity is the severity a channel judges a finding's notice at (its min_severity, quiet hours): the finding's CVSS band raised to
+// a floor. A flaw exploited in the wild (findings' answer, FindingInfo.Exploited) is Critical whatever its CVSS score, as the
+// exploit-aware ratings of the large scanners rate a flaw on CISA's list; only those alert (INV-32), so no channel minimum holds one
+// back. Any other urgent finding (the daily summary, Send now) is at least High. An unknown band takes the floor.
+func AlertSeverity(cvss Severity, exploited bool) Severity {
 	floor := High
-	if exploitedLayer(layer) {
+	if exploited {
 		floor = Critical
 	}
 	if cvss.Valid() && cvss.rank() > floor.rank() {
@@ -346,8 +345,8 @@ func (s *Service) assetEvent(ctx context.Context, data any) error {
 }
 
 // deviceLabel names a device on its new-device incidents: the name the Devices page shows (inventory's one naming rule,
-// so a host name learnt later or a name typed by hand shows), then its address when that is not the name already: "byn
-// (192.168.142.181)", "Hon Hai Precision Ind. Co.,Ltd. (192.168.142.181)", "192.168.142.254".
+// so a host name learnt later or a name typed by hand shows), then its address when that is not the name already: "srv01
+// (10.142.0.181)", "Hon Hai Precision Ind. Co.,Ltd. (10.142.0.181)", "10.142.0.254".
 func deviceLabel(st DeviceState) string {
 	if st.Address != "" && st.Address != st.Name {
 		return clip(st.Name+" ("+st.Address+")", 200)
@@ -853,15 +852,44 @@ type TrapHit struct {
 
 // hitEvent opens a trap incident for a honeypot hit (S-HP-1).
 func (s *Service) hitEvent(ctx context.Context, data any) error {
-	var e TrapHit
-	if err := decode(data, &e); err != nil {
+	return s.openFrom(ctx, EventHoneypotHit, data)
+}
+
+// openFrom opens or counts the incident of a producer's event (incidentOf).
+func (s *Service) openFrom(ctx context.Context, event string, data any) error {
+	in, ok, err := incidentOf(event, data)
+	if err != nil || !ok {
 		return err
 	}
-	if e.ID == "" || e.SrcIP == "" {
-		return nil
+	r, err := s.openIncident(ctx, in)
+	if err != nil || r.created || in.Session == 0 {
+		return err
 	}
-	_, _, err := s.OpenIncident(ctx, trapIncident(e))
-	return err
+	return s.tellSession(ctx, r, in)
+}
+
+// incidentOf is the incident a producer's event opens or counts on: honeypot.hit.created, logs.anomaly.detected,
+// logs.bad_address.detected and ids.alert.detected. ok is false for an event that opens nothing (a hit without an id or a source) and
+// for any other event name.
+func incidentOf(event string, data any) (in IncidentInput, ok bool, err error) {
+	switch event {
+	case EventHoneypotHit:
+		var e TrapHit
+		if err := decode(data, &e); err != nil {
+			return in, false, err
+		}
+		if e.ID == "" || e.SrcIP == "" {
+			return in, false, nil
+		}
+		return trapIncident(e), true, nil
+	case EventLogAnomaly:
+		return logIncident(data, IncidentLogAnomaly)
+	case EventLogBadAddress:
+		return logIncident(data, IncidentBadAddress)
+	case EventIntrusion:
+		return intrusionIncident(data)
+	}
+	return in, false, nil
 }
 
 // trapIncident is the incident a trap hit opens: the words of its alert, its severity and its key.
@@ -885,22 +913,24 @@ func trapIncident(e TrapHit) IncidentInput {
 		devs = []Device{{ID: id, Name: name}}
 	}
 	at, _ := time.Parse(time.RFC3339, e.TS) // zero = now
-	in := IncidentInput{Kind: IncidentTrap, Source: src, Target: label + "|" + e.Service,
+	// Every hit of one source in a session (no quiet longer than trapSession), on any trap or token, is one incident: an intruder
+	// scans, tries a login and opens files within a minute, and that is one event, told once and once more when it turns serious.
+	in := IncidentInput{Kind: IncidentTrap, Source: src, Target: trapSessionTarget,
 		Title: title, Severity: Critical, What: what,
 		Action: "Take the machine off the network (unplug the cable, turn off Wi-Fi), then ask its user what they were doing. Do not change passwords from that machine.",
-		Link:   "/honeypot/hits/" + e.ID, Devices: devs, At: at}
-	if e.Kind == "scan" { // One High incident per scanning source while it is open; the touches themselves stay Critical
+		Link:   "/honeypot/hits/" + e.ID, Devices: devs, At: at, Session: trapSession}
+	if e.Kind == "scan" { // a scan alone is High; a touch in the same session raises the incident to Critical
 		decoys := clip(strings.TrimSpace(e.Decoy), 120)
-		in.Target, in.Severity = "scan", High
+		in.Severity = High
 		in.Title = src + " scanned the Trap IPs"
 		in.What = src + " touched several Trap IPs within a minute (" + decoys + "). Nobody uses them, so a machine is mapping your network: often malware looking for its next target, or someone probing."
 	}
 	return in
 }
 
-// logEvent opens an incident from a logs event. The logs module sends the description ready-made
+// logIncident is the incident of a logs event. The logs module sends the description ready-made
 // (it knows the logs): source and target make the dedupe key.
-func (s *Service) logEvent(ctx context.Context, data any, kind IncidentKind) error {
+func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 	var e struct {
 		Source   string   `json:"source"`
 		Target   string   `json:"target"`
@@ -912,20 +942,24 @@ func (s *Service) logEvent(ctx context.Context, data any, kind IncidentKind) err
 		Blocked  bool     `json:"blocked"` // logs.bad_address.detected only: the device that logged it blocked the connection
 	}
 	if err := decode(data, &e); err != nil {
-		return err
+		return IncidentInput{}, false, err
 	}
 	if utf8.RuneCountInString(e.Title) > 200 || e.Title == "" {
-		return fmt.Errorf("%w: a logs event needs a title of at most 200 characters", ErrInvalidNotice)
+		return IncidentInput{}, false, fmt.Errorf("%w: a logs event needs a title of at most 200 characters", ErrInvalidNotice)
 	}
-	_, _, err := s.OpenIncident(ctx, IncidentInput{Kind: kind, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity, What: e.What, Action: e.Action,
-		Link: "/logs", Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress})
-	return err
+	return IncidentInput{Kind: kind, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity, What: e.What, Action: e.Action,
+		Link: "/logs", Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress}, true, nil
 }
 
 // intrusionEvent opens or counts the incident of kind intrusion of an IPS or IDS alert (ids.alert.detected). The ids module sends the
 // description ready-made; source (the attacking address) and target (the CVE ids or the rule) make the dedupe key, and the link is the
 // alert's page (or /detection for the hourly summary). A repeat with a higher severity raises the open incident (OpenIncident).
 func (s *Service) intrusionEvent(ctx context.Context, data any) error {
+	return s.openFrom(ctx, EventIntrusion, data)
+}
+
+// intrusionIncident is the incident of an ids.alert.detected event.
+func intrusionIncident(data any) (IncidentInput, bool, error) {
 	var e struct {
 		Source   string    `json:"source"`
 		Target   string    `json:"target"`
@@ -938,14 +972,13 @@ func (s *Service) intrusionEvent(ctx context.Context, data any) error {
 		Devices  []Device  `json:"devices"`
 	}
 	if err := decode(data, &e); err != nil {
-		return err
+		return IncidentInput{}, false, err
 	}
 	if e.Link != "/detection" && !strings.HasPrefix(e.Link, "/detection/") {
-		return fmt.Errorf("%w: an intrusion event links to its alert or to /detection", ErrInvalidNotice)
+		return IncidentInput{}, false, fmt.Errorf("%w: an intrusion event links to its alert or to /detection", ErrInvalidNotice)
 	}
-	_, _, err := s.OpenIncident(ctx, IncidentInput{Kind: IncidentIntrusion, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity,
-		What: e.What, Action: e.Action, Link: e.Link, Devices: e.Devices, At: e.At})
-	return err
+	return IncidentInput{Kind: IncidentIntrusion, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity,
+		What: e.What, Action: e.Action, Link: e.Link, Devices: e.Devices, At: e.At}, true, nil
 }
 
 // Jobs returns the scheduler jobs of the module: "deliver" sends what is due (held notices when quiet
@@ -958,6 +991,7 @@ func (s *Service) Jobs() []jobs.Job {
 		{Module: ModuleID, Name: telegramListenJob, Every: telegramListenEvery, Run: s.listenTelegram},
 		{Module: ModuleID, Name: slackListenJob, Every: slackListenEvery, Run: s.listenSlack},
 		{Module: ModuleID, Name: zaloListenJob, Every: zaloListenEvery, Run: s.listenZalo},
+		{Module: ModuleID, Name: summaryJob, Every: summaryEvery, Run: s.RunSummary},                           // INV-32: sends the daily summary the schedule marked
 		{Module: ModuleID, Name: autoCloseJob, Every: autoCloseEvery, Run: s.runAutoClose},                     // INV-22, INV-23: a normal job, only while notify is on
 		{Module: ModuleID, Name: retentionJob, Every: retentionEvery, Housekeeping: true, Run: s.RunRetention}, // deletes history past 1 year, also while the module is off
 	}

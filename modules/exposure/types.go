@@ -4,7 +4,7 @@ import "time"
 
 // Limits and defaults (CONTRACT INV-4, INV-5, INV-8, INV-11).
 const (
-	ValidDays          = 30 // an IP is valid this long after the box last saw it
+	ValidDays          = 90 // a proof (a domain's record, a typed IP's file or name, the box's sighting of its IP) holds this long after it last passed
 	ExpiringDays       = 5  // at most this many days left: validity "expiring"
 	DeepRounds         = 5  // rounds of a full check (finds every IP of a load balancer); a round asks each of the three services once
 	LightRounds        = 1  // rounds of the check at a short interval
@@ -124,7 +124,7 @@ type Target struct {
 	Value      string
 	Method     string // "dns_txt", "box_egress" or "" while unverified
 	Token      string
-	VerifiedAt time.Time // zero while unverified; for an IP, the last time the box saw it
+	VerifiedAt time.Time // zero while unverified (or after the proof was withdrawn); else the last time the proof passed (an IP: the box saw it)
 	LastCheck  *Check
 	Commitment *Commitment
 	Terms      *Terms // the testing terms; nil when not accepted
@@ -139,6 +139,8 @@ type Target struct {
 	ParentID  string
 	ScopeMode ScopeMode
 	Enabled   bool
+	// Deep is the target's deep-scan settings (exp_deep_setting; the defaults without a row).
+	Deep DeepSettings
 	// proofDomain and proofToken are, after the scan gate, the domain target whose token proved this one now (itself, a parent target
 	// of the box, or a target of the box that sits under the name where its record was found) and that token: the domain and token the
 	// executors' fence checks. proofAt is the name the record sits on when it is not proofDomain itself (the zone apex, or a parent
@@ -167,8 +169,8 @@ type TargetView struct {
 	Terms       *Terms      `json:"terms"`
 	TermsNotice TermsNotice `json:"terms_notice"`
 	FullScan    bool        `json:"full_scan"`
-	// TermsWarning says, on GET /exposure/targets/{id} of an IP, that the box goes out through carrier-grade NAT (the disruptive
-	// tick is then refused); nil otherwise and in lists.
+	// TermsWarning says, on GET /exposure/targets/{id} of an IP, that the box goes out through carrier-grade NAT (the testing
+	// terms are then refused), or a typed IP's own warning; nil otherwise and in lists.
 	TermsWarning  *string        `json:"terms_warning,omitempty"`
 	Scannable     bool           `json:"scannable"`
 	BlockedReason *BlockedReason `json:"blocked_reason"`
@@ -330,10 +332,29 @@ type Content struct {
 	Checks      []CheckRow      `json:"checks"`
 	NotChecked  []NotCheckedRow `json:"not_checked"`
 	WebFindings []WebFindingRow `json:"web_findings"` // INV-24: alerts of the passive web scan (ZAP), not exploited CVEs
-	Greenbone   []GreenboneRow  `json:"greenbone"`    // INV-25: results of the optional deep scan (Greenbone, QoD >= 70)
+	Greenbone   []GreenboneRow  `json:"greenbone"`    // INV-25: results of the optional deep scan (Greenbone, QoD >= 70 plus configuration facts)
 	// WebPages are the pages ZAP scanned this run (it answered for them): a ZAP alert of another page that no longer comes is not
 	// "gone", since ZAP did not look there.
 	WebPages []string `json:"-"`
+	// WebActivePages are the pages ZAP's active scan finished on this run (it answered for them, not cut short): an alert of the
+	// active rules is "gone" only from a page the active scan looked at again, never because a scheduled scan read the page passively.
+	WebActivePages []string `json:"-"`
+	// WebDisruptivePages are those of WebActivePages whose active scan ran the disruptive rules: an alert of a disruptive rule is
+	// "gone" only from one of these (a pass without them did not run its rule).
+	WebDisruptivePages []string `json:"-"`
+	// WebSkippedRules are "<plugin id>@<site>" of the rules the active scan left out of a page this run because of the target's
+	// settings (WebScan.SkippedRules): an alert of that rule on that page is not "gone".
+	WebSkippedRules []string `json:"-"`
+	// WebSkippedPaths are "<site> <path prefix>" of the web paths a pass of this run left out of a page because of the target's
+	// settings (ZAP never requested them): an alert of that site seen under one of them is not "gone".
+	WebSkippedPaths []string `json:"-"`
+	// webOK are the pages the passive web scan of this run read (a report with the page in it): the active pass takes these.
+	webOK []WebPage
+	// webAhead are the active scans that ran in the same ZAP run as their page's passive scan (webPassive), by page URL: the active
+	// pass takes their outcome instead of running them again. webAheadAt is when the first of them started: the active pass's time
+	// (ActiveRunLimit) counts from there.
+	webAhead   map[string]*aheadRun
+	webAheadAt time.Time
 	// TemplatesRan are the "ip:port|template" of the templates that ran to the end this run and found nothing (TemplatesCovered);
 	// ScriptsRan the addresses whose deep nmap step ran its scripts to the end. An issue of those engines elsewhere is not "gone":
 	// they did not look there.
@@ -351,6 +372,9 @@ type Content struct {
 	// ports (ServiceScan.Probed, INV-22). Only these, besides the runner's fixed list, count as checked by the scan's coverage
 	// (coverTop). nil when no service step said; never the ports of a -sV batch that did not finish.
 	Probed map[string][]int `json:"-"`
+	// Answered is each address that replied to the runner's probes even where no port was open: its TCP connect got a reset (a closed
+	// port) there. It is the runner's report, one input of the run's probe log (observe.go); nothing else reads it.
+	Answered map[string]bool `json:"-"`
 }
 
 // MaxIgnored is the most IPs the Ignored list holds; a full list refuses to take one more (400 too_many).

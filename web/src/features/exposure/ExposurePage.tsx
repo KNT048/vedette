@@ -1,17 +1,18 @@
-import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { CornerDownRight } from 'lucide-react'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { KpiStrip, PageTabs } from '@/components/common/PageFrame'
-import { EmptyState, QueryState, RequireModule, SampleDataNote } from '@/components/common/States'
+import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
+import { InfoTip } from '@/components/common/InfoTip'
 import { DependencyLink } from '@/components/common/DependencyLink'
 import { fmtRelative } from '@/lib/format'
 import { AnchorRedirect, ScrollToHash } from './anchors'
 import { BoxIpPanel } from './BoxIpPanel'
 import { GreenboneSetting } from './GreenbonePanel'
 import { InfoLine } from '@/components/common/InfoLine'
+import { RowTitle } from '@/components/common/ListParts'
 import { IssuesCell, ProofChip, ScanCell, ServicesCell } from './NodeParts'
 import { AddTargetDialog } from './TargetDialogs'
 import { useTree } from './api'
@@ -36,16 +37,16 @@ function ExposureView() {
   const waiting = items?.filter((n) => n.enabled && !proven(n)).length ?? 0
   const scanned = items?.some((n) => n.last_scan) ?? false
   // The first sentence says what is open, then what waits on a person, then that nothing was found.
-  const title = !items ? t('titleLoading')
+  const status = !items ? null
     : items.length === 0 ? t('title.none')
-    : issues > 0 ? t('title.issues', { count: issues })
-    : services > 0 ? t('title.services', { count: services })
+    // An open issue or service is a figure of the KPI strip under the header; the header does not say it twice.
+    : issues > 0 || services > 0 ? null
     : waiting > 0 ? t('title.pending', { count: waiting })
     : scanned ? t('title.clean') : t('title.ready', { count: items.length })
   return (
     <>
-      <PageHeader title={title} stories={['S-EXP-1']} actions={items ? <AddTargetDialog items={items} /> : null} info={<p>{t('rule')}</p>}
-        meta={<span className="flex flex-wrap items-center gap-2"><SampleDataNote />{t('meta.rule')}</span>} />
+      <PageHeader title={t('common:shell.exposure')} stories={['S-EXP-1']} info={<p>{t('rule')}</p>}
+        meta={status} />
       <AnchorRedirect map={ANCHOR_TAB} />
       <QueryState query={q}>
         {(d) => {
@@ -87,7 +88,7 @@ function NodeName({ n, depth, parent }: { n: TargetNode; depth: number; parent?:
     <span className={`flex min-w-0 items-start gap-1 ${INDENT[Math.min(depth, INDENT.length - 1)]}`}>
       {depth > 0 ? <CornerDownRight aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted" /> : null}
       <span className="grid min-w-0 gap-0.5">
-        <Link className="break-all font-medium text-accent underline-offset-4 hover:underline" to={`/exposure/${encodeURIComponent(n.id)}`}>{n.value}</Link>
+        <RowTitle to={`/exposure/${encodeURIComponent(n.id)}`} className="break-all">{n.value}</RowTitle>
         {parent ? <span className="sr-only">{t('tree.under', { parent })}</span> : null}
         <span className="flex flex-wrap gap-1">
           {n.kind === 'ip' ? <Chip tone="off">{t(n.origin === 'box' ? 'tree.boxIp' : 'kind.ip')}</Chip> : null}
@@ -116,8 +117,10 @@ function TargetTree({ items }: { items: TargetNode[] }) {
     { id: 'issues', header: t('tree.col.issues'), enableSorting: false, cell: ({ row }) => <IssuesCell node={row.original} /> },
   ]
   return (
-    <Section id="targets" title={t('tree.title')} description={t('tree.description')} info={t('tree.descriptionInfo')}>
+    <section id="targets" aria-label={t('tree.title')}>
       <DataTable urlKey="exposure-tree" caption={t('tree.caption')} data={items} columns={columns} pageSize={50}
+        actions={<AddTargetDialog items={items} />}
+        summary={items.length ? <>{t('tree.summary', { count: items.length })}<InfoTip topic={t('tree.title')}><p>{t('tree.description')}</p><p>{t('tree.descriptionInfo')}</p></InfoTip></> : null}
         mobileRow={(n) => (
           <div className="grid gap-1.5">
             <NodeName n={n} depth={depth.get(n.id) ?? 0} parent={parentOf(n)} />
@@ -127,6 +130,6 @@ function TargetTree({ items }: { items: TargetNode[] }) {
           </div>
         )}
         empty={<EmptyState title={t('tree.emptyTitle')}><InfoLine topic={t('tree.emptyTitle')} info={t('tree.emptyBodyInfo')}>{t('tree.emptyBody')}</InfoLine></EmptyState>} />
-    </Section>
+    </section>
   )
 }

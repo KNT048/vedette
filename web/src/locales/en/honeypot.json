@@ -1,16 +1,14 @@
 {
-  "titleLoading": "Internal traps",
   "title": {
     "noTraps": "No Trap IP is on. Add one to learn when something probes your network.",
-    "today_one": "{{count}} trap hit today",
-    "today_other": "{{count}} trap hits today",
     "week_one": "Traps were hit {{count}} time in 7 days, last {{when}} from {{src}}",
     "week_other": "Traps were hit {{count}} times in 7 days, last {{when}} from {{src}}",
     "quiet": "No trap was hit in the last 7 days",
     "failed": "A Trap IP is on, but the box could not set it up",
     "starting": "Trap IPs are starting. Nothing is listening yet."
   },
-  "meta": "Updated {{time}}. Traps only listen and log.",
+  "meta": "Traps only listen and log.",
+  "updated": "Updated {{time}}.",
   "metaInfo": "They do not block or hit back.",
   "needAdmin": "Only administrators can add, change or switch Trap IPs. Operators can still view and test traps.",
   "problem": {
@@ -337,7 +335,7 @@
       "dns": "DNS token"
     },
     "what": {
-      "file": "A .docx or .xlsx for a file share. It calls home when opened.",
+      "file": "A decoy file on the decoy's file share. Opening it alerts.",
       "credential": "User and password for a password manager or script; any login alerts.",
       "url": "A web link. Opening it alerts."
     },
@@ -348,7 +346,7 @@
       "type": "Token type",
       "ext": "File type",
       "plant": "Where will you plant it?",
-      "new": "Add a token",
+      "new": "Create custom token",
       "create": "Create token",
       "name": {
         "file": "File name",
@@ -380,6 +378,10 @@
         "label": "Bank account list (.xlsx)",
         "plant": "Finance folder on the file share"
       },
+      "customer_list": {
+        "label": "Customer list (.xlsx)",
+        "plant": "Sales folder on the file share"
+      },
       "network_diagram": {
         "label": "Network diagram (.docx)",
         "plant": "IT folder on the file share"
@@ -400,6 +402,10 @@
         "label": "Reporting database login",
         "plant": "Config file of a reporting script"
       },
+      "nas_admin": {
+        "label": "NAS admin login",
+        "plant": "Notes file on the IT admin PC"
+      },
       "wiki": {
         "label": "Internal wiki bookmark",
         "plant": "Browser bookmarks on the IT admin PC"
@@ -408,13 +414,17 @@
         "label": "Router admin bookmark",
         "plant": "Intranet page about the network"
       },
+      "backup_console": {
+        "label": "Backup console bookmark",
+        "plant": "Browser bookmarks on the backup server"
+      },
       "custom": {
         "label": "Custom (blank)"
       }
     },
     "created": "Token created",
     "emptyTitle": "No honey tokens yet",
-    "emptyBody": "Create one above, then plant it where an intruder would look first.",
+    "emptyBody": "Switch on a ready-made decoy above, or create a custom token and plant it where an intruder would look first.",
     "listLabel": "Honey tokens",
     "plantedAt": "Plant at: {{where}}",
     "lastTriggered_one": "Last triggered {{when}} ({{count}} real trigger)",
@@ -434,25 +444,81 @@
     "triggerLabel": "Triggers when:",
     "howLabel": "How to plant:",
     "trigger": {
-      "file": "someone opens the file in Word or Excel and it loads a hidden image from the box.",
+      "file": "someone opens it on the decoy's file share (\\\\{{name}}).",
+      "fileNoSmb": "nobody yet: no Trap IP has SMB on, so the file is not on any share.",
       "credential": "anyone tries to sign in with this user name, from any machine.",
       "url": "anyone opens the link in a browser or a link scanner fetches it.",
       "dns": "nothing: the box runs no DNS server.",
       "dnsInfo": "A lookup of this name is never seen, even if your DNS server forwards vedette.internal to the box. New DNS tokens are no longer offered: use a URL token or fake credentials for an alert you can count on."
     },
     "how": {
-      "file": "Download {{value}} from this page and copy it to the share.",
-      "fileInfo": "In this preview there is no download: the real box generates the file with its call-home address inside, and you copy it to the share like any other document.",
+      "file": "It is already on the decoy's file share; nothing to copy.",
+      "fileNoSmb": "Turn on SMB on a Trap IP; the file then appears on its share.",
+      "fileInfo": "The box puts a file with this name on the share of its decoy machine. Nothing to download or copy.",
       "credential": "Save it in a password manager or script config. Do not create it in AD.",
       "credentialInfo": "The box alerts on the failed login; a real Active Directory account would let the login succeed.",
       "url": "Paste the link where an intruder reads about admin systems.",
       "urlInfo": "For example a wiki page, a document or a note. Whoever opens it sees a plain \"404 page not found\", like a dead link, and the box records who opened it.",
       "dns": "Do not plant {{value}}: it can never alert, because the box runs no DNS server. Delete this token and use a URL token instead."
     },
-    "noAlert": "Cannot alert"
+    "noAlert": "Cannot alert",
+    "ready": {
+      "filePlant": "The decoy's file share",
+      "group": {
+        "file": {
+          "title": "Files on the decoy's share",
+          "body": "Each file sits on the decoy's file share. Opening it there raises an alert.",
+          "bodyNamed": "Each file sits on the decoy's file share (\\\\{{name}}). Opening it there raises an alert.",
+          "info": "The file holds one line of text under a spreadsheet or document name; it is not a real Office file. The alert comes from opening it on the share, from any machine. A copy taken elsewhere does not alert.",
+          "blocked": "No Trap IP has SMB on, so these files are on no share yet."
+        },
+        "credential": {
+          "title": "Fake accounts on the decoy's services",
+          "body": "A sign-in with the account's user name on a Trap IP's login (SSH, RDP, the web login…) raises an alert, from any machine.",
+          "info": "The box makes a user name and password only this account uses. So that an intruder finds it, also put it where they would look, such as a password manager or a script's config. Do not create it in Active Directory: a real account would let the sign-in succeed.",
+          "blocked": "No Trap IP has a login service on (SSH, RDP, a web login…), so nobody can try these accounts yet."
+        },
+        "url": {
+          "title": "Links",
+          "body": "A link alerts only once it is pasted where someone will find it: copy it into the place named on its row.",
+          "info": "Whoever opens it sees a plain \"404 page not found\", like a dead link, and the box records who opened it. A link scanner that fetches it also alerts."
+        }
+      },
+      "off": {
+        "file": "Puts {{value}} on the share.",
+        "credential": "The box makes a user name and password for it.",
+        "url": "The box makes a link for it; you paste it somewhere."
+      },
+      "on": {
+        "file": "{{value}} is on \\\\{{name}}.",
+        "fileNoSmb": "{{value}} goes on the share once a Trap IP has SMB on.",
+        "credential": "Live: a sign-in as {{value}} on a Trap IP alerts.",
+        "url": "Not alerting until pasted: copy the link below."
+      },
+      "pasteIn": "Paste it in: {{where}}",
+      "putIn": "Also put it in: {{where}}",
+      "onToast": "{{name}} is on",
+      "offToast": "{{name}} is off",
+      "confirm": {
+        "title": "Turn off {{name}}?",
+        "file": "The file leaves the decoy's share.",
+        "credential": "The account stops alerting. Switched on again, it gets a new user name and password, so a copy you planted would not alert.",
+        "url": "The link stops alerting. Switched on again, it gets a new link, so a copy you pasted would not alert.",
+        "hits_one": "It fired {{count}} time. That hit stays in Hits.",
+        "hits_other": "It fired {{count}} times. Those hits stay in Hits.",
+        "turnOff": "Turn off"
+      },
+      "fix": {
+        "enable": "Turn on {{name}}",
+        "add": "Add {{service}} to {{name}}",
+        "addFileServer": "Add a file server Trap IP",
+        "addLoginServer": "Add a Linux server Trap IP",
+        "askAdmin": "An administrator can turn it on.",
+        "done": "{{name}} is changing; it answers in a few minutes."
+      }
+    }
   },
   "notHere": {
-    "page": "Honeypot",
     "title": "Traps need the appliance install",
     "body": "Container-only install: no trap can run here.",
     "bodyInfo": "There is no vedette-host to run the honeypot container and its Trap IPs, so no trap can listen here and nothing on this page would be covered. Use the appliance install to run traps.",
@@ -476,7 +542,7 @@
       "addSmb": "Add a file server Trap IP (SMB)",
       "addLogin": "Add a Linux server Trap IP (SSH)",
       "addSecond": "Add a second Trap IP",
-      "addToken": "Add a token",
+      "addToken": "Turn on a decoy",
       "addTrap": "Add a Trap IP"
     },
     "row": {

@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { PageHeader, Notice } from '@/components/common/PageHeader'
 import { KpiStrip, PageTabs } from '@/components/common/PageFrame'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { EmptyState, QueryState, RequireModule, SampleDataNote } from '@/components/common/States'
+import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { SeverityBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -17,6 +17,7 @@ import { fmtDateTime } from '@/lib/format'
 import { useModules } from '@/lib/modules'
 import { notOffered } from '@/lib/v1'
 import { useCan } from '@/lib/session'
+import { RowTitle } from '@/components/common/ListParts'
 import { useBulkIncidents, useChannels, useIncidents } from './api'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { DeliveryBadges, IncidentStatusChip, kindKey, needsFix } from './shared'
@@ -36,6 +37,9 @@ function PageWatch({ ids, onChange }: { ids: string[]; onChange: (key: string) =
   useEffect(() => { onChange(key) }, [key, onChange])
   return null
 }
+
+/** An incident row names this many devices; the rest are "+N more" and the incident page has them all. */
+const SHOWN_DEVICES = 2
 
 /** One status, one note for the selected incidents (INV-25): each incident still gets its own audit line; an incident that is already Resolved stays as it is. */
 function BulkDialog({ ids, status, onOpenChange, opener, onDone }: { ids: string[]; status: BulkStatus | null; onOpenChange: (v: boolean) => void; opener: RefObject<HTMLButtonElement | null>; onDone: () => void }) {
@@ -77,11 +81,13 @@ function BulkDialog({ ids, status, onOpenChange, opener, onDone }: { ids: string
 
 function Seen({ i }: { i: Incident }) {
   const { t } = useTranslation('notify')
-  return <span className="whitespace-nowrap text-meta">{i.first_seen === i.last_seen ? t('incidents.seenOnce', { first: fmtDateTime(i.first_seen) }) : t('incidents.seen', { first: fmtDateTime(i.first_seen), last: fmtDateTime(i.last_seen) })}</span>
+  if (i.first_seen === i.last_seen) return <span className="whitespace-nowrap text-meta">{t('incidents.seenOnce', { first: fmtDateTime(i.first_seen) })}</span>
+  // A range takes two short lines (from, then to) so the column stays narrow and the title keeps the width.
+  return <span className="grid whitespace-nowrap text-meta" title={t('incidents.seen', { first: fmtDateTime(i.first_seen), last: fmtDateTime(i.last_seen) })}><span>{t('incidents.seenFrom', { first: fmtDateTime(i.first_seen) })}</span><span className="text-muted">{t('incidents.seenTo', { last: fmtDateTime(i.last_seen) })}</span></span>
 }
 function Handled({ i }: { i: Incident }) {
   const { t } = useTranslation('notify')
-  return <div className="grid gap-0.5"><IncidentStatusChip status={i.status} />{i.resolved_reason ? <span className="text-caption text-muted">{t('incidents.closedBy', { reason: i.resolved_reason, time: fmtDateTime(i.handled_at) })}</span> : i.handled_by ? <span className="text-caption text-muted">{t('incidents.statusBy', { user: i.handled_by, time: fmtDateTime(i.handled_at) })}</span> : null}</div>
+  return <div className="grid max-w-36 justify-items-start gap-0.5"><IncidentStatusChip status={i.status} />{i.resolved_reason ? <span className="text-caption text-muted">{t('incidents.closedBy', { reason: i.resolved_reason, time: fmtDateTime(i.handled_at) })}</span> : i.handled_by ? <span className="text-caption text-muted">{t('incidents.statusBy', { user: i.handled_by, time: fmtDateTime(i.handled_at) })}</span> : null}</div>
 }
 function RespondLink({ i }: { i: Incident }) {
   const { t } = useTranslation('notify')
@@ -112,7 +118,7 @@ function Content() {
   const [bulk, setBulk] = useState<BulkStatus | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const fresh = q.data?.incidents.filter((a) => a.status === 'new').length ?? 0
-  const title = !q.data ? t('incidents.titleLoading') : fresh === 0 ? t('incidents.titleNone') : t('incidents.title', { count: fresh })
+  const status = !q.data ? null : fresh === 0 ? t('incidents.titleNone') : t('incidents.title', { count: fresh })
   const all = q.data?.incidents ?? []
   const openRows = all.filter((a) => a.status !== 'resolved')
   const rowsFor = (x: Tab) => all.filter((a) => (x === 'open' ? a.status !== 'resolved' && (!onlyUrgent || urgent(a)) && (!onlyUnsent || needsFix(a.not_sent)) : a.status === 'resolved') && (kind === 'all' || a.kind === kind))
@@ -154,11 +160,15 @@ function Content() {
       return <><Checkbox checked={page.length > 0 && on === page.length ? true : on > 0 ? 'indeterminate' : false} onCheckedChange={(v) => set(v === true)} aria-label={t('bulk.selectPage', { count: page.length })} /><PageWatch ids={page} onChange={onPage} /></>
     }, cell: ({ row: { original: r } }) => pick(r) } satisfies ColumnDef<Incident>] : []),
     { id: 'incident', header: t('incidents.col.incident'), accessorFn: (r) => r.title, cell: ({ row: { original: r } }) => (
-      <div className="grid"><Link to={`/incidents/${r.id}`} onClick={(e) => e.stopPropagation()} className={`font-medium ${link}`}>{r.title}</Link><span className="text-caption text-muted">{t(kindKey(r))}</span></div>
+      <div className="grid min-w-0"><RowTitle to={`/incidents/${r.id}`}>{r.title}</RowTitle><span className="text-caption text-muted">{t(kindKey(r))}</span></div>
     ) },
     { id: 'severity', header: t('incidents.col.severity'), accessorFn: (r) => ['info', 'low', 'medium', 'high', 'critical'].indexOf(r.severity), cell: ({ row }) => <SeverityBadge severity={row.original.severity} /> },
     { id: 'device', header: t('incidents.col.device'), accessorFn: (r) => r.devices.map((d) => d.name).join(', '), cell: ({ row: { original: r } }) => (
-      <span className="flex flex-wrap gap-x-2">{r.devices.map((d) => <Link key={d.id} to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()} className={link}>{d.name}</Link>)}</span>
+      // One line, cut with an ellipsis (the full name is the tooltip); the rest of the devices are on the incident page.
+      <span className="flex w-36 max-w-36 items-center gap-x-2">
+        {r.devices.slice(0, r.devices.length > 1 ? 1 : SHOWN_DEVICES).map((d) => <Link key={d.id} to={`/devices/${d.id}`} title={d.name} onClick={(e) => e.stopPropagation()} className={`${link} min-w-0 truncate`}>{d.name}</Link>)}
+        {r.devices.length > 1 ? <Link to={`/incidents/${r.id}`} onClick={(e) => e.stopPropagation()} className={`${link} shrink-0 whitespace-nowrap`}>{t('incidents.moreDevices', { count: r.devices.length - 1 })}</Link> : null}
+      </span>
     ) },
     { id: 'status', header: t('incidents.col.status'), accessorFn: (r) => r.status, cell: ({ row }) => <Handled i={row.original} /> },
     { id: 'seen', header: t('incidents.col.seen'), accessorFn: (r) => r.last_seen, cell: ({ row }) => <Seen i={row.original} /> },
@@ -170,11 +180,6 @@ function Content() {
     <QueryState query={q}>
       {() => (
         <>
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Segmented className="max-w-full overflow-x-auto" label={t('incidents.kindFilter')} value={kind} onChange={(v) => { setKind(v); setPageIds(null) }} options={[{ value: 'all', label: t('incidents.kf.all') }, ...kinds.map((k) => ({ value: k, label: t(`incidents.kf.${k}`) }))]} />
-            {tab === 'open' && onlyUrgent ? <Button size="sm" onClick={() => setParam('severity', '')}><X />{t('incidents.clearUrgent')}</Button> : null}
-            {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
-          </div>
           {noChannel && rows.some((r) => r.not_sent?.reason === 'no_channel') ? (
             // docs/UI.md §0: the channel is set up right here (same form as Settings › Alert channels)
             <Notice tone="warn" title={t('incidents.noChannelTitle')} actions={newChannel.button(t('incidents.setupChannels'))} />
@@ -199,17 +204,22 @@ function Content() {
             // docs/UI.md §6: nothing open is good news: the drawing, what shows up here, and the channel when none is set up
             <EmptyState art="no-alerts" title={t('incidents.emptyOpenTitle')} action={noChannel ? newChannel.button(t('incidents.setupChannels')) : undefined} info={t(noTraps ? 'incidents.emptyBodyNoTrapsInfo' : 'incidents.emptyBodyInfo')}>{t(noTraps ? 'incidents.emptyBodyNoTraps' : 'incidents.emptyBody')}</EmptyState>
           ) : (
-            <DataTable urlKey="incidents" caption={t('incidents.caption')} data={rows} columns={columns} onRowClick={(r) => navigate(`/incidents/${r.id}`)} rowTone={(r) => (r.status === 'new' ? (r.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}
+            <DataTable urlKey="incidents" fillColumn="incident" caption={t('incidents.caption')} summary={t(tab === 'open' ? 'incidents.summaryOpen' : 'incidents.summaryResolved', { count: rows.length })}
+              toolbar={<>
+                <Segmented className="max-w-full overflow-x-auto" label={t('incidents.kindFilter')} value={kind} onChange={(v) => { setKind(v); setPageIds(null) }} options={[{ value: 'all', label: t('incidents.kf.all') }, ...kinds.map((k) => ({ value: k, label: t(`incidents.kf.${k}`) }))]} />
+                {tab === 'open' && onlyUrgent ? <Button size="sm" onClick={() => setParam('severity', '')}><X />{t('incidents.clearUrgent')}</Button> : null}
+                {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
+              </>} data={rows} columns={columns} onRowClick={(r) => navigate(`/incidents/${r.id}`)} rowTone={(r) => (r.status === 'new' ? (r.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}
               empty={tab === 'open' ? t('incidents.emptyOpenTitle') : t('incidents.emptyResolvedTitle')} filtered={filtersOn} onClearFilters={clearFilters}
               mobileRow={(r) => (
                 <div className="flex items-start gap-3">
                   {can && tab === 'open' ? <span className="pt-0.5">{pick(r)}</span> : null}
                   <div className="grid flex-1 gap-1.5">
                     <div className="flex items-start justify-between gap-3">
-                      <Link to={`/incidents/${r.id}`} onClick={(e) => e.stopPropagation()} className={`font-medium ${link}`}>{r.title}</Link>
+                      <RowTitle to={`/incidents/${r.id}`} className="min-w-0">{r.title}</RowTitle>
                       <SeverityBadge severity={r.severity} />
                     </div>
-                    <p className="text-meta text-muted">{t(kindKey(r))}, {r.devices.map((x) => x.name).join(', ')}, {t('incidents.times', { count: r.count })}</p>
+                    <p className="text-meta text-muted">{t(kindKey(r))}, {r.devices.slice(0, SHOWN_DEVICES).map((x) => x.name).join(', ')}{r.devices.length > SHOWN_DEVICES ? ` ${t('incidents.moreDevices', { count: r.devices.length - SHOWN_DEVICES })}` : ''}, {t('incidents.times', { count: r.count })}</p>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta"><Handled i={r} /><DeliveryBadges sends={r.sends} notSent={r.not_sent} admin={admin} noChannelShown={noChannel} /><Seen i={r} /></div>
                     {respond ? <div><RespondLink i={r} /></div> : null}
                   </div>
@@ -222,7 +232,7 @@ function Content() {
   )
   return (
     <>
-      <PageHeader title={title} stories={['S-ALERT-3', 'S-UI-1']} info={t('incidents.retention')} meta={q.data ? <span className="inline-flex flex-wrap items-center gap-2">{t('incidents.meta')}<SampleDataNote /></span> : null} />
+      <PageHeader title={t('common:shell.incidents')} stories={['S-ALERT-3', 'S-UI-1']} info={<><p>{t('incidents.meta')}</p><p>{t('incidents.retention')}</p></>} meta={q.data ? status : null} />
       {kpis.length ? <KpiStrip label={t('kpi.label')} items={kpis} /> : null}
       <PageTabs label={t('tabs.label')} tabs={[
         { id: 'open', label: t('tabs.open'), panel, badge: { count: openRows.length, label: t('tabs.openBadge') } },

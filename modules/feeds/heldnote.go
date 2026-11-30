@@ -30,6 +30,9 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 	alpineOSVFeedID:     heldDistro(alpineOSVFeedID),
 	winRelFeedID:        heldWinRel,
 	pocGitHubFeedID:     heldPoC,
+	nodeLineFeedID:      func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, nodeLineFeedID) },
+	oracleLineFeedID:    func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, oracleLineFeedID) },
+	eolFeedID:           func(ctx context.Context, tx *sql.Tx) (string, error) { return supportHeld(ctx, tx, eolFeedID) },
 }
 
 // heldFrom names, for each feed of heldNotes, the feeds whose data its sentence counts. That data is written only by a pull of one
@@ -44,6 +47,9 @@ var heldFrom = map[string][]string{
 	alpineOSVFeedID:     {alpineOSVFeedID, kevFeedID, vulnCheckFeedID},
 	winRelFeedID:        {winRelFeedID},
 	pocGitHubFeedID:     {pocGitHubFeedID},
+	nodeLineFeedID:      {nodeLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops statements of CVEs it no longer keeps
+	oracleLineFeedID:    {oracleLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	eolFeedID:           {eolFeedID},
 }
 
 // heldCache keeps each feed's sentence with the key it was counted under: a distribution feed's count reads every row of the feed
@@ -164,11 +170,17 @@ WHERE NOT EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = v.cve AND r.orig
 			grouped(read), grouped(all), grouped(gap), grouped(held)))
 	}
 	if kevGap > 0 {
-		aff, _, err := kevRecordView(ctx, tx)
+		aff, _, nvd, err := kevRecordView(ctx, tx)
 		if err != nil {
 			return "", err
 		}
-		parts = append(parts, fmt.Sprintf("Exploited: %s without affected versions from NVD, %s of them with versions from the record.", grouped(kevGap), grouped(len(aff))))
+		held := 0
+		for cve := range aff {
+			if !nvd[cve] {
+				held++
+			}
+		}
+		parts = append(parts, fmt.Sprintf("Exploited: %s without affected versions from NVD, %s of them with versions from the record.", grouped(kevGap), grouped(held)))
 	}
 	return strings.Join(parts, " "), nil
 }
@@ -179,7 +191,8 @@ func heldDistro(id string) func(context.Context, *sql.Tx) (string, error) {
 	return func(ctx context.Context, tx *sql.Tx) (string, error) {
 		var rows, all, kev int
 		if err := counts(ctx, tx, `SELECT coalesce(sum(n), 0), count(*), coalesce(sum(kev), 0)
-FROM (SELECT count(*) AS n, cve IN (`+kevSet+`) AS kev FROM feeds_distro_fix WHERE source_id = ? GROUP BY cve)`, []any{id}, &rows, &all, &kev); err != nil {
+FROM (SELECT count(*) AS n, cve IN (`+kevSet+`) AS kev FROM (SELECT cve FROM feeds_distro_fix WHERE source_id = ?1
+UNION ALL SELECT cve FROM feeds_distro_triage WHERE source_id = ?1) GROUP BY cve)`, []any{id}, &rows, &all, &kev); err != nil {
 			return "", err
 		}
 		if rows == 0 {

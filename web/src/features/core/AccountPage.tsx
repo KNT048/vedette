@@ -37,7 +37,7 @@ function Profile({ a }: { a: Account }) {
     try { await m.rename.mutateAsync(name.trim()); toast.success(t('common:saved')) } catch (err) { setError(errMsg(err, t)) }
   }
   return (
-    <Section title={t('account.profile.title')}>
+    <Section label={t('account.profile.title')}>
       <Card className="max-w-xl"><form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
         <Field label={t('account.profile.name')} htmlFor="acc-name" error={error ?? undefined}><Input id="acc-name" value={name} maxLength={80} aria-invalid={!!error} onChange={(e) => setName(e.target.value)} /></Field>
         <KeyValue items={[{ label: t('account.profile.email'), value: a.user.email }, { label: t('account.profile.role'), value: t(`common:role.${a.user.role}`) }, { label: t('account.profile.lastLogin'), value: fmtDateTime(a.user.last_login) }]} />
@@ -143,7 +143,7 @@ function TwoFactor({ a }: { a: Account }) {
                 <p className="text-meta text-muted">{t('account.twofa.lostAdmin')}</p>
                 <InfoTip topic={t('account.twofa.lostAdminCommand')}>{t('account.twofa.lostAdminInfo')}</InfoTip>
               </div>
-              <CodeBlock label={t('account.twofa.lostAdminCommand')} code={`docker exec vedette-core /vedette reset-admin ${shellQuote(a.user.email)}`} wrapOnPhone />
+              <CodeBlock label={t('account.twofa.lostAdminCommand')} code={`sudo podman exec vedette-core /vedette reset-admin ${shellQuote(a.user.email)}`} wrapOnPhone />
             </div>
           ) : <p className="text-meta text-muted">{t('account.twofa.lostUser')}</p>}
           <div><Button variant="danger" onClick={() => { setPw(''); setPwErr(null); setAskOff(true) }}>{t('account.twofa.turnOff')}</Button></div>
@@ -276,7 +276,7 @@ export default function AccountPage() {
   const approver = operator && responseOn // S-RESP-2: approvers prove their approval channel addresses
   return (
     <>
-      <PageHeader title={q.data ? t('account.title', { name: q.data.user.name }) : t('account.titleLoading')} meta={t('account.meta')} stories={['S-CORE-3']} />
+      <PageHeader title={t('settings.myAccount')} meta={t('account.meta')} stories={['S-CORE-3']} />
       <OldHashToTab map={OLD_HASH} />
       {/* Profile, how I sign in, where I am signed in, and (approvers) my approval channels are separate areas, as GitHub's
           Public profile / Password and authentication / Sessions pages are; a tab the person cannot use is left out. */}

@@ -87,14 +87,17 @@ One vulnerability catalogue, the signals that make a CVE urgent, and the indicat
 | `feeds_cve_metric` | CVSS scores per (CVE, source, version). Readers pick one with `feeds.PickCVSS` and band it with `feeds.Severity`. |
 | `feeds_cve_range` | Affected version ranges, one row per range and origin (`nvd`, `cna`, `adp`), with the fixed version and the vendor's version notation when the origin states them and NVD's "running on" platform conditions. Vendor rows are kept beside NVD rows; precedence (NVD first) is applied when read. |
 | `feeds_cve_ref` | References with their tags (vendor advisory, patch, mitigation, exploit). |
+| `feeds_cve_copy` | The CVE record each catalogue CVE's record rows were read from, compressed, so a new record reader reads them again on the box instead of downloading the CVE Program's whole list. |
 | `feeds_kev` | An entry on an exploited list in that list's own words (`cisa`, `vulncheck`, `custom:<feed id>`). |
 | `feeds_signal` | Why a CVE is urgent and since when: one row per (CVE, kind, source); `qualifies` says whether it passes the quality rule of its kind. An exploited-list entry is also an `exploited` signal. |
 | `feeds_epss`, `feeds_epss_baseline`, `feeds_epss_hist` | EPSS scores of every CVE; a short daily history for CVEs that have an entry or a signal (the "rising" display). |
 | `feeds_distro_fix` | Distribution fix status per (release, package, CVE): Ubuntu, Debian, Alpine. |
+| `feeds_distro_triage` | A distribution's stated "still triaging" per (release, package, CVE): Ubuntu VEX under_investigation, Debian undetermined. |
+| `feeds_identity` | The identity index, derived and rebuilt by the pulls it comes from: per CNA typed a vendor or an open-source project, the registrable domains of its addresses (CNA list) and those its own records cite, and the vendor and product of the records it wrote as the vendor's own CNA. It proposes who made a package from the package's metadata; it decides nothing. Not in the data export. |
 | `feeds_winrel`, `feeds_winrel_update` | Windows releases and their cumulative updates. |
 | `feeds_nvd_cursor` | Where each paged NVD pull stands. |
 | `feeds_source`, `feeds_fetch_log` | Built-in and custom feeds, and one row per pull attempt. |
-| `feeds_ioc`, `feeds_ioc_source` | Indicators of compromise merged over every feed that lists them. |
+| `feeds_ioc`, `feeds_ioc_source` | Indicators of compromise merged over every feed that lists them. An address a list names is stored exactly, never widened; only a list that publishes networks (Spamhaus DROP) stores a network, as type `ip` with the canonical network as the value (`192.0.2.0/24`), and an address lookup also reads the stored networks that hold it. (The comment of the first feeds migration, "never a /24", predates network lists; a migration is not edited.) Not in the data export: the box pulls them again. |
 | `feeds_weekly_answer` | A person's answer to "do you have this product?" in the weekly digest. |
 
 Retention: a CVE stays in the catalogue while it was published inside the window (365 days), or has an exploited-list entry, or has
@@ -133,6 +136,7 @@ Device merges and deletes run the lifecycle participants (section 5.9).
 | `fnd_finding` | One row per (device, CVE, software line) that was affected at some time: detection, handling and urgency in separate column groups (section 5.2). |
 | `fnd_finding_event` | Append-only history of a finding (created, handled, reopened, urgency or fix changed …). The report's "handled" section reads it. |
 | `fnd_question` | What Vedette cannot decide without a person (a version it needs, a platform, a package release …), with how many CVEs wait on the answer. Not a finding. |
+| `fnd_coverage_run` | The decision coverage of each match pass, counts only (the newest 30 kept). |
 | `fnd_reach_run` | The reachability audit run after a feed refresh (the newest 30 kept). |
 | `mit_applied` | Remediation items a person marked applied on a finding. Never changes the finding's state. |
 | `mit_ai_output` | The last AI-written remediation per finding and skill, kept apart from the signed packs. |
@@ -144,8 +148,9 @@ The read model of a finding is `findings.View`.
 
 | Tables | What they hold |
 |---|---|
-| `notify_channel`, `notify_approver`, `notify_setting` | The channels (one row per type; secrets in `core_secret`), who may approve on each, and the quiet-hours and grouping rules. |
+| `notify_channel`, `notify_approver`, `notify_setting` | The channels (one row per type; secrets in `core_secret`), who may approve on each, the quiet-hours and grouping rules and the alert triggers. |
 | `notify_notice`, `notify_notice_finding` | A vulnerability notice: one finding event (`created`, `urgency_changed`, `reopened`, `acceptance_expired` …) and the findings it covers. |
+| `notify_summary` | One row each time the daily summary came due (schedule `notify.summary`) and what the summary job did: sent, empty, skipped. Kept 1 year. |
 | `notify_incident`, `notify_incident_device` | Incidents (an open vocabulary of kinds) and the devices they concern. |
 | `notify_send`, `notify_send_notice`, `notify_pending` | One row per message sent per channel, which notices it carried, and notices waiting for a channel. |
 | `notify_tg_button`, `notify_slack_button`, `notify_slack_team`, `notify_slack_final` | State of approval buttons in chat messages. |

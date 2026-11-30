@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { ListSearch } from '@/components/common/Pager'
 import { useListParams } from '@/components/common/listParams'
 import { QueryState } from '@/components/common/States'
 import { Select } from '@/components/ui/input'
@@ -14,8 +13,9 @@ import { runMoves, runWaits, useRunList } from './api'
 import { runHref } from './places'
 import { RunBar, RunStateChip, useKindLabel, useStartedBy } from './RunParts'
 import type { Run } from './types'
+import { ListToolbar } from '@/components/common/ListParts'
 
-const link = 'font-medium text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
+const link = 'text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
 const PAGE = 25
 /** The kinds the engines register today (the list is open: a kind not named here is still listed, under its own name). */
 const KINDS = ['lan_sweep', 'device_check', 'snmp_read', 'all_ports', 'vuln_check', 'exposure_scan']
@@ -67,7 +67,7 @@ export function RunsTab() {
   const columns = useMemo<ColumnDef<Run>[]>(() => [
     { id: 'what', header: t('runs.col.what'), cell: ({ row: { original: r } }) => (
       <div className="grid min-w-0 text-meta">
-        <Link to={runHref(r.id)} className={link}>{r.title}</Link>
+        <Link to={runHref(r.id, 'settings')} className={link}>{r.title}</Link>
         <span className="text-muted">{kindLabel(r.kind)} · {startedBy(r)}</span>
       </div>
     ) },
@@ -86,28 +86,27 @@ export function RunsTab() {
   deviceOptions.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
   return (
     <div className="grid gap-3">
-      <div role="search" aria-label={t('runs.filters')} className="flex flex-wrap items-center gap-2">
-        <ListSearch value={list.q} onChange={(v) => list.set({ q: v, page: 0 })} label={t('runs.search')} />
-        <Select className="w-full sm:w-auto" aria-label={t('runs.kindFilter')} value={kind} onChange={(e) => setFilter('kind', e.target.value)}>
+      <ListToolbar label={t('runs.filters')} search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('runs.search') }}>
+        <Select className="w-full sm:w-40" aria-label={t('runs.kindFilter')} value={kind} onChange={(e) => setFilter('kind', e.target.value)}>
           <option value="">{t('runs.anyKind')}</option>
           {[...new Set([...KINDS, ...(kind ? [kind] : [])])].map((k) => <option key={k} value={k}>{kindLabel(k)}</option>)}
         </Select>
-        <Select className="w-full sm:w-auto" aria-label={t('runs.stateFilter')} value={status} onChange={(e) => setFilter('status', e.target.value)}>
+        <Select className="w-full sm:w-36" aria-label={t('runs.stateFilter')} value={status} onChange={(e) => setFilter('status', e.target.value)}>
           <option value="">{t('runs.anyState')}</option>
           {RUN_STATUSES.map((s) => <option key={s} value={s}>{t(`runs.status.${s}`)}</option>)}
         </Select>
-        <Select className="w-full sm:w-auto sm:max-w-72" aria-label={t('runs.deviceFilter')} value={device} onChange={(e) => setFilter('device', e.target.value)}>
+        <Select className="w-full sm:w-52" aria-label={t('runs.deviceFilter')} value={device} onChange={(e) => setFilter('device', e.target.value)}>
           <option value="">{t('runs.anyDevice')}</option>
           {deviceOptions.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </Select>
-      </div>
+      </ListToolbar>
       <QueryState query={q}>
         {(d) => (
           <DataTable urlKey="runs" caption={t('runs.caption')} data={d.items} columns={columns} pageSize={PAGE} server={{ total: d.total, list }}
-            filtered={filtered} onClearFilters={clear} empty={t('runs.empty')}
+            summary={d.total ? t('runs.summary', { count: d.total }) : null} filtered={filtered} onClearFilters={clear} empty={t('runs.empty')}
             mobileRow={(r) => (
               <div className="grid gap-1.5">
-                <Link to={runHref(r.id)} className={link}>{r.title}</Link>
+                <Link to={runHref(r.id, 'settings')} className={link}>{r.title}</Link>
                 <span className="text-meta text-muted">{whenOf(r)} · {kindLabel(r.kind)} · {startedBy(r)}</span>
                 <State r={r} />
               </div>

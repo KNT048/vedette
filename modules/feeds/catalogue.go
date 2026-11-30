@@ -2,10 +2,14 @@ package feeds
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -32,31 +36,34 @@ const (
 // epssHistKeep is how many days of EPSS scores feeds_epss_hist keeps (the "rising" display compares with a week before).
 const epssHistKeep = 8
 
-// keepSetSQL is the CVEs the retention rule keeps whatever their age: an exploited-list entry or a qualifying signal of any kind.
-// Pinned CVEs (an open finding) are added by the caller.
-const keepSetSQL = `SELECT cve FROM feeds_kev UNION SELECT cve FROM feeds_signal WHERE qualifies = 1`
-
-// retention decides which NVD records a pull stores: those published inside the window and those of the keep set.
+// retention decides which NVD records a pull stores: those published inside the reporting window (window.go), every one while every age
+// is reported, and those of the keep set (Window.keptSQL and the pins).
 type retention struct {
-	cutoff time.Time
-	keep   map[string]bool
-	all    bool // every record (tests that write NVD answers directly)
+	cutoff   time.Time
+	keep     map[string]bool
+	everyAge bool // every record NVD did not reject
+	all      bool // every record (tests that write NVD answers directly)
 }
 
-// retentionOf reads the keep set inside tx (one read per page: a list entry or signal stored meanwhile counts from the next page).
+// retentionOf reads the window and the keep set inside tx (one read per page: a list entry or signal stored meanwhile counts from the
+// next page).
 func retentionOf(ctx context.Context, tx *sql.Tx, now time.Time, pinned []string) (retention, error) {
-	keep, err := stringSet(ctx, tx, keepSetSQL)
+	w, err := windowOf(ctx, tx, now)
+	if err != nil {
+		return retention{}, err
+	}
+	keep, err := stringSet(ctx, tx, w.keptSQL())
 	if err != nil {
 		return retention{}, err
 	}
 	for _, c := range pinned {
 		keep[c] = true
 	}
-	return retention{cutoff: now.AddDate(0, 0, -windowDays), keep: keep}, nil
+	return retention{cutoff: w.Cutoff, keep: keep, everyAge: w.EveryAge}, nil
 }
 
 func (r retention) keeps(rec NVDRecord) bool {
-	return r.all || r.keep[rec.CVE] || !rec.Published.Before(r.cutoff) && !strings.EqualFold(rec.Status, "Rejected")
+	return r.all || r.keep[rec.CVE] || (r.everyAge || !rec.Published.Before(r.cutoff)) && !strings.EqualFold(rec.Status, "Rejected")
 }
 
 // nvdWrite is what writeNVDRecords did.
@@ -276,33 +283,43 @@ func sameNVDRanges(ctx context.Context, tx *sql.Tx, r NVDRecord) (bool, error) {
 		return false, nil
 	}
 	for i, h := range have {
-		if h.AffectedRow() != r.Affected[i] {
+		if !h.AffectedRow().sameSpan(r.Affected[i]) {
 			return false, nil
 		}
 	}
 	return true, nil
 }
 
-// pruneCatalogue applies the retention rule: a CVE stays while it was published inside the window (and NVD did not reject it), or
-// is on an exploited list, or has a qualifying signal of any kind and any age, or an open finding pins it. Nothing ages out from under
-// an open finding. It also drops the EPSS history older than epssHistKeep days and of CVEs no list or signal names.
+// pruneCatalogue applies the retention rule: a CVE stays while it was published inside the reporting window (window.go; any day while
+// every age is reported) and NVD did not reject it, or the window keeps it whatever its age (an exploited-list entry, an exploited
+// signal, a public exploit dated inside the window), or a finding pins it. A pin keeps the CVE's data, so nothing ages out from under
+// a finding, its history or a report; it does not put the CVE inside the window (Store.OutsideWindow). It also drops the EPSS history
+// older than epssHistKeep days and of CVEs no list or signal names.
 func pruneCatalogue(ctx context.Context, tx *sql.Tx, now time.Time, pinned []string) error {
-	pins, err := json.Marshal(append([]string{}, pinned...))
+	w, err := windowOf(ctx, tx, now)
+	if err != nil {
+		return err
+	}
+	keep, err := stringSet(ctx, tx, w.keptSQL())
+	if err != nil {
+		return err
+	}
+	for _, c := range pinned {
+		keep[c] = true
+	}
+	held, err := json.Marshal(append([]string{}, slices.Collect(maps.Keys(keep))...)) // never "null": NOT IN (NULL) keeps every row
 	if err != nil {
 		return fmt.Errorf("feeds: prune catalogue: %w", err)
 	}
-	cutoff := store.FormatTS(now.AddDate(0, 0, -windowDays))
-	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE (published IS NULL OR published < ? OR nvd_status = 'Rejected')
-AND NOT EXISTS (SELECT 1 FROM feeds_kev k WHERE k.cve = feeds_cve.cve)
-AND NOT EXISTS (SELECT 1 FROM feeds_signal s WHERE s.cve = feeds_cve.cve AND s.qualifies = 1)
-AND cve NOT IN (SELECT value FROM json_each(?))`, cutoff, string(pins)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_cve WHERE (nvd_status = 'Rejected' OR ?1 = 0 AND (published IS NULL OR published < ?2))
+AND cve NOT IN (SELECT value FROM json_each(?3))`, boolInt(w.EveryAge), store.FormatTS(w.Cutoff), string(held)); err != nil {
 		return fmt.Errorf("feeds: prune catalogue: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_epss_hist WHERE day < ? OR cve NOT IN (SELECT cve FROM feeds_kev UNION SELECT cve FROM feeds_signal)`,
 		now.UTC().AddDate(0, 0, -epssHistKeep).Format(time.DateOnly)); err != nil {
 		return fmt.Errorf("feeds: prune EPSS history: %w", err)
 	}
-	return nil
+	return pruneLines(ctx, tx)
 }
 
 // Range is one affected-versions row of the catalogue.
@@ -315,16 +332,59 @@ type Range struct {
 	// "" for NVD's rows.
 	DefaultStatus string
 	Platforms     []string // NVD's "running on" operating systems ("microsoft:windows"); empty for none
+	// AffectedOnly and VendorList are set by the readers for matching (matchRows), never stored. VendorList: a CNA row of a product
+	// whose list in the record is complete (every row says what an unlisted version is: recordComplete), so a version outside every
+	// row of it is not affected. AffectedOnly: a CNA row beside NVD's rows of the CVE whose product's list is not complete: it may
+	// say a version is affected (the affected answer wins when the record and NVD disagree), never that one is not.
+	AffectedOnly, VendorList bool
+	// VendorCNA: the CVE record's assigner is the row's vendor (ownCNA): its list is the vendor's own word on its releases, a third
+	// party's lists the build it tested. Read with the rows (feeds_cve.assigner), never stored on them; false for an ADP row and while
+	// the record's assigner is not known.
+	VendorCNA bool
 }
 
 // AffectedRow is the range as the matcher's CPE entry.
 func (r Range) AffectedRow() AffectedRow {
-	return AffectedRow{CPE: r.CPE, StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}
+	row := AffectedRow{CPE: r.CPE, StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl,
+		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix()}
+	if r.Origin == OriginNVD && len(r.Platforms) > 0 { // a record row's platforms are the record's systems or models, not NVD's environment
+		row.Platforms = r.Platforms
+	}
+	return row
 }
 
-const rangeCols = `r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed, r.version_type, r.default_status, r.platforms`
+// LineFix is the fixed release a CVE record states above the row's end (a lone unaffected version above every affected row of the
+// entry, on the release line the rows end on: entryVersions), "" when the row's fixed release is its own excluded end or there is none.
+func (r Range) LineFix() string {
+	if r.Origin == OriginNVD || r.Fixed == "" || r.Fixed == r.EndExcl {
+		return ""
+	}
+	return r.Fixed
+}
 
+const rangeCols = `r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed, r.version_type, r.default_status, r.platforms,
+	ifnull((SELECT c.assigner FROM feeds_cve c WHERE c.cve = r.cve), ''), ` + cnaOrgSQL
+
+// cnaOrgSQL is the organization of the record's CNA (alias r: a feeds_cve_range row) from the CNA list when the list holds the CNA as a
+// possible vendor, else empty (ownCNA). A list is read only while its feed is on and the list is recent: its feed's last good pull is
+// less than cnaListFreshDays before the newest pull of any feed (the box's own sense of now, as its data shows it: a box that pulls
+// nothing ages nothing).
+const cnaOrgSQL = `ifnull((SELECT n.organization FROM feeds_cve c JOIN feeds_cna n ON n.short_name = lower(c.assigner) AND n.may_be_vendor = 1
+	JOIN feeds_source s ON s.id = n.source_id AND s.enabled = 1
+	AND s.last_success >= strftime('%Y-%m-%dT%H:%M:%fZ', (SELECT max(f.last_fetch) FROM feeds_source f), '-` + cnaListFreshDays + ` days')
+	WHERE c.cve = r.cve), '')`
+
+// readRanges reads stored ranges as every matcher and page sees them: through trustRow.
 func readRanges(ctx context.Context, q queryer, where string, args ...any) ([]Range, error) {
+	return scanRanges(ctx, q, true, where, args...)
+}
+
+// readStoredRanges reads stored ranges as they are stored, for a writer that compares them with what it would store.
+func readStoredRanges(ctx context.Context, q queryer, where string, args ...any) ([]Range, error) {
+	return scanRanges(ctx, q, false, where, args...)
+}
+
+func scanRanges(ctx context.Context, q queryer, trusted bool, where string, args ...any) ([]Range, error) {
 	rows, err := q.QueryContext(ctx, `SELECT `+rangeCols+` FROM feeds_cve_range r `+where+` ORDER BY r.cve, r.id`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read ranges: %w", err)
@@ -333,15 +393,20 @@ func readRanges(ctx context.Context, q queryer, where string, args ...any) ([]Ra
 	var out []Range
 	for rows.Next() {
 		var (
-			r  Range
-			pl sql.NullString
+			r             Range
+			pl            sql.NullString
+			assigner, org string
 		)
-		if err := rows.Scan(&r.CVE, &r.Origin, &r.Part, &r.Vendor, &r.Product, &r.CPE, &r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl, &r.Fixed, &r.VersionType, &r.DefaultStatus, &pl); err != nil {
+		if err := rows.Scan(&r.CVE, &r.Origin, &r.Part, &r.Vendor, &r.Product, &r.CPE, &r.StartIncl, &r.StartExcl, &r.EndIncl, &r.EndExcl, &r.Fixed, &r.VersionType, &r.DefaultStatus, &pl,
+			&assigner, &org); err != nil {
 			return nil, fmt.Errorf("feeds: read ranges: %w", err)
 		}
 		r.Platforms = []string{}
 		if pl.Valid && json.Unmarshal([]byte(pl.String), &r.Platforms) != nil {
 			r.Platforms = []string{}
+		}
+		if trusted {
+			trustRow(&r, assigner, org)
 		}
 		out = append(out, r)
 	}
@@ -359,12 +424,99 @@ func rangeOrigin(rows []Range) []Range {
 	return rows
 }
 
+// matchRows is one CVE's rows as the match reads them (Ranges, RangesOf): the rows rangeOrigin gives, and, when NVD gives rows, the
+// CNA's rows of the CVE record beside them, so a version either calls affected is affected (CVE JSON 5: a version takes the status
+// of the entry that names it; NVD's analysis can narrow or lag the CNA's word, as an exact release where the CNA states a range, or an
+// edition only NVD pins). A CNA row of a product whose list is complete (recordComplete) is the vendor's whole word on the product and
+// also decides "not affected" (VendorList); any other CNA row beside NVD's only ever says "affected" (AffectedOnly). An ADP row
+// beside NVD's is not read, as before.
+func matchRows(rows []Range) []Range {
+	complete := recordComplete(rows)
+	nvd := slices.ContainsFunc(rows, func(r Range) bool { return r.Origin == OriginNVD })
+	var out []Range
+	for _, r := range rows {
+		if !r.Generic() {
+			continue
+		}
+		switch {
+		case r.Origin == OriginNVD:
+		case r.Origin == OriginCNA:
+			r.VendorList = complete[recordKey(r)]
+			r.AffectedOnly = nvd && !r.VendorList
+		case nvd:
+			continue
+		}
+		if r.Lost() { // a product an entry of which the reader could not keep: only ever "affected"
+			r.AffectedOnly, r.VendorList = true, false
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// recordComplete says, per product of the CNA's generic rows of one CVE (recordKey), whether every row states what a version the
+// record does not list is (Range.StatesUnlisted, as the rows are read: a third-party CNA's "unaffected" is read as unknown, trustRow).
+func recordComplete(rows []Range) map[[3]string]bool {
+	out := map[[3]string]bool{}
+	for _, r := range rows {
+		if r.Origin != OriginCNA || !r.Generic() {
+			continue
+		}
+		k := recordKey(r)
+		c, seen := out[k]
+		out[k] = (c || !seen) && r.StatesUnlisted()
+	}
+	return out
+}
+
+func recordKey(r Range) [3]string { return [3]string{r.Part, r.Vendor, r.Product} }
+
 // ProductKey names a product as the catalogue's ranges do: CPE vendor and product, lower case ("apache", "http_server").
 type ProductKey struct{ Vendor, Product string }
 
-// Ranges returns the ranges of every catalogue CVE that names one of these products, with the precedence of rangeOrigin applied per
-// CVE (a CVE NVD gives ranges for counts only NVD's, also when NVD names other products). Sorted by CVE, then as stored.
+// Ranges returns the ranges of every catalogue CVE that names one of these products, as the match reads them per CVE (matchRows: NVD's
+// rows with the CNA's beside them, else the CVE record's). Sorted by CVE, then as stored.
 func (s *Store) Ranges(ctx context.Context, keys []ProductKey) ([]Range, error) {
+	cves, err := s.rangeCVEs(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	want := map[ProductKey]bool{}
+	for _, k := range keys {
+		want[ProductKey{strings.ToLower(k.Vendor), strings.ToLower(k.Product)}] = true
+	}
+	var out []Range
+	for chunk := range slices.Chunk(slices.Sorted(mapsKeys(cves)), 400) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: ranges: %w", err)
+		}
+		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?))`, string(part))
+		if err != nil {
+			return nil, err
+		}
+		for _, per := range groupByCVE(rows) {
+			for _, r := range matchRows(per) {
+				if want[ProductKey{r.Vendor, r.Product}] {
+					out = append(out, r)
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// RangeCVEs returns, sorted, the catalogue CVEs a range of which names one of these products (Ranges' CVEs): the match reads every
+// row of each (RangesOf), so a CVE carries the same rows whichever products of a scope reached it.
+func (s *Store) RangeCVEs(ctx context.Context, keys []ProductKey) ([]string, error) {
+	cves, err := s.rangeCVEs(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Sorted(mapsKeys(cves)), nil
+}
+
+func (s *Store) rangeCVEs(ctx context.Context, keys []ProductKey) (map[string]bool, error) {
 	cves := map[string]bool{}
 	for chunk := range slices.Chunk(keys, 400) {
 		pairs := make([][2]string, len(chunk))
@@ -384,29 +536,7 @@ JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product
 			cves[c] = true
 		}
 	}
-	want := map[ProductKey]bool{}
-	for _, k := range keys {
-		want[ProductKey{strings.ToLower(k.Vendor), strings.ToLower(k.Product)}] = true
-	}
-	var out []Range
-	for chunk := range slices.Chunk(slices.Sorted(mapsKeys(cves)), 400) {
-		part, err := json.Marshal(chunk)
-		if err != nil {
-			return nil, fmt.Errorf("feeds: ranges: %w", err)
-		}
-		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?))`, string(part))
-		if err != nil {
-			return nil, err
-		}
-		for _, per := range groupByCVE(rows) {
-			for _, r := range rangeOrigin(per) {
-				if want[ProductKey{r.Vendor, r.Product}] {
-					out = append(out, r)
-				}
-			}
-		}
-	}
-	return out, nil
+	return cves, nil
 }
 
 // RangeProduct is a product a catalogue range names: a CPE's vendor and product, or, Record set, a CVE record's product key (no CPE).
@@ -416,7 +546,7 @@ type RangeProduct struct {
 }
 
 // RangeProducts is every product a catalogue range names, each once: the match pass keeps those its devices run and reads only their
-// ranges (Ranges). One walk of the (vendor, product, cpe) index.
+// ranges (RangeCVEs). One walk of the (vendor, product, cpe) index.
 func (s *Store) RangeProducts(ctx context.Context) ([]RangeProduct, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT vendor, product, cpe = '' FROM feeds_cve_range`)
 	if err != nil {
@@ -430,6 +560,40 @@ func (s *Store) RangeProducts(ctx context.Context) ([]RangeProduct, error) {
 			return nil, fmt.Errorf("feeds: range products: %w", err)
 		}
 		out = append(out, k)
+	}
+	return out, rows.Err()
+}
+
+// CatalogueProduct is a product the catalogue names (CatalogueProducts): a range's vendor and product (a CPE's names, or, Record set,
+// a CVE record's product key), or an exploited-list entry's own vendor and product (Kev set; Record too when no range names it), with
+// how many catalogue CVEs name it and how many of those are on an exploited list.
+type CatalogueProduct struct {
+	Vendor, Product string
+	Record          bool
+	Kev             bool
+	CVEs, Exploited int
+}
+
+// CatalogueProducts is every product the catalogue names, each once, with its CVE counts: the candidates the AI may choose a software
+// line's product from (findings' identification), so a product no catalogue CVE names is never offered. One read of the ranges and
+// one of the exploited lists.
+func (s *Store) CatalogueProducts(ctx context.Context) ([]CatalogueProduct, error) {
+	q := `SELECT r.vendor, r.product, r.cpe = '', count(DISTINCT r.cve), count(DISTINCT k.cve), 0 FROM feeds_cve_range r
+		LEFT JOIN (SELECT DISTINCT cve FROM feeds_kev) k ON k.cve = r.cve GROUP BY 1, 2, 3
+		UNION ALL
+		SELECT vendor, product, 1, count(DISTINCT cve), count(DISTINCT cve), 1 FROM feeds_kev WHERE vendor <> '' AND product <> '' GROUP BY 1, 2`
+	rows, err := s.db.Reader().QueryContext(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: catalogue products: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []CatalogueProduct
+	for rows.Next() {
+		var p CatalogueProduct
+		if err := rows.Scan(&p.Vendor, &p.Product, &p.Record, &p.CVEs, &p.Exploited, &p.Kev); err != nil {
+			return nil, fmt.Errorf("feeds: catalogue products: %w", err)
+		}
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }
@@ -454,7 +618,7 @@ func MatchName(vendor, product string, record bool) (string, string) {
 	return productid.Norm(p.Vendor), productid.Norm(p.Product)
 }
 
-// RangesOf returns the ranges of these CVEs with the precedence of rangeOrigin applied per CVE, sorted by CVE, then as stored. A CVE
+// RangesOf returns the ranges of these CVEs as the match reads them per CVE (matchRows), sorted by CVE, then as stored. A CVE
 // the catalogue does not hold, or holds without ranges, is absent.
 func (s *Store) RangesOf(ctx context.Context, cves []string) ([]Range, error) {
 	var out []Range
@@ -468,7 +632,30 @@ func (s *Store) RangesOf(ctx context.Context, cves []string) ([]Range, error) {
 			return nil, err
 		}
 		for _, per := range groupByCVE(rows) {
-			out = append(out, rangeOrigin(per)...)
+			out = append(out, matchRows(per)...)
+		}
+	}
+	return out, nil
+}
+
+// UnlistedUnaffected returns, per CVE, the products whose own CNA states in the CVE record that every version it does not list is
+// unaffected (Range.UnlistedUnaffectedCPE), as the matcher's CPE names, each once. Findings reads it before it calls a version of a
+// release line the rows do not list undecided: the vendor's own word decides that line.
+func (s *Store) UnlistedUnaffected(ctx context.Context, cves []string) (map[string][]string, error) {
+	out := map[string][]string{}
+	for chunk := range slices.Chunk(cves, 400) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: unlisted unaffected: %w", err)
+		}
+		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.origin = 'cna' AND r.default_status = 'unaffected' AND r.cve IN (SELECT value FROM json_each(?))`, string(part))
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			if c, ok := r.UnlistedUnaffectedCPE(); ok && !slices.Contains(out[r.CVE], c) {
+				out[r.CVE] = append(out[r.CVE], c)
+			}
 		}
 	}
 	return out, nil
@@ -692,7 +879,40 @@ func (r Range) MatchRow() (AffectedRow, bool) {
 		v, p := MatchName(r.Vendor, r.Product, true)
 		return kevRecordRow(r, cpeEscape(v), cpeEscape(p)), true
 	}
-	return r.AffectedRow(), true
+	row := r.AffectedRow()
+	if recordEvery(r) {
+		row.StartIncl = "0"
+	}
+	if sys := recordSystem(r); sys != "" { // a record row limited to one operating system: its target_sw, as in kevRecordRow
+		if f := strings.Split(row.CPE, ":"); len(f) == 13 && f[10] == "*" {
+			f[10] = sys
+			row.CPE = strings.Join(f, ":")
+		}
+	}
+	return row, true
+}
+
+// UnlistedUnaffectedCPE is the product of a CVE record row whose own CNA states every version the record does not list unaffected (CVE
+// JSON 5 defaultStatus "unaffected" from the product's own CNA, as trustRow reads it: a third party's is unknown), as the matcher's CPE
+// name of the product ("cpe:2.3:*:<vendor>:<product>:*:…", the names MatchRow gives a record row). ok is false for any other row, a
+// lost row and a row limited to one operating system (its word is about that system's builds only).
+func (r Range) UnlistedUnaffectedCPE() (string, bool) {
+	if r.Origin != OriginCNA || !r.VendorCNA || r.DefaultStatus != DefaultUnaffected || r.Lost() || r.Vendor == "" || r.Product == "" || recordSystem(r) != "" {
+		return "", false
+	}
+	v, p := MatchName(r.Vendor, r.Product, true)
+	return "cpe:2.3:*:" + cpeEscape(v) + ":" + cpeEscape(p) + ":*:*:*:*:*:*:*:*", true
+}
+
+// recordEvery says a row is the CNA's statement that every version of the product is affected: a row without a bound (entryRows) of
+// an entry whose defaultStatus is affected, the schema's way to say it. The matcher reads it from version 0 with no end: a version, so
+// the row decides instead of reading as a list that names no version (NVD's version-less rows). A version word alone ("all", "All
+// versions") without defaultStatus is no such statement: records converted from the older format write it for "the versions before the
+// fix" (Red Hat's polkit record of CVE-2021-4034, fixed in 0.120), so it stays a row that names no version. Nor does the row of a
+// product with a version scheme: its scheme reads the vendor's word (Synology's records say "affected" with no version and name the
+// fixed releases in the description: describedRows).
+func recordEvery(r Range) bool {
+	return r.Origin == OriginCNA && r.Generic() && !recordBounded(r) && r.DefaultStatus == DefaultAffected && !SchemeProduct(r)
 }
 
 // groupByCVE splits rows sorted by CVE into one slice per CVE.
@@ -788,6 +1008,40 @@ type CatalogueEntry struct {
 	RangesComplete bool
 }
 
+// rangesComplete sets RangesComplete of the entries whose ranges are the CVE record's: every generic row of the record says affected or
+// unaffected for the versions it does not list, as the rows are read (trustRow: a third party's "unaffected" is unknown).
+func (s *Store) rangesComplete(ctx context.Context, out map[string]CatalogueEntry) error {
+	var cves []string
+	for c, e := range out {
+		if e.RangesFrom != "" && e.RangesFrom != OriginNVD {
+			cves = append(cves, c)
+		}
+	}
+	slices.Sort(cves)
+	for chunk := range slices.Chunk(cves, 500) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return fmt.Errorf("feeds: catalogue: %w", err)
+		}
+		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.cve IN (SELECT value FROM json_each(?)) AND r.origin <> 'nvd' AND `+genericRowSQL, string(part))
+		if err != nil {
+			return err
+		}
+		open := map[string]bool{}
+		for _, r := range rows {
+			if !r.StatesUnlisted() { // as recordComplete reads them: a lost row, or a third party's unaffected (trustRow), leaves it open
+				open[r.CVE] = true
+			}
+		}
+		for _, c := range chunk {
+			e := out[c]
+			e.RangesComplete = !open[c]
+			out[c] = e
+		}
+	}
+	return nil
+}
+
 // Catalogue returns the catalogue entries of these CVEs; a CVE the catalogue does not hold is absent.
 func (s *Store) Catalogue(ctx context.Context, cves []string) (map[string]CatalogueEntry, error) {
 	out := map[string]CatalogueEntry{}
@@ -799,8 +1053,7 @@ func (s *Store) Catalogue(ctx context.Context, cves []string) (map[string]Catalo
 		}
 		rows, err := db.QueryContext(ctx, `SELECT c.cve, c.published, c.modified, c.nvd_status, c.nvd_at, c.record_at, c.title, c.description, e.epss, e.percentile,
 (SELECT CASE WHEN EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = c.cve AND r.origin = 'nvd') THEN 'nvd'
-             ELSE (SELECT min(r.origin) FROM feeds_cve_range r WHERE r.cve = c.cve AND `+genericRowSQL+`) END),
-NOT EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = c.cve AND r.origin <> 'nvd' AND `+genericRowSQL+` AND r.default_status NOT IN ('affected', 'unaffected'))
+             ELSE (SELECT min(r.origin) FROM feeds_cve_range r WHERE r.cve = c.cve AND `+genericRowSQL+`) END)
 FROM feeds_cve c LEFT JOIN feeds_epss e ON e.cve = c.cve WHERE c.cve IN (SELECT value FROM json_each(?))`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: catalogue: %w", err)
@@ -811,19 +1064,20 @@ FROM feeds_cve c LEFT JOIN feeds_epss e ON e.cve = c.cve WHERE c.cve IN (SELECT 
 				pub, mod, status, nvdAt, recordAt sql.NullString
 				origin                            sql.NullString
 			)
-			var complete bool
-			if err := rows.Scan(&e.CVE, &pub, &mod, &status, &nvdAt, &recordAt, &e.Title, &e.Description, &e.EPSS, &e.Percentile, &origin, &complete); err != nil {
+			if err := rows.Scan(&e.CVE, &pub, &mod, &status, &nvdAt, &recordAt, &e.Title, &e.Description, &e.EPSS, &e.Percentile, &origin); err != nil {
 				_ = rows.Close()
 				return nil, fmt.Errorf("feeds: catalogue: %w", err)
 			}
 			e.Published, e.Modified, e.NVDAt, e.RecordAt = optTime(pub), optTime(mod), optTime(nvdAt), optTime(recordAt)
 			e.NVDStatus, e.RangesFrom = status.String, origin.String
-			e.RangesComplete = complete && e.RangesFrom != "" && e.RangesFrom != OriginNVD
 			out[e.CVE] = e
 		}
 		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 			return nil, fmt.Errorf("feeds: catalogue: %w", err)
 		}
+	}
+	if err := s.rangesComplete(ctx, out); err != nil {
+		return nil, err
 	}
 	scores, err := s.metricsOf(ctx, slices.Collect(mapsKeys(boolKeys(out))))
 	if err != nil {
@@ -906,8 +1160,8 @@ func (s *Store) CVSSOf(ctx context.Context, cves []string) (map[string]CVSS, err
 	return out, nil
 }
 
-// KevAffected returns the affected entries of the exploited lists' CVEs, for findings: NVD's when NVD gives any, else those of the
-// CNA's CVE record for the product the list's entry names (kevRecordView; RangesFromCVEOrg names them). A CVE NVD has not answered for and the record gave nothing for is absent; one NVD
+// KevAffected returns the affected entries of the exploited lists' CVEs, for findings: NVD's with the CNA's CVE record rows for the
+// product the list's entry names beside them (matchRows' rule), else the record's alone (kevRecordView; RangesFromCVEOrg names those). A CVE NVD has not answered for and the record gave nothing for is absent; one NVD
 // answered for without a vulnerable entry is present with an empty list.
 func (s *Store) KevAffected(ctx context.Context) (map[string][]AffectedRow, error) {
 	db := s.db.Reader()
@@ -919,12 +1173,19 @@ func (s *Store) KevAffected(ctx context.Context) (map[string][]AffectedRow, erro
 	for _, r := range rows {
 		out[r.CVE] = append(out[r.CVE], r.AffectedRow())
 	}
-	fromRecord, _, err := kevRecordView(ctx, db) // only CVEs without NVD ranges
+	fromRecord, _, nvd, err := kevRecordView(ctx, db)
 	if err != nil {
 		return nil, err
 	}
 	for cve, rs := range fromRecord {
-		out[cve] = rs
+		if !nvd[cve] {
+			out[cve] = rs
+			continue
+		}
+		for _, r := range rs { // beside NVD's rows (matchRows' rule)
+			r.AffectedOnly = !r.VendorList
+			out[cve] = append(out[cve], r)
+		}
 	}
 	answered, err := stringSet(ctx, db, `SELECT c.cve FROM feeds_cve c WHERE c.nvd_at IS NOT NULL AND c.nvd_status <> 'Rejected'
 AND c.cve IN (SELECT cve FROM feeds_kev WHERE source_id IN ('cisa-kev', 'vulncheck-kev'))`)
@@ -949,14 +1210,18 @@ const (
 // with their source as findings names it: "cve.org" (a complete list: every row says affected or unaffected) or "cve.org-partial"
 // (findings may raise a match on it, never close one). kevRecordView decides both.
 func (s *Store) RangesFromCVEOrg(ctx context.Context) (map[string]string, error) {
-	_, src, err := kevRecordView(ctx, s.db.Reader())
+	_, src, nvd, err := kevRecordView(ctx, s.db.Reader())
+	for cve := range nvd {
+		delete(src, cve) // NVD's rows lead: the record's are read beside them
+	}
 	return src, err
 }
 
 // matchStampFeeds are the feeds whose pulls may change what the match pass reads: the exploited lists, the catalogue's records, the
-// distributions' data, EPSS, the scan templates, the public-exploit indexes and the vendors' exploitation claims (their signals
-// change no match yet, but the urgency read of the findings keys on the same stamp).
-const matchStampFeeds = `'alpine-osv', 'cisa-kev', 'cisco-psirt', 'cve-org', 'debian-tracker', 'epss-all', 'exploit-db', 'fortinet-psirt', 'metasploit',
+// CVE Program's CNA list (whose word a record's rows carry: trustRow), the distributions' data, EPSS, the scan templates, the
+// public-exploit indexes and the vendors' exploitation claims (their signals change no match yet, but the urgency read of the
+// findings keys on the same stamp).
+const matchStampFeeds = `'alpine-osv', 'cisa-kev', 'cisco-psirt', 'cve-cna-list', 'cve-org', 'debian-tracker', 'epss-all', 'exploit-db', 'fortinet-psirt', 'metasploit',
 'msrc', 'nuclei-templates', 'nvd-kev', 'nvd-recent', 'poc-in-github', 'ubuntu-osv', 'ubuntu-vex', 'vulncheck-kev'`
 
 // MatchStamp changes whenever what KevVulns, KevAffected and DistroFixes return may have changed: the last pull time and
@@ -1058,4 +1323,102 @@ func (s *Store) publishedOf(ctx context.Context, cve string) (*string, error) {
 		return &d, nil
 	}
 	return nil, nil
+}
+
+// rangeStamps puts the stamp fields of the ranges of the CVEs of part (a JSON array): every stored column, the defaultStatus as the row
+// is read (trustRow).
+func (s *Store) rangeStamps(ctx context.Context, part string, put func(cve string, fields ...string)) error {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT r.cve, 'range', r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl,
+	r.end_excl, r.fixed, r.version_type, r.default_status, ifnull(r.platforms, ''), ifnull((SELECT c.assigner FROM feeds_cve c WHERE c.cve = r.cve), ''), `+cnaOrgSQL+`
+	FROM json_each(?) j JOIN feeds_cve_range r ON r.cve = j.value
+	ORDER BY r.cve, r.origin, r.part, r.vendor, r.product, r.cpe, r.start_incl, r.start_excl, r.end_incl, r.end_excl, r.fixed, r.version_type,
+	r.default_status, ifnull(r.platforms, '')`, part)
+	if err != nil {
+		return err
+	}
+	vals := make([]string, 17)
+	ptrs := make([]any, len(vals))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	for rows.Next() {
+		if err := rows.Scan(ptrs...); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		r := Range{Origin: vals[2], Vendor: vals[4], VersionType: vals[12], DefaultStatus: vals[13], Platforms: []string{}}
+		if vals[14] != "" && json.Unmarshal([]byte(vals[14]), &r.Platforms) != nil {
+			r.Platforms = []string{}
+		}
+		trustRow(&r, vals[15], vals[16])
+		vals[13] = r.DefaultStatus
+		put(vals[0], vals[1:15]...)
+	}
+	return errors.Join(rows.Err(), rows.Close())
+}
+
+// RecordStamps returns, for each CVE asked for that the catalogue holds, a stamp that changes whenever its record says something new: a
+// hash of what the catalogue holds of it (NVD's change time and status, the description, every reference with its tags and every
+// affected range of every origin). It never moves when the box only reads the same record again (nvd_at and record_at are read times:
+// an exploited CVE without NVD ranges is read again every recordRecheck). findings keys a check of a CVE's advisories on it, so a
+// changed record is checked again and an unchanged one never is.
+func (s *Store) RecordStamps(ctx context.Context, cves []string) (map[string]string, error) {
+	hs := make(map[string]hash.Hash, len(cves))
+	put := func(cve string, fields ...string) {
+		h, ok := hs[cve]
+		if !ok {
+			return
+		}
+		for _, f := range fields {
+			_, _ = h.Write([]byte(f))
+			_, _ = h.Write([]byte{0x1f})
+		}
+		_, _ = h.Write([]byte{0x1e})
+	}
+	read := func(query, part string, n int, open bool) error {
+		rows, err := s.db.Reader().QueryContext(ctx, query, part)
+		if err != nil {
+			return err
+		}
+		vals := make([]string, n)
+		ptrs := make([]any, n)
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		for rows.Next() {
+			if err := rows.Scan(ptrs...); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			if open { // the CVE's own row opens its hash; a CVE the catalogue does not hold has none
+				hs[vals[0]] = sha256.New()
+			}
+			put(vals[0], vals[1:]...)
+		}
+		return errors.Join(rows.Err(), rows.Close())
+	}
+	for chunk := range slices.Chunk(cves, publishedChunk) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
+		}
+		if err := read(`SELECT c.cve, 'cve', ifnull(c.modified, ''), ifnull(c.nvd_status, ''), c.description
+			FROM json_each(?) j JOIN feeds_cve c ON c.cve = j.value ORDER BY c.cve`, string(part), 5, true); err != nil {
+			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
+		}
+		if err := read(`SELECT r.cve, 'ref', r.url, r.tags FROM json_each(?) j JOIN feeds_cve_ref r ON r.cve = j.value
+			ORDER BY r.cve, r.url`, string(part), 4, false); err != nil {
+			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
+		}
+		// a range's defaultStatus as it is read (trustRow): a CNA list that changes what a record's word is worth changes the stamp,
+		// and a record read again into the same rows does not
+		if err := s.rangeStamps(ctx, string(part), put); err != nil {
+			return nil, fmt.Errorf("feeds: read record stamps: %w", err)
+		}
+	}
+	out := make(map[string]string, len(hs))
+	for cve, h := range hs {
+		out[cve] = hex.EncodeToString(h.Sum(nil))
+	}
+	return out, nil
 }

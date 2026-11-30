@@ -1,6 +1,7 @@
 package inventory_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
@@ -193,6 +194,7 @@ var seedsInvRows = map[string]bool{
 	"../../cmd/vedette/devicelifecycle_test.go":           true,
 	"../../cmd/vedette/softwareline_fixture_test.go":      true,
 	"../../cmd/vedette/splitfindings_test.go":             true, // checks every finding of a split device points at a line of its own device
+	"../../cmd/vedette/versionentry_matrix_test.go":       true, // reads the line, its history and its device's MAC to check what a person's entry did
 	"../../modules/findings/splitline_test.go":            true, // seeds a second device and line, then checks findings follow the moved line
 	"../../modules/findings/findingstest/findingstest.go": true, // creates the device and line rows findings' tests point at (foreign keys)
 	"../../modules/findings/prune_test.go":                true, // deletes lines as the retention does, to see what the foreign key leaves
@@ -206,7 +208,8 @@ var seedsInvRows = map[string]bool{
 // checksInvRows are the self-check invariants of modules that depend on the inventory and keep a device id without a foreign key:
 // they count their own rows whose device is gone, so they read inv_asset ids. They may read; a write there still fails.
 var checksInvRows = map[string]bool{
-	"../../modules/findings/selfcheck.go": true,
+	"../../modules/findings/selfcheck.go":         true,
+	"../../cmd/vedette/winrel_onedecider_test.go": true, // reads a seeded device's id back; writes go through the inventory service
 }
 
 func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {
@@ -237,6 +240,11 @@ func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {
 		b, err := os.ReadFile(path) //nolint:gosec // walking our own source tree
 		if err != nil {
 			return err
+		}
+		// both patterns need "inv_" in any case: a file without it (most of the tree, the generated API code) skips the slow
+		// case-insensitive scan
+		if !bytes.Contains(bytes.ToLower(b), []byte("inv_")) {
+			return nil
 		}
 		if checksInvRows[filepath.ToSlash(path)] && writes.Match(b) || !checksInvRows[filepath.ToSlash(path)] && re.Match(b) {
 			bad = append(bad, path)
@@ -283,7 +291,7 @@ func TestContract_INV3_TheBoxIsTheFirstDevice(t *testing.T) {
 		t.Fatalf("list = %+v, the box must come first", l.Items)
 	}
 	// FORBID-2
-	wantAPIError(t, e.svc.DeleteDevice(e.ctx(), "it@acme.example", id), 409, "box_device")
+	wantAPIError(t, e.svc.DeleteDevice(e.ctx(), "it@acme.example", id, ""), 409, "box_device")
 	if n := e.count(`SELECT count(*) FROM inv_asset WHERE is_box = 1`); n != 1 {
 		t.Fatal("the box was deleted")
 	}
@@ -492,7 +500,7 @@ func TestContract_INV11_DeleteRemovesTheDeviceAndAnnouncesIt(t *testing.T) {
 		t.Fatal("no children to delete")
 	}
 	e.ev.reset()
-	if err := e.svc.DeleteDevice(e.ctx(), "it@acme.example", id); err != nil {
+	if err := e.svc.DeleteDevice(e.ctx(), "it@acme.example", id, ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, q := range []string{`SELECT count(*) FROM inv_asset WHERE id = ?`, `SELECT count(*) FROM inv_observation WHERE asset_id = ?`, `SELECT count(*) FROM inv_software WHERE asset_id = ?`} {
@@ -511,7 +519,7 @@ func TestContract_INV11_DeleteRemovesTheDeviceAndAnnouncesIt(t *testing.T) {
 	if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT detail FROM core_audit WHERE action = 'inventory.delete'`).Scan(&detail); err != nil || !contains(detail, "removed 3 findings") {
 		t.Fatalf("audit detail = %q, %v", detail, err)
 	}
-	wantAPIError(t, e.svc.DeleteDevice(e.ctx(), "it@acme.example", id), 404, "not_found")
+	wantAPIError(t, e.svc.DeleteDevice(e.ctx(), "it@acme.example", id, ""), 404, "not_found")
 }
 
 func TestMigrationsUsePrefix(t *testing.T) {
@@ -524,7 +532,7 @@ func TestMigrationsUsePrefix(t *testing.T) {
 func TestSummaryOfADeviceSeenOnlyByARP(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	e.record(obs(netip.MustParseAddr("192.168.142.1"), macB, observe.MAC, macB, observe.Passive, 0.9))
+	e.record(obs(netip.MustParseAddr("10.142.0.1"), macB, observe.MAC, macB, observe.Passive, 0.9))
 	summary := func() *inventory.Summary {
 		l, err := e.svc.Devices(e.ctx())
 		if err != nil {

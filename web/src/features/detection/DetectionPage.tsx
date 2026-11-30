@@ -2,8 +2,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { PageHeader, Section } from '@/components/common/PageHeader'
 import { Card } from '@/components/common/Card'
+import { KpiStrip } from '@/components/common/PageFrame'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { ListSearch } from '@/components/common/Pager'
 import { useListParams } from '@/components/common/listParams'
 import { EmptyState, ErrorState, Loading, QueryState } from '@/components/common/States'
 import { CveList } from '@/components/common/status'
@@ -15,6 +15,7 @@ import { useAlerts, useOverview } from './api'
 import { actionTarget } from './places'
 import { AlertLine, DeviceLink, severityText } from './parts'
 import { ALERT_WINDOWS, type Alert, type AlertSort, type AlertWindow, type Watcher } from './types'
+import { ListRow, ListToolbar, RowList, RowTitle } from '@/components/common/ListParts'
 
 const link = 'text-accent underline-offset-4 hover:underline'
 
@@ -23,13 +24,13 @@ export default function DetectionPage() {
   const ov = useOverview()
   return (
     <>
-      <PageHeader title={t('title')} meta={t('meta')} stories={['S-IDS-1', 'S-LOG-4', 'S-HP-1']} />
+      <PageHeader title={t('common:shell.detection')} meta={t('meta')} stories={['S-IDS-1', 'S-LOG-4', 'S-HP-1']} />
       {ov.error ? <ErrorState error={ov.error} onRetry={() => void ov.refetch()} /> : ov.isPending ? <Loading /> : (
         <>
-          <Watchers watchers={ov.data.watchers} badAddresses={ov.data.kinds.find((k) => k.kind === 'bad_address')?.incidents ?? 0} />
           <Kinds kinds={ov.data.kinds} />
           <MirrorHits hits={ov.data.mirror_port_hits} />
           {ov.data.watchers.some((w) => w.id === 'ips_events' && w.state !== 'off') ? <Alerts /> : null}
+          <Watchers watchers={ov.data.watchers} badAddresses={ov.data.kinds.find((k) => k.kind === 'bad_address')?.incidents ?? 0} />
         </>
       )}
     </>
@@ -71,78 +72,36 @@ function Watchers({ watchers, badAddresses }: { watchers: Watcher[]; badAddresse
   return (
     <Section id="watching" title={t('watching.title')}>
       <Card flush>
-        <ul className="divide-y divide-rule">
-          {watchers.map((w) => {
+        <RowList flush label={t('watching.title')}>
+          {[...watchers.map((w) => {
             const to = actionTarget(w, container)
             return (
-              <li key={w.id} data-testid={`watcher-${w.id}`} className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-                <div className="grid gap-0.5">
-                  <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-medium">{t(`watcher.${w.id}`)}</span><span className="text-meta" data-state={w.state}>{t(`state.${w.state}`)}</span></p>
-                  <p className="text-meta text-muted">{w.detail}</p>
-                  <p className="text-caption text-muted">
-                    {w.last_input_at ? t('watching.last', { when: fmtRelative(w.last_input_at) }) : t('watching.never')}
-                    {w.state === 'unavailable' ? null : ` · ${t('watching.raised', { count: w.detections_7d })}`}
-                  </p>
-                </div>
-                {w.action && to ? (to.startsWith('#') ? <a href={to} className={`text-meta ${link}`}>{t(`action.${w.action}.${w.id}`)}</a> : <Link to={to} className={`text-meta ${link}`}>{t(`action.${w.action}.${w.id}`)}</Link>) : null}
-              </li>
+              <ListRow key={w.id} testId={`watcher-${w.id}`} title={t(`watcher.${w.id}`)} sub={<span data-state={w.state}>{t(`state.${w.state}`)}</span>}
+                meta={[w.detail, `${w.last_input_at ? t('watching.last', { when: fmtRelative(w.last_input_at) }) : t('watching.never')}${w.state === 'unavailable' ? '' : ` · ${t('watching.raised', { count: w.detections_7d })}`}`]}
+                actions={w.action && to ? (to.startsWith('#') ? <a href={to} className={`text-meta ${link}`}>{t(`action.${w.action}.${w.id}`)}</a> : <Link to={to} className={`text-meta ${link}`}>{t(`action.${w.action}.${w.id}`)}</Link>) : null} />
             )
-          })}
-          <li data-testid="watcher-bad-addresses" className="grid gap-x-4 gap-y-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-            <div className="grid gap-0.5">
-              <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-medium">{t('badAddresses.name')}</span><span className="text-meta" data-state={bad.state}>{t(`state.${bad.state}`)}</span></p>
-              <p className="text-meta text-muted">{t(`badAddresses.${bad.state}`, { sources: names })}</p>
-              {bad.dnsGap ? (
-                <p className="text-meta text-warn" data-testid="bad-addresses-dns-gap">
-                  {t('badAddresses.dnsGap')} <Link to={bad.dnsGap} className={link}>{t('badAddresses.dnsGapAction')}</Link>
-                </p>
-              ) : null}
-              <p className="text-caption text-muted">
-                {bad.last ? t('watching.last', { when: fmtRelative(bad.last) }) : t('watching.never')}{` · ${t('watching.raised', { count: badAddresses })}`}
+          }),
+          <ListRow key="bad-addresses" testId="watcher-bad-addresses" title={t('badAddresses.name')} sub={<span data-state={bad.state}>{t(`state.${bad.state}`)}</span>}
+            meta={[t(`badAddresses.${bad.state}`, { sources: names }), `${bad.last ? t('watching.last', { when: fmtRelative(bad.last) }) : t('watching.never')} · ${t('watching.raised', { count: badAddresses })}`]}
+            actions={<Link to={bad.to} className={`text-meta ${link}`}>{t(bad.state === 'watching' ? 'badAddresses.view' : bad.state === 'quiet' ? 'badAddresses.check' : logsOff ? 'action.turn_on.logs' : 'action.set_up.logs')}</Link>}>
+            {bad.dnsGap ? (
+              <p className="text-meta text-warn" data-testid="bad-addresses-dns-gap">
+                {t('badAddresses.dnsGap')} <Link to={bad.dnsGap} className={link}>{t('badAddresses.dnsGapAction')}</Link>
               </p>
-            </div>
-            <Link to={bad.to} className={`text-meta ${link}`}>{t(bad.state === 'watching' ? 'badAddresses.view' : bad.state === 'quiet' ? 'badAddresses.check' : logsOff ? 'action.turn_on.logs' : 'action.set_up.logs')}</Link>
-          </li>
-        </ul>
+            ) : null}
+          </ListRow>]}
+        </RowList>
       </Card>
     </Section>
   )
 }
 
-function KindTile({ label, incidents, note }: { label: string; incidents: number; note: string }) {
-  return (
-    <>
-      <span className="text-meta text-muted">{label}</span>
-      <span className="text-xl font-semibold tabular-nums">{fmtNumber(incidents)}</span>
-      <span className="text-caption text-muted">{note}</span>
-    </>
-  )
-}
-
 function Kinds({ kinds }: { kinds: { kind: string; incidents: number; new: number }[] }) {
   const { t } = useTranslation('detection')
-  return (
-    <Section id="kinds" title={t('kinds.title')}>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        {kinds.map((k) => {
-          const note = k.new > 0 ? t('kinds.new', { count: k.new }) : t('kinds.none')
-          return (
-          <li key={k.kind}>
-            {k.incidents > 0 ? (
-              <Link to="/incidents" className="grid gap-0.5 rounded-md border border-rule p-3 hover:border-accent">
-                <KindTile label={t(`kind.${k.kind}`)} incidents={k.incidents} note={note} />
-              </Link>
-            ) : (
-              <div className="grid gap-0.5 rounded-md border border-rule p-3">
-                <KindTile label={t(`kind.${k.kind}`)} incidents={0} note={t('kinds.none')} />
-              </div>
-            )}
-          </li>
-          )
-        })}
-      </ul>
-    </Section>
-  )
+  // what each kind raised in the last 7 days, each leading to the incidents; a kind with new ones says how many
+  // at most four numbers: intrusion alerts are the list under it, with its own count
+  const items = kinds.filter((k) => k.kind !== 'intrusion').map((k) => ({ value: fmtNumber(k.incidents), label: k.new > 0 ? `${t(`kind.${k.kind}`)}, ${t('kinds.new', { count: k.new })}` : t(`kind.${k.kind}`), to: '/incidents' }))
+  return <KpiStrip label={t('kinds.title')} items={items} />
 }
 
 function MirrorHits({ hits }: { hits: { total: number; latest: Array<{ ts: string; src_ip: string; device: { id: string; name: string } | null; dest: string; seen_via: string; feeds: string[] }> } }) {
@@ -151,14 +110,12 @@ function MirrorHits({ hits }: { hits: { total: number; latest: Array<{ ts: strin
   return (
     <Section id="mirror-hits" title={t('mirror.title', { count: hits.total })} actions={<Link to="/logs" className={`text-meta ${link}`}>{t('mirror.all')}</Link>}>
       <Card flush>
-        <ul className="divide-y divide-rule">
+        <RowList flush label={t('mirror.title', { count: hits.total })}>
           {hits.latest.map((h) => (
-            <li key={`${h.ts}-${h.src_ip}-${h.dest}`} className="grid gap-0.5 px-4 py-2">
-              <p><DeviceLink device={h.device} ip={h.src_ip} />{' → '}<span className="font-medium [overflow-wrap:anywhere]">{h.dest}</span></p>
-              <p className="text-caption text-muted">{fmtDateTime(h.ts)} · {t(`via.${h.seen_via}`)} · {h.feeds.join(', ')}</p>
-            </li>
+            <ListRow key={`${h.ts}-${h.src_ip}-${h.dest}`} title={<><DeviceLink device={h.device} ip={h.src_ip} />{' → '}<span className="[overflow-wrap:anywhere]">{h.dest}</span></>}
+              meta={[`${fmtDateTime(h.ts)} · ${t(`via.${h.seen_via}`)} · ${h.feeds.join(', ')}`]} />
           ))}
-        </ul>
+        </RowList>
       </Card>
     </Section>
   )
@@ -184,7 +141,7 @@ function Alerts() {
   const columns: ColumnDef<Alert>[] = [
     { id: 'severity', header: t('alerts.col.severity'), cell: ({ row }) => <span className="font-medium">{severityText(t, row.original.severity)}</span> },
     { id: 'signature', header: t('alerts.col.signature'), cell: ({ row: { original: a } }) => (
-      <div className="grid"><Link to={`/detection/alerts/${a.id}`} onClick={(e) => e.stopPropagation()} className={`font-medium [overflow-wrap:anywhere] ${link}`}>{a.signature}</Link>
+      <div className="grid"><RowTitle to={`/detection/alerts/${a.id}`}>{a.signature}</RowTitle>
         {a.cves.length ? <CveList label={t('alerts.cvesOf', { signature: a.signature })} items={a.cves.map((cve) => ({ cve }))} /> : <span className="text-caption text-muted">{t('alerts.noCve')}</span>}</div>
     ) },
     { id: 'flow', header: t('alerts.col.flow'), cell: ({ row: { original: a } }) => <AlertLine a={a} /> },
@@ -200,23 +157,23 @@ function Alerts() {
   return (
     <Section id="alerts" title={t('alerts.title')}>
       <div className="grid gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <ListSearch value={list.q} onChange={(v) => list.set({ q: v, page: 0 })} label={t('alerts.search')} />
+        <ListToolbar search={{ value: list.q, onChange: (v) => list.set({ q: v, page: 0 }), label: t('alerts.search') }}>
           <Segmented label={t('alerts.window')} value={win} onChange={(v) => setParam('window', v, '7d')} options={ALERT_WINDOWS.map((w) => ({ value: w, label: t(`alerts.${WINDOW_LABEL[w]}`) }))} />
           <Select className="w-full sm:w-auto" aria-label={t('alerts.sortLabel')} value={sort} onChange={(e) => setParam('sort', e.target.value, 'last')}>
             <option value="last">{t('alerts.sortLast')}</option>
             <option value="count">{t('alerts.sortCount')}</option>
           </Select>
-        </div>
+        </ListToolbar>
         <QueryState query={q}>
           {(d) => d.total === 0 && !list.q ? <EmptyState title={t('alerts.empty')} /> : (
             <DataTable caption={t('alerts.caption')} data={d.items} columns={columns} pageSize={25} urlKey="alerts" server={{ total: d.total, list }}
               filtered={!!list.q} onClearFilters={() => list.set({ q: '', page: 0 })}
+              summary={t('alerts.summary', { count: d.total })}
               rowTone={(a) => (a.severity === 'critical' ? 'danger' : a.severity === 'high' ? 'warn' : undefined)}
               onRowClick={(a) => navigate(`/detection/alerts/${a.id}`)}
               mobileRow={(a) => (
                 <div className="grid gap-1">
-                  <Link to={`/detection/alerts/${a.id}`} className={`font-medium [overflow-wrap:anywhere] ${link}`}>{a.signature}</Link>
+                  <RowTitle to={`/detection/alerts/${a.id}`}>{a.signature}</RowTitle>
                   <span className="text-meta">{severityText(t, a.severity)}, <AlertLine a={a} /></span>
                   <span className="text-caption text-muted">{t('alerts.mobileLine', { count: a.count, time: fmtDateTime(a.last_seen) })}</span>
                 </div>

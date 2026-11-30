@@ -28,10 +28,10 @@ describe('StatusBadge', () => {
   })
 
   it('a device badge counts its CVEs, and links to that device\'s findings with that status', () => {
-    inRouter(<><StatusBadge code="exploited" count={2} to="/findings?tab=device&device=d1&status=exploited" /><StatusBadge code="update_recommended" count={5} /><StatusBadge code="needs_input" count={1} /></>)
+    inRouter(<><StatusBadge code="exploited" count={2} to="/findings?tab=device&device=d1&status=exploited" /><StatusBadge code="update_recommended" count={5} /><StatusBadge code="possible" count={1} /></>)
     expect(screen.getByRole('link', { name: '2 exploited' })).toHaveAttribute('href', '/findings?tab=device&device=d1&status=exploited')
     expect(screen.getByText('Update recommended')).toBeInTheDocument()
-    expect(screen.getByText('Needs your input')).toBeInTheDocument()
+    expect(screen.getByText('1 not decided')).toBeInTheDocument()
   })
 
   it('an accepted risk says until when', () => {
@@ -65,10 +65,11 @@ describe('VerificationLine', () => {
       <VerificationLine verified="scan" basis="scan" />
       <VerificationLine verified="device" basis="device_version" />
       <VerificationLine verified="person" basis="person" by="ana" />
+      <VerificationLine verified="person" basis="statement" by="bo" entered />
       <VerificationLine verified="no" basis="banner_version" />
       <VerificationLine verified="no" />
     </>)
-    for (const s of ['Confirmed by a safe check', 'Confirmed: the device reports this version', 'Confirmed by ana', 'Not confirmed yet: based on a scan banner', 'Not confirmed yet']) {
+    for (const s of ['Confirmed by a safe check', 'Confirmed: the device reports this version', 'Confirmed by ana', 'Confirmed: the version bo entered', 'Not confirmed yet: based on a scan banner', 'Not confirmed yet']) {
       expect(screen.getByText(s)).toBeInTheDocument()
     }
   })

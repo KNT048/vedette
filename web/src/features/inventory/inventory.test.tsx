@@ -500,8 +500,8 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     await user.click(screen.getAllByRole('button', { name: /^Add .+ to your devices$/ })[0]!)
     // the toast's title (its description also says "Approved in the last 24 h"); other tests leave their toasts behind
     const toast = (await screen.findByText(/^Added .+ to your devices\.$/, undefined, T)).closest<HTMLElement>('[data-sonner-toast]')!
-    expect(assetsStore.get().filter((a) => !a.approved)).toHaveLength(1)
-    expect(await screen.findByText(/1 not added yet/, undefined, T)).toBeInTheDocument()
+    expect(assetsStore.get().filter((a) => !a.approved)).toHaveLength(pending.length - 1) // the other one, and the Seen briefly ones
+    expect(await screen.findByText(/1 new device not added yet/, undefined, T)).toBeInTheDocument()
     // The toast says where to find it again and opens the device
     expect(within(toast).getByText('Find it later in Devices.')).toBeInTheDocument()
     const approved = pending.find((id) => find(id).approved)!
@@ -517,11 +517,11 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(screen.getByRole('combobox', { name: 'Search devices' })).toHaveValue('approved:24h')
   })
 
-  it('S-INV-3: a To review row offers Approve, Ignore and Remove; the unknown mark lives on the device page', async () => {
+  it('S-INV-3: a To review row offers Add device and Ignore, no Remove; the unknown mark lives on the device page', async () => {
     renderApp('/devices?tab=review')
     const list = await screen.findByRole('list', { name: '2 new devices not added yet' }, T)
     const row = within(list).getAllByRole('listitem').find((li) => li.textContent?.includes('192.168.10.157'))!
-    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add device', 'Ignore', 'Remove'])
+    expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Add device', 'Ignore'])
     // its accessible name says which device it adds: never confused with the toolbar's "Add a device" (a device typed by hand)
     expect(within(row).getByRole('button', { name: /^Add .+ to your devices$/ })).toHaveTextContent('Add device')
     expect(within(list).queryByRole('button', { name: /unknown/ })).toBeNull()
@@ -589,21 +589,6 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
     expect(await screen.findByText('No new devices waiting', undefined, T)).toBeInTheDocument()
   })
 
-  it('S-INV-3: removing a pending device asks for confirmation', async () => {
-    const user = userEvent.setup()
-    const before = assetsStore.get().length
-    renderApp('/devices?tab=review')
-    await screen.findByText('2 new devices not added yet', undefined, T)
-    await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]!)
-    expect(assetsStore.get()).toHaveLength(before) // nothing removed before confirming
-    const dialog = await screen.findByRole('dialog', undefined, T)
-    // a device still on the network comes back to To review; Ignore is what keeps it out
-    expect(dialog).toHaveTextContent('If the device is still on your network, it comes back under To review. To keep it out, choose Ignore instead.')
-    await user.click(within(dialog).getByRole('button', { name: 'Remove from list' }))
-    await waitFor(() => expect(assetsStore.get()).toHaveLength(before - 1), T)
-    expect(auditStore.get().some((e) => e.action === 'inventory.delete')).toBe(true)
-  })
-
   it('the delete dialog mentions the findings count when the device has findings, and removes them', async () => {
     const user = userEvent.setup()
     const n = findingsStore.get().filter((f) => f.asset_id === 'a-nas02').length
@@ -659,9 +644,9 @@ describe('inventory: device list (S-INV-1, S-INV-3)', () => {
   it('no devices at all: guides the next action', async () => {
     assetsStore.set([])
     renderApp('/devices')
-    // Only the box is left (it cannot be deleted): the header and the empty state agree (S-INV-5).
-    expect(await screen.findByRole('heading', { name: 'Only the Vedette box so far' }, T)).toBeInTheDocument()
-    expect(screen.getByText('No other devices yet')).toBeInTheDocument()
+    // Only the box is left (it cannot be deleted): the page keeps its name and the empty state says so (S-INV-5).
+    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' }, T)).toBeInTheDocument()
+    expect(await screen.findByText('No other devices yet', undefined, T)).toBeInTheDocument()
     expect(screen.queryByText('No devices yet')).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Add a device' }).length).toBeGreaterThan(1)
     expect(await screen.findByText(/Vedette is watching your saved ranges/, undefined, T)).toBeInTheDocument() // the mock has ranges saved
@@ -1281,9 +1266,9 @@ describe('inventory: catalog', () => {
 
 describe('inventory: range validation helpers', () => {
   it('normalizeRange: only host bits are cleared; a bare address is never guessed', () => {
-    expect(normalizeRange('192.168.142.0')).toEqual({ value: '192.168.142.0', note: null }) // no prefix: kept as typed, reported by rangeProblem
-    expect(normalizeRange('192.168.142.5')).toEqual({ value: '192.168.142.5', note: null })
-    expect(normalizeRange('192.168.142.5/24')).toEqual({ value: '192.168.142.0/24', note: 'network' })
+    expect(normalizeRange('10.142.0.0')).toEqual({ value: '10.142.0.0', note: null }) // no prefix: kept as typed, reported by rangeProblem
+    expect(normalizeRange('10.142.0.5')).toEqual({ value: '10.142.0.5', note: null })
+    expect(normalizeRange('10.142.0.5/24')).toEqual({ value: '10.142.0.0/24', note: 'network' })
     expect(normalizeRange('  10.0.0.0/8 ')).toEqual({ value: '10.0.0.0/8', note: null })
     expect(normalizeRange('abc')).toEqual({ value: 'abc', note: null })
     expect(normalizeRange('10.0.5.0/99')).toEqual({ value: '10.0.5.0/99', note: null })
@@ -1291,8 +1276,8 @@ describe('inventory: range validation helpers', () => {
 
   it('rangeProblem: no prefix, format, host bits, not private, overlap, or fine', () => {
     expect(rangeProblem('abc', [])).toBe('format')
-    expect(rangeProblem('192.168.142.0', [])).toBe('noPrefix')
-    expect(rangeProblem('192.168.142.5/24', [])).toBe('hostBits')
+    expect(rangeProblem('10.142.0.0', [])).toBe('noPrefix')
+    expect(rangeProblem('10.142.0.5/24', [])).toBe('hostBits')
     expect(rangeProblem('8.8.8.0/24', [])).toBe('notPrivate')
     expect(rangeProblem('10.0.0.0/7', [])).toBe('notPrivate')
     expect(rangeProblem('192.168.10.0/25', ['192.168.10.0/24', '192.168.10.0/25'])).toBe('overlap')
@@ -1314,10 +1299,10 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     const tabs = await screen.findByRole('tablist', { name: 'Parts of the setup' }, T)
     expect(within(tabs).getAllByRole('tab').map((x) => x.textContent?.trim())).toEqual(['Sensor', 'Agents', 'Wazuh'])
     expect(screen.getByRole('link', { name: 'Scan scope' })).toHaveAttribute('href', '/settings/scanning?tab=safety#scope')
-    expect(await screen.findByRole('heading', { level: 2, name: 'Sensor on this box' }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Sensor on this box' }, T)).toBeInTheDocument()
     await expectNoA11yViolations()
     await user.click(screen.getByRole('tab', { name: 'Agents' }))
-    expect(await screen.findByRole('heading', { level: 2, name: 'Agents on servers' }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Agents on servers' }, T)).toBeInTheDocument()
     view.unmount()
     renderApp('/devices/setup?tab=scope#range-input')
     expect(await screen.findByRole('button', { name: 'Add range' }, T)).toBeInTheDocument()
@@ -1338,22 +1323,22 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     asAdmin()
     const got = (await call('GET', '/settings')).json!
     const { adjusted: _a, ...base } = got
-    const bare = await call('PUT', '/settings', { ...base, lan_ranges: ['192.168.142.0'], scope_confirmed: true })
+    const bare = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0'], scope_confirmed: true })
     expect(bare.status).toBe(400)
     expect(bare.json!.error.code).toBe('no_prefix')
-    expect(bare.json!.error.message).toBe('"192.168.142.0" has no prefix length. Add it so Vedette scans the right size of network, for example 192.168.142.0/24 or 192.168.142.0/25.')
-    const put2 = await call('PUT', '/settings', { ...base, lan_ranges: ['192.168.142.5/24', '192.168.20.0/24'], scope_confirmed: true })
+    expect(bare.json!.error.message).toBe('"10.142.0.0" has no prefix length. Add it so Vedette scans the right size of network, for example 10.142.0.0/24 or 10.142.0.0/25.')
+    const put2 = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.5/24', '192.168.20.0/24'], scope_confirmed: true })
     expect(put2.status).toBe(200)
-    expect(put2.json!.lan_ranges).toEqual(['192.168.142.0/24', '192.168.20.0/24'])
-    expect(put2.json!.adjusted).toEqual([{ from: '192.168.142.5/24', to: '192.168.142.0/24' }])
-    const put3 = await call('PUT', '/settings', { ...base, lan_ranges: ['192.168.142.0/24'], scope_confirmed: true, version: put2.json!.version })
+    expect(put2.json!.lan_ranges).toEqual(['10.142.0.0/24', '192.168.20.0/24'])
+    expect(put2.json!.adjusted).toEqual([{ from: '10.142.0.5/24', to: '10.142.0.0/24' }])
+    const put3 = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0/24'], scope_confirmed: true, version: put2.json!.version })
     expect(put3.json!.adjusted).toEqual([]) // already normal: nothing adjusted
     // #860: the version the page read is checked when it is sent; an older one is 409 safety_changed
-    const stale = await call('PUT', '/settings', { ...base, lan_ranges: ['192.168.142.0/24'], scope_confirmed: true })
+    const stale = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0/24'], scope_confirmed: true })
     expect(stale.status).toBe(409)
     expect(stale.json!.error.code).toBe('safety_changed')
     const { version: _v, ...noVersion } = base
-    expect((await call('PUT', '/settings', { ...noVersion, lan_ranges: ['192.168.142.0/24'], scope_confirmed: true })).status).toBe(200) // left out: no check
+    expect((await call('PUT', '/settings', { ...noVersion, lan_ranges: ['10.142.0.0/24'], scope_confirmed: true })).status).toBe(200) // left out: no check
   })
 
   it('the server rejects public ranges, bad hours, bad speed, bad exclusions and more', async () => {
@@ -1544,7 +1529,7 @@ describe('inventory: agents (S-INV-4)', () => {
     }
     expect(within(table).getByRole('link', { name: `Download osquery-${OSQUERY_VERSION}.msi` }).closest('tr')).toHaveTextContent('Windows · x64')
     expect(screen.getByText(new RegExp(`official osquery ${OSQUERY_VERSION.replace(/\./g, '\\.')} packages`))).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Enrollment tokens' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Enrollment tokens' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Create agent token' })).toBeEnabled()
     expect(document.body.textContent).not.toMatch(/osquery\.io|choco/)
     await expectNoA11yViolations()
@@ -1830,7 +1815,7 @@ describe('inventory: agents (S-INV-4)', () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
     renderApp('/devices/setup?tab=wazuh')
-    await screen.findByRole('heading', { level: 2, name: 'Wazuh' }, T)
+    await screen.findByRole('region', { name: 'Wazuh' }, T)
     await clickUntil(user, () => screen.getByRole('button', { name: 'Connect Wazuh' }), () => screen.getByRole('dialog'))
     const dialog = await screen.findByRole('dialog', { name: 'Connect Wazuh' }, T)
     for (const s of ['agent:read', 'syscollector:read', 'agent:id:*']) expect(within(dialog).getAllByText(new RegExp(s.replace('*', '\\*'))).length).toBeGreaterThan(0)
@@ -1846,7 +1831,7 @@ describe('inventory: agents (S-INV-4)', () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
     renderApp('/devices/setup?tab=wazuh')
-    await screen.findByRole('heading', { level: 2, name: 'Wazuh' }, T)
+    await screen.findByRole('region', { name: 'Wazuh' }, T)
     await clickUntil(user, () => screen.getByRole('button', { name: 'Connect Wazuh' }), () => screen.getByRole('dialog'))
     const dialog = await screen.findByRole('dialog', { name: 'Connect Wazuh' }, T)
     const url = within(dialog).getByLabelText('Wazuh server API address')
@@ -1879,7 +1864,7 @@ describe('inventory: agents (S-INV-4)', () => {
     server.use(http.post('*/api/v1/inventory/agents/wazuh/test', async () => { await held; return HttpResponse.json({ version: '4.9.2', agents: 1 }) }))
     const user = userEvent.setup()
     renderApp('/devices/setup?tab=wazuh')
-    await screen.findByRole('heading', { level: 2, name: 'Wazuh' }, T)
+    await screen.findByRole('region', { name: 'Wazuh' }, T)
     await clickUntil(user, () => screen.getByRole('button', { name: 'Connect Wazuh' }), () => screen.getByRole('dialog'))
     const dialog = await screen.findByRole('dialog', { name: 'Connect Wazuh' }, T)
     await user.type(within(dialog).getByLabelText('Wazuh server API address'), 'https://wazuh-manager:55000')
@@ -1904,7 +1889,7 @@ describe('inventory: agents (S-INV-4)', () => {
     enableModule('agent-intake', true)
     const user = userEvent.setup()
     renderApp('/devices/setup?tab=wazuh')
-    await screen.findByRole('heading', { level: 2, name: 'Wazuh' }, T)
+    await screen.findByRole('region', { name: 'Wazuh' }, T)
     await clickUntil(user, () => screen.getByRole('button', { name: 'Connect Wazuh' }), () => screen.getByRole('dialog'))
     const dialog = await screen.findByRole('dialog', { name: 'Connect Wazuh' }, T)
     await user.type(within(dialog).getByLabelText('Wazuh server API address'), 'https://wazuh-manager:55000')
@@ -2048,9 +2033,10 @@ describe('inventory: agents (S-INV-4)', () => {
     expect(sched.deb_packages!.platform).toBe('linux')
     expect(sched.os_revision!.platform).toBe('windows') // Windows's update revision, a Windows-only column of os_version
     expect(sched.os_revision!.query).not.toMatch(/registry/) // the revision comes from os_version, not the registry table
-    // The one registry read is each SQL Server instance's PatchLevel, in the Windows programs query
+    // The registry reads are in the Windows programs query: each SQL Server instance's PatchLevel and the installed .NET framework versions
     for (const [name, q] of Object.entries(sched)) if (name !== 'programs') expect(q.query).not.toMatch(/registry/)
     expect(sched.programs!.query).toContain("FROM registry r WHERE r.key LIKE 'HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Microsoft SQL Server\\MSSQL%\\Setup' AND r.name = 'PatchLevel' UNION ALL")
+    expect(sched.programs!.query).toContain("FROM registry r WHERE r.key LIKE 'HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\dotnet\\Setup\\InstalledVersions\\%\\sharedfx\\%' AND r.type != 'subkey' UNION ALL")
     expect(sched.programs!.query).toMatch(/FROM programs;$/)
 
     const wz = wazuhReaderSteps()
@@ -2089,7 +2075,7 @@ describe('inventory: English only', () => {
     const checks: [string, () => Promise<unknown>][] = [
       ['/devices', () => deviceTable()],
       ['/devices/a-nas02?tab=observations', () => screen.findByRole('table', { name: 'Observations for this device' }, T)],
-      ['/devices/setup?tab=sensor', () => screen.findByRole('heading', { level: 2, name: 'Sensor on this box' }, T)],
+      ['/devices/setup?tab=sensor', () => screen.findByRole('region', { name: 'Sensor on this box' }, T)],
       ['/devices/setup?tab=snmp', () => screen.findByRole('tab', { name: 'Engines', selected: true }, T)],
       ['/devices?add=snmp', () => screen.findByRole('dialog', { name: 'Add a device' }, T)],
       ['/settings/declared-software', () => screen.findByRole('heading', { level: 2, name: 'Declared software' }, T)],
@@ -2199,8 +2185,8 @@ describe('inventory: the box is the first device (S-INV-5)', () => {
     expect(r.json!.counts.all).toBe(1)
     expect(r.json!.items[0]).toMatchObject({ id: BOX_ID, is_box: true, hostname: 'vedette', ip: '—' })
     renderApp('/devices')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Only the Vedette box so far' }, T)).toBeInTheDocument()
-    expect(screen.getByText('No other devices yet')).toBeInTheDocument() // the empty state with the next actions
+    expect(await screen.findByRole('heading', { level: 1, name: 'Devices' }, T)).toBeInTheDocument()
+    expect(await screen.findByText('No other devices yet', undefined, T)).toBeInTheDocument() // the empty state with the next actions
     expect(within(await deviceTable()).getByText('This box')).toBeInTheDocument()
     setDataMode('sample')
   })
@@ -2246,7 +2232,7 @@ describe('inventory: form matrix', () => {
   })
 })
 
-describe('inventory: merging observations follows the source priority (DATA_MODEL §5.1, WP-06)', () => {
+describe('inventory: merging observations follows the source priority (DATA_MODEL §5.1)', () => {
   const T0 = '2026-11-09T01:00:00.000Z'
   const ob = (id: string, source: string, confidence: number, seen_at = T0): StoredObs => ({ id, field: 'os', value: id, source: source as StoredObs['source'], confidence, seen_at })
   const winner = (list: StoredObs[]) => markCurrent(list).find((o) => o.current)!.id
@@ -2337,12 +2323,13 @@ describe('inventory: naming, versions, Software tab (S-INV-2)', () => {
     const id = await addOffice({ version: '2019', ip: '192.168.10.240' })
     assetsStore.update((l) => l.map((a) => (a.id === id ? { ...a, software: [...a.software, { ...a.software[0]!, id: 'sw-agent-office', version: '2021', source: 'agent' as const, confidence: 0.95 }] } : a)))
     renderApp(`/devices/${id}?tab=software`)
-    expect(await screen.findByText(/Also seen by: 2019 \(Manual/, undefined, T)).toBeInTheDocument()
+    // the rows render again once the device's other reads arrive: assert on the row in the document, not on the first one found
+    await waitFor(() => expect(screen.getByText(/Also seen by: 2019 \(Manual/)).toBeInTheDocument(), T)
     expect(within(screen.getByRole('table', { name: 'Software on the device' })).getAllByText('Microsoft Office')).toHaveLength(1)
     expect(screen.queryByText(/another release/)).not.toBeInTheDocument()
   })
 
-  it('PATCH software version: in place on a declared row, version checked, empty removes it; a reported row gets a correction (INV-41)', async () => {
+  it('PATCH software version: in place on a declared row, version checked, empty removes it; a reported row gets a correction, never an empty one (INV-41)', async () => {
     const id = await addOffice({ version: '2019' })
     const sid = find(id).software[0]!.id
     expect((await call('PATCH', `/devices/${id}/software/${sid}`, { version: '<b>' })).json!.error.code).toBe('bad_version')
@@ -2350,8 +2337,13 @@ describe('inventory: naming, versions, Software tab (S-INV-2)', () => {
     expect(find(id).software[0]!.version).toBe('2024')
     expect((await call('PATCH', `/devices/${id}/software/${sid}`, { version: '' })).status).toBe(200)
     expect(find(id).software[0]!.version).toBeNull()
-    const agent = assetsStore.get().find((a) => a.software.some((s) => s.source !== 'manual'))!
-    const asid = agent.software.find((s) => s.source !== 'manual')!.id
+    const agent = assetsStore.get().find((a) => a.software.some((s) => s.source !== 'manual' && s.version))!
+    const asid = agent.software.find((s) => s.source !== 'manual' && s.version)!.id
+    const cleared = await call('PATCH', `/devices/${agent.id}/software/${asid}`, { version: '' }) // a source reads it: the clear is refused, said with the reading
+    expect(cleared.status).toBe(409)
+    expect(cleared.json!.error.code).toBe('version_read')
+    expect(cleared.json!.error.message).toMatch(/is read by .*; Vedette uses what it reads\. To change it, type the version/)
+    expect(find(agent.id).software.some((s) => s.corrects === asid)).toBe(false)
     expect((await call('PATCH', `/devices/${agent.id}/software/${asid}`, { version: '1' })).status).toBe(200)
     const sw = find(agent.id).software
     expect(sw.find((s) => s.id === asid)!.version).not.toBe('1') // the reported row stays as the source read it

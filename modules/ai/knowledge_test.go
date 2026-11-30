@@ -15,7 +15,7 @@ import (
 	"github.com/knt048/vedette/modules/ai/provider"
 )
 
-// Slice 4c of WP-25: the knowledge base (S-AI-7, INV-10). The GUI mock is the contract; the upload carries the file as base64.
+// The knowledge base (S-AI-7, INV-10). The GUI mock is the contract; the upload carries the file as base64.
 
 const (
 	mdFirewall = "# Firewall changes\n\nMọi thay đổi cấu hình tường lửa phải có phiếu duyệt. Tường lửa FortiGate đặt tại phòng server tầng 2.\n"
@@ -67,8 +67,8 @@ func (a *api) count(q string) int {
 // kbRun runs one call of the job on the assigned profile and returns what the provider received.
 func (a *api) kbRun(job ai.Job, question string) provider.Request {
 	a.t.Helper()
-	_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: job, Actor: "system", Task: "Do it.", Question: question,
-		Data: []ai.DataBlock{{Kind: ai.DataLog, Source: "x", Text: "a log line"}}, Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100})
+	_, err := a.svc.RunJob(a.ctx(), ai.JobSpec{Job: job, Actor: "system", Task: "Do it.", Question: ai.Instruction(question),
+		Data: []ai.DataBlock{ai.Untrusted(ai.SourceLog, "x", "a log line")}, Schema: &provider.Schema{Name: "s", JSON: []byte(`{"type":"object"}`)}, MaxTokens: 100})
 	if err != nil {
 		a.t.Fatal(err)
 	}

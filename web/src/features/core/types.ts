@@ -5,6 +5,8 @@ import type { Role } from '@/lib/session'
 import type { ModuleId, ModuleState } from '@/lib/modules'
 
 export type GeneralSettings = z.infer<typeof C.GeneralSettings>
+export type GeneralView = z.infer<typeof C.GeneralView>
+export type OsTimeZone = z.infer<typeof C.OsTimeZone>
 export type TermsState = z.infer<typeof C.TermsState>
 
 export type SetupStatus = z.infer<typeof C.SetupStatus>
@@ -48,6 +50,7 @@ export type BoxBackup = z.infer<typeof C.BoxBackup>
 export type BoxBackups = z.infer<typeof C.BoxBackups>
 export type RestoreRun = z.infer<typeof C.RestoreRun>
 export type BackupUpload = z.infer<typeof C.BackupUpload>
+export type DataBackupUpload = z.infer<typeof C.DataBackupUpload>
 export type SetupRestoreRun = z.infer<typeof C.SetupRestoreRun>
 export type OsRebootBody = z.infer<typeof C.OsRebootBody>
 export type UpdatesState = z.infer<typeof C.UpdatesState>

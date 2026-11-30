@@ -39,12 +39,12 @@ type Config struct {
 	Risk    RiskSource
 	Modules ModuleGate // to tell whether notify is on (notify_available)
 	// BoxOwnedIPs lists the addresses the box itself answers on besides its own device (the decoy addresses of the
-	// honeypot, WP-14). Nothing observed at one of them is a device: Record and ReplaceSoftware ignore such an
+	// honeypot). Nothing observed at one of them is a device: Record and ReplaceSoftware ignore such an
 	// observation (counted, BoxOwnedSkipped) and ProtectedIPs lists the address. nil means none.
 	BoxOwnedIPs func(ctx context.Context) []netip.Addr
 	// BoxOwnedMACs lists the box's own MAC addresses: its cards and the decoys' macvlan links (vedette-host state/net). An
 	// observation at a box-owned address is the box only when it carries no MAC or one of these; a foreign MAC there is a
-	// device sitting on the decoy's address, and is recorded (WP-31 M7), so the honeypot sees the conflict and pulls the
+	// device sitting on the decoy's address, and is recorded, so the honeypot sees the conflict and pulls the
 	// decoy (INV-6). nil, or an error (the host has not answered yet), means unknown: everything at the address is dropped.
 	// fresh asks for an answer newer than the cache (a decoy added a moment ago has a MAC the cached answer lacks); the provider
 	// bounds how often that reaches the host. A MAC the cached answer does not hold is asked again with fresh before it counts.
@@ -77,6 +77,12 @@ type Config struct {
 	SNMPOf func(ctx context.Context, id string) (SNMPFact, error)
 	// AgentOf is what agent-intake says of the agent that reads a device, for the device's source rows. nil: not known.
 	AgentOf func(ctx context.Context, id string) (AgentFact, error)
+	// TLSRefusals is what the box heard from an address since its start: handshakes that ended because the client pins another
+	// certificate authority than the box's (an agent installed before a reinstall or a data purge made a new one). nil: none known.
+	TLSRefusals func(ip string) TLSRefusal
+	// TrustSince is when the certificate authority agents pin now began (the box CA's NotBefore); zero when not known. An osquery agent
+	// silent since before it cannot trust the box any more. nil: not known.
+	TrustSince func(ctx context.Context) time.Time
 	// AskAgent asks the device's agent to send its data now, after a person turned the agent on again (ChangeSources): best effort,
 	// after the commit, the actor is the person. nil: the agent's next report brings it.
 	AskAgent func(ctx context.Context, actor, id string)
@@ -111,6 +117,8 @@ type Service struct {
 	readVersion func(v string) string
 	snmpOf      func(ctx context.Context, id string) (SNMPFact, error)
 	agentOf     func(ctx context.Context, id string) (AgentFact, error)
+	tlsRefusals func(ip string) TLSRefusal
+	trustSince  func(ctx context.Context) time.Time
 	askAgent    func(ctx context.Context, actor, id string)
 	lifecycle   *lifecycle.Hooks
 	ownedHit    atomic.Int64 // observations ignored because their address is box-owned
@@ -138,7 +146,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.DB == nil || cfg.Audit == nil {
 		return nil, errors.New("inventory: New needs DB and Audit")
 	}
-	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
+	s := &Service{db: cfg.DB, audit: cfg.Audit, events: cfg.Events, kev: cfg.KEV, box: cfg.Box, boxPorts: cfg.BoxPorts, findings: cfg.Findings, risk: cfg.Risk, modules: cfg.Modules, boxOwned: cfg.BoxOwnedIPs, boxMACs: cfg.BoxOwnedMACs, decoyMAC: cfg.BoxDecoyMACs, gateway: cfg.Gateway, wazuh: cfg.WazuhAgents, declared: cfg.DeclaredOS, readVersion: cfg.OSVersion, snmpOf: cfg.SNMPOf, agentOf: cfg.AgentOf, tlsRefusals: cfg.TLSRefusals, trustSince: cfg.TrustSince, askAgent: cfg.AskAgent, lifecycle: cfg.Lifecycle, clock: cfg.Clock, zone: cfg.Zone, log: cfg.Log}
 	if s.clock == nil {
 		s.clock = time.Now
 	}

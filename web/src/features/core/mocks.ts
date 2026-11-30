@@ -2,7 +2,7 @@
 import { http, HttpResponse } from 'msw'
 import { logExportHandlers } from './logExport'
 import { API, audit, body, currentUser, fail, guard, EMAIL_RE } from '@/mocks/http'
-import { aiConfigStore, assetsStore, auditStore, emailChannelReady, findingsStore, installStore, isOn, moduleAvailable, modulesStore, orgStore, sessionStore, tempExpiry, twofaMethodOf, usersStore, type User } from '@/mocks/stores'
+import { aiConfigStore, assetsStore, auditStore, emailChannelProven, emailChannelReady, findingsStore, installStore, isOn, moduleAvailable, modulesStore, orgStore, sessionStore, tempExpiry, twofaMethodOf, usersStore, type User } from '@/mocks/stores'
 import { collection, dataMode, daysAgo, newId, nowIso, peek, resetMockDb, setDataMode } from '@/mocks/db'
 import type { Role } from '@/lib/session'
 import type { ModuleId } from '@/lib/modules'
@@ -13,12 +13,14 @@ import { cidrRange, overlapping } from '@/features/inventory/validate'
 import { osHandlers } from './osMock'
 import { networkHandlers } from './networkMock'
 import { schedulesHandlers } from './schedulesMock'
+import { canonicalZone } from '@/lib/zoneNames'
 import { connectionsHandlers } from './connectionsMock'
 import { connectorsStore } from '@/mocks/connectors'
 import { newSecret, verifyTotp } from './totp'
 import { checkCode, clearCode, issueCode, maskEmail, sentBody } from './emailCode'
 import { CIDR_RE, compareVersion, fromBase64, GUESSABLE_PASSWORD, guessablePassword, isPrivateCidr, LOCAL_RANGE_NAMES, MIN_PASSWORD, validTimeZone } from './util'
-import type { AccountSession, AdminUser, BoxBackup, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
+import { COMMUNITY_EXAMPLE } from './communityExample'
+import type { AccountSession, AdminUser, BoxBackup, RestoreRun, Advisory, AuditQuery, AuditRow, ManagedPackage, McpToken, OidcConfig, PrivacyFlow, GeneralView, SetupPayload, TermsState, UpdateAvailable, UpdateChannel, UpdateComponent, UpdateHistory, UpdateCheckError, UpdateRun, UpdatesState } from './types'
 
 const ROLES: Role[] = ['viewer', 'operator', 'admin']
 const hex = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -97,6 +99,7 @@ const setupHandlers = [
     if (b.accept_terms !== true) return fail(400, 'terms_not_accepted', TERMS_REFUSED) // the first step of the form
     const org = String(b.org ?? '').trim()
     if (org.length < 2 || org.length > 80) return fail(400, 'invalid_org', 'The organization name is 2 to 80 characters.')
+    if (b.timezone !== undefined && !validTimeZone(String(b.timezone))) return fail(400, 'invalid_timezone', 'The time zone is not a known name, for example Asia/Ho_Chi_Minh or UTC.', { field: 'timezone' })
     const a = b.admin ?? { name: '', email: '', password: '' }
     const name = String(a.name ?? '').trim()
     const email = String(a.email ?? '').trim().toLowerCase()
@@ -138,7 +141,7 @@ const setupHandlers = [
     setDataMode('clean')
     const user: User = { id: newId('u'), name, email, role: 'admin', password: String(a.password), twofa: false, created_at: nowIso(), last_login: nowIso() }
     usersStore.set([user])
-    orgStore.update((o) => ({ ...o, name: org, setup_complete: true }))
+    orgStore.update((o) => ({ ...o, name: org, setup_complete: true, timezone: b.timezone ? canonicalZone(b.timezone) : o.timezone }))
     modulesStore.set(all.map((m) => ({ ...m, enabled: m.tier === 'core' || enable.includes(m.id), enabled_at: m.tier === 'core' || enable.includes(m.id) ? nowIso() : null })))
     // The LAN ranges asked for here are the ranges of Settings › Scanning › Safety (and what Scan reads); the commitment ticked here is that page's commitment.
     inventorySettingsStore.update((st) => ({ ...st, lan_ranges: [...new Set(lan)], scope_confirmed_at: b.commitment ? nowIso() : null, scope_confirmed_by: b.commitment ? email : null }))
@@ -162,11 +165,12 @@ const generalHandlers = [
     // Who accepted is said to administrators only, as the user list is.
     return HttpResponse.json({ version: TERMS_VERSION, accepted: a && currentUser()?.role !== 'admin' ? { ...a, by: null } : a } satisfies TermsState)
   }),
+  // The mock box's operating system follows the zone at once (the real one does through its system helper).
   http.get(`${API}/core/general`, () => {
     const denied = guard('viewer')
     if (denied) return denied
     const o = orgStore.get()
-    return HttpResponse.json({ name: o.name, timezone: o.timezone })
+    return HttpResponse.json({ name: o.name, timezone: o.timezone, os_time_zone: osTimeZone(o.timezone) } satisfies GeneralView)
   }),
   http.put(`${API}/core/general`, async ({ request }) => {
     const denied = guard('admin')
@@ -175,11 +179,16 @@ const generalHandlers = [
     const name = String(b.name ?? '').trim()
     if (name.length < 2 || name.length > 80) return fail(400, 'invalid_org', 'The organization name is 2 to 80 characters.')
     if (!validTimeZone(String(b.timezone))) return fail(400, 'invalid_timezone', 'The time zone is not in the list.')
-    orgStore.update((o) => ({ ...o, name, timezone: b.timezone as string }))
-    audit('core.general', name, `time zone ${b.timezone}`)
-    return HttpResponse.json({ name, timezone: b.timezone })
+    const tz = canonicalZone(b.timezone as string) // one zone, one name, as the box stores it
+    orgStore.update((o) => ({ ...o, name, timezone: tz }))
+    audit('core.general', name, `time zone ${tz}`)
+    return HttpResponse.json({ name, timezone: tz, os_time_zone: osTimeZone(tz) } satisfies GeneralView)
   }),
 ]
+
+function osTimeZone(zone: string): GeneralView['os_time_zone'] {
+  return { state: 'in_sync', zone, message: null }
+}
 
 // ---------- My account ----------
 const sessionsStore = collection<Record<string, AccountSession[]>>('core_sessions_list', () => ({}))
@@ -207,7 +216,7 @@ const accountHandlers = [
     const denied = guard('viewer')
     if (denied) return denied
     const u = currentUser()!
-    const reason = !isOn('notify') ? 'module_off' : !emailChannelReady() ? 'channel_not_ready' : null
+    const reason = !isOn('notify') ? 'module_off' : !emailChannelProven() ? 'channel_not_ready' : null
     return HttpResponse.json({ user: { id: u.id, name: u.name, email: u.email, role: u.role, twofa: u.twofa, twofa_method: twofaMethodOf(u), created_at: u.created_at, last_login: u.last_login, sso: !!u.sso }, twofa_email: { available: reason === null, reason, sent_to: maskEmail(u.email) }, sessions: sessionsOf(u.id) })
   }),
   http.patch(`${API}/core/account`, async ({ request }) => {
@@ -271,7 +280,7 @@ const accountHandlers = [
     const u = currentUser()!
     if ((await body<{ password: string }>(request)).password !== u.password) return fail(400, 'wrong_password', 'Wrong password. The password is needed to turn on two-step sign-in.')
     if (u.twofa) return fail(409, 'already_on', 'Two-step sign-in is already on. Turn it off first to set up the other method.')
-    if (!emailChannelReady()) return fail(409, 'email_channel_not_ready', 'Email codes need the email alert channel. An administrator has to set it up and turn it on first.')
+    if (!emailChannelProven()) return fail(409, 'email_channel_not_ready', 'Email codes need a working email alert channel. An administrator has to set it up, turn it on and send a test message that succeeds.')
     const sent = issueCode(u.id)
     if ('error' in sent) return sent.error
     return HttpResponse.json(sentBody(u.email, sent))
@@ -281,7 +290,7 @@ const accountHandlers = [
     if (denied) return denied
     const u = currentUser()!
     if (u.twofa) return fail(409, 'already_on', 'Two-step sign-in is already on. Turn it off first to set up the other method.')
-    if (!emailChannelReady()) return fail(409, 'email_channel_not_ready', 'Email codes need the email alert channel. An administrator has to set it up and turn it on first.')
+    if (!emailChannelReady()) return fail(409, 'email_channel_not_ready', 'Email codes need a working email alert channel. An administrator has to set it up, turn it on and send a test message that succeeds.')
     const code = String((await body<{ code: string }>(request)).code ?? '').replace(/\s/g, '')
     const bad = checkCode(u.id, code)
     if (bad) return bad
@@ -647,7 +656,8 @@ const updStore = collection<{ channel: UpdateChannel; mode: 'auto' | 'manual'; c
   components: [comp('software', 'software', '0.9.3', null, 0), comp('host', 'software', '0.9.3', null, 0), comp('data', 'data', '20261106.08', null, 0), comp('pack-mitigation', 'content', '2026.11.04', null, 0), comp('pack-nuclei', 'content', '2026.11.05', null, 0), comp('pack-parsers', 'content', '1.4.0', null, 0)],
   history: [],
 }))
-const privacyStore = collection<{ install_id: string; telemetry: boolean; last_sent: string | null; update_check: boolean }>('core_privacy', () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: daysAgo(0, 0.7), update_check: true }),
+type PrivacyStore = { install_id: string; telemetry: boolean; last_sent: string | null; update_check: boolean; community_share?: boolean; community_feed?: boolean; community_relay?: string }
+const privacyStore = collection<PrivacyStore>('core_privacy', () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: daysAgo(0, 0.7), update_check: true }),
   () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: null, update_check: true }))
 
 const ADVISORIES: Omit<Advisory, 'status'>[] = [
@@ -663,10 +673,11 @@ function managedOf(components: UpdateComponent[], available: UpdateAvailable[]):
   const nuclei = components.find((c) => c.id === 'pack-nuclei')?.version ?? '–'
   const pending = available.some((a) => a.component === 'pack-nuclei')
   return [
-    { id: 'nmap', name: 'nmap', version: '7.95', status: 'ok' },
-    { id: 'opencanary', name: 'OpenCanary', version: '0.9.4', status: 'ok' },
-    { id: 'osquery', name: 'osquery mirror files', version: '5.12.1', status: 'ok' },
-    { id: 'nuclei', name: 'nuclei templates', version: nuclei, status: pending ? 'update_pending' : 'ok' },
+    { id: 'nuclei', name: 'nuclei', version: '3.4.10', status: 'ok' },
+    { id: 'nuclei-templates', name: 'nuclei-templates-pack', version: nuclei, status: pending ? 'update_pending' : 'ok' },
+    { id: 'opencanary', name: 'opencanary', version: '0.9.4', status: 'ok' },
+    { id: 'zap', name: 'zap', version: '2.17.0', status: 'ok' },
+    { id: 'openvas', name: 'openvas', version: '26.43.0', status: 'ok' },
   ]
 }
 
@@ -965,14 +976,26 @@ function telemetryPayload() {
   }
 }
 
+function communityView(p: PrivacyStore) {
+  const relay = p.community_relay ?? ''
+  return {
+    share: p.community_share ?? true, feed: p.community_feed ?? true, relay_url: relay,
+    last_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 12, accepted: 11, rejected: 1, message: null } : null,
+    next_due: relay ? daysAgo(-1, 0.4) : null,
+    last_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 1840, matched: 6, error: null },
+    example: COMMUNITY_EXAMPLE,
+  }
+}
+
 function privacyView() {
   const p = privacyStore.get()
+  const share = p.community_share ?? true
+  const feed = p.community_feed ?? true
   const ai = aiConfigStore.get().configured && isOn('ai')
   const flows: PrivacyFlow[] = [
     { id: 1, state: 'on', control: 'reason' },
     { id: 2, state: p.telemetry ? 'on' : 'off', control: 'switch' },
     { id: 3, state: ai ? 'on' : 'off', control: 'reason', configured: ai },
-    { id: 4, state: 'conditional', control: 'reason' },
     { id: 5, state: 'conditional', control: 'reason' },
     { id: 6, state: p.update_check ? 'on' : 'off', control: 'switch' },
     { id: 7, state: 'conditional', control: 'reason' },
@@ -989,8 +1012,10 @@ function privacyView() {
     { id: 15, state: isOn('exposure') ? 'conditional' : 'off', control: 'reason' },
     // On only while Greenbone is enabled in External exposure (the exposure mock keeps the switch)
     { id: 16, state: peek<{ enabled?: boolean }>('exp_greenbone')?.enabled ? 'on' : 'off', control: 'reason' },
+    // Shared research: sending needs a relay address (none ships), receiving its own switch; both only while findings is on
+    { id: 17, state: isOn('findings') && ((share && !!p.community_relay) || feed) ? 'on' : 'off', control: 'switch' },
   ]
-  return { flows, telemetry: { enabled: p.telemetry, last_sent: p.last_sent, payload: telemetryPayload() }, update_check: p.update_check }
+  return { flows, telemetry: { enabled: p.telemetry, last_sent: p.last_sent, payload: telemetryPayload() }, update_check: p.update_check, community: communityView(p) }
 }
 
 const privacyHandlers = [
@@ -1002,12 +1027,20 @@ const privacyHandlers = [
   http.patch(`${API}/core/privacy`, async ({ request }) => {
     const denied = guard('admin')
     if (denied) return denied
-    const b = await body<{ telemetry: boolean; update_check: boolean }>(request)
+    const b = await body<{ telemetry: boolean; update_check: boolean; community_share?: boolean; community_feed?: boolean; community_relay_url?: string }>(request)
+    let relay = b.community_relay_url
+    if (relay !== undefined) {
+      relay = relay.trim().replace(/\/+$/, '')
+      if (relay !== '' && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(\/[A-Za-z0-9._~-]+)*$/.test(relay)) return fail(400, 'invalid_relay_url', 'The relay address must be an https address on a public name (port 443), with no user name, query or fragment.')
+    }
     if (b.telemetry !== undefined && typeof b.telemetry !== 'boolean') return fail(400, 'invalid', 'The switch value must be on or off.')
     if (b.update_check !== undefined && typeof b.update_check !== 'boolean') return fail(400, 'invalid', 'The switch value must be on or off.')
     // Nothing sends the anonymous signal, so it cannot be turned on (the backend answers the same).
     if (b.telemetry === true) return fail(400, 'telemetry_unavailable', 'This version of Vedette does not send an anonymous signal, so it cannot be turned on.')
-    privacyStore.update((p) => ({ ...p, telemetry: b.telemetry ?? p.telemetry, update_check: b.update_check ?? p.update_check }))
+    privacyStore.update((p) => ({ ...p, telemetry: b.telemetry ?? p.telemetry, update_check: b.update_check ?? p.update_check, community_share: b.community_share ?? p.community_share, community_feed: b.community_feed ?? p.community_feed, community_relay: relay ?? p.community_relay }))
+    if (b.community_share !== undefined) audit('privacy.community_share', 'shared research', b.community_share ? 'on' : 'off')
+    if (b.community_feed !== undefined) audit('privacy.community_feed', 'shared research feed', b.community_feed ? 'on' : 'off')
+    if (relay !== undefined) audit('privacy.community_relay', 'shared research', relay ? `relay address ${relay}` : 'relay address cleared')
     if (b.telemetry !== undefined) audit('privacy.telemetry', 'anonymous signal', b.telemetry ? 'on' : 'off')
     if (b.update_check !== undefined) audit('privacy.update_check', 'update check', b.update_check ? 'on' : 'off')
     return HttpResponse.json(privacyView())
@@ -1076,6 +1109,8 @@ const stamp = () => new Date().toISOString().slice(0, 10)
 export const AGE_MAGIC = 'age-encryption.org/v1\n'
 /** Uploads of a password-protected file: they carried the decryption key, so step 2 needs no key file. */
 const uploadsWithKey = new Set<string>()
+/** Files uploaded on Settings -> Data, by upload id: when the backup was made and whether it carried the key. */
+const fileUploads = new Map<string, { created_at: string; key: boolean }>()
 const sha256Hex = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), (x) => x.toString(16).padStart(2, '0')).join('')
 /** Mock only: a "protected" backup is the age header line, a stanza holding the SHA-256 of the password (the box uses scrypt and
  *  really encrypts) and the archive. The mock upload compares the hash, so a wrong password is refused as on the box. */
@@ -1168,6 +1203,53 @@ const dataHandlers = [
     const run: RestoreRun = { id: newId('restore'), backup_id: src.id, backup_created_at: src.created_at, status: 'done', started_at: at, finished_at: at, user: currentUser()!.email, pre_restore_backup_id: pre.id, error: null }
     restoreRunStore.set({ run })
     audit('data.restore', src.created_at)
+    return HttpResponse.json(run, { status: 202 })
+  }),
+  // Restore from a file on a set-up box. Mock: as the first-run upload (any gzip file is a backup of the sample organization, a
+  // password-protected one carries the key); a plain file is of another box, so its secrets need the key file or the confirmation.
+  http.post(`${API}/core/data/restore/upload`, async ({ request }) => {
+    const denied = guard('admin')
+    if (denied) return denied
+    if (restoreRunStore.get().run?.status === 'running') return fail(409, 'busy', 'An update or a restore is running. Wait for it to finish, then restore.')
+    const b = new Uint8Array(await request.arrayBuffer())
+    const text = new TextDecoder().decode(b.slice(0, 200))
+    const sealed = text.startsWith(AGE_MAGIC)
+    if (sealed) {
+      const sent = request.headers.get('X-Backup-Password') ?? ''
+      if (!sent) return fail(409, 'backup_password_required', 'This backup is protected with a password. Enter the password that was set when it was downloaded.')
+      let password = ''
+      try { password = new TextDecoder().decode(Uint8Array.from(atob(sent), (c) => c.charCodeAt(0))) } catch { /* not base64: wrong */ }
+      if (text.split('\n')[2] !== await sha256Hex(password)) return fail(400, 'wrong_backup_password', 'The backup password is wrong. Enter the password that was set when the backup was downloaded.')
+    } else if (b[0] !== 0x1f || b[1] !== 0x8b) return fail(400, 'not_a_backup', 'This file is not a Vedette backup, or it is damaged or cut short. Choose the .tar.gz file that Download backup saved.')
+    const id = hex(16)
+    const created_at = daysAgo(2)
+    fileUploads.set(id, { created_at, key: sealed })
+    audit('data.restore_upload', `backup of ${created_at}`)
+    return HttpResponse.json({ id, created_at, org: 'Acme Manufacturing', users: 4, twofa_users: 1, admins_without_key: 1, secrets: 6, key_included: sealed, box_key: false })
+  }),
+  http.post(`${API}/core/data/restore/file`, async ({ request }) => {
+    const denied = guard('admin')
+    if (denied) return denied
+    const b = await body<{ upload_id?: string; confirm_data_loss?: boolean; password?: string; code?: string; key?: string; confirm_without_key?: boolean }>(request)
+    if (b.confirm_data_loss !== true) return fail(409, 'confirm_required', 'Restoring replaces everything written since the backup. Confirm to go on.')
+    const up = fileUploads.get(String(b.upload_id ?? ''))
+    if (!up) return fail(404, 'upload_unknown', 'The uploaded backup is no longer on the box (an upload is kept for an hour). Upload it again.')
+    if (b.key) {
+      let n = 0
+      try { n = atob(b.key).length } catch { /* not base64 */ }
+      if (n !== 32) return fail(400, 'invalid_key', 'This is not a Vedette decryption key file: the key file is the 32-byte file that Download decryption key saved.')
+    } else if (!up.key && b.confirm_without_key !== true) return fail(409, 'confirm_required', 'Without the decryption key the saved secrets are lost and users with two-step sign-in cannot sign in. Add the key file, or confirm to restore without it.')
+    if (restoreRunStore.get().run?.status === 'running') return fail(409, 'busy', 'An update or a restore is running. Wait for it to finish, then restore.')
+    const stepped = await stepUp(b, 'restore a backup')
+    if (stepped) return stepped
+    fileUploads.delete(String(b.upload_id))
+    const at = nowIso()
+    const imported: BoxBackup = { id: crypto.randomUUID().replace(/-/g, ''), kind: 'manual', created_at: up.created_at, size: 2_400_000, includes_key: up.key || !!b.key }
+    const pre: BoxBackup = { id: crypto.randomUUID().replace(/-/g, ''), kind: 'pre_restore', created_at: at, size: 2_400_000, includes_key: true }
+    boxBackupsStore.update((l) => [pre, imported, ...l])
+    const run: RestoreRun = { id: newId('restore'), backup_id: imported.id, backup_created_at: up.created_at, status: 'done', started_at: at, finished_at: at, user: currentUser()!.email, pre_restore_backup_id: pre.id, error: null }
+    restoreRunStore.set({ run })
+    audit('data.restore', up.created_at)
     return HttpResponse.json(run, { status: 202 })
   }),
   http.post(`${API}/core/data/key`, async ({ request }) => {

@@ -1,6 +1,7 @@
 package exposure
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net/netip"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/progress"
@@ -26,20 +28,24 @@ const (
 	RunLane = "exposure"
 )
 
-// The names of the steps of a scan's run. Settings › Scanning's engine cards read the newest ended step of each engine.
+// The names of the steps of a scan's run. Settings › Scanning's engine cards read the newest ended step of each engine. stepSurface
+// is the one step of the runs stored before the scan's steps were split (runsteps.go): a run that wrote its rows has it done.
 const (
 	stepSurface     = "Ports, names and services"
 	stepNameNuclei  = "Templates (nuclei)"
 	stepNameZAP     = "Passive web scan (ZAP)"
+	stepNameZAPAct  = "Active web scan (ZAP)"
 	stepNameOpenVAS = "OpenVAS"
 )
 
 // The engine steps of an external scan as Settings › Scanning shows them (INV-30): nuclei (the safe and the deep templates), ZAP
 // (the passive web scan) and OpenVAS.
 const (
-	StepNuclei  = "nuclei"
-	StepZAP     = "zap"
-	StepOpenVAS = "openvas"
+	StepNuclei = "nuclei"
+	StepZAP    = "zap"
+	// StepZAPActive is ZAP's active scan, after the passive one, only in a scan a person starts (INV-24).
+	StepZAPActive = "zap_active"
+	StepOpenVAS   = "openvas"
 )
 
 // How a step of a run ended, as Settings › Scanning's last_run.outcome names it.
@@ -50,9 +56,9 @@ const (
 	StepStopped = "stopped"
 )
 
-var stepEngines = []string{StepNuclei, StepZAP, StepOpenVAS}
+var stepEngines = []string{StepNuclei, StepZAP, StepZAPActive, StepOpenVAS}
 
-var stepNames = map[string]string{StepNuclei: stepNameNuclei, StepZAP: stepNameZAP, StepOpenVAS: stepNameOpenVAS}
+var stepNames = map[string]string{StepNuclei: stepNameNuclei, StepZAP: stepNameZAP, StepZAPActive: stepNameZAPAct, StepOpenVAS: stepNameOpenVAS}
 
 var stepStatus = map[string]corerun.Status{StepOK: corerun.Done, StepPartial: corerun.Partial, StepFailed: corerun.Failed, StepStopped: corerun.Stopped}
 
@@ -171,7 +177,8 @@ func (s *Service) registerRuns() error {
 	if s.cfg.Runs == nil {
 		return nil
 	}
-	return s.cfg.Runs.Register(corerun.Kind{Module: ModuleID, Name: RunKind, Lane: RunLane, Run: s.runScan})
+	// Each step of a scan counts as one unit: the run reads "3 of 8 steps" (runsteps.go).
+	return s.cfg.Runs.Register(corerun.Kind{Module: ModuleID, Name: RunKind, Lane: RunLane, Unit: "steps", Run: s.runScan})
 }
 
 // setStopCause records why the box stops run id before it asks the stop.
@@ -330,6 +337,7 @@ func (s *Service) startScan(ctx context.Context, who Actor, id, noticeVersion st
 		s.auditFailedScan(ctx, who.Email, t, err)
 		return "", nil, t, fmt.Errorf("exposure: scanning %s: %w", t.Value, err)
 	}
+	s.askGrant(ctx, runID, who.Email, t) // the press: the host's own witness of it, for the disruptive rules of the active web scan
 	return runID, x, t, nil
 }
 
@@ -427,6 +435,7 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 	defer func() {
 		s.runMu.Lock()
 		delete(s.execs, x.ID())
+		delete(s.grants, x.ID())
 		s.runMu.Unlock()
 		close(ex.done)
 	}()
@@ -450,12 +459,33 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 
 // execute is the work of one scan.
 func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, user, id string) (res corerun.Result, err error) {
+	steps := &stepLog{}
+	rs := s.newRunSteps(x, steps)
+	defer func() { // runs after the recover below: every step the run did not end is ended, by how the run ended
+		end, why, note := s.endOf(ctx, err), "", ""
+		switch {
+		case end == runStopped:
+			why = stopWhy(s.cause(x.ID()).stop())
+		case err != nil:
+			note = failNote(err)
+		}
+		rs.close(ctx, end, why, note)
+	}()
 	defer func() { // the runner parses untrusted data; a panic must end this run, not the box
 		if p := recover(); p != nil {
 			s.cfg.Log.ErrorContext(ctx, "an exposure scan panicked", "target", id, "panic", p, "stack", string(debug.Stack()))
 			err = errScanPanicked
 		}
 	}()
+	// RunIDOf: the probe log names the run. What the engines report of their progress is the note of the step it belongs to.
+	ctx = withSteps(withRunSteps(WithRunID(ctx, x.ID()), rs), steps)
+	ctx = s.withObserver(ctx, x) // the run's probe log: what each probe got, and the vantage's calibration (observe.go)
+	if progress.SinkFrom(ctx) == nil {
+		ctx = progress.WithSink(ctx, rs)
+	}
+	rs.add(ctx, stepDef{stepKeyCheck, stepNameCheck})
+	rs.start(ctx, stepKeyCheck)
+	rs.startLive(ctx)
 	if err := s.waitFeedSync(ctx); err != nil {
 		return corerun.Result{}, err
 	}
@@ -486,56 +516,78 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
+	if fresh.Deep.Problem != nil { // never a scan without the person's exclusions: the settings must be saved again first
+		err := errSettingsUnreadable(fresh)
+		s.auditFailedScan(ctx, user, t, err)
+		return corerun.Result{}, err
+	}
+	t.Deep = fresh.Deep                 // the settings as they are now, like the terms
+	mode := s.runMode(ctx, user, fresh) // never the disruptive checks in a scan the box runs by itself, or behind carrier-grade NAT; then the settings narrow
 	s.runMu.Lock()
-	ex.mode = boxMode(user, fresh.mode()) // a scan the box runs by itself never runs the disruptive checks
+	ex.mode = mode
 	s.runMu.Unlock()
 	if err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE exp_scan SET mode = ? WHERE run_id = ?`, modeWord(ex.mode), x.ID())
-		return err
+		if _, err := tx.ExecContext(ctx, `UPDATE exp_scan SET mode = ? WHERE run_id = ?`, modeWord(ex.mode), x.ID()); err != nil {
+			return err
+		}
+		return updateSummary(ctx, tx, x.ID(), func(sum *scanSummary) { sum.Settings = new(summaryOf(ex.mode, fresh.Deep)) })
 	}); err != nil {
 		return corerun.Result{}, fmt.Errorf("recording the mode of the scan: %w", err)
 	}
-	steps := &stepLog{}
-	ctx = withSteps(ctx, steps)
-	surface, _ := x.AddStep(ctx, stepSurface, 0)
-	_ = x.StartStep(ctx, surface)
+	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(t, ex.mode)+settingsNote(ex.mode, fresh.Deep))
+	head, tail := scanPlan(t.Kind, ex.mode)
+	rs.plan(ctx, head, tail, t.Kind != KindDomain) // a domain's addresses come before the rest
 	content, deep, err := s.engines(ctx, t, user, ex.mode, steps)
 	if err != nil {
-		_ = x.EndStep(context.WithoutCancel(ctx), surface, corerun.Failed, "")
-		s.recordSteps(ctx, x, steps, s.endOf(ctx, err))
 		s.auditFailedScan(ctx, user, t, s.stopErr(ctx, x.ID(), err))
 		return corerun.Result{}, s.stopErr(ctx, x.ID(), err)
 	}
 	gb, gbIP, line, err := s.planOpenVAS(ctx, t, ex.mode, user, content, deep)
 	if err != nil {
-		_ = x.EndStep(context.WithoutCancel(ctx), surface, corerun.Failed, "")
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
 	if line != "" {
 		content.NotChecked = append(content.NotChecked, NotCheckedRow{Kind: "greenbone", Text: line})
 	}
+	if err := s.reached(ctx, t, content); err != nil { // nothing answered and the box could not reach the Internet: incomplete
+		s.auditFailedScan(ctx, user, t, err)
+		return corerun.Result{}, err
+	}
 	if ctx.Err() != nil { // stopped just as it finished: nothing is stored
-		_ = x.EndStep(context.WithoutCancel(ctx), surface, corerun.Stopped, "")
-		s.recordSteps(ctx, x, steps, runStopped)
 		err := s.stopErr(ctx, x.ID(), ctx.Err())
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
+	lt := liveTarget(t, user)
+	lt.Mode = ex.mode
+	s.checkAlive(ctx, lt, &content, "writing the results")             // a port that stopped answering is lost (observe.go)
+	s.recheckMissed(ctx, t, content, s.recheckScope(ctx, lt, content)) // the ports open before that this scan missed
+	rs.start(ctx, stepKeySave)
 	wr, err := s.save(ctx, x.ID(), user, t, content, steps)
 	if err != nil {
-		_ = x.EndStep(context.WithoutCancel(ctx), surface, corerun.Failed, "")
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
+	lost := ""
+	for _, l := range wr.lines { // what the verdicts say: the run's log, its reason, and the target's lines
+		rs.logLine(ctx, corerun.Warn, l.row.Text)
+		if l.problem {
+			rs.problem(l.row.Text)
+		}
+		if l.row.Kind == "lost" {
+			lost = " " + l.row.Text + " This scan does not count as a miss of any port there."
+		}
+	}
 	ex.content, ex.vulns, ex.gaps, ex.written, ex.first = wr.final.Content, wr.final.Vulns, wr.final.VersionGaps, true, wr.first
 	s.alertNews(ctx, t, x.ID(), "", wr.first, wr.openedAt, wr.newAt)
-	_ = x.Progress(ctx, surface, 1, 1)
-	_ = x.EndStep(ctx, surface, corerun.Done, fmt.Sprintf("%d open services (%d new, %d closed), %d open issues (%d new)",
-		wr.counts.Services, wr.counts.NewServices, wr.counts.ClosedServices, wr.counts.Issues, wr.counts.NewIssues))
-	s.recordSteps(ctx, x, steps, runOn)
-	s.recordCoverage(ctx, x, wr.checked, wr.topPorts)
+	rs.end(ctx, stepKeySave, corerun.Done, fmt.Sprintf("%s (%d new, %d closed), %s (%d new).",
+		plural(wr.counts.Services, "open service"), wr.counts.NewServices, wr.counts.ClosedServices, plural(wr.counts.Issues, "open issue"), wr.counts.NewIssues)+
+		retiredText(wr.retireLines)+lost)
+	rs.record(ctx, "", runOn, "")
+	s.recordVerdicts(ctx, x, wr.verdicts)
 	s.recordNames(ctx, x, wr.probed)
+	s.recordReused(ctx, x)
 	for _, h := range content.Hosts { // what the deep scan did with each address: the rotation of the next scans reads it
 		for _, a := range h.IPs {
 			if a.Deep != "" {
@@ -544,17 +596,81 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 		}
 	}
 	ex.gbRun = GreenboneRun{State: GBRunNotRun}
-	if !gb {
-		return corerun.Result{}, nil
+	gbDeep := deep // OpenVAS gets the addresses that still answer; the disruptive step says itself why an address got nothing
+	if gb {        // the ports seen open earlier must still answer (probes.go): OpenVAS gets the ones that do
+		gb, gbIP, gbDeep = s.openVASAlive(ctx, lt, &content, gbIP, deep)
 	}
-	return s.openVASStep(ctx, x, ex, user, t, content, deep, gbIP)
+	res = corerun.Result{}
+	if !gb {
+		rs.skip(ctx, stepKeyOpenVAS, cmp.Or(line, "OpenVAS does not run in this scan."))
+		if line == notGBStarting || line == notGBLoading { // OpenVAS is on but not ready yet: the run did not do what it should have
+			rs.problem(line)
+		}
+	} else if res, err = s.openVASStep(ctx, x, ex, user, t, content, gbDeep, gbIP); err != nil {
+		return res, err
+	}
+	if ctx.Err() == nil { // last: nmap's disruptive scripts (a stop ends the run here; the step is then not reached)
+		s.disruptiveStep(ctx, x, ex, user, t, content, deep)
+	}
+	return rs.result(res), nil
+}
+
+// notRunWhy is the note of an OpenVAS step that scanned nothing: its "Not checked" lines, which say why for each address.
+func notRunWhy(not []NotCheckedRow) string {
+	var why []string
+	for _, n := range not {
+		if n.Kind == "greenbone" && n.Text != "" && !slices.Contains(why, n.Text) {
+			why = append(why, n.Text)
+		}
+	}
+	if len(why) == 0 {
+		return "OpenVAS did not scan in this run."
+	}
+	return strings.Join(why, " ")
+}
+
+// liveTarget is what the liveness checks need of t: its kind, its address, whether it was typed in, and who started the scan.
+func liveTarget(t Target, user string) ScanTarget {
+	return ScanTarget{ID: t.ID, Kind: t.Kind, Value: t.Value, User: user, Typed: t.Typed, SkipPorts: t.Deep.SkipPorts}
+}
+
+// openVASAlive is the liveness check before OpenVAS: whether it still runs, on the ports of an IP that still answer, or on the
+// addresses of a domain that still do.
+func (s *Service) openVASAlive(ctx context.Context, lt ScanTarget, c *Content, ports []int, deep []deepAddr) (bool, []int, []deepAddr) {
+	if !s.beforeEngine(ctx, lt, c, stepKeyOpenVAS, stepNameOpenVAS, "greenbone") {
+		return false, nil, nil
+	}
+	o := s.observerOf(ctx)
+	if lt.Kind == KindIP {
+		if ports = slices.DeleteFunc(ports, func(p int) bool { return o.lostPort(lt.Value, p) }); len(ports) == 0 {
+			runStepsOf(ctx).skip(ctx, stepKeyOpenVAS, "Not run. "+s.lostText(ctx, lt, o.lostOf()))
+			return false, nil, nil
+		}
+		return true, ports, deep
+	}
+	open := openPorts(*c)
+	if deep = slices.DeleteFunc(deep, func(a deepAddr) bool { return o.gone(a.ip.String(), open) }); len(deep) == 0 {
+		runStepsOf(ctx).skip(ctx, stepKeyOpenVAS, "Not run. "+s.lostText(ctx, lt, o.lostOf()))
+		return false, nil, nil
+	}
+	return true, ports, deep
 }
 
 // engines runs the runner and the engine steps of a scan and returns what they found.
 func (s *Service) engines(ctx context.Context, t Target, user string, mode ScanMode, steps *stepLog) (Content, []deepAddr, error) {
 	st := s.scanTarget(ctx, t, user, mode)
+	rs := runStepsOf(ctx)
+	s.calibrateStart(ctx, t) // the vantage: what the network answers for every address on the fixed list and the ports open before
+	rs.start(ctx, stepKeySurface)
 	content, err := s.scanRunner().Scan(ctx, st)
 	content.Hosts = clearDeep(content.Hosts) // The deep state of a run is exposure's own, never the runner's
+	content = dropSkipped(st, content)       // the ports this target's settings skip are not observed (no verdict, no engine)
+	if err == nil {
+		content = s.dropPathPorts(ctx, content) // INV-44: a port the box's own network answers for any address is not the target's
+	}
+	if err == nil {
+		rs.end(ctx, stepKeySurface, corerun.Done, surfaceNote(st.Kind, content))
+	}
 	deepDomain := st.Kind == KindDomain && st.Mode.Full
 	if err == nil {
 		content, err = s.identify(ctx, st, content) // INV-19: service identification of the box's own IP, and what was checked
@@ -570,17 +686,36 @@ func (s *Service) engines(ctx context.Context, t Target, user string, mode ScanM
 		}
 	}
 	if err == nil {
-		content, err = s.webPassive(ctx, byName(st), content) // INV-24: passive web scan of the services that answered HTTP
+		rs.addTail(ctx)
+		if deepDomain { // a domain's templates ran in the steps of its addresses: this step says what they did
+			rs.start(ctx, stepKeyNuclei)
+		}
+		rs.settle(ctx, stepKeyNuclei, content, "templates")
+		rs.start(ctx, stepKeyZAP)
+		content, err = s.webPassive(ctx, byName(st), content, st) // INV-24: passive web scan of the services that answered HTTP
 	}
 	if err == nil {
 		steps.close(StepZAP)
+		rs.settle(ctx, stepKeyZAP, content, "web")
+		rs.start(ctx, stepKeyZAPActive)
+		content, err = s.webActive(ctx, st, content) // INV-24: the active scan of those pages, in a person's scan of an accepted target (the terms' mode, not the by-name scope)
+	}
+	if err == nil {
+		steps.close(StepZAPActive)
+		rs.settle(ctx, stepKeyZAPActive, content, "web_active")
 	}
 	return content, deep, err
 }
 
 // scanTarget is what the runner and the engines are told about t.
 func (s *Service) scanTarget(ctx context.Context, t Target, user string, mode ScanMode) ScanTarget {
-	st := ScanTarget{ID: t.ID, Kind: t.Kind, Value: t.Value, User: user, Mode: mode, Typed: t.Typed}
+	st := ScanTarget{ID: t.ID, Kind: t.Kind, Value: t.Value, User: user, Mode: mode, Typed: t.Typed,
+		SkipPorts: t.Deep.SkipPorts, SkipPaths: t.Deep.SkipPaths, Gentle: t.Deep.Gentle(), Groups: t.Deep.Groups()}
+	if at, err := s.executorProof(ctx, t); err != nil { // fail closed: the executors check the address themselves
+		s.cfg.Log.ErrorContext(ctx, "exposure: reading the proof the executors get failed", "target", t.Value, "error", err)
+	} else {
+		st.ProvenAt = at
+	}
 	if t.Kind == KindDomain {
 		plan, err := namePlan(ctx, s.cfg.DB.Reader(), t)
 		if err != nil { // fail closed: the target's own name only
@@ -617,7 +752,7 @@ func (s *Service) planOpenVAS(ctx context.Context, t Target, mode ScanMode, user
 	}
 	var ports []int
 	if ip, perr := netip.ParseAddr(st.Value); gb && st.Kind == KindIP && perr == nil {
-		ports = gbPorts(c.Ports, ip)
+		ports = gbPorts(c.Ports, ip, st.SkipPorts)
 		if l := gbPortsLine(ports); l != "" { // no open port to check: OpenVAS is not started at all
 			gb, line = false, l
 		}
@@ -631,11 +766,10 @@ func (s *Service) planOpenVAS(ctx context.Context, t Target, mode ScanMode, user
 // save writes the rows of a scan (writeScan) and publishes what changed.
 func (s *Service) save(ctx context.Context, runID, user string, t Target, c Content, steps *stepLog) (written, error) {
 	at := s.clock()
+	answered := c.Answered // the runner's report of resets: a probe of this run, not text from a target
 	c = unresolvedLine(sanitize(c))
+	c.Answered = answered
 	c.AdminPanels = applianceAdmins(c.AdminPanels, c.Ports, c.Services) // an appliance's admin page on any port
-	m := vulnSet{Content: c, ID: runID}
-	ranMatch := s.withVulns(ctx, &m)
-	c = m.Content // with the comparison's lines, and without the web alerts Vedette's rule list treats as noise
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
 	defer cancel()
 	prevOpen, err := servicesOf(wctx, s.cfg.DB.Reader(), t.ID, true)
@@ -650,20 +784,46 @@ func (s *Service) save(ctx context.Context, runID, user string, t Target, c Cont
 	for _, x := range prevOpen {
 		prevPorts = append(prevPorts, PortRow{IP: x.IP, Port: x.Port})
 	}
-	checked, gone := s.coverage(wctx, user, t, c, prevPorts, prevHosts)
-	w := scanWrite{target: t, runID: runID, user: user, at: at, c: c, vulns: m.Vulns, first: s.baseline(wctx, t.ID, runID),
-		checked: checked, gone: gone, ran: engineSet{EngineNuclei: steps.ran(StepNuclei), EngineZAP: steps.ran(StepZAP), EngineMatch: ranMatch}}
+	// The verdicts of the run (observe.go): what each address and port is, from what every probe got; and the lines they say.
+	cov := s.coverage(wctx, user, t, c, prevPorts, prevHosts)
+	st := liveTarget(t, user)
+	if mode, ok := s.modeOf(runID); ok {
+		st.Mode = mode
+	}
+	o := s.observation(wctx, st, c, cov, prevPorts)
+	vs := verdicts(o)
+	lines := vantageLines(o, vs, s.boxPublicIP(wctx))
+	for _, l := range lines {
+		c.NotChecked = append(c.NotChecked, l.row)
+	}
+	m := vulnSet{Content: c, ID: runID}
+	ranMatch := s.withVulns(ctx, &m)
+	c = m.Content // with the comparison's lines, and without the web alerts Vedette's rule list treats as noise
+	reused, reusedAt := s.observerOf(ctx).reusedWrite()
+	w := scanWrite{target: t, runID: runID, user: user, at: at, c: c, vulns: m.Vulns, first: s.baseline(wctx, t.ID, runID), verdicts: vs, reused: reused, reusedAt: reusedAt,
+		gone: cov.gone, ran: engineSet{EngineNuclei: steps.ran(StepNuclei), EngineZAP: steps.ran(StepZAP) || steps.ran(StepZAPActive), EngineMatch: ranMatch}}
 	var out written
 	err = s.write(wctx, func(tx *sql.Tx, emit func(string, any)) error {
 		var err error
 		if out, err = s.writeScan(wctx, tx, w); err != nil {
 			return err
 		}
-		out.final, out.checked, out.first = m, checked, w.first
+		m.NotChecked = append(lineRows(out.retireLines), m.NotChecked...) // first, as in the summary
+		out.final, out.first, out.verdicts, out.lines = m, w.first, vs, append(slices.Clone(out.retireLines), lines...)
 		emit(EventScanWritten, ScanWrittenEvent{TargetID: t.ID, RunID: runID, At: store.FormatTS(at), First: w.first, Counts: out.counts, Opened: nz(out.openedAt), NewIssues: nz(out.newAt)})
 		return nil
 	})
 	return out, err
+}
+
+// modeOf is the mode of run id as this process runs it; false when it does not run it.
+func (s *Service) modeOf(id string) (ScanMode, bool) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	if x := s.execs[id]; x != nil {
+		return x.mode, true
+	}
+	return ScanMode{}, false
 }
 
 // baseline says this scan (run runID) is the first of target id: no earlier scan of it wrote its results, and it holds no rows (a child
@@ -692,13 +852,13 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	mode := ex.mode
 	started := s.clock().Format("2006-01-02T15:04:05.000Z")
 	ex.gbRun = GreenboneRun{State: GBRunRunning, StartedAt: &started}
-	seq, _ := x.AddStep(ctx, stepNameOpenVAS, 0)
-	_ = x.StartStep(ctx, seq)
+	rs := runStepsOf(ctx)
+	rs.start(ctx, stepKeyOpenVAS)
 	st := s.scanTarget(ctx, t, user, mode)
 	var o gbOutcome
 	var err error
-	if st.Kind == KindDomain {
-		o, err = s.greenboneDomain(ctx, st, deep, c.Ports)
+	if st.Kind == KindDomain { // not on a port that stopped answering earlier in the run (probes.go)
+		o, err = s.greenboneDomain(ctx, st, deep, slices.DeleteFunc(slices.Clone(c.Ports), func(p PortRow) bool { return s.lostPort(ctx, p.IP, p.Port) }))
 	} else {
 		o, err = s.greenboneStep(ctx, st, ports)
 	}
@@ -738,7 +898,7 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	})
 	if werr != nil { // its results are not stored: the step and the run say so, never done
 		s.cfg.Log.ErrorContext(wctx, "exposure: storing OpenVAS's results failed", "target", t.Value, "error", werr)
-		_ = x.EndStep(wctx, seq, corerun.Failed, clipText("External scan of "+t.Value+": OpenVAS's results could not be stored", 500))
+		rs.end(wctx, stepKeyOpenVAS, corerun.Failed, "OpenVAS's results could not be stored.")
 		return corerun.Result{Status: corerun.Partial, Error: "OpenVAS's results could not be stored"}, nil
 	}
 	s.alertNews(wctx, t, x.ID(), stepOpenVAS, ex.first, nil, fresh)
@@ -746,7 +906,17 @@ func (s *Service) openVASStep(ctx context.Context, x *corerun.Exec, ex *scanExec
 	if s, ok := stepStatus[outcome]; ok {
 		st2 = s
 	}
-	_ = x.EndStep(wctx, seq, st2, clipText("External scan of "+t.Value+": "+text, 500))
+	for _, m := range o.missed { // due and never got going (queued, ended before it scanned, not available, no probe log): the run did not do what it should have
+		rs.problem(m)
+	}
+	switch {
+	case o.state == GBRunNotRun && len(o.missed) > 0: // it scanned nothing and should have: failed, with its lines as why
+		rs.end(wctx, stepKeyOpenVAS, corerun.Failed, notRunWhy(o.not))
+	case o.state == GBRunNotRun: // nothing to scan, or a refusal (gate, terms, own IP, domain fence): skipped, with its lines as why
+		rs.skip(wctx, stepKeyOpenVAS, notRunWhy(o.not))
+	default:
+		rs.end(wctx, stepKeyOpenVAS, st2, text)
+	}
 	if err != nil || ctx.Err() != nil {
 		ex.err = s.stopErr(ctx, x.ID(), err)
 		return corerun.Result{Status: corerun.Partial, Error: "OpenVAS did not finish"}, nil
@@ -823,6 +993,32 @@ func (s *Service) endOf(ctx context.Context, err error) int {
 	return runEnded
 }
 
+// failNote is the note of the step a run's error ended: the reason a person can read, never the box's own error text.
+func failNote(err error) string {
+	var ae *APIError
+	switch {
+	case errors.As(err, &ae):
+		return ae.Message
+	case errors.Is(err, errScanPanicked):
+		return "The scan stopped because of an error on the box."
+	}
+	return "The scan stopped because of an error on the box, so nothing was saved."
+}
+
+// surfaceNote is what the surface step found: an IP's open common ports, a domain's names.
+func surfaceNote(k Kind, c Content) string {
+	if k == KindDomain {
+		addrs := map[string]bool{}
+		for _, h := range c.Hosts {
+			for _, a := range h.IPs {
+				addrs[a.IP] = true
+			}
+		}
+		return fmt.Sprintf("%s found, on %s.", plural(len(c.Hosts), "name"), nouns(len(addrs), "address", "addresses"))
+	}
+	return fmt.Sprintf("%s open of the commonly exposed ones.", plural(len(c.Ports), "port"))
+}
+
 // errScanPanicked is the error of a run a panic ended: an error of the box, never a stop.
 var errScanPanicked = errors.New("exposure: the scan panicked")
 
@@ -845,6 +1041,7 @@ func (s *Service) waitFeedSync(ctx context.Context) error {
 	if !busy || ch == nil {
 		return nil
 	}
+	runStepsOf(ctx).say(stepKeyCheck, "Waiting for OpenVAS's feed update to finish: it holds the box's one scan slot.")
 	select {
 	case <-ch:
 		return nil
@@ -968,6 +1165,7 @@ func (s *Service) ModuleSwitched(enabled bool) {
 		return
 	}
 	s.GreenboneAtStart(s.bg)
+	go s.PrepareEngines(s.bg) // the engines' images, so the first scan does not find them missing
 }
 
 // Close ends the shutdown of the box: no new scan is queued, and OpenVAS's start and feed update end. The run manager ends the scan
@@ -1016,7 +1214,7 @@ func (s *Service) EngineRuns(ctx context.Context) (map[string]EngineRun, error) 
 		var note sql.NullString
 		err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT r.id, coalesce(r.subject_label, ''), st.ended_at, st.status, st.note FROM core_run_step st
 			JOIN core_run r ON r.id = st.run_id JOIN exp_scan x ON x.run_id = r.id WHERE r.module = ? AND r.kind = ? AND st.name = ? AND st.ended_at IS NOT NULL
-			ORDER BY st.ended_at DESC LIMIT 1`, ModuleID, RunKind, stepNames[engine]).Scan(&r.RunID, &r.Target, &r.At, &status, &note)
+			AND st.status <> 'skipped' ORDER BY st.ended_at DESC LIMIT 1`, ModuleID, RunKind, stepNames[engine]).Scan(&r.RunID, &r.Target, &r.At, &status, &note)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -1024,6 +1222,9 @@ func (s *Service) EngineRuns(ctx context.Context) (map[string]EngineRun, error) 
 			return nil, fmt.Errorf("exposure: reading the engines' last runs: %w", err)
 		}
 		r.Engine, r.Text = engine, note.String
+		if !strings.HasPrefix(r.Text, "External scan of ") { // the step's own note, as the run page shows it
+			r.Text = clipText("External scan of "+r.Target+": "+r.Text, maxLineText)
+		}
 		for o, st := range stepStatus {
 			if string(st) == status {
 				r.Outcome = o
@@ -1035,33 +1236,6 @@ func (s *Service) EngineRuns(ctx context.Context) (map[string]EngineRun, error) 
 		out[engine] = r
 	}
 	return out, nil
-}
-
-// recordSteps writes the engine steps of the run that ended and were not written yet (INV-30): nuclei and ZAP once they are done
-// (end runOn), and every step left when the run ends. A failure is logged.
-func (s *Service) recordSteps(ctx context.Context, x *corerun.Exec, l *stepLog, end int) {
-	why := ""
-	if end == runStopped {
-		why = stopWhy(s.cause(x.ID()).stop())
-	}
-	var target string
-	if r, err := x.Run(context.WithoutCancel(ctx)); err == nil && r.Subject != nil {
-		target = r.Subject.Label
-	}
-	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), saveTimeout)
-	defer cancel()
-	for _, r := range l.rows(x.ID(), target, s.clock(), end, why) {
-		seq, err := x.AddStep(wctx, stepNames[r.Engine], 0)
-		if err == nil {
-			err = x.StartStep(wctx, seq)
-		}
-		if err == nil {
-			err = x.EndStep(wctx, seq, stepStatus[r.Outcome], clipText(r.Text, 500))
-		}
-		if err != nil {
-			s.cfg.Log.ErrorContext(wctx, "exposure: recording an engine step failed", "run", x.ID(), "engine", r.Engine, "error", err)
-		}
-	}
 }
 
 // recordNames writes, as items of the run, the names the scan probed (kind name, the id of the name's row, outcome probed): the count of
@@ -1082,32 +1256,6 @@ func (s *Service) recordNames(ctx context.Context, x *corerun.Exec, probed map[s
 
 // itemName is the kind of a run item that names a name the scan probed.
 const itemName = "name"
-
-// recordCoverage writes, as items of the run, which ports the scan probed on each address it reached, and each open service outside
-// the fixed list its service step probed (topPorts, kind itemPort): the next scan closes a service only when this one, which probed
-// it, missed it too (INV-22). A failure is logged: the next scan then waits one scan more.
-func (s *Service) recordCoverage(ctx context.Context, x *corerun.Exec, checked map[string]string, topPorts []string) {
-	ips := make([]string, 0, len(checked))
-	for ip := range checked {
-		ips = append(ips, ip)
-	}
-	slices.Sort(ips)
-	for _, ip := range ips {
-		if err := x.AddItem(ctx, corerun.Item{SubjectKind: "address", SubjectID: ip, Label: ip, Outcome: checked[ip]}); err != nil {
-			s.cfg.Log.WarnContext(ctx, "exposure: recording what a scan checked", "run", x.ID(), "address", ip, "error", err)
-		}
-	}
-	items := make([]corerun.Item, 0, len(topPorts))
-	for _, k := range topPorts {
-		items = append(items, corerun.Item{SubjectKind: itemPort, SubjectID: k, Label: k, Outcome: coverTop})
-	}
-	if len(items) == 0 {
-		return
-	}
-	if err := x.AddItems(ctx, items...); err != nil {
-		s.cfg.Log.WarnContext(ctx, "exposure: recording the ports a scan's service step checked", "run", x.ID(), "error", err)
-	}
-}
 
 // deepHistory is when each address of target id was last deep-scanned and last taken in turn by a scan (the run items of the
 // deep scan), for the rotation of the addresses past the cap.

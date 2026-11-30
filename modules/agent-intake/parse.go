@@ -1,9 +1,11 @@
 package agentintake
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -40,11 +42,12 @@ var columns = map[string][]string{
 	"os_version":   {"name", "version", "major", "minor", "patch", "build", "platform", "arch"},
 	"system_info":  {"hostname", "hardware_vendor", "hardware_model"},
 	"interfaces":   {"mac", "address"},
-	"deb_packages": {"name", "version", "arch", "source"},
+	"deb_packages": {"name", "version", "arch", "source", "maintainer", "homepage", "archive", "repo"},
 	"kernel_info":  {"version"}, // the running kernel release
-	"rpm_packages": {"name", "version", "release", "arch", "epoch"},
-	// sql_setup: the key of a SQL Server instance's PatchLevel row the programs query reads with the list; '' on a program
-	"programs":    {"name", "version", "publisher", "install_date", "sql_setup"},
+	"rpm_packages": {"name", "version", "release", "arch", "epoch", "vendor", "packager", "url"},
+	// reg_key: the registry key of a version value the programs query reads with the list (programsQuery); '' on a program.
+	// sql_setup is its name in the query before .NET's values were read (a node on its last config until it fetches this one).
+	"programs":    {"name", "version", "publisher", "install_date", "reg_key", "sql_setup"},
 	"os_revision": {"name", "version", "revision", "arch"}, // Windows's update revision
 	// the listening sockets and their program (INV-22)
 	"listening_ports":         {"port", "protocol", "address", "name"},
@@ -53,11 +56,18 @@ var columns = map[string][]string{
 
 // reporterColumns are the lists only the package reporter sends (scripts/osquery.sh, a POSIX sh script for systems osquery does not run on); they
 // are not scheduled queries. apk_packages carries the full apk release ("10.2_p1-r1") and its origin (the source package Alpine's data is keyed
-// by); pacman_packages the version pacman prints. The reporter's deb_packages and rpm_packages are the osquery tables' own columns.
+// by); pacman_packages the version pacman prints. The reporter's deb_packages and rpm_packages are the osquery tables' columns, with more of
+// who built each package (pkgMetaColumns).
 var reporterColumns = map[string][]string{
 	"apk_packages":    {"name", "version", "arch", "origin"},
 	"pacman_packages": {"name", "version", "arch"},
 }
+
+// pkgMetaColumns are the columns of a deb or rpm row that say who built the package (core/observe PkgMeta). osquery's deb_packages query
+// sends only the domain of the maintainer's address, its rpm_packages query the vendor (schedule.go); the package reporter adds the label
+// and host of the apt archive whose list holds the installed version, the homepage, and an rpm's packager and URL. They are evidence about
+// the package, not the package: a value that is not clean is blanked and the row is kept.
+var pkgMetaColumns = []string{"maintainer", "homepage", "archive", "repo", "vendor", "packager", "url"}
 
 // cleanValue trims a text from a node and reports whether it can be kept: valid UTF-8, at most max runes, no control or invisible
 // character (the same rule as the inventory's cleanText, with core/observe.Ignorable for the invisible ones). Empty is clean.
@@ -222,7 +232,7 @@ func (in *logIn) readEvent(item oas.InventoryPostIntakeOsqueryLogReqDataItem) {
 		r, ok := readRow(raw, cols, blank)
 		if !ok {
 			in.dropped++
-			if blank != "" { // a listening row that could not be read: the list is not whole (INV-22, #933 review r2 M1)
+			if wholeList[ev.Name] { // a listening row that could not be read: the list is not whole (INV-22, #933 review r2 M1)
 				in.truncated[ev.Name] = true
 			}
 			continue
@@ -230,6 +240,10 @@ func (in *logIn) readEvent(item oas.InventoryPostIntakeOsqueryLogReqDataItem) {
 		if len(rows) >= limit {
 			in.truncated[ev.Name] = true
 			break
+		}
+		if old, ok := r["sql_setup"]; ok {
+			r["reg_key"] = cmp.Or(r["reg_key"], old)
+			delete(r, "sql_setup")
 		}
 		rows = append(rows, r)
 	}
@@ -260,13 +274,17 @@ func readEvent(item oas.InventoryPostIntakeOsqueryLogReqDataItem, ev *event) boo
 	return true
 }
 
-// blankable is, per query, the column whose bad value is blanked instead of dropping the row (INV-22, #933 review L3): a program
-// name is chosen by whoever starts the process, and a name with a control character must not hide the port it listens on.
-var blankable = map[string]string{"listening_ports": "name", "listening_ports_windows": "name"}
+// blankable is, per query, the columns whose bad value is blanked instead of dropping the row: a program name is chosen by whoever
+// starts the process, and a name with a control character must not hide the port it listens on (INV-22, #933 review L3); a package's
+// maintainer, homepage or vendor is the packager's text, and must not hide the package (pkgMetaColumns).
+var blankable = map[string][]string{"listening_ports": {"name"}, "listening_ports_windows": {"name"}, "deb_packages": pkgMetaColumns, "rpm_packages": pkgMetaColumns}
+
+// wholeList are the queries whose list is not whole when one of its rows could not be read (INV-22, #933 review r2 M1).
+var wholeList = map[string]bool{"listening_ports": true, "listening_ports_windows": true}
 
 // readRow keeps the allow-listed columns of one row; false when one of them is not a string or not clean, except the blank
-// column, which is then "".
-func readRow(raw map[string]json.RawMessage, cols []string, blank string) (row, bool) {
+// columns, which are then "".
+func readRow(raw map[string]json.RawMessage, cols, blank []string) (row, bool) {
 	r := make(row, len(cols))
 	for _, c := range cols {
 		v, ok := raw[c]
@@ -275,7 +293,7 @@ func readRow(raw map[string]json.RawMessage, cols []string, blank string) (row, 
 		}
 		var s string
 		if json.Unmarshal(v, &s) != nil {
-			if c == blank {
+			if slices.Contains(blank, c) {
 				r[c] = ""
 				continue
 			}
@@ -283,7 +301,7 @@ func readRow(raw map[string]json.RawMessage, cols []string, blank string) (row, 
 		}
 		s, ok = cleanValue(s, maxValue)
 		if !ok {
-			if c == blank {
+			if slices.Contains(blank, c) {
 				r[c] = ""
 				continue
 			}

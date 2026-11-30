@@ -214,7 +214,7 @@ func confirmWrongCodes(t *testing.T, env *authtest.Env, userID string, secret []
 	return err
 }
 
-// Review of WP-04b part 2 (M2): a holder of any session of the account could try every 6-digit code at
+// A holder of any session of the account could try every 6-digit code at
 // network speed while the key was pending (three codes are valid at any time) and so turn two-step on and end
 // the owner's sessions. Five wrong codes now drop the pending key, like an emailed code.
 func TestConfirmTOTPDropsThePendingKeyAfterFiveWrongCodes(t *testing.T) {
@@ -245,7 +245,7 @@ func TestConfirmTOTPDropsThePendingKeyAfterFiveWrongCodes(t *testing.T) {
 	}
 }
 
-// Review of WP-04b part 2 (M2): every confirm code is a guess on the account's two-step limiter (the one
+// Every confirm code is a guess on the account's two-step limiter (the one
 // of sign-in codes), so restarting the key with the password does not reset it.
 func TestConfirmTOTPGuessesShareTheAccountsTwoStepLimiter(t *testing.T) {
 	t.Parallel()
@@ -328,5 +328,31 @@ func TestConsoleReset(t *testing.T) {
 	}
 	if _, err := env.Login(t, admin.Email, ""); err == nil {
 		t.Fatal("the old password still signs in")
+	}
+}
+
+// Email two-step sign-in can be chosen only when the mailer has shown it sends (ProvenMailer); an account that already uses it
+// still signs in with a code while the channel is merely available.
+func TestEmailEnrolmentNeedsAProvenChannel(t *testing.T) {
+	t.Parallel()
+	env := authtest.New(t)
+	u := env.User(t, "ann@acme.example", routes.Viewer)
+	ctx := t.Context()
+	env.Mailer.SetAvailable(true)
+	env.Mailer.SetProven(false)
+	if env.Svc.Codes.Choosable(ctx) || !env.Svc.Codes.Available(ctx) {
+		t.Fatal("an unproven channel: available but not choosable")
+	}
+	_, err := env.Svc.StartEmail2FA(ctx, u.ID, "", authtest.Password)
+	wantAPI(t, err, 409, "email_channel_not_ready")
+	if n := len(env.Mailer.Sent()); n != 0 {
+		t.Fatalf("%d codes sent through an unproven channel", n)
+	}
+	env.Mailer.SetProven(true)
+	if !env.Svc.Codes.Choosable(ctx) {
+		t.Fatal("a proven channel is choosable")
+	}
+	if _, err := env.Svc.StartEmail2FA(ctx, u.ID, "", authtest.Password); err != nil {
+		t.Fatal(err)
 	}
 }

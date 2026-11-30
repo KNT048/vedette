@@ -5,13 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/store"
-	"github.com/knt048/vedette/core/versionscheme"
 	"github.com/knt048/vedette/core/winrel"
 )
 
@@ -42,7 +42,9 @@ func storedLine(id string) string {
 //   - every finding of the device that was detected until now, whose CVE is in vulns and that this match no longer detects, goes
 //     away the way the data says (goneVia): a safe check's proof or a person's confirmation holds against data alone (Transition);
 //   - the device's questions become those of qm (the match of the whole list).
-func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []Vuln, judged map[string]bool, m, qm MatchResult, existing []Finding, now time.Time, emit func(string, any)) (UpsertResult, error) {
+//
+// shadow: m is a match that recorded the closing gate's shadow; each finding it closes as gone then records the gate's answer too.
+func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []Vuln, judged map[string]bool, m, qm MatchResult, existing []Finding, now time.Time, emit func(string, any), shadow bool) (UpsertResult, error) {
 	var res UpsertResult
 	byKey := make(map[string]Finding, len(existing))
 	for _, f := range existing {
@@ -114,6 +116,44 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			}
 		}
 	}
+	// what a check of a question's advisories decided: a finding the vendor's advisory proves, a finding a person confirmed from an AI
+	// proposal (checkedDetections); the other questions stay questions
+	qs := deviceQuestions(a, qm)
+	keyQuestions(qs, lines, byCVE)
+	dets, qs, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
+	if err != nil {
+		return res, err
+	}
+	for _, k := range slices.Sorted(maps.Keys(dets)) {
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		d := dets[k]
+		f, ok := byKey[k]
+		if !ok {
+			cve, _, _ := strings.Cut(k, "\x1f")
+			f = Finding{ID: store.NewID("f"), AssetID: a.ID, CVE: cve}
+		} else if s.rates() {
+			d.Urgency = 0
+		}
+		g, evs, err := s.step(ctx, tx, f, !ok, Trigger{Kind: TrDetected, At: now, Detection: d}, emit)
+		if err != nil {
+			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
+		}
+		switch {
+		case !ok:
+			res.Created = append(res.Created, g.ID)
+			if Announced(g) {
+				emit(EventCreated, CreatedEvent{FindingID: g.ID, AssetID: g.AssetID, CVE: g.CVE, Severity: SeverityHigh, Basis: BasisVersion})
+			}
+		default:
+			res.Touched++
+			if slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvReopened }) {
+				res.Reopened++
+			}
+		}
+	}
 	// each closed finding takes the proof of its own (CVE, software line): a device with two lines of one product for a CVE has a
 	// sentence per line, and one line's sentence ("this device has 9.6p1") is never the other line's closing note
 	proofs := map[string]Match{}
@@ -123,7 +163,10 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 	}
 	for _, f := range existing {
-		if seen[lineKey(f.CVE, f.SoftwareID)] || !judged[f.CVE] || !f.Detected {
+		// open means detected: an open finding the match no longer detects (one reopened before Transition closed such a reopen) closes
+		// now, also when the pass no longer reads its CVE (it left the catalogue)
+		stale := f.State == StateOpen && !f.Detected
+		if seen[lineKey(f.CVE, f.SoftwareID)] || !judged[f.CVE] && !stale || !f.Detected && !stale {
 			continue
 		}
 		via, from, to, by, corrected := goneVia(a, lines, f, proofs) // a safe check's proof or a person's confirmation holds against data alone (Transition)
@@ -134,9 +177,13 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		if slices.ContainsFunc(evs, func(e Event) bool { return e.Kind == EvHandled }) {
 			res.Closed++
+			if shadow { // the closing gate's answer in shadow: recorded, never read here
+				p, hasProof := proofs[lineKey(f.CVE, f.SoftwareID)]
+				s.covers.recordGone(gateGoneOf(a, lines, vulns, f, via, via == ViaDataCorrected && corrected && by != "", p, hasProof))
+			}
 		}
 	}
-	if err := replaceQuestions(ctx, tx, a.ID, deviceQuestions(a, qm), now); err != nil {
+	if err := replaceQuestions(ctx, tx, a.ID, qs, now); err != nil {
 		return res, err
 	}
 	n, err := countQuestions(ctx, tx, a.ID)
@@ -161,7 +208,7 @@ func deviceLines(a Asset) map[string]line {
 		if _, ok := out[s.ID]; ok || s.ID == "" {
 			continue
 		}
-		out[s.ID] = line{sw: s, reading: readingOf(s, newSWInfo(s, a.OS))}
+		out[s.ID] = line{sw: s, reading: readingOf(s, swInfoOn(s, a))}
 	}
 	if os, _, ok := deviceOS(a); ok {
 		out[""] = line{sw: os, reading: readingOf(os, newSWInfo(os, ""))}
@@ -192,7 +239,7 @@ func detectionOf(x Match, lines map[string]line) Detection {
 	switch {
 	case x.Basis == BasisScan:
 		d.Basis, d.Verified, d.RangeOrigin = DetectScan, VerifiedScan, RangeScan
-	case pkg != "": // the match compared a distribution's package release, whoever read it
+	case pkg != "" && !x.upstream: // the match compared a distribution's package release, whoever read it (not NVD's upstream ranges)
 		d.Basis, d.RangeOrigin, d.MatchedVersion = DetectPackage, RangeDistro, pkg
 	case src == "manual":
 		d.Basis = DetectStatement
@@ -203,8 +250,12 @@ func detectionOf(x Match, lines map[string]line) Detection {
 	}
 	if d.Verified == "" {
 		d.Verified = VerifiedNo
-		if ev.deviceStated() {
+		switch {
+		case ev.Identity != nil: // a chosen product (the AI's or the package metadata's, aiGuard): the device states its version, not that the CVE is about it
+		case ev.deviceStated():
 			d.Verified = VerifiedDevice
+		case x.Basis == BasisVersion && d.entryConfirms(): // the version a person entered is inside the range: their word
+			d.Verified = VerifiedPerson
 		}
 	}
 	return d
@@ -224,8 +275,13 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 	}
 	d.Fix = FixOf(a, l.sw, v)
 	if d.Basis != DetectScan && d.Basis != DetectPackage {
-		if r, ok := schemeJudge(a, l.sw, newSWInfo(l.sw, a.OS), v); ok && r.origin != "" { // the vendor's rows decided it
+		in := swInfoOn(l.sw, a)
+		if lineJudge(a, l.sw, in, v).decides() { // a vendor's release-line statement decided it (M-13)
+			d.RangeOrigin = RangeVendorLine
+		} else if r, ok := schemeJudge(a, l.sw, in, v); ok && r.origin != "" { // the vendor's rows decided it
 			d.RangeOrigin = r.origin
+		} else if d.RangeOrigin == RangeNVD && recordDecided(in, v) {
+			d.RangeOrigin = RangeCNA
 		}
 	}
 	if d.ProductKey == "" {
@@ -239,6 +295,7 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //     (they updated the software and said so), unless the reading is a person's correction of what a source reads (a wrong version
 //     corrected, nothing changed on the device): data_corrected, corrected;
 //   - the distribution's fixed package release proves it: distro_fixed;
+//   - a person said the software is not the product the AI chose for it ("Not this product"): data_corrected, corrected, by that person;
 //   - anything else (range data changed, an answer about the platform): data_corrected.
 func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match) (via Via, from, to, by string, corrected bool) {
 	l, ok := lines[f.SoftwareID]
@@ -253,11 +310,17 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match)
 		}
 		return ViaDataCorrected, "", "", "", false
 	}
-	cur := l.reading.Version
-	if l.reading.Pkg != "" { // a line with a package release is matched on it (detectionOf, scanLine): whatever the basis
-		cur = l.reading.Pkg
+	if by := identityRejectedBy(a, f); by != "" {
+		return ViaDataCorrected, "", "", by, true // a person's correction of the AI's identification: theirs, not Vedette's
 	}
-	if moved(f.MatchedVersion, cur) {
+	cur, pkg := l.reading.Version, false
+	// a line with a package release is matched on it (detectionOf, scanLine): whatever the basis, except the device's version read
+	// against NVD's upstream ranges while the distribution has no word (awaitingDistro), which stored the upstream version: comparing
+	// that with the package release would call "9.6p1" to "1:9.6p1-3ubuntu13.4" an update the device never made
+	if l.reading.Pkg != "" && f.Basis != DetectDeviceVersion {
+		cur, pkg = l.reading.Pkg, true
+	}
+	if moved(f.MatchedVersion, cur, pkg) {
 		if l.sw.Source == "manual" && l.sw.ReportedSource != "" {
 			return ViaDataCorrected, "", "", "", true // a person corrected what a source reads
 		}
@@ -294,10 +357,22 @@ func proofReason(via Via, p Match) string {
 }
 
 // moved reports whether cur is a newer release than was: both known, ordered, and not the same release written more or less
-// precisely ("10.2" and "10.2p1").
-func moved(was, cur string) bool {
+// precisely ("10.2" and "10.2p1"). On a line with a package release (pkg) two releases of one shape (both with a revision, or both
+// without) are ordered by the package scheme alone: "1ubuntu2" -> "1ubuntu2.1", "+esm3" or "2.41-5" -> "2.41-5+deb13u1" is an
+// update, never "the same release written more precisely".
+func moved(was, cur string, pkg bool) bool {
 	was, cur = strings.TrimSpace(was), strings.TrimSpace(cur)
-	if was == "" || cur == "" || was == cur || sameRelease(was, cur) {
+	if was == "" || cur == "" || was == cur {
+		return false
+	}
+	if pkg && strings.Contains(was, "-") == strings.Contains(cur, "-") {
+		for _, cmp := range []func(a, b string) (int, bool){debCompare, apkCompare} {
+			if o, ok := cmp(cur, was); ok {
+				return o > 0
+			}
+		}
+	}
+	if sameRelease(was, cur) {
 		return false
 	}
 	for _, cmp := range []func(a, b string) (int, bool){debCompare, apkCompare, CompareVersions} {
@@ -339,8 +414,8 @@ func nothingToCheck(a Asset) bool {
 }
 
 // questionsOfMatch is the device's questions as a match gives them: one version_needed per software line that has no version Vedette
-// can read, one older_line per software line whose vendor names fixes only on later release lines (all its CVEs in one), and one per
-// (line, CVE) Vedette could not check otherwise.
+// can read (its CVEs listed), and one per (line, CVE) Vedette could not check otherwise, an older_line one included (the vendor names
+// fixes only on later release lines: each CVE is its own question, answered on its own). Each says why it is undecided (Undecided).
 func questionsOfMatch(m MatchResult) []Question {
 	var out []Question
 	for _, n := range m.NeedVersion {
@@ -348,41 +423,31 @@ func questionsOfMatch(m MatchResult) []Question {
 			continue
 		}
 		out = append(out, Question{SoftwareID: storedLine(n.SoftwareID), Kind: QuestionVersionNeeded, Cves: len(n.CVEs),
-			Detail: QuestionDetail{Software: n.Software, Version: n.Version, CVEList: n.CVEs}})
+			Detail: QuestionDetail{Software: n.Software, Version: n.Version, CVEList: n.CVEs, Undecided: &Undecided{Reason: UndecidedNoVersion}}})
 	}
-	older := map[string]int{} // software line -> its older_line question in out
-	fixes := map[int][]versionscheme.Version{}
 	for _, u := range m.Unchecked {
-		if u.Line != "" {
-			sid := storedLine(u.SoftwareID)
-			i, ok := older[sid]
-			if !ok {
-				i, older[sid] = len(out), len(out)
-				out = append(out, Question{SoftwareID: sid, Kind: QuestionOlderLine,
-					Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), Line: u.Line}})
-			}
-			if !slices.Contains(out[i].Detail.CVEList, u.CVE) {
-				out[i].Detail.CVEList = append(out[i].Detail.CVEList, u.CVE)
-			}
-			fixes[i] = append(fixes[i], u.fixes...)
-			continue
-		}
 		kind := QuestionNoRangeData
-		switch u.Reason {
-		case UncheckedNotComparable:
+		switch {
+		case u.Line != "":
+			kind = QuestionOlderLine
+		case u.Reason == UncheckedNotComparable:
 			kind = QuestionNotComparable
-		case UncheckedPlatformUnknown:
+		case u.Reason == UncheckedPlatformUnknown:
 			kind = QuestionPlatform
-		case UncheckedPackageUnknown:
+		case u.Reason == UncheckedPackageUnknown:
 			kind = QuestionPackageRelease
 		}
-		out = append(out, Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
+		und := u.undecided
+		if und == nil {
+			und = undecidedOf(u, nil)
+		}
+		q := Question{SoftwareID: storedLine(u.SoftwareID), CVE: u.CVE, Kind: kind, Cves: 1,
 			Detail: QuestionDetail{Software: u.Software, Version: u.Version, Source: u.Source, Reason: string(u.Reason), NVDPending: u.NVDPending, Choice: u.Answer,
-				Listed: u.Listed}})
-	}
-	for _, i := range older {
-		slices.Sort(out[i].Detail.CVEList)
-		out[i].Cves, out[i].Detail.Fixes = len(out[i].Detail.CVEList), newestPerLine(fixes[i])
+				Listed: u.Listed, Attribute: u.Attribute, Undecided: und}}
+		if kind == QuestionOlderLine {
+			q.Detail.Line, q.Detail.Fixes = u.Line, newestPerLine(u.fixes)
+		}
+		out = append(out, q)
 	}
 	return out
 }
@@ -452,6 +517,9 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	for _, id := range ignored { // an ignored device is not gone: its findings stay as they are
 		live[id] = true
 	}
+	// covered is the inventory the pass's coverage must count: every watched device but one deleted or ignored during the pass. A
+	// device that cannot be read stays in it: a pass without its counts (it has none yet after a start) is of part of the inventory.
+	covered := make(map[string]bool, len(ids))
 	assets := make([]Asset, 0, len(ids))
 	for _, id := range ids {
 		live[id] = true
@@ -460,12 +528,14 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 		}
 		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
 		if err != nil {
+			covered[id] = true
 			if err := skip(id, fmt.Errorf("reading the device: %w", err)); err != nil {
 				return res, err
 			}
 			continue
 		}
 		if ok { // else deleted (or ignored) since the list was read
+			covered[id] = true
 			assets = append(assets, a)
 		}
 	}
@@ -473,17 +543,38 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: %w", err))...)
 	}
-	vulns, err := s.cfg.Feeds.MatchSet(ctx, NewMatchScope(assets, pinned))
+	vulns, outside, err := s.matchSet(ctx, NewMatchScope(assets, pinned))
 	if err != nil {
 		return res, errors.Join(append(failed, fmt.Errorf("findings: reconcile: reading the catalogue: %w", err))...)
 	}
-	in := passInput{set: newMatchSet(vulns), ok: true}
+	if n, err := s.closeOutside(ctx, "", outside); err != nil { // before the devices: their writes then read the findings as closed
+		failed = append(failed, fmt.Errorf("findings: reconcile: the reporting window: %w", err))
+	} else {
+		res.Closed += n
+	}
+	in := passInput{set: newMatchSet(vulns), ok: true, shadow: s.gateShadow.Load()}
 	if s.cfg.HaveSince != nil {
 		if in.since, err = s.cfg.HaveSince(ctx); err != nil {
 			in.ok = false // every device is matched; its write reports the error
 		}
 	}
 	matched := make(map[string]bool, len(assets))
+	// writeDevice matches device a and adds what it changed; it says what the match left for the coverage.
+	writeDevice := func(a Asset) (passCount, error) {
+		s.stamps.drop(a.ID) // kept again only once both its writes are done
+		up, how, err := s.upsertSplit(ctx, a, in)
+		if err != nil {
+			return how, err
+		}
+		res.Created += len(up.Created)
+		res.Closed += up.Closed
+		res.Reopened += up.Reopened
+		if how == countLeft {
+			delete(covered, a.ID)
+		}
+		return how, nil
+	}
+	var recount []string // devices written but not counted: their reading moved during the pass
 	for _, a := range assets {
 		if len(vulns) == 0 {
 			break // no catalogue loaded yet: nothing can match
@@ -497,8 +588,7 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			res.Unchanged++
 			continue
 		}
-		s.stamps.drop(a.ID) // kept again only once both its writes are done
-		up, err := s.upsertSplit(ctx, a, in)
+		how, err := writeDevice(a)
 		if err != nil {
 			if err := skip(a.ID, err); err != nil {
 				return res, err
@@ -506,11 +596,45 @@ func (s *Service) Reconcile(ctx context.Context) (ReconcileResult, error) {
 			continue
 		}
 		res.Devices++
-		res.Created += len(up.Created)
-		res.Closed += up.Closed
-		res.Reopened += up.Reopened
+		if how == countMoved {
+			recount = append(recount, a.ID)
+		}
+	}
+	// A device whose reading moved while the pass ran (the first pass after a start matches every device in full, while the box reads
+	// its own packages, agents report back and an update identifies the lines again) was written from the newer reading, but its
+	// counts were of the older one and are not kept. It is read and matched once more, so the pass counts the whole inventory.
+	for _, id := range recount {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		a, ok, err := s.cfg.Inventory.MatchInput(ctx, id)
+		switch {
+		case err != nil:
+			err = fmt.Errorf("reading the device: %w", err)
+		case !ok: // deleted (or ignored) meanwhile
+			delete(covered, id)
+			continue
+		default:
+			_, err = writeDevice(a)
+		}
+		if err != nil {
+			if err := skip(id, err); err != nil {
+				return res, err
+			}
+		}
 	}
 	s.stamps.keepOnly(matched)
+	if len(vulns) > 0 {
+		// A pass that could not count every device records nothing: the last complete coverage stands until a pass counts them all.
+		if missing := s.covers.pass(covered, s.now().UTC(), len(outside), in.shadow); len(missing) > 0 {
+			s.cfg.Log.WarnContext(ctx, "findings: the pass could not count every device; the last complete coverage stands", "devices", missing)
+		} else if err := s.storeCoverage(ctx); err != nil { // counts only: the pass's writes stand
+			if ctx.Err() != nil {
+				return res, ctx.Err()
+			}
+			failed = append(failed, err)
+		}
+	}
 	orphans, err := s.orphanAssets(ctx, live)
 	if err != nil {
 		return res, errors.Join(append(failed, err)...)
@@ -654,9 +778,11 @@ func cveSet(vulns []Vuln) map[string]bool {
 // upsertSplit matches one device against the entries of set that can concern it, in two writes, the backlog under the Backlog mark.
 // Each write judges every finding of the device whose CVE is in its part of the whole set (a CVE the device no longer runs a product
 // of is gone), and both store the questions of the whole match (each write replaces them).
-// Once both writes ran on the device as it was read, the device's match stamp is kept (matchstamp.go).
-func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (UpsertResult, error) {
-	var sum UpsertResult
+// Once both writes ran on the device as it was read and its decision coverage is counted, the device's match stamp is kept
+// (matchstamp.go): a device the next pass finds unchanged always has the counts of its last full match. how says what the match left
+// for the coverage.
+func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (sum UpsertResult, how passCount, err error) {
+	how = countNone
 	set := in.set
 	idx := set.devIdx(a)
 	dev := pick(set.vulns, idx)
@@ -669,6 +795,9 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (Upser
 	// The device's rows are read once and each entry once: the whole match (its questions: which findings exist does not change them)
 	// and each write's match of its part are assembled from the same readings (devMatch).
 	dm := newDevMatch(a, dev, now)
+	if in.shadow {
+		dm.shadowGate()
+	}
 	whole := dm.result(nil, nil)
 	allBacklog, allRecent := s.judgedParts(set)
 	// Split at the time the parts' judged CVEs were split (judgedParts), not at the device's own time.
@@ -693,20 +822,43 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput) (Upser
 	}
 	if len(allBacklog) > 0 {
 		if err := add(s.cfg.Backlog(ctx), backlog, allBacklog); err != nil {
-			return sum, err
+			return sum, how, err
 		}
 	}
 	if err := add(ctx, recent, allRecent); err != nil {
-		return sum, err
+		return sum, how, err
 	}
-	if in.ok && stampable && last != nil {
+	switch {
+	case last != nil && !last.wrote:
+		return sum, countLeft, nil
+	case last != nil && last.changed:
+		how = countMoved
+	case last != nil: // counted from the readings the writes were made of (coverage.go)
+		if ci, err := s.causeInputsOf(ctx, last.rows.questions, in.set.cveSetOnce()); err == nil {
+			s.covers.set(a.ID, coverOf(dm, last.rows, ci))
+			how = countDone
+		} else { // the device keeps its last counts: they change nothing
+			s.cfg.Log.WarnContext(ctx, "findings: could not count the decision coverage of a device", "device", a.ID, "error", err)
+		}
+	}
+	if in.ok && stampable && how == countDone {
 		a.winList = nil // the stamp hashes the device as MatchInput gives it
 		if stamp, ok := s.matchStamp(a, in, idx, last.rows, now, gen); ok {
 			s.stamps.set(a.ID, stamp)
 		}
 	}
-	return sum, nil
+	return sum, how, nil
 }
+
+// passCount is what one device's match in a pass left for the decision coverage (upsertSplit).
+type passCount uint8
+
+const (
+	countNone  passCount = iota // written, but its counts could not be taken: it keeps its last ones, if any
+	countDone                   // counted from the readings of this match
+	countMoved                  // written from a newer reading than the one its match was computed for: not counted
+	countLeft                   // ignored or deleted before its write: no longer part of the inventory the pass covers
+)
 
 func (s *Service) deleteWithin(ctx context.Context, id string) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, eventWriteTimeout)
@@ -738,14 +890,18 @@ func (s *Service) orphanAssets(ctx context.Context, live map[string]bool) ([]str
 }
 
 // Jobs returns the jobs of the module (core runs one only while the module is on): reconcile runs when the module
-// starts, then every ReconcileEvery; urgency (UrgencyJob) when the module starts, then every UrgencyEvery.
+// starts, then every ReconcileEvery, and starts the identification of unidentified software (AutoIdentify) and the automatic reading of
+// possible findings after its pass (AutoRead, which wakes the research worker); the research worker (ResearchJob), which runs while
+// the module is on and works through the possible CVEs as they become due; urgency (UrgencyJob) when the module starts, then every UrgencyEvery.
 func Jobs(svc *Service) []jobs.Job {
 	return []jobs.Job{{Module: "findings", Name: "reconcile", Every: ReconcileEvery, Run: func(ctx context.Context) error {
 		_, err := svc.Reconcile(ctx)
+		svc.AutoIdentify(ctx) // after the match pass: the AI identifies the software it left without a product, in the background
+		svc.AutoRead(ctx)     // after the match pass: wakes the research worker for what the pass left undecided
 		return err
 	}}, {Module: "findings", Name: UrgencyJob, Every: UrgencyEvery, Run: func(ctx context.Context) error {
 		r, err := svc.RateUrgency(ctx, "")
 		svc.cfg.Log.InfoContext(ctx, "findings: urgency pass done", "rated", r.Rated, "raised", r.Raised, "lowered", r.Lowered, "announced", r.Announced)
 		return err
-	}}}
+	}}, {Module: "findings", Name: ResearchJob, Every: time.Minute, Run: svc.ResearchWorker}}
 }

@@ -165,10 +165,10 @@ test.describe('first-run setup', () => {
     await next(page)
     await expect(page.getByText(/"abc" is not a valid range/)).toBeVisible()
     // the owner's case: a bare address
-    await page.getByLabel('Range 1', { exact: true }).fill('192.168.142.0')
+    await page.getByLabel('Range 1', { exact: true }).fill('10.142.0.0')
     await next(page)
-    await expect(page.getByText(/"192\.168\.142\.0" has no prefix length/)).toBeVisible()
-    await page.getByLabel('Range 1', { exact: true }).fill('192.168.142.0/25')
+    await expect(page.getByText(/"10\.142\.0\.0" has no prefix length/)).toBeVisible()
+    await page.getByLabel('Range 1', { exact: true }).fill('10.142.0.0/25')
     await page.getByRole('button', { name: 'Add range' }).click()
     await page.getByLabel('Range 2', { exact: true }).fill('10.1.5.9/16')
     await page.getByLabel('Range 2', { exact: true }).blur()
@@ -195,7 +195,7 @@ test.describe('first-run setup', () => {
     // step 3 -> back keeps data -> next
     await expect(page.getByRole('heading', { level: 2, name: 'Choose a module bundle' })).toBeVisible()
     await page.getByRole('button', { name: 'Back' }).click()
-    await expect(page.getByLabel('Range 1', { exact: true })).toHaveValue('192.168.142.0/25')
+    await expect(page.getByLabel('Range 1', { exact: true })).toHaveValue('10.142.0.0/25')
     await expect(page.getByLabel('Range 2', { exact: true })).toHaveValue('10.1.0.0/16')
     await expect(page.getByLabel('Range 3', { exact: true })).toHaveValue('100.66.254.0/24')
     await next(page)
@@ -214,7 +214,7 @@ test.describe('first-run setup', () => {
 
     // scope reached the inventory module
     const inv = await page.evaluate(async () => (await (await fetch('/api/v1/inventory/settings')).json()) as { lan_ranges: string[]; active: { enabled: boolean } })
-    expect(inv.lan_ranges).toEqual(['192.168.142.0/25', '10.1.0.0/16', '100.66.254.0/24'])
+    expect(inv.lan_ranges).toEqual(['10.142.0.0/25', '10.1.0.0/16', '100.66.254.0/24'])
     expect(inv.active.enabled).toBe(true)
 
     // every sidebar page is empty: no trace of sample data
@@ -398,7 +398,7 @@ test.describe('modules', () => {
     const errors = collectErrors(page)
     await cleanInstall(page, /Small business/)
     await page.goto('/settings/modules')
-    await expect(h1(page)).toContainText('modules are on')
+    await expect(page.locator('header:has(h1)').first()).toContainText('modules are on')
     await shot(page, 'core', 'modules')
     const nav = page.locator('nav[aria-label]').first()
     // no multi-site module anywhere
@@ -534,7 +534,8 @@ test.describe('updates: system helper', () => {
     await expect(helperRow(page)).toContainText('0.9.4')
     await toastText(page, /installed next to the old version/)
     await expect(softwareVersion(page)).toHaveText(/^0\.9\.4( |$)/)
-    await expect(page.locator('#vedette').getByRole('table', { name: 'Update history' })).toContainText(/System helper.*Update.*0\.9\.3 > 0\.9\.4/)
+    await page.getByRole('tab', { name: 'Settings' }).click()
+    await expect(page.getByRole('table', { name: 'Update history' })).toContainText(/System helper.*Update.*0\.9\.3 > 0\.9\.4/)
     noErrors(errors)
   })
 
@@ -543,7 +544,7 @@ test.describe('updates: system helper', () => {
     await updateWith(page, 'self_update_unhealthy')
     const why = 'The new system helper 0.9.4 did not start correctly, so the box went back to 0.9.3 by itself. Nothing else was changed.'
     await expect(page.getByRole('heading', { name: 'Update to 0.9.4 did not start; back on 0.9.3' })).toBeVisible()
-    await expect(page.locator('#vedette').getByText(why, { exact: true })).toBeVisible()
+    await expect(page.getByText(why, { exact: true })).toBeVisible()
     await expect(helperRow(page)).toContainText('0.9.3')
     await expect(softwareVersion(page)).toHaveText(/^0\.9\.3( |$)/)
     await expect(page.getByRole('button', { name: /^Update Vedette software$/ })).toBeEnabled()
@@ -554,7 +555,7 @@ test.describe('updates: system helper', () => {
     const errors = collectErrors(page)
     await updateWith(page, 'signature_invalid')
     await expect(page.getByRole('heading', { name: 'Update of Vedette software to 0.9.4 failed' })).toBeVisible()
-    await expect(page.locator('#vedette').getByText('The system helper in this update is not signed by the Vedette release key. Nothing was installed.', { exact: true })).toBeVisible()
+    await expect(page.getByText('The system helper in this update is not signed by the Vedette release key. Nothing was installed.', { exact: true })).toBeVisible()
     await expect(helperRow(page)).toContainText('0.9.3')
     await expect(softwareVersion(page)).toHaveText(/^0\.9\.3( |$)/)
     noErrors(errors)
@@ -562,14 +563,14 @@ test.describe('updates: system helper', () => {
 })
 
 test.describe('privacy', () => {
-  test('16 flows, anonymous signal shown as not sent', async ({ page, isMobile }) => {
+  test('15 flows, anonymous signal shown as not sent', async ({ page, isMobile }) => {
     const errors = collectErrors(page)
     await cleanInstall(page)
     await page.goto('/settings/privacy')
-    await expect(h1(page)).toContainText('connects out only for the flows listed below')
+    await expect(page.locator('header:has(h1)').first()).toContainText('connects out only for the flows listed below')
     await expectAccessible(page, 'privacy')
     // table on desktop, list on a phone
-    await expect(isMobile ? page.getByRole('list', { name: 'Data flows that leave the box' }).getByRole('listitem') : page.getByRole('table', { name: 'Data flows that leave the box' }).locator('tbody tr')).toHaveCount(16)
+    await expect(isMobile ? page.getByRole('list', { name: 'Data flows that leave the box' }).getByRole('listitem') : page.getByRole('table', { name: 'Data flows that leave the box' }).locator('tbody tr')).toHaveCount(15)
     await expect(page.getByText(/Anonymous signal: not sent\./)).toBeVisible()
     await shot(page, 'core', 'privacy')
     await expect(page.getByRole('switch', { name: 'Send anonymous signal' })).toHaveCount(0)
@@ -585,9 +586,9 @@ test.describe('MCP server', () => {
     const errors = collectErrors(page)
     await cleanInstall(page)
     await page.goto('/settings/mcp')
-    await expect(h1(page)).toContainText('MCP server is off')
+    await expect(page.locator('header:has(h1)').first()).toContainText('MCP server is off')
     await page.getByRole('switch', { name: /Turn (on|off) MCP server/ }).click()
-    await expect(h1(page)).toContainText('0 tokens')
+    await expect(page.locator('header:has(h1)').first()).toContainText('0 tokens')
     // client snippet follows the Claude Code MCP docs (type http)
     await expect(page.getByLabel('Config for the MCP tool', { exact: true })).toContainText('"type": "http"')
     await page.getByRole('button', { name: 'Create token' }).click()
@@ -714,7 +715,7 @@ test.describe('viewer and operator roles', () => {
       await expect(page.getByRole('button', { name: /^Back to / }).first()).toBeDisabled()
       await expect(page.getByRole('button', { name: 'Beta' })).toBeDisabled()
       await page.goto('/account')
-      await expect(h1(page)).toContainText("'s account")
+      await expect(h1(page)).toHaveText('My account')
       await page.getByLabel('Display name', { exact: true }).fill(`${role} renamed`)
       await page.getByRole('button', { name: 'Save' }).click()
       await toastText(page, /Saved/)

@@ -98,7 +98,7 @@ func record(f Finding, evs []Event, band Severity) Record {
 	switch {
 	case f.Verified == VerifiedScan || f.Basis == DetectScan:
 		r.Basis, r.Confidence = BasisScan, ConfScan
-	case f.Verified == VerifiedPerson:
+	case f.Verified == VerifiedPerson && f.proofHolds(): // a person's own Confirm (not the version they entered: a version match)
 		r.Basis, r.Confidence = BasisPerson, ConfVersion
 	default:
 		r.Basis, r.Confidence = BasisVersion, ConfVersion
@@ -137,6 +137,8 @@ func handledSentence(f Finding) string {
 		return "Not relevant: " + f.ResolvedBy + " said the software is not installed."
 	case ViaDataCorrected:
 		return "Not relevant: Vedette corrected its match; nothing on the device changed."
+	case ViaOutsideWindow:
+		return "Not relevant: the CVE is outside the reporting window (older than 12 months, not exploited in the wild); nothing on the device changed."
 	}
 	return ""
 }
@@ -183,14 +185,32 @@ func historyEntry(e Event) HistoryEntry {
 	return h
 }
 
-// fixChangeNote says the fix a fix_changed event moved to, from its fix key (FixKey: "<product>|<kind>|<version>"), in the words the
-// fix is shown with elsewhere; "" when the key cannot be read.
+// fixChangeNote says the fix a fix_changed event moved to, from its fix key (FixKey: "<product>|<kind>|<version>", then "|<channel>"
+// for a fix only a subscription carries), in the words the fix is shown with elsewhere; "" when the key cannot be read.
 func fixChangeNote(key string) string {
 	parts := strings.Split(key, "|")
+	sub := ""
+	if n := len(parts); n >= 4 {
+		switch FixChannel(parts[n-1]) {
+		case ChannelUbuntuPro:
+			sub, parts = " (only Ubuntu Pro has it)", parts[:n-1]
+		case ChannelESU:
+			sub, parts = " (only with Extended Security Updates)", parts[:n-1]
+		}
+	}
 	if len(parts) < 3 {
 		return ""
 	}
 	kind, version := FixKind(parts[len(parts)-2]), parts[len(parts)-1]
+	note := fixKindNote(kind, version)
+	if sub != "" && version != "" && kind != FixUnknown && kind != FixNoneYet {
+		note = strings.TrimSuffix(note, ".") + sub + "."
+	}
+	return note
+}
+
+// fixKindNote is fixChangeNote's words for a fix kind and release.
+func fixKindNote(kind FixKind, version string) string {
 	switch {
 	case kind == FixNoneYet:
 		return "Now: no fix from the vendor yet."

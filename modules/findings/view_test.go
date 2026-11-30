@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -272,13 +273,10 @@ func TestModelAPI_HandleOneFixOnOneDevice(t *testing.T) {
 // The queue: the device nobody added, the urgent finding not confirmed, the question; each leaves when it is answered.
 func TestModelAPI_NeedsYourInput(t *testing.T) {
 	e := modelEnv(t)
-	in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", "")
-	var kinds []string
-	for _, it := range in.Items {
-		kinds = append(kinds, string(it.Type))
-	}
-	if strings.Join(kinds, ",") != "device_not_added,unconfirmed,unconfirmed,unconfirmed,unconfirmed,question" || in.Items[1].FindingsGetFindingsInput1Unconfirmed.ID != "f-p1" {
-		t.Errorf("kinds %v", kinds)
+	kinds, _ := queueIDs(t, e, "")
+	// the printer nobody added is one item, its own card: its unconfirmed finding f-p1 is not listed a second time
+	if got := strings.Join(kinds, ","); got != "device:a-new,f-f1,f-f2,f-f3,sw:s-ssh-nas" {
+		t.Errorf("queue %v", kinds)
 	}
 	if code, _ := e.call("POST", "/findings/questions/q-1/answer", "operator", `{"answer":"affected","note":"vendor says so"}`); code != 403 {
 		t.Errorf("an operator answered affected: %d", code)
@@ -290,12 +288,8 @@ func TestModelAPI_NeedsYourInput(t *testing.T) {
 		t.Errorf("answered finding: %+v", v.Verification)
 	}
 	e.call("POST", "/findings/f-p1/verify", "admin", `{"note":"the vendor confirmed it"}`)
-	in = conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input", "viewer", "")
-	kinds = kinds[:0]
-	for _, it := range in.Items {
-		kinds = append(kinds, string(it.Type)+":"+it.FindingsGetFindingsInput1Unconfirmed.ID)
-	}
-	if strings.Join(kinds, ",") != "device_not_added:,unconfirmed:f-f1,unconfirmed:f-f2,unconfirmed:f-f3" {
+	kinds, _ = queueIDs(t, e, "")
+	if got := strings.Join(kinds, ","); got != "device:a-new,f-f1,f-f2,f-f3" {
 		t.Errorf("after the answers: %v", kinds)
 	}
 }
@@ -307,7 +301,7 @@ func TestDeviceStatuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]DeviceStatus{"a-nas": {CodeExploited, 1}, "a-fw": {CodePublicExploit, 1}, "a-new": {CodeExploited, 1}, "a-ign": {CodeExploited, 1}}
+	want := map[string]DeviceStatus{"a-nas": {Code: CodeExploited, Count: 1}, "a-fw": {Code: CodePublicExploit, Count: 1}, "a-new": {Code: CodeExploited, Count: 1}, "a-ign": {Code: CodeExploited, Count: 1}}
 	for id, w := range want {
 		if got[id] != w {
 			t.Errorf("%s: %+v, want %+v", id, got[id], w)
@@ -315,7 +309,7 @@ func TestDeviceStatuses(t *testing.T) {
 	}
 	e.call("POST", "/findings/handle", "operator", `{"ids":["f-f1"],"resolution":"patched","note":""}`)
 	got, _ = e.svc.DeviceStatuses(context.Background())
-	if got["a-fw"] != (DeviceStatus{CodeCriticalEdge, 1}) { // CVE-2026-2001 on two lines is one CVE
+	if got["a-fw"] != (DeviceStatus{Code: CodeCriticalEdge, Count: 1}) { // CVE-2026-2001 on two lines is one CVE
 		t.Errorf("fw01 after patching: %+v", got["a-fw"])
 	}
 	_ = url.QueryEscape
@@ -364,32 +358,22 @@ func TestModelAPI_HandleOneLineOfTwoSharingAFixKey(t *testing.T) {
 func TestModelAPI_NeedsYourInputSearch(t *testing.T) {
 	e := modelEnv(t)
 	for _, c := range []struct{ q, want string }{
-		{"printer", "device:a-new,f-p1"},    // the device's name: its not-added item and its finding
-		{"192.0.2.77", "device:a-new,f-p1"}, // its address
-		{"cups", "device:a-new,f-p1"},       // the software's name (any case): the finding, and the device not added that has it
-		{"cve-2026-2001", "f-f2,f-f3"},      // the CVE id
-		{"nothing-here", ""},                // no match: an empty page, not the whole queue
-		{"lab-box", ""},                     // an ignored device stays out
+		{"printer", "device:a-new"},    // the device's name: its not-added item, the one item of that device
+		{"192.0.2.77", "device:a-new"}, // its address
+		{"cups", "device:a-new"},       // the software's name (any case): the device not added that has it
+		{"cve-2026-2001", "f-f2,f-f3"}, // the CVE id
+		{"nothing-here", ""},           // no match: an empty page, not the whole queue
+		{"lab-box", ""},                // an ignored device stays out
 	} {
-		in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input?q="+url.QueryEscape(c.q), "viewer", "")
-		var ids []string
-		for _, it := range in.Items {
-			switch it.Type {
-			case "device_not_added":
-				ids = append(ids, it.FindingsGetFindingsInput1DeviceNotAdded.ID)
-			case "unconfirmed":
-				ids = append(ids, it.FindingsGetFindingsInput1Unconfirmed.ID)
-			default:
-				ids = append(ids, string(it.Type))
-			}
-		}
-		if got := strings.Join(ids, ","); got != c.want || in.Total != len(in.Items) {
-			t.Errorf("q=%q: %q (total %d), want %q", c.q, got, in.Total, c.want)
+		ids, total := queueIDs(t, e, "?q="+url.QueryEscape(c.q))
+		_ = total
+		if got := strings.Join(ids, ","); got != c.want {
+			t.Errorf("q=%q: %q (total %d), want %q", c.q, got, total, c.want)
 		}
 	}
-	in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input?q=fw01&limit=1&offset=1", "viewer", "")
-	if in.Total != 3 || len(in.Items) != 1 || in.Items[0].FindingsGetFindingsInput1Unconfirmed.ID != "f-f2" {
-		t.Errorf("q=fw01 page 2 of 1: total %d, items %+v", in.Total, in.Items)
+	ids, total := queueIDs(t, e, "?q=fw01&limit=1&offset=0")
+	if total != 1 || strings.Join(ids, ",") != "f-f1,f-f2,f-f3" {
+		t.Errorf("q=fw01: total %d, items %v; want the one card of the device with its 3 findings", total, ids)
 	}
 }
 
@@ -408,21 +392,11 @@ func TestModelAPI_NeedsYourInputSearchFindsADeviceNotAddedByItsFindings(t *testi
 	}
 	for _, c := range []struct{ q, want string }{
 		{"cve-2026-3002", "device:a-new"}, // the CVE of its update-recommended finding: only the device item has it
-		{"CUPS", "device:a-new,f-p1"},     // the software of its findings, any case
+		{"CUPS", "device:a-new"},          // the software of its findings, any case
 		{"cve-2026-1002", "f-f1"},         // another device's CVE does not find it
 	} {
-		in := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input?q="+url.QueryEscape(c.q), "viewer", "")
-		var ids []string
-		for _, it := range in.Items {
-			switch it.Type {
-			case "device_not_added":
-				ids = append(ids, it.FindingsGetFindingsInput1DeviceNotAdded.ID)
-			case "unconfirmed":
-				ids = append(ids, it.FindingsGetFindingsInput1Unconfirmed.ID)
-			default:
-				ids = append(ids, string(it.Type))
-			}
-		}
+		ids, total := queueIDs(t, e, "?q="+url.QueryEscape(c.q))
+		_ = total
 		if got := strings.Join(ids, ","); got != c.want {
 			t.Errorf("q=%q: %q, want %q", c.q, got, c.want)
 		}
@@ -460,11 +434,125 @@ func TestModelAPI_NeedsYourInputReadsSearchTermsOnlyForASearch(t *testing.T) {
 		t.Errorf("overview counts %d items needing input, the queue %d", ov.Input, all.Total)
 	}
 	asked() // the overview reads lines for its own blocks
-	found := conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input?q=lprng", "viewer", "")
-	if found.Total != 1 || found.Items[0].Type != "device_not_added" || found.Items[0].FindingsGetFindingsInput1DeviceNotAdded.ID != "device:a-new" {
-		t.Fatalf("q=lprng: %+v, want the device not added that has it", found.Items)
+	if ids, total := queueIDs(t, e, "?q=lprng"); total != 1 || ids[0] != "device:a-new" {
+		t.Fatalf("q=lprng: %v, want the device not added that has it", ids)
 	}
-	if all.Total == 0 || all.Items[0].FindingsGetFindingsInput1DeviceNotAdded.Findings != 2 {
+	if all.Total == 0 || all.Items[0].FindingsGetFindingsInput2DeviceNotAdded.Findings != 2 {
 		t.Fatalf("the queue: %d items, first %+v; want the device not added first with its 2 open findings", all.Total, all.Items[0])
 	}
+}
+
+// A device nobody added yet that has open findings is its own Add device / Ignore card. The devices nobody added yet with no open
+// finding are one grouped card (how many; Review opens the Devices list's To review), after the urgent findings and the questions,
+// counted as one item: a sweep of a large network that found hundreds of devices never buries the urgent items. The group leaves
+// when none is left; the box is never in it; a queue read for one device or by a search has no group.
+func TestModelAPI_NotAddedWithoutFindingsIsOneGroupCard(t *testing.T) {
+	e := modelEnv(t)
+	type item struct {
+		Kind  string `json:"kind"`
+		ID    string `json:"id"`
+		Count int    `json:"count"`
+	}
+	// overview: also read Home's count (kept until something changes, so read once, after the devices are there)
+	read := func(path string, overview bool) (items []item, total, home int) {
+		t.Helper()
+		conform[oas.FindingsGetFindingsInputOK](t, e, "GET", path, "viewer", "")
+		_, b := e.raw("GET", path, "viewer", "")
+		var l struct {
+			Items []item `json:"items"`
+			Total int    `json:"total"`
+		}
+		if err := json.Unmarshal(b, &l); err != nil {
+			t.Fatal(err)
+		}
+		if !overview {
+			return l.Items, l.Total, -1
+		}
+		_, ob := e.raw("GET", "/findings/overview", "viewer", "")
+		var o struct {
+			Input int `json:"input"`
+		}
+		if err := json.Unmarshal(ob, &o); err != nil {
+			t.Fatal(err)
+		}
+		return l.Items, l.Total, o.Input
+	}
+	_, before, _ := read("/findings/input?limit=200", false)
+	const n = 300
+	e.inv.mu.Lock()
+	e.inv.assets["a-box"] = AssetView{ID: "a-box", Name: "vedette", IP: "192.0.2.2", Kind: "server", Box: true}
+	e.inv.match["a-box"] = Asset{}
+	for i := range n {
+		id := fmt.Sprintf("a-d%03d", i)
+		e.inv.assets[id] = AssetView{ID: id, Name: id, IP: fmt.Sprintf("10.0.%d.%d", i/250, i%250+1), Kind: "unknown"}
+		e.inv.match[id] = Asset{}
+	}
+	e.inv.mu.Unlock()
+	items, total, overview := read("/findings/input?limit=200", true)
+	if total != before+1 || overview != before {
+		t.Fatalf("%d devices not added with no finding: queue length %d (before %d), the count on the tab and Home %d; want one more item (the grouped card) and the count unchanged: it counts the devices that wait for an answer, and the grouped card is a review, not an answer", n, total, before, overview)
+	}
+	var cards, groups []item
+	for _, it := range items {
+		switch it.Kind {
+		case "device_not_added":
+			cards = append(cards, it)
+		case "devices_not_added":
+			groups = append(groups, it)
+		}
+	}
+	if len(cards) != 1 || cards[0].ID != "device:a-new" {
+		t.Fatalf("Add device cards: %+v; want only printer-07, the device not added that has a finding", cards)
+	}
+	if len(groups) != 1 || groups[0].Count != n || items[len(items)-1].Kind != "devices_not_added" {
+		t.Fatalf("grouped card: %+v (last item %+v); want one, last, counting %d", groups, items[len(items)-1], n)
+	}
+	if _, one, _ := read("/findings/input?device=a-d007", false); one != 0 {
+		t.Errorf("the queue of one device not added with no finding: %d items, want none", one)
+	}
+	if _, q, _ := read("/findings/input?q=a-d007", false); q != 0 {
+		t.Errorf("search a-d007: %d items, want none", q)
+	}
+	e.inv.mu.Lock()
+	for i := range n - 1 {
+		id := fmt.Sprintf("a-d%03d", i)
+		a := e.inv.assets[id]
+		a.Approved = true
+		e.inv.assets[id] = a
+	}
+	e.inv.mu.Unlock()
+	if items, _, _ := read("/findings/input?limit=200", false); items[len(items)-1].Kind != "devices_not_added" || items[len(items)-1].Count != 1 {
+		t.Fatalf("one left: last item %+v", items[len(items)-1])
+	}
+	e.inv.mu.Lock()
+	e.inv.ignored["a-d299"] = true
+	delete(e.inv.match, "a-d299")
+	e.inv.mu.Unlock()
+	if items, total, _ := read("/findings/input?limit=200", false); total != before || slices.ContainsFunc(items, func(it item) bool { return it.Kind == "devices_not_added" }) {
+		t.Fatalf("none left: %d items, %+v", total, items)
+	}
+}
+
+// queueIDs reads Needs your input and lists what it names, flat: a device not added by its item id, a device's card by what it holds
+// (an unconfirmed finding by its id, a software line as "sw:<line>"); total is the queue's own count (cards). The reply must match the
+// contract.
+func queueIDs(t *testing.T, e *httpEnv, query string) (ids []string, total int) {
+	t.Helper()
+	_ = conform[oas.FindingsGetFindingsInputOK](t, e, "GET", "/findings/input"+query, "viewer", "")
+	_, b := e.call("GET", "/findings/input"+query, "viewer", "")
+	total = int(b["total"].(float64))
+	for _, raw := range b["items"].([]any) {
+		it := raw.(map[string]any)
+		switch it["kind"] {
+		case "device_not_added":
+			ids = append(ids, it["id"].(string))
+		case "device_needs":
+			for _, r := range it["entries"].([]any) {
+				ids = append(ids, r.(map[string]any)["id"].(string))
+			}
+		default:
+			ids = append(ids, it["kind"].(string))
+		}
+	}
+	return ids, total
 }

@@ -243,25 +243,68 @@ elif command -v pacman >/dev/null 2>&1 && [ -d /var/lib/pacman/local ]; then
     END { if (good == 0) exit 4; if (bad > 0) print bad " pacman lines were not read" > "/dev/stderr" }' "$TMP/raw" > "$TMP/pkgs" || fail "pacman -Q printed nothing this script can read" 4
 elif command -v dpkg-query >/dev/null 2>&1 && [ -e /var/lib/dpkg/status ]; then
   PKQ=deb_packages
-  dpkg-query -W -f '${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${Source}\n' > "$TMP/raw" 2>/dev/null || fail "dpkg-query failed"
+  # Who built each package: the host of its Homepage, the domain of its Maintainer's address (never the name or the address), and the
+  # Origin label and host of the apt archive whose list holds the installed version (the Release file next to the list names it; the
+  # box reads its own packages the same way). The Maintainer is the last field: it is free text, and a tab in it stays in it.
+  dpkg-query -W -f '${db:Status-Abbrev}\t${Package}\t${Version}\t${Architecture}\t${Source}\t${Homepage}\t${Maintainer}\n' > "$TMP/raw" 2>/dev/null || fail "dpkg-query failed"
+  awk -F '\t' '$1 ~ /^[hi]i/ { print $2 "\t" $3 }' "$TMP/raw" > "$TMP/installed"
+  : > "$TMP/origins"
+  for L in /var/lib/apt/lists/*_Packages; do
+    [ -f "$L" ] && [ -s "$TMP/installed" ] || continue
+    P=${L%_Packages}; ORIG=''
+    while :; do
+      for R in "${P}_InRelease" "${P}_Release"; do
+        if [ -f "$R" ]; then ORIG=$(awk 'NR > 200 { exit } /^Origin:/ { sub(/^Origin:[ \t]*/, ""); print; exit }' "$R"); break 2; fi
+      done
+      case ${P##*/} in *_*) P=${P%_*} ;; *) break ;; esac
+    done
+    ORIG=$(plain "$ORIG" 64)
+    [ -n "$ORIG" ] || continue
+    LH=${L##*/}; LH=${LH%%_*}; LH=${LH%%%*}
+    printf '%s' "$LH" | grep -Eq '^[A-Za-z0-9.-]{1,253}$' || LH=''
+    awk -v o="$ORIG" -v h="$LH" '
+      FILENAME == ARGV[1] { want[$1 "\t" $2] = 1; next }
+      /^Package: / { n = $2 }
+      /^Version: / { v = $2 }
+      /^$/ { if ((n "\t" v) in want) print n "\t" v "\t" o "\t" h; n = ""; v = "" }
+      END { if ((n "\t" v) in want) print n "\t" v "\t" o "\t" h }' "$TMP/installed" "$L" >> "$TMP/origins" 2>/dev/null || true
+  done
   awk -F '\t' -v max="$MAXROWS" '
+    function hostpart(s) {
+      sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, "", s); sub(/[\/?#].*$/, "", s); sub(/^.*@/, "", s); sub(/:.*$/, "", s); s = tolower(s)
+      return (s ~ /^[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+$/ && length(s) <= 253) ? s : ""
+    }
+    function maildomain(s) { return match(s, /@[A-Za-z0-9.-]+/) ? hostpart(substr(s, RSTART + 1, RLENGTH - 1)) : "" }
+    FILENAME == ARGV[1] {
+      k = $1 "\t" $2
+      if (!(k in org)) { org[k] = $3; hst[k] = $4 } else if (org[k] != $3) { org[k] = ""; hst[k] = "" }
+      next
+    }
     $1 !~ /^[hi]i/ { next }
-    { bad_line = 1; src = $5 }
+    { bad_line = 1; src = $5; k = $2 "\t" $3 }
     $2 ~ /^[a-z0-9][a-z0-9+.-]*$/ && length($2) <= 100 && $3 ~ /^[A-Za-z0-9.+~:-]+$/ && length($3) <= 100 && $4 ~ /^[a-z0-9-]+$/ && (src == "" || (src ~ /^[a-z0-9][a-z0-9+.-]*( \([A-Za-z0-9.+~:-]+\))?$/ && length(src) <= 150)) {
       bad_line = 0
-      if (good < max) { printf "%s{\"name\":\"%s\",\"version\":\"%s\",\"arch\":\"%s\",\"source\":\"%s\"}", (good ? "," : ""), $2, $3, $4, src; good++ }
+      if (good < max) { printf "%s{\"name\":\"%s\",\"version\":\"%s\",\"arch\":\"%s\",\"source\":\"%s\",\"maintainer\":\"%s\",\"homepage\":\"%s\",\"archive\":\"%s\",\"repo\":\"%s\"}", (good ? "," : ""), $2, $3, $4, src, maildomain($7), hostpart($6), org[k], hst[k]; good++ }
     }
     bad_line { bad++ }
-    END { if (good == 0) exit 4; if (bad > 0) print bad " dpkg lines were not read" > "/dev/stderr" }' "$TMP/raw" > "$TMP/pkgs" || fail "dpkg-query printed nothing this script can read" 4
+    END { if (good == 0) exit 4; if (bad > 0) print bad " dpkg lines were not read" > "/dev/stderr" }' "$TMP/origins" "$TMP/raw" > "$TMP/pkgs" || fail "dpkg-query printed nothing this script can read" 4
 elif command -v rpm >/dev/null 2>&1; then
   PKQ=rpm_packages
-  rpm -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n' > "$TMP/raw" 2>/dev/null || fail "rpm -qa failed"
+  # Who built each package: its Vendor (an organisation's name, without an address part), the host of its URL, and the domain of its
+  # Packager's address (never the name or the address). The Packager is the last field: it is free text, and a tab in it stays in it.
+  rpm -qa --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\t%{VENDOR}\t%{URL}\t%{PACKAGER}\n' > "$TMP/raw" 2>/dev/null || fail "rpm -qa failed"
   awk -F '\t' -v max="$MAXROWS" '
+    function hostpart(s) {
+      sub(/^[A-Za-z][A-Za-z0-9+.-]*:\/\//, "", s); sub(/[\/?#].*$/, "", s); sub(/^.*@/, "", s); sub(/:.*$/, "", s); s = tolower(s)
+      return (s ~ /^[a-z0-9][a-z0-9.-]*\.[a-z0-9-]+$/ && length(s) <= 253) ? s : ""
+    }
+    function maildomain(s) { return match(s, /@[A-Za-z0-9.-]+/) ? hostpart(substr(s, RSTART + 1, RLENGTH - 1)) : "" }
+    function label(s) { sub(/[ ]*<.*$/, "", s); gsub(/[^A-Za-z0-9 ._+(),&:-]/, "", s); if (s == "(none)") s = ""; return substr(s, 1, 64) }
     $1 == "gpg-pubkey" { next }
     { bad_line = 1 }
     $1 ~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/ && length($1) <= 100 && $2 ~ /^[0-9]+$/ && $3 ~ /^[A-Za-z0-9._+~^]+$/ && length($3) <= 100 && $4 ~ /^[A-Za-z0-9._+~^]+$/ && length($4) <= 100 && $5 ~ /^[A-Za-z0-9_]+$/ {
       bad_line = 0
-      if (good < max) { printf "%s{\"name\":\"%s\",\"epoch\":\"%s\",\"version\":\"%s\",\"release\":\"%s\",\"arch\":\"%s\"}", (good ? "," : ""), $1, $2, $3, $4, $5; good++ }
+      if (good < max) { printf "%s{\"name\":\"%s\",\"epoch\":\"%s\",\"version\":\"%s\",\"release\":\"%s\",\"arch\":\"%s\",\"vendor\":\"%s\",\"url\":\"%s\",\"packager\":\"%s\"}", (good ? "," : ""), $1, $2, $3, $4, $5, label($6), hostpart($7), maildomain($8); good++ }
     }
     bad_line { bad++ }
     END { if (good == 0) exit 4; if (bad > 0) print bad " rpm lines were not read" > "/dev/stderr" }' "$TMP/raw" > "$TMP/pkgs" || fail "rpm printed nothing this script can read" 4

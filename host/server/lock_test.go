@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -169,7 +170,7 @@ func TestRateLimits(t *testing.T) {
 				t.Fatalf("request %d: %v", i, err)
 			}
 		}
-		_, err := h.Client.Info(context.Background())
+		_, err := h.Client.Info(refuseNow(t))
 		var e *client.Error
 		if !errors.As(err, &e) || e.Status != http.StatusTooManyRequests || e.Code != api.CodeRateLimited || e.RetryAfterS < 1 || e.RetryAfterS > 60 {
 			t.Fatalf("err = %v (%+v)", err, e)
@@ -194,7 +195,7 @@ func TestRateLimits(t *testing.T) {
 			r := run(t, h.Client, "test.echo", echoArgs{Name: "x"}, uuid(i))
 			finish(t, h.Client, r.RunID)
 		}
-		_, err := h.Client.Run(context.Background(), "test.echo", echoArgs{Name: "x"}, uuid(99), "admin")
+		_, err := h.Client.Run(refuseNow(t), "test.echo", echoArgs{Name: "x"}, uuid(99), "admin")
 		var e *client.Error
 		if !errors.As(err, &e) || e.Code != api.CodeRateLimited || e.RetryAfterS < 1 {
 			t.Fatalf("err = %v", err)
@@ -209,6 +210,16 @@ func TestRateLimits(t *testing.T) {
 	})
 }
 
+// refuseNow is a context whose deadline comes before the client's wait for the host's Retry-After (the host's clock stands
+// still here, so that is about a minute, and the client waits at least 30 s of it at once), so the client returns the
+// limiter's refusal at once instead of waiting it out.
+func refuseNow(t *testing.T) context.Context {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+	return ctx
+}
+
 func TestRateLimitAuditIsThrottled(t *testing.T) {
 	t.Parallel()
 	h, _ := start(t, func(o *server.Options) { o.RequestsPerMinute = 1 })
@@ -216,7 +227,7 @@ func TestRateLimitAuditIsThrottled(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 50 {
-		_, _ = h.Client.Info(context.Background())
+		_, _ = h.Client.Info(refuseNow(t))
 	}
 	var n int
 	h.Clock.Advance(2 * time.Minute)
@@ -277,6 +288,54 @@ func TestShuttingDownAnswers503(t *testing.T) {
 		return st == http.StatusServiceUnavailable && strings.Contains(string(b), api.CodeShuttingDown)
 	})
 	close(f.release)
+}
+
+// A request that ServeHTTP let in just before Shutdown began never starts its run once Shutdown has begun: Shutdown
+// waits only for runs it can see, so a run started after its wait would outlive the audit log it writes to.
+func TestShutdownDuringASubmissionNeverStartsTheRun(t *testing.T) {
+	t.Parallel()
+	entered, release := make(chan struct{}), make(chan struct{})
+	var ran atomic.Int64
+	cmd := server.Define(server.Spec[struct{}]{
+		Name: "test.gated", Write: true, Timeout: 5 * time.Second,
+		Validate: func(*struct{}) error { // runs after the draining check of ServeHTTP, before the run starts
+			close(entered)
+			<-release
+			return nil
+		},
+		Run: func(context.Context, *server.RunContext, struct{}) (any, error) {
+			ran.Add(1)
+			return nil, nil
+		},
+	})
+	h := servertest.Start(t, []server.Command{cmd})
+	answer := make(chan error, 1)
+	go func() {
+		_, err := h.Client.Run(context.Background(), "test.gated", nil, rid1, "admin")
+		answer <- err
+	}()
+	<-entered
+	shut := make(chan error, 1)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), hangBound)
+		defer cancel()
+		shut <- h.Server.Shutdown(ctx)
+	}()
+	waitFor(t, "Shutdown to begin", func() bool {
+		_, err := h.Server.Claim("rn_none")
+		return errors.Is(err, server.ErrShuttingDown)
+	})
+	close(release)
+	var e *client.Error
+	if err := <-answer; !errors.As(err, &e) || e.Status != http.StatusServiceUnavailable || e.Code != api.CodeShuttingDown {
+		t.Fatalf("answer = %v (%+v), want 503 %s", err, e, api.CodeShuttingDown)
+	}
+	if err := <-shut; err != nil {
+		t.Fatal(err)
+	}
+	if n := ran.Load(); n != 0 {
+		t.Fatalf("the run started after Shutdown began (%d times)", n)
+	}
 }
 
 // A client that reads a terminal status and at once sends the next write must not get 409 busy

@@ -23,7 +23,9 @@ import { notOffered } from '@/lib/v1'
 import { useCan } from '@/lib/session'
 import { fetchSuggestion, useActivitySettings, useAiConfig, useAssignments, useProfiles, useRemoveProfile, useSaveActivitySettings, useSaveAssignments, useSaveConfig, useListModels, useSaveProfile, useTestProfile } from './api'
 import { ActionError } from './parts'
+import { AskConnectionsSection } from './AskConnections'
 import { BudgetUse, budgetPct } from './Budget'
+import { ResearchForm } from './ResearchSettings'
 import type { AiConfigView, AiJob, AiProfile, AiTier, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
 
 const RulesTab = lazy(() => import('./harness/RulesTab'))
@@ -63,6 +65,7 @@ const TIERS: AiTier[] = ['min', 'med', 'max']
 const JOBS: { id: AiJob; data: 'internal' | 'public' }[] = [
   { id: 'explain-finding', data: 'internal' }, { id: 'mitigation-config', data: 'internal' }, { id: 'ask-my-data', data: 'internal' }, { id: 'log-digest', data: 'internal' }, { id: 'log-investigate', data: 'internal' },
   { id: 'weekly-report', data: 'internal' }, { id: 'pdpl-assessment', data: 'internal' }, { id: 'cve-news', data: 'public' }, { id: 'translate-advisory', data: 'public' }, { id: 'response-plan', data: 'internal' },
+  { id: 'research-cves', data: 'internal' },
 ]
 // The response plan is set on the response module's own page; no row for it while this build does not offer that module
 const shownJobs = () => (notOffered('response') ? JOBS.filter((j) => j.id !== 'response-plan') : JOBS)
@@ -83,7 +86,7 @@ export default function AiSettings() {
       <QueryState query={cfg}>
         {(c) => (
           <>
-            <PageHeader title={t('settings.title')} meta={allFailed(c) ? t('settings.statusAllFailed') : c.configured ? t('settings.statusOn') : t('settings.statusOff')} info={allFailed(c) ? t('settings.statusAllFailedInfo') : undefined} />
+            <PageHeader title={t('common:shell.aiSettings')} meta={allFailed(c) ? t('settings.statusAllFailed') : c.configured ? t('settings.statusOn') : t('settings.statusOff')} info={allFailed(c) ? t('settings.statusAllFailedInfo') : undefined} />
             {moved ? <Suspense fallback={null}><ConnectionsMoved /></Suspense> : null}
             {/* each lazy panel has its own Suspense (FRONTEND §3) */}
             <PageTabs label={t('harness.tabs.label')} tabs={TABS.map((id) => {
@@ -106,6 +109,8 @@ function ProfilesTab({ cfg }: { cfg: AiConfigView }) {
       <QueryState query={profiles}>{(p) => <ProfilesSection profiles={p.items} assign={assign.data} />}</QueryState>
       <QueryState query={assign}>{(a) => <AssignSection profiles={profiles.data?.items ?? []} assign={a} />}</QueryState>
       <TierForm key={`${cfg.tier}|${cfg.monthly_budget}|${cfg.redact_pii}`} cfg={cfg} />
+      <ResearchForm key={`${cfg.auto_read}|${cfg.daily_reads}|${cfg.research_mode}|${cfg.research_share}`} cfg={cfg} />
+      <AskConnectionsSection />
       <RetentionForm />
     </>
   )

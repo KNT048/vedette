@@ -65,10 +65,16 @@ export const FindingRow = Finding.extend({
   software_id: z.string().describe('The device\'s software row the matcher matched the finding on, stored when it opens, touches or closes the finding; "" until the next match reaches an older finding. Never guessed from the product'),
 })
 
+export const CodeWarning = z.object({
+  line: z.number().int().min(1).describe('The line of the block, 1 for the first'),
+  kind: z.enum(['broad_allow', 'new_credential', 'logging_off', 'auth_off', 'protection_off', 'management_exposed']),
+  text: z.string().describe('What the line does, in the box\'s own words'),
+})
 export const CodeStep = z.object({
   title: z.string(), code: z.string(), note: z.string().optional(),
   side_effect: z.string().optional().describe('Side effect that must be stated before the user pastes the command'),
   check: z.array(z.string()).optional().describe('#897 r2, AI config blocks only: the IP addresses the block names that are not the device\'s or a sent firewall\'s (netmasks, wildcards, 0.0.0.0 and :: aside), as written; the page shows "Check these addresses" above the block. Nothing is left out for an address'),
+  warnings: z.array(CodeWarning).optional().describe('AI config blocks only: the risky lines as the box read them by the syntax of the device (a broad allow, a new user or credential, logging or sign-in checks off, a protection off, management opened to any address or the internet side); the page marks each line. Nothing is removed for a warning'),
 })
 export const FirewallGuide = z.object({
   vendor: FirewallVendor, label: z.string(), detected: z.boolean().describe('The user declared a device of this vendor in the inventory'),
@@ -120,12 +126,12 @@ export const FixedIn = z.object({
   branches: z.array(z.object({ branch: z.string().describe('Release line such as 7.4; empty when it cannot be told'), fixed: z.string() })).describe('At most 5, newest first'),
   more: z.number().int().min(0).describe('Release lines with a fix left out of branches'),
   no_fix: z.number().int().min(0).describe('Release lines NVD gives no fixed release for (a range that ends at an affected version)'),
-  distro: z.string().describe('"Ubuntu" or "Debian" when the device runs one, empty otherwise. distro: whose security updates to install (empty = the distribution). Other kinds: set only when the software is not known to come from the package database (typed by a person, read by a scan, or an agent row stored before inventory kept the flag); the page adds "if you installed it from the distribution\'s packages, install its security updates instead"'),
-  distro_fixed: z.string().describe('Kind distro only: the version of the distribution\'s package that fixes the CVE on the device\'s release (Ubuntu security data, Debian Security Tracker); `version` is then the device\'s full package version. Empty when the distribution\'s data does not say'),
-  distro_release: z.string().describe('The device\'s release with distro_fixed ("24.04", "12"); empty otherwise'),
+  distro: z.string().describe('"Ubuntu", "Debian" or "Alpine Linux" when the device runs one, empty otherwise. distro: whose security updates to install (empty = the distribution). Other kinds: set only when the software is not known to come from the package database (typed by a person, read by a scan, or an agent row stored before inventory kept the flag); the page adds "if you installed it from the distribution\'s packages, install its security updates instead"'),
+  distro_fixed: z.string().describe('Kind distro only: the version of the distribution\'s package that fixes the CVE on the device\'s release (Ubuntu security data, Debian Security Tracker, Alpine Linux security database); `version` is then the device\'s full package version. Empty when the distribution\'s data does not say'),
+  distro_release: z.string().describe('The device\'s release with distro_fixed ("24.04", "12", "3.23"); empty otherwise'),
   distro_pro: z.boolean().describe('distro_fixed is in Ubuntu Pro (ESM) only'),
   restart_into: z.string().optional().describe('Kind distro on a Linux kernel only: the installed kernel (package release, at or above distro_fixed) the device runs after a restart, so a restart alone fixes it; absent otherwise'),
-  source: z.string().describe('Where the versions come from: "NVD affected versions", "CVE.org affected versions (from the CVE record\'s CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security Tracker"'),
+  source: z.string().describe('Where the versions come from: "NVD affected versions", "CVE.org affected versions (from the CVE record\'s CNA)" when NVD has none, or with distro_fixed "Ubuntu security data" / "Debian Security Tracker" / "Alpine Linux security database"'),
 })
 export const KnownVersion = z.object({
   software: z.string().describe('Display name of the software the finding was matched on'),
@@ -195,14 +201,16 @@ export const StatusCode = z.enum(FINDING_STATUSES).describe('under_attack = some
 export const OpenStatus = z.enum(OPEN_FINDING_STATUSES).describe('The open statuses: OPEN_FINDING_STATUSES[layer - 1]')
 export const Resolution = z.enum(FINDING_RESOLUTIONS)
   .describe('patched = the fixed version is installed or the software is gone; mitigated = a workaround is in place, the flaw is still in the software; accepted = a person decided to live with it until a day; not_relevant = it does not apply to this device; false_positive = the match was wrong')
-export const Via = z.enum(['person', 'version_moved', 'software_removed', 'distro_fixed', 'scan_clear', 'data_corrected', 'not_installed'])
-  .describe('How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed')
+export const Via = z.enum(['person', 'version_moved', 'software_removed', 'distro_fixed', 'scan_clear', 'data_corrected', 'not_installed', 'outside_window'])
+  .describe('How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)')
 export const Verified = z.enum(['no', 'device', 'scan', 'person'])
   .describe('no = not confirmed yet; device = the device itself reports the affected version (agent, SNMP, package list); scan = a safe check confirmed it; person = a person confirmed it')
 export const Basis = z.enum(['scan', 'device_version', 'package', 'banner_version', 'statement', 'person'])
   .describe('What the match rests on: scan = a safe check; device_version = a version the device itself reports; package = a distribution package release; banner_version = a version read from a network banner; statement = a version a person typed for the device; person = a person said it is affected')
 export const FixKind = z.enum(['update', 'distro_update', 'os_update', 'feature_update', 'restart', 'none_yet', 'unknown'])
   .describe('update = install `version` of the software or later; distro_update = install the distribution\'s package release `version` or later; os_update = install the operating system update `ref` (a KB number) or build `version`; feature_update = no update of this release fixes it, move to release `version`; restart = the fixed Linux kernel (package release `version`) is installed but the device still runs an older one: restart the device; none_yet = the vendor has no fix yet (`url` is the advisory); unknown = no fix data')
+export const FixChannel = z.enum(['public', 'ubuntu_pro', 'esu'])
+  .describe('Where the fix is published: public = the vendor\'s or the distribution\'s ordinary updates; ubuntu_pro = only Ubuntu Pro (ESM) has the fixed package (`sudo pro attach`, free for personal use on a few machines); esu = the fixing Windows build comes only with Extended Security Updates. A fix of another channel is its own "By fix" group')
 export const SeverityBand = z.enum(['critical', 'high', 'medium', 'low', 'none'])
 export const DeviceStatusCode = z.enum(DEVICE_STATUSES)
 export const QuestionKind = z.enum(['version_needed', 'platform', 'package_release', 'not_comparable', 'no_range_data', 'older_line'])
@@ -254,9 +262,10 @@ export const Urgency = z.object({
 export const Verification = z.object({
   verified: Verified,
   basis: Basis,
-  by: z.string().nullable().describe('verified person: who confirmed it'),
+  by: z.string().nullable().describe('verified person: who confirmed it, or whose entered version confirmed it (entered)'),
+  entered: z.boolean().optional().describe('verified person: true when Vedette confirmed it because the version that person entered is affected, not a Confirm the person pressed ("Confirmed: the version <user> entered")'),
   at: iso.nullable().describe('When it was confirmed; null while not confirmed'),
-}).describe('The second line under the status: "Confirmed by a safe check", "Confirmed: the device reports this version", "Confirmed by <user>", "Not confirmed yet: based on a scan banner"')
+}).describe('The second line under the status: "Confirmed by a safe check", "Confirmed: the device reports this version", "Confirmed by <user>", "Confirmed: the version <user> entered", "Not confirmed yet: based on a scan banner"')
 export const Handled = z.object({
   resolution: Resolution,
   via: Via,
@@ -278,6 +287,7 @@ export const Fix = z.object({
   product: z.string().describe('The product the fix is for, as people name it ("OpenSSH")'),
   version: z.string().nullable().describe('update, distro_update, feature_update: the version or release to install; os_update: the build when known; restart: the installed kernel\'s package release the device runs after the restart'),
   ref: z.string().nullable().describe('os_update: the KB number; none_yet: the advisory id when known'),
+  channel: FixChannel,
   url: z.url().nullable().describe('The vendor advisory or release notes'),
 })
 export const CveRow = z.object({
@@ -300,8 +310,9 @@ export const StatusCounts = z.object({
 }).describe('Open findings by status')
 export const DeviceStatus = z.object({
   code: DeviceStatusCode,
-  count: z.number().int().min(1).describe('An open status: distinct CVEs of the device at that status ("2 exploited"); needs_input: the items of the Needs your input queue for the device'),
-}).nullable().describe('The device badge: the most urgent open status of its findings with a count, else needs_input when only questions wait, else null. A link to the device\'s findings with that status. The Devices list, the device page and Home show the same value')
+  count: z.number().int().min(1).describe('An open status: distinct CVEs of the device at that status ("2 exploited"); possible: the possible CVEs of the device (CVEs Vedette cannot decide), those reported only for an older build included'),
+  older_build: z.number().int().min(1).optional().describe('possible: how many of count are reported only for an older build ("3 possible · 2 older build"); absent when none'),
+}).nullable().describe('The device badge: the most urgent open status of its findings with a count, else possible when only possible CVEs wait, else null. A link to the device\'s findings with that status. The Devices list, the device page and Home show the same value')
 export const FixBlock = z.object({
   fix: Fix,
   software: SoftwareRef.nullable().describe('The software line the fix is for; null only for a safe-check finding on a device with no row for that product'),
@@ -329,6 +340,7 @@ export const FixDevice = z.object({
   status: OpenStatus,
   severity: SeverityCounts,
   findings: z.number().int().min(1),
+  others: z.array(Fix).describe('The fixes of the other steps for the same software line on this device, the most findings first: a line is in several steps only when no single release is known to fix all of its CVEs (or some name no release). Empty when this step is the line\'s only one'),
 })
 export const FixCard = z.object({
   fix: Fix,
@@ -344,6 +356,47 @@ export const FixCards = z.object({
   total: z.number().int().min(0).describe('Fixes that match, every page'),
   findings: z.number().int().min(0).describe('Open findings of those fixes, every page'),
 })
+export const InputUnchecked = z.object({
+  kind: z.literal('device_unchecked'),
+  id: z.string().describe('The item'),
+  device: DeviceRef,
+}).describe('A device a person added that Vedette cannot check (an entry of a device card): it knows no software, firmware or OS the device runs, so no finding can appear for it. Answered by saying what runs there: its firmware version (POST /inventory/devices/{id}/software), SNMP read access (Sources), or an agent')
+export const InputUnconfirmed = z.object({
+  kind: z.literal('unconfirmed'),
+  id: z.string().describe('The finding'),
+  cve,
+  device: DeviceRef,
+  software: SoftwareRef.nullable(),
+  status: z.enum(['under_attack', 'exploited', 'public_exploit', 'critical_edge']).describe('Only layers 1 to 4 ask for confirmation; update_recommended never does'),
+  severity: CveSeverity.nullable(),
+  basis: Basis,
+  safe_check: z.boolean().describe('A safe check exists for the CVE and can reach the device: "Run the safe check" (POST /scans/runs) comes first'),
+}).describe('An urgent finding not confirmed yet: Run the safe check, Confirm vulnerability (POST /findings/{id}/verify) or Not affected (POST /findings/handle)')
+export const InputQuestion = z.object({
+  kind: z.literal('question'),
+  id: z.string().describe('The question'),
+  question: QuestionKind,
+  device: DeviceRef,
+  software: SoftwareRef.nullable(),
+  cve: cve.nullable().describe('The CVE the question is about; null when it decides several (version_needed, not_comparable)'),
+  cves: z.number().int().min(1).describe('CVEs that wait on the answer'),
+  asked_at: iso,
+  url: z.url().nullable().describe('The advisory to read'),
+  command: z.string().nullable().describe('What prints the answer on the device ("apk info -e -v openssh-server"); null when none'),
+  choices: z.array(UncheckedAnswer).describe('platform, package_release: the answers, each an inventory correction; empty for the other kinds (version_needed, not_comparable: type the version on the software line; no_range_data, older_line: POST /findings/questions/{id}/answer)'),
+  cve_list: z.array(cve).describe('older_line, version_needed: the CVEs that wait on the answer; empty when the question is about one CVE (cve)'),
+  fixes: z.array(z.string()).describe('older_line: the newest release the vendor names as fixed on each newer line, oldest line first ("7.3.2-86009 Update 5"); empty for the other kinds'),
+  line: z.string().nullable().describe('older_line: the release line the device runs ("7.2.1"); null for the other kinds'),
+  versions_listed: z.boolean().describe('no_range_data: true when the CVE lists affected versions of the software but none that decides this one (only exact releases, or no end); false when it lists none. false for the other kinds'),
+  attribute: z.enum(['edition', 'architecture', 'platform', 'unlisted_line']).nullable().describe('not_comparable: the build attribute NVD pins that decides the CVE and Vedette could not derive from what it knows (edition: ESR or the normal release; architecture: the 64-bit or 32-bit build; platform: the system the build is for), or unlisted_line: the build is a Mozilla ESR of an end-of-life line the CVE\'s ESR rows do not list, so whether that line is affected is unknown. The question asks for it, not for the version, and is answered per CVE (POST /findings/questions/{id}/answer). null when the version is what cannot be compared, and for the other kinds'),
+}).describe('What Vedette cannot decide without a person')
+export const InputSoftwareGroup = z.object({
+  kind: z.literal('software_group'),
+  id: z.string().describe('"sw:<software line id>"'),
+  software: SoftwareRef.nullable(),
+  cves: z.number().int().min(1).describe('CVEs that wait on this software line, each counted once'),
+  questions: z.array(InputQuestion).min(1).describe('The line\'s questions, one per (CVE, kind): the one whose action fixes the most first (version_needed, not_comparable, platform, package_release, older_line, no_range_data), then by CVEs waiting. The version or edition a person enters lives on the line, so one entry fixes every CVE of it at the next match; each CVE\'s Affected / Not affected is its own question'),
+}).describe('One software line of a device inside its card: "Thunderbird 115.9.0: 196 CVEs waiting" with its one action; the per-CVE detail is behind a click')
 export const InputItem = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('device_not_added'),
@@ -353,43 +406,100 @@ export const InputItem = z.discriminatedUnion('kind', [
     findings: z.number().int().min(1),
   }).describe('A device nobody added has open findings: Add device (POST /inventory/devices/{id}/approve) or Ignore (POST /inventory/devices/{id}/ignore)'),
   z.object({
-    kind: z.literal('device_unchecked'),
-    id: z.string().describe('The item'),
-    device: DeviceRef,
-  }).describe('A device a person added that Vedette cannot check: it knows no software, firmware or OS the device runs, so no finding can appear for it. Answered by saying what runs there: its firmware version (POST /inventory/devices/{id}/software), SNMP read access (Sources), or an agent'),
+    kind: z.literal('devices_not_added'),
+    id: z.literal('devices_not_added').describe('The item'),
+    count: z.number().int().min(1).describe('Devices in the Devices list\'s To review that have no open finding'),
+  }).describe('One card for every device nobody added yet that has no open finding, after the unconfirmed findings and the questions; it counts as one item. Review opens the Devices list\'s To review (/devices?tab=review), where each is added or ignored. Not in a queue read for one device or by a search'),
   z.object({
-    kind: z.literal('unconfirmed'),
-    id: z.string().describe('The finding'),
-    cve,
+    kind: z.literal('device_needs'),
+    id: z.string().describe('The card: "needs:<device id>"'),
     device: DeviceRef,
-    software: SoftwareRef.nullable(),
-    status: z.enum(['under_attack', 'exploited', 'public_exploit', 'critical_edge']).describe('Only layers 1 to 4 ask for confirmation; update_recommended never does'),
-    severity: CveSeverity.nullable(),
-    basis: Basis,
-    safe_check: z.boolean().describe('A safe check exists for the CVE and can reach the device: "Run the safe check" (POST /scans/runs) comes first'),
-  }).describe('An urgent finding not confirmed yet: Run the safe check, Confirm vulnerability (POST /findings/{id}/verify) or Not affected (POST /findings/handle)'),
-  z.object({
-    kind: z.literal('question'),
-    id: z.string().describe('The question'),
-    question: QuestionKind,
-    device: DeviceRef,
-    software: SoftwareRef.nullable(),
-    cve: cve.nullable().describe('The CVE the question is about; null when it decides several (version_needed, not_comparable)'),
-    cves: z.number().int().min(1).describe('CVEs that wait on the answer'),
-    asked_at: iso,
-    url: z.url().nullable().describe('The advisory to read'),
-    command: z.string().nullable().describe('What prints the answer on the device ("apk info -e -v openssh-server"); null when none'),
-    choices: z.array(UncheckedAnswer).describe('platform, package_release: the answers, each an inventory correction; empty for the other kinds (version_needed, not_comparable: type the version on the software line; no_range_data, older_line: POST /findings/questions/{id}/answer)'),
-    cve_list: z.array(cve).describe('older_line, version_needed: the CVEs that wait on the answer; empty when the question is about one CVE (cve)'),
-    fixes: z.array(z.string()).describe('older_line: the newest release the vendor names as fixed on each newer line, oldest line first ("7.3.2-86009 Update 5"); empty for the other kinds'),
-    line: z.string().nullable().describe('older_line: the release line the device runs ("7.2.1"); null for the other kinds'),
-    versions_listed: z.boolean().describe('no_range_data: true when the CVE lists affected versions of the software but none that decides this one (only exact releases, or no end); false when it lists none. false for the other kinds'),
-  }).describe('What Vedette cannot decide without a person'),
+    entries: z.array(z.discriminatedUnion('kind', [InputUnchecked, InputUnconfirmed, InputSoftwareGroup])).min(1).describe('What Vedette needs to know about the device: what runs there (device_unchecked), urgent findings not confirmed yet (unconfirmed), then its software lines by CVEs waiting (software_group)'),
+  }).describe('One card per added device: everything Vedette needs from a person about it, the questions grouped by software line. Ignore for the whole device: POST /findings/questions/ignore'),
 ])
 export const InputList = z.object({
-  items: z.array(InputItem).describe('Devices not added yet first, then devices Vedette cannot check, then unconfirmed findings by status, then questions by CVEs waiting; an item leaves the moment it is answered or stops being true'),
+  items: z.array(InputItem).describe('Devices not added yet first, then one card per added device (what runs there, urgent findings not confirmed, its questions grouped by software line) by what waits, then the one card of the devices not added yet with no open finding; an item leaves the moment it is answered or stops being true'),
   total: z.number().int().min(0).describe('The queue length: the tab count'),
 })
+export const CheckSource = z.object({
+  url: z.string(), title: z.string().optional(), status: z.enum(['ok', 'failed', 'skipped']), note: z.string().optional().describe('Why it was not read'),
+  cited: z.boolean().optional().describe('The verdict\'s quote is from this page'),
+}).describe('One reference page a check read or tried to')
+export const AiResearchStep = z.object({
+  layer: z.enum(['quick', 'strong']).describe('quick: the research job\'s first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)'),
+  model: z.string(), profile: z.string(),
+  web: z.enum(['none', 'provider', 'box']).describe('none: the digest and the excerpts the box cut from the pages it read, no tools; provider: the AI provider\'s own web search and page fetch (the queries went to the provider); box: the box fetched the pages the AI named itself, public addresses only, no search'),
+  excerpt_chars: z.number().int().min(0).describe('Characters of excerpts the call carried'),
+  tokens_in: z.number().int().min(0), tokens_out: z.number().int().min(0),
+  searches: z.number().int().min(0).describe('Web searches the provider ran'),
+  pages: z.array(z.string()).max(20).describe('The pages the layer read'),
+  verdict: z.string().describe('The layer\'s own answer: affected, not_affected, unsure, or "" when it gave none'),
+  confidence: z.string().describe('The layer\'s own confidence: high, medium, low, or ""'),
+  quote_check: z.string().describe('Where the box found the layer\'s quote (QuoteCheck), or "" when it gave no answer'),
+  error: z.string().optional().describe('Why the layer gave no answer, in the box\'s words'),
+  refused: z.array(z.string()).max(20).optional().describe('Addresses the AI asked the box to open that were not in the data for this job (the CVE record, its references, the excerpts, or a link on a page read from them): not opened'),
+}).describe('One layer of a research: how it ran, what it read, what it answered, its tokens (never money)')
+export const AiResearch = z.object({
+  layer: z.enum(['quick', 'strong']).describe('The layer whose answer stands'),
+  quote_check: z.enum(['tool', 'digest', 'live', 'not_found', 'none']).describe('Where the box found the quote: tool (in text the AI\'s tools returned), digest (in what the box read itself: a reference page it fetched, then the reading\'s host is that page, else the CVE record, then the host is null and the quote reads "found in the CVE record", never the page the AI cited), live (on the box\'s own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)'),
+  tokens: z.number().int().min(0).describe('Tokens of every layer of the research'),
+  detail: z.object({
+    mode: z.string().describe('economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled "From the community"'),
+    verdict: z.string().describe('The AI\'s own answer before the box\'s checks of the reading'),
+    confidence: z.string().describe('The AI\'s own confidence: high, medium or low'),
+    basis: z.string().describe('stated: the page states it for this product; inferred: from a product sharing its code'),
+    fixed_in: z.string(), trap: z.string().describe('The trap of the checklist the AI says it checked'),
+    note: z.string().describe('What the research could not do ("" when nothing): escalation needs a second AI profile'),
+    steps: z.array(AiResearchStep),
+    reader: z.number().int().min(0).describe('The research version: 2 reads the box\'s excerpts first and the web only as a fallback; 3 also reads http references as https and keeps a record the vendor wrote off the web; a line read by an older version is researched again once'),
+    fallback: z.boolean().describe('A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or the answer was unsure and no vendor page was read'),
+    fetch: z.object({
+      pages: z.number().int().min(0).describe('Reference pages the box read for the research'),
+      bytes: z.number().int().min(0).describe('Their bytes as received'),
+      excerpt_chars: z.number().int().min(0).describe('Characters of excerpts the box cut from them'),
+    }),
+    released_after_fix: z.object({
+      line: z.string().describe('The installed release train as the release sentence names it ("9")'),
+      released: z.string().describe('The earliest day the release sentence\'s date allows (YYYY-MM-DD)'),
+      published: z.string().describe('The day the CVE was published (YYYY-MM-DD)'),
+      after: z.string().describe('The latest of the publication day, the dates the vendor\'s statement gives and the fix\'s day (YYYY-MM-DD): the line was first released after it'),
+      fix: z.string().describe('The fixed or last affected release the vendor\'s statement names'),
+      quote: z.string().describe('The sentence that dates the line\'s first release, as the box found it word for word'),
+      url: z.string().describe('Its page; "" when it is from the CVE record or a reference page the box read'),
+      host: z.string(),
+      quote_check: z.enum(['tool', 'digest', 'live']).describe('Where the box found the release sentence'),
+      fix_day: z.string().optional().describe('An exploited CVE only: the latest day the sentence dating the vendor\'s fix allows (YYYY-MM-DD)'),
+      fix_quote: z.string().optional().describe('An exploited CVE only: the sentence dating the vendor\'s fix, naming the fixed release or the CVE, as the box found it word for word'),
+      fix_url: z.string().optional().describe('Its page; "" when it is from the CVE record or a reference page the box read'),
+      fix_host: z.string().optional(),
+      fix_check: z.enum(['tool', 'digest', 'live']).optional().describe('Where the box found the sentence dating the fix'),
+    }).optional().describe('Present when the "not affected" rests on a line the vendor\'s list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor\'s fix: the box checked the vendor\'s quote, the dated sentences and the dates; a proposal a person confirms'),
+  }),
+}).describe('How the customer\'s AI researched a CVE Vedette cannot decide for one release line, shared by every device and version on the line')
+export const AiReading = z.object({
+  status: z.enum(['affected', 'fixed', 'not_affected', 'unsure']).describe('What the AI read the vendor states for the release line: affected, fixed (in fixed_in), not affected, or unsure'),
+  line: z.string().describe('The release line the reading is keyed by (the product\'s scheme line, else the version)'),
+  stated_line: z.string().nullable().describe('The release line as the AI wrote it; it extends the reading to other versions of that line only when the quote names it'),
+  introduced: z.string().nullable().describe('The first affected release; null unless the quote names it'),
+  fixed_in: z.string().nullable().describe('The release that fixes it; null unless the quote names it (only then is it the finding\'s fix)'),
+  last_affected: z.string().nullable().describe('The last affected release; null unless the quote names it'),
+  host: z.string().nullable().describe('The host of the page the quote is from; null when it is from the CVE record'),
+  vendor_page: z.boolean().describe('The page is the vendor\'s own advisory: only then may "not affected" settle the CVE (never an exploited one)'),
+  quote_found: z.boolean().describe('The box found the quote word for word in the page text it fetched itself; a reading whose quote was not found decides nothing'),
+  research: AiResearch.nullable().describe('How the AI researched the line; null for a reading of the pages the box fetched'),
+}).describe('The AI\'s reading of the vendor\'s statement for one release line, as the box checked it; applied to every device and version on that line')
+export const PossibleCause = z.enum(['vendor_silent', 'page_unreadable', 'needs_reading', 'ai_unsure', 'ai_budget', 'identity_unproven', 'version_needed', 'pending_nvd', 'needs_person', 'distro_silent'])
+  .describe('Why the CVE is still possible and what would decide it: vendor_silent (no vendor page states more than the record), page_unreadable (the pages could not be read), needs_reading (the vendor\'s advisory must be read: no AI set up, or the reading is still to come), ai_unsure (the AI could not tell, or its quote was not in the page), ai_budget (the AI\'s reading waits for the budget), identity_unproven (the software is not tied to a product the records name), version_needed (the version, build, edition, system or package release is needed), pending_nvd (NVD has not listed the affected versions yet), needs_person (a person decides: an exploited CVE read not affected, or a rejected reading), distro_silent (a distribution\'s package is judged by the distribution\'s word alone, and its security data has no word on the package for the CVE; the undecided reason says why)')
+export const PossibleCheck = z.object({
+  key: z.string().describe('The evidence identity the check is stored under (reject: POST /findings/possible/checks/{key}/reject)'),
+  decided_by: z.enum(['structured', 'advisory', 'ai']).describe('advisory: the box read the vendor\'s advisory and its ranges decided (applied without a person); ai: the AI read the pages, a proposal a person confirms or rejects'),
+  verdict: z.enum(['affected', 'not_affected', 'unsure']),
+  confidence: z.enum(['confident', 'likely']).nullable().describe('ai only: confident when the AI\'s quote is in the page word for word and names a release range of this version\'s line; likely otherwise. null for the box\'s own verdicts and for unsure'),
+  reason: z.string(), quote: z.string().describe('The sentence the verdict rests on, as the page writes it; "" when none'),
+  sources: z.array(CheckSource), model: z.string().nullable().describe('ai only: the model'), checked_by: z.string(), checked_at: iso,
+  rejected: z.boolean().describe('A person rejected this AI proposal or reading: the CVE is possible again'),
+  reading: AiReading.nullable().describe('The AI\'s reading of the vendor\'s statement for the line this check shows (key: the reading); null for a check of one version'),
+}).describe('A check of a possible CVE\'s advisories')
 export const AnsweredQuestion = z.object({
   id: z.string().describe('The question'),
   question: QuestionKind,
@@ -400,6 +510,7 @@ export const AnsweredQuestion = z.object({
   answer: z.literal('not_affected'),
   by: z.string().describe('Who answered'),
   at: iso,
+  check: PossibleCheck.nullable().describe('The check of its evidence stored by the time of the answer (a later one, made for another device sharing the evidence, is not what the person answered): decided_by ai when the answer is a confirmed AI proposal (its pages and model); null when none'),
 }).describe('A question a person answered "not affected": no finding records it, so it is listed here and can be asked again')
 export const AnsweredList = z.object({
   items: z.array(AnsweredQuestion).describe('The newest answer first'),
@@ -417,6 +528,7 @@ export const HandledRow = z.object({
 export const HandledList = z.object({
   items: z.array(HandledRow).describe('The newest handling first'),
   total: z.number().int().min(0),
+  corrections: z.number().int().min(0).describe('Findings Vedette closed itself because it corrected its own match (via data_corrected, by Vedette) that the same filters select: left out unless corrections=true, counted here either way'),
 })
 export const FindingEvent = z.object({
   ts: iso,
@@ -427,6 +539,14 @@ export const FindingEvent = z.object({
   via: Via.nullable().describe('handled: how'),
   note: z.string().nullable(),
 })
+export const AiIdentity = z.object({
+  method: z.enum(['ai', 'metadata']).describe('ai: the customer\'s AI chose the product among candidates; metadata: the package\'s own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program\'s list of numbering authorities, and the package name spells one of that vendor\'s products'),
+  title: z.string().describe('The readable name of the chosen product ("Identified by AI as <title>", "Identified from package metadata as <title>")'),
+  vendor: z.string(),
+  product: z.string().describe('The catalogue product as the CVE data writes it (vendor and product of a CPE, or a CVE record\'s product key)'),
+  reason: z.string().max(300).describe('The AI\'s reason ("" when the choice is no longer stored); for metadata, which of the package\'s fields pointed at the vendor'),
+  model: z.string().describe('The model that chose; "" when the choice is no longer stored and for metadata'),
+}).describe('The software of the finding is named by no standard data; its product was chosen for it (by the customer\'s AI among candidates the box generated, or from the package\'s own metadata), and the version is inside that product\'s affected range. Such a choice only opens findings, never decides "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject)')
 export const View = z.object({
   id: z.string(),
   cve,
@@ -443,6 +563,8 @@ export const View = z.object({
   first_seen: iso,
   last_seen: iso.describe('The last match that still detected it'),
   events: z.array(FindingEvent).describe('Oldest first, append-only'),
+  ai_check: PossibleCheck.nullable().describe('A finding a person confirmed from an AI proposal, or one the AI\'s reading of the vendor\'s statement opened (range origin ai_read, reading set: labelled "Read by AI from <host>", rejected in one click): the AI\'s check it rests on (the pages it read, its quote, the model; its confirmation level still comes from how the version is known). null for any other finding'),
+  identity: AiIdentity.nullable().describe('A finding opened through a product chosen for its software: labelled "Identified by AI as <title>" or "Identified from package metadata as <title>", with "Not this product". null for any other finding'),
 }).describe('A finding as every place shows it: lists, the finding page, the device page, Home, reports, notices and the AI read the same fields')
 export const FirstItem = z.object({ device: DeviceRef, block: FixBlock })
 export const FirstRunSummary = z.object({
@@ -461,6 +583,123 @@ export const FirstRunSummary = z.object({
   later: z.number().int().min(0).describe('Summaries of the same load made after the first ("N more urgent findings ... to patch first")'),
   later_title: z.string().nullable().describe('The newest of them; null when later is 0'),
 }).describe('The first-run summary of the newest load made in the last 7 days')
+export const Undecided = z.object({
+  reason: z.enum(['no_version', 'platform_unknown', 'package_unknown', 'attribute_unknown', 'version_scheme_mismatch', 'nvd_pending', 'no_ranges', 'product_not_named',
+    'named_as_platform_only', 'exact_releases_only', 'ranges_do_not_decide', 'ranges_start_at_branch_only', 'eol_line_unlisted', 'third_party_tested_build', 'no_reference_page', 'fetch_failed', 'unparsed_vendor_text', 'ai_unsure',
+    'version_from_network', 'distro_not_listed', 'distro_other_packages', 'distro_other_releases', 'distro_other_build', 'distro_no_data', 'distro_triage'])
+    .describe('Why Vedette could not decide the CVE, machine-readable: an audit groups the undecided cases by it. version_from_network: only a version read from the network, which a CVE on no exploited list is not compared with. The distribution\'s silence on its own package (cause distro_silent): distro_not_listed (no row of the CVE), distro_triage (the distribution states it is still triaging the CVE for this package and release), distro_other_packages (rows for other packages only), distro_other_releases (rows for other releases only), distro_other_build (its row is about another build), distro_no_data (no security data of that distribution)'),
+  ranges: z.array(z.string()).optional().describe('The range rows that were read and did not decide it ("<cpe> [start, end)"), at most 20'),
+  text: z.string().optional().describe('Up to 500 characters of advisory text the box could not read as ranges'),
+  url: z.string().optional().describe('The page text is from'),
+}).describe('Why a CVE stays possible and what blocked the decision')
+export const PossibleHeld = z.object({
+  until: iso.describe('The automatic reading reads it again after this time; a person\'s check reads it at once'),
+  reason: z.enum(['hook_refused', 'answer_unusable', 'ai_failed'])
+    .describe('Why its last AI call gave no reading: hook_refused (a hook stopped the text sent), answer_unusable (the answer was outside the format or cut off), ai_failed (the AI provider failed, or the hooks could not finish in time)'),
+}).describe('The automatic AI reading leaves this CVE until a time, and why')
+export const PossibleOlderBuild = z.object({
+  tested: z.array(z.string()).min(1).describe('The builds the third party reported, as its rows write them ("5.4.0"); each older than the release the device runs'),
+  year: z.number().int().describe('The year of the report: the year of the CVE id'),
+}).describe('Reported only for an older build: a third party lists the builds it tested, every one older than the installed release; the CVE is on no exploited list and its record gives no fix, workaround or reference from the vendor. It stays possible and is listed and counted apart')
+export const PossibleDeferred = z.object({
+  anchor: z.string().describe('anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible CVE (PossibleRow.id) whose record states the line unsupported'),
+  anchor_kind: z.enum(['finding', 'unsupported_line']).describe('finding: an open finding of the same line Vedette decided from data or a person decided (never the AI\'s), whose fix is the action; unsupported_line: no such finding, and the CVE record of another possible CVE of the line is tagged unsupported when assigned with a row that matches the installed product, edition and line strictly: move to a supported release'),
+  anchor_cve: cve.describe('The CVE of the anchor'),
+  fix_key: z.string().min(1).max(400).nullable().describe('finding: the anchor\'s fix key, the "By fix" group the row is listed under; null for unsupported_line'),
+  kind: FixKind.describe('The action for the line: the anchor\'s fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line'),
+  version: z.string().nullable().describe('The release to install, when the action names one: the anchor\'s fix, or a later release (raised); null otherwise'),
+  raised: z.boolean().describe('The anchor\'s fix does not leave every grouped CVE\'s stated range: version is the lowest later release the data names that leaves them, computed by the box. A CVE whose stated range the target still holds is never grouped'),
+}).describe('An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research; "Research deeper" still runs on it. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself')
+export const PossibleRow = z.object({
+  id: z.string().describe('The question (confirm: POST /findings/possible/{id}/confirm; answer: POST /findings/questions/{id}/answer)'),
+  cve, kind: QuestionKind, device: DeviceRef, software: SoftwareRef.nullable(), severity: CveSeverity.nullable(),
+  exploited: z.boolean().describe('The CVE is on an exploited list'),
+  state: z.enum(['possible', 'proposal', 'settled']).describe('possible: undecided; proposal: an AI proposal waits for a person; settled: the box settled it not affected from the vendor\'s advisory (not counted)'),
+  undecided: Undecided, line: z.string().nullable().describe('older_line: the device\'s release line'), fixes: z.array(z.string()).describe('older_line: the newest fixed release of each newer line'),
+  check: PossibleCheck.nullable(), checkable: z.boolean().describe('A check of its advisories can still run for it'),
+  bulk: z.boolean().describe('proposal: may be confirmed with its class in one step; false for an exploited CVE proposed not affected (one by one)'),
+  cause: PossibleCause.nullable().describe('Why it is still possible; null for a settled row'),
+  held: PossibleHeld.nullable().describe('The automatic AI reading leaves it for now (its last call was refused or failed); null when not held, settled, or while the automatic reading cannot run (switched off, today\'s reads used up, no AI profile)'),
+  older_build: PossibleOlderBuild.nullable().describe('Reported only for an older build: listed apart, counted in counts.older_build, not in counts.possible; null otherwise'),
+  finding: z.string().optional().describe('Review AI answers only: the open finding an older AI reading of the line opened, which this newer "not affected" answer would close. The AI never closes it; a person\'s confirmation does (an exploited CVE only when named). Absent otherwise'),
+  distro_pending: z.boolean().describe('Waiting for the distribution\'s word on its own package: listed apart in its own group, counted in counts.distro_pending, not in counts.possible, Needs your input or the device badge (the server\'s one definition of the group)'),
+  deferred: PossibleDeferred.nullable().describe('Covered by an update its line already needs: grouped under that action, counted in counts.deferred, not in counts.possible, its causes or the device badge; null otherwise. Never set on an exploited CVE'),
+}).describe('One possible CVE of one software line of one device')
+export const PossibleCounts = z.object({
+  possible: z.number().int().min(0).describe('Possible CVEs, proposals included (each (device, line, CVE) once), but those reported only for an older build, those waiting for the distribution and those an update their line needs covers (deferred)'),
+  older_build: z.number().int().min(0).describe('Possible CVEs reported only for an older build (PossibleRow.older_build), counted apart from possible'),
+  distro_pending: z.number().int().min(0).describe('Possible CVEs waiting for the distribution\'s word on its own package (PossibleRow.cause distro_silent), counted apart from possible and its causes and left out of the device badge'),
+  distro_pending_exploited: z.number().int().min(0).describe('How many of distro_pending are on an exploited list'),
+  deferred: z.number().int().min(0).describe('Possible CVEs an update their line already needs covers (PossibleRow.deferred), counted apart from possible and its causes: Home\'s "still unknown" leaves them out. Never exploited'),
+  proposals: z.number().int().min(0).describe('AI proposals waiting for a person'),
+  researched: z.number().int().min(0).describe('Undecided pairs (any group, settled ones not) the customer\'s AI researched, whatever the verdict: a proposal, unsure, or a reading that keeps the CVE possible. Home\'s "researched by your AI" adds the answers a person confirmed'),
+  unchecked: z.number().int().min(0).describe('Possible CVEs a check can still look at, those reported only for an older build included, the deferred ones not (a check leaves a line every device\'s row of which is deferred): what the "Check possible with AI" button counts'),
+  settled: z.number().int().min(0).describe('Settled not affected by the box from a vendor\'s advisory'),
+  causes: z.object(Object.fromEntries(PossibleCause.options.map((c) => [c, z.number().int().min(0)])) as Record<z.infer<typeof PossibleCause>, z.ZodNumber>)
+    .describe('The possible CVEs of possible by cause; every cause of the list is present'),
+})
+export const PossibleCheckRun = z.object({
+  running: z.boolean(), total: z.number().int().min(0), done: z.number().int().min(0),
+  lines_total: z.number().int().min(0).describe('Release lines of the possible CVEs the AI may research'),
+  lines_done: z.number().int().min(0).describe('Of them, the lines with an answer, read by an earlier run or by this one; a pass that stopped leaves the rest to the next one'),
+  advisory: z.number().int().min(0).describe('Decided by the box from a vendor\'s advisory, no AI'),
+  proposals: z.number().int().min(0).describe('AI proposals made'),
+  readings: z.number().int().min(0).describe('AI readings of a vendor\'s statement stored, one per release line'), undecided: z.number().int().min(0), failed: z.number().int().min(0).describe('Not checked: a page or AI call failed; the next check asks again'),
+  stopped: z.string().nullable().describe('Why the check stopped before the end (the AI unavailable, the budget reached)'),
+  by: z.string(), started_at: iso, finished_at: iso.nullable(),
+})
+export const PossibleCheckState = z.object({
+  ready: z.boolean().describe('A check can run now (the AI assistant on, a profile for explaining findings)'),
+  reason: z.string().nullable().describe('Why not, when ready is false'),
+  run: PossibleCheckRun.nullable().describe('The last check since the box started; null when none'),
+})
+export const ReviewList = z.object({
+  items: z.array(PossibleRow).describe('The AI\'s "not affected" answers waiting for a person (state proposal, verdict not_affected), exploited CVEs first'),
+  total: z.number().int().min(0),
+  exploited: z.number().int().min(0).describe('Rows of the filter whose CVE is exploited: a bulk confirmation includes them only when it names their CVE'),
+})
+export const ReviewConfirmed = z.object({
+  confirmed: z.number().int().min(0).describe('AI answers confirmed: each question answered not affected (listed under Handled, can be reopened)'),
+  skipped: z.array(z.object({ id: z.string(), cve: z.string(), reason: z.enum(['not_waiting', 'exploited']).describe('not_waiting: no such AI answer waits (answered, rejected, the evidence changed); exploited: its CVE is exploited and the request did not name it') })),
+})
+export const PossibleList = z.object({
+  items: z.array(PossibleRow).describe('Grouped by device, then software line, exploited CVEs first'),
+  total: z.number().int().min(0).describe('Rows that match, every page'),
+  counts: PossibleCounts.describe('Of the device, or of every device; not narrowed by the search or the state'),
+})
+export const UndecidedGroup = z.object({
+  reason: Undecided.shape.reason, count: z.number().int().min(0),
+  examples: z.array(z.string()).describe('Distinct blocking rows or advisory snippets (with their address), at most 20'),
+})
+const coverageCount = z.number().int().min(0)
+export const Coverage = z.object({
+  at: iso.nullable().describe('When the match pass ended; null when no pass was counted yet (every count 0)'),
+  devices: coverageCount.describe('Devices the pass matched (a device the pass found unchanged keeps the counts of its last full match)'),
+  lines: coverageCount.describe('Their software lines, and the network OS a device states without one'),
+  pairs: coverageCount.describe('(software line, CVE) pairs the catalogue relates on them'),
+  outside_window: coverageCount.describe('CVEs naming a product the devices run that the pass set aside as outside the reporting window (published before the last 12 months, no evidence of exploitation in the wild, no public exploit in that time): not judged, so neither decided nor undecided and not in pairs. 0 while CVEs of every age are reported'),
+  decided: z.array(z.object({
+    by: z.string().max(64).describe('The source whose data decided: a range origin (nvd, cna, adp, distro, vendor_line, advisory, ai_confirmed, person, scan) or platform_list (the hand list of platform limits), or distro_no_fix (the distribution lists the package affected with no fix yet for a CVE no exploitation signal names: affected, no finding until the fix or a signal comes; no_fix counts them by reason), or released_after_fix (not affected: the device\'s release of the distribution was published after the distribution fixed the CVE in every release its data lists for the package, and the data does not list the device\'s release; the distribution\'s own build only)'),
+    affected: coverageCount, not_affected: coverageCount,
+  })).describe('Decided pairs by source, the most first'),
+  possible: z.array(z.object({
+    cause: z.string().max(64).describe('The cause of a possible CVE (PossibleCause: vendor_silent, page_unreadable, needs_reading, ai_unsure, ai_budget, identity_unproven, version_needed, pending_nvd, needs_person, distro_silent), why a distribution\'s package its distribution\'s data has no word on stays undecided with no question (distro_other_packages, distro_other_releases: the distribution lists the CVE for other packages or releases only; distro_other_build: its row is about another build; distro_not_listed: no row of the CVE; distro_triage: the distribution states it is still triaging the CVE for this package; distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or an unnamed class: pairs the matcher reached and neither decided nor asked about, so nobody is told why (other_distro_silent: a distribution\'s package its data has no word on; other_record_unread: the rows name the product and give nothing the matcher compares; other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes were kept names an undecided reason (Undecided.reason), ai_proposal or other here'),
+    count: coverageCount,
+    details: z.array(z.object({
+      detail: z.string().max(64).describe('The matcher\'s own reason: an undecided reason (Undecided.reason, such as version_scheme_mismatch or exact_releases_only), else the question\'s kind'),
+      count: coverageCount,
+    })).describe('The same pairs by the matcher\'s own reason, the most first; empty for an unnamed class and for a pass counted before details were kept'),
+  })).describe('Undecided pairs by cause, the most first'),
+  identity: z.array(z.object({
+    method: z.enum(['stated', 'catalogue', 'record', 'metadata', 'ai', 'ai_family', 'none']).describe('stated: the source states the product (a CPE, a distribution package); catalogue: the product catalogue names it; record: its own name reaches a CVE record or NVD row; metadata: its package metadata points at one vendor whose own product its package name spells (a vendor repository\'s package; only opens findings); ai: the customer\'s AI chose its product among the catalogue\'s; ai_family: the AI said it is only a part of a catalogue product\'s family (an agent, a client), which opens no finding; none: nothing in the catalogue is matched to it'),
+    lines: coverageCount,
+  })).describe('Software lines by how the box knows what product they are'),
+  no_fix: z.array(z.object({
+    reason: z.enum(['none_stated', 'postponed', 'minor', 'ignored', 'end_of_life', 'unimportant', 'negligible']).describe('Why the distribution has no fixed package: none_stated (Ubuntu needed, deferred or pending, which its data does not tell apart; Debian open with a security update expected); Debian: postponed (a later point release fixes it), minor (no security advisory), ignored (not fixed in this release), end_of_life (no security support for the package any more); the lowest priorities, last: unimportant (Debian) and negligible (Ubuntu)'),
+    pairs: coverageCount,
+    kernel: coverageCount.describe('Of pairs, those of a device\'s running kernel'),
+  })).describe('The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by the distribution\'s reason, in that order; a reason with no pair is left out'),
+}).describe('Decision coverage of the last match pass: what decided each related (line, CVE) pair, why the rest is undecided, and how each line is identified. Counts only, no device data')
 export const Overview = z.object({
   open: z.object({
     findings: z.number().int().min(0).describe('Open findings on devices that are not ignored'),
@@ -471,11 +710,12 @@ export const Overview = z.object({
     not_added: z.number().int().min(0).describe('Devices nobody added yet'),
     by_status: z.object({
       under_attack: z.number().int().min(0), exploited: z.number().int().min(0), public_exploit: z.number().int().min(0),
-      critical_edge: z.number().int().min(0), update_recommended: z.number().int().min(0), needs_input: z.number().int().min(0),
+      critical_edge: z.number().int().min(0), update_recommended: z.number().int().min(0), possible: z.number().int().min(0),
     }).describe('Devices by their badge (DeviceStatus.code)'),
     affected: StatusCounts.describe('Devices with an open finding by their most urgent status, the Vedette box included (it carries no badge, but its findings count like any device\'s): "3 open findings on 1 device"'),
   }),
-  input: z.number().int().min(0).describe('The Needs your input queue length'),
+  possible: PossibleCounts.describe('Possible CVEs (Vedette cannot decide them), counted apart from the open findings: "158 open findings · 16 possible"'),
+  input: z.number().int().min(0).describe('Devices that wait for an answer in Needs your input: one per device card or device not added that has findings; the one card of devices not added with no finding is a review and is not counted'),
   first: z.array(FirstItem).max(FIRST_TOP).describe('Fix first: the most urgent fix blocks across devices, then the most findings'),
   trend: z.array(z.number().int().min(0)).length(TREND_DAYS).describe('Open findings at the end of each of the last 30 days of the organization time zone, oldest first; the last is now'),
   trend_start: z.iso.date().describe('The first day of the trend that holds data, in the organization time zone: the first of the 30 days, or the day this box began keeping findings when that is later. The days before it are not drawn or compared'),
@@ -507,17 +747,47 @@ export const endpoints = defineEndpoints([
     query: z.object({ q, status: statusFilter, offset, limit }), response: FixCards, example: { query: {} } },
   { method: 'get', path: '/findings/input', summary: 'Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue', stories: ['S-MIT-1', 'S-INV-3'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, offset, limit }), response: InputList, example: { query: {} } },
+  { method: 'get', path: '/findings/possible', summary: 'Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins', stories: ['S-MIT-1'], role: 'viewer',
+    query: z.object({ q, device: deviceFilter, state: z.enum(['possible', 'proposal', 'settled']).optional().describe('One state; absent: every row but the settled ones'), offset, limit }),
+    response: PossibleList, example: { query: {} } },
+  { method: 'get', path: '/findings/possible/audit', summary: 'Every possible CVE grouped by why it is undecided, with the rows or advisory text that blocked the decision: what to teach the box to decide by itself', stories: ['S-MIT-1'], role: 'viewer',
+    response: z.object({ groups: z.array(UndecidedGroup) }) },
+  { method: 'get', path: '/findings/coverage', summary: 'Decision coverage of the last match pass: pairs decided by source, undecided by cause, lines by identity method', stories: ['S-MIT-1'], role: 'admin',
+    response: Coverage, example: { query: {} } },
+  { method: 'get', path: '/findings/possible/check', summary: 'Whether a check of possible findings can run, and how the last one stands', stories: ['S-MIT-1'], role: 'viewer', response: PossibleCheckState },
+  { method: 'post', path: '/findings/possible/check', summary: 'Check possible findings (of one device, or all): queued in front of the research worker, which checks them at once beside what is due, each possible CVE with no check yet (at most 40 evidence identities), once per evidence: the box reads the CVE\'s reference pages itself and decides when the vendor\'s ranges do; only the rest goes to the AI. 409 ai_unavailable, nothing_to_check. Audit findings.possible_checked', stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ device: z.string().max(96).optional() }), response: PossibleCheckRun },
+  { method: 'post', path: '/findings/possible/{id}/confirm', summary: 'Confirm the AI proposal of one possible CVE (the question): affected records the finding, its confirmation from who stated the version, never from the AI (admin, as answering affected); not affected answers the question not affected (operator). 404 not_found when there is no waiting proposal. Audit findings.proposal_confirmed', stories: ['S-MIT-1'], role: 'operator',
+    params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ finding: z.string().nullable().describe('affected: the finding') }) },
+  { method: 'post', path: '/findings/possible/confirm', summary: 'Confirm every AI proposal of one class (verdict and confidence) at once, of one device or all, at most 500; an exploited CVE proposed not affected is never among them. affected needs an admin', stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ verdict: z.enum(['affected', 'not_affected']), confidence: z.enum(['confident', 'likely']), device: z.string().max(96).optional() }),
+    response: z.object({ confirmed: z.number().int().min(0) }) },
+  { method: 'get', path: '/findings/review', summary: 'Review AI answers: the AI\'s "not affected" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each', stories: ['S-MIT-1', 'S-AI-6'], role: 'viewer',
+    query: z.object({ q, device: deviceFilter, software: z.string().max(96).optional().describe('One software line'),
+      confidence: z.enum(['high', 'medium', 'low']).optional().describe('The AI\'s own confidence'),
+      evidence: z.enum(['checked', 'unchecked']).optional().describe('checked: the box found the quote; unchecked: it did not'), offset, limit }),
+    response: ReviewList, example: { query: {} } },
+  { method: 'post', path: '/findings/review/confirm', summary: `Confirm AI "not affected" answers at once, at most ${MAX_HANDLE}, in one transaction: each question is answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed`, stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_HANDLE).describe('The questions (PossibleRow.id)'),
+      include_exploited: z.array(cve).max(MAX_HANDLE).optional().describe('The exploited CVEs the person ticked by name; absent: no exploited CVE is confirmed') }),
+    response: ReviewConfirmed },
+  { method: 'post', path: '/findings/possible/{id}/research', summary: 'Research deeper: the customer\'s AI researches the release line of this possible CVE again now with its strong profile (the research job\'s second profile; the first when there is none), queued in front of the research worker (never twice for a line queued or being researched); the answer replaces the line\'s reading. Costs tokens (GET /ai/config research_estimates.thorough), never money. 409 ai_unavailable; 404 not_found when the CVE cannot be researched', stories: ['S-MIT-1', 'S-AI-6'], role: 'operator',
+    params: z.object({ id: z.string().min(1).max(96) }), response: PossibleCheckRun },
+  { method: 'post', path: '/findings/possible/checks/{key}/reject', summary: 'Reject an AI proposal, or the AI\'s reading of a vendor\'s statement (the key of a check or of a reading): it stays stored (the same evidence or page is never applied again) and the CVE is possible again on every device that shares it; a finding the reading opened closes at once (every device on the line is matched again). Audit findings.proposal_rejected or findings.ai_reading_rejected', stories: ['S-MIT-1'], role: 'operator',
+    params: z.object({ key: z.string().regex(/^[0-9a-f]{64}$/) }), response: z.object({ ok: z.literal(true) }) },
   { method: 'get', path: '/findings/answered', summary: 'The questions a person answered "not affected" (ignored devices left out), the newest first: each can be asked again', stories: ['S-MIT-1'], role: 'viewer',
     query: z.object({ device: deviceFilter, offset, limit }), response: AnsweredList, example: { query: {} } },
   { method: 'get', path: '/findings/handled', summary: 'Handled: findings by handling, the newest first, each with who and how', stories: ['S-MIT-1'], role: 'viewer',
     query: z.object({ q, resolution: z.string().max(200).optional().describe('Comma-separated resolutions; an unknown value: 400 bad_filter'), device: deviceFilter,
-      from: iso.optional().describe('Handled at or after'), to: iso.optional().describe('Handled at or before'), offset, limit }),
+      from: iso.optional().describe('Handled at or after'), to: iso.optional().describe('Handled at or before'),
+      corrections: z.enum(['true', 'false']).optional().describe('true: also list the findings Vedette closed because it corrected its own match (never a flaw that was handled); default false: leave them out, as the report does'),
+      offset, limit }),
     response: HandledList, example: { query: {} } },
   { method: 'get', path: '/findings/overview', summary: 'Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day trend', stories: ['S-MIT-1', 'S-UI-1'], role: 'viewer',
     response: Overview },
   { method: 'get', path: '/findings/{id}/view', summary: 'One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history', stories: ['S-MIT-1', 'S-MIT-3'], role: 'viewer',
     params: idParams, response: View, example: { params: { id: 'fv-fw01-ssh-1' } } },
-  { method: 'post', path: '/findings/handle', summary: `Mark findings of one device as handled, with one note: by ids (at most ${MAX_HANDLE}) or every open finding of one fix on one device; findings that already have this handling are skipped; one history and audit row per finding, all or nothing`, stories: ['S-MIT-1'], role: 'operator',
+  { method: 'post', path: '/findings/handle', summary: `Mark findings of one device as handled, with one note: by ids (at most ${MAX_HANDLE}) or every open finding of one fix on one device; findings that already have this handling are skipped; one history and audit row per finding, all or nothing. 409 still_reported: patched on a finding the device's latest reading still shows inside the affected versions (the message names the reading); nothing is written, and the same request with confirm keeps the mark`, stories: ['S-MIT-1'], role: 'operator',
     body: z.object({
       ids: z.array(findingId).min(1).max(MAX_HANDLE).optional().describe('These findings; all of one device (else 400 many_devices). Not with device and fix'),
       device: z.string().max(96).optional().describe('With fix: that device'),
@@ -525,17 +795,28 @@ export const endpoints = defineEndpoints([
       software: z.string().max(96).optional().describe('With device and fix: the software line of the block (FixBlock.software.id, FixDevice.software.id); absent: the block on no software line. Two lines of one product never share a handle'),
       resolution: Resolution, note: handleNote,
       until: z.iso.date().optional().describe('accepted only: the last day, from tomorrow to 365 days ahead (else 400 bad_until)'),
+      confirm: z.boolean().optional().describe('true: keep "patched" although the latest reading still shows an affected version (after 409 still_reported); the finding opens again if the next reading still shows it'),
     }),
     response: z.object({ handled: z.number().int().min(0), skipped: z.number().int().min(0).describe('Already handled this way') }) },
   { method: 'post', path: '/findings/{id}/reopen', summary: 'Open a handled finding again (a person\'s handling was a mistake); history and audit', stories: ['S-MIT-1'], role: 'operator',
     params: idParams, body: z.object({ note: z.string().max(500) }), response: View },
   { method: 'post', path: '/findings/{id}/verify', summary: 'Confirm vulnerability on your own word: verified by a person; the note says what makes you sure; history and audit', stories: ['S-MIT-1'], role: 'admin',
     params: idParams, body: z.object({ note: z.string().max(500).describe('At least 3 characters') }), response: View },
+  { method: 'post', path: '/findings/{id}/identity/reject', summary: 'Not this product: the software of a finding opened through a chosen product (the AI\'s identification, or the package\'s metadata) is not that product. Stored for the software\'s name (every device with it; for metadata, per package name and vendor), it wins: that product is never chosen for the name again, and every finding resting on the choice closes at once (matched again). A second click changes nothing. 404 not_found when the finding does not rest on a chosen product. Audit findings.ai_identity_rejected or findings.metadata_identity_rejected', stories: ['S-MIT-1'], role: 'operator',
+    params: idParams, response: z.object({ ok: z.literal(true) }) },
   { method: 'post', path: '/findings/{id}/unverify', summary: 'Undo Confirm vulnerability: a finding a person confirmed is not confirmed again (one a scan or the device confirmed is refused, 409 not_confirmed_by_person); history and audit', stories: ['S-MIT-1'], role: 'admin',
     params: idParams, response: View },
   { method: 'post', path: '/findings/questions/{id}/answer', summary: 'Answer a question about one CVE on one device: affected records a finding confirmed by the person and needs an admin, as Confirm vulnerability does (an operator gets 403 forbidden); not affected closes the question (operator); history and audit', stories: ['S-MIT-1'], role: 'operator',
     params: z.object({ id: z.string().min(1).max(96) }), body: z.object({ answer: z.enum(['affected', 'not_affected']), note: z.string().max(500) }),
     response: z.object({ finding: z.string().nullable().describe('affected: the finding') }) },
+  { method: 'post', path: '/findings/questions/ignore', summary: 'Ignore (bypass) every open question of one device, or of one software line of it: each is answered "not affected" in one transaction with one audit row; each is listed under Answered and can be asked again one by one. "Vedette cannot check this device" is left (operator)', stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; every open question of the device when left out'), note: z.string().max(500) }),
+    response: z.object({ answered: z.number().int().min(1).describe('Questions answered') }) },
+  { method: 'post', path: '/findings/questions/accept-risk', summary: 'Accept the risk of one device, or of one software line of it, until a day, on your word: every open question there is answered "affected", the finding of each CVE it asks about is recorded and accepted until the day, and so is every open finding of the same scope, confirmed or suspected; one transaction, one summary audit row plus one history row per finding. The findings open again after the day; a CVE that matches later is a new question. "Vedette cannot check this device" is left. It records "affected" on your word, so it needs an admin as answering affected does (an operator gets 403 forbidden)', stories: ['S-MIT-1'], role: 'operator',
+    body: z.object({ device: z.string().min(1).max(96), software: z.string().max(96).optional().describe('One software line of the device; the whole device when left out'),
+      question: z.string().max(96).optional().describe('One open question (one CVE row of a software line): only its CVEs are accepted'), note: z.string().max(500).describe('Why you accept it: at least 3 characters'),
+      until: z.iso.date().describe('The last day of the acceptance, from tomorrow to 365 days ahead (else 400 bad_until)') }),
+    response: z.object({ questions: z.number().int().min(0).describe('Questions answered affected'), findings: z.number().int().min(1).describe('Findings accepted until the day') }) },
   { method: 'post', path: '/findings/questions/{id}/unanswer', summary: 'Take back a "not affected" answer: the question is asked again in Needs your input (an "affected" answer made a finding and is changed on its page: 409 not_answered); audit', stories: ['S-MIT-1'], role: 'operator',
     params: z.object({ id: z.string().min(1).max(96) }), response: z.object({ id: z.string().describe('The question, open again') }) },
   { method: 'get', path: '/findings', summary: 'The findings of one device in every state, newest first, each with its history: what a version entry, "I updated it" or "Not installed" changed on the device', stories: ['S-MIT-1', 'S-SCAN-3'], role: 'viewer',

@@ -3,11 +3,13 @@ package findings
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
 
+	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
@@ -60,6 +62,11 @@ type Software struct {
 	// PkgVersion and PkgSource: a packaged deb row's full Debian version ("1:9.6p1-3ubuntu13.14") and source package
 	// ("openssh"), read against what Ubuntu or Debian say about the CVE (Vuln.Distro); "" otherwise.
 	PkgVersion, PkgSource string
+	// PkgOrigin is who built a packaged row as the device's package manager tells (inventory's pkg_meta origin, core/observe):
+	// PkgOriginDistribution when an archive of the device's own distribution lists the installed version, "vendor" for another party's
+	// build, "" when not known (an older agent, no list holds it). Only the distribution's own build is judged by a rule that reads
+	// what the distribution's data does not list (releasedAfterFix).
+	PkgOrigin string `json:",omitempty"`
 	// Banner is what a service says about its build beside the version (nmap's extrainfo, "Ubuntu Linux; protocol 2.0"); "" when
 	// none. Untrusted; only read for the platform it names.
 	Banner string
@@ -89,6 +96,17 @@ type Software struct {
 	// stated: the row holds the very release of the network OS the device states about itself (statedRow, set by deviceSoftware):
 	// whoever recorded it, its version is the device's own word.
 	stated bool
+	// AIProduct is the catalogue product the customer's AI chose for the line when nothing else identifies it (aiidentity.go: one
+	// choice per cleaned publisher and name, set on the line when findings reads its device); nil otherwise. It only opens: a version
+	// inside one of its ranges is a finding, and what its ranges say otherwise decides nothing (devMatch.aiGuard). Its package metadata
+	// gives one the same way, with Method IdentityMetadata (metaidentity.go), before the AI is asked.
+	AIProduct *AIProduct `json:",omitempty"`
+	// Meta is who built and who made a packaged row as its package database tells (inventory's pkg_meta: hosts and labels only): read
+	// for the identity of a vendor's package (metaidentity.go); zero for every other row.
+	Meta observe.PkgMeta `json:",omitzero"`
+	// metaTie: the vendors the row's metadata points at and their products, when it names no single product: the AI is offered them
+	// (unlinkedOf); nil otherwise.
+	metaTie *metaTie
 }
 
 // builtBy is the source whose build rules the row follows: the reported row's for a person's correction of it, else its own.
@@ -135,6 +153,10 @@ type Asset struct {
 	// NotInstalled are the reported rows a person said are not installed on the device (inventory INV-41 (6)), as the source reports
 	// them, with Correction naming the person; they are not in Software. The open findings only they produce close (INV-6c).
 	NotInstalled []Software
+	// rejectedBy is, per cleaned publisher and name, the products a person said the line is not ("Not this product", by
+	// CatalogueProduct.key) and who said it: a finding opened through the AI's choice of one of them closes as that person's
+	// (identityRejectedBy); nil when none. Shared, never changed.
+	rejectedBy map[nameKey]map[string]string
 	// winList is the whole stored exploited list a Windows release row's build month is read from when
 	// the match gets only a part of it (Reconcile's backlog and recent writes); nil: the match's own list.
 	winList []Vuln
@@ -144,6 +166,23 @@ type Asset struct {
 type Affected struct {
 	CPE   string // CPE 2.3 criteria; a malformed one is ignored
 	Range VersionRange
+	// AffectedOnly: a CVE record row read beside NVD's whose product's list is not complete (feeds matchRows): a version inside it is
+	// affected, a version outside it proves nothing (the record and NVD disagree: the affected answer wins). VendorList: a row of a
+	// record list that states what every unlisted version is (complete): an exact version it lists decides like a range.
+	AffectedOnly, VendorList bool
+	// Lost: a CVE record row of a product an entry of which the record reader could not keep (feeds Range.Lost): beside AffectedOnly,
+	// no other reading of the record may prove the line not affected while such a row names it (lostRow).
+	Lost bool
+	// VendorCNA: the CVE record's assigner is the row's vendor (feeds Range.VendorCNA): a list of exact releases it gives is the vendor's
+	// enumeration, where a third party's names the build it tested (newerThanListed).
+	VendorCNA bool
+	// LineFix: a release a partial CVE record states fixed above this row's end, for the release line the row ends on (a lone
+	// "unaffected" version above every affected row: OSV's fixed); read only by pastRecordFix.
+	LineFix string
+	// Platforms are the operating systems ("vendor:product") of NVD's "running on" condition of the entry's configuration: the
+	// environment the affected product runs on (cpeMatch vulnerable false), never an affected product itself (platformOnly). nil for
+	// none and for the CVE record's rows.
+	Platforms []string
 	// parsed is CPE already parsed; nil: parse when read.
 	parsed *CPE
 }
@@ -158,7 +197,9 @@ func (af Affected) cpe() (CPE, error) {
 
 // Vuln is a KEV entry with the optional NVD affected configurations.
 type Vuln struct {
-	CVE        string
+	CVE string
+	// Stamp changes whenever the CVE's record may say something new (feeds RecordStamps): a check of its advisories is keyed on it.
+	Stamp      string
 	Vendor     string // KEV vendorProject
 	Product    string // KEV product
 	Name       string // KEV vulnerabilityName: it names the Juniper series a Junos flaw is about
@@ -167,6 +208,9 @@ type Vuln struct {
 	DateAdded  time.Time // when CISA added the entry to KEV; zero when unknown (Reconcile treats that as backlog)
 	// Published is the day NVD published the CVE; zero when unknown, which counts as recent (never old).
 	Published time.Time
+	// OutsideWindow: the CVE is outside the reporting window (feeds Store.OutsideWindow). The matcher never reads such an entry
+	// (inWindow): its findings close as outside_window and no question asks about it.
+	OutsideWindow bool
 	// HasTemplate: a safe scan template checks the CVE (nuclei). The age rule never drops such a pair (#803): the
 	// scan engines plan their checks from the device's findings, so the finding must stay for a scan to confirm or clear it.
 	HasTemplate bool
@@ -177,8 +221,18 @@ type Vuln struct {
 	// the product they name: the matcher decides a line by them before the generic comparison when they reach its release line
 	// (schemeJudge), and FixOf names the vendor's fixed release of the device's train from them.
 	Schemed []SchemedRange
-	// Origin is who stated Affected: RangeNVD, RangeCNA or RangeADP ("" reads RangesFrom). NVD's rows win over the CVE record's when
-	// NVD has any (the catalogue's precedence, applied when the ranges are read); the finding stores it (range_origin).
+	// Lines are what vendor line sources state about the CVE per release line (feeds_line_status), LineCovers the products they speak
+	// about it for, LineSupport the support of those products' lines: lineJudge reads them first (M-13).
+	Lines       []LineRow
+	LineCovers  []LineCover
+	LineSupport []LineSupport
+	// UnlistedUnaffected are the products whose own CNA states in the CVE record that every version it does not list is unaffected
+	// (CVE JSON 5 defaultStatus, feeds UnlistedUnaffected), as CPE names: a release line the rows do not list is then decided by the
+	// vendor's word, not left undecided (unlistedLine).
+	UnlistedUnaffected []string
+	// Origin is who stated Affected: RangeNVD, RangeCNA or RangeADP ("" reads RangesFrom): NVD's when NVD has any, the CVE record's
+	// rows read beside them marked (Affected.AffectedOnly, VendorList); the finding stores it (range_origin), RangeCNA when the record's
+	// rows beside NVD's are what call it affected (recordDecided).
 	Origin string
 	// NVDAnswered: the feeds module recorded an answer for the CVE's affected configurations (feeds_affected_cve: NVD's, or the
 	// CVE.org record's), even an empty one. False before the NVD pull, with it off or failing: an empty Affected then says nothing
@@ -191,7 +245,17 @@ type Vuln struct {
 	// DistroLoading: the distributions one of whose feeds is on but holds no row yet (feeds' DistroLoading): a platform-limited
 	// CVE whose fixed list that distribution's data gives stays a question then, instead of NVD deciding (it would raise a false finding).
 	DistroLoading map[string]bool
+	// DistroOn: the distributions ("ubuntu", "debian") whose feed of fixed and affected rows is on and loaded or loading (feeds' DistroOn). A
+	// package such a distribution built is judged by its data alone (distroDecides); with its feeds off, NVD's ranges decide as before.
+	DistroOn map[string]bool
+	// Signalled: some exploitation signal names the CVE, of any age (feeds' ExploitationSignalled: an exploited-list entry, an exploited
+	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
+	// finding; of any other it is a decided pair with no finding (exploited).
+	Signalled bool
 }
+
+// exploited says some exploitation signal names the CVE: it is an exploited list's entry, or Signalled.
+func (v Vuln) exploited() bool { return v.listed() || v.Signalled }
 
 // RangesCVEOrg and RangesCVEOrgPartial mark a Vuln whose affected versions come from the CNA's CVE.org record because
 // NVD has none. Only a complete list (the CNA states what an unlisted version is) may prove "not affected"; on a
@@ -207,6 +271,18 @@ type SchemedRange struct {
 	Scheme  *versionscheme.Scheme // the product's version scheme
 	Span    versionscheme.Span
 	Origin  string // RangeNVD, RangeCNA, RangeADP
+	// Unaffected is a range the vendor states NOT affected ("0 before 24.4R1") for every device (feeds unaffectedRows); ModelOnly an
+	// affected range that holds only on some models (Juniper's EX4000). Both only ever support "not affected" (schemeJudge), never "affected".
+	Unaffected, ModelOnly bool
+	// Platforms are the hardware a ModelOnly row holds on, as the record names it ("QRX Series", "ZX4100"); nil when not known.
+	// Complete says the row is the vendor's own record stating every version it does not list unaffected (defaultStatus unaffected from
+	// the product's own CNA): with Platforms, the vendor's word that the product is affected on that hardware only (otherHardware); on a
+	// row that is one release, what lets a release the list does not name be closed (trainCleared).
+	Platforms []string
+	Complete  bool
+	// Unread is a vendor's affected row of the product that does not read in its scheme (Juniper's "22.2" lessThan "22.2*"): no
+	// span, never judged; it only says the rows that read are not the vendor's whole word (olderThanEveryStart does not apply).
+	Unread bool
 }
 
 // rangeOrigin is the origin of the ranges the matcher compares for v (fnd_finding.range_origin).
@@ -251,10 +327,17 @@ type DistroFix struct {
 	Distro  string // "ubuntu", "debian" or "alpine" (DistroAlpine)
 	Release string // "24.04", "12", "3.23" (an Alpine branch)
 	Package string // source package
-	Status  string // "fixed" or "not_affected"
+	Status  string // "fixed", "not_affected", "open" (affected, no fix yet) or "under_investigation" (distroTriage)
 	Fixed   string // the first fixed version (status fixed)
-	Pro     bool   // the fix is in Ubuntu Pro (ESM) only
+	// Pro: the word is about the package as Ubuntu Pro (ESM) ships it: the fix is in Ubuntu Pro only (status fixed), or Ubuntu tracks
+	// the package for the release only in an Ubuntu Pro pocket, so its fix would come through Ubuntu Pro (status open)
+	Pro    bool
+	Reason string // status open from Debian: why no security update comes (feeds.DistroReason*), "" otherwise
 }
+
+// distroTriage is the status of a distribution's word "this CVE is being triaged for this package" (feeds.DistroTriage: Ubuntu's
+// under_investigation, Debian's undetermined): it decides nothing, and the pair stays undecided with DistroTriaging.
+const distroTriage = "under_investigation"
 
 // Evidence is the explanation shown with a finding.
 type Evidence struct {
@@ -281,6 +364,22 @@ type Evidence struct {
 	// version match, never sent. A later proof that the same software's version moved outside every range is an update the device got
 	// (Finding.FixedByUpdate) only against it; nil on a finding written before it was kept (priorReading then reads the sentence).
 	Read *Reading
+	// Identity is, on a finding opened through the product chosen for the line (Software.AIProduct: by the customer's AI, or from its
+	// package metadata), that choice: the finding page says "Identified by AI as <title>" or "Identified from package metadata as
+	// <title>" and offers "Not this product". nil for any other finding.
+	Identity *IdentityNote `json:",omitempty"`
+}
+
+// IdentityNote is the identification a finding rests on when the line's own names do not reach the CVE (Evidence.Identity).
+type IdentityNote struct {
+	Method          string // IdentityAI or IdentityMetadata
+	Vendor, Product string // the catalogue product chosen
+	Title           string // its readable name
+	// Publisher and Name are what the choice is stored under: the line's cleaned publisher and name (IdentityKey) for the AI's, the
+	// CNA (metaPublisher) and the package's name for its metadata's.
+	Publisher, Name string
+	// Basis says, for an identity from package metadata, which of the package's fields pointed at the vendor; "" for the AI's.
+	Basis string `json:",omitempty"`
 }
 
 // Reading is one reading of a software row as the matcher compared it (Evidence.Read).
@@ -294,7 +393,11 @@ type Reading struct {
 
 // readingOf is the reading of row s as the matcher compares it.
 func readingOf(s Software, in swInfo) *Reading {
-	return &Reading{Software: softwareName(s.Display, s.Version), Source: s.Source, Version: clean(in.ver), Pkg: clean(strings.TrimSpace(s.PkgVersion)), At: s.SeenAt}
+	pkg := clean(strings.TrimSpace(s.PkgVersion))
+	if in.upstreamBuild { // compared as its upstream release
+		pkg = ""
+	}
+	return &Reading{Software: softwareName(s.Display, s.Version), Source: s.Source, Version: clean(in.ver), Pkg: pkg, At: s.SeenAt}
 }
 
 // The device-stated sources of Evidence.Source.
@@ -318,7 +421,15 @@ type Match struct {
 	Severity        Severity
 	Evidence        Evidence
 	why             string // The platform sentence of a match ruled out by the platform (MatchResult.OtherPlatform)
-	every           bool   // NVD lists every version of the product as affected: the version cannot change it (#803)
+	// upstream: a match on NVD's upstream ranges of a package the distribution built that its data has no word on (awaitingDistro, or
+	// upstreamJudges for data of fixed releases only): the version compared is the upstream one, never the package release
+	upstream bool
+	every    bool // NVD lists every version of the product as affected: the version cannot change it (#803)
+	// lineUnlisted: a "no proof" whose version is on a release line the rows do not speak for (unlistedLine): undecided, asked about
+	// with ranges_start_at_branch_only, never a finding and never closed on it.
+	lineUnlisted bool
+	// agreed: the verdict rests on every reading of the record giving it (everyReading); the sentence names them. "" otherwise.
+	agreed string
 	// others: a product match whose NVD list names only other products than the row (#904, nvdOthersOnly): those products ("app
 	// installer"), "" otherwise. The agent's version is then compared with nothing, so an agent row is no evidence (confirmedMatch).
 	others string
@@ -343,13 +454,17 @@ type Match struct {
 	// provedOn: for a proof from a version, the version or package release the matcher compared ("" when none: another platform, a
 	// distribution's blanket word); stored on the finding it closes (Finding.ProvedVersion).
 	provedOn string
-	// bounded: a version match inside a range with an end (a fix to install) or below the distribution's fixed package; not an
+	// bounded: a version match inside a range with an end (a fix to install), a CVE record's "every version" (fromZero) or below the
+	// distribution's fixed package; not an
 	// exact version NVD lists, a range with only a start, or every version (#910: the only match a row NVD alone ties to the entry
 	// may give, viaNVD; #913).
 	bounded bool
 	// Lines are the matches of the same entry on the device's other software lines (another ID than SoftwareID) that stand on their
 	// own (version evidence, or a CVE a safe check reads), the best match of each line: a CVE on Java 8 and Java 21 is two findings.
 	Lines []Match
+	// gate: on a "not affected" or "ruled out", what the closing gate reads from the step that decided it (gateshadow.go); recorded
+	// beside the outcome, never read to decide it.
+	gate *gateShadow
 }
 
 // otherLines is Match.Lines of best: of the other matches of the entry, the best one of each other software line that would stand
@@ -420,9 +535,11 @@ type MatchResult struct {
 	// Unchecked like any row Vedette could not compare, and the service closes an open suspected product finding of that pair with
 	// Evidence.Summary (NameOnlyNote first) as its note. A later match that compares a version reopens it.
 	NameOnly []Match
-	// Unchecked lists, per software row, the exploited CVEs of software the device has that gave no finding, no NeedVersion
-	// item and no proof (#910 phase 1, uncheckedRow): a row CISA's key or NVD's list names that Vedette could not compare, a
-	// product match the age rule drops, and NotComparable. Independent of have.
+	// Unchecked lists, per software row, the CVEs of software the device has that gave no finding, no NeedVersion item and no proof
+	// on that row's line (#910 phase 1, uncheckedRow, askRow): a row CISA's key or NVD's list names that Vedette could not compare,
+	// a distribution's package its distribution's data has no word on, a version only the device or a person may state, a product
+	// match the age rule drops, and NotComparable. A finding or an item of the CVE on another line does not take a row's place
+	// (apart). Independent of have.
 	Unchecked []Unchecked
 	// Asked lists, whatever the device already has, the platform-limited CVEs no row decides until a person answers: the
 	// platform is not known, or it is the distribution of the fixed list and the package release is not. No finding; each is in
@@ -451,7 +568,7 @@ func aged(v Vuln, now time.Time) bool {
 // compared a version (whoever gave it: the agent, the distribution, SNMP or LLDP, a person, a service's
 // banner), a scan engine hit it, or NVD lists every version of the product as affected (no version could change it). Only
 // a product-only match whose version would decide it is dropped: the noise of XP-era rows on Server 2025, while
-// CVE-2018-13379 on an unpatched FortiGate stays. Labels are unchanged (a banner or a typed version stays suspected). A product
+// CVE-2018-13379 on an unpatched FortiGate stays. Labels are unchanged (a banner stays suspected, a typed version is the person's word). A product
 // match on a row the device's own agent reported (Evidence.AgentRow) stands too: the agent gave the installed version and only
 // Vedette could not compare it, which is agent evidence, not a guess (an unpatched Windows Server 2025 build 26100.1742 had
 // CVE-2024-43572 and CVE-2024-43573 closed for their age). Not when NVD's list names only other products than the row (#904,
@@ -612,6 +729,19 @@ type devMatch struct {
 	allRows   []int
 	namedRows map[int][]int // entry -> the rows its NVD list may name, in row order
 	reads     []*entryRead  // per entry, its reading of the rows; nil until asked
+	// own is, per row the AI identified (Software.AIProduct), the row read by its own names alone; nil for every other row.
+	own []*ownRow
+	// shadow: its rows record the closing gate's shadow (shadowGate).
+	shadow bool
+}
+
+// ownRow is a row the AI identified as its own names alone read it: its reading, its KEV keys and the entries NVD's list may name it in.
+type ownRow struct {
+	info  swInfo
+	keys  []string
+	named map[int]bool
+	// numbering: whether the row's version is of the chosen product's numbering (aiNumbering), computed once; 0 until then.
+	numbering int8
 }
 
 // entryRead is one entry's reading of every row of the device (matchOne on each), before the findings the device has decide what
@@ -628,6 +758,11 @@ type entryRead struct {
 	matched                                        []Match     // every row the entry matches: each software line is its own finding (Match.Lines)
 	provedEach                                     []Match     // the proof of every row proved not affected, in row order
 	needRows                                       []int       // the rows that need a version, in row order
+	outs                                           []rowOut    // every row the entry reached and how (coverage.go), in row order
+	// weak are the rows whose chosen product (Software.AIProduct: the AI's or the package metadata's) reached the entry while the
+	// row's own names did not, and that the guard left with nothing (aiGuard: a "not affected" or a match without a version of the
+	// chosen product decides nothing): the coverage counts such a pair undecided, identity_unproven. In row order.
+	weak []int
 }
 
 func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
@@ -639,7 +774,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	infos := make([]swInfo, len(sws))
 	keys := make([][]string, len(sws))
 	for i, s := range sws {
-		infos[i] = newSWInfo(s, a.OS)
+		infos[i] = swInfoOn(s, a)
 		infos[i].platformOS = platformOS(s, a)
 		if d, ok := winDevice(infos[i]); ok {
 			infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
@@ -653,6 +788,21 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	}
 	named := nvdCandidates(sws, vulns)
 	distroCandidates(infos, vulns, named)
+	var own []*ownRow
+	for i, s := range sws {
+		if len(s.AIProduct.ids()) == 0 { // none, or only a part of the product's family: the row reads by its own names alone
+			continue
+		}
+		if own == nil {
+			own = make([]*ownRow, len(sws))
+		}
+		plain := s
+		plain.AIProduct = nil
+		own[i] = &ownRow{info: infos[i].own(), keys: keys[i], named: nvdCandidates([]Software{plain}, vulns)[0]}
+		if k := s.AIProduct.Kev; k != "" { // an exploited-list entry the AI chose reaches the row by the entry's own key
+			keys[i] = append(slices.Clip(keys[i]), productid.NormalizeKey(k))
+		}
+	}
 	allRows := make([]int, len(sws))
 	namedRows := map[int][]int{}
 	for i := range sws {
@@ -665,7 +815,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		slices.Sort(namedRows[vi])
 	}
 	return &devMatch{a: a, vulns: vulns, now: now, sws: sws, infos: infos, keys: keys, named: named, allRows: allRows, namedRows: namedRows,
-		reads: make([]*entryRead, len(vulns))}
+		reads: make([]*entryRead, len(vulns)), own: own}
 }
 
 // read is entry vi's reading of the device's rows, computed once.
@@ -684,26 +834,65 @@ func (d *devMatch) read(vi int) *entryRead {
 	if v.Vendor == "" && v.Product == "" { // a catalogue CVE on no list: only a row its NVD list may name can be reached
 		rows = d.namedRows[vi]
 	}
+	var asks []Unchecked // askRow's rows, kept below only on a line no other row of it has a word on
 	for _, i := range rows {
 		s := sws[i]
 		keyed := keyedBy(d.keys[i], ek)
 		if keyed && !haveKey {
 			key, haveKey = keyIDs(v), true
 		}
-		m, out := matchOne(a, s, infos[i], v, keyed, key, named[i][vi], now)
+		info, nm := infos[i], named[i][vi]
+		m, out := matchOne(a, s, info, v, keyed, key, nm, now)
+		held := false // the chosen product's range holds a version of another numbering (aiGuard)
+		if d.own != nil && d.own[i] != nil {
+			var byAI bool
+			chosen := out
+			if m, out, byAI, held = d.aiGuard(i, vi, ek, key, m, out); !byAI { // the row reads as its own names alone read it, here too
+				info, nm = d.own[i].info, d.own[i].named[vi]
+				if chosen != outNone && out == outNone && !held && !m.lineUnlisted {
+					e.weak = append(e.weak, i)
+				}
+			}
+		}
+		if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
+			// the distribution's "affected, no fix yet" on its package: no other installation's proof closes the line (unspoken)
+			e.unproved = true
+		}
+		if m.lineUnlisted { // no outcome: asked about only on a line no other reading decides (unspoken), as a row askRow lists
+			if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
+				u := uncheckedOf(s, v, r)
+				u.lineUnlisted = true
+				u.at = i + 1
+				asks = append(asks, u)
+			}
+			continue
+		}
+		if out != outNone {
+			e.outs = append(e.outs, rowOut{row: i, out: out, gate: m.gate})
+		}
 		if out == outMatch && m.Basis == BasisProduct && m.others != "" && s.ID == osSoftwareID(a.ID) {
 			// #919: the device's own OS, with a version its scheme orders, that CISA's key names but NVD's list does
 			// not (CVE-2018-0171, "IOS and IOS XE", NVD only classic cisco:ios): could not be checked, not a product finding;
 			// #910 rule 2 reads it as NVD naming another product (not_named, unless NVD gives no version at all)
 			e.other, e.otherVer, e.unproved = keep(m), s.Version, true
-			if r, ok := uncheckedReason(s, infos[i], v, false); ok {
+			if r, ok := uncheckedReason(s, info, v, false); ok {
 				e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
 			}
 			continue
 		}
-		if out == outRuledOut || out == outNone && named[i][vi] {
-			if r, ok := uncheckedRow(a, s, infos[i], v, named[i][vi], m, out); ok {
+		switch {
+		case held && out == outNone: // the line's own names say nothing: possible, for the version's numbering
+			u := uncheckedOf(s, v, UncheckedNotComparable)
+			u.aiNumbering = true
+			e.unchecked = append(e.unchecked, u)
+		case out == outRuledOut || out == outNone && (nm || keyed):
+			if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
 				e.unchecked = append(e.unchecked, uncheckedOf(s, v, r))
+			} else if r, silence, ok := askRow(a, s, info, v, keyed, nm); ok && out == outNone {
+				u := uncheckedOf(s, v, r)
+				u.silence = silence
+				u.at = i + 1
+				asks = append(asks, u)
 			}
 		}
 		if out != outNone && (out != outRuledOut || m.Evidence.Summary == "") {
@@ -749,8 +938,125 @@ func (d *devMatch) read(vi int) *entryRead {
 			e.needRows = append(e.needRows, i)
 		}
 	}
+	if len(asks) > 0 {
+		e.unchecked = append(e.unchecked, d.unspoken(asks, e, v)...)
+	}
 	d.reads[vi] = e
 	return e
+}
+
+// unspoken is the rows of asks (askRow's, and readings on a release line the record does not list) whose installation no row of their
+// line has a word on for v: an outcome (a finding, a proof, a version or a person's answer it needs, a question). A row already listed
+// as unchecked keeps its line asked about, and a distribution's "affected, no fix yet" on any of its packages decides the line. A line holds several readings: two readings of
+// one installation share their evidence, so one decided or asked about is not asked about again for the other; another installation of
+// the line (a distribution's package beside a third-party build of another release) is decided on its own evidence, so it is asked
+// about, one question per line, and the line's proof does not close it (unproved).
+func (d *devMatch) unspoken(asks []Unchecked, e *entryRead, v Vuln) []Unchecked {
+	words := map[string][]int{} // line -> its rows that have a word on v; -1: a word about the whole line
+	asked := map[string]bool{}
+	for _, u := range asks {
+		asked[storedLine(u.SoftwareID)] = true
+	}
+	for _, o := range e.outs {
+		words[storedLine(d.sws[o.row].ID)] = append(words[storedLine(d.sws[o.row].ID)], o.row)
+	}
+	for _, u := range e.unchecked {
+		words[storedLine(u.SoftwareID)] = append(words[storedLine(u.SoftwareID)], -1)
+	}
+	for i, s := range d.sws {
+		if in := d.infos[i]; asked[storedLine(s.ID)] && in.pkgBuilt() && distroSilence(in, v) == DistroNoFixYet {
+			// affected evidence about one installation decides the line, as a finding does: nothing more to ask
+			words[storedLine(s.ID)] = append(words[storedLine(s.ID)], -1)
+		}
+	}
+	var out []Unchecked
+	done := map[string]bool{}
+	for _, u := range asks {
+		line := storedLine(u.SoftwareID)
+		spoken := slices.ContainsFunc(words[line], func(r int) bool { return r < 0 || u.at == 0 || d.sameInstallation(r, u.at-1) })
+		if done[line] || spoken {
+			continue
+		}
+		done[line] = true // one question per line
+		if len(words[line]) > 0 {
+			e.unproved = true // another installation's proof is not this one's
+		}
+		out = append(out, u)
+	}
+	return out
+}
+
+// vagueOf says version vague names fewer release numbers than precise and every one of them is precise's ("8.3" of "8.3.6", whatever
+// follows the numbers: "8.3+93ubuntu2"): it names the train precise is a release of, not another release.
+func vagueOf(vague, precise string) bool {
+	v, okV := parseVersion(vague)
+	p, okP := parseVersion(precise)
+	return okV && okP && len(v.rel) > 0 && len(v.rel) < len(p.rel) && slices.Equal(v.rel, p.rel[:len(v.rel)])
+}
+
+// sameInstallation says rows i and j of the device's readings are one installation of their line: the same upstream version (or one of
+// them gives none; a version given that does not read is the same only as the same text) and, when both name a source package, the same one or the same package release (two packages one upload of the
+// release builds: "5.1-2ubuntu0.4" of the product and of its extras). Two readings of the device's package database where one version
+// is a less precise prefix of the other ("8.3" of a package that names only the release train, "8.3.6" of the package that installs it)
+// are one installation too: the precise reading's evidence decides it. Two releases of a product installed side by side, or the
+// distribution's package beside a build of another release, are two installations, each decided on its own evidence.
+func (d *devMatch) sameInstallation(i, j int) bool {
+	if i == j {
+		return true
+	}
+	a, b := d.infos[i], d.infos[j]
+	// none: the reading gives no version at all; a version that does not read ("20230101.git1a2b3c") or reads as a placeholder on a
+	// package with its own release ("0.0~git20230101") still names one installation, the same only as the same text
+	none := func(k int, ver string) bool {
+		return !versionGiven(ver) && strings.TrimSpace(d.sws[k].PkgVersion) == ""
+	}
+	unread := func(k int, ver string) bool { return !versionKnown(ver) && !none(k, ver) }
+	switch {
+	case unread(i, a.ver) || unread(j, b.ver):
+		if strings.TrimSpace(a.ver) != strings.TrimSpace(b.ver) {
+			return false
+		}
+	case none(i, a.ver) || none(j, b.ver):
+		return true
+	default:
+		if c, ok := compareBound(a.ver, b.ver); !ok || c != 0 {
+			return d.sws[i].Packaged && d.sws[j].Packaged && (vagueOf(a.ver, b.ver) || vagueOf(b.ver, a.ver))
+		}
+	}
+	pa, pb := strings.TrimSpace(d.sws[i].PkgSource), strings.TrimSpace(d.sws[j].PkgSource)
+	ra, rb := strings.TrimSpace(d.sws[i].PkgVersion), strings.TrimSpace(d.sws[j].PkgVersion)
+	return pa == "" || pb == "" || pa == pb || ra != "" && ra == rb
+}
+
+// aiGuard is row i's reading of entry vi (and whether the AI's choice made it) when the AI chose the row's product (Software.AIProduct), from its reading m, out with that
+// product: the AI's choice only opens. A version inside the chosen product's ranges (a match with version evidence) is a finding,
+// labelled with the identity (Evidence.Identity), unless the row's own names already decide the entry; anything else the chosen
+// product's ranges say (outside them, a version needed, a question) decides nothing, and the row reads as its own names alone read it:
+// a pair the box has no other word on stays as it was, possible when it was possible, and nothing is closed on the AI's word. The
+// identity proves the product, not the version's numbering: a version inside the range that is not of the product's numbering
+// (aiNumbering) opens nothing either, and held says so (the CVE is possible for the version's numbering).
+func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out outcome) (Match, outcome, bool, bool) {
+	r, s, v := d.own[i], d.sws[i], d.vulns[vi]
+	keyed := keyedBy(r.keys, ek)
+	if keyed && key == nil {
+		key = keyIDs(v)
+	}
+	m0, out0 := matchOne(d.a, s, r.info, v, keyed, key, r.named[vi], d.now)
+	if out == outMatch && versionBacked(m) && out0 != outNotAffected && !m0.lineUnlisted && (out0 != outMatch || !versionBacked(m0)) {
+		if !d.aiNumbering(i) {
+			return m0, out0, false, true
+		}
+		m.Evidence.Identity = s.AIProduct.note()
+		if s.AIProduct.Method == IdentityMetadata {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(s.AIProduct.Basis, 300) +
+				" It is identified as " + clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " from that metadata, which the package states itself.")
+		} else {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI identified it as " +
+				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + " among the products of Vedette's catalogue.")
+		}
+		return m, out, true, false
+	}
+	return m0, out0, false, false
 }
 
 // result is the MatchResult of the entries idx of the list (every entry, in list order, when idx is nil) for a device that has a
@@ -805,8 +1111,11 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		if best == nil && asked != nil {
 			res.Asked = append(res.Asked, *asked)
 		}
-		if best == nil && !needs {
+		switch {
+		case best == nil && !needs:
 			res.Unchecked = append(res.Unchecked, unchecked...)
+		case best == nil: // the rows that need a version have their item; the product's other lines are still asked about
+			res.Unchecked = append(res.Unchecked, d.apart(unchecked, e, nil)...)
 		}
 		if best == nil {
 			decided[v.CVE] = needs
@@ -846,6 +1155,8 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 					unchecked = append(unchecked, uncheckedOf(sws[bestRow], v, r))
 				}
 				res.Unchecked = append(res.Unchecked, unchecked...)
+			} else {
+				res.Unchecked = append(res.Unchecked, d.apart(unchecked, e, nil)...)
 			}
 			decided[v.CVE] = needs
 			continue
@@ -864,6 +1175,8 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 					unchecked = append(unchecked, uncheckedOf(sws[bestRow], v, reason))
 				}
 				res.Unchecked = append(res.Unchecked, unchecked...)
+			} else {
+				res.Unchecked = append(res.Unchecked, d.apart(unchecked, e, nil)...)
 			}
 			decided[v.CVE] = needs
 			continue
@@ -871,6 +1184,12 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 		decided[v.CVE] = true
 		b := *best
 		b.Lines = otherLines(b, e.matched, v, now)
+		found := map[string]bool{storedLine(b.SoftwareID): true} // the lines of the finding
+		for _, l := range b.Lines {
+			found[storedLine(l.SoftwareID)] = true
+		}
+		// a line beside another line's finding is not decided by it: asked about, also when it matched by name alone
+		res.Unchecked = append(res.Unchecked, d.apart(append(unchecked, d.nameOnlyBeside(e, v, found, unchecked)...), e, found)...)
 		if have[v.CVE] {
 			res.Existing = append(res.Existing, b)
 		} else {
@@ -898,6 +1217,54 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 	}
 	d.explainUnchecked(res.Unchecked, vulns)
 	return res
+}
+
+// apart is the unchecked rows of us on no line that has its own word on the entry: a row that needs a version (its "add the version"
+// item lists the entry) and a line of the entry's finding (found). Every other line of the product is still asked about.
+func (d *devMatch) apart(us []Unchecked, e *entryRead, found map[string]bool) []Unchecked {
+	taken := maps.Clone(found)
+	if taken == nil {
+		taken = map[string]bool{}
+	}
+	for _, i := range e.needRows {
+		taken[storedLine(d.sws[i].ID)] = true
+	}
+	var out []Unchecked
+	for _, u := range us {
+		if !taken[storedLine(u.SoftwareID)] {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// nameOnlyBeside is, for an entry whose finding is on the lines found, an unchecked row for each other line it matched without version
+// evidence (a match on the name or key alone, which otherLines leaves out of the finding) that us does not list yet: the reason the
+// name-only path gives its own row (uncheckedReason; a vendor's "Multiple Products" row NVD's list does not name is no candidate).
+func (d *devMatch) nameOnlyBeside(e *entryRead, v Vuln, found map[string]bool, us []Unchecked) []Unchecked {
+	listed := map[string]bool{}
+	for _, u := range us {
+		listed[storedLine(u.SoftwareID)] = true
+	}
+	var out []Unchecked
+	for _, m := range e.matched {
+		line := storedLine(m.SoftwareID)
+		if line == "" || found[line] || listed[line] {
+			continue
+		}
+		i := slices.IndexFunc(d.sws, func(s Software) bool { return s.ID == m.SoftwareID })
+		if i < 0 {
+			continue
+		}
+		s, in := d.sws[i], d.infos[i]
+		r, ok := uncheckedReason(s, in, v, false)
+		if !ok || isMultiProduct(v.Product) && len(rowEntries(s, in, v)) == 0 {
+			continue
+		}
+		listed[line] = true
+		out = append(out, uncheckedOf(s, v, r))
+	}
+	return out
 }
 
 // settled reports whether CISA added v to KEV at least SettledKEV before now; an unknown date is never settled.
@@ -1047,14 +1414,15 @@ func trustedReading(s Software) bool {
 
 // offListReading says whether a row may be compared with a CVE on no exploited list: a trusted reading (never a version guessed
 // from the network), and for a distribution's package (an agent's package row, a package release a person gave) only through the
-// distribution's own word on it: an upstream range does not see the fixes a distribution backports.
+// distribution's own word on it: an upstream range does not see the fixes a distribution backports. A distribution whose data lists
+// its fixes only (Alpine) and names none for the package leaves it to the upstream ranges (upstreamJudges).
 func offListReading(s Software, in swInfo, v Vuln) bool {
 	if !trustedReading(s) {
 		return false
 	}
 	if in.pkgBuilt() {
 		_, ok := distroVerdict(in, v)
-		return ok
+		return ok || upstreamJudges(in, v)
 	}
 	return true
 }
@@ -1093,6 +1461,14 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 		return Match{}, outNone
 	}
 	m, out := judge(a, s, in, v, nil, now)
+	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() {
+		if _, ok := distroVerdict(in, v); !ok {
+			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
+		}
+	}
+	if out == outRuledOut && m.lineUnlisted { // no proof and no finding: the row is asked about (uncheckedRow)
+		return Match{lineUnlisted: true}, outNone
+	}
 	if out == outNotAffected || (out == outMatch || out == outQuestion) && m.bounded {
 		return m, out
 	}
@@ -1103,17 +1479,20 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 // NVD's list names it (nvdNames), it is not an Edge Legacy row, and a row its distribution may have built has the distribution's
 // word. Reachability reads the same.
 func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
+	if lineJudge(a, s, in, v).decides() { // a vendor's release-line statement names the product and decides the line
+		return true
+	}
 	if schemeNames(a, s, in, v) {
 		return true
 	}
 	if _, ok := distroVerdict(in, v); ok { // the distribution's word on its own package, before or without NVD naming the product
 		return true
 	}
-	if !nvdNames(in, v) || edgeLegacyRow(s, in) {
+	if !nvdNames(in, v, true) || edgeLegacyRow(s, in) {
 		return false
 	}
 	_, ok := distroVerdict(in, v)
-	return ok || !distroBuilt(in)
+	return ok || !distroBuilt(in) || upstreamJudges(in, v)
 }
 
 // nvdNames says whether an entry of NVD's list for v names the row's software (its CPE, name or alias, appliesTo) with a range
@@ -1121,11 +1500,17 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 // (winOSComponents): windowsDecide reads its release and the siblings that take the same update. An exact version NVD lists says
 // nothing on this path (#913): Android's rows name the release (14.0) while its fixes come by security patch level,
 // and NVD lists Edge 117.0.2045.47, the build that fixed CVE-2023-5217, as affected.
-func nvdNames(in swInfo, v Vuln) bool {
+//
+// A row of a complete record list (VendorList) names the row with an exact version too: the vendor stated every version's status. So
+// does a CVE record's "every version is affected" (fromZero), which no NVD row writes: NVD's version-less rows have no bound at all,
+// and an exact row that carries the fix the record states above its rows (LineFix): the record bounds the line there.
+// affirming false leaves out the record rows that only say "affected" (AffectedOnly): viaNVD's proof of "not affected" never rests on
+// them.
+func nvdNames(in swInfo, v Vuln, affirming bool) bool {
 	_, win := winDevice(in)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
-		if err != nil || c.Part.Kind == NA || !endBound(af.Range) {
+		if err != nil || c.Part.Kind == NA || af.AffectedOnly && !affirming || !endBound(af.Range) && !af.Range.fromZero() && af.LineFix == "" && (!af.VendorList || !versionEvidence(af)) {
 			continue
 		}
 		if own, _ := appliesTo(c, in.cpe, in.hasCPE, in.ids); own {
@@ -1209,16 +1594,20 @@ func nvdCandidatesOf(rows [][]string, vulns []Vuln) []map[int]bool {
 // release (distroVerdict can read them): a CVE a distribution fixed in a package is compared with the package even when NVD has not
 // named the upstream product yet.
 func distroCandidates(infos []swInfo, vulns []Vuln, named []map[int]bool) {
-	byPkg := map[string][]int{} // distribution|release|package -> rows
+	byPkg := map[string][]int{} // distribution|release|package -> rows; release "*" for a distribution whose every release is read
 	for i, in := range infos {
-		if in.pkgVer == "" || in.pkgSrc == "" {
+		d := in.pkgDistro
+		if d == nil || in.pkgVer == "" || in.pkgSrc == "" {
 			continue
 		}
-		d, rel := distroOf(in)
-		if d == "" || rel == "" {
+		rel := in.pkgRel
+		switch {
+		case d.anyRelease:
+			rel = "*"
+		case rel == "":
 			continue
 		}
-		k := d + "|" + rel + "|" + securitySource(d, in.pkgSrc)
+		k := d.id + "|" + rel + "|" + d.source(in.pkgSrc)
 		byPkg[k] = append(byPkg[k], i)
 	}
 	if len(byPkg) == 0 {
@@ -1226,11 +1615,13 @@ func distroCandidates(infos []swInfo, vulns []Vuln, named []map[int]bool) {
 	}
 	for vi, v := range vulns {
 		for _, f := range v.Distro {
-			for _, i := range byPkg[f.Distro+"|"+f.Release+"|"+f.Package] {
-				if named[i] == nil {
-					named[i] = map[int]bool{}
+			for _, rel := range [2]string{f.Release, "*"} {
+				for _, i := range byPkg[f.Distro+"|"+rel+"|"+f.Package] {
+					if named[i] == nil {
+						named[i] = map[int]bool{}
+					}
+					named[i][vi] = true
 				}
-				named[i][vi] = true
 			}
 		}
 	}
@@ -1246,7 +1637,16 @@ func entryVendors(v Vuln) []string {
 		}
 	}
 	for _, r := range v.Schemed {
+		if r.Unread {
+			continue
+		}
 		vn, _, _ := strings.Cut(r.Product, "|")
+		if vn = productid.Norm(vn); vn != "" {
+			out = append(out, vn)
+		}
+	}
+	for _, c := range v.LineCovers { // a vendor's line statement reaches its product's rows
+		vn, _, _ := strings.Cut(c.Product, "|")
 		if vn = productid.Norm(vn); vn != "" {
 			out = append(out, vn)
 		}
@@ -1263,6 +1663,9 @@ func rowVendors(s Software) []string {
 		out = append(out, r)
 	}
 	for _, a := range cpeAliases[n] {
+		out = append(out, a.vendor)
+	}
+	for _, a := range s.AIProduct.ids() {
 		out = append(out, a.vendor)
 	}
 	if s.CPE != "" {
@@ -1308,23 +1711,104 @@ func keyIDs(v Vuln) []identity {
 func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (Match, outcome) {
 	if named, out := otherSeries(a.Model, v); out { // CISA names other Juniper series than the device's model; no proof about the version
 		note := fmt.Sprintf("%s lists %s for Juniper %s only; this device's model is %s. Check the vendor advisory and close it if it does not apply.", v.listName(), v.CVE, orList(named), clean(a.Model))
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}}, outRuledOut
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOtherSeries)}, outRuledOut
 	}
 	if d, ok := distroVerdict(in, v); ok { // The distribution's own word on its package comes before NVD's upstream ranges
+		if d.noFix() && !v.exploited() {
+			// decided affected with no fix yet (DistroNoFixYet): no finding, which would ask for an update that does not exist; no
+			// proof either, so nothing closes (the coverage counts it decided, CoverageDistroNoFix)
+			return Match{}, outNone
+		}
 		return distroMatch(a, s, in, v, d, now)
 	}
+	if distroDecides(in, v) { // the distribution built it and has no word yet: NVD's upstream range decides, never confirmed
+		m, out := judgeRanges(a, s, in, v, key, now)
+		m, out = awaitingDistro(a, s, in, v, m, out)
+		if out != outMatch {
+			if tm, ok := triagedAffected(a, s, in, v, now); ok {
+				return tm, outMatch
+			}
+		}
+		return m, out
+	}
+	m, out := judgeRanges(a, s, in, v, key, now)
+	m.upstream = m.upstream || out == outMatch && upstreamJudges(in, v) // the upstream release of a package its distribution names no fix of
+	return m, out
+}
+
+// awaitingDistro is the upstream answer (judgeRanges) on a package the distribution built that its data has no word on yet (a CVE newer
+// than its last pull, a package name its rows spell otherwise, an entry it has not triaged): a missed exploited flaw costs more than a
+// suspected one, so a version inside NVD's range is still a finding, but never confirmed by the device (backports keep the upstream
+// number), and the evidence says why. The distribution's word, when it comes, closes or confirms it (distroVerdict decides first). A
+// proof that the version is outside the ranges says nothing either: only the distribution may close its own package.
+func awaitingDistro(a Asset, s Software, in swInfo, v Vuln, m Match, out outcome) (Match, outcome) {
+	switch out {
+	case outMatch:
+		m.upstream = true
+		m.Evidence.Agent, m.Evidence.Source = false, ""
+		_, rel := distroOf(in)
+		name := distroName(in)
+		said := fmt.Sprintf("%s has not published its answer yet", name)
+		if distroSilence(in, v) == DistroTriaging { // the distribution states that it is still triaging the CVE for this package
+			said = fmt.Sprintf("%s states that it is still triaging %s for this package", name, v.CVE)
+		}
+		m.Evidence.Summary = fmt.Sprintf("%s runs %s %s from %s %s's packages. %s; based on the upstream version "+
+			"ranges, its upstream version %s is inside the range affected by %s. %s carries fixes under its own package releases, so this is "+
+			"not confirmed until %s answers.", clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), name, rel, said,
+			clean(in.ver), v.CVE, name, name)
+		return m, out
+	case outNotAffected:
+		return Match{}, outNone
+	case outRuledOut:
+		if m.lineUnlisted { // NVD's upstream range would have proved nothing here either: only the distribution may close it
+			return Match{}, outNone
+		}
+	}
+	return m, out
+}
+
+// triagedAffected is the suspected finding of an exploited CVE the distribution states it is still triaging for the package while it
+// also states the release's package affected with no fix yet (Ubuntu's OSV record beside its VEX triage, or a triage row older than the
+// affected one while its feed is held): a triage never weakens a finding of an exploited CVE to nothing, and the stated affected is
+// never confirmed by it either (awaitingDistro's terms). ok is false for a CVE no exploitation signal names, or without such a stated affected.
+func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, bool) {
+	if !v.exploited() || distroSilence(in, v) != DistroTriaging {
+		return Match{}, false
+	}
+	w := v
+	w.Distro = slices.DeleteFunc(slices.Clone(v.Distro), func(f DistroFix) bool { return f.Status == distroTriage })
+	d, ok := distroVerdict(in, w)
+	if !ok || d.kind != distroNeeded || d.fixed != "" {
+		return Match{}, false
+	}
+	m, out := distroMatch(a, s, in, w, d, now)
+	if out != outMatch {
+		return Match{}, false
+	}
+	m.upstream = true
+	m.Evidence.Agent, m.Evidence.Source = false, ""
+	m.Evidence.Summary = fmt.Sprintf("%s runs %s %s from %s %s's packages. %s states that it is still triaging %s for this package, while its "+
+		"data also lists its %s package as affected by %s, with no fixed release yet (%s). This is not confirmed until %s answers.",
+		clean(a.Name), softwareName(s.Display, in.pkgVer), clean(in.pkgVer), d.name, d.release, d.name, v.CVE, clean(d.pkg), v.CVE,
+		DistroSource(d.name), d.name)
+	return m, true
+}
+
+// judgeRanges is judge after the distribution's word: the platform list, the vendor's own rows, Windows' releases and NVD's ranges.
+func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (Match, outcome) {
 	if why, out := platformRuledOut(in, v.CVE); out { // The platform it runs on is not one the CVE affects; after the distribution's own word, which may contradict the hand list
 		note := "Not affected: " + why + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: why}, outNotAffected
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: why, gate: shadowStop(in, prodPlatformList)}, outNotAffected
 	}
 	ps := platformCheck(a, s, in, v.CVE, v.Distro, v.DistroLoading) // what a platform-limited CVE still needs on this row
 	if ps.fixed {
 		note := "Not affected: " + ps.note + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion)}, outNotAffected
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in)}, outNotAffected
 	}
 	if why, out := edgeLegacyOnly(s, in, v); out { // An Edge Legacy (EdgeHTML) CVE on the Chromium-based Edge
 		note := "Not affected: " + why + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}}, outNotAffected
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now},
+			gate: shadowIdentity(in, prodEdgeLegacy)}, outNotAffected
 	}
 	multi := isMultiProduct(v.Product)
 	w, isWin := windowsDecide(in, v, in.winNamed, now) // A Windows release row by its monthly update
@@ -1332,8 +1816,14 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 	pinned := ""     // #939: the version is inside whatever the edition or target the row does not state
 	vendorNote := "" // the proof note of the vendor's rows (schemeJudge)
 	schemed := false
-	if !isWin {
+	var lined lineRead      // a vendor's release-line statement decided (M-13)
+	var schemeRd schemeRead // the vendor's rows read in its scheme decided (schemeJudge)
+	if lr := lineJudge(a, s, in, v); !isWin && ps.ask == askNone && !ps.below && lr.decides() {
+		tri, within, vendorNote = lineDecision(s, v, lr)
+		proof, schemed, lined = proofRange, true, lr
+	} else if !isWin {
 		if r, ok := schemeJudge(a, s, in, v); ok { // the vendor's own rows, read in the product's version scheme, decide first
+			schemeRd = r
 			tri, within, vendorNote = schemeDecision(a, v, r)
 			proof, schemed = proofRange, true
 		} else {
@@ -1345,19 +1835,38 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 			}
 		}
 	}
-	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed { // the CNA's list may skip branches: outside it proves nothing
-		tri, proof = Unknown, proofNone
+	if tri == Yes && !schemed && v.RangesFrom == "" && recordDecided(in, v) { // the record's rows beside NVD's call it affected: the texts name the record
+		v.RangesFrom = RangesCVEOrgPartial
+	}
+	if tri == No && v.RangesFrom == RangesCVEOrgPartial && !schemed && !pastRecordFix(in, v, key) {
+		tri, proof = Unknown, proofNone // the CNA's list may skip branches: outside it proves nothing, unless past a fix of a train it covers
+	}
+	agreed := "" // the readings every one of which gave the verdict (everyReading)
+	if tri == Unknown && !schemed && !isWin && in.given && ps.ask == askNone && !ps.below {
+		if ag, ok := everyReading(in, v, key, s.Display); ok {
+			tri, within, agreed = ag.t, ag.within, ag.says
+			if tri == No {
+				proof = proofRange
+			}
+		}
+	}
+	if tri == No && lostRow(in, v, key) { // the record reader dropped a statement about the product: nothing proves it is not affected
+		tri, proof, agreed, schemed = Unknown, proofNone, "", false
+	}
+	unlisted := false // a record that lists only later release lines says nothing about the version's own (unlistedLine)
+	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && unlistedLine(in, v, key) {
+		proof, unlisted = proofNone, true
 	}
 	switch {
 	case tri == No && schemed:
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: vendorNote, CheckedAt: now},
-			provedOn: strings.TrimSpace(in.ver)}, outNotAffected
+			provedOn: strings.TrimSpace(in.ver), gate: shadowSchemed(v, in, lined, schemeRd)}, outNotAffected
 	case tri == No && proof == proofNone:
 		if multi && listsOthersOnly(in, v) { // No proof (NVD's list can lag the advisory); the person reads why
 			note := fmt.Sprintf("NVD lists %s for %s, not %s; check the vendor advisory and close it if it does not apply.", nvdProducts(v.Vendor, v.Affected), v.CVE, clean(s.Display))
-			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}}, outRuledOut
+			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOthersOnly)}, outRuledOut
 		}
-		return Match{}, outRuledOut
+		return Match{lineUnlisted: unlisted, gate: shadowStop(in, prodRuledOutNoProof)}, outRuledOut
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {
@@ -1371,7 +1880,14 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 		if hn, ok := winHotpatchNote(in, v.CVE); ok && isWin && proof != proofOS { // the build read at its month's update, not as written
 			note = hn
 		}
-		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}}
+		if b := in.installClause(v, key, nil); b != "" && proof == proofRange && !isWin {
+			note = strings.Replace(note, ". Vedette closed this", fmt.Sprintf(" (NVD's rows for other builds do not apply: %s). Vedette closed this", b), 1)
+		}
+		if agreed != "" {
+			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
+		}
+		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
+			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != "")}
 		if proof != proofOS { // the operating system's release, not the row's version, ruled it out
 			m.provedOn = strings.TrimSpace(in.ver)
 		}
@@ -1396,13 +1912,16 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 	}
 	switch {
 	case tri == Yes:
-		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within)
+		m.Basis, m.Confidence, m.Severity, m.bounded = BasisVersion, ConfVersion, SeverityHigh, endBound(within) || within.fromZero()
 		if v.Ransomware || v.EPSS >= 0.5 {
 			m.Severity = SeverityCritical
 		}
 		m.Evidence.Summary = fmt.Sprintf("%s runs %s. Its version is inside the range affected by %s (%s)"+suspectedClause, name, sw, v.CVE, clean(within.String()))
 		if schemed {
 			m.Evidence.Summary = schemeAffectedNote(a, s, in, v, within)
+		}
+		if lined.decides() {
+			m.Evidence.Summary = lineAffectedNote(a, s, v, lined)
 		}
 		if pinned != "" {
 			m.Evidence.Summary = fmt.Sprintf("%s runs %s. NVD lists %s for %s only; Vedette cannot tell which one this is, but the version is inside the affected range of each (%s)"+suspectedClause, name, sw, v.CVE, pinned, clean(within.String()))
@@ -1418,9 +1937,15 @@ func judge(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time
 			if schemed {
 				m.Evidence.Summary = schemeAffectedNote(a, s, in, v, within)
 			}
+			if lined.decides() {
+				m.Evidence.Summary = lineAffectedNote(a, s, v, lined)
+			}
 		}
 		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) {
 			snmpStated = true
+		}
+		if pinned == "" && !schemed && !isWin {
+			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
 		}
 	case every && (!in.given || !versionKnown(in.ver)): // the version does not matter (#939: also one Vedette cannot read)
 		m.every = true
@@ -1560,10 +2085,20 @@ type swInfo struct {
 	// os and osVer: the device's operating system as an NVD product ("canonical:ubuntu_linux", "26.04.1"), when known.
 	os    identity
 	osVer string
-	// packaged: an agent read the software from the device's package database (Software.Packaged).
+	// packaged: an agent read the software from the device's package database (Software.Packaged), as a package of the device's
+	// distribution: false for upstreamBuild.
 	packaged bool
+	// upstreamBuild: an agent read the software from the device's deb database, and its version carries none of the distribution's
+	// packaging marks (distroData.upstream): the upstream product, matched like a program.
+	upstreamBuild bool
 	// pkgVer and pkgSrc: the full Debian version and source package of a packaged row, "" otherwise.
 	pkgVer, pkgSrc string
+	// pkgDistro and pkgRel: the distribution whose security data judges a packaged row (nil when the feeds supply none for the OS) and
+	// the device's release as that data names it ("26.04", "12", "3.23"; "" when the OS names none).
+	pkgDistro *distroData
+	pkgRel    string
+	// pkgOrigin: Software.PkgOrigin of a packaged row, "" otherwise.
+	pkgOrigin string
 	// winNamed: the software is a Windows release row and NVD names its release in some entry of the list.
 	winNamed bool
 	// winBuild: the month of the monthly update a Windows release row's build carries, read from the list's fix builds
@@ -1581,6 +2116,11 @@ type swInfo struct {
 	// personPkg: the package release a person gave on the row (a manual row's Software.PkgVersion: inventory's correction), "" otherwise;
 	// evidence of its platform.
 	personPkg string
+	// install: the build attributes the box derives for the row (installOf: edition, platform, architecture); zero when not derived.
+	install installAttrs
+	// shadow: the closing steps record what the closing gate would read from them (Match.gate, Service.ShadowGate); off by default,
+	// and then they build nothing.
+	shadow bool
 }
 
 // pkgBuilt says the row is a distribution's package: an agent read it from the package database (packaged), or a person gave a
@@ -1613,7 +2153,15 @@ func newSWInfo(s Software, osName string) swInfo {
 	}
 	in.packaged = s.Packaged && s.builtBy() == "agent"
 	if in.packaged {
-		in.pkgVer, in.pkgSrc = s.PkgVersion, s.PkgSource
+		in.pkgVer, in.pkgSrc, in.pkgOrigin = s.PkgVersion, s.PkgSource, s.PkgOrigin
+		if in.pkgDistro = distroOfOS(osName); in.pkgDistro != nil {
+			in.pkgRel = in.pkgDistro.rel(osName)
+		}
+		if d := in.pkgDistro; d != nil && d.upstream != nil && in.pkgSrc != "" && d.upstream(d.source(in.pkgSrc), in.pkgVer) {
+			// a package the distribution did not build (a vendor's or PPA's .deb, a native package): its upstream product, judged by the
+			// upstream ranges like a program, never by the distribution's word on its own build of the same source
+			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgDistro, in.pkgRel, in.upstreamBuild = false, "", "", "", nil, "", true
+		}
 	}
 	if n := (identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}); n.ok() {
 		in.ids = append(append(append(in.ids, n), cpeAliases[n]...), edgeIDs(s.Vendor, s.Product, in.ver)...)
@@ -1621,6 +2169,13 @@ func newSWInfo(s Software, osName string) swInfo {
 			in.ids = append(in.ids, r)
 		}
 	}
+	in.ids = append(in.ids, s.AIProduct.ids()...)
+	return in
+}
+
+// own is the row's reading without the product the AI chose for it (Software.AIProduct): what the line's own names decide.
+func (in swInfo) own() swInfo {
+	in.ids = slices.DeleteFunc(slices.Clone(in.ids), func(i identity) bool { return i.weak })
 	return in
 }
 
@@ -1705,10 +2260,12 @@ func listsOthersOnly(in swInfo, v Vuln) bool {
 // least two distinct editions and the version is inside a range of every one of them: whatever the edition on the device, the version
 // is affected, which is version evidence. It returns the widest range that matched and the editions ("community or enterprise"). A
 // lone edition ("continuous", "enterprise", "data_center") proves nothing about the others NVD leaves out because they are not
-// affected: lone names it, for the could-not-check sentence. Never for a platform pin (language, target_sw, target_hw, other: an
-// AnyConnect for Windows only says nothing on macOS; the platform rules read those), never when an entry pins NA ("-", the
-// plain edition, #906: Firefox not ESR, Jenkins not LTS), never when an edition's ranges leave the version out, and never when an
-// entry cannot be read.
+// affected: lone names it, for the could-not-check sentence. NVD's NA ("-") in an edition is the plain edition (Thunderbird not ESR,
+// Jenkins not LTS) and is one of the alternatives like any named one: Thunderbird 115.9.0 inside both "esr before 140.9.0" and "-
+// before 149.0" is affected whichever it is, while Jenkins 2.430 inside "- before 2.442" but past "lts before 2.426.3" stays a question
+// (#906 holds there: NA never covers an edition the row leaves unstated by itself). Never for a platform pin (language, target_sw,
+// target_hw, other: an AnyConnect for Windows only says nothing on macOS; the platform rules read those), never when an edition's
+// ranges leave the version out, and never when an entry cannot be read.
 func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions string, ok bool, lone string) {
 	type state struct {
 		bad  bool
@@ -1718,6 +2275,7 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 	}
 	byProduct := map[string]*state{}
 	var order []string
+	sib := siblingsOf(&v)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
@@ -1729,6 +2287,10 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		}
 		if !own {
 			continue
+		}
+		c, applies := in.install.judge(c, in.cpe, in.hasCPE, sib)
+		if !applies {
+			continue // a row about another build than the line's (install attributes)
 		}
 		vn, _ := c.Vendor.Literal()
 		p, _ := c.Product.Literal()
@@ -1783,8 +2345,11 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 	return VersionRange{}, "", false, lone
 }
 
-// pinnedValues are the editions (edition, sw_edition) c pins to a value the row does not state; liftable is false when c pins NA
-// ("-") there, or pins a platform the row does not state (language, target_sw, target_hw, other).
+// plainEdition is how a sentence names NVD's NA ("-") in an edition: the plain edition, beside the named ones ("esr or plain").
+const plainEdition = "plain"
+
+// pinnedValues are the editions (edition, sw_edition) c pins to a value the row does not state, NA ("-") as plainEdition; liftable is
+// false when c pins a platform the row does not state (language, target_sw, target_hw, other), or NA where the row states an edition.
 func pinnedValues(c CPE, in swInfo) (vals []string, liftable bool) {
 	cfa := c.fields()
 	var sfa [11]*Attr
@@ -1796,7 +2361,14 @@ func pinnedValues(c CPE, in swInfo) (vals []string, liftable bool) {
 		if a.Kind == Any || in.hasCPE && attrMatch(*a, *sfa[i]) {
 			continue
 		}
-		if a.Kind != Value || i != 5 && i != 7 { // 5 edition, 7 sw_edition
+		if i != 5 && i != 7 { // 5 edition, 7 sw_edition
+			return nil, false
+		}
+		if a.Kind == NA && (!in.hasCPE || sfa[i].Kind == Any) {
+			vals = append(vals, plainEdition)
+			continue
+		}
+		if a.Kind != Value {
 			return nil, false
 		}
 		lit, _ := a.Literal()
@@ -1853,6 +2425,12 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 	multi := isMultiProduct(v.Product)
 	result := No
 	applicable, undecidable := false, false
+	// decided: a row of the software's own said Yes or No; aside: a row of another release branch did not compare with the version
+	// (otherBranch) and was set aside. Rows set aside never decide alone: with no row deciding, the answer stays Unknown.
+	decided, aside := false, false
+	// worded: a row named by a word was set aside (wordRelease); past: a row of the software's own that the version is after the end of
+	// said No. A row set aside for its word is no numbered release, yet it is the record's: only a fix the version is past outweighs it.
+	worded, past := false, false
 	var yes *VersionRange // the range the version is inside that explains the finding and names its fix (explainsBetter)
 	jv, isJ := junosParse(in.ver)
 	junosSeen := false // a Junos NVD row decided (junosEval): its exact rows say what a missing update means
@@ -1860,6 +2438,8 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 	// every entry of the OS (beyond, dottedAfter) is a proof, as with Junos (junosListed)
 	trainOnly, beyond := false, true
 	var jl junosList
+	var nos []Affected // the rows of the line's own that said No: a list of exact releases among them proves only as exactListProves says
+	sib := siblingsOf(&v)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
@@ -1869,6 +2449,18 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		own, byKey, known := entryFor(c, in, key)
 		if !own && !byKey {
 			undecidable = undecidable || !known
+			continue
+		}
+		if naVersionApart(c, in.ver, v.Affected) || earlierMarker(c, af, v.Affected) {
+			continue // the row is not about this install (NA), or it only repeats a bounded row's "and earlier" (legacy NVD)
+		}
+		if af.AffectedOnly || af.Lost { // only "affected" counts from it, and only for a version it states: outside it, it neither applies nor proves
+			if t, r := in.eval(c, af.Range, in.ver, sib); t == Yes && own && versionEvidence(af) {
+				if yes == nil || explainsBetter(r, *yes) {
+					yes = &r
+				}
+				applicable = true
+			}
 			continue
 		}
 		applicable = true
@@ -1885,8 +2477,8 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 				jl.rels = append(jl.rels, e) // "12.1r": a row of another release, in a form junosRow does not read
 			}
 		}
-		t, r := evalAffected(c, af.Range, in.ver, in.cpe, in.hasCPE)
-		if t != No && af.Range.IsZero() && everyVersion(c) {
+		t, r := in.eval(c, af.Range, in.ver, sib)
+		if t != No && (af.Range.IsZero() || af.Range.fromZero()) && everyVersion(c) {
 			every = true
 		}
 		switch {
@@ -1897,15 +2489,32 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 			// of it that shipped an affected package: the release is not the version of that package, so it neither
 			// proves nor rules out (a kernel CVE stays a product finding, medium).
 			t = Unknown
+		case t == Unknown && own && (!isJ || !isJunos(c)) && otherBranch(c, af.Range, in.ver):
+			// A row of another release branch the version does not compare with (OpenSSL's "1.1.1" to "1.1.1zk" beside its 3.x
+			// ranges, against 3.5.0): it cannot hold the version, whatever its letters mean, so it is set aside and the rows that
+			// compare decide.
+			aside = true
+			continue
+		case t == Unknown && own && wordRelease(c, af.Range, in.ver):
+			// An exact row named by a word, not a number ("preview_release"): it is no numbered release, so it is set aside like a
+			// row of another branch, but only a fix the version is past may then decide (past).
+			aside, worded = true, true
+			continue
 		}
 		switch t {
 		case Yes:
+			decided = true
 			if yes == nil || explainsBetter(r, *yes) {
 				yes = &r
 			}
 		case Unknown:
 			result = Unknown
 		case No:
+			decided = true
+			if own {
+				nos = append(nos, af)
+			}
+			past = past || own && pastEnd(af.Range, in.ver)
 			trainOnly = trainOnly || dottedListGuess(c, af.Range, in.ver)
 			beyond = beyond && (osScheme(c) != schemeDotted || dottedAfter(c, af.Range, in.ver))
 		}
@@ -1930,7 +2539,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		}
 		return No, VersionRange{}, false, proofNone // NVD lists other products only: no finding, but no proof (its list can lag the advisory)
 	}
-	if !applicable || undecidable && result == No {
+	if !applicable || undecidable && result == No || aside && !decided || worded && !past {
 		return Unknown, VersionRange{}, every, proofNone
 	}
 	if junosSeen && result == No { // NVD's Junos lists have gaps: a missing update is not a proof (#703)
@@ -1938,7 +2547,7 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		switch {
 		case t != No:
 			return t, w, every, proofNone
-		case proved:
+		case proved && exactListProves(in.ver, nos):
 			return No, VersionRange{}, every, proofRange
 		}
 		return No, VersionRange{}, every, proofNone
@@ -1947,9 +2556,83 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		if trainOnly && !beyond { // an enumeration read partly by its trains, which leaves releases out: no finding, no proof
 			return No, VersionRange{}, every, proofNone
 		}
+		if !exactListProves(in.ver, nos) { // a list of exact releases that does not say what this release is: no finding, no proof
+			return No, VersionRange{}, every, proofNone
+		}
 		return No, VersionRange{}, every, proofRange // a pre-release ("2.0.0-rc1") near a bound proves nothing
 	}
 	return result, VersionRange{}, every, proofNone
+}
+
+// lostRow says a row of v that names the line (its own, or the exploited list's key) is a CVE record row of a product an entry of which
+// the record reader could not keep (Affected.Lost): the record's rows are not its whole word on the product, so no reading of them
+// (outside every range, past a fix, a complete list, another system) nor a vendor scheme's verdict may prove the line not affected.
+func lostRow(in swInfo, v Vuln, key []identity) bool {
+	return slices.ContainsFunc(v.Affected, func(af Affected) bool {
+		if !af.Lost {
+			return false
+		}
+		c, err := af.cpe()
+		if err != nil {
+			return true
+		}
+		own, byKey, known := entryFor(c, in, key)
+		return own || byKey || !known
+	})
+}
+
+// otherBranch says row c with range r lies inside one release branch that is not version ver's: every bound starts with the same
+// numbers (OpenSSL's "1.1.1" to "1.1.1zk", or an exact release), and ver starts with other numbers in the same notation ("3.5.0"). Such
+// a row cannot hold ver whatever its letters or pins mean. A range open on one side spans other branches ("before 1.1.1zk"), a version
+// of the same numbers is of the branch ("1.1.1w"), and a row in another notation ("2016" against "16.0.1", schemeClash) or of a
+// network OS's own scheme is not another branch: none of them is.
+func otherBranch(c CPE, r VersionRange, ver string) bool {
+	if osScheme(c) != "" || isPlaceholder(ver) { // a placeholder ("0", "0.0.0") is no version, so of no branch
+		return false
+	}
+	if r.IsZero() {
+		lit, ok := c.Version.Literal()
+		if !ok {
+			return false
+		}
+		r = VersionRange{StartIncl: lit, EndIncl: lit}
+	}
+	if r.StartIncl+r.StartExcl == "" || r.EndIncl+r.EndExcl == "" || schemeClash(r, ver) {
+		return false
+	}
+	v, ok := dottedTrain(ver)
+	if !ok {
+		return false
+	}
+	var branch []uint64
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b == "" {
+			continue
+		}
+		n, ok := dottedTrain(b)
+		if !ok || branch != nil && !slices.Equal(n, branch) {
+			return false
+		}
+		branch = n
+	}
+	for i := range min(len(v), len(branch)) {
+		if v[i] != branch[i] {
+			return true
+		}
+	}
+	return false // "2.4" and "2.4.57": the version may be of the branch
+}
+
+// recordDecided says the CVE record's rows read beside NVD's (AffectedOnly) are what call the line affected: without them decide does
+// not say Yes. The finding then names the record as the origin of the ranges it compared.
+func recordDecided(in swInfo, v Vuln) bool {
+	if !slices.ContainsFunc(v.Affected, func(af Affected) bool { return af.AffectedOnly }) {
+		return false
+	}
+	nvd := v
+	nvd.Affected = slices.DeleteFunc(slices.Clone(v.Affected), func(af Affected) bool { return af.AffectedOnly })
+	t, _, _, _ := decide(in, nvd, keyIDs(v))
+	return t != Yes
 }
 
 // proofKind is what a No of decide rests on: only proofRange and proofOS close a finding.
@@ -1981,6 +2664,9 @@ type identity struct {
 	// record: the name a CVE record writes for a product without a CPE (company words and the vendor's name in front dropped,
 	// recordIdentity); it names only a record's range (part ANY), never an NVD CPE.
 	record bool
+	// weak: a product chosen for the line (Software.AIProduct: the customer's AI's choice, or its package metadata's), not a name the
+	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product.
+	weak bool
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",
@@ -2168,7 +2854,9 @@ func evalUpdate(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) Tri {
 // attribute lowers Yes to Unknown, because NVD's "-" often means "the plain edition"
 // beside one inventory cannot tell apart (Firefox "-" vs ESR, Jenkins "-" vs LTS;
 // #906). Only the Windows release rows (winUnpinned) and the
-// update rule (evalUpdate) let NA cover an unstated attribute (naCovers, #901).
+// update rule (evalUpdate) let NA cover an unstated attribute (naCovers, #901). What the
+// box can derive about the build (installOf: Mozilla's edition, the system, the
+// architecture) is applied before this, by swInfo.eval (judge).
 func pinnedAttrs(c, sw CPE, hasSW bool, t Tri) Tri {
 	cfa := c.fields()
 	cf := cfa[5:]

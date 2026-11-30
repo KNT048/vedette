@@ -158,8 +158,8 @@ VALUES ('CVE-2026-124993', 'cna', '', 'synology', 'diskstationmanagerdsm', '', '
 				t.Errorf("%s: open findings %v, must not have %s", c.device, got, cve)
 			}
 		}
-		// the CVE whose record names only later DSM lines waits in the device line's one older_line question, never decided
-		if q := s.count(`SELECT count(*) FROM fnd_question WHERE asset_id = ? AND kind = 'older_line' AND detail LIKE '%"CVE-2026-124993"%' AND detail LIKE '%"line":"7.2.1"%'`,
+		// the CVE whose record names only later DSM lines waits in its own older_line question, never decided
+		if q := s.count(`SELECT count(*) FROM fnd_question WHERE asset_id = ? AND kind = 'older_line' AND cve = 'CVE-2026-124993' AND detail LIKE '%"line":"7.2.1"%'`,
 			c.device); (c.device == nas || c.device == nasPicked) && q != 1 {
 			t.Errorf("%s: %d older_line questions holding the CVE whose record names only later DSM lines, want 1", c.device, q)
 		}
@@ -223,6 +223,11 @@ func TestScannedESXi_CorrectionKeepsItsFindings(t *testing.T) {
 func scannedESXi(ctx context.Context, t *testing.T, s *stack) string {
 	t.Helper()
 	d := "VMware ESXi 8.0 Update 3 (build 24022510)"
+	hint := observe.AssetHint{IP: netip.MustParseAddr("192.0.2.67")}
+	// the scan's host first, as a device check records it: a list by address only attaches to a device, never makes one
+	if err := s.d.Inventory.Record(ctx, []observe.Observation{{AssetHint: hint, Field: observe.Hostname, Value: "esxi-01", Source: observe.Nmap, Confidence: 0.6}}); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.d.Inventory.ReplaceSoftware(ctx, observe.AssetHint{IP: netip.MustParseAddr("192.0.2.67")}, observe.Nmap, nil, []observe.Software{{Display: d, Vendor: "vmware", Product: "esxi", Version: "8.0",
 		CPE: "cpe:2.3:o:vmware:esxi:8.0:update_3:*:*:*:*:*:*", Confidence: 0.8}}); err != nil {
 		t.Fatal(err)

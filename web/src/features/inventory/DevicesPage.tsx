@@ -7,10 +7,11 @@ import { slotComponents } from '@/app/feature'
 import { PageHeader } from '@/components/common/PageHeader'
 import { InfoTip } from '@/components/common/InfoTip'
 import { PageTabs } from '@/components/common/PageFrame'
+import { ListSummary, RowTitle } from '@/components/common/ListParts'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { groupState, useRowSelection } from '@/components/common/Selection'
 import { Slot } from '@/components/common/Slot'
-import { EmptyState, ModuleOff, QueryState, RequireModule, SampleDataNote } from '@/components/common/States'
+import { EmptyState, ModuleOff, QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { Tooltip } from '@/components/ui/tooltip'
 import { hasToken, TokenSearch, type TokenChip } from '@/components/common/TokenSearch'
@@ -144,7 +145,7 @@ function NameChips({ d, dense }: { d: DeviceRow; dense?: boolean }) {
       {d.is_box ? tip(<Chip tone="accent">{t('box.badge')}</Chip>, t('box.badge'), t('box.noDelete')) : null}
       {d.suspicious ? <Chip tone="warn">{t('chip.suspicious')}</Chip> : null}
       {d.fragile ? tip(<Chip tone="off">{t('chip.fragile')}</Chip>, t('chip.fragile'), t('chip.fragileHint')) : null}
-      {d.private_mac ? tip(<Chip tone="off">{t('chip.privateMac')}</Chip>, t('chip.privateMac'), d.quiet ? t('chip.quietHint') : t('chip.privateMacHint')) : null}
+      {d.private_mac ? tip(<Chip tone="off">{t('chip.privateMac')}</Chip>, t('chip.privateMac'), t('chip.privateMacHint')) : null}
     </>
   )
 }
@@ -177,7 +178,8 @@ type Query = ReturnType<typeof useDeviceQuery>
 /** What Body puts in the toolbar of both lists: the count line and the page's buttons. */
 type Bar = { all: number; pending: number; actions: React.ReactNode }
 
-function DeviceSearch({ rows, top, now, query, same, bar, shown }: { rows: DeviceRow[]; top: SoftwareName[]; now: number; query: Query; same: SameIds; bar: Bar; shown: number }) {
+/** `count` false: the list under it draws its own count line (To review: "2 new devices not added yet"). */
+function DeviceSearch({ rows, top, now, query, same, bar, shown, count: withCount = true }: { rows: DeviceRow[]; top: SoftwareName[]; now: number; query: Query; same: SameIds; bar: Bar; shown: number; count?: boolean }) {
   const { t } = useTranslation('inventory')
   const keys = useMemo(() => deviceKeys(rows, now, same, top), [rows, now, same, top])
   const count = (key: string, value: string) => keys.find((x) => x.key === key)?.values?.find((v) => v.value === value)?.count
@@ -194,7 +196,7 @@ function DeviceSearch({ rows, top, now, query, same, bar, shown }: { rows: Devic
   ]
   // A chip that would show 0 is left out (To review would read "SNMP 0, osquery 0, Manual 0"), unless it is on (#849 review L11).
   const shownChips = chips.filter((c) => c.count !== 0 || hasToken(query.q, c.token))
-  return <TokenSearch value={query.q} onChange={query.setQ} keys={keys} chips={shownChips} label={t('search.label')} placeholder={t('search.placeholder')} chipsLabel={t('search.chipsLabel')} summary={<CountLine q={query.q} shown={shown} total={rows.length} bar={bar} />} actions={bar.actions} />
+  return <TokenSearch value={query.q} onChange={query.setQ} keys={keys} chips={shownChips} label={t('search.label')} placeholder={t('search.placeholder')} chipsLabel={t('search.chipsLabel')} summary={withCount ? <CountLine q={query.q} shown={shown} total={rows.length} bar={bar} /> : null} actions={bar.actions} />
 }
 
 /** The toolbar's one count line, read out as the list changes (WCAG 4.1.3; the live region is always there so the first change and
@@ -205,7 +207,7 @@ function CountLine({ q, shown, total, bar }: { q: string; shown: number; total: 
   const text = q.trim()
     ? [t('search.shownOf', { shown, count: total }), bar.pending > 0 ? t('search.pending', { count: bar.pending }) : ''].filter(Boolean).join(' · ')
     : bar.pending > 0 ? t('list.title', { count: bar.all, pending: bar.pending }) : t('list.titleAllApproved', { count: bar.all })
-  return <span role="status" aria-live="polite" className="text-meta text-muted tabular-nums">{text}</span>
+  return <ListSummary id="devices">{text}</ListSummary>
 }
 
 /** How long the search's `software:` words must stay the same before the server is asked: each answer reads every device's lines. */
@@ -259,7 +261,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
   const shownIds = shown.map((d) => d.id)
   const rowMenu = (d: DeviceRow) => (admin && !d.is_box ? <RowMenu d={d} suggested={same.suggested.get(d.id) ?? []} onMerge={setMerging} /> : null)
   const dash = <span className="text-muted">–</span>
-  const nameLink = (d: DeviceRow, cls = '') => <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()} className={cn('font-medium text-accent underline-offset-4 hover:underline', cls)}>{nameOf(d, kindLabel(d.kind))}</Link>
+  const nameLink = (d: DeviceRow, cls = '') => <RowTitle to={`/devices/${d.id}`} className={cls}>{nameOf(d, kindLabel(d.kind))}</RowTitle>
   const columns: ColumnDef<DeviceRow>[] = [
     ...(selecting ? [{
       id: 'select', enableSorting: false,
@@ -274,7 +276,7 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
       return (
         <div className="min-w-0">
           <div className="flex items-center gap-x-2">
-            <Link to={`/devices/${d.id}`} onClick={(e) => e.stopPropagation()} title={name} className="min-w-0 truncate font-medium text-accent underline-offset-4 hover:underline">{name}</Link>
+            <RowTitle to={`/devices/${d.id}`} title={name} className="min-w-0 truncate">{name}</RowTitle>
             <NameChips d={d} dense /><SameChip id={d.id} others={same.others.get(d.id) ?? []} />
           </div>
           <HardwareLine d={d} />
@@ -307,13 +309,8 @@ function DevicesList({ rows, top, now, query, same, bar }: { rows: DeviceRow[]; 
   ]
   return (
     <section aria-label={t('tabs.devices')} className="grid min-w-0 gap-3">
-      <DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} bar={bar} shown={shown.length} />
-      {selecting ? (
-        <div className="flex flex-wrap items-start gap-2">
-          {admin ? <MergeSelected rows={rows} sel={sel} onMerge={setMerging} /> : null}
-          <Slot name={DEVICES_ACTIONS_SLOT} props={{ selectedIds: [...sel], selected: rows.filter((d) => sel.has(d.id)), clearSelection: ops.clear }} />
-        </div>
-      ) : null}
+      <DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} shown={shown.length}
+        bar={{ ...bar, actions: <>{selecting ? <>{admin ? <MergeSelected rows={rows} sel={sel} onMerge={setMerging} /> : null}<Slot name={DEVICES_ACTIONS_SLOT} props={{ selectedIds: [...sel], selected: rows.filter((d) => sel.has(d.id)), clearSelection: ops.clear }} /></> : null}{bar.actions}</> }} />
       <DataTable caption={t('table.caption')} data={shown} columns={columns} initialSort={[{ id: 'seen', desc: true }]} fillColumn="name"
         search={false} urlKey="devices" resetPageOn={deferred}
         onRowClick={(d) => void navigate(`/devices/${d.id}`)}
@@ -396,18 +393,19 @@ function RowMenu({ d, suggested, onMerge }: { d: DeviceRow; suggested: (Suggesti
   )
 }
 
-/** To review: found by a scan or by listening, not approved yet (S-INV-3). Same search box. */
-function ReviewList({ rows, top, now, notifyNew, notifyAvailable, query, same, bar }: { rows: DeviceRow[]; top: SoftwareName[]; now: number; notifyNew: boolean; notifyAvailable: boolean; query: Query; same: SamePairsBy; bar: Bar }) {
+/** To review: found by a scan or by listening, not added yet (S-INV-3), with the quiet ones in its collapsed Seen briefly group. Same search box. */
+function ReviewList({ rows, seen, top, now, notifyNew, notifyAvailable, query, same, bar }: { rows: DeviceRow[]; seen: DeviceRow[]; top: SoftwareName[]; now: number; notifyNew: boolean; notifyAvailable: boolean; query: Query; same: SamePairsBy; bar: Bar }) {
   const { q, clear } = query
   const deferred = useDeferredValue(q)
   const swWanted = useMemo(() => softwareValues(deferred), [deferred])
   const sw = useMatches(swWanted)
   const { matches } = sw
   const shown = useMemo(() => filterDevices(rows, deferred, now, same.ids, matches), [rows, deferred, now, same.ids, matches])
+  const seenShown = useMemo(() => filterDevices(seen, deferred, now, same.ids, matches), [seen, deferred, now, same.ids, matches])
   return (
     <section className="grid min-w-0 gap-3">
-      <PendingPanel items={shown} total={rows.length} notifyNew={notifyNew} notifyAvailable={notifyAvailable} sameAs={same.others}
-        search={<><DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} bar={bar} shown={shown.length} /></>} filtered={!!q} onClear={clear}
+      <PendingPanel items={shown} seen={seenShown} total={rows.length} notifyNew={notifyNew} notifyAvailable={notifyAvailable} sameAs={same.others}
+        search={<DeviceSearch rows={rows} top={top} now={now} query={query} same={same.ids} bar={bar} shown={shown.length} count={false} />} filtered={!!q} onClear={clear}
         none={sw.waiting || sw.error ? <SoftwareNote {...sw} /> : undefined} />
     </section>
   )
@@ -458,11 +456,12 @@ function Body() {
   const lists = useMemo(() => {
     const items = q.data?.items ?? []
     const real = items.filter((d) => !declaredSoftwareOnly(d))
-    // A quiet private-address device is listed with the devices and counts as To review only once it earns a look (the server decides: `quiet`)
-    return { approved: real.filter((d) => d.approved || d.quiet), pending: real.filter((d) => !d.approved && !d.quiet), declared: items.length - real.length }
+    // One rule, the server's `state`: Devices holds the added devices only; To review the others, with the quiet ones in its collapsed
+    // Seen briefly group (they count as To review only once they earn a look)
+    return { approved: real.filter((d) => d.state === 'added'), pending: real.filter((d) => d.state === 'review'), seen: real.filter((d) => d.state === 'seen'), declared: items.length - real.length }
   }, [q.data])
   if (old) return <Navigate replace to={{ search: `?${old}` }} />
-  const all = lists.approved.length + lists.pending.length
+  const all = lists.approved.length + lists.pending.length + lists.seen.length
   // Declared software is not a device (#849): one line says where it is, also when it is all there is (#849 review L13).
   const declaredLine = lists.declared > 0 ? (
     <p className="mt-4 text-meta text-muted">
@@ -472,7 +471,6 @@ function Body() {
   ) : null
   const pending = lists.pending.length
   // The title names the page; "12 devices, 2 not yet approved" is the small line of the toolbar over the list
-  const title = !q.data ? t('list.titleLoading') : all === 0 ? t('list.titleEmpty') : all === 1 && lists.approved[0]?.is_box ? t('list.titleBoxOnly') : t('list.titleLoading')
   // Export, Settings and Add live in the list's toolbar; with no list yet (loading, no devices) the header keeps Settings and Add.
   const buttons = (withExport: boolean) => (
     <>
@@ -486,8 +484,8 @@ function Body() {
 
   return (
     <>
-      <PageHeader title={title} stories={['S-INV-1', 'S-INV-2', 'S-INV-3', 'S-INV-4']}
-        meta={<SampleDataNote />} info={<><p>{t('list.meta')}</p><p>{t('list.metaInfo')}</p></>}
+      <PageHeader title={t('common:shell.devices')} stories={['S-INV-1', 'S-INV-2', 'S-INV-3', 'S-INV-4']}
+        info={<><p>{t('list.meta')}</p><p>{t('list.metaInfo')}</p></>}
         actions={all === 0 ? buttons(false) : undefined} />
       {/* what the box changed by itself in SNMP settings, for an admin, until dismissed */}
       <SnmpNotices />
@@ -504,7 +502,7 @@ function Body() {
               {d.risk_unavailable ? <p role="status" className="mb-3 text-meta text-muted">{t('risk.unavailable')}</p> : null}
               <PageTabs label={t('tabs.label')} tabs={[
                 { id: 'devices', label: t('tabs.devices'), panel: <DevicesList rows={lists.approved} top={d.top_software.devices} now={now} query={query} same={same} bar={bar} /> },
-                { id: 'review', label: t('tabs.review'), panel: <ReviewList rows={lists.pending} top={d.top_software.review} now={now} notifyNew={d.notify_new} notifyAvailable={d.notify_available} query={query} same={same} bar={bar} />, badge: { count: pending, label: t('tabs.reviewBadge'), tone: 'off' } },
+                { id: 'review', label: t('tabs.review'), panel: <ReviewList rows={lists.pending} seen={lists.seen} top={d.top_software.review} now={now} notifyNew={d.notify_new} notifyAvailable={d.notify_available} query={query} same={same} bar={bar} />, badge: { count: pending, label: t('tabs.reviewBadge'), tone: 'off' } },
                 // The devices a person ignored, only while there are any (an old ?tab=ignored link lands on Devices then)
                 ...(d.counts.ignored > 0 ? [{ id: 'ignored', label: t('tabs.ignoredCount', { count: d.counts.ignored }), panel: <IgnoredPanel /> }] : []),
               ]} />

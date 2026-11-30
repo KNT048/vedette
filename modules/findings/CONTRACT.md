@@ -13,8 +13,25 @@ the product reads findings from.
 |---|---|
 | `GET /findings/devices`, `/findings/fixes`, `/findings/input`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
 | `GET /findings?asset=` (one device), `GET /findings/{id}` (the finding page's evidence and "What to do", filled by mitigation) | viewer |
-| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer` | operator |
-| `POST /findings/{id}/verify`, `POST /findings/{id}/unverify` | admin |
+| `POST /findings/{id}/identity/reject` (Not this product, P-9) | operator |
+| `GET /findings/review` (Review AI answers, P-12) | viewer |
+| `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers), `POST /findings/possible/{id}/research` (Research deeper, P-12) | operator |
+| `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
+| `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage` | admin |
+
+Needs your input (`GET /findings/input`) is one card per added device (`device_needs`), collapsed by default: its entries are what runs
+there (`device_unchecked`), urgent findings not confirmed yet (`unconfirmed`) and its questions grouped by software line (`software_group`,
+one entry per line with the CVEs counted once, the line's `fnd_question` rows inside, the one whose action fixes the most first). A device
+nobody added keeps its own `device_not_added` card and is that one item (its urgent findings and questions are not listed again
+under a second card: Add device first); `total` counts cards. A question stays one row per (line, CVE, kind), since Affected
+or Not affected is a per-CVE judgement; the version or edition a person enters lives on the software line, so one entry fixes every CVE of
+it at the next match. `POST /findings/questions/ignore` (a device, or one line of it) answers Not affected to every open question there
+in one transaction with one audit row (`findings.questions_ignored`); each answer is listed under Answered and can be asked again.
+`POST /findings/questions/accept-risk` (admin, as answering affected; a device, one line of it, or one question) is the other bypass, for a person who knows the
+software may be affected and lives with it: each open question there is answered affected, the finding of each CVE it asks about is
+recorded on the person's word and handled as accepted until a required day (one required note), and so is every open finding, confirmed or suspected, of
+a device or line scope, all in one transaction with one summary audit row (`findings.risk_accepted_in_bulk`) next to each finding's own
+history row. The findings open again after the day; a CVE that matches later is a new question.
 
 `POST /findings/{id}/applied` and `POST /findings/{id}/ai` are served by mitigation under the same prefix. Shapes:
 `web/src/features/findings/contract.ts`.
@@ -33,15 +50,30 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-3 One state machine.** `Transition(finding, trigger)` is total over every state and trigger and returns the row and the
   events to append; `TestTransition_EveryStateAndTrigger` covers the whole table. In short: a detection creates or detects again; a finding
   Vedette closed opens when detected again; a person's `patched` opens on a reading newer than their mark (`still_detected`);
-  mitigated, accepted, false positive and not relevant hold while detected; an accepted risk reopens after its last day. "Gone"
+  mitigated, accepted, false positive and not relevant hold while detected; an accepted risk reopens after its last day. Open means
+  detected: a person's reopen of a finding the latest match no longer detects is recorded, and Vedette closes it again at once the way
+  the data last said it went away (its own close, else the newest `no_longer_detected` event; `version_moved` names the release the
+  device runs now), with that reason as the note; "gone" also closes an open finding that is not detected, also when the pass no
+  longer reads its CVE. "Gone"
   closes an open finding as `patched` when something changed on the device (`version_moved`, `software_removed`, `distro_fixed`,
-  `scan_clear`) and as `not_relevant` when only data changed (`data_corrected`) or a person said the software is not installed
-  (`not_installed`). When the match's proof explains Vedette's close (the distribution's fixed package release, its word on the package),
+  `scan_clear`) and as `not_relevant` when only data changed (`data_corrected`), a person said the software is not installed
+  (`not_installed`) or the CVE left the reporting window (`outside_window`, M-15). The Handled list leaves out what Vedette closed by correcting its own match (`data_corrected` by Vedette: never
+  a flaw someone handled) unless asked (`corrections=true`), and counts it under the same filters (`HandledList.corrections`;
+  `TestHandled_LeavesOutVedettesMatchCorrections`). When the match's proof explains Vedette's close (the distribution's fixed package release, its word on the package),
   the proof's sentence is the closing note, so the handled line says the real reason; the proof is that of the finding's own CVE and
   software line, so of two lines of one product each closes with its own sentence. A safe check's or a person's confirmation is undone only by a newer reading of the device, never by range data.
+  A version match on a version a person typed or corrected is that person's word, and so is a match on the distribution package
+  release a person gave (basis `package`) when the distribution's data decides on it: it is confirmed by them when it is made (verified
+  `person`, the history names them and the version; `entryConfirms`, which needs the author inventory keeps for every entry), never queued for their confirmation, and its confirmation is no
+  Undo's (409); resting on the ranges, it is judged again at every match like the device's own report (`proofHolds`: a range
+  correction closes it as `data_corrected`). A person's own Confirm stays as on any other basis: it holds at every match and Undo takes
+  it back, also on a finding that rests on an entered version; the two are told apart by the newest `confirmed` event (Vedette's for
+  the entry, `Finding.byEntry`), no column of their own. `TestMatch_EnteredVersionIsThePersonsWord`,
+  `TestMatch_OwnConfirmOnEnteredVersionHolds`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
-  versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`).
+  versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);
+  an open finding is detected (`findings.open_is_detected`).
   Open total = sum by device = sum by `fix_key`: every open row is in exactly one group of each, so the API test
   `TestModelAPI_OpenEqualsSumByDeviceEqualsSumByFix` proves it, not a selfcheck query.
 - **M-5 Patch credit by structure.** How a finding went away depends on what changed on the device, never on which source read the
@@ -69,16 +101,69 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   with version evidence is a finding whatever its urgency. Every finding whose CVE is in the set and that the pass no longer detects
   goes away the way the data says. A pass that changes nothing writes nothing; a device whose inputs did not move is not matched
   again (`matchstamp.go`). Findings tells feeds which CVEs to keep (`PinnedCVEs`).
+  The match after one device's change (`OnMatchChanged`) and the pass decide a (device, CVE) the same way: one matcher on the same
+  inputs. Feeds hands every CVE with every row of it, whichever devices or findings reached it (an entry never depends on the scope a
+  match asks with; a CVE record's list is complete by its author's rows, not another publisher's, and another publisher's row that does not state
+  the rest only ever says "affected"), and the Windows releases feeds
+  stored are known before findings is built (`learnWindowsReleases` in `buildServices`), so no match reads a build with the hand
+  table alone. `TestWiringMatchSetEntryIsTheSameForEveryScope`, `TestWiringStoredWindowsReleaseOneDecisionOnEveryPath`.
 - **M-8 One fix resolver.** `FixOf(device, line, CVE)` is the only reading of what fixes a finding; the match write stores it with
-  `fix_key` and `range_origin`.
+  `fix_key` and `range_origin`. The fix carries its channel (`fix_channel`): `ubuntu_pro` when only Ubuntu Pro's archive has the
+  distribution's fixed package (a public fix of the same package wins), `esu` when the Windows build comes only with Extended Security
+  Updates, else `public`. A non-public channel ends the `fix_key` (`|ubuntu_pro`), so it is its own By fix group and never combines with
+  a public fix, and every place that says the fix (`FixWords`, the web fix line, the report and its mail) says the subscription and
+  what a person without it can do.
 - **M-9 One urgency.** `Urgency(cve, facts, target, attacks, now)` is the only rule of a finding's layer: 1 an intrusion alert in
-  the last 14 days named the CVE; 2 a qualifying exploited signal; 3 a qualifying public-exploit signal; 4 CVSS ≥ 9, network, no
+  the last 14 days named the CVE of a flaw exploitable over the network (an AV:L or AV:P flaw is never under attack from network
+  traffic); 2 a qualifying exploited signal; 3 a qualifying public-exploit signal; 4 CVSS ≥ 9, network, no
   privileges, automatable, on an edge product class; 5 the rest. Only the urgency pass stores it. Each rise of an open finding into
   layers 1–4 is one `findings.finding.urgency_raised`, told once by `Tell` (news, a first-run summary line, or backlog). A device a
   person ignored is not rated. A finding above layer 2 is never called exploited.
 - **M-10 Vendor rows and distribution fixes.** A vendor's own version notation is read through the product's version scheme
-  (`core/versionscheme`); when it places the line's version, the vendor's verdict decides before NVD's ranges. A distribution's
+  (`core/versionscheme`); when it places the line's version, the vendor's verdict decides before NVD's ranges. The vendor's
+  statements that only support "not affected" (`SchemedRange.Unaffected`: a range it states unaffected for every device, feeds INV-35;
+  `ModelOnly`: an affected range limited to some models) decide "not affected" when the version is inside an unaffected range and
+  inside no affected one, or outside every affected range in a train one of them ends in; they never decide "affected", and a version
+  inside a model-limited range is left to NVD. On a disagreement the affected side wins: when an NVD row (a range or an exact release)
+  covers the version, the statements decide nothing and NVD's rows decide (`nvdCovers`). A model-limited row of the vendor's own
+  record (`SchemedRange.Complete`: its `defaultStatus` unaffected, feeds keeps it only from the product's own CNA) whose hardware
+  (`Platforms`) the device's stated model cannot be is not about the device (`otherHardware`, read by the names' shape only: "<letters>
+  Series", "<letters><number>", a numbered series; a model or a platform of another shape is never ruled out, nor is a device by a model
+  word without "Series" of other letters, which may name a part it carries ("MPC10E"), and only an operating
+  system's or firmware's rows are read so, `deviceFirmware`); when every row of the product is such a row, the device is not affected
+  ("lists the OS as affected only on QRX Series, and the switch is a ZX4200-48T"); a version of the vendor's rows for every device, an NVD
+  row covering it or an unread row still decide as before. With no row for every device, the starts of the vendor's own model-limited
+  rows say where the flaw came in (`olderThanEveryStart`, below). `TestOtherHardware`, `TestMatchAsset_ModelRowsOfOtherHardware`. (`notAffectedByStatements`,
+  `TestMatchAsset_VendorStatementsSayOnlyNotAffected`, `TestJuniperRecord_UnaffectedStatementDecidesTheSwitch`,
+  `TestJuniperRecord_NVDAffectedRowBeatsUnaffectedStatement`). Where the vendor's affected ranges start also decides "not affected" (Junos OS only: the one scheme whose
+  first release of a branch is read, `branchStart`; the proof says "NVD lists" when NVD's rows are the ones read):
+  when every one of them has a start and the version is older than the first, and that first start is a release inside its branch
+  (Juniper's "23.2 versions from 23.2R2-S1 before 23.2R2-S5"), the flaw came in with it and the older release is not affected
+  (`olderThanEveryStart`; the proof and closing note say "older than the first affected release the vendor lists (23.2R2-S1)"). A range
+  with no start ("all versions before 23.2R2-S7") reaches every older release; ranges that all start at a branch's start or first
+  release ("24.2 before 24.2R2-S3") say nothing about an older branch, which stays a question (`older_line`); an NVD row covering the
+  version still wins (`nvdCovers`). Nor when one of the product's affected rows did not read in the scheme (Juniper's "22.2" lessThan
+  "22.2*", kept as `SchemedRange.Unread`), or a row is one exact release (Oracle's "8u503", the newest affected update of a train):
+  the starts are then not the vendor's whole word on where the flaw came in. `TestVendorRangeStartMatrix`,
+  `TestVendorRangeStartNeedsEveryRowRead` (cmd/vedette). A row that is one release ("21.0.12") is read two ways by vendors and the
+  record does not say which: the exact releases affected, or the newest affected release of each train. Every reader of the vendor's
+  rows in a scheme (the match, the vendor's statements, the block's release, an advisory's exact list) closes a release of the train
+  only where both readings say "not affected" (`trainCleared`): below a listed release only when the record states every unlisted
+  version unaffected (`SchemedRange.Complete`) and lists two releases or a range of the train; past every listed release when a range
+  of the train ends at or before it or the record states every unlisted version unaffected. NVD's exact releases read as trains
+  (`oracleTrains`) only say "affected". Otherwise the vendor's rows decide nothing and the CVE stays undecided (`exact_releases_only`
+  when its rows give no other reason). `TestTrainCleared_ExactReleases`, `TestSchemeJudge_ExactReleasesDoNotClose`. A distribution's
   fix for a package the device runs is compared before NVD's product ranges.
+- **A list of exact releases only.** NVD's generic comparison reads a row that is one release (an exact CPE, or a record row from a
+  release to the same release) as `trainCleared` reads a vendor's: it never says what an unlisted release is, so a "not affected"
+  that rests on it proves nothing (`exactListProves`) unless a range of the version's own train ends at or before it, the record
+  states a fix above its rows (`LineFix`), or the vendor's own complete record (`VendorList` and `VendorCNA`; NVD's copy of a release
+  it lists is read with it) states every unlisted version unaffected; a release of the train listed above the version (or one whose
+  place is not told: another notation, an update) needs that record and an exact list (two releases, or a range of the train). The
+  CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
+  list past its rows, `eol_line_unlisted` for an older line). A release past every exact release is no candidate only on the vendor's
+  complete record (`newerThanListed`). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
+  `TestCVE5Status_StoredBeforeTheReRead`.
 - **M-11 One read model.** `View` is a finding as every place shows it (row, device, line, CVSS; `Service.View` adds history and
   urgency reasons). `StatusOf` is the one status; `DeviceStatusOf` the one device badge. A list row (By device, the device's Findings
   tab, Home's Fix first) carries the same urgency reasons and verification as the finding's own view (`listViews`), so every screen
@@ -90,7 +175,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   notation (ESXi's "8.0 U3d (build 24585383)", DSM's "7.2.1-69057 Update 6") is ordered by the product's version scheme and judged
   with the vendor's rows, so one line names one release (`TestCumulativeTarget_Count_LinesWithSeveralUpdatesOfOneProduct`). A block is
   keyed by the catalogue's product, so one product read under two names (Oracle Java SE, Eclipse Temurin) is one By fix row
-  (`TestBlockKey_Count_ByFixCardsWithARepeatedTitle`). `ListedFix` is one finding's listed fix, for its own page. The Needs your input queue is computed from
+  (`TestBlockKey_Count_ByFixCardsWithARepeatedTitle`). A fix version no order reads stays its own block without keeping the line's
+  other fixes from combining (`orderable`), and every release name a scheme writes reads back (`TestRelease_Count_WrittenNamesThatDoNotReadBack`),
+  so a line is in one By fix step whenever one release clears all its CVEs (`TestOneStep_Count_LinesSplitWhereOneReleaseCoversAll`); when
+  it is in several, each step's device row names the others (`FixDevice.others`). `ListedFix` is one finding's listed fix, for its own page. The Needs your input queue is computed from
   rows, never stored, and searched like the other lists (`q`: the device's name or address, the software, the CVE id); a device not
   added yet is also found by the CVE ids and software names of its open findings, which its item does not show (read only when `q`
   is set); a question answered "not affected" is listed (`/findings/answered`) and can be asked again (`unanswer`).
@@ -98,6 +186,409 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   says each stored code in words (resolution, way, reason to reopen, detection basis, question kind; an unknown code of an open
   vocabulary with its underscores as spaces), never the code: `auditAction`, `questionAuditDetail`, `TestAuditDetailsSayEveryCodeInWords`.
   Lines written before keep their text (the log is append-only).
+- **M-13 Release-line verdicts.** A vendor's statement per release line (feeds INV-40) is read in one place, `lineJudge`, inside `judge`
+  after the distribution, platform and Edge steps and before the vendor's scheme rows and NVD's ranges. The line of the version is the
+  product's trains after its `version_map` (catalogue data). Only the vendor's explicit rows and its fresh convention change a decision:
+  a row whose affected releases hold the version is a finding (range origin `vendor_line`, the vendor's fix of the line as `FixOf`'s
+  release, the evidence naming the vendor and its advisory); a row whose fix the version is at or past, or one stating the line
+  unaffected, is "not affected" unless an NVD row covering the version names the line itself (starts or ends on it, or lists one
+  of its releases); a line the source does not list is "not affected" by the convention `unaffected_if_supported` only when the vendor supported
+  the line on the day the CVE was published (line support) and still supports it when the match runs (a line out of support now is
+  never closed this way: support data is no statement about a CVE, so the vendor's row for the line or the record's own ranges decide),
+  the source is fresh and its statement not older than the CVE, and no NVD row covers the version; a convention row of the source (`explicit` false: Oracle's "a line the document assessed and does not list") holds
+  under the same freshness, date and NVD conditions. A version past the vendor's affected releases of the line is fixed only for the builds
+  the source numbers (`LineCover.Builds`: Oracle's own Java, not Temurin's 8u492); for another build it decides nothing. A statement
+  limited to some builds (`LineCover.OnlyBuilds`: a CVE in Oracle's installer or JavaFX in Java 8) says nothing about another build. A version the
+  product's version scheme does not read after its `version_map` decides nothing. Where the scheme reads the version and a row's bound, they
+  are compared in it, and a patch build the bound states counts (`versionscheme.ComparePatch`: Oracle's 8u511b33 is after 8u511 with no
+  or an earlier build, before 8u521; a bound with no build is the whole release). A line the vendor no longer assessed, a status that is
+  not public yet, and a row limited to some platforms decide nothing: the CVE record's own statement decides as before. A distribution's
+  package is never read here. `TestLineJudge_EveryVerdict`, `TestLineJudge_EvidenceFixAndOrigin`, `TestLineJudge_OracleJava`,
+  `TestLineJudge_OracleTexts`, `TestLineJudge_OracleOwnBuildPart`, `TestConventionClears_NeverALineOutOfSupport`.
+- **M-14 Decision coverage.** Each match pass counts, for every (software line, CVE) the catalogue relates on the devices it matched
+  (a row of the line reached by the entry's key or rows, as the matcher reads the rows that name a line: `rowEntries`, so an entry about
+  another line of the product, such as Edge Legacy's on a Chromium Edge, relates nothing; or a finding or question of the pair), what decided it: the source (the
+  `range_origin` vocabulary, `platform_list` for the hand list of platform limits, `person` for an answered question, `advisory` for a
+  check the box settled, `ai_read` for a finding the AI's reading opened; an AI "not affected" decides only once a person confirms it,
+  `person`) as affected or not affected; else why it is undecided: its
+  cause (`PossibleCause`, as the lists show it) with the matcher's own reason under it (`CoverageCause.details`: the question's
+  `Undecided.reason`, else its kind, so the record shapes behind a cause stay visible; a row stored before details were kept reads with
+  its undecided reason as the cause and no details), for a distribution's package its distribution's data has no word on and no
+  question asks about (the matcher asks about each, `askRow`, so the target is none), why (`DistroSilences`:
+  `distro_other_packages`, `distro_other_releases`, `distro_other_build`, `distro_not_listed`, `distro_triage`, `distro_no_data`,
+  `version_needed` for an agent's package row without its release; `TestCoverage_EveryDistributionPackagePairIsDecidedOrNamed`), or an
+  unnamed class (`other_distro_silent`, `other_record_unread`, `other_dropped`: the matcher reached the pair and neither decided nor
+  asked, so nobody is told why; the target is none), or `identity_unproven` for a pair only a chosen product reached (P-9, P-9m) whose
+  reading the guard set aside. Beside it, the software lines by identity method (`stated`, `catalogue`, `record`, `metadata`, `ai`,
+  `ai_family`, `none`). A device the
+  pass finds unchanged keeps the counts of its last full match (a device is stamped unchanged only once its match was counted); the sum
+  of each pass is one row of `fnd_coverage_run` (the newest 30 kept, in the data export) and `GET /findings/coverage` (admin, counts
+  only, Settings → Diagnostics and Home) serves the last one. The sum is recorded only when it is of the whole
+  inventory: every watched device the pass did not see deleted or ignored has counts (`covers.pass`). A device whose reading moved
+  during its write (the first pass after a start matches every device in full while the box reads its own packages and agents report
+  back) is read and matched once more at the end of the pass; a device still without counts, or one the pass could not read and that
+  has none yet, makes the pass partial: it records nothing, the last complete coverage stands, and a warning names the devices. Its
+  writes are those of any pass: a device it did not match is not judged, so nothing closes or reopens for it.
+  `TestCoverage_TheFirstPassAfterAStartCountsADeviceThatReadsAgainDuringIt`, `TestCoverage_APassThatMissesADeviceKeepsTheLastCompleteCoverage`,
+  `TestCoverage_ADeviceThePassCannotReadMakesItPartial`. Counting reads the pass's readings and the rows its write left and
+  changes no finding or question. The test-only build tag `holdout` runs the matcher without the catalogue's CPE aliases, so the same pass
+  shows what rests on catalogue rows. `TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue` (made-up products in every
+  standard record shape; shapes not decided yet are skipped with the rule that will decide them). The CVEs of the pass's match set it
+  set aside as outside the reporting window (M-15) are counted apart (`Coverage.outside_window`), never as pairs or as undecided.
+- **M-15 The reporting window.** Feeds marks a catalogue CVE of the match set that is outside its reporting window (feeds INV-34:
+  published before the last 12 months, no exploited-list entry, no exploited signal, no public exploit dated in the last 12 months, no
+  intrusion alert of this network naming it in the last 12 months, and
+  CVEs of every age not reported): `Vuln.OutsideWindow`. The matcher never reads such an entry (`inWindow`, in the pass, the match of
+  one device and `matchOne`): it is no finding and no question (not "undecided": out of scope). Every detected finding of it goes away
+  through Transition as `not_relevant` via `outside_window` by Vedette (`closeOutside`, before the devices are matched; its event and
+  audit row like any close), unless a safe check proved it or a person confirmed it (`proofHolds`: a flaw proved on the device is
+  reported whatever its age). Nothing is deleted: the finding opens again when its CVE is back inside the window and the match detects
+  it. Its pin keeps the CVE's data in the catalogue, never inside the window. `TestWindow_AFindingOutsideTheWindowClosesAndOpensAgain`,
+  `TestWindow_AConfirmedFindingStaysOpen`, `TestWindow_NoQuestionAndCountedApart`.
+
+## Possible findings and the check of their advisories
+
+- **P-1 Possible.** A CVE Vedette cannot decide for a line of a device is a possible finding: an open `fnd_question` about that CVE (each
+  CVE of a `version_needed` question; `older_line` is one question per CVE), never a `fnd_finding` row, so never in the open totals, an
+  alert, a report or Home's trend. It is counted apart (`GET /findings/possible` counts, `Overview.possible`) and a finding of the same
+  (device, CVE, line) always wins (`possibleItems`). The device badge `possible` counts a device's possible CVEs when nothing open is more
+  urgent; a device with nothing to check gets no badge.
+- **P-2 Why undecided.** Every possible CVE carries a machine-readable `detail.undecided` (`UndecidedReasons`: the reason, the range rows
+  read, the advisory text that blocked a decision with its address), also in the export (`fnd_question.detail`,
+  `fnd_possible_check.detail`) and grouped by `GET /findings/possible/audit`. `TestPossible_Count_EveryPossibleCVEHasAReason`.
+  An operating-system row a CVE's rows do not name, when every row is an application and NVD's running-on condition of one names an
+  operating system of the row's vendor (cpeMatch vulnerable false: the environment, not the affected product), is `named_as_platform_only`
+  (`platformOnly`), its evidence the rows that name the system: not affected as a product. Only an exploited list ties such a CVE to the
+  system's row, so the row stays possible with cause `needs_person`; an application row is matched by the same rows as always.
+  `TestPlatformOnly_OperatingSystemNamedOnlyAsTheEnvironment`.
+- **P-3 Check identity.** The match pass gives each checkable question (one CVE, a line with a version, no_range_data, older_line, a
+  not_comparable no build attribute decides or one whose edition is known and whose release line the rows do not list, `unlisted_line`, NVD answered) `check_key`: the CVE, product, release line, exact version and the CVE record's
+  stamp (`feeds.RecordStamps`). A changed version or record gives a new key. `TestPossibleCheck_KeyFollowsTheEvidence`. A changed
+  record alone never drops a verdict: the last check of the same CVE, product, release line and release (version and stated build) keeps
+  applying, either way, until a check of the new key replaces it, and the CVE is checkable again (`checksFor`).
+  `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`.
+- **P-4 The app first.** A check (`POST /findings/possible/check`, operator, one at a time, at most 40 keys, in the background) reads each
+  key once (`fnd_possible_check`): the box fetches the CVE's reference pages (https, by the catalogue's tags, never an exploit page;
+  through the ai module's guarded fetcher) and reads a CSAF advisory or a vendor's plain-text ranges itself (`readAdvisory`; "not
+  affected" only from the vendor's own advisory: a reference tagged vendor-advisory or a page on the vendor's host; "affected" from any
+  page, `TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory`); a decision there is the box's own
+  (`decided_by advisory`, quoted) and the next match applies it like range data (affected: a finding, range origin `advisory`, its basis
+  and confirmation from who stated the version; not affected: the question stays, listed as settled). Only the rest goes to the AI
+  (P-6: a reading of the release line, researched by the customer's AI, P-12; checks `decided_by ai` stored before P-6 stay proposals, `confident` or `likely`); unsure keeps the
+  CVE possible with the reason. A failed or budget-stopped call stores nothing. The AI reads the whole CVE record beside the pages (its
+  description, the CNA's solution and the affected rows of every product it names, the line's own first, at most 40), and the record
+  alone when no page could be read (none referenced, every page failed, or a script-rendered shell): a person reads the record too
+  (`TestPossibleCheck_NoPageReadTheAIReadsTheRecord`, `TestLineReading_TheRecordAloneIsReadWhenNoPageIs`); a record with no text and no
+  page read is not sent and nothing is stored. A check stored before this that says only that no page could be read (`no_reference_page`,
+  `fetch_failed`, `decided_by structured`) is checkable again (`TestLineReading_ACheckThatReadNoPageIsReadAgainFromTheRecord`). A page
+  whose text has no CVE id and no version number, or names neither the CVE nor the product (a script-rendered portal's shell), is not
+  read and its text is not sent (`TestPossibleCheck_AScriptShellIsNotARead`). The AI request carries no device data. `TestPossibleCheck_AppFirstThenAIProposalsOnce`, `TestPossibleCheck_SendsNoDeviceData`, `TestPossibleCheck_AStopKeepsWhatWasDecided`.
+- **P-5 A person decides proposals.** Confirm one (`POST /findings/possible/{id}/confirm`; affected needs an admin) records the finding
+  (range origin `ai_confirmed`, kept by the match while the answer applies; its confirmation from the version's source, never from the AI;
+  its view carries the AI's check as `ai_check`: pages, quote, model) or answers not affected (the Answered list carries the check as
+  `check`, `TestAIChecked_ViewAndAnsweredCarryTheCheck`); confirm a class at once (`POST /findings/possible/confirm`), never an exploited CVE proposed not affected (an
+  exploited list that cannot be read confirms nothing); reject
+  (`POST /findings/possible/checks/{key}/reject`) makes it possible again and is not checked again for the same evidence. An exploited CVE
+  never vanishes: `TestPossibleCheck_Count_ExploitedNeverVanish`.
+- **P-6 The AI reads the vendor's statement for the release line.** What the box's own reading leaves goes to the AI once per release
+  line (product and line; the versions on it named together), not per version: it answers by schema the vendor's statement for the line
+  (`affected`, `fixed` with `fixed_in`, `not_affected`, `unsure`; `introduced`, `fixed_in`, `last_affected`, `line`, a verbatim `quote`, the
+  page's number). The box keeps it in `fnd_line_statement` (`LineStatement`), keyed by the CVE, product, line, the CVE record's stamp
+  (`CheckID.Record`) and the cited page's text hash: `quote_found` when the quote is in the text the box fetched itself, word for word;
+  a bound only when the quote or the cited page names it (a tracker's "present-in" and "fixed-in" lines), of which only a bound the
+  quote names places a version past it or becomes the fix (`TestLineReading_ABoundOnTheCitedPageOpensButNeverSettles`); `fixed`
+  with no named bound is `unsure`; an answer inferred from another product's release line of the same record (`inferred_from`: the record
+  states line N of that product fixed or affected in a release N.x and nothing for this product's line N) is stored with `basis inferred`
+  (`fnd_line_statement.basis`, else `stated`; an answer whose quote is only in another product's row of the record, or in a row of this
+  product about another build than the item's known edition (a pinned other edition, or a CPE "-" edition beside rows that pin the
+  item's: `RecordRow.NotEditions`, rendered "edition not esr"), is inferred whatever it says, `otherProductsRow`,
+  `TestLineReading_AQuoteOfAnotherProductsRowIsAnInference`, `TestOtherProductsRow_ARowOfAnotherBuildOfThisProduct`; so is one whose quote names another product of
+  the record and pairs a release of the answer (a bound, the "before X" fix on the version's train, or the version or line itself, at
+  any place the quote names it) with the other product, the nearest product name before it, a name inside a longer one being the longer
+  one's ("Mail" in "Mail Server") and this product's edition ("Browser ESR") being this product: `unpairedBound`,
+  `TestLineReading_ABoundPairedWithAnotherProductIsAnInference`, `TestLineReading_AReleaseTheQuotePairsWithAnotherProductIsAnInference`),
+  keeps no bound and stands only
+  as `affected`, with a quote naming that release, and only while no row of this product names a release of line N
+  (`ownRowOnLine`), or as `not_affected` (a proposal for a person like every AI "not affected"), never as `fixed`; a cited page that names neither the CVE nor an advisory
+  the CVE record references (the id in a reference's address, `aboutCVE`) makes the reading `unsure`, so it decides nothing either way. Only the newest reading of a (CVE, product, line) is kept, and an older one that opened a finding while the newer one does not (P-12);
+  one a person rejected stays, so the same page is never applied again. The match applies it to every device and version on the line, and
+  to another line of the product when the quote names a line containing the version (`readingFor`, `coversLine`), by the product's
+  scheme or the generic order (`verdictFor`). An inferred reading is decided from its basis, not its quote: it never gives a fix, and when its quote names its stated line only through releases of it ("115.42" for line 115) it speaks for a
+  version on that line before every such release, a release that starts a range ("from 115.1.0", "after 115.1.0") being a lower bound
+  the version is at or past (`namedByRelease`), with evidence that says the AI inferred it
+  (`TestLineReading_AnInferenceFromAnotherProductsLineOnlyOpens`, `TestLineStatement_AnInferredReadingIsNeverAFix`,
+  `TestLineReading_AnInferenceFromARangeOfTheOtherProductsLine`).
+  Asymmetry: inside the stated affected releases is a finding by itself (range origin
+  `ai_read`, evidence "Read by AI from <host>", fix only the release the quote names, its `fixed_in` or a "before X" on the version's
+  own train: `LineStatement.fix`; What to do cites the page and the sentence), rejected in one click
+  (`POST /findings/possible/checks/{key}/reject` with the reading's key, audit `findings.ai_reading_rejected`: every device of the CVE is
+  matched again at once, the finding closes `data_corrected` and the CVE is possible again, `findingKeys`). **An AI reading never settles
+  "not affected" by itself:** past the stated fix on the same line, or the line named not affected, on any page and with any basis, is an
+  AI proposal a person confirms or rejects (P-5: `needs_person`, an exploited CVE's never in bulk;
+  `TestLineReading_AnAIReadingNeverSettlesNotAffected`, `TestLineReading_NotAffectedOnlyFromTheVendorAndNeverAloneForAnExploitedCVE`).
+  The vendor's own page (`FetchedPage.Vendor`: tagged vendor-advisory or on the vendor's host, never by what a path reads,
+  `TestMarkVendorPages_OnlyTheVendorsTagOrHost`) is shown with the proposal. The fix of a finding a reading opened comes only from a
+  `basis stated` reading: every version-like token of the quote follows this product's own name as the record or the catalogue writes it,
+  with only spaces or its own edition word between, and the word before that name is the vendor's name, the start, punctuation or a
+  lower-case word (`namedWithThisProduct`: "Mail 115.42", "Mail ESR 115.42"; never "Mail Server 115.42", "Thunder Mail 115.42", "fixed in
+  115.42" or a quote with a second version not so named, which are `basis unpaired`;
+  `TestLineReading_OnlyAVersionNamedWithThisProductIsStated`, `TestLineStatement_AFixOnlyFromAReleaseNamedWithThisProduct`,
+  `TestNamedWithThisProduct_EveryVersionLikeToken`, `TestNamedWithThisProduct_TheWordBeforeTheName`); readings stored before the basis
+  existed are `unpaired` until read again. **The basis is the box's, never the model's** (`LineStatement.boxStated`): a research answer is
+  `stated` only when the box found its quote, every release the quote names follows this product's own name (with, between them, only
+  the installed build's own edition: an edition the record pins for another build, a server or extended-support one, makes it another
+  build's sentence; `TestResearch_AnotherEditionOfTheRecordIsNotStated`), and a release or line it so names covers every installed
+  version the line serves (`statedForAll`, `TestLineStatement_StatedForEveryVersionOfTheLine`) (the version or its line, the stated line containing it, a quoted fix it is at or past, quoted
+  bounds it is inside); anything else is `unpaired` (an inference from another product's line stays `inferred`), and the research detail
+  shows `inferred` for every basis that is not `stated`, whatever the model wrote (`TestResearch_TheBoxDecidesTheBasis`). A reading made
+  before research, from the vendor's own page, of a CVE no list has, saying not affected, is a proposal too and closes no finding
+  (`TestAIRead_NotAffectedFromTheVendorsPageNeverCloses`). Anything else decides nothing. A reading is read again when the record changes (the old one
+  applies until then), after 30 days when `unsure`, and its page is fetched again after 30 days (no AI call when its text is unchanged:
+  `seen_at`). A finding the reading opened has no question, so the match notes its line when due (`noteReadingDue`) for the next check.
+  `TestLineReading_*`, `TestLineStatement_VerdictFor`.
+- **P-7 The reading runs by itself.** What it reads never closes a CVE by itself: its "affected" opens a suspected finding, its "not
+  affected" is a proposal a person confirms (P-6). After each reconcile pass the box starts the automatic reading (`AutoRead`, actor `system`, at most
+  200 evidence identities, exploited CVEs first, then the highest CVSS score) while a check can run, the AI settings have it on and its
+  reads for today are not used up (`PossibleChecker.Budget`); a person's check still runs as before. It runs only after the hourly
+  reconcile pass, not on its own timer. Only a real stop ends a run (`CheckStop`: the AI unavailable, the reading switched off, a budget
+  or the runaway fuse, the provider unreachable). A call refused for its own text or answer (`ItemRefused`: a hook, an answer outside the
+  schema or cut off) is that call's items alone: the run goes on with the next item, and the automatic reading leaves those items until
+  their retry time (a day), so one item that cannot be read is never first again at every run. Any other failed call (the provider
+  answered an error, the hooks could not finish in time: they decided nothing) does the same with an hour's wait; `aiFailStreak` (3)
+  such calls in a row, or unusable answers (`ItemRefused.Systemic`: outside the schema, cut off), with no answer between, stop the run,
+  also within one CVE; a hook's refusal neither counts nor resets. The run ending its own time stops it (`CheckStop`). The ai module paces
+  the automatic calls below the runaway fuse (ai INV-4), so a person's Explain in the same minute is not refused. A held item's row says
+  until when and why (`PossibleRow.held`: `until` and a `reason` of the closed list `HeldReasons`: `hook_refused`, `answer_unusable`,
+  `ai_failed`; never the provider's words; its cause stays as P-8 names it); `held` is null while the automatic reading cannot run
+  (switched off, today's reads used up, no AI profile), so the row never promises a reading that does not come. A person's check reads held items at once; an answer clears
+  the hold (kept in memory only; a restart forgets it). `TestAutoRead_RunsOnlyWhenSwitchedOn`,
+  `TestAutoRead_ARefusedItemDoesNotStopTheNext`, `TestPossibleCheck_TheAIFailingInARowStopsTheRun`,
+  `TestPossibleCheck_TheAIFailingInARowStopsWithinOneCVE`, `TestPossibleCheck_UnusableAnswersInARowStopTheRun`,
+  `TestPossible_AHeldItemSaysUntilWhenAndWhy`.
+- **P-8 Every possible CVE names its cause.** `PossibleCause` (one exported function, also for the coverage of a match pass) gives each
+  possible CVE one cause of the closed list `PossibleCauses`: `vendor_silent`, `page_unreadable`, `needs_reading` (no AI, or the reading to
+  come), `ai_unsure`, `ai_budget`, `identity_unproven`, `version_needed`, `pending_nvd`, `needs_person`, `distro_silent` (a distribution's package
+  its distribution's data has no word on, INV-14); `null` only for a settled row. The
+  list row carries it (`PossibleRow.cause`) and the counts group by it (`PossibleCounts.causes`); an unlisted release line the reading can
+  decide (checkable) has the reading's cause, not `version_needed` (`TestCheckable_AnUnlistedLineIsRead`).
+  `TestPossibleCause_EveryPossibleRowHasOne`, `TestLineReading_CauseWithoutAIAndWithTheBudgetUsedUp`.
+- **P-9 The customer's AI identifies what no standard data names.** A software line with no CPE, no distribution package, no catalogue
+  alias and no CVE record that writes its names (coverage identity `none`), whose version the agent, SNMP or a person stated, and that is
+  no distribution's package (`aiPackage`: a package is asked about only when its package manager names another archive, origin `vendor`,
+  or its metadata points at vendors, P-9m; a distribution's native package such as a metapackage is not, nor does a stored answer for
+  it apply), is asked
+  about after a match pass (`AutoIdentify`, the same switch, readiness and daily reads as P-7, before the reading). The box generates up to
+  20 candidates itself (`identitycand.go`), only from products its own catalogue names (`Identifier.Products`: a range's CPE
+  vendor:product, a CVE record's product key, an exploited-list entry; nothing is fetched): the publisher and display name are cleaned
+  (legal-entity words, the line's version, version numbers, architecture, language and text in parentheses dropped, `IdentityKey`) and
+  ranked by the words they share with each product's vendor and name; the same cleaned name is only the first candidate, never a link.
+  A name no product shares a word with is not asked (it stays `none`). The AI answers by schema a candidate's id, `none` or `unsure`,
+  whether the program is that product itself (`exact`) or only a part of its family (`family`: an agent, a client, a plugin of it), with
+  a reason (at most 5 names a call, exploited-list candidates first); the box keeps a product only when it is one it offered and shares
+  a non-stopword with the name (`verifyChoices`; anything else is stored `unsure`; a product not said to be `exact` is `family`). A
+  `family` match is stored and counted (coverage identity `ai_family`) and opens nothing yet. One row per cleaned (publisher, name) in
+  `fnd_identity` serves every device. It is asked again (`askAgain`) only when the chosen product left the candidates, or, for `none` and
+  `unsure`, after 30 days, or after 7 days when a product it was not offered entered the top 5 (the top 5 are kept as short hashes); other
+  candidates coming and going ask nothing. A call that fails after it was sent (an answer outside the schema, the provider) makes its
+  names wait a day and the run goes on with the next names (a call a hook refused too); `aiFailStreak` failed calls in a row (a hook's
+  refusal aside) stop it, as in P-7 (`TestAIIdentity_FailingInARowStopsThePass`); a budget, the runaway fuse, a missing profile or an
+  unreachable provider stops the run (the binary's `aiCallError`, the same rule as P-7). Every call that reached the
+  provider counts toward the daily number, and the identification may use at most half of it (ai INV-6d). The names sent
+  have the box's device and account names, email addresses and user folders replaced (`scrubber`, `Identifier.PrivateNames`). Effect
+  (`Software.AIProduct`, set by every `MatchInput` this service reads, `aiInventory`; `devMatch.aiGuard`): the chosen product only
+  opens. A version inside its ranges is a finding unless the line's own names decide the CVE, or the version is not of the product's
+  numbering (`aiNumbering`: its first number is below the lowest first number any release the product's rows on the list name, so
+  the identity proves the product but not the release; the CVE is then possible, undecided `version_scheme_mismatch`, with the
+  product's rows, and nothing opens); the finding's evidence carries the
+  identity (`Evidence.Identity`), it is never confirmed by the version alone (suspected: the device states its version, not that the
+  CVE is about this software), and the view says "Identified by AI as <title>" (`View.identity`, with the AI's reason and model). What
+  its ranges say otherwise (outside, a version needed, a question) decides nothing: the pair reads as the line's own names read it, so
+  nothing is closed, proved or asked on the AI's word. "Not this product" (`POST /findings/{id}/identity/reject`, operator, audit
+  `findings.ai_identity_rejected`) stores a `rejected` row for the name that wins over the AI (the product is never offered for it
+  again), drops the AI's choice and matches again at once the finding's device and every device whose last match had a line of that
+  name (the findings close `data_corrected`, resolved by that person: `goneVia`, `identityRejectedBy`). No AI: nothing runs, the lines stay `none` in the coverage. `TestAIIdentity_*`,
+  `TestIdentityCandidates`, `TestIdentityScrubber`, `TestAIIdentity_ADistributionsNativePackageIsNotTheAIs`.
+- **P-9m A vendor's package gets its product from its package metadata** (`metaidentity.go`), before the AI is asked. A packaged line
+  the device's distribution did not build (not `swInfo.pkgBuilt`, its origin not `distribution`), with no CPE and no catalogue name, whose
+  reading keeps package metadata (inventory INV-28: maintainer domain, homepage and repository hosts, archive or rpm vendor label;
+  `Software.Meta`), is offered to feeds' identity index (`ServiceConfig.Makers`, feeds INV-42; the binary keeps the answers per index
+  stamp, so every read of a device follows the index as it changes). The line takes a product only when the metadata points at exactly one
+  CNA and exactly one of that CNA's own products, at the largest fit, is spelled by the package name with no word left that is not a
+  label of a domain that pointed at the vendor, a word of the vendor's name or an edition word (`editionWords`: `enterprise`); a word
+  such as `doc`, `dev`, `client` or `agent` names another package and blocks it. A tie or no fit goes to P-9 with the vendors' products
+  as the first candidates (`withIndex`; the AI is told the vendors as the publisher, `makerText`; its choice of one passes the box's
+  check when the product's title shares a word with the name); no AI: the line stays `none`. The identity is weak, exactly as the AI's:
+  it only opens through `devMatch.aiGuard` (suspected, `Evidence.Identity` method `metadata` with what it rests on, `Basis`; the view
+  says "Identified from package metadata as <title>"), it never proves, closes or asks, the coverage counts a pair it alone reached and
+  that did not open as undecided `identity_unproven`, and the closing gate never reads it as the line's product (`identity.weak`). "Not
+  this product" holds per package name and CNA on every device (a `rejected` row of publisher `cna:<short name>`; audit
+  `findings.metadata_identity_rejected`). A finding it opened is no anchor of the deferred group. A person's confirmation that would let
+  such an identity close (Product proved) is not offered yet. `TestMetadataIdentity_*` (synthetic vendor Acme),
+  `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
+  exploited CVE, end to end).
+- **P-10 Reported only for an older build.** A possible CVE whose rows are only the exact builds a third party tested
+  (`third_party_tested_build`), every one older than the release the line runs (`testedBuilds`: `laterThan`, or an older release line by
+  `lineOrder`; a range, a row that does not read or a list `undecidedRows` may have cut reads none), on no exploited list and with no exploitation signal the reporting window keeps it for (`CVERecordText.Kept`, feeds `Store.Kept`: an
+  exploited signal of a vendor or researcher, an intrusion alert here, a public exploit dated inside the window), not a proposal,
+  with no fix the question names, whose cause the record or a reading of it leaves (`vendor_silent`, `ai_unsure`, `needs_reading`,
+  `ai_budget`), with no stored reading of the vendor's own page, and whose CVE record was read and gives no solution, no workaround, no
+  reference tagged as the vendor's (vendor advisory, release notes, patch, mitigation) and no dispute or unsupported-when-assigned tag
+  (`recordSilent`, read through `PossibleChecker.Record`) is listed apart (`PossibleRow.older_build`: the builds
+  tested and the year of the CVE id) and counted apart: `PossibleCounts.older_build`, not in `possible` or its `causes`;
+  Home and the lists show both numbers. Never hidden: the device badge `possible` counts both and says how many are of the group
+  (`DeviceStatus.older_build`, `possibleByDevice`), so a device whose only possible CVEs are of the group keeps a badge. Without the record (no checker, a read error, a record not read yet) the CVE stays in the main list.
+  It changes no decision: the question, its check key, the automatic reading and every answer stay as they are, and nothing closes
+  (`markOlderBuilds`, run by the list, Home and the device counts only). `TestOlderBuild_AThirdPartysOldTestedBuildIsCountedApart`,
+  `TestOlderBuild_NoRecordNoGroup`, `TestOlderBuild_RecordNotReadNoGroup`, `TestOlderBuild_VendorPageReadingKeepsMainList`,
+  `TestOlderBuild_RecordSilent`, `TestOlderBuild_TestedBuilds`.
+- **P-11 Waiting for the distribution.** A possible CVE whose cause is `distro_silent` (a distribution's package its distribution's data
+  has no word on, INV-14; `PossibleItem.DistroPending`) is listed apart, closed until opened, like the older-build group: counted in
+  `PossibleCounts.distro_pending` (and `distro_pending_exploited`, so the header says how many are exploited and nothing is hidden), not
+  in `possible` or its `causes`; Home, the lists and the API carry both numbers. The device badge leaves it out (`possibleByDevice`: the
+  main list and the older-build group only), and so does Needs your input and Home's `input` (`distroPendingQuestion`, the one
+  definition of the group; the row carries it as `PossibleRow.distro_pending`, which the web groups by). It never alerts (P-1) and is
+  never read by the AI (`checkable`). Each row keeps the distribution's reason. It changes no decision.
+  `TestPossible_DistributionSilenceIsCountedApart`, `TestInput_DistributionSilenceIsNotAnInputItem`.
+- **P-12 The customer's AI researches what the box cannot decide.** What the box's own readers leave (P-4) goes to the research job
+  once per (CVE, product, release line), every device and version on the line sharing it (`PossibleChecker.Research`, one call per
+  line; `TestResearch_OneResearchPerLineSharedByDevices`), never per device. The request carries the CVE, a digest of what the box read
+  for free (`researchDigest`: whether the record's writer is the vendor's own CNA or a third party, the description, solution and
+  workaround, every product's rows, each row's default status, the references with their tags), the pages the box read, the product's
+  vendor and catalogue name, its versions, line and edition, and the kinds of devices it runs on (`platformsOf`: an inventory kind and
+  a system that names no device), never a device's name, host name or address. The answer (`ResearchAnswer`: verdict, the AI's
+  confidence and basis, bounds, line, quote, its page, where the box found the quote, every layer's model, tokens, searches and pages)
+  becomes the line's reading (P-6, `researchVerdict`: the cited page among the pages the box read, else the record, else the research's
+  own page, marked the vendor's by the record's tags or the vendor's host; a "not affected" whose fix the quote or its text names is a
+  fixed line) and keeps P-6's every rule, with one change: the quote counts where the research found it (in text the AI's tools
+  returned, the digest, or the box's live fetch of the cited page; `quote_found`). Its research is stored beside it
+  (`fnd_line_research`: layer, quote check, tokens, the steps), deleted with it, and served with the reading
+  (`AiReading.research`). Outcomes: "affected" with a checked quote opens a finding (range origin `ai_read`), with no checked quote it
+  decides nothing (`TestResearch_AffectedOpensOnlyWithACheckedQuote`); "not affected" never closes anything: the question stays open
+  as a proposal for a person (`TestResearch_NotAffectedNeverClosesARow`); "unsure" stays possible with the AI's reason. **A line first
+  released after every fix** (`laterline.go`): a "not affected" whose quote does not name the installed line decides nothing, unless
+  the answer's ground is `released_after_fix` and the box's own checks hold (`releasedAfterFix`): the research answered "not
+  affected"; the vendor's quote was found, is this product's (not inferred from another product's row), names a fixed or last affected
+  release and every installed release is past each release it names, the fixed or last affected release itself on a line the box
+  orders before the installed line (`lineAfter`: the product's version scheme across lines, else the generic order; one it cannot
+  order proves nothing); the record has no row of this product on the line (`ownRowOnLine`); the answer's release sentence was
+  found word for word (`ReleaseCheck` tool, digest or live), names this product's train of the installed releases (`pairedInQuote`
+  with `trainNames`: a scheme's line, with or without its ".0" parts; else the major release, or the minor one where the catalogue
+  installs one train per minor release; never a release inside the train, whose date says nothing of when a parallel line branched
+  off), and the earliest day its date allows (a full date
+  or a month; a year alone or a numeric day and month is none) is after the CVE's publication day (`CVERecordText.Published`, the
+  box's own date) and after every date the vendor's quote gives, and not in the future. **An exploited CVE** (on an exploited list or
+  named by any exploitation signal, `Feeds.Exploited`; a list that cannot be read counts as exploited), often published before its fix
+  ships, needs one more sentence: the answer's `FixQuote` found word for word (`FixCheck`), naming the fixed or last affected release
+  or the CVE, with a date, and the line first released after the latest day that date allows; without it the reading is `unsure`
+  (`TestLaterLine_AnExploitedCVENeedsTheFixDated`). Then the reading is `not_affected`, basis
+  `inferred`, its reason the box's sentence ("Line 9 was first released on 18 Mar 2014, as the release sentence below says: after this CVE was published on …", with
+  "and after the fix shipped on …" for an exploited CVE, else saying that the day the fix shipped was not checked), its
+  check `likely`, and the research detail keeps the check (`ResearchDetail.ReleasedAfterFix`, `AiResearch.detail.released_after_fix`:
+  the release sentence, its page and host, the dates and the fix, and for an exploited CVE the sentence dating the fix with its page) for Review AI answers, which shows the reason, every quote and its
+  pages; `verdictFor` applies it to the reading's own line only, to a version on a line after the fix (`lineAfter`). It is a proposal like every AI "not
+  affected" (an exploited CVE confirmed only by name). Short of any check the reading is `unsure`, its reason saying which check
+  failed: an older line the list leaves out and a parallel line released before the fix stay unsure
+  (`TestLaterLine_ACheckedReleaseDateIsAProposal`, `TestLaterLine_WhatTheBoxCannotCheckStaysUnsure`,
+  `TestLaterLine_AnExploitedProposalNeedsItsName`, `TestLaterLine_DatesInASentence`). A research of reader 3 (before this check) that
+  opened nothing (unsure, not affected, or its quote not found) is researched once more; one that opened a finding stays
+  (`TestLaterLine_AnOlderResearchThatOpenedNothingIsAskedOnce`). **The AI never
+  closes its own finding either:** a newer reading that no longer calls the version affected (not affected, unsure, past a fix, or
+  "affected" with bounds that leave the version out) keeps the older readings that did (`storeStatement`: an older affected or fixed
+  reading whose quote was found stays unless the newer one states the same status and bounds;
+  `TestResearch_ANewerAffectedAnswerDoesNotCloseTheAIFinding`), and the match keeps the finding detected on the newest of them (`lineReading.held`) while
+  its question is stored with `Detail.Review` (never in Needs your input or the possible list): it waits in Review AI answers with
+  `PossibleRow.finding` naming the open finding, and only a person's confirmation closes it (`ConfirmReview` answers the question not
+  affected and matches the device again; an exploited CVE only when named; rejecting the older reading does too). A newer "affected"
+  with a checked quote opens at once (`TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected`). Questions the distribution's
+  data or the device's own version decides (`distro_silent` reasons, `version_from_network`, `package_unknown`) are never researched,
+  whatever key they kept (`checkable` in `checkUnits` and Research deeper; `TestResearch_DistroPendingQuestionsAreNeverResearched`).
+  **One rejection is enough, decided per version in the resolution:** a person's rejection of a reading covers every reading of the
+  line that says the same for the version (`coveredBy` in `readingFor`): the older ones, and newer ones read from the same record and
+  cited page (its text; a page only the AI's tools read: its address); never one that says the opposite (a "fixed" reading calls one
+  version affected and another not: `TestResearch_RejectingANotAffectedNeverHidesALaterAffected`), and a newer reading from a changed
+  record or page is a new statement (`TestResearch_OneRejectCoversTheSameVerdict`). A reading's key is what it states
+  (`LineStatement.identity`: line, record, page, status, bounds, basis, whether its quote was found), so a newer answer from the same
+  record and page never overwrites an older one (findings 0008 replaced the unique identity index with a plain one). **The life cycle
+  is one set of pure decisions** (`lineStore`, `readingFor` with `coveredBy`, `lineOutcome`), driven by `TestReadingLifeCycle_Matrix`
+  through every sequence of up to four events on one line (AI readings affected / not affected / fixed before or past the version /
+  unsure, quote checked or not; a person's reject, confirm with or without the exploited tick, reopen; record re-read with the quote
+  kept or gone, cited page changed, exploited flag), checking after each step that a finding closes only by a person, an affected
+  reading with a checked quote is never hidden, no AI output answers the line, and no rejection covers another verdict. **A previous reading is researched once:** a reading the previous reader made from the record's first references (no research
+  behind it) that decides nothing (unsure, or its quote was not found) makes its line due once, by itself, within the research share
+  (`LineStatement.toResearch`); a previous reading that decides stays; a line with a research reading is researched again only when the
+  record changes or a quote it found leaves its page, never by age alone (`TestResearch_APreviousReadersUnsureReadingIsResearchedOnce`).
+  **Where a quote was found is where it is credited:** a quote found in the box's digest is the CVE
+  record's (no host, "found in the CVE record") or the reference page the box fetched, never the page the AI cited
+  (`TestResearch_ADigestQuoteIsTheRecordsNotTheCitedPage`). **What the AI reads** (`researchExcerpts`, `core/pagetext`): the box reads up to 8 of the record's references (16
+  candidates, vendor's first, at most 2 per site, an http one as its https form, none tagged broken link or not applicable;
+  `TestChooseRefs_ReadsHTTPReferencesOverHTTPS`), and names the software as the devices show it when that name names its vendor or
+  product and carries no path, address or name of one of its devices (`shownNames`, `TestResearch_TheShownNameGoesWithTheVersion`, `TestResearch_AShownNameWithAPathOrADeviceStaysHome`) and cuts from their full text the passages naming the CVE or an advisory the record
+  cites (a table row with its header rows and section, a heading's section, a paragraph with its heading, a short page whole, the head of
+  a page about the CVE and its rows naming the product), each once, at most 24,000 characters, each with its page's number; the request
+  says whether the record has rows its vendor wrote (`VendorRows`) and whether a vendor page was read (`VendorPage`). The research detail
+  records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
+  once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
+  on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
+  lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored and its
+  devices matched again as soon as it ends. Its queue is the database's state, read again after each pass, so a restart loses nothing.
+  A match (`OnMatchChanged`, the hourly pass through `AutoRead`) wakes it, so a new possible CVE or a changed record is researched at
+  once; a person's check or "Research deeper" goes in front of the queue (`push`), never queued twice for one key nor while that key is
+  being checked, and no two calls of one CVE run together (`drain`). It rests (nothing taken) while the AI is not ready (module off, no
+  profile routed), the automatic reading is off, today's reads or the research share of the month are used up (the possible CVEs show
+  `ai_budget`), and for `researchPause` (1 h) after a pass that stopped (a stop also ends a person's queue at once, said once in the
+  check's state: `TestResearchWorker_APersonsQueueStopsAtTheBudget`), unless a person's request arrives or the AI settings change
+  (a budget raised, the research share, the automatic reading turned on, a profile or routing: `ResumeResearch`, run by the ai
+  module's `OnSettingsChanged`; the next pass rests again only if it would still stop, `TestResearchWorker_ARaisedBudgetResumesAtOnce`); a key it took is left for `researchSettle` (15 min), so nothing
+  loops. A line whose call failed or timed out stores nothing, keeps its error and waits `retryBackoff` (1 h, 6 h, then a day). On
+  shutdown no new call starts, every answer received is stored, and a call cut short leaves its line due, neither failed nor held.
+  `PossibleCheckRun` (one pass) has `lines_total` (the release lines of the possible CVEs the AI may research) and `lines_done` (those
+  with an answer). Tests: `TestResearchWorker_DrainsTheQueueWithoutTicks`, `TestResearchWorker_StopsAtTheBudget`,
+  `TestResearchWorker_ShutdownKeepsTheQueue`, `TestResearchWorker_OneCallPerLineUnderConcurrency`,
+  `TestResearchWorker_ATimedOutLineBacksOff`. **Bulk confirm** reads the exploited lists again inside its write
+  transaction (`TestReview_ExploitedIsReadInsideTheConfirmation`). A reading
+  survives a re-read of the CVE record (a new stamp) while its quote is still in the new record text or on its cited page as the box
+  fetches it then: only its record identity moves on (`rehashStatement`), no tokens (`TestResearch_SurvivesARecordReReadOnlyWithItsQuote`,
+  `TestLineReading_ReadAgainWhenTheRecordOrThePageChanges`); a page only the AI's tools read is fetched by the box after 30 days and the
+  line researched again when the quote is no longer on it. **Review AI answers** (`GET /findings/review`, viewer): the AI's "not
+  affected" proposals (`reviewable`), exploited first, filtered by device, software line, the AI's confidence and whether the box found
+  the quote, with `exploited` counting the exploited rows. **Bulk confirm** (`POST /findings/review/confirm`, operator, 1 to 500 question
+  ids, one transaction, `confirmOne` like P-5): a row whose CVE is exploited is confirmed only when `include_exploited` names its CVE,
+  else it is skipped as `exploited`; a row that no longer waits is skipped as `not_waiting`; an exploited list that cannot be read
+  confirms nothing (`TestReview_BulkConfirmExcludesExploitedUnlessNamed`). **Research deeper** (`POST /findings/possible/{id}/research`,
+  operator): the line of one possible CVE researched again now by the strong layer whatever was read before, in front of the research
+  worker's queue (404 `not_found`; `TestResearch_DeeperResearchesTheLineAgain`).
+- **P-13 CVEs a needed update already covers are grouped, not researched one by one** (`deferred.go`). When a software line of a device
+  already needs an action, an undecided CVE of the line that is not exploited cannot change it, so it is not worth the customer's AI
+  tokens or attention one by one. An anchor of a line is an open finding of the same device and line whose range origin is not the
+  AI's reading and that was not opened through the product the AI chose (`anchorsOf`; of several, the fix that names most, then the
+  newest release); an accepted or handled finding is not open, so no anchor. A line with no anchor finding has one when the CVE record
+  of another of its possible CVEs is tagged unsupported when assigned (`Feeds.Unsupported`, feeds' reading of the CVE Program's mark)
+  and one of its rows matches the installed product, edition and line strictly (`lineCovered`: the row holds the installed release, or
+  names a release of its line where the catalogue names the product's lines; never on "might", an edition or platform the box does not
+  know); the action is then to move to a supported release, and the tagged CVE stays an ordinary row. A possible CVE of a line with an
+  anchor is **deferred** (`PossibleItem.Deferred`, `PossibleRow.deferred`) when it is undecided (not a proposal, not settled, not
+  waiting for its distribution), on no exploited list, no exploitation signal of any age names it (`Feeds.Exploited`: an exploited
+  statement, a public exploit or scan template, an intrusion alert here, whatever its date; a signal that cannot be read defers
+  nothing), and the line's action covers it: when the action is a release to install, no range the CVE states for the line still holds
+  the target (`updateTarget`, `holds`: an inclusive end at or past it, a range with no end, every version, an edition the box does not
+  know, an exact release of the line at or above it). A CVE the target does not leave stays an ordinary undecided row and is researched; a CVE with no
+  stated range for the line is grouped (the group says "not checked one by one", never that the update fixes it). It is
+  derived when the possible CVEs are read, never stored: it stays an open question with its cause, is never closed, never not
+  affected and never goes through the closing gate. It is counted apart (`PossibleCounts.deferred`, not in `possible`, its causes,
+  `unchecked` or the device badge, whose device has the anchor open). The research worker and a person's "Check possible with AI" leave
+  a line only when every device's row of it is deferred (`checkUnits`, `lineCount`); "Research deeper" still researches a deferred row.
+  When the anchor closes (the version moved, a person handled it: `handle` wakes the worker) the rows are ordinary possible CVEs again
+  and are researched by themselves. The row names its anchor (finding, or the tagged CVE's question), the anchor's fix key and the
+  action. The target of an update group is the lowest release at or above the anchor's fix, among the fix and the exclusive ends of
+  the candidates' ranges, that leaves every stated range of every candidate (the rule `planReleases` applies to a block), else the one
+  that leaves the most (`updateTarget`; `raised` when it is not the anchor's fix). It is judged on every read, so the lists, the counts
+  and the worker agree; a scope of pinned CVEs alone reads their catalogue entries only (`MatchScope.PinnedOnly`). Tests:
+  `TestDeferred_AnUpdateTheLineNeedsCoversItsOtherUndecidedCVEs`, `TestDeferred_OnlyAnOpenFindingDecidedByDataOrAPersonIsAnAnchor`,
+  `TestDeferred_ALaterFixTheDataStatesRaisesTheTarget`, `TestResearchWorker_SkipsALineOnlyWhenEveryDeviceRowIsDeferred`,
+  `TestDeferred_ResearchDeeperStillRuns`, `TestDeferred_ResearchResumesWhenTheAnchorCloses`,
+  `TestDeferred_ARecordTaggedUnsupportedAnchorsOnlyALineItMatchesStrictly`, `TestDeferred_ACVETheTargetDoesNotLeaveIsNotGrouped`.
+
+- **P-14 The shared research feed: product facts in, product facts out** (`community.go`; core INV-44 sends and receives). **Out**: `SharedReadings(since, limit)` gives the readings of this box's own research (P-12) asked after `since`, newest first: quote found and checked (`tool`, `digest`, `live`), status affected, fixed or not affected, not rejected, research mode not `community` (a shared reading is never shared again), the record as it is now (`recordHash(rec.Stamp)`, and its last modification known), built by the strict builder `shareItem` from an allowlist: the product's standard id (`productCPE`: the catalogue's NVD name, else a row of the CVE's own record naming the same vendor and product, never the box's own name), the bounds as one OSV range, the release line only when the product's scheme reads lines (else the line the quote names) and it is no version installed here (`installedVersions`), `ModelFamily` of the model, a reason and a note from fixed sets (a line the later-line rule decided goes as `released_after_fix`, or `vendor_list_omits_later_line` when the vendor stated only a last affected release, for the line its release sentence names: `TestCommunity_ALaterLineReadingIsSharedWithItsReason`); never the reading's reason, profile, asker, steps or pages. An item that speaks only for this box's version (no range, no line) is not shared. `TestCommunity_TheSharedPayloadCarriesNoBoxData` plants device names, addresses, host names, users, paths, the installed version, tokens, prompts, profile and model names and finds none in the payload. **In**: `SetCommunityFeed` holds the verified feed in memory by CVE (most contributors first); a line due for research is read from it instead of the AI (`communityReading`, in `checkCVE` before the research call, never for "Research deeper"; and `ApplyCommunity`, the pass for a box whose AI does not run): an item of the same CVE and product (`cpeNames`), whose `record_modified` is not older than this box's record (`CVERecordText.Modified`), speaking for the line (each range with an end as a `fixed` statement, or the same line by the same `line_rule`, a schemeless product's line the dotted prefix of the version), its quote checked again in the record, or on its page only when the page is on a site the CVE record references (`referenceHost`; a page on any other site is never fetched, so a signed feed cannot make the box contact a host its sender chose) and the box can read it (not found there: the item is not used; not read: the item's own `quote_check` stands; `TestCommunity_OnlyAReferenceHostIsFetched`); a `not_affected` item keeps its verdict, its ranges never read as a fixed statement (`TestCommunity_ANotAffectedItemWithRangesIsNeverFixed`), the basis decided here (`statedForAll`), and only when it decides a version of the line (`verdictFor`). It is stored as the line's reading (research mode `community`, profile `community`, no tokens) and every rule of P-6 and P-12 applies unchanged: affected with a checked quote opens a finding (range origin `ai_read`, evidence "From the community, read from …"), not affected is a proposal in Review AI answers labelled "From the community", nothing closes by itself, and a line with such a reading is not researched again until its record or page changes. `TestCommunity_AnAffectedItemOpensAFindingWithNoAICall`, `TestCommunity_PastTheFixIsAProposalForAPerson`, `TestCommunity_AStaleOrUnquotedItemIsResearchedHere`.
 
 ## Invariants
 
@@ -105,8 +596,59 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-1** One finding per (device, CVE, line) (M-1).
 - **INV-4** Exploited-list entries are keyed `vendor|product`; a "multiple products" entry yields a finding only through an NVD row
   that names the software itself.
-- **INV-4a** Version ranges come from feeds' match set (NVD's when NVD has any, else the CVE record's). A line with no usable
-  version that cannot be decided is a question, not a finding.
+- **INV-4a** Version ranges come from feeds' match set (NVD's with the CVE record's CNA rows beside them, else the record's). A record
+  row beside NVD's that is not its vendor's complete list (`Affected.AffectedOnly`) only ever makes a version affected, and only a version
+  it states: outside it, it neither applies nor proves "not affected" (`decide`, and `viaNVD` never closes on a reach only such a row
+  gives). A row of a complete record list (`VendorList`) decides both ways, an exact release it lists too (`nvdNames`). A finding the
+  record's rows alone call affected stores `range_origin` `cna` (`recordDecided`). A line with no usable version that cannot be decided is
+  a question, not a finding. A row inside one release branch that is not the version's and does not compare with it (VLC's `0.4.3-ac3`
+  against 3.0.20, `otherBranch`) is set aside: the rows that compare decide, and rows set aside alone decide nothing
+  (`TestDecide_RowOfAnotherBranchDoesNotBlockTheDecision`). OpenSSL's letter releases past `z` (`0.9.8za`, `1.0.2zd`, `1.1.1zk`) order
+  after `z` and compare like any other (`TestDecide_OpenSSLLetterBranches`).
+- **INV-4g** Evidence per installation. A software line can hold several readings. Readings with the same upstream version (or one
+  without a version; a version given that does not read matches only the same text) and the same source package or the same package release (one upload builds the product and its extras) are one
+  installation and share their evidence, and so are two readings of the device's package database where one version is a less precise
+  prefix of the other ("8.3" of a package naming only the train beside "8.3.6" of the package installing it). Other readings (a distribution's package beside a third-party build of another release, two
+  releases installed side by side) are other installations. Each is decided on its own evidence: a distribution's word, a range or a
+  vendor statement decides only the installation it is about. An installation with no evidence of its own is asked about (one question
+  per line) and blocks the line's proof from closing a finding (`unspoken`, `sameInstallation`). Affected evidence on any installation
+  still opens the line. `TestInstallations_EachDecidedOnItsOwnEvidence`.
+- **INV-4f** Record shapes (`recordshape.go`), read from the rows' shape, never from the product they name: an application row whose
+  version is NA (`-`) beside a row that versions the same product is about no version and does not apply to a line with a version (CPE
+  name matching: NA and a value are disjoint; alone, or on an operating system or firmware, it stays undecided; an NA row that names a
+  build, an edition, system or architecture, is apart only beside a versioned row of that same build); a bare row of every version
+  beside a row of the same product and build that ends and has no start is NVD's legacy "and earlier" marker, and the bounded row decides; an exact
+  row named by a word ("preview_release") is set aside, and decides nothing unless the version is past the end of a row that says No. A
+  partial CVE record proves "not affected" for a version past a fix it states (an excluded end; an included end, "through", is the last
+  version known affected, not a fix) on a train it covers (OSV's introduced/fixed): past a row from
+  0 with no listed row above the version, or past a row that starts on the version's own major.minor, or at or past a fix the record
+  states above all its rows (feeds `LineFix`: a lone unaffected version) on that fix's own first number with no listed row above the
+  version; a version between listed trains, or between the last one listed affected and such a fix, stays a question (`pastRecordFix`).
+  The same holds for NVD's rows and a CNA's list: a record that lists only the release lines its vendor still supports says nothing
+  about an older line it does not list, so a version outside every row, below a range that starts at the first release of a later
+  line, and past no fix of its own line (a range from its line's start or ending on its train, a range from 0 ending on its line as
+  the record's other ranges name lines, those of its own major first; a range on one line speaks for that line alone, a stated `LineFix`) is no proof of "not affected": undecided `ranges_start_at_branch_only`, asked as `no_range_data` (listed), never a
+  finding on that basis (`unlistedLine`). The vendor's complete list (`VendorList`, a complete CVE.org record), the product's own CNA
+  stating in the record every version it does not list unaffected (feeds `UnlistedUnaffected`), a line newer than every
+  listed one, and a start inside a line (where the flaw came in) still decide. Windows releases and the vendor's own schemes keep
+  their rules. `TestUnlistedLine_OlderLineIsNotClosed`.
+  A row limited to an operating system whose builds do not run on the device's (`otherSystem`) states that system's fix and is not
+  read here; only `systemReadings` may rule the line out by such rows. `TestPlatformRows_AnotherSystemsFixProvesNothing`.
+  A version at or past a fix (an excluded end) on that fix's own major.minor, inside no row and below the start of no row of that
+  train, is not affected under both readings of such a list (every affected release listed, or only the trains its writer tested), and
+  so is decided, also for a record's rows read beside NVD's when no NVD row names the line (`fixTrainReadings`); never for a CVE on an
+  exploited list, which a person closes. A record row limited to one operating system (feeds `recordSystems`) names it as target_sw.
+  Such a list (partial, or beside NVD's rows when no NVD row names the line) whose every row of the line is limited to systems the
+  device's own agent does not report is not affected under both readings too, when the vendor's own CNA wrote the rows or NVD has rows
+  of the line's own product, all limited to such systems as well (a third party's record names the system it tested on; NVD's rows of
+  another product, and a record row of a complete list, say nothing); both sides must read
+  in the target_sw vocabulary and not meet (`systemReadings`; an iPhone or iPad app runs on macOS, `platformsMeet`, also for `judge`);
+  a row for every system, an unknown device system or one outside the vocabulary (ESXi, a network OS) keeps it a question. A row of a
+  product an entry of which the record reader could not keep (`Affected.Lost`, feeds `markLost`) only ever says "affected": while
+  such a row names the line, no verdict "not affected" stands (`lostRow`, after every reading and the vendor's scheme rows), so the CVE
+  stays a question or, for a version inside a row, a finding. `TestPlatformRows_ALostEntryOnlyEverOpens`. A
+  question left by a row that does not compare is `version_scheme_mismatch` only when the version does not read, a row is in another
+  scheme, or a row is of the version's own train; else `ranges_do_not_decide`. `TestRecordShape_*`.
 - **INV-4b** The finding page's fixed version comes from the same rows as the match; a version is a fix only when it is outside
   every applicable range.
 - **INV-4c** Network device operating systems become software lines through one table, `content/catalog/network-os.json`. The
@@ -118,9 +660,38 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4g** A question is asked only when an answer can change the verdict. A CVE on no exploited list is compared only with a
   version the device or a person gives (its agent, its SNMP answer, the network OS release it states over SNMP or LLDP, also when
   another source recorded that very release, the firmware it states on its management interface, a person's entry); against a
-  version read from the network (a banner, the passive sensor) it is neither compared nor asked. A line NVD names only at exact
+  version read from the network (a banner, the passive sensor) it is never compared: the pair asks for the version the device or a
+  person states (undecided `version_from_network`, cause `version_needed`), as a line NVD names that has no version at all does
+  (`no_version`; `askRow`, `TestQuestions_BannerAndACVEOnNoList`). Each line is its own pair: a finding or an "add the version" item
+  of a CVE on one line of a device does not keep another line the CVE names from being asked (`apart`), also a line the entry matched
+  by name or key alone, which the finding leaves out (`nameOnlyBeside`, with the reason the name-only path gives;
+  `TestCoverage_ANameOnlyLineBesideAVersionFindingIsAsked`). A line NVD names only at exact
   releases older than its own is not asked either: the release numbers each side starts with decide, whatever update or build
-  follows them (ESXi 8.0.3 is later than `esxi:6.5:update1`, not than `esxi:8.0:update_3`). A version inside a range with an end
+  follows them (ESXi 8.0.3 is later than `esxi:6.5:update1`, not than `esxi:8.0:update_3`). Nor is one NVD's exact list leaves out
+  by its release line, in a notation whose lines are known (`lineOrder`: Junos 25.4R1 against 24.4 and 25.2 releases, Java 8
+  Update 491 against 8u441 and Java 11, 17 and 21): the list enumerates the affected releases. Only a line newer than or between the
+  listed ones is left out: a line older than every listed one stays asked (end-of-life lines are often not evaluated: Junos 15.1R7.9,
+  Java 7 Update 401), and so does an older update of a listed line (Oracle's "8u77 and earlier").
+  `TestUnchecked_OtherReleaseLinesAreNotListed`, `TestUnchecked_OlderLineThanEveryListedStaysAsked`. A release the product's version
+  scheme reads as written (Junos "15.1R7.9", `schemeReads`) that NVD's rows do not decide is `no_range_data` listed (answered per CVE),
+  never `not_comparable`, whose only action is to type the version again. NVD's NA in an edition ("-") is the plain
+  edition, one of the alternatives. The build attributes NVD pins after the version (sw_edition, target_sw, target_hw) are derived
+  for a line from evidence the box holds, in one table (`installattrs.go`, `installRules`, `installOf`): the architecture its name states
+  ("(64-bit)", "x64", "(x86)"), or a product that ships one only (SQL Server 2016 and later: x64), or a 32-bit system; the system family
+  its own agent reports (`platformOS`); Mozilla's version shape for Firefox and Thunderbird (an ESR build is M.N.x with N of 1 or more on
+  an ESR major, a normal release M.0 or M.0.x on another major); Node.js's "-" and "lts" are release phases of one line, so its version
+  alone decides. A row the derived attribute satisfies is read without that pin; a row about another build does not apply (`judge`): for
+  Mozilla, NVD lists the ESR rows whenever an ESR is affected, so an ESR build inside only the plain rows is not affected, except when
+  the CVE lists ESR rows and none spans the build's ESR line: Mozilla lists supported ESR lines only, so an end-of-life line
+  (Thunderbird 115, or Firefox ESR 140 between the listed 115 and 153; an exact ESR row lists its own line only) stays asked whether that
+  line is affected (`detail.attribute` `unlisted_line`, never the edition: `TestMatchAsset_UnlistedESRLineStaysAsked`). A platform's
+  "-" alone is every build (Visual Studio Code); beside named systems (Office's "-" and "macos") it is the build for none of them. A
+  row for a system whose builds run on the device's (iOS on macOS) stays pinned, never ruled out. A
+  derived attribute is the device's evidence (the finding is verified `device`) and the evidence names it. What is not derivable stays
+  pinned (#906): a version inside the range of every edition NVD lists is a version finding whichever it runs (`pinnedInside`); inside
+  some only, a `not_comparable` question whose `detail.attribute` names what decides it (`edition`, `architecture`, `platform`,
+  `blockingAttribute`), so the queue asks for it and never to retype the version; a row that states its edition is judged by it
+  (`TestMatchAsset_EditionOfTheBuildDecides`, count test `TestQueue_Count_InstallAttributes`). A version inside a range with an end
   and an open-ended one is read with the range that has an end. A release the device states is stored as `device_version`. An ESXi
   update is never read as later than NVD's exact GA entry (`esxi:8.0:-`): NVD lists only 8.0 GA for flaws VMware fixed in 8.0 Update
   3d, so the question stays (`TestLaterThan_ESXiUpdateIsNotLaterThanTheGAEntry`). A `no_range_data` question says whether the CVE lists
@@ -141,7 +712,86 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-6c** A line a person marked not installed is not matched; its findings close as `not_relevant` via `not_installed` under
   that person's name.
 - **INV-11** "I have this" on a versionless product matches, on exactly the declared device, only entries added since its start date.
-- **INV-14** A packaged agent line on Ubuntu or Debian is judged by the distribution's fix data before NVD's ranges.
+- **INV-14** A packaged agent line on Ubuntu, Debian or Alpine Linux is judged by the distribution's fix data before NVD's ranges, one
+  path for every distribution the feeds supply (`distroVerdict` through the distribution's adapter `distroData`: its release, release
+  order, own builds and which row decides). A fixed release compares with the distribution's own build of the same upstream release, or
+  of a later one (never a kernel's), and with the distribution's own build below it of any upstream release of the same epoch, which is
+  affected with that fix (the release's records state "introduced 0, fixed F", as Grype and Trivy compare; Debian's kernel compares inside its series only,
+  `debianKernelMoves`; a vendor's or PPA's build of the same source name never compares, nor does a plain revision of a later upstream
+  release than a fix that carries the release's update mark (`+deb13u1`, `1ubuntu1.2`: `releaseUpdate`; a vendor's "4.0.5-1" is not
+  that release's build, `TestDistroNoFix_AnUnmarkedBuildOfALaterUpstreamIsNotTheDistributions`); nor does a build whose revision names another
+  release than the device's, a package left after an upgrade (`+deb12u3`, `0ubuntu0.22.04.1`, `~24.04.1`: `otherReleaseBuild`);
+  `TestDistroPackageFindingScenarios`). An Alpine package release (`-rN`) counts within its branch only: only the device's own branch's
+  fix of the same upstream release proves a package fixed; another branch's fixes on the package's own upstream release line
+  (major.minor, `apkLine`) only show a release below them (an older upstream release than every one of them), never fixed; a fix on
+  another line says nothing; otherwise NVD's upstream ranges decide, on an exploited CVE as on any other (`alpineFixBranch`,
+  `TestMatchAsset_AnotherAlpineBranchsFixNeverPatches`, `TestMatchAsset_AnotherAlpineBranchsFixOfAnotherLineOpensNothing`). Alpine's data
+  lists fixed releases only (secdb), so a CVE it names no fix of leaves its package to NVD's upstream ranges (`upstreamJudges`, as
+  Grype's apk matcher; such a package whose upstream rows decide nothing is asked like any line). Ubuntu's and Debian's silence decides
+  nothing: the pair is a possible question with cause `distro_silent` and `distroSilence`'s reason (`distro_not_listed`,
+  `distro_triage` when the distribution states it is still triaging the CVE for the package and release, `distro_other_packages`,
+  `distro_other_releases`, `distro_other_build`, `distro_no_data`; an agent's package row without its release or
+  source asks for it, `package_unknown`), which no check of the vendor's advisory reads (`checkable`: the vendor does not speak for the
+  distribution's build); `TestCoverage_EveryRelatedPairIsDecidedOrAsked`. Every CVE the distribution's data states anything about for the
+  distribution's own build of a device's package, whatever the status, is a pair of that line, whether or not a CVE record or NVD names
+  the product (feeds' `DistroCVEs` brings it to the pass, and the pass gives it to every device that has the package whatever vendor
+  the CVE's rows name: `matchSet.byPkg`; `distroSpeaks`): fixed decides it (a finding below the fix, a proof at or
+  above it), not affected proves it, being triaged leaves it undecided with `distro_triage` (asked, in the group that waits for the
+  distribution), and "affected, no fix yet" (Ubuntu needed, deferred, pending; Debian open, postponed, ignored, end-of-life, and the
+  lowest priorities Debian unimportant and Ubuntu negligible) decides it affected with no fix (affected_no_fix). Of a CVE no
+  exploitation signal names (`Vuln.Signalled`, feeds' `ExploitationSignalled`, and the exploited lists) it raises no finding (it would ask
+  for an update that does not exist) until the fix or a signal comes; it is never a proof, so nothing closes by it and an upstream range
+  never turns it into "not affected"; the coverage counts it decided affected (`distro_no_fix`) and by the distribution's reason, the
+  running kernel's apart (`Coverage.NoFix`, `NoFixReasons`: the lowest priorities last). Another builder's package of the same source is
+  never decided by these statements (a vendor's or PPA's build is its upstream product; a build of a builder Vedette cannot tell stays
+  `distro_other_build`). `TestDistroNoFix_EveryStatementDecidesItsPair`, `TestDistroNoFix_NeverBecomesNotAffected`. The rows of a package's release rank fixed, then not affected, then being triaged, then
+  "affected, no fix yet" (`chooseInRelease`): a stated triage outranks an OSV record without a fixed event, which mixes "needed" and
+  "needs triage"; a "not affected" stated only for an Ubuntu Pro pocket never outranks the public release's own "affected, no fix
+  yet" (`TestDistroStatus_ProPocketNotAffectedNeverOutranksThePublicReleasesAffected`). An exploited CVE being triaged is the suspected upstream finding of a package the distribution has not answered for
+  (`awaitingDistro`, its evidence names the triage), never the distribution's confirmed "affected"; where the upstream range does not
+  cover the version and the release's package is also stated "affected, no fix yet", it is still a suspected finding by that word
+  (`triagedAffected`): a triage, stale or not, never weakens a finding of an exploited CVE to nothing. "Affected, no fix yet" of a package
+  Ubuntu tracks for the release only in an Ubuntu Pro pocket carries the fix channel `ubuntu_pro` (`none_yet`): its fix would come
+  through Ubuntu Pro only, never a free update (`TestDistroStatus_*`).
+  `TestMatchAsset_AlpineRowsDecideCatalogueCVEs`, `TestMatchAsset_UnfixedDistributionWordRaisesOnlyExploitedCVEs`. A package the
+  distribution built (its revision carries the distribution's mark, or it is the distribution's kernel) is judged by that data alone
+  while the distribution's feeds are on (`Vuln.DistroOn`, `distroDecides`): its word "affected, no fix yet" (status `open`) of an
+  exploited CVE is a finding with no fixed package yet (fix `none_yet`; Debian's reason when it publishes no security update), and with no word yet NVD's
+  upstream ranges still raise a finding, never confirmed, whose evidence says the distribution has not published its answer yet
+  (`awaitingDistro`): the distribution's word, when it comes, closes or confirms it. A person's patched mark on a fix only Ubuntu Pro
+  has reopens saying so.
+  A vendor's own .deb with a plain revision, and a distribution whose feeds are off, keep NVD's ranges. Who built a dpkg package is
+  read from its version alone (`debBuildOf`, Debian policy: the revision is the packager's): a version that carries none of the
+  distribution's packaging marks (not the distribution's own revision form, no Ubuntu `ubuntuN`/`buildN`/`+esmN`/`~YY.MM` mark, no
+  Debian `+debNuM`/`~debNuM`/`+bN`/`~bpoN` mark) is a vendor's or PPA's build (`1.28.0-1~noble`, `17.6-1.pgdg24.04+1`,
+  `22.20.0-1nodesource1`, `8.3.27-1+ubuntu24.04.1+deb.sury.org+1`), another distribution's build or a native package: it is matched
+  as its upstream product, by the upstream ranges on every CVE and both ways, and the distribution's data never decides it
+  (`TestMatchAsset_UpstreamBuildIsJudgedAsTheUpstreamProduct`). A version with the distribution's mark outside its own revision form
+  (`1ubuntu24.04`, `~ubuntu24.04.3`) has a builder Vedette cannot tell: the distribution's word never closes it and it stays
+  undecided (`distro_other_build`). A Debian tilde orders before the release itself whatever word follows it (`10.1.61~us1`), so an
+  upstream range compares a repacked upstream release; the word does not say whether it is that release repacked or a snapshot
+  before it, so against the release itself (a range bound or an exact release at 10.1.61) it is undecided
+  (`TestCompareVersions_DebianTilde`). Debian's `X+reallyY` (the release is Y) compares with nothing
+  (`TestMatchAsset_UpstreamBuildOfUnclearReleaseIsNotClosed`). A version move on a line with
+  a package release is ordered by the package scheme alone ("1ubuntu2" to "1ubuntu2.1", "+esm3" or "+deb13u1" is `version_moved`).
+- **INV-14r** A release published after every fix. Ubuntu's and Debian's data lists a CVE for a source package in the releases that
+  existed while the distribution tracked it, and never adds a release published after the CVE was closed in all of them. The
+  distribution's own build of such a release (`releasedAfterFix`, reached through `distroVerdict` as `distroReleasedAfter`) is not
+  affected only when every fact holds: the device's package manager says the distribution built the installed version
+  (`Software.PkgOrigin` = `distribution`, inventory's `pkg_meta` origin; unknown or vendor decides nothing), its version has the
+  distribution's own revision form and is not a build left from another release; the distribution's feed of fixed and affected rows
+  is on; no row of the data is about the device's release (any status, any pocket: a row's word decides as before); every row of the
+  distribution for the source package is fixed (with a fixed release) or not affected, and at least one is fixed (any open, deferred,
+  ignored or being-triaged row of any release decides nothing, except an end-of-life word, reason `end_of_life`, on a release
+  older than the newest release stated fixed: not assessed because its support had ended, `outOfSupport`; on the newest listed
+  release or one newer than every fixed release it still decides nothing); Debian's distro-info-data copy (`content/catalog/distro-info`,
+  `distroreleases.go`) dates the device's release and every listed one, and the device's was published after each of them and after
+  the CVE's publication when known; the installed release is at or above every fixed release the data names. Alpine (whose data lists
+  fixes per branch only), a vendor's or PPA's build and an upstream product are never decided by it. The proof (an exploited CVE's
+  too) says so in its sentence, which is the closing note of a finding it closes ("Ubuntu 26.04 was released on 23 Apr 2026, after
+  CVE-… was fixed (or not affected) in every Ubuntu release its data lists …"); the closing gate reads it as a `ProofReleasedAfterFix`
+  of the distribution tracker format, scoped to the distribution's build of that release and source package from the highest fixed
+  release on; the coverage counts it under its own source `released_after_fix`. `TestReleasedAfterFix_*`, `TestDistroReleases_DataIsValid`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an
@@ -199,11 +849,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (mitigation registers it; it is skipped while mitigation is off). The stored evidence sentence keeps its last clause "no scan has
   confirmed it yet, so this is only suspected" only while the finding is suspected (`evidenceForStatus`; the stored row is unchanged).
   `known_version` comes from the row the exploited-list entry matches, or, for a finding on no exploited list, from the finding's
-  stored software line. Every history action has a label on the page; urgency_changed and fix_changed carry a note naming the new
+  stored software line; on a row with a package release it is that release, the one the match compared. Every history action has a label on the page; urgency_changed and fix_changed carry a note naming the new
   status or fix. Tests: `TestFindingPage_EvidenceFollowsTheStatus`, `TestFindingPage_FindingOnNoListKeepsItsSoftware`,
   `TestFindingPage_EveryHistoryActionHasALabel`.
 - **PRE-4 / POST-4** handle and reopen (operator), verify and unverify (admin): handle answers how many it handled and skipped and
-  is all or nothing.
+  is all or nothing. A person's claim is checked against the evidence: `patched` on a finding the latest match still detects on a
+  version reading (`stillReported`: device version, package, banner or an entered version inside the affected versions) is refused once
+  with that reading (409 `still_reported`, nothing written) and kept only with `confirm` (`HandleConfirmed`); it then opens again on a
+  newer reading that still shows the version (M-3). `TestVersionEntryMatrix` (cmd/vedette).
 
 ## Forbidden
 
@@ -229,7 +882,7 @@ Findings listens to `inventory.match.changed`, `inventory.software.changed` and 
 ## Dependencies
 
 - **Depends on**: `core` (lifecycle, audit, version schemes, Windows releases, org time zone), `feeds` (`MatchSet`, CVSS,
-  urgency facts, `HaveSince`), `inventory` (`MatchInput`, `AssetIDs`, device refs, ignored devices).
+  urgency facts, `HaveSince`), `inventory` (`MatchInput`, `AssetIDs`, device refs, ignored devices, `ToReviewIDs` for the one card of the devices not added yet with no open finding).
 - **Used by** (adapters in `cmd/vedette` unless noted): mitigation (imports findings: guidance, AI answers), notify
   (`notifyfindings.go`), scan (`ConfirmFromScan`), response, reports (`Views`, events), ai and mcp-server (`Views`, `ByDevice`),
   inventory (`DeviceStatuses`, `EarnReview`), exposure (`MatchAsset`, `FixOf` in `exposurematch.go`), feeds (`PinnedCVEs`), ids

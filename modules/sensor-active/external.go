@@ -27,8 +27,13 @@ import (
 // (a verified, committed, current IP target), not the LAN scope's: the LAN settings, window and scope do not apply, and nothing
 // is written to the inventory. What holds: one nmap at a time on the box (runMu), the own-IP fence right before the job is handed
 // out (and again in the worker), the probe row before the job (INV-9, LEGAL §3), the XML limits (INV-7) and a tighter port bound.
-// A target whose testing terms are accepted gets the deep scan instead (sensor-active INV-19): nmapargv.ExternalFull or
-// ExternalDisruptive, every TCP port with nmap's scripts, sent only after core's DeepGate said the terms still allow it.
+// A target whose testing terms are accepted gets the deep scan instead (sensor-active INV-19), each run sent only after core's
+// DeepGate said the terms still allow it: the port scan of every TCP port (nmapargv.ExternalFullPorts, ScanFullPortsWith), then -sV
+// and nmap's reviewed scripts on the open ports it found (nmapargv.ExternalFull with a port list, ScanFullOnWith; exposure leaves
+// out the ports the target's settings skip and those its own network answers, and runs nothing when none is left). A worker that
+// does not say full_ports gets the one ExternalFull run on every port instead (ScanExternalWith), as before. When the run allows the
+// disruptive checks, nmapargv.ExternalDisruptive is its last step (ScanDisruptive): the disruptive scripts on the open ports the
+// full run found.
 
 // KindExternal is the kind of the scan events of a service scan for exposure.
 const KindExternal = "external"
@@ -54,6 +59,12 @@ var (
 	// ErrFullUnsupported: the worker's latest heartbeat does not say it runs the full shapes (an older worker, while an
 	// update runs). Nothing was sent.
 	ErrFullUnsupported = errors.New("sensoractive: the scan container's worker is older and runs no deep nmap scan")
+	// ErrNarrowUnsupported: the worker's latest heartbeat does not say it runs a target's deep-scan settings (nmap.narrow): a line
+	// narrowed by them, or at the gentle rate, is not sent (never the wider line instead).
+	ErrNarrowUnsupported = errors.New("sensoractive: the scan container's worker is older and does not run a target's deep-scan settings")
+	// ErrFullPortsUnsupported: the worker's latest heartbeat does not say it runs a deep scan in two runs (nmap.full_ports: an
+	// older worker, while an update runs). Nothing was sent: the caller runs the one full run on every port instead.
+	ErrFullPortsUnsupported = errors.New("sensoractive: the scan container's worker is older and runs the deep scan in one run")
 	// ErrPortsUnsupported: the worker is older and takes no port list, so the -sV follow-up of the weekly scan of every
 	// port is not sent (its open ports are recorded without versions).
 	ErrPortsUnsupported = errors.New("sensoractive: the scan container's worker is older and runs no port_versions job")
@@ -61,6 +72,9 @@ var (
 	// (also ErrNotOwnIP) or could not check it (also ErrEgressUnverified), killed nmap and discarded its output. Unlike a refusal
 	// at the start, nmap had already probed the address.
 	ErrStoppedMidRun = errors.New("sensoractive: the scan worker stopped the deep scan while it ran and discarded its output")
+	// ErrNotDisruptive: the disruptive scripts were asked (ScanDisruptive), and right before the job is handed out the target's
+	// testing terms no longer allow the disruptive checks. Nothing was sent.
+	ErrNotDisruptive = errors.New("sensoractive: the target's testing terms no longer allow the disruptive checks")
 )
 
 // OwnEgress says whether ip is the box's own verified public egress now: exposure's gate (verified, committed, seen by the
@@ -69,11 +83,26 @@ type OwnEgress interface {
 	OwnEgress(ctx context.Context, ip netip.Addr) (bool, error)
 }
 
+// OwnProver is an OwnEgress that also says what its yes rests on: provenAt is the latest sighting of ip as the box's egress, from
+// which ip stays proven the box's own for egressip.ProofValid (exposure's box_egress proof; zero when the yes rests on no sighting).
+// sensor-active asks it instead of OwnEgress and sends provenAt with the job (sensorlink Job.ProvenAt, through ProvenProber) to a
+// worker whose heartbeat says own_proof: the worker then runs the job on an address the box does not go out through right now (a
+// second line) while the proof holds, instead of needing its own sighting right before nmap.
+type OwnProver interface {
+	OwnProof(ctx context.Context, ip netip.Addr) (provenAt time.Time, ok bool, err error)
+}
+
+// ProvenProber is implemented by a Prober that can send an external job with the ownership proof of its target (*Dispatcher).
+// A Prober without it sends the job without the proof, and the worker's own sighting decides.
+type ProvenProber interface {
+	ProbeProven(ctx context.Context, argv []string, provenAt time.Time) (Output, error)
+}
+
 // DeepGate is the second half of core's fence of a full run, asked right after OwnEgress, right before the job is
 // handed out: which external shape the target's testing terms allow now, given the one asked. A full run is sent only through an
 // OwnEgress that implements it (fail closed). An answer that is not a full shape is ErrNotDeep; ExternalFull for an asked
-// ExternalDisruptive (the disruptive tick taken back) runs the full shape without the disruptive scripts; the run never gets more
-// than it asked for.
+// ExternalDisruptive (the disruptive tick taken back, or a scan the box runs by itself) is ErrNotDisruptive: nothing is sent; the
+// run never gets more than it asked for.
 type DeepGate interface {
 	ShapeNow(ctx context.Context, asked nmapargv.Kind) (nmapargv.Kind, error)
 }
@@ -133,13 +162,17 @@ type External struct {
 	DiscoveryCut      bool
 	AnswersEverywhere bool
 	Unfinished        []int
+	// Refused: nmap got a closed reply (a TCP reset) on at least one port (the full run, or the External shape's discovery), so the
+	// address answered this run even if no port was open. Ports that gave no reply (filtered) are not an answer.
+	Refused bool
 }
 
 // externalRun bounds an external run whose context has no deadline (exposure gives it ServicesTimeout there, 8 minutes); fullRun
 // that of a full run (exposure gives it FullServicesTimeout, the host timeout plus 10 minutes).
 const (
-	externalRun = 8 * time.Minute
-	fullRun     = nmapargv.FullHostTimeout + 10*time.Minute
+	externalRun   = 8 * time.Minute
+	fullRun       = nmapargv.FullHostTimeout + 10*time.Minute
+	disruptiveRun = nmapargv.DisruptiveHostTimeout + 10*time.Minute
 )
 
 // externalStep is what one nmap job of an external shape needs on top of nmap's own --host-timeout once it has the nmap slot and
@@ -166,9 +199,25 @@ func batchTimeout(left time.Duration) (time.Duration, bool) {
 	return h, h >= nmapargv.BatchMinTimeout
 }
 
-// boundsOf is the time a run of kind needs and its bound without a deadline.
-func boundsOf(kind nmapargv.Kind) (need, run time.Duration) {
-	if kind.IsFull() {
+// fullListNeed is the least time the full line on open ports needs; fullPortsNeed that of the deep scan's port scan, which also
+// keeps room for the run on open ports after it (core's checks before it included): a port scan whose follow-up cannot fit is not
+// started.
+const (
+	fullListNeed  = externalStep + nmapargv.FullListHostTimeout
+	fullPortsNeed = externalStep + nmapargv.FullPortsHostTimeout + coreFenceTime + fullListNeed
+)
+
+// boundsOf is the time a run of kind needs and its bound without a deadline; ports are the run's port list (ExternalFull on open
+// ports has one).
+func boundsOf(kind nmapargv.Kind, ports []int) (need, run time.Duration) {
+	switch {
+	case kind == nmapargv.ExternalDisruptive:
+		return externalStep + nmapargv.DisruptiveHostTimeout, disruptiveRun
+	case kind == nmapargv.ExternalFullPorts: // without a deadline, the deep step's bound: both runs fit
+		return fullPortsNeed, fullRun
+	case kind == nmapargv.ExternalFull && len(ports) > 0:
+		return fullListNeed, nmapargv.FullListHostTimeout + 10*time.Minute
+	case kind.IsFull():
 		return fullNeed, fullRun
 	}
 	return externalNeed, externalRun
@@ -191,7 +240,107 @@ func left(ctx context.Context, def time.Duration) time.Duration {
 // than the need left → ErrNoTime; the probe row; then the job. A nil own refuses (fail closed). The stop of the module (Stop) or
 // of ctx ends it with ErrStopped.
 func (s *Service) ScanExternal(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, own OwnEgress) (External, error) {
-	return s.scanExternal(ctx, ip, kind, own, nil)
+	return s.ScanExternalWith(ctx, ip, kind, WideSettings(), own)
+}
+
+// DeepSettings are a target's deep-scan settings for one external run (exposure's): they only narrow it. Groups are the groups of
+// checks the run's full shape may run (nmapargv.Groups; none is none, never "every"); SkipPorts the TCP ports it never sends to;
+// Gentle the slower rate of the full shapes (nmapargv.GentleRate). A narrowed or gentle line goes only to a worker that says it runs
+// them (ErrNarrowUnsupported otherwise, nothing sent).
+type DeepSettings struct {
+	Groups    nmapargv.Groups
+	SkipPorts []int
+	Gentle    bool
+}
+
+// WideSettings narrow nothing: the lines of before.
+func WideSettings() DeepSettings { return DeepSettings{Groups: nmapargv.AllGroups} }
+
+// rate is the rate of an external run of kind under st.
+func (st DeepSettings) rate(kind nmapargv.Kind) int {
+	if kind.IsFull() && st.Gentle {
+		return nmapargv.GentleRate
+	}
+	return nmapargv.ExternalRateOf(kind)
+}
+
+// narrow is the nmapargv narrowing of a run of kind under st: the groups of the full shapes, the ports to skip of the sweeps (the
+// disruptive shape and the -sV batches name their own ports, without the skipped ones).
+func (st DeepSettings) narrow(kind nmapargv.Kind) nmapargv.Narrow {
+	switch kind {
+	case nmapargv.ExternalFull:
+		return nmapargv.Narrow{Groups: st.Groups, SkipPorts: st.SkipPorts}
+	case nmapargv.ExternalDisruptive:
+		return nmapargv.Narrow{Groups: st.Groups}
+	}
+	return nmapargv.Narrow{Groups: nmapargv.AllGroups, SkipPorts: st.SkipPorts}
+}
+
+// skips says the run leaves port p alone.
+func (st DeepSettings) skips(p int) bool { return slices.Contains(st.SkipPorts, p) }
+
+// GroupGate is implemented by a DeepGate that also says which disruptive groups the target allows now: right before the disruptive
+// scripts leave, the run's groups are narrowed to them (a group turned off mid-run takes effect there; one turned on never widens
+// the run). None left → ErrNotDisruptive, nothing sent.
+type GroupGate interface {
+	GroupsNow(ctx context.Context) (nmapargv.Groups, error)
+}
+
+// ScanExternalWith is ScanExternal narrowed by a target's deep-scan settings.
+func (s *Service) ScanExternalWith(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, st DeepSettings, own OwnEgress) (External, error) {
+	if kind == nmapargv.ExternalDisruptive {
+		return External{}, errors.New("sensoractive: the disruptive scripts run on the open ports of a full run (ScanDisruptive)")
+	}
+	return s.scanExternal(ctx, ip, kind, nil, st, own, nil)
+}
+
+// FullPortsProber is implemented by a Prober that can say whether its worker runs a deep scan in two runs (*Dispatcher: the
+// heartbeat's nmap.full_ports). A Prober without it runs nmap here with this build's grammar, which knows both runs.
+type FullPortsProber interface {
+	RunsFullPorts() bool
+}
+
+// runsFullPorts says the deep scan's two runs can be sent.
+func (s *Service) runsFullPorts() bool {
+	p, ok := s.prober.(FullPortsProber)
+	return !ok || p.RunsFullPorts()
+}
+
+// ScanFullPortsWith is the first run of a deep scan of ip, the box's own verified public IP: the port scan of every TCP port
+// (nmapargv.ExternalFullPorts) under the target's settings (its skipped ports; the gentle rate), behind the same fences as every full
+// run. Its result holds the open ports (Services, named by nmap's port table only: no -sV ran), Ports (65535 less the skipped ones)
+// and Refused; more than commonports.MaxBelievableOpen open is ErrAnswersEverywhere. A worker that does not run the two runs gets
+// nothing (ErrFullPortsUnsupported, before the slot).
+func (s *Service) ScanFullPortsWith(ctx context.Context, ip netip.Addr, st DeepSettings, own OwnEgress) (External, error) {
+	return s.scanExternal(ctx, ip, nmapargv.ExternalFullPorts, nil, st, own, nil)
+}
+
+// ScanFullOnWith is the second run of a deep scan of ip: -sV and the reviewed scripts of the groups st allows (nmapargv.ExternalFull)
+// on ports, the open ports the port scan found (1..commonports.MaxBelievableOpen, ascending; a port st skips is left out, and none
+// left is an error: the caller does not start the run then). Same fences; its result is the full run's on those ports (Probed:
+// ports).
+func (s *Service) ScanFullOnWith(ctx context.Context, ip netip.Addr, ports []int, st DeepSettings, own OwnEgress) (External, error) {
+	ports = slices.DeleteFunc(slices.Clone(ports), st.skips)
+	if len(ports) == 0 {
+		return External{}, errors.New("sensoractive: the full run on open ports needs at least one port")
+	}
+	return s.scanExternal(ctx, ip, nmapargv.ExternalFull, ports, st, own, nil)
+}
+
+// ScanDisruptive is the last step of a deep scan of ip, the box's own verified public IP, whose run allows the disruptive checks:
+// nmapargv.ExternalDisruptive on ports, the open TCP ports the scan's full run found (1..commonports.MaxBelievableOpen). The same
+// fences as ScanExternal of a full shape: own's own-IP check and its DeepGate right before the job is handed out (the terms must
+// still allow the disruptive checks, else ErrNotDisruptive and nothing is sent), the probe row, the worker's own fence. Its result
+// holds the script results and the services -sV read on those ports (Probed: ports).
+func (s *Service) ScanDisruptive(ctx context.Context, ip netip.Addr, ports []int, own OwnEgress) (External, error) {
+	return s.ScanDisruptiveWith(ctx, ip, ports, WideSettings(), own)
+}
+
+// ScanDisruptiveWith is ScanDisruptive with a target's deep-scan settings: the scripts of the groups st allows (narrowed again by
+// own's GroupGate right before the job), never on a port st skips, at the gentle rate when st says so.
+func (s *Service) ScanDisruptiveWith(ctx context.Context, ip netip.Addr, ports []int, st DeepSettings, own OwnEgress) (External, error) {
+	ports = slices.DeleteFunc(slices.Clone(ports), st.skips)
+	return s.scanExternal(ctx, ip, nmapargv.ExternalDisruptive, ports, st, own, nil)
 }
 
 // DomainIP is a domain_ip run of ScanDomainIP: the fence fields the worker checks and the CNAME chain core saw for the name
@@ -213,13 +362,33 @@ type DomainProber interface {
 // nmap runs. The probe row names the domain, the name and its CNAME chain. A worker that does not say domain_ip gets nothing
 // (ErrDomainUnsupported); a refusal of the worker's fence is a *DomainRefusedError.
 func (s *Service) ScanDomainIP(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, d DomainIP, gate DeepGate) (External, error) {
+	return s.ScanDomainIPWith(ctx, ip, kind, WideSettings(), d, gate)
+}
+
+// ScanDomainIPWith is ScanDomainIP narrowed by a target's deep-scan settings.
+func (s *Service) ScanDomainIPWith(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, st DeepSettings, d DomainIP, gate DeepGate) (External, error) {
+	return s.ScanDomainIPOn(ctx, ip, kind, nil, st, d, gate)
+}
+
+// ScanDomainIPOn is ScanDomainIPWith of one of a deep scan's two runs: kind nmapargv.ExternalFullPorts (no ports), or
+// nmapargv.ExternalFull on ports, the open ports the port scan found (a port st skips left out); nil ports with ExternalFull is
+// the one run on every port.
+func (s *Service) ScanDomainIPOn(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings, d DomainIP, gate DeepGate) (External, error) {
+	if ports != nil {
+		if ports = slices.DeleteFunc(slices.Clone(ports), st.skips); len(ports) == 0 || kind != nmapargv.ExternalFull {
+			return External{}, fmt.Errorf("sensoractive: a domain_ip run on open ports is %s on at least one port", nmapargv.ExternalFull.Name())
+		}
+	}
 	if !kind.IsFull() {
 		return External{}, fmt.Errorf("sensoractive: a domain_ip run is a full shape, not %s", kind.Name())
 	}
 	if gate == nil {
 		return External{}, ErrNotDeep
 	}
-	return s.scanExternal(ctx, ip, kind, domainGate{gate}, &d)
+	if kind == nmapargv.ExternalDisruptive {
+		return External{}, fmt.Errorf("sensoractive: a domain_ip run is %s, never the disruptive scripts", nmapargv.ExternalFull.Name())
+	}
+	return s.scanExternal(ctx, ip, kind, ports, st, domainGate{gate}, &d)
 }
 
 // domainGate is the OwnEgress of a domain_ip run: never asked (probeExternal skips it), its DeepGate is the caller's.
@@ -227,18 +396,21 @@ type domainGate struct{ DeepGate }
 
 func (domainGate) OwnEgress(context.Context, netip.Addr) (bool, error) { return false, nil }
 
-func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, own OwnEgress, dom *DomainIP) (External, error) {
+func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings, own OwnEgress, dom *DomainIP) (External, error) {
 	if !kind.IsExternal() {
 		return External{}, fmt.Errorf("sensoractive: %s is not an external shape", kind.Name())
 	}
 	targets := []netip.Addr{ip}
-	if _, err := nmapargv.Build(kind, nmapargv.ExternalRateOf(kind), targets); err != nil {
+	if _, err := nmapargv.BuildNarrow(kind, st.rate(kind), ports, st.narrow(kind), targets); err != nil {
 		return External{}, fmt.Errorf("sensoractive: %w", err)
 	}
 	if own == nil {
 		return External{}, ErrNotOwnIP
 	}
-	need, budget := boundsOf(kind)
+	if (kind == nmapargv.ExternalFullPorts || kind == nmapargv.ExternalFull && len(ports) > 0) && !s.runsFullPorts() {
+		return External{}, ErrFullPortsUnsupported // before the slot: the caller runs the one full run instead
+	}
+	need, budget := boundsOf(kind, ports)
 	wait := min(busyWait, left(ctx, budget)-need-coreFenceTime)
 	if wait < 0 {
 		return External{}, ErrNoTime
@@ -247,10 +419,17 @@ func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 		return External{}, ErrStopped
 	}
 	got := make(chan External, 1) // the work hands its result over: the caller may stop waiting before the work ends
-	err := s.doWork(ctx, run.Spec{Kind: RunService, Title: "Service scan of " + ip.String() + " for External exposure", Trigger: run.Event,
+	title := "Service scan of " + ip.String() + " for External exposure"
+	switch kind {
+	case nmapargv.ExternalDisruptive:
+		title = "Disruptive nmap scripts on " + ip.String() + " for External exposure"
+	case nmapargv.ExternalFullPorts:
+		title = "Port scan of every TCP port of " + ip.String() + " for External exposure"
+	}
+	err := s.doWork(ctx, run.Spec{Kind: RunService, Title: title, Trigger: run.Event,
 		TriggerNote: "an exposure scan", Subject: &run.Subject{Kind: "address", ID: ip.String(), Label: ip.String()}},
 		func(ctx context.Context) error {
-			res, err := s.serviceScan(ctx, ip, kind, own, dom)
+			res, err := s.serviceScan(ctx, ip, kind, ports, st, own, dom)
 			got <- res
 			return err
 		}, func(ctx context.Context, err error) run.Result {
@@ -277,7 +456,7 @@ func (s *Service) scanExternal(ctx context.Context, ip netip.Addr, kind nmapargv
 }
 
 // serviceScan is the work of a service_scan run: nmap on the public address, under the run lock.
-func (s *Service) serviceScan(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, own OwnEgress, dom *DomainIP) (External, error) {
+func (s *Service) serviceScan(ctx context.Context, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings, own OwnEgress, dom *DomainIP) (External, error) {
 	stops := s.stops.Load()
 	s.lockRun(ctx)
 	defer s.runMu.Unlock()
@@ -287,7 +466,7 @@ func (s *Service) serviceScan(ctx context.Context, ip netip.Addr, kind nmapargv.
 	targets := []netip.Addr{ip}
 	jctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s.setCur(&running{cancel: cancel, targets: targets, rate: nmapargv.ExternalRateOf(kind), kind: kind, external: true, runID: runIDOf(ctx)})
+	s.setCur(&running{cancel: cancel, targets: targets, rate: st.rate(kind), kind: kind, external: true, runID: runIDOf(ctx)})
 	defer s.setCur(nil)
 	if err := s.available(jctx); err != nil {
 		return External{}, err
@@ -296,7 +475,7 @@ func (s *Service) serviceScan(ctx context.Context, ip netip.Addr, kind nmapargv.
 	if err != nil {
 		return External{}, err
 	}
-	res, err := s.probeExternal(jctx, id, ip, kind, own, dom)
+	res, err := s.probeExternal(jctx, id, ip, kind, ports, st, own, dom)
 	switch {
 	case err == nil:
 		s.finishJob(ctx, id, StatusDone, 1, 0, "")
@@ -308,18 +487,13 @@ func (s *Service) serviceScan(ctx context.Context, ip netip.Addr, kind nmapargv.
 	return res, err
 }
 
-func (s *Service) probeExternal(ctx context.Context, jobID string, ip netip.Addr, kind nmapargv.Kind, own OwnEgress, dom *DomainIP) (External, error) {
+func (s *Service) probeExternal(ctx context.Context, jobID string, ip netip.Addr, kind nmapargv.Kind, ports []int, st DeepSettings, own OwnEgress, dom *DomainIP) (External, error) {
 	var note probeNote
+	var proof time.Time
 	if dom == nil {
-		ok, err := own.OwnEgress(ctx, ip) // exposure's gate result is minutes old by now (exposure INV-13, INV-19)
-		switch {
-		case ctx.Err() != nil:
-			return External{}, ErrStopped
-		case err != nil:
-			return External{}, fmt.Errorf("sensoractive: checking that %s is the box's own public IP: %w", ip, err)
-		case !ok:
-			s.log.WarnContext(ctx, "sensoractive: external scan refused, the address is not the box's own public IP now; no packet sent", "ip", ip.String())
-			return External{}, ErrNotOwnIP
+		var err error // exposure's gate result is minutes old by now (exposure INV-13, INV-19)
+		if proof, err = s.ownNow(ctx, ip, own, false); err != nil {
+			return External{}, err
 		}
 	} else {
 		if _, ok := s.prober.(DomainProber); !ok {
@@ -333,17 +507,23 @@ func (s *Service) probeExternal(ctx context.Context, jobID string, ip netip.Addr
 			return External{}, err
 		}
 	}
-	need, run := boundsOf(kind)
+	if kind == nmapargv.ExternalDisruptive {
+		var err error
+		if st.Groups, err = s.groupsNow(ctx, ip, st.Groups, own); err != nil {
+			return External{}, err
+		}
+	}
+	need, run := boundsOf(kind, ports)
 	if left(ctx, run) < need {
 		return External{}, ErrNoTime
 	}
 	if kind == nmapargv.External {
-		return s.probeDefault(ctx, jobID, ip, own)
+		return s.probeDefault(ctx, jobID, ip, st, own, proof)
 	}
 	var ext External
-	err := s.externalJob(ctx, jobID, ip, kind, batchSpec{}, note, dom, run, func(hosts []host) (string, error) {
+	err := s.externalJob(ctx, jobID, ip, kind, st, batchSpec{ports: ports}, note, dom, proof, run, func(hosts []host) (string, error) {
 		var err error
-		if ext, err = externalOf(hosts, ip, kind); err != nil {
+		if ext, err = externalOf(hosts, ip, kind, ports, st.narrow(kind).SkipPorts); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("ok: %d open ports, %d script results", len(ext.Services), len(ext.Scripts)), nil
@@ -373,7 +553,7 @@ func (s *Service) probeExternal(ctx context.Context, jobID string, ip netip.Addr
 // A refusal of either fence or a stop ends the run as before: nothing more is sent and nothing is kept. A worker lost in the
 // middle keeps the finished batches. A run in which no batch finished says why: ErrHostTimedOut, the batch's error, or ErrNoTime
 // when none started.
-func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr, own OwnEgress) (External, error) {
+func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr, st DeepSettings, own OwnEgress, proof time.Time) (External, error) {
 	if _, ok := ctx.Deadline(); !ok { // the step's bound when the caller gave none (exposure gives ServicesTimeout)
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, externalRun)
@@ -382,10 +562,10 @@ func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr,
 	last := s.lastRun(ctx, ip) // read before this run writes its own rows
 	var scanned, open []int
 	var found []portInfo // the discovery's open ports, as nmap's port table named them
-	everywhere := false
-	err := s.externalJob(ctx, jobID, ip, nmapargv.External, batchSpec{}, probeNote{}, nil, externalRun, func(hosts []host) (string, error) {
+	everywhere, refused := false, false
+	err := s.externalJob(ctx, jobID, ip, nmapargv.External, st, batchSpec{}, probeNote{}, nil, proof, externalRun, func(hosts []host) (string, error) {
 		var err error
-		scanned, open, err = discoveryOf(hosts, ip)
+		scanned, open, err = discoveryOfSkipping(hosts, ip, st.SkipPorts)
 		if errors.Is(err, ErrAnswersEverywhere) {
 			everywhere = true
 			return fmt.Sprintf("ok: more than %d ports open, the address answers on almost every port; -sV reads the fixed list next", commonports.MaxBelievableOpen), nil
@@ -393,7 +573,7 @@ func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr,
 		if err != nil {
 			return "", err
 		}
-		found = slices.Clone(hosts[0].ports)
+		found, refused = slices.Clone(hosts[0].ports), hosts[0].closed > 0
 		return fmt.Sprintf("ok: %d of %d ports open", len(open), len(scanned)), nil
 	})
 	cut := false
@@ -407,7 +587,7 @@ func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr,
 	if cut || everywhere {
 		scanned, open, found = nil, nil, nil
 	}
-	batches, err := planBatches(open, scanned, last, everywhere)
+	batches, err := planBatchesSkipping(open, scanned, last, everywhere, st.SkipPorts)
 	if err != nil { // never reached: discoveryOf and planBatches bound the ports
 		return External{}, fmt.Errorf("sensoractive: %w", err)
 	}
@@ -417,10 +597,14 @@ func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr,
 	inner, cancel := context.WithDeadline(ctx, deadline.Add(-innerMargin))
 	defer cancel()
 	res, err := runBatches(inner, batches, batchRunner{
-		fence: func(ctx context.Context) error { return s.fenceAgain(ctx, ip, own) },
+		fence: func(ctx context.Context) error {
+			var err error
+			proof, err = s.fenceAgain(ctx, ip, own) // the batch goes with the proof of this check
+			return err
+		},
 		run: func(ctx context.Context, b []int, h time.Duration, label string) ([]ExternalService, error) {
 			var got []ExternalService
-			err := s.externalJob(ctx, jobID, ip, nmapargv.External, batchSpec{ports: b, host: h, label: label}, probeNote{}, nil, externalRun, func(hosts []host) (string, error) {
+			err := s.externalJob(ctx, jobID, ip, nmapargv.External, st, batchSpec{ports: b, host: h, label: label}, probeNote{}, nil, proof, externalRun, func(hosts []host) (string, error) {
 				x, err := versionsOf(hosts, ip, b, false)
 				if err != nil {
 					return "", err
@@ -457,6 +641,7 @@ func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr,
 	ext.Ports = len(ext.Probed)
 	ext.DiscoveryCut = cut
 	ext.Unfinished = unfinished
+	ext.Refused = refused
 	return ext, nil
 }
 
@@ -464,19 +649,36 @@ func (s *Service) probeDefault(ctx context.Context, jobID string, ip netip.Addr,
 // the result to reach the caller.
 const innerMargin = 15 * time.Second
 
-// fenceAgain is core's own-IP check right before an -sV batch's job leaves.
-func (s *Service) fenceAgain(ctx context.Context, ip netip.Addr, own OwnEgress) error {
-	ok, err := own.OwnEgress(ctx, ip)
+// fenceAgain is core's own-IP check right before an -sV batch's job leaves; it returns the proof the batch goes with.
+func (s *Service) fenceAgain(ctx context.Context, ip netip.Addr, own OwnEgress) (time.Time, error) {
+	return s.ownNow(ctx, ip, own, true)
+}
+
+// ownNow is core's half of the own-IP fence right before a job leaves (batch: an -sV batch after the discovery): own's yes (else
+// ErrNotOwnIP, logged), and, when own is an OwnProver, the time of the sighting its yes rests on (zero otherwise: the job then goes
+// without a proof).
+func (s *Service) ownNow(ctx context.Context, ip netip.Addr, own OwnEgress, batch bool) (time.Time, error) {
+	var proof time.Time
+	var ok bool
+	var err error
+	if p, isProver := own.(OwnProver); isProver {
+		proof, ok, err = p.OwnProof(ctx, ip)
+	} else {
+		ok, err = own.OwnEgress(ctx, ip)
+	}
 	switch {
 	case ctx.Err() != nil:
-		return ErrStopped
+		return time.Time{}, ErrStopped
 	case err != nil:
-		return fmt.Errorf("sensoractive: checking that %s is the box's own public IP: %w", ip, err)
-	case !ok:
+		return time.Time{}, fmt.Errorf("sensoractive: checking that %s is the box's own public IP: %w", ip, err)
+	case !ok && batch:
 		s.log.WarnContext(ctx, "sensoractive: external scan stopped before an -sV batch, the address is not the box's own public IP now; nothing more sent", "ip", ip.String())
-		return ErrNotOwnIP
+		return time.Time{}, ErrNotOwnIP
+	case !ok:
+		s.log.WarnContext(ctx, "sensoractive: external scan refused, the address is not the box's own public IP now; no packet sent", "ip", ip.String())
+		return time.Time{}, ErrNotOwnIP
 	}
-	return nil
+	return proof, nil
 }
 
 // unreadOpen are the ports of open that are not in done, ascending.
@@ -612,11 +814,16 @@ type lastBatch struct {
 // Every batch is read at least once every ceil(n/k) runs when k batches fit a run, and a batch that always fails cannot block the
 // others: it queues behind the ones not started.
 func planBatches(open, scanned []int, last []lastBatch, everywhere bool) ([][]int, error) {
+	return planBatchesSkipping(open, scanned, last, everywhere, nil)
+}
+
+// planBatchesSkipping is planBatches without the ports a target's settings skip, in every batch (the fixed lists' too).
+func planBatchesSkipping(open, scanned []int, last []lastBatch, everywhere bool, skip []int) ([][]int, error) {
 	var extra []int
 	if !everywhere {
 		seen := map[int]bool{}
 		add := func(p int) {
-			if !slices.Contains(nmapargv.ExtraPortNumbers, p) && !seen[p] && len(extra) < commonports.MaxBelievableOpen {
+			if !slices.Contains(nmapargv.ExtraPortNumbers, p) && !slices.Contains(skip, p) && !seen[p] && len(extra) < commonports.MaxBelievableOpen {
 				seen[p] = true
 				extra = append(extra, p)
 			}
@@ -635,7 +842,7 @@ func planBatches(open, scanned []int, last []lastBatch, everywhere bool) ([][]in
 			}
 		}
 	}
-	batches, err := nmapargv.ExternalBatches(extra)
+	batches, err := nmapargv.ExternalBatchesSkipping(extra, skip)
 	if err != nil {
 		return nil, err
 	}
@@ -774,13 +981,17 @@ type batchSpec struct {
 
 // externalJob runs one nmap job of an external shape (b: an -sV batch of the External shape, zero otherwise) with its probe row,
 // bounded by what is left of run: read turns the hosts of its XML into the row's "ok" text, or an error the row names.
-func (s *Service) externalJob(ctx context.Context, jobID string, ip netip.Addr, kind nmapargv.Kind, b batchSpec, note probeNote, dom *DomainIP, run time.Duration,
-	read func([]host) (string, error)) error {
+func (s *Service) externalJob(ctx context.Context, jobID string, ip netip.Addr, kind nmapargv.Kind, st DeepSettings, b batchSpec, note probeNote, dom *DomainIP, proof time.Time,
+	run time.Duration, read func([]host) (string, error)) error {
 	targets := []netip.Addr{ip}
-	rate := nmapargv.ExternalRateOf(kind)
-	args, err := nmapargv.Build(kind, rate, targets)
-	flags, ferr := nmapargv.Flags(kind, rate)
-	if b.ports != nil {
+	rate, n := st.rate(kind), st.narrow(kind)
+	args, err := nmapargv.BuildNarrow(kind, rate, nil, n, targets)
+	flags, ferr := nmapargv.FlagsNarrow(kind, rate, nil, n)
+	switch {
+	case kind == nmapargv.ExternalDisruptive, kind == nmapargv.ExternalFull && b.ports != nil: // the scripts on the open ports found
+		args, err = nmapargv.BuildNarrow(kind, rate, b.ports, n, targets)
+		flags, ferr = nmapargv.FlagsNarrow(kind, rate, b.ports, n)
+	case b.ports != nil:
 		args, err = nmapargv.BuildBatch(rate, b.ports, b.host, targets)
 		flags, ferr = nmapargv.BatchFlags(rate, b.ports, b.host)
 	}
@@ -802,9 +1013,13 @@ func (s *Service) externalJob(ctx context.Context, jobID string, ip netip.Addr, 
 	defer cancel()
 	var out Output
 	var runErr error
-	if dom != nil {
+	pp, proven := s.prober.(ProvenProber)
+	switch {
+	case dom != nil:
 		out, runErr = s.prober.(DomainProber).ProbeDomain(rctx, args, dom.Scope) //nolint:forcetypeassert // checked by probeExternal
-	} else {
+	case proven && !proof.IsZero(): // the box's own IP with the proof core's fence rested on
+		out, runErr = pp.ProbeProven(rctx, args, proof)
+	default:
 		out, runErr = s.prober.Probe(rctx, args)
 	}
 	var refused *DomainRefusedError
@@ -817,7 +1032,7 @@ func (s *Service) externalJob(ctx context.Context, jobID string, ip netip.Addr, 
 		return runErr
 	}
 	hosts, result, err := runOutcome(ctx, rctx, out, runErr)
-	if b.ports != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) { // an -sV batch cut at its own bound, not a stop
+	if b.ports != nil && kind == nmapargv.External && errors.Is(ctx.Err(), context.DeadlineExceeded) { // an -sV batch cut at its own bound, not a stop
 		result = "failed: the batch ran past its time bound; the next scan starts with these ports"
 	}
 	if err == nil {
@@ -890,10 +1105,20 @@ var errOlderShape = fmt.Errorf("%w: the worker ran the earlier fixed-list line",
 // exactly nmapargv.ExternalTopPorts ports, as --top-ports asked: anything else is not the run that was asked for) and the open ones
 // among them, ascending. More than commonports.MaxBelievableOpen open is ErrAnswersEverywhere: the -sV batches then read the fixed list alone.
 func discoveryOf(hosts []host, ip netip.Addr) (scanned, open []int, err error) {
+	return discoveryOfSkipping(hosts, ip, nil)
+}
+
+// discoveryOfSkipping is discoveryOf of a discovery that named skip in --exclude-ports: nmap probes nmap's top ports without them,
+// so the run probed ExternalTopPorts less those of skip among them (at most len(skip) fewer), and never one of skip (an answer from a
+// skipped port is not believed: the run did not do what was asked).
+func discoveryOfSkipping(hosts []host, ip netip.Addr, skip []int) (scanned, open []int, err error) {
 	if len(hosts) == 1 {
 		scanned = expandRanges(hosts[0].scanned, 65535)
 	}
-	if len(scanned) != nmapargv.ExternalTopPorts && (len(hosts) != 1 || !hosts[0].timedOut) {
+	if len(skip) > 0 {
+		scanned = slices.DeleteFunc(scanned, func(p int) bool { return slices.Contains(skip, p) })
+	}
+	if (len(scanned) > nmapargv.ExternalTopPorts || len(scanned) < nmapargv.ExternalTopPorts-len(skip)) && (len(hosts) != 1 || !hosts[0].timedOut) {
 		if slices.Equal(scanned, commonports.Numbers()) {
 			return nil, nil, errOlderShape
 		}
@@ -972,18 +1197,30 @@ func externalServicesOf(h host) []ExternalService {
 	return out
 }
 
-// externalOf reads the result of a full run (every TCP port, -p-): the services of its open ports (more than
-// commonports.MaxBelievableOpen is ErrAnswersEverywhere) and its script results (of an open port, or of the host). The External
-// shape's two runs are read by discoveryOf and versionsOf.
-func externalOf(hosts []host, ip netip.Addr, kind nmapargv.Kind) (External, error) {
+// externalOf reads the result of a full run (every TCP port, -p-; the deep scan's port scan: every TCP port, no -sV, no script; the
+// full line on open ports and the disruptive scripts' run: ports only): the services of its open ports (more than
+// commonports.MaxBelievableOpen is ErrAnswersEverywhere) and its script results (of an open port, or of the host).
+// The External shape's two runs are read by discoveryOf and versionsOf.
+// skip are the ports a full run named in --exclude-ports: an answer from one of them is not believed.
+func externalOf(hosts []host, ip netip.Addr, kind nmapargv.Kind, ports, skip []int) (External, error) {
 	if !kind.IsFull() {
 		return External{}, fmt.Errorf("sensoractive: %s is not a full shape", kind.Name())
 	}
-	h, err := externalHost(hosts, ip, func(p int) bool { return p >= 1 && p <= 65535 })
+	asked := func(p int) bool { return p >= 1 && p <= 65535 && !slices.Contains(skip, p) }
+	if ports != nil {
+		asked = func(p int) bool { return slices.Contains(ports, p) }
+	}
+	h, err := externalHost(hosts, ip, asked)
 	if err != nil {
 		return External{}, err
 	}
-	ext := External{Services: externalServicesOf(h), Ports: 65535, Scripts: []ExternalScript{}}
+	ext := External{Services: externalServicesOf(h), Ports: 65535 - len(skip), Scripts: []ExternalScript{}, Refused: h.closed > 0}
+	if ports != nil {
+		ext.Ports, ext.Probed = len(ports), slices.Clone(ports)
+	}
+	if kind == nmapargv.ExternalFullPorts && len(h.scripts) > 0 { // the port scan runs no script
+		return External{}, fmt.Errorf("%w: a script result of a port scan", errXMLInvalid)
+	}
 	if len(ext.Services) > commonports.MaxBelievableOpen { // A router or SYN proxy answering for every port
 		return External{}, ErrAnswersEverywhere
 	}
@@ -1021,10 +1258,31 @@ func (s *Service) deepNow(ctx context.Context, ip netip.Addr, asked nmapargv.Kin
 		s.log.WarnContext(ctx, "sensoractive: deep scan refused, the target's testing terms no longer allow it; no packet sent", "ip", ip.String())
 		return 0, ErrNotDeep
 	case asked == nmapargv.ExternalDisruptive && now == nmapargv.ExternalFull:
-		s.log.InfoContext(ctx, "sensoractive: the disruptive checks were taken out of the target's testing terms; the deep scan runs without them", "ip", ip.String())
-		return now, nil
+		s.log.InfoContext(ctx, "sensoractive: the disruptive checks are no longer allowed for this target; the disruptive scripts were not sent", "ip", ip.String())
+		return 0, ErrNotDisruptive
 	}
 	return asked, nil // never more than asked
+}
+
+// groupsNow narrows the disruptive groups of a run to those own's GroupGate allows now (a gate without it keeps the run's own);
+// none left → ErrNotDisruptive, nothing sent.
+func (s *Service) groupsNow(ctx context.Context, ip netip.Addr, run nmapargv.Groups, own OwnEgress) (nmapargv.Groups, error) {
+	g := run
+	if gg, ok := own.(GroupGate); ok {
+		now, err := gg.GroupsNow(ctx)
+		switch {
+		case ctx.Err() != nil:
+			return 0, ErrStopped
+		case err != nil:
+			return 0, fmt.Errorf("sensoractive: checking the deep-scan settings of %s: %w", ip, err)
+		}
+		g &= now
+	}
+	if g&nmapargv.AllGroups == 0 {
+		s.log.InfoContext(ctx, "sensoractive: the target's settings allow no disruptive group now; the disruptive scripts were not sent", "ip", ip.String())
+		return 0, ErrNotDisruptive
+	}
+	return g, nil
 }
 
 // maxProbeResult is sa_probe.result's CHECK (length(result) <= 200, migration 0006).

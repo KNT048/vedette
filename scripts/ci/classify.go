@@ -28,6 +28,7 @@ var rules = []rule{
 	{"docs/DEPLOYMENT.md", Result{Go: true}},                               // deploy/systemd/unit_test.go compares section 6.1 with the unit file
 	{"docs/RUNBOOK.md", Result{Go: true}},                                  // deploy/deb/apparmor_test.go keeps the AppArmor repair command equal to the postinst one
 	{"docs/brand/", Result{Web: true}},                                     // web/src/components/brand/Logo.test.tsx holds Logo.tsx to the brand SVGs
+	{"docs/cookbook/", Result{Web: true}},                                  // web/vite.config.ts bundles the recipes for the in-app Help pages
 	{"docs/INSTALL-CONTAINER.md", Result{Go: true}},                        // deploy/compose/compose_test.go keeps its backup image equal to pins.env
 	{"docs/SCHEMA.sql", Result{Go: true}},                                  // cmd/vedette/schema_test.go holds it to the migrations (make schema)
 	{"docs/RELEASE_KEYS.md", Result{Go: true}},                             // scripts/release/cosignplan_test.go: its cosign verify line matches the sign flags
@@ -46,6 +47,7 @@ var rules = []rule{
 	{"web/src/features/inventory/scripts/osquery.sh", Result{true, true}},  // the same test renders the GUI template
 	{"web/src/features/inventory/scripts/osquery.ps1", Result{true, true}}, // the same
 	{"web/src/locales/en/core.json", Result{true, true}},                   // modules/core/auditlabels_test.go: every audit action has a label
+	{"web/src/lib/zoneNames.ts", Result{true, true}},                       // core/orgtime/zonenames_test.go: the web's zone aliases equal CanonicalZone's
 	{"web/src/locales/en/common.json", Result{true, true}},                 // modules/manifests_test.go: every module has a display name
 	{"web/src/locales/en/findings.json", Result{true, true}},               // modules/findings/findingpage_story_test.go: the finding page story reads its own texts
 	{"web/src/features/honeypot/presets.ts", Result{true, true}},           // modules/honeypot/presets_test.go: presets.go equals the GUI's presets and vendors
@@ -161,6 +163,7 @@ var guardPackages = []string{
 	"core/server",             // route ownership: every operation maps to a module with a manifest
 	"deploy/containers",       // builds and checks the container images from the whole tree
 	"deploy/deb",              // package contents are read from the tree
+	"modules/ai",              // untrusted text never becomes an instruction, in any module or cmd
 	"modules/core",            // every audit action any module writes has a label
 	"modules/host",            // root-safety and the host contract read host/ and cmd/vedette-host
 	"modules/inventory",       // one-line guards and the identify rules read other packages

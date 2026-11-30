@@ -146,7 +146,7 @@ func TestTypedScope_AnUnprovedOrExpiredIPReachesNoExecutor(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.acceptTerms(v.ID, false)
-	w.advance(31 * 24 * time.Hour)
+	w.advance(91 * 24 * time.Hour)
 	if _, err := w.svc.Scan(w.ctx(), "admin@acme.example", v.ID); err == nil || run.calls != 0 {
 		t.Fatalf("expired: %v, runner calls %d", err, run.calls)
 	}
@@ -199,7 +199,7 @@ func TestTypedScope_ADomainDeepStepToATypedAddressUsesTheStricterTerms(t *testin
 		t.Fatal(err)
 	}
 	d.acceptTerms(d.dom.ID, true) // the domain accepted the deep scan and the disruptive checks
-	st := ScanTarget{ID: d.dom.ID, Kind: KindDomain, Value: d.dom.Value, User: "admin@acme.example", Mode: ScanMode{Full: true, Disruptive: true}}
+	st := ScanTarget{ID: d.dom.ID, Kind: KindDomain, Value: d.dom.Value, User: "admin@acme.example", Mode: modeAll}
 	ip := netip.MustParseAddr(ipB)
 	if _, why, err := d.svc.deepGate(d.ctx(), st, ip, []string{"www.acme.example"}); err != nil || why != deepTerms {
 		t.Fatalf("the IP has no terms: %q %v", why, err)

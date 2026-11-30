@@ -181,6 +181,7 @@ func storeUnderOld(t *testing.T, b *boxStart, svc *Service) stored {
 	t.Helper()
 	ctx := t.Context()
 	hint := observe.AssetHint{IP: netip.MustParseAddr("192.0.2.10")}
+	sightedBy(t.Context(), t, svc, hint, observe.Osquery)
 	if err := svc.ReplaceSoftware(ctx, hint, observe.Osquery, nil, []observe.Software{
 		javaItem(t, "Eclipse Temurin JDK with Hotspot 21.0.7+6 (x64)"), javaItem(t, "Eclipse Temurin JDK with Hotspot 8u452-b09 (x64)"),
 	}); err != nil {
@@ -406,6 +407,7 @@ func TestReidentify_ALineTakesTheIdentityAnotherLeaves(t *testing.T) {
 	var devices []pair
 	for i := range 6 { // ids are random: six devices give both orders of the two lines
 		hint := observe.AssetHint{IP: netip.AddrFrom4([4]byte{192, 0, 2, byte(100 + i)})}
+		sightedBy(t.Context(), t, svc, hint, observe.Nmap)
 		if err := svc.ReplaceSoftware(t.Context(), hint, observe.Nmap, nil, []observe.Software{
 			{Display: "Foo 1.0", Vendor: "Acme", Product: "Foo", Version: "1.0", Instance: "tcp/1", Confidence: 0.8},
 			{Display: "Bar 2.0", Vendor: "Acme", Product: "Bar", Version: "2.0", Instance: "tcp/2", Confidence: 0.8},
@@ -477,5 +479,70 @@ func TestReidentify_AFailingDeviceIsSkippedAndTriedAgain(t *testing.T) {
 	if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT revision, target, after FROM inv_catalogue_pass`).Scan(&rev, &target, &after); err != nil ||
 		rev != catalogueRevision() || target != "" || after != "" {
 		t.Fatalf("pass state %q %q %q %v", rev, target, after, err)
+	}
+}
+
+// sightedBy records what a report sends before its lists (agent-intake's pull and a device check record the device's facts first): a
+// list by address only attaches to the device its report's observations made, never makes one (INV-59).
+func sightedBy(ctx context.Context, t testing.TB, svc *Service, hint observe.AssetHint, src observe.Source) {
+	t.Helper()
+	if err := svc.Record(ctx, []observe.Observation{{AssetHint: hint, Field: observe.Kind, Value: "unknown", Source: observe.ClassOf(src), Confidence: 0.1}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A line a person added without a version beside the train an agent reads of the same product (an earlier build stored the two
+// apart) becomes one line at the next start: the person's entry joins the agent's train, and the version-less line is removed. A
+// person's entry with a version on that train stays the line's value.
+func TestReidentify_AVersionlessLineJoinsTheTrainOfItsProduct(t *testing.T) {
+	t.Parallel()
+	for _, typed := range []bool{false, true} {
+		b := newBoxStart(t)
+		svc := b.start(false)
+		ctx := t.Context()
+		hint := observe.AssetHint{IP: netip.MustParseAddr("192.0.2.30")}
+		sightedBy(ctx, t, svc, hint, observe.Osquery)
+		if err := svc.ReplaceSoftware(ctx, hint, observe.Osquery, nil, []observe.Software{javaItem(t, "Eclipse Temurin JDK with Hotspot 21.0.7+6 (x64)")}); err != nil {
+			t.Fatal(err)
+		}
+		var dev string
+		if err := b.db.Reader().QueryRowContext(ctx, `SELECT id FROM inv_asset WHERE ip = '192.0.2.30'`).Scan(&dev); err != nil {
+			t.Fatal(err)
+		}
+		train := b.lines(dev)["oracle|java se/21"]
+		if typed {
+			v := "21.0.9"
+			if err := svc.EditSoftware(ctx, "person@example.com", dev, train, SoftwareEdit{Version: &v, Confirm: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const at = "2026-11-20T08:30:00.000Z"
+		if err := b.db.Write(ctx, func(tx *sql.Tx) error { // what an earlier build stored: the person's Java, no version, a line of its own
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_software (id, asset_id, product_key, line, display, vendor, product, source, set_by, confidence, seen_at, first_seen, last_seen)
+				VALUES ('s-bare', ?1, 'oracle|java se', '', 'Java', 'Oracle', 'Java SE', 'manual', 'person@example.com', 1, ?2, ?2, ?2)`, dev, at); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO inv_software_reading (software_id, source, display, confidence, set_by, first_seen, seen_at, item_vendor, item_product, item_version, item_kev, item_instance)
+				VALUES ('s-bare', 'manual', 'Java', 1, 'person@example.com', ?1, ?1, 'Oracle', 'Java SE', '', '', '')`, at); err != nil {
+				return err
+			}
+			_, err := tx.ExecContext(ctx, `UPDATE inv_catalogue_pass SET revision = 'older-catalogue'`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		b.start(false)
+		l := b.lines(dev)
+		want := "oracle|java se/21 21.0.7 present"
+		if typed {
+			want = "oracle|java se/21 21.0.9 present"
+		}
+		if len(l) != 1 || l["oracle|java se/21"] != train || b.line(train) != want {
+			t.Errorf("typed %v: lines %v, the train %s, want one line %s", typed, l, b.line(train), want)
+		}
+		if got := b.line("s-bare"); got != "oracle|java se/  removed" {
+			t.Errorf("typed %v: the version-less line is %q, want removed", typed, got)
+		}
+		b.checks()
 	}
 }

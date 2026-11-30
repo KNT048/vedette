@@ -167,8 +167,9 @@ func TestContract_INV28_CVSSFromNVD(t *testing.T) {
 	}
 }
 
-// The retention rule: a CVE stays while it was published inside the window, or an exploited list names it, or a qualifying signal
-// names it (any age), or an open finding pins it; an NVD pull stores only such CVEs, and a CVE NVD rejects goes unless one holds it.
+// The retention rule: a CVE stays while it was published inside the window, or an exploited list names it, or a public exploit dated
+// inside the window names it, or a finding pins it; an NVD pull stores only such CVEs, and a CVE NVD rejects goes unless one holds it.
+// TestWindow_OldCVEsStayOnlyWithEvidenceOfExploitation has every kind of signal.
 func TestRetention_KeepsWindowListsSignalsAndPins(t *testing.T) {
 	t.Parallel()
 	_, db := newStore(t)
@@ -179,7 +180,7 @@ func TestRetention_KeepsWindowListsSignalsAndPins(t *testing.T) {
 	}
 	applyV(t, db, now, "cisa-kev", []Vuln{vuln("CVE-2023-0001", "Acme", "Box", "2023-03-01")}, false)
 	write(t, db, func(tx *sql.Tx) error {
-		if err := putSignal(t.Context(), tx, "CVE-2023-0002", SignalPublicExploit, nucleiFeedID, store0, store0, true, ""); err != nil {
+		if err := putSignal(t.Context(), tx, "CVE-2023-0002", SignalPublicExploit, exploitDBFeedID, store0, store0, true, ""); err != nil {
 			return err
 		}
 		return putSignal(t.Context(), tx, "CVE-2023-0003", SignalPublicExploit, "poc-index", store0, store0, false, "") // does not qualify
@@ -204,9 +205,9 @@ func TestRetention_KeepsWindowListsSignalsAndPins(t *testing.T) {
 	if got := held(); !slices.Equal(got, []string{"CVE-2023-0001", "CVE-2023-0002", "CVE-2023-0004", "CVE-2026-0005"}) {
 		t.Fatalf("stored: %v", got)
 	}
-	// a year later, without the pin: the window CVE ages out, the listed and signalled ones stay
+	// a year later, without the pin: the window CVE ages out and so does the exploit's renewal; the listed one stays
 	write(t, db, func(tx *sql.Tx) error { return pruneCatalogue(t.Context(), tx, now.AddDate(1, 0, 1), nil) })
-	if got := held(); !slices.Equal(got, []string{"CVE-2023-0001", "CVE-2023-0002"}) {
+	if got := held(); !slices.Equal(got, []string{"CVE-2023-0001"}) {
 		t.Fatalf("after the window moved: %v", got)
 	}
 	// NVD rejects the listed CVE: it keeps its row (the list holds it) with the status and no ranges
@@ -241,7 +242,7 @@ func TestCatalogue_RangesSignalsAndEntries(t *testing.T) {
 		}
 		// the CVE record's rows of both: NVD's win for the first, the second has only these
 		recs := []CVERecord{
-			{CVE: "CVE-2026-0101", State: RecordPublished, Ranges: []Range{{CVE: "CVE-2026-0101", Origin: OriginCNA, Vendor: "acme", Product: "box", EndExcl: "1.9", DefaultStatus: DefaultUnaffected}}},
+			{CVE: "CVE-2026-0101", State: RecordPublished, Assigner: "acme", Ranges: []Range{{CVE: "CVE-2026-0101", Origin: OriginCNA, Vendor: "acme", Product: "box", EndExcl: "1.9", DefaultStatus: DefaultUnaffected}}},
 			{CVE: "CVE-2026-0102", State: RecordPublished, Ranges: []Range{{CVE: "CVE-2026-0102", Origin: OriginCNA, Vendor: "acme", Product: "box", StartIncl: "3.0", EndExcl: "3.4", DefaultStatus: DefaultUnknown}}},
 		}
 		k, err := recordKeepOf(t.Context(), tx, now, nil)
@@ -251,14 +252,15 @@ func TestCatalogue_RangesSignalsAndEntries(t *testing.T) {
 		_, err = writeRecords(t.Context(), tx, recs, k, now)
 		return err
 	})
-	// NVD has ranges for 0101: the CVE record's are kept beside them and never read while NVD's are there; 0102's come from the CNA
-	// (a partial list: no defaultStatus)
+	// NVD has ranges for 0101: the CVE record's are kept and read beside them (a complete list: it decides both ways); 0102's come from
+	// the CNA alone (a partial list: no defaultStatus)
 	if n := count(t, db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-0101' AND origin = 'cna'`); n != 1 {
 		t.Fatalf("CNA rows of 0101: %d", n)
 	}
 	got, err := s.Ranges(t.Context(), []ProductKey{{Vendor: "Acme", Product: "Box"}})
-	if err != nil || len(got) != 2 || got[0].CVE != "CVE-2026-0101" || got[0].Origin != OriginNVD || got[0].EndExcl != "2.0" ||
-		got[1].CVE != "CVE-2026-0102" || got[1].Origin != OriginCNA || got[1].DefaultStatus != DefaultUnknown || got[1].StartIncl != "3.0" {
+	if err != nil || len(got) != 3 || got[0].CVE != "CVE-2026-0101" || got[0].Origin != OriginNVD || got[0].EndExcl != "2.0" ||
+		got[1].CVE != "CVE-2026-0101" || got[1].Origin != OriginCNA || !got[1].VendorList || got[1].AffectedOnly ||
+		got[2].CVE != "CVE-2026-0102" || got[2].Origin != OriginCNA || got[2].DefaultStatus != DefaultUnknown || got[2].StartIncl != "3.0" || got[2].AffectedOnly {
 		t.Fatalf("Ranges = %+v %v", got, err)
 	}
 	cat, err := s.Catalogue(t.Context(), []string{"CVE-2026-0101", "CVE-2026-0102", "CVE-2099-0001"})
@@ -279,9 +281,10 @@ func TestCatalogue_RangesSignalsAndEntries(t *testing.T) {
 	if g := sig["CVE-2026-0101"][0]; g.Kind != SignalExploited || g.Source != kevFeedID || !g.Qualifies || g.FirstSeen != time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) {
 		t.Fatalf("CISA signal = %+v", g)
 	}
-	// KevAffected and RangesFromCVEOrg, as findings reads them: NVD's rows of 0101; the CNA's of 0102, named as a partial list
+	// KevAffected and RangesFromCVEOrg, as findings reads them: NVD's rows of 0101 with the CNA's complete list beside them; the CNA's
+	// of 0102, named as a partial list
 	aff, err := s.KevAffected(t.Context())
-	if err != nil || len(aff["CVE-2026-0101"]) != 2 || len(aff["CVE-2026-0102"]) != 1 {
+	if err != nil || len(aff["CVE-2026-0101"]) != 3 || !aff["CVE-2026-0101"][2].VendorList || len(aff["CVE-2026-0102"]) != 1 {
 		t.Fatalf("KevAffected = %+v %v", aff, err)
 	}
 	if src, err := s.RangesFromCVEOrg(t.Context()); err != nil || !maps.Equal(src, map[string]string{"CVE-2026-0102": rangesCVEOrgPartial}) {
@@ -394,5 +397,29 @@ func TestCatalogue_OlderRecordNeverReplacesANewerOne(t *testing.T) {
 	})
 	if w.Stored != 0 || len(w.KEVChanged) != 0 || count(t, db, `SELECT count(*) FROM feeds_cve_range WHERE cve = 'CVE-2026-0201'`) != 1 {
 		t.Fatalf("the older record replaced the newer one: %+v", w)
+	}
+}
+
+// NVD's "running on" operating systems of a configuration reach the matcher with the vulnerable row they belong to (KevAffected), so
+// findings can tell the environment from the affected product; a row with no such condition carries none.
+func TestKevAffected_CarriesNVDsRunningOnSystems(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	applyV(t, db, epoch0, kevFeedID, []Vuln{vuln("CVE-2026-0202", "Example", "Example OS", "2026-11-01")}, false)
+	app := AffectedRow{CPE: "cpe:2.3:a:example:font_viewer:*:*:*:*:*:*:*:*", EndExcl: "3.1"}
+	lib := AffectedRow{CPE: "cpe:2.3:a:example:font_lib:*:*:*:*:*:*:*:*", EndExcl: "1.4"}
+	rec := NVDRecord{CVE: "CVE-2026-0202", Published: epoch0.AddDate(0, -1, 0), LastModified: epoch0.Add(-time.Hour), Status: "Analyzed",
+		Affected: []AffectedRow{app, lib}, Platforms: [][]string{{"example:example_os_5", "example:example_os_6"}, nil}}
+	write(t, db, func(tx *sql.Tx) error { return storeRecords(t.Context(), tx, []NVDRecord{rec}, epoch0) })
+	aff, err := s.KevAffected(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, r := range aff["CVE-2026-0202"] {
+		got[r.CPE] = r.Platforms
+	}
+	if len(got) != 2 || !slices.Equal(got[app.CPE], []string{"example:example_os_5", "example:example_os_6"}) || got[lib.CPE] != nil {
+		t.Fatalf("KevAffected = %+v", aff["CVE-2026-0202"])
 	}
 }

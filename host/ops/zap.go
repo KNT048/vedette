@@ -34,8 +34,9 @@ import (
 //     Everything of one page up to the end of the run fits in zapPageLimit, inside exposure's 8 minutes.
 //  2. One run at a time (busy otherwise), and the image is on the box: when it is not, the host starts its download by digest in the
 //     background and refuses (zap_image_pulling): the ~1.2 GB download happens only for a box whose owner pressed Scan now.
-//  3. The host's own re-check of ownership, right before the run: kind ip, the box leaves the Internet through IP now (core/egressip,
-//     two of three services agree); kind domain, the domain still has its TXT record vedette-verify=<token> AND the page's name
+//  3. The host's own re-check of ownership, right before the run: kind ip, core's proof of the box's own IP holds (proven_at, the
+//     latest sighting of IP as the box's egress, inside 90 days: egressip.ProofHolds; the box may go out through another line now),
+//     else the box leaves the Internet through IP now (core/egressip, two of three services agree); kind domain, the domain still has its TXT record vedette-verify=<token> AND the page's name
 //     resolves (A records, system resolver) to the IP ZAP is pinned to. Core asked the same moments before (exposure INV-13); the
 //     host does not take core's word for the IP it opens the fence to.
 //  4. The fence: the podman network vedette-zap (made by the host with zapLabel; bridge vedette-zap0, no DNS, no options, one IPv4
@@ -127,6 +128,10 @@ type zapPage struct {
 	proofAt string // The parent name where the domain's own record sits; "" = on the domain
 	// typed is the proof of an IP page's typed IP (kind ip); token is then its box-bound token. nil for the box's own IP.
 	typed *api.ExposureTyped
+	// provenAt is, for the box's own IP, the latest sighting of it as the box's egress that core's gate took it on (zero: none sent).
+	provenAt time.Time
+	// skip are the validated URL path prefixes ZAP never requests (api.ZapSettings.SkipPaths); nil: none.
+	skip []string
 }
 
 // zapURL checks that raw is exactly http(s)://host[:port]/ as exposure writes it (the port only when it is not the scheme's own) and
@@ -169,7 +174,18 @@ func zapArgs(a api.ZapBaselineArgs) (zapPage, error) {
 	if !ok || host != a.Host || port != a.Port {
 		return zapPage{}, server.Invalid("url", "must be http(s)://<host>[:<port>]/ with the host and port of the request")
 	}
-	p := zapPage{url: a.URL, host: a.Host, ip: ip, port: a.Port, kind: a.Kind}
+	var paths []string
+	if a.Settings != nil {
+		paths = a.Settings.SkipPaths
+	}
+	skip, err := zapSkipPaths(paths)
+	if err != nil {
+		return zapPage{}, err
+	}
+	p := zapPage{url: a.URL, host: a.Host, ip: ip, port: a.Port, kind: a.Kind, skip: skip}
+	if a.ProvenAt != "" && (a.Kind != api.ZapKindIP || a.Typed != nil) {
+		return zapPage{}, server.Invalid("proven_at", "is for the box's own IP only (kind ip, not a typed IP)")
+	}
 	switch a.Kind {
 	case api.ZapKindIP:
 		if a.Host != ip.String() {
@@ -187,6 +203,13 @@ func zapArgs(a api.ZapBaselineArgs) (zapPage, error) {
 		}
 		if a.Domain != "" || a.TXTToken != "" {
 			return zapPage{}, server.Invalid("domain", "is for a domain target only")
+		}
+		if a.ProvenAt != "" {
+			at, err := time.Parse(time.RFC3339, a.ProvenAt)
+			if err != nil {
+				return zapPage{}, server.Invalid("proven_at", "must be an RFC 3339 time")
+			}
+			p.provenAt = at
 		}
 	case api.ZapKindDomain:
 		if len(a.Domain) > 253 || !zapHostRE.MatchString(a.Domain) {
@@ -213,6 +236,27 @@ func zapArgs(a api.ZapBaselineArgs) (zapPage, error) {
 	}
 	return p, nil
 }
+
+// zapSkipPaths validates the web paths to skip (api.ZapSettings.SkipPaths): each a URL path prefix as written, never a pattern.
+// "/" alone would leave out the page itself: refused, like a repeat.
+func zapSkipPaths(paths []string) ([]string, error) {
+	if len(paths) > api.ZapMaxSkipPaths {
+		return nil, server.Invalid("settings.skip_paths", fmt.Sprintf("must hold at most %d paths", api.ZapMaxSkipPaths))
+	}
+	for i, p := range paths {
+		if !zapSkipPathRE.MatchString(p) || len(p) > api.ZapMaxSkipPathLen || p == "/" || slices.Contains(paths[:i], p) {
+			return nil, server.Invalid("settings.skip_paths", fmt.Sprintf("must be distinct URL path prefixes other than / alone, each starting with /, at most %d "+
+				"characters of letters, digits and - . _ ~ %% ! & ' , ; = : @ /", api.ZapMaxSkipPathLen))
+		}
+	}
+	if len(paths) == 0 {
+		return nil, nil
+	}
+	return slices.Clone(paths), nil
+}
+
+// zapSkipPathRE is a path to skip: the characters of a URL path, never those of a pattern, a query or a fragment.
+var zapSkipPathRE = regexp.MustCompile(`^/[A-Za-z0-9\-._~%!&',;=:@/]*$`)
 
 // ---- argv (validatePodman and validateNft accept exactly these) ----
 
@@ -315,7 +359,7 @@ func isZapPodmanArgv(args []string) bool {
 // with its work folder under this state directory.
 func validatePodmanIn(stateDir string) func([]string) error {
 	return func(args []string) error {
-		if isZapRunArgv(stateDir, args) || isGreenbonePodmanArgv(args) { // OpenVAS: greenbone.go
+		if isZapRunArgv(stateDir, args) || isZapActiveArgv(stateDir, args) || isGreenbonePodmanArgv(args) { // OpenVAS: greenbone.go
 			return nil
 		}
 		return validatePodman(args)
@@ -440,7 +484,7 @@ func (o *Ops) cmdZapBaseline() server.Command {
 			if err != nil {
 				return nil, err
 			}
-			return o.zapBaseline(ctx, rc.Log, p)
+			return o.zapRun(ctx, rc.Log, p, zapPass{req: rc.RequestID})
 		},
 	})
 }
@@ -476,20 +520,56 @@ func (o *Ops) zapStep(ctx context.Context, name string, stdin io.Reader, args ..
 
 func (o *Ops) zapDir() string { return o.stateFile("zap") }
 
+// zapPass is what one run does: the passive baseline (zap.baseline), or the active scan (zap.active) with or without the disruptive
+// rules.
+type zapPass struct {
+	active     bool
+	disruptive bool
+	req        string // the request id of the run (RunContext.RequestID): zap.stop names it
+	actor      string // the run's actor label (RunContext.Actor): a grant holds only for runs of the actor it was minted for
+	grant      string // the grant of zap.authorize that came with a run asking for the disruptive rules
+	// noDoS, noChange and gentle are the deep-scan settings of an active run (api.ZapSettings): they only narrow its plan.
+	noDoS, noChange, gentle bool
+	// passive runs the page's passive pass in the same active run (api.ZapActiveArgs.Passive).
+	passive bool
+}
+
 func (o *Ops) zapBaseline(ctx context.Context, logf func(string), p zapPage) (any, error) {
+	return o.zapRun(ctx, logf, p, zapPass{})
+}
+
+// zapRun is one run of ZAP on one page, the passive baseline or the active scan: every fence below is the same for both.
+func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zapPass) (any, error) {
+	limit, what := zapPageLimit, "passive web scan"
+	switch {
+	case pass.active && pass.passive:
+		limit, what = zapCombinedPageLimit, "web scan"
+	case pass.active:
+		limit, what = zapActivePageLimit, "active web scan"
+	}
 	o.zapMu.Lock()
+	if _, ok := o.zapStopped[pass.req]; ok && pass.req != "" { // zap.stop came before this run: it never starts
+		delete(o.zapStopped, pass.req)
+		o.zapMu.Unlock()
+		return nil, refuse409(api.CodeZapStopped, "The "+what+" was stopped before it started; ZAP was not started.")
+	}
 	if o.zapBusy {
 		o.zapMu.Unlock()
-		return nil, refuse409(api.CodeBusy, "A passive web scan is already running on this box.")
+		return nil, refuse409(api.CodeBusy, "A web scan (ZAP) is already running on this box.")
 	}
-	o.zapBusy = true
+	ctx, stop := context.WithCancelCause(ctx)
+	done := make(chan struct{})
+	o.zapBusy, o.zapStop, o.zapDone, o.zapReq = true, func() { stop(errZapStopped) }, done, pass.req
 	o.zapMu.Unlock()
+	// Last: once the cleanup below is over, the run is no longer busy and zap.stop's wait ends.
 	defer func() {
 		o.zapMu.Lock()
-		o.zapBusy = false
+		o.zapBusy, o.zapStop, o.zapDone, o.zapReq = false, nil, nil, ""
 		o.zapMu.Unlock()
+		stop(nil)
+		close(done)
 	}()
-	ctx, cancel := context.WithTimeout(ctx, zapPageLimit)
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 
 	if ref := o.zapImageReady(ctx); ref != nil {
@@ -522,36 +602,129 @@ func (o *Ops) zapBaseline(ctx context.Context, logf func(string), p zapPage) (an
 	if err := os.Chown(wrk, o.zapOwner(), o.zapOwner()); err != nil {
 		return nil, fail(api.CodeZapFailed, "The host could not prepare the work folder of the web scan.")
 	}
-	logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP baseline, spider 1 minute, passive rules)")
-	res, code, err := o.zx()(ctx, binPodman, nil, p.runArgv(wrk)...)
-	slow := ctx.Err() != nil
+	argv := p.runArgv(wrk)
+	refused := ""
+	if pass.active && pass.disruptive { // the host's own checks, right before the run (zapgrant.go): a refusal runs the page without them
+		if refused = o.zapDisruptiveRefusal(p, pass); refused != "" {
+			pass.disruptive = false
+			logf("the disruptive rules do not run on " + p.url + ": " + zapRefusalText(refused))
+		}
+	}
+	opts := zapActiveOpts{disruptive: pass.disruptive, noDoS: pass.noDoS, noChange: pass.noChange, gentle: pass.gentle, passive: pass.passive}
 	switch {
+	case pass.active:
+		// The plan is the host's own text, readable by the container's zap user (the folder is its; the file is root's, 0644).
+		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPlanActive(p, opts)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
+			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the active web scan.")
+		}
+		argv = p.activeArgv(wrk)
+		rules := "the disruptive rules off"
+		if pass.disruptive {
+			rules = "the disruptive rules on (the box's own IP)"
+		}
+		threads, delay := zapPace(opts)
+		if pass.passive {
+			logf("passive and active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" in one ZAP run (spider %d minutes, depth %d; passive rules, their report; then active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
+				zapSpiderMinutes, zapSpiderDepth, zapActiveMinutes, threads, delay, rules, zapSettingsNote(p, opts)))
+			break
+		}
+		logf("active web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + fmt.Sprintf(" (ZAP active scan: spider %d minutes, depth %d; active rules %d minutes at most, %d threads, %d ms between requests; %s%s)",
+			zapSpiderMinutes, zapSpiderDepth, zapActiveMinutes, threads, delay, rules, zapSettingsNote(p, opts)))
+	case len(p.skip) > 0:
+		// zap-baseline.py has no exclude: the passive pass runs as the host's own plan, with the paths to skip out of its context.
+		if err := os.WriteFile(filepath.Join(wrk, zapPlanName), []byte(zapPassivePlan(p)), 0o644); err != nil { //nolint:gosec // ZAP's user reads it in the container
+			return nil, fail(api.CodeZapFailed, "The host could not write the plan of the passive web scan.")
+		}
+		argv = p.activeArgv(wrk)
+		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP passive plan, spider 1 minute, passive rules" + zapSettingsNote(p, opts) + ")")
+	default:
+		logf("passive web scan of " + p.url + " pinned to " + p.ip.String() + ":" + strconv.Itoa(p.port) + " (ZAP baseline, spider 1 minute, passive rules)")
+	}
+	res, code, err := o.zx()(ctx, binPodman, nil, argv...)
+	stopped, slow := errors.Is(context.Cause(ctx), errZapStopped), ctx.Err() != nil
+	// A run with its passive pass wrote the passive report before its active scan started: it is kept whatever the active part did,
+	// unless the run was stopped (core gave up on the page, or the scan was stopped) or podman could not run at all (the page's limit
+	// ends podman run with an error too).
+	var passive *api.ZapActiveResult
+	if pass.passive && !stopped && (err == nil || slow) {
+		pid, psize, perr := o.zapKeepReportAs(wrk, zapPassiveReportName)
+		if perr != nil {
+			if !slow && code >= 0 && code <= 2 {
+				return nil, perr // ZAP ended well, without its passive report: the run did not do what it was asked
+			}
+		} else {
+			passive = &api.ZapActiveResult{PassiveReportID: pid, PassiveSize: psize, ExitCode: code, CutShort: true, DisruptiveRules: zapDisruptiveRuleIDs(),
+				DisruptiveRefused: refused, SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
+		}
+	}
+	switch {
+	case stopped:
+		return nil, fail(api.CodeZapStopped, "The "+what+" was stopped; ZAP's container was removed.")
+	case slow && passive != nil:
+		logf(fmt.Sprintf("ZAP did not finish within the host's time limit of %d minutes for a page: the passive report is kept, the active scan's results are not known", int(limit/time.Minute)))
+		passive.ActiveFailed = api.CodeZapTimedOut
+		return *passive, nil
 	case slow:
-		return nil, fail(api.CodeZapTimedOut, "ZAP did not finish within the host's time limit of 7 minutes for a page.")
+		return nil, fail(api.CodeZapTimedOut, fmt.Sprintf("ZAP did not finish within the host's time limit of %d minutes for a page.", int(limit/time.Minute)))
 	case err != nil:
-		o.log.ErrorContext(ctx, "zap.baseline: podman run could not run", "error", err.Error())
+		o.log.ErrorContext(ctx, "zap: podman run could not run", "error", err.Error())
 		return nil, fail(api.CodeZapFailed, "The host could not start ZAP.")
+	case (code < 0 || code > 2) && passive != nil:
+		logf("ZAP ended with exit code " + strconv.Itoa(code) + " after the passive report: the active scan's results are not known")
+		o.log.ErrorContext(ctx, "zap: ZAP ended without the active report", "exit_code", code, "stderr", lastLines(res.Stderr, 10, 2000),
+			"stdout", lastLines(res.Stdout, 10, 2000), "truncated", res.Truncated, "zap_out", zapOutTail(wrk))
+		passive.ActiveFailed = api.CodeZapFailed
+		return *passive, nil
 	case code < 0 || code > 2:
 		logf("ZAP ended with exit code " + strconv.Itoa(code))
 		// the box log carries ZAP's (or podman's) own last words: the page sends the reader there (n39)
-		o.log.ErrorContext(ctx, "zap.baseline: ZAP ended without a report", "exit_code", code, "stderr", lastLines(res.Stderr, 10, 2000),
+		o.log.ErrorContext(ctx, "zap: ZAP ended without a report", "exit_code", code, "stderr", lastLines(res.Stderr, 10, 2000),
 			"stdout", lastLines(res.Stdout, 10, 2000), "truncated", res.Truncated, "zap_out", zapOutTail(wrk))
 		msg := "ZAP ended without a report (exit code " + strconv.Itoa(code) + ")."
 		switch {
-		case code == 3: // the traditional runner ends so when it cannot reach the page, finds no URL there, or cannot start
+		case code == 3 && !pass.active: // the traditional runner ends so when it cannot reach the page, finds no URL there, or cannot start
 			msg = "ZAP ended without a report (exit code 3): it could not reach the page from this box, found no page there, or could not start."
 		case code == 137:
-			msg = "ZAP was stopped, most likely because it reached the 1 GiB memory limit (exit code 137)."
+			msg = "ZAP was stopped, most likely because it reached its memory limit (exit code 137)."
 		case code >= zapNoRun && code <= zapNoRun+2:
 			msg = "Podman could not start the ZAP container (exit code " + strconv.Itoa(code) + ")."
 		}
 		return nil, fail(api.CodeZapFailed, msg)
 	}
 	id, size, ferr := o.zapKeepReport(wrk)
+	if ferr != nil && passive != nil { // the active report is missing or too large: the passive one stands
+		logf("the active scan's report could not be kept: the passive report is kept")
+		passive.ActiveFailed = api.CodeZapFailed
+		var f *server.Failure
+		if errors.As(ferr, &f) && f.Code == api.CodeZapReportTooLarge {
+			passive.ActiveFailed = api.CodeZapReportTooLarge
+		}
+		return *passive, nil
+	}
 	if ferr != nil {
 		return nil, ferr
 	}
 	logf("ZAP finished with exit code " + strconv.Itoa(code) + "; report " + strconv.FormatInt(size, 10) + " bytes")
+	if pass.active {
+		cut := zapCutShort(res.Stdout)
+		if cut {
+			logf(fmt.Sprintf("the active scan reached its limit of %d minutes: the report holds what it found until then", zapActiveMinutes))
+		}
+		if refused == api.ZapRefusedGrantMissing {
+			// A request for the disruptive rules without a grant is how a core older than the grant asks (the host is updated first). Such
+			// a core reads only cut_short to know that a page did not run every rule it asked for, and then closes no issue with it: so
+			// the page is answered as one that did not, and that core can neither close an issue of a rule that never ran nor count the
+			// page as attacked with the disruptive rules. A core that knows the grant never sends this request (it asks without
+			// disruptive when it has no grant).
+			cut = true
+		}
+		out := api.ZapActiveResult{ReportID: id, Size: size, ExitCode: code, CutShort: cut, DisruptiveRules: zapDisruptiveRuleIDs(), DisruptiveRefused: refused,
+			SkippedRules: zapSkippedRules(p, opts)}
+		if passive != nil {
+			out.PassiveReportID, out.PassiveSize, out.Rules = passive.PassiveReportID, passive.PassiveSize, passive.Rules
+		}
+		return out, nil
+	}
 	return api.ZapBaselineResult{ReportID: id, Size: size, ExitCode: code}, nil
 }
 
@@ -561,6 +734,43 @@ func (o *Ops) zapOwner() int {
 		return o.d.ZapUID
 	}
 	return zapUID
+}
+
+// cmdZapPrepare is zap.prepare: the image's state, its download started when it is not on the box and none runs. Not a write command:
+// it touches only the image, like the download zap.baseline starts.
+func (o *Ops) cmdZapPrepare() server.Command {
+	return server.Define(server.Spec[struct{}]{
+		Name: api.CmdZapPrepare, Write: false, Timeout: zapPrepareTimeout,
+		Run: func(ctx context.Context, rc *server.RunContext, _ struct{}) (any, error) {
+			return o.zapPrepare(ctx, rc.Log)
+		},
+	})
+}
+
+// zapPrepareTimeout bounds zap.prepare: one podman image exists; the download itself runs beside it.
+const zapPrepareTimeout = 2 * time.Minute
+
+// zapPrepare answers the image's state and starts its download when it is missing and none runs.
+func (o *Ops) zapPrepare(ctx context.Context, logf func(string)) (api.ZapPrepareResult, error) {
+	_, code, err := o.zapStep(ctx, binPodman, nil, zapImageExistsArgv()...)
+	if err == nil && code == 0 {
+		logf("the ZAP image is on this box")
+		return api.ZapPrepareResult{State: api.ZapImageReady}, nil
+	}
+	if err != nil || code != 1 {
+		return api.ZapPrepareResult{}, fail(api.CodeZapFailed, "The host could not ask podman whether the ZAP image is on this box.")
+	}
+	o.zapMu.Lock()
+	defer o.zapMu.Unlock()
+	if o.zapPulling {
+		logf("the ZAP image is being downloaded")
+		return api.ZapPrepareResult{State: api.ZapImagePulling}, nil
+	}
+	last := o.zapPullErr
+	o.zapPulling, o.zapPullErr = true, ""
+	go o.zapPull() //nolint:gosec,contextcheck // the download outlives this command on purpose: it runs on the process's own context (loopCtx), bounded to 45 minutes
+	logf("the ZAP image is not on this box: its download started")
+	return api.ZapPrepareResult{State: api.ZapImagePulling, LastError: last}, nil
 }
 
 // zapImageReady refuses while the image is not on the box, and starts its download when none runs (pulled when first needed).
@@ -575,7 +785,7 @@ func (o *Ops) zapImageReady(ctx context.Context) error {
 	o.zapMu.Lock()
 	defer o.zapMu.Unlock()
 	if o.zapPulling {
-		return refuse409(api.CodeZapPulling, "The ZAP image (about 1.2 GB) is being downloaded; the passive web scan runs once it is on this box.")
+		return refuse409(api.CodeZapPulling, "The ZAP image (about 1.2 GB) is being downloaded; the web scan runs once it is on this box.")
 	}
 	last := o.zapPullErr
 	o.zapPulling, o.zapPullErr = true, ""
@@ -583,7 +793,7 @@ func (o *Ops) zapImageReady(ctx context.Context) error {
 	if last != "" {
 		return refuse409(api.CodeZapPullFailed, "The last download of the ZAP image failed ("+last+"); the host is trying again now.")
 	}
-	return refuse409(api.CodeZapPulling, "The ZAP image (about 1.2 GB) is not on this box yet; the host started its download, and the passive web scan runs once it is there.")
+	return refuse409(api.CodeZapPulling, "The ZAP image (about 1.2 GB) is not on this box yet; the host started its download, and the web scan runs once it is there.")
 }
 
 // zapPull downloads the image by its digest (podman checks it) and checks the effect. It runs beside the command, on the process's
@@ -624,6 +834,10 @@ func (o *Ops) zapOwned(ctx context.Context, logf func(string), p zapPage) error 
 	defer cancel()
 	if p.kind == api.ZapKindIP && p.typed != nil {
 		return o.zapTypedOwned(cctx, logf, p)
+	}
+	if p.kind == api.ZapKindIP && !p.provenAt.IsZero() && egressip.ProofHolds(p.provenAt, o.d.Now()) {
+		logf("own IP " + p.ip.String() + " proven by the box's sighting at " + p.provenAt.UTC().Format(time.RFC3339) + ", inside 90 days; the public IP services were not asked")
+		return nil
 	}
 	if p.kind == api.ZapKindIP {
 		got, err := o.zapEgress(cctx)
@@ -904,7 +1118,12 @@ func (o *Ops) zapClearReports() {
 // zapKeepReport moves the report out of the work directory, which the container could write: a regular file only (never a link or
 // a FIFO), at most MaxZapReport bytes, copied to zap/<id>.json (0600).
 func (o *Ops) zapKeepReport(wrk string) (id string, size int64, err error) {
-	f, st, err := openRegularNoFollow(filepath.Join(wrk, zapReportName))
+	return o.zapKeepReportAs(wrk, zapReportName)
+}
+
+// zapKeepReportAs keeps the report name of the work folder (out.json, or a run's passive.json) as zap/<id>.json.
+func (o *Ops) zapKeepReportAs(wrk, name string) (id string, size int64, err error) {
+	f, st, err := openRegularNoFollow(filepath.Join(wrk, name))
 	if err != nil {
 		return "", 0, fail(api.CodeZapFailed, "ZAP ended without writing its report.")
 	}

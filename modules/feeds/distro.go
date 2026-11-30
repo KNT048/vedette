@@ -5,11 +5,13 @@ import (
 	"archive/zip"
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/ulikunitz/xz"
@@ -19,20 +21,24 @@ import (
 )
 
 // Distribution backport data. Ubuntu and Debian fix their packages without changing the upstream version, so a
-// patched OpenSSH stays inside NVD's affected range. Three built-in feeds say, for the CVEs of the CISA list, which source
-// package of which release is fixed in which distribution version, or not affected; ubuntu-osv and debian-tracker also keep
-// the fixed versions of the tier CVEs for the packages the devices run (DistroWant), for findings' "Updates to plan":
+// patched OpenSSH stays inside NVD's affected range. Four built-in feeds say, for the CVEs of the CISA list and for the catalogue's
+// CVEs the matcher reads (the tier CVEs: tierCVEs) in the source packages and releases the devices run (DistroWant), which source
+// package of which release is fixed in which distribution version, not affected, affected with no fix yet, or still being triaged;
+// findings judges a package the distribution built by these rows:
 //   - ubuntu-osv: Canonical's osv-all.tar.xz, every Ubuntu release in one file; a "fixed" event is the first fixed version.
-//   - ubuntu-vex: Canonical's vex-all.tar.xz; only its not_affected statements are kept (its "fixed" statements name the
-//     archive's current version, not the first fixed one, so they would keep a patched device suspected).
+//   - ubuntu-vex: Canonical's vex-all.tar.xz (OpenVEX); its not_affected, affected and under_investigation statements are kept, of
+//     a plain release and of the Ubuntu Pro pockets of a release (vexStatuses, vexChannel). Its "fixed" statements are not: they
+//     name the archive's current version, not the first fixed one, so they would keep a patched device suspected (the OSV file
+//     has the first fixed version).
 //   - debian-tracker: the Debian Security Tracker JSON, every Debian release in one file: resolved with a fixed version,
-//     or resolved with fixed version "0" (not affected).
+//     resolved with fixed version "0" (not affected), open (with Debian's reason when it publishes no security update), or
+//     undetermined (still being triaged).
 //   - alpine-osv: OSV.dev's Alpine ecosystem (all.zip, one OSV record per CVE converted from Alpine's secdb), every Alpine
 //     branch OSV lists in one file: a "fixed" event is the first fixed apk release of the source package on that branch, "0" not
-//     affected. KEV CVEs only (no tier rows), and pulled only while a device states Alpine (the inventory gate without a first pull).
+//     affected. Pulled only while a device states Alpine (the inventory gate without a first pull).
 //
-// Each file covers every release, so a pull names none of the releases the customer runs. Open, needs-triage, deferred
-// and ignored entries are not kept: they change nothing about a finding.
+// Each file covers every release, so a pull names none of the releases the customer runs. A row is only ever a status token the
+// source states for that release and source package; silence (no statement) is never read as "not affected".
 const (
 	DistroUbuntu = "ubuntu"
 	DistroDebian = "debian"
@@ -41,8 +47,12 @@ const (
 	DistroFixed       = "fixed"
 	DistroNotAffected = "not_affected"
 	// DistroOpen is the distribution's word "affected, no fix yet" (Debian's open entries, an Ubuntu release with no fixed event):
-	// kept only for the tier CVEs of the devices' packages (DistroWant.Row), for "Updates to plan".
+	// the matcher judges a package the distribution built by its word alone.
 	DistroOpen = "open"
+	// DistroTriage is the distribution's word "we are triaging this CVE for this package" (Ubuntu VEX under_investigation, Debian
+	// undetermined): it decides nothing, and a package with it stays undecided with that reason. It outranks an Ubuntu OSV record
+	// without a fixed event, which mixes "needed", "deferred" and "needs triage" in one shape.
+	DistroTriage = "under_investigation"
 
 	ubuntuOSVFeedID     = "ubuntu-osv"
 	ubuntuVEXFeedID     = "ubuntu-vex"
@@ -80,28 +90,98 @@ type DistroFix struct {
 	Release string // "24.04", "12", "3.23" (an Alpine branch)
 	Package string // the source package
 	CVE     string
-	Status  string // DistroFixed or DistroNotAffected
+	Status  string // DistroFixed, DistroNotAffected, DistroOpen or DistroTriage
 	Fixed   string // the first fixed version (DistroFixed), "" otherwise
-	Pro     bool   // the fix is in Ubuntu Pro (ESM) only
+	// Pro: the word is about the package as Ubuntu Pro (ESM) ships it: a fix only Ubuntu Pro has (DistroFixed), or a package Ubuntu
+	// tracks for the release only in an Ubuntu Pro pocket (esm-apps, esm-infra), whose fix would come through Ubuntu Pro (DistroOpen)
+	Pro    bool
+	Reason string // DistroOpen: why no security update comes (DistroReason*: Debian's reasons, Ubuntu's negligible), "" when one is expected
 }
 
-// DistroWant says which rows a pull keeps: every row of a CVE of the CISA list, as before; of a tier CVE
-// (nvd-recent's last 12 months) only the "fixed" rows of a source package some device runs, since the plan lists only
-// packages below their fix and the parse of every package of every tier CVE held 434,162 rows (418k of them kernel flavours
-// no device runs) and 366 MB of peak RSS for Ubuntu's file on 2026-11-15 (KEV only: 2,131 rows, 159 MB).
+// Why Debian publishes no security update for an entry it lists as affected (DistroFix.Reason, feeds_distro_fix.reason).
+const (
+	DistroReasonPostponed   = "postponed"   // fixed in a later point release instead
+	DistroReasonIgnored     = "ignored"     // Debian decided not to fix it in this release
+	DistroReasonMinor       = "minor"       // a minor issue: no security advisory, a later point release fixes it
+	DistroReasonUnimportant = "unimportant" // Debian rates it unimportant for its packages
+	DistroReasonEndOfLife   = "end_of_life" // the release no longer gets security support for the package
+	// DistroReasonNegligible is Ubuntu's: it rates the CVE negligible, its lowest priority (as Debian's unimportant)
+	DistroReasonNegligible = "negligible"
+)
+
+// DistroReasons lists every reason.
+var DistroReasons = []string{DistroReasonPostponed, DistroReasonIgnored, DistroReasonMinor, DistroReasonUnimportant, DistroReasonEndOfLife,
+	DistroReasonNegligible}
+
+// DistroWant says which rows a pull keeps: every row of a CVE of the CISA list; of a tier CVE (the catalogue's last 12 months) only
+// the rows of a source package some device runs, in a release some device runs, since the parse of every package of every tier CVE
+// held 434,162 rows (418k of them kernel flavours no device runs) and 366 MB of peak RSS for Ubuntu's file on 2026-11-15 (KEV only:
+// 2,131 rows, 159 MB), and the not-affected statements of every release of Ubuntu's VEX file for the devices' packages 561,161 rows.
 type DistroWant struct {
 	KEV      map[string]bool // CVEs whose every row is kept
-	Tier     map[string]bool // CVEs whose fixed rows of Packages are kept
+	Tier     map[string]bool // CVEs whose rows of Packages in Releases are kept
 	Packages map[string]bool // source packages as the security data names them (findings.DevicePackages)
+	// Releases are the releases the devices run as the security data names them ("26.04", "12"); nil keeps the tier rows of every
+	// release (Alpine: a package may come from another branch's repository, so every branch's row is read).
+	Releases map[string]bool
+	// EveryRelease keeps a tier CVE's rows of the devices' packages in every release, not only the devices' (ubuntu-osv,
+	// debian-tracker): findings reads every release the data lists for a CVE and package to tell a device's release published after
+	// the distribution fixed the CVE in each of them (findings' releasedAfterFix). Only the devices' packages are kept (no kernel
+	// flavour no device runs).
+	EveryRelease bool
+	// Since also keeps a tier CVE's rows of the devices' packages in every release at or after it (ubuntu-vex: Since is the oldest
+	// release a device runs), so a release newer than the device's that only Ubuntu's VEX file states "not affected" is still seen as
+	// listed; the older releases' "not affected" statements are the bulk of that file and are not kept. Their "affected" and "under
+	// investigation" words are kept in every release (Unfixed): the VEX file is the only one that names a triage apart from "needed"
+	// and an Ubuntu Pro pocket's unfixed package, and findings never decides a later release while one of them stands. "" keeps none.
+	Since string
+}
+
+// Unfixed says whether a row stating the CVE affected with no fix yet, or being triaged, is kept: every row Row keeps, and with Since
+// set a tier CVE's row of a device's package in any release, older than Since too (DistroWant.Since).
+func (w DistroWant) Unfixed(cve, release, pkg string) bool {
+	return w.Row(cve, release, pkg) || w.Since != "" && w.Tier[cve] && w.Packages[pkg]
 }
 
 // CVE says whether some row of the CVE may be kept: its entry is read.
 func (w DistroWant) CVE(c string) bool { return w.KEV[c] || w.Tier[c] }
 
-// Row says whether the row of the CVE for the source package with this status is kept: every fixed or not-affected row of a CVE of the
-// CISA list (the matcher's), and every row of a tier CVE for a package some device runs (the plan's: fixed, not affected, or open).
-func (w DistroWant) Row(cve, pkg, status string) bool {
-	return w.KEV[cve] && status != DistroOpen || w.Tier[cve] && w.Packages[pkg]
+// Row says whether the row of the CVE for the source package of the release is kept: every row of a CVE of the CISA list, and of a
+// tier CVE the rows of a package some device runs in a release some device runs (every release with EveryRelease, and those at or
+// after Since). Every status is kept (fixed, not affected, open): the matcher reads them all.
+func (w DistroWant) Row(cve, release, pkg string) bool {
+	return w.KEV[cve] || w.Tier[cve] && w.Packages[pkg] &&
+		(w.Releases == nil || w.Releases[release] || w.EveryRelease || w.Since != "" && releaseOrder(release, w.Since) >= 0)
+}
+
+// releaseOrder orders two releases as the distribution feeds name them ("26.04" after "24.04", "13" after "12"): by their numbers,
+// major first. A release that is not such a name orders before every other (it is never "at or after" one).
+func releaseOrder(a, b string) int {
+	na, okA := releaseNumbers(a)
+	nb, okB := releaseNumbers(b)
+	switch {
+	case !okA && !okB:
+		return 0
+	case !okA:
+		return -1
+	case !okB:
+		return 1
+	}
+	if c := cmp.Compare(na[0], nb[0]); c != 0 {
+		return c
+	}
+	return cmp.Compare(na[1], nb[1])
+}
+
+// releaseNumbers is a release's major and minor number ("26.04": 26, 4; "13": 13, 0).
+func releaseNumbers(r string) ([2]int, bool) {
+	if !distroReleaseRE.MatchString(r) {
+		return [2]int{}, false
+	}
+	major, minor, _ := strings.Cut(r, ".")
+	x, err1 := strconv.Atoi(major)
+	y, err2 := strconv.Atoi(cmp.Or(minor, "0"))
+	return [2]int{x, y}, err1 == nil && err2 == nil
 }
 
 // DistroResult is one parsed pull.
@@ -397,7 +477,12 @@ func zipEnd(data []byte) (files, dir int, ok bool) {
 type osvRecord struct {
 	ID        string `json:"id"`
 	Withdrawn string `json:"withdrawn"` // a withdrawn record decides nothing
-	Affected  []struct {
+	// Severity: Ubuntu's own priority of the CVE is the entry of type "Ubuntu" ("negligible", "low", "medium", "high", "critical")
+	Severity []struct {
+		Type  string `json:"type"`
+		Score string `json:"score"`
+	} `json:"severity"`
+	Affected []struct {
 		Package struct {
 			Ecosystem string `json:"ecosystem"`
 			Name      string `json:"name"`
@@ -408,6 +493,17 @@ type osvRecord struct {
 			} `json:"events"`
 		} `json:"ranges"`
 	} `json:"affected"`
+}
+
+// noFixReason is the reason an Ubuntu record gives its packages with no fixed release: DistroReasonNegligible when Ubuntu rates the
+// CVE negligible (its lowest priority, for which it plans no security update), "" otherwise.
+func (rec osvRecord) noFixReason() string {
+	for _, s := range rec.Severity {
+		if s.Type == "Ubuntu" && strings.EqualFold(strings.TrimSpace(s.Score), "negligible") {
+			return DistroReasonNegligible
+		}
+	}
+	return ""
 }
 
 // ParseUbuntuOSV reads Canonical's osv-all.tar.xz and keeps, for the CVEs in want (DistroWant.Row), the first fixed version
@@ -440,7 +536,10 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 					fixed = fixed || e.Fixed != ""
 				}
 			}
-			if !fixed && !pro && debPackageRE.MatchString(a.Package.Name) && want.Row(cve, a.Package.Name, DistroOpen) {
+			// Known limit: an unfixed package is kept as open only from a public release's entry. Whether Canonical's OSV lists an
+			// unfixed package of a release in ESM (only "Ubuntu:Pro:<release>" entries) is not confirmed, so such a release gives no
+			// open row; findings then has no word and judges the package on NVD's ranges, not confirmed (awaitingDistro).
+			if !fixed && !pro && debPackageRE.MatchString(a.Package.Name) && want.Row(cve, m[2], a.Package.Name) {
 				open = append(open, key{m[2], a.Package.Name})
 			}
 			for _, rg := range a.Ranges {
@@ -456,7 +555,7 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 						tl.reject(row, "%s: version %s is not a Debian version", cve, quoteVal(e.Fixed))
 						return nil
 					}
-					if !want.Row(cve, a.Package.Name, DistroFixed) {
+					if !want.Row(cve, m[2], a.Package.Name) {
 						continue
 					}
 					k := key{m[2], a.Package.Name}
@@ -468,9 +567,10 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 				}
 			}
 		}
+		reason := rec.noFixReason()
 		for _, k := range open { // a fix for the same release and package elsewhere in the record wins
 			if _, ok := got[k]; !ok {
-				got[k] = DistroFix{Distro: DistroUbuntu, Release: k.release, Package: k.pkg, CVE: cve, Status: DistroOpen}
+				got[k] = DistroFix{Distro: DistroUbuntu, Release: k.release, Package: k.pkg, CVE: cve, Status: DistroOpen, Reason: reason}
 			}
 		}
 		if len(got) > distroMaxRowsPerCVE {
@@ -536,7 +636,7 @@ func ParseAlpineOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 						tl.reject(row, "%s: release %s is not an Alpine package release", cve, quoteVal(e.Fixed))
 						continue
 					}
-					if !want.Row(cve, a.Package.Name, f.Status) {
+					if !want.Row(cve, m[1], a.Package.Name) {
 						continue
 					}
 					k := key{m[1], a.Package.Name}
@@ -591,6 +691,9 @@ func preferFix(f, old DistroFix) bool {
 
 type vexDoc struct {
 	Statements []struct {
+		Vulnerability struct {
+			Name string `json:"name"`
+		} `json:"vulnerability"`
 		Status   string `json:"status"`
 		Products []struct {
 			ID string `json:"@id"`
@@ -598,10 +701,33 @@ type vexDoc struct {
 	} `json:"statements"`
 }
 
-// ParseUbuntuVEX reads Canonical's vex-all.tar.xz and keeps the not_affected statements of the CVEs in want: each
-// source product ("pkg:deb/ubuntu/<source>@<version>?arch=source&distro=<codename>") of a plain release. Products of a
-// pocket (esm-infra/focal, fips/jammy) and binary products are left out. A codename this Vedette does not know is
-// rejected with its name; a malformed product rejects the CVE file whole.
+// vexStatuses maps each OpenVEX status Canonical's file uses to the row it keeps: the one table of the reader. "fixed" keeps no row
+// (it names the archive's current version, not the first fixed one: the OSV file's first fixed version decides) but a key with it
+// keeps no "not affected" either (vexRank). A status outside the table rejects the CVE file: it is never guessed.
+var vexStatuses = map[string]string{
+	"not_affected":        DistroNotAffected,
+	"affected":            DistroOpen,
+	"under_investigation": DistroTriage,
+	"fixed":               DistroFixed,
+}
+
+// vexRank orders the statuses a CVE file states for one source package of one release (a plain release and its Ubuntu Pro pockets):
+// the highest decides. Any "affected" opens; a triage keeps it undecided; a "fixed" leaves it to the OSV file; "not affected" is kept
+// only when nothing else is stated, so it never closes a package another statement of the same file calls affected or fixed.
+var vexRank = map[string]int{DistroNotAffected: 1, DistroFixed: 2, DistroTriage: 3, DistroOpen: 4}
+
+// vexProPockets are the pockets of a release whose statements are about the release's own source package as Ubuntu Pro ships it:
+// Expanded Security Maintenance of the universe packages (esm-apps) and of main after standard support (esm-infra), and their Legacy
+// add-on after ESM. Canonical's VEX names a universe package of an LTS release only under esm-apps. The other pockets of the file
+// (fips, fips-updates, fips-preview, realtime, bluefield: 2026-11-28) are other builds and are never read. On 24.04 and 26.04 no
+// plain release and esm pocket state different statuses for one package (2026-11-28); vexRank settles it if one ever does.
+var vexProPockets = map[string]bool{"esm-apps": true, "esm-infra": true, "esm-apps-legacy": true, "esm-infra-legacy": true}
+
+// ParseUbuntuVEX reads Canonical's vex-all.tar.xz and keeps, for the CVEs in want (DistroWant.Row), each source product's stated status
+// ("pkg:deb/ubuntu/<source>@<version>?arch=source&distro=<codename>", or distro=<pocket>/<codename> for an Ubuntu Pro pocket) through
+// vexStatuses: not affected, affected with no fix (open) and under investigation (triage). One row per release and source package
+// (vexRank); Pro is set when only an Ubuntu Pro pocket states the kept status. Binary products and other pockets are left out. A
+// codename this Vedette does not know is rejected with its name; a malformed product or an unknown status rejects the CVE file whole.
 func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 	tl := newTally()
 	var out []DistroFix
@@ -614,14 +740,29 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 			return nil
 		}
 		type key struct{ release, pkg string }
-		got := map[key]bool{}
+		type word struct {
+			status string
+			public bool // a plain release's product states it
+		}
+		got := map[key]word{}
 		var unknown string
 		for _, st := range doc.Statements {
-			if st.Status != "not_affected" {
+			if n := st.Vulnerability.Name; n != "" && n != cve { // a statement about another CVE is never the file's
+				tl.reject(row, "%s: a statement is about %s", cve, quoteVal(n))
 				continue
 			}
+			status, known := vexStatuses[st.Status]
+			if !known {
+				tl.reject(row, "%s: status %s is not an OpenVEX status this Vedette reads", cve, quoteVal(st.Status))
+				return nil
+			}
 			for _, p := range st.Products {
-				name, codename, ok, bad := sourcePurl(p.ID)
+				// most products of a CVE file are binaries and packages no device runs: a tier CVE's product of a package not kept is
+				// skipped before its query is read (the parse of every statement's products costs most of the pull otherwise)
+				if n, named := purlName(p.ID); named && !want.KEV[cve] && !want.Packages[n] {
+					continue
+				}
+				name, codename, pro, ok, bad := sourcePurl(p.ID)
 				if bad {
 					tl.reject(row, "%s: product %s is not a Debian package", cve, quoteVal(p.ID))
 					return nil
@@ -634,8 +775,17 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 					unknown = codename
 					continue
 				}
-				if want.Row(cve, name, DistroNotAffected) {
-					got[key{rel, name}] = true
+				// an older release's "not affected" and "fixed" are left out (Since); its affected and triage words are kept (Unfixed)
+				if !want.Row(cve, rel, name) && (status == DistroNotAffected || status == DistroFixed || !want.Unfixed(cve, rel, name)) {
+					continue
+				}
+				k := key{rel, name}
+				old, seen := got[k]
+				switch {
+				case !seen || vexRank[status] > vexRank[old.status]:
+					got[k] = word{status, !pro}
+				case status == old.status && !pro:
+					got[k] = word{status, true}
 				}
 			}
 		}
@@ -646,8 +796,11 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 			tl.reject(row, "%s: more than 20,000 packages", cve)
 			return nil
 		}
-		for k := range got {
-			out = append(out, DistroFix{Distro: DistroUbuntu, Release: k.release, Package: k.pkg, CVE: cve, Status: DistroNotAffected})
+		for k, w := range got {
+			if w.status == DistroFixed {
+				continue
+			}
+			out = append(out, DistroFix{Distro: DistroUbuntu, Release: k.release, Package: k.pkg, CVE: cve, Status: w.status, Pro: !w.public})
 		}
 		tl.Accepted++
 		return nil
@@ -658,28 +811,50 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 	return DistroResult{Rows: out, Stats: tl.stats()}, nil
 }
 
-// sourcePurl reads an Ubuntu source product. ok is false for a product that is not about a source package of a plain
-// release (a binary, a pocket such as esm-infra/focal); bad is true for one that is not a Debian package at all.
-func sourcePurl(id string) (name, codename string, ok, bad bool) {
+// purlName is the package name of an Ubuntu product ("pkg:deb/ubuntu/<name>@…"), unescaped; named is false for any other product.
+func purlName(id string) (string, bool) {
 	rest, found := strings.CutPrefix(id, "pkg:deb/ubuntu/")
 	if !found {
-		return "", "", false, true
+		return "", false
+	}
+	name, _, _ := strings.Cut(rest, "@")
+	name, _, _ = strings.Cut(name, "?")
+	if strings.Contains(name, "%") {
+		n, err := url.PathUnescape(name)
+		return n, err == nil
+	}
+	return name, true
+}
+
+// sourcePurl reads an Ubuntu source product. ok is false for a product that is not about a source package of a release or of one of
+// its Ubuntu Pro pockets (vexProPockets; pro is then true): a binary, a fips or realtime pocket; bad is true for one that is not a
+// Debian package at all.
+func sourcePurl(id string) (name, codename string, pro, ok, bad bool) {
+	rest, found := strings.CutPrefix(id, "pkg:deb/ubuntu/")
+	if !found {
+		return "", "", false, false, true
 	}
 	path, query, _ := strings.Cut(rest, "?")
 	name, _, _ = strings.Cut(path, "@")
 	name, err := url.PathUnescape(name) // a purl percent-encodes its name (review L4 of #732)
 	if err != nil || !debPackageRE.MatchString(name) {
-		return "", "", false, true
+		return "", "", false, false, true
 	}
 	q, err := url.ParseQuery(query)
 	if err != nil {
-		return "", "", false, true
+		return "", "", false, false, true
 	}
 	codename = q.Get("distro")
-	if q.Get("arch") != "source" || codename == "" || strings.Contains(codename, "/") {
-		return "", "", false, false
+	if pocket, base, cut := strings.Cut(codename, "/"); cut {
+		if !vexProPockets[pocket] {
+			return "", "", false, false, false
+		}
+		codename, pro = base, true
 	}
-	return name, codename, true, false
+	if q.Get("arch") != "source" || codename == "" || strings.Contains(codename, "/") {
+		return "", "", false, false, false
+	}
+	return name, codename, pro, true, false
 }
 
 type debianRelease struct {
@@ -696,19 +871,38 @@ type debianEntry struct {
 	Releases map[string]debianRelease `json:"releases"`
 }
 
-// noSecurityUpdate says whether Debian has decided not to publish a security update for the entry: urgency unimportant or
-// end-of-life, or a nodsa / nodsa_reason mark.
-func (r debianRelease) noSecurityUpdate() bool {
-	set := func(m json.RawMessage) bool {
+// noUpdateReason is why Debian has decided not to publish a security update for the entry (DistroReason*): urgency unimportant or
+// end-of-life, or a nodsa / nodsa_reason mark; "" when an update is expected.
+func (r debianRelease) noUpdateReason() string {
+	text := func(m json.RawMessage) string {
 		t := strings.TrimSpace(string(m))
-		return t != "" && t != "null" && t != "false" && t != `""`
+		if t == "" || t == "null" || t == "false" || t == `""` {
+			return ""
+		}
+		var s string
+		if json.Unmarshal(m, &s) == nil {
+			return strings.ToLower(strings.TrimSpace(s))
+		}
+		return "set"
 	}
-	return r.Urgency == "unimportant" || r.Urgency == "end-of-life" || set(r.NoDSA) || set(r.NoDSAReason)
+	switch reason := text(r.NoDSAReason); {
+	case r.Urgency == "end-of-life" || reason == "end-of-life":
+		return DistroReasonEndOfLife
+	case reason == "postponed":
+		return DistroReasonPostponed
+	case reason == "ignored":
+		return DistroReasonIgnored
+	case r.Urgency == "unimportant":
+		return DistroReasonUnimportant
+	case reason != "" || text(r.NoDSA) != "":
+		return DistroReasonMinor
+	}
+	return ""
 }
 
 // ParseDebianTracker reads the Debian Security Tracker JSON ({source: {CVE: {releases: {codename: {status,
-// fixed_version}}}}}) as a stream and keeps, for the CVEs in want, each release's "resolved" status: fixed in its
-// fixed_version, or not affected when that version is "0". sid has no release number and is skipped; a codename this
+// fixed_version}}}}}) as a stream and keeps, for the CVEs in want, each release's stated status: "resolved" (fixed in its
+// fixed_version, or not affected when that version is "0"), "open" (affected, no fix yet) or "undetermined" (being triaged). sid has no release number and is skipped; a codename this
 // Vedette does not know is rejected with its name. A bad package name or version rejects that package's CVE entry.
 func ParseDebianTracker(r io.Reader, want DistroWant) (DistroResult, error) {
 	body := &bodyErr{r: r}
@@ -756,9 +950,15 @@ func parseDebian(dec *json.Decoder, want DistroWant) (DistroResult, error) {
 			var rows []DistroFix
 			bad := false
 			for codename, rel := range e.Releases {
-				// open: affected, no fix yet; one Debian will not fix in a security update (unimportant, end-of-life, nodsa, ignored) is left out
-				open := rel.Status == "open" && !rel.noSecurityUpdate()
-				if rel.Status != "resolved" && !open || codename == "sid" {
+				// open: affected, no fix yet; one Debian will not fix in a security update (unimportant, end-of-life, nodsa, ignored,
+				// postponed) is kept with its reason (Debian still says affected, and findings says why no fixed package comes)
+				reason := rel.noUpdateReason()
+				open, triage := rel.Status == "open", rel.Status == "undetermined" // undetermined: Debian has not triaged it yet
+				if codename == "sid" {
+					continue
+				}
+				if rel.Status != "resolved" && !open && !triage { // a status this reader does not know: counted, never guessed
+					tl.reject(row, "%s: status %s is not a Debian tracker status this Vedette reads", cve, quoteVal(rel.Status))
 					continue
 				}
 				num, known := debianReleases[codename]
@@ -769,14 +969,16 @@ func parseDebian(dec *json.Decoder, want DistroWant) (DistroResult, error) {
 				f := DistroFix{Distro: DistroDebian, Release: num, Package: pkg, CVE: cve, Status: DistroFixed, Fixed: rel.FixedVersion}
 				switch {
 				case open:
-					f.Status, f.Fixed = DistroOpen, ""
+					f.Status, f.Fixed, f.Reason = DistroOpen, "", reason
+				case triage:
+					f.Status, f.Fixed = DistroTriage, ""
 				case rel.FixedVersion == "0":
 					f.Status, f.Fixed = DistroNotAffected, ""
 				case !debver.Valid(rel.FixedVersion):
 					tl.reject(row, "%s: version %s is not a Debian version", cve, quoteVal(rel.FixedVersion))
 					bad = true
 				}
-				if want.Row(cve, pkg, f.Status) {
+				if want.Row(cve, num, pkg) {
 					rows = append(rows, f)
 				}
 			}

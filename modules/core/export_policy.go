@@ -14,8 +14,8 @@ import "strings"
 //	skip    never exported: a secret, a reference to a secret, a hash or nonce of sign-in state
 //
 // A table with skipAll is not exported at all (secrets, sign-in state, link state, public data the box pulls again, such as
-// feeds_epss, and the tables of logs.db, which this export does not read). Every table of docs/SCHEMA.sql, in both databases, is
-// listed.
+// feeds_epss and the indicator lists, and the tables of logs.db, which this export does not read). Every table of docs/SCHEMA.sql,
+// in both databases, is listed.
 type tablePolicy struct {
 	skipAll                          bool
 	export, json, jsonURL, url, skip string
@@ -78,36 +78,49 @@ var exportPolicy = map[string]tablePolicy{
 	"exp_address":            {export: "id host_id target_id ip family class first_seen last_seen"},
 	"exp_attempt":            {export: "id ts"},
 	"exp_consent":            {export: "target_id kind version text by_name user_id method disruptive at"},
+	"exp_deep_setting":       {export: "target_id dos logins web_active data_change openvas speed updated_at updated_by", json: "skip_ports skip_paths"},
 	"exp_host":               {export: "id target_id name source selected child_target_id cname first_seen last_seen"},
 	"exp_ignored":            {export: "value ignored_by ignored_at"},
-	"exp_issue":              {export: "id target_id service_id engine key title severity state resolution resolved_by resolved_at note accepted_until first_seen last_seen last_run_id", json: "cves detail"},
+	"exp_issue":              {export: "id target_id service_id engine key title severity state resolution resolved_by resolved_at note accepted_until first_seen last_seen last_run_id opened_at exploited", json: "cves detail"},
 	"exp_outside":            {export: "target_id ip checked_at checked_by found", json: "answer"},
 	"exp_scan":               {export: "run_id target_id mode", json: "summary"},
-	"exp_service":            {export: "id target_id ip port proto name product version cpe title is_web ident state first_seen last_seen last_run_id", json: "cert"},
+	"exp_service":            {export: "id target_id ip port proto name product version cpe title is_web ident state first_seen last_seen last_run_id opened_at", json: "cert"},
 	"exp_setting":            {export: "id last_run_at last_run_ok last_run_message last_deep_at last_full_ok_at greenbone greenbone_by greenbone_at greenbone_sync_at greenbone_sync_ok greenbone_sync_note"},
 	"exp_target":             {export: "id parent_id kind value origin scope_mode enabled method verified_at created_at proof_method", json: "last_check", skip: "token ip_token"},
-	"feeds_cve":              {skipAll: true, skip: "cve published modified nvd_status nvd_at record_at title description cwe solution workaround ssvc_exploitation ssvc_automatable ssvc_impact updated_at"}, // Public NVD and CVE Program data, pulled again
-	"feeds_cve_metric":       {skipAll: true, skip: "cve source version score vector"},                                                                                                                        // Public CVSS scores, pulled again
-	"feeds_cve_range":        {skipAll: true, skip: "id cve origin part vendor product cpe start_incl start_excl end_incl end_excl fixed version_type default_status platforms"},                              // Public affected versions, pulled again
-	"feeds_cve_ref":          {skipAll: true, skip: "cve url tags source"},                                                                                                                                    // Public references of CVE records, pulled again
-	"feeds_epss_hist":        {skipAll: true, skip: "cve day epss"},                                                                                                                                           // FIRST's public scores of a few days, pulled again
+	"feeds_cve":              {skipAll: true, skip: "cve published modified nvd_status nvd_at record_at title description cwe solution workaround ssvc_exploitation ssvc_automatable ssvc_impact updated_at assigner"}, // Public NVD and CVE Program data, pulled again
+	"feeds_cve_copy":         {skipAll: true, skip: "cve body reader read_at"},                                                                                                                                         // Copies of public CVE records, pulled again
+	"feeds_cve_metric":       {skipAll: true, skip: "cve source version score vector"},                                                                                                                                 // Public CVSS scores, pulled again
+	"feeds_cve_range":        {skipAll: true, skip: "id cve origin part vendor product cpe start_incl start_excl end_incl end_excl fixed version_type default_status platforms"},                                       // Public affected versions, pulled again
+	"feeds_cve_ref":          {skipAll: true, skip: "cve url tags source"},                                                                                                                                             // Public references of CVE records, pulled again
+	"feeds_epss_hist":        {skipAll: true, skip: "cve day epss"},                                                                                                                                                    // FIRST's public scores of a few days, pulled again
+	"feeds_line_cve":         {skipAll: true, skip: "source_id product cve stated_at ref only_builds"},                                                                                                                 // Public vendor statements per release line, pulled again
+	"feeds_line_status":      {skipAll: true, skip: "source_id product cve line status introduced last_affected fixed explicit platforms"},                                                                             // Public vendor statements per release line, pulled again
+	"feeds_cna":              {skipAll: true, skip: "short_name source_id organization may_be_vendor"},                                                                                                                 // The CVE Program's public CNA list, pulled again
+	"feeds_identity":         {skipAll: true, skip: "cna kind domain vendor product cpe records"},                                                                                                                      // Derived from the CNA list and the CVE records, rebuilt by their pulls
+	"feeds_line_support":     {skipAll: true, skip: "product line source_id released assessed_until eol last_release"},                                                                                                 // Public release-line support dates, pulled again
 	"feeds_kev":              {export: "cve list source_id vendor product name description required_action date_added due_date ransomware announced_at updated_at", json: "links"},
 	"feeds_nvd_cursor":       {skipAll: true, skip: "selector url mode win_from win_to until next_index total"},        // Where an unfinished pull goes on
 	"feeds_signal":           {export: "cve kind source first_seen stored_at last_seen qualifies url", json: "detail"}, // Why a CVE is urgent and since when: the box's own first sightings
-	"feeds_distro_fix":       {export: "source_id distro release package cve status fixed_version pro"},                // Public Ubuntu/Debian data
+	"feeds_distro_fix":       {export: "source_id distro release package cve status fixed_version pro reason"},         // Public Ubuntu/Debian data
+	"feeds_distro_triage":    {export: "source_id distro release package cve"},                                         // Public Ubuntu/Debian data: a CVE still being triaged
 	"feeds_epss":             {skipAll: true, skip: "cve epss percentile gen"},                                         // FIRST's public scores of every CVE (400,000 rows), pulled again daily
 	"feeds_epss_baseline":    {skipAll: true, skip: "id url count score_date"},                                         // The yardstick of the next EPSS file and FIRST's day of the scores
 	"feeds_winrel":           {export: "build server product display line ga ga_rev"},                                  // The Windows releases Microsoft lists; kept so a restore reads the same builds
 	"feeds_winrel_update":    {export: "build server rev kb day hotpatch"},                                             // The monthly Windows updates Microsoft lists; kept so a restore names the same target builds
 	"feeds_fetch_log":        {export: "id source_id started_at finished_at status records_accepted records_rejected error bytes etag last_modified", json: "reject_reasons"},
-	"feeds_ioc":              {export: "id type value first_seen last_seen"},
-	"feeds_ioc_source":       {export: "ioc_id source_id last_seen confidence seen"},
+	"feeds_ioc":              {skipAll: true, skip: "id type value first_seen last_seen"},         // Indicator lists the box pulls again (a third party's list, such as Spamhaus DROP, is never redistributed)
+	"feeds_ioc_source":       {skipAll: true, skip: "ioc_id source_id last_seen confidence seen"}, // Which feed lists which indicator: pulled again with the lists
 	"feeds_source":           {export: "id builtin name kind format enabled auth_type auth_header_name auth_username secret_last4 license created_at last_fetch last_success failures records status error etag last_modified mirror_etag mirror_last_modified catalog_version catalog_released rev answered_by stale_watch_from stale_alerted_at stale_failed_since stale_failed_checks distro_packages", json: "parser kev_copies", url: "url default_url", skip: "secret_id"},
 	"feeds_weekly_answer":    {export: "key answer user_id answered_at device_added device_id have_since"},
-	"fnd_finding":            {export: "id asset_id cve software_id detected basis verified range_origin matched_version fix_kind fix_version fix_ref fix_key state resolution via resolved_by resolved_at note accepted_until from_version to_version urgency urgency_at first_seen last_seen updated_at", json: "evidence"}, // one row per (device, CVE, software line)
-	"fnd_finding_event":      {export: "id finding_id ts actor kind", json: "detail"},                                                                                                                                                                                                                                         // the history of each finding, append-only
-	"fnd_question":           {export: "id asset_id software_id cve kind cves asked_at answer answered_by answered_at", json: "detail"},                                                                                                                                                                                       // what Vedette cannot decide without a person
-	"fnd_reach_run":          {export: "id ran_at stamp total", json: "counts unreachable added"},                                                                                                                                                                                                                             // INV-4e, #910: the KEV reachability audit, public feed data only
+	"fnd_finding":            {export: "id asset_id cve software_id detected basis verified range_origin matched_version fix_kind fix_version fix_ref fix_key state resolution via resolved_by resolved_at note accepted_until from_version to_version urgency urgency_at first_seen last_seen updated_at fix_channel", json: "evidence"}, // one row per (device, CVE, software line)
+	"fnd_finding_event":      {export: "id finding_id ts actor kind", json: "detail"},                                                                                                                                                                                                                                                     // the history of each finding, append-only
+	"fnd_question":           {export: "id asset_id software_id cve kind cves asked_at answer answered_by answered_at check_key", json: "detail"},                                                                                                                                                                                         // what Vedette cannot decide without a person
+	"fnd_line_statement":     {export: "statement_key cve product_key line stated_line record_hash page_hash status introduced fixed_in last_affected reason quote url host vendor_page quote_found model profile activity_id asked_by asked_at seen_at rejected_by rejected_at basis"},                                                   // the AI's reading of a vendor's public statement for one release line, no device data
+	"fnd_line_research":      {export: "statement_key layer quote_check tokens", json: "detail"},                                                                                                                                                                                                                                          // how the customer's AI researched a release line: layers, pages read, tokens; no device data
+	"fnd_identity":           {export: "publisher name kind choice fit vendor product record kev title reason candidates model activity_id by at"},                                                                                                                                                                                        // the AI's choice, or a person's rejection, of the catalogue product of a software name, no device data
+	"fnd_possible_check":     {export: "check_key cve product_key line version evidence_hash decided_by verdict confidence reason quote model profile activity_id checked_by checked_at rejected_by rejected_at", json: "sources detail"},                                                                                                 // one check of a possible CVE per evidence identity: public advisory text and the verdict, no device data
+	"fnd_coverage_run":       {export: "id ran_at", json: "counts"},                                                                                                                                                                                                                                                                       // M-14: the decision coverage of each match pass, counts only
+	"fnd_reach_run":          {export: "id ran_at stamp total", json: "counts unreachable added"},                                                                                                                                                                                                                                         // INV-4e, #910: the KEV reachability audit, public feed data only
 	"hp_config":              {export: "key updated_at updated_by", json: "value"},
 	"hp_hits":                {export: "id ts kind service label port src_ip is_test excerpt trap_ip trap_hostname token_id conn_key conn_count handshake", json: "events"},
 	"hp_ignored_day":         {export: "day count"},
@@ -120,7 +133,7 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_service":            {export: "id asset_id port proto name product version detail source confidence seen_at read_at addr_id"},
 	"inv_setting":            {export: "key updated_at updated_by", json: "value"},
 	"inv_software":           {export: "id asset_id product_key line display vendor product cpe version pkg_version pkg_source packaged source set_by confidence seen_at differs state not_installed_by not_installed_at first_seen last_seen removed_at"},
-	"inv_software_reading":   {export: "software_id source instance display version pkg_version pkg_source packaged cpe confidence set_by first_seen seen_at addr_id item_vendor item_product item_version item_kev item_instance"},
+	"inv_software_reading":   {export: "software_id source instance display version pkg_version pkg_source packaged cpe confidence set_by first_seen seen_at addr_id item_vendor item_product item_version item_kev item_instance", json: "pkg_meta"},
 	"inv_catalogue_pass":     {export: "id revision target after updated_at"},                                                      // the product catalogue the stored lines were identified under
 	"inv_software_event":     {export: "id asset_id software_id product_key display ts kind from_version to_version source actor"}, // the history of a software line
 	"inv_source":             {export: "source first_seen"},
@@ -130,6 +143,8 @@ var exportPolicy = map[string]tablePolicy{
 	"inv_asset_address":      {export: "id asset_id ip mac source first_seen last_seen main_card"},   // a device's addresses besides its main one
 	"inv_merged_from":        {export: "asset_id from_id ip mac user_name merged_at", json: "facts"}, // what a person's merge took in, for Split off
 	"inv_merged_reading":     {export: "asset_id from_id software_id product_key line source instance shared"},
+	"inv_removed":            {export: "id name ip agent removed_by removed_at"}, // devices a person removed, kept out of discovery
+	"inv_removed_id":         {export: "removed_id kind value"},                  // what keeps each removed device out
 	"mit_ai_output":          {export: "finding_id skill model profile created_at activity_id", json: "payload"},
 	"mit_applied":            {export: "finding_id item ts user"},
 	"mit_pack":               {export: "cve confirmed_by confirmed_at drafted_with pack_version", json: "body compromise"},
@@ -153,6 +168,7 @@ var exportPolicy = map[string]tablePolicy{
 	"notify_send_notice":     {export: "send_id notice_id"},
 	"notify_box":             {export: "id first_run_at discovery_told_at discovery_told_count"}, // when notify first ran (the first-discovery window)
 	"notify_setting":         {export: "key updated_at updated_by", json: "value"},
+	"notify_summary":         {export: "id due_at state done_at"}, // the daily summary's marks (when it came due, what it did)
 	"notify_tg_button":       {skipAll: true, skip: "request_id nonce_hash expires_at message_id chat_id state tries"},
 	"notify_slack_button":    {skipAll: true, skip: "request_id channel_id ts expires_at state outcome tries"},
 	"notify_slack_final":     {skipAll: true, skip: "request_id outcome at"},

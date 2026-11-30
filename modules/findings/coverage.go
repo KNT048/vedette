@@ -1,0 +1,709 @@
+package findings
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
+)
+
+// Decision coverage (M-14). Each match pass counts, for every (software line, CVE) the catalogue relates on the devices it matched,
+// what decided it and, for what stays undecided, why: decided by the source whose data decided (the range-origin vocabulary of
+// fnd_finding.range_origin, plus the platform list) as affected or not affected, or possible by its cause (PossibleCause, the one
+// function the lists call too: a question's CVE is counted as the lists show it). A pair the matcher reached that ended as neither a finding, a question nor a
+// proof is counted under a CoverageOther class: it is undecided and no one is told why, so its target is zero. Beside it, the identity coverage
+// counts the software lines by how the box knows what product they are (CoverageIdentity*). The counts are of the readings the pass
+// made: a device the pass found unchanged keeps the counts of its last full match. Each pass's sum is one row of fnd_coverage_run, only
+// when it is of every device of the inventory (covers.pass); the counting changes no finding or question.
+
+// The identity methods of a software line.
+const (
+	IdentityStated    = "stated"    // its source states the product: a CPE (nmap, SNMP, the agent's OS) or the distribution's package
+	IdentityCatalogue = "catalogue" // the product catalogue gives it CPE names (content/catalog/products)
+	IdentityRecord    = "record"    // its own vendor and product name the product of a CVE record or NVD row it is matched to
+	IdentityNone      = "none"      // nothing in the catalogue is matched to it
+	// IdentityMetadata (metaidentity.go): its package metadata points at one vendor whose own product its package name spells.
+	// IdentityAI (aiidentity.go): the customer's AI chose its product among the catalogue's.
+)
+
+// IdentityMethods lists the identity methods, in the order the coverage shows them.
+var IdentityMethods = []string{IdentityStated, IdentityCatalogue, IdentityRecord, IdentityMetadata, IdentityAI, IdentityAIFamily, IdentityNone}
+
+// CoveragePlatformList is the source of a "not affected" the platform list decided (content/catalog/platform-limits.json): hand data.
+const CoveragePlatformList = "platform_list"
+
+// CoverageDistroNoFix is the source of a pair the distribution's data decides "affected, no fix yet" for a CVE on no exploited list:
+// decided affected, with no finding until the fix or an exploited list comes (distroVerdict), so counted apart from RangeDistro.
+const CoverageDistroNoFix = "distro_no_fix"
+
+// CoverageOther is the cause of a pair the matcher reached that is neither decided nor a possible finding with a reason the box gives.
+// The coverage tells three such classes apart (CoverageOther* below, each starting with CoverageOther), so the unnamed share says where
+// it comes from. A question always has a named cause (PossibleCause).
+const CoverageOther = "other"
+
+// The unnamed classes: nobody is told why these pairs are undecided.
+const (
+	// CoverageOtherDistroSilent: a distribution's package whose distribution's data has no word on the CVE (only it may decide the
+	// package: NVD's upstream ranges do not see its backported fixes), for no cause of DistroSilences (a release a person gave). Such a
+	// pair with a cause is counted under it (distroSilence).
+	CoverageOtherDistroSilent = "other_distro_silent"
+	// CoverageOtherRecordUnread: the record or NVD's rows name the product, and the matcher read nothing it could compare (no bounded
+	// range, a row shape it does not read).
+	CoverageOtherRecordUnread = "other_record_unread"
+	// CoverageOtherDropped: the matcher matched the product or needed a version, and neither a finding nor a question came of it (a
+	// match on the name alone, an old entry, that is not on the could-not-check list).
+	CoverageOtherDropped = "other_dropped"
+)
+
+// Coverage is the decision coverage of the last match pass.
+type Coverage struct {
+	At      time.Time `json:"at"`
+	Devices int       `json:"devices"` // devices the pass matched
+	Lines   int       `json:"lines"`   // their software lines (and the network OS a device states without one)
+	Pairs   int       `json:"pairs"`   // (line, CVE) the catalogue relates on them
+	// OutsideWindow is how many CVEs of the pass's match set (CVEs naming a product the devices run) it set aside as outside the
+	// reporting window (window.go): not judged, neither decided nor undecided, not in Pairs.
+	OutsideWindow int              `json:"outside_window"`
+	Decided       []CoverageSource `json:"decided"`  // by source, the most pairs first
+	Possible      []CoverageCause  `json:"possible"` // by cause, the most first
+	Identity      []CoverageMethod `json:"identity"` // by method, in IdentityMethods order
+	// NoFix is the pairs of Decided's CoverageDistroNoFix (affected, no fix from the distribution yet, no finding) by the distribution's
+	// reason, in NoFixReasons order (the lowest priorities last); a reason with no pair is left out.
+	NoFix []CoverageNoFix `json:"no_fix"`
+}
+
+// CoverageNoFix is how many pairs the distribution states affected with no fix yet for one reason, and how many of them are of a
+// device's running kernel (its Kernel row: one flaw of the kernel the device runs, whatever kernel packages it keeps).
+type CoverageNoFix struct {
+	Reason string `json:"reason"`
+	Pairs  int    `json:"pairs"`
+	Kernel int    `json:"kernel"`
+}
+
+// NoFixNoReason is the reason of an "affected, no fix yet" the distribution states no reason for: Ubuntu's needed, deferred and
+// pending (its security data does not tell them apart), Debian's open entry with a security update expected.
+const NoFixNoReason = "none_stated"
+
+// NoFixReasons are the reasons of an "affected, no fix yet", in the order they are shown: none stated, then Debian's reasons for
+// publishing no security update, then the lowest priorities (Debian's unimportant, Ubuntu's negligible), which come last.
+var NoFixReasons = []string{NoFixNoReason, "postponed", "minor", "ignored", "end_of_life", "unimportant", "negligible"}
+
+// noFixOf is the reason the coverage counts the distribution's "affected, no fix yet" of row s under (NoFixReasons; a reason the list
+// does not know is counted as none stated), and whether s is the device's running kernel.
+func noFixOf(s Software, in swInfo, v Vuln) noFixWord {
+	a, _ := distroVerdict(in, v)
+	r := a.reason
+	if !slices.Contains(NoFixReasons, r) {
+		r = NoFixNoReason
+	}
+	return noFixWord{reason: r, kernel: isKernelRow(s)}
+}
+
+// noFixWord is noFixOf's answer.
+type noFixWord struct {
+	reason string
+	kernel bool
+}
+
+// CoverageSource is how many pairs one source decided, each way.
+type CoverageSource struct {
+	By          string `json:"by"`
+	Affected    int    `json:"affected"`
+	NotAffected int    `json:"not_affected"`
+}
+
+// CoverageCause is how many pairs stay undecided for one cause, and the same pairs by the matcher's own reason (Details): the cause says
+// which step of deciding is missing, the detail which record shape blocked the match, for the root-cause work on the matcher.
+type CoverageCause struct {
+	Cause   string           `json:"cause"`
+	Count   int              `json:"count"`
+	Details []CoverageDetail `json:"details"` // the most first; empty for an unnamed class and in a row stored before details were kept
+}
+
+// CoverageDetail is how many pairs of a cause the matcher left undecided for one reason: its Undecided.Reason (UndecidedReasons), else
+// the question's kind.
+type CoverageDetail struct {
+	Detail string `json:"detail"`
+	Count  int    `json:"count"`
+}
+
+// causeDetail is one (cause, detail) key of the counts.
+type causeDetail struct{ cause, detail string }
+
+// CoverageMethod is how many software lines one identity method identifies.
+type CoverageMethod struct {
+	Method string `json:"method"`
+	Lines  int    `json:"lines"`
+}
+
+// deviceCover is one device's counts.
+type deviceCover struct {
+	lines    int
+	decided  map[string][2]int // source -> affected, not affected
+	possible map[causeDetail]int
+	identity map[string]int
+	// unlinked are the lines of identity none the AI may be asked about (unlinkedOf), by name; byAI the names of the lines the AI
+	// identified (a person's "Not this product" matches these devices again at once).
+	unlinked map[nameKey]identityAsk
+	byAI     map[nameKey]bool
+	gate     map[gateCount]int // the closing gate's answers in shadow (gateCount without n)
+	noFix    map[string][2]int // affected, no fix yet: reason -> pairs, of them the running kernel's
+}
+
+// covers is the counts of each device the pass matched, by device id, and the sum of the last pass.
+type covers struct {
+	mu   sync.Mutex
+	m    map[string]deviceCover
+	last *Coverage
+	gone map[string]gateGone // the closing gate's answers in shadow for the findings closed as gone since the last pass
+	gate gateReport          // the last pass's answers of the closing gate in shadow (gateshadow.go): in memory only
+}
+
+// unlinked is every line of identity none of the devices' last full matches, once per name (the first device's reading, by device
+// id), with the devices that have it.
+func (c *covers) unlinked() ([]identityAsk, map[nameKey][]string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []identityAsk
+	devices := map[nameKey][]string{}
+	for _, id := range slices.Sorted(maps.Keys(c.m)) {
+		for k, a := range c.m[id].unlinked {
+			if _, ok := devices[k]; !ok {
+				out = append(out, a)
+			}
+			devices[k] = append(devices[k], id)
+		}
+	}
+	slices.SortFunc(out, func(a, b identityAsk) int {
+		return cmp.Or(strings.Compare(a.key.publisher, b.key.publisher), strings.Compare(a.key.name, b.key.name))
+	})
+	return out, devices
+}
+
+// withName is the devices whose last full match had a line of name k, unidentified or identified by the AI, by id.
+func (c *covers) withName(k nameKey) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var out []string
+	for id, d := range c.m {
+		if _, ok := d.unlinked[k]; ok || d.byAI[k] {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func (c *covers) set(id string, d deviceCover) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[string]deviceCover{}
+	}
+	c.m[id] = d
+}
+
+// pass keeps only the devices of live (every device of the inventory the pass covers) and, when each of them has counts (of this pass's
+// match, or of its last full match when the pass found it unchanged or could not read it), stores their sum as the last pass's coverage,
+// with the CVEs the pass set aside as outside the reporting window. It returns the devices of live without counts, sorted: when there
+// are any, the sum is of part of the inventory and the last complete coverage stands (the first pass after a start has no earlier
+// counts, so a device it could not count would otherwise go missing from the coverage until the next pass). The closing gate's answers
+// in shadow are summed only on a pass that recorded them (shadow): a pass without it reports none, even of a device that kept its
+// counts from an earlier pass, and drops the closures recorded meanwhile.
+func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bool) (missing []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maps.DeleteFunc(c.m, func(id string, _ deviceCover) bool { return !live[id] })
+	for id := range live {
+		if _, ok := c.m[id]; !ok {
+			missing = append(missing, id)
+		}
+	}
+	slices.Sort(missing)
+	out := Coverage{At: at, OutsideWindow: outside, Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
+	decided, possible, identity, noFix := map[string][2]int{}, map[causeDetail]int{}, map[string]int{}, map[string][2]int{}
+	var gate map[gateCount]int // nil when the shadow is off
+	for _, d := range c.m {
+		for k, n := range d.gate {
+			if !shadow {
+				break
+			}
+			if gate == nil {
+				gate = map[gateCount]int{}
+			}
+			gate[k] += n
+		}
+		out.Devices++
+		out.Lines += d.lines
+		for k, n := range d.decided {
+			s := decided[k]
+			decided[k] = [2]int{s[0] + n[0], s[1] + n[1]}
+			out.Pairs += n[0] + n[1]
+		}
+		for k, n := range d.possible {
+			possible[k] += n
+			out.Pairs += n
+		}
+		for k, n := range d.identity {
+			identity[k] += n
+		}
+		for k, n := range d.noFix {
+			s := noFix[k]
+			noFix[k] = [2]int{s[0] + n[0], s[1] + n[1]}
+		}
+	}
+	for _, r := range NoFixReasons {
+		if n := noFix[r]; n[0] > 0 {
+			out.NoFix = append(out.NoFix, CoverageNoFix{Reason: r, Pairs: n[0], Kernel: n[1]})
+		}
+	}
+	for by, n := range decided {
+		out.Decided = append(out.Decided, CoverageSource{By: by, Affected: n[0], NotAffected: n[1]})
+	}
+	slices.SortFunc(out.Decided, func(a, b CoverageSource) int {
+		return cmp.Or((b.Affected+b.NotAffected)-(a.Affected+a.NotAffected), cmp.Compare(a.By, b.By))
+	})
+	index := map[string]int{}
+	for k, n := range possible {
+		i, ok := index[k.cause]
+		if !ok {
+			i = len(out.Possible)
+			index[k.cause] = i
+			out.Possible = append(out.Possible, CoverageCause{Cause: k.cause, Details: []CoverageDetail{}})
+		}
+		c := &out.Possible[i]
+		c.Count += n
+		if k.detail != "" {
+			c.Details = append(c.Details, CoverageDetail{Detail: k.detail, Count: n})
+		}
+	}
+	for i := range out.Possible {
+		slices.SortFunc(out.Possible[i].Details, func(a, b CoverageDetail) int { return cmp.Or(b.Count-a.Count, cmp.Compare(a.Detail, b.Detail)) })
+	}
+	slices.SortFunc(out.Possible, func(a, b CoverageCause) int { return cmp.Or(b.Count-a.Count, cmp.Compare(a.Cause, b.Cause)) })
+	for _, m := range IdentityMethods {
+		out.Identity = append(out.Identity, CoverageMethod{Method: m, Lines: identity[m]})
+	}
+	c.gate = gateReport{}
+	if shadow && (gate != nil || c.gone != nil) {
+		c.gate = gateReport{would: sortedGateCounts(gate), gone: c.takeGone()}
+	}
+	c.gone = nil
+	if len(missing) == 0 {
+		c.last = &out
+	}
+	return missing
+}
+
+// get is the last pass's coverage; false before the first pass.
+func (c *covers) get() (Coverage, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.last == nil {
+		none := Coverage{Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
+		for _, m := range IdentityMethods {
+			none.Identity = append(none.Identity, CoverageMethod{Method: m})
+		}
+		return none, false
+	}
+	return *c.last, true
+}
+
+// coverageKeep is how many passes fnd_coverage_run keeps (the newest).
+const coverageKeep = 30
+
+// Coverage is the decision coverage of the last match pass: the one this service ran, else the newest stored (a pass before the box
+// restarted); false (every count 0) when there is none.
+func (s *Service) Coverage(ctx context.Context) (Coverage, bool, error) {
+	if c, ok := s.covers.get(); ok {
+		return c, true, nil
+	}
+	none, _ := s.covers.get()
+	var at, raw string
+	err := s.rd(ctx).QueryRowContext(ctx, `SELECT ran_at, counts FROM fnd_coverage_run ORDER BY id DESC LIMIT 1`).Scan(&at, &raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return none, false, nil
+	}
+	if err != nil {
+		return none, false, fmt.Errorf("findings: reading the last coverage: %w", err)
+	}
+	c := none
+	t, err := parseTS(at)
+	if err != nil || json.Unmarshal([]byte(raw), &c) != nil {
+		return none, false, nil // an unreadable row: as if none (the next pass writes a new one)
+	}
+	c.At = t
+	for i := range c.Possible { // a row stored before details were kept: its cause is the undecided reason itself, with no details
+		if c.Possible[i].Details == nil {
+			c.Possible[i].Details = []CoverageDetail{}
+		}
+	}
+	return c, true, nil
+}
+
+// storeCoverage records the coverage of a pass (fnd_coverage_run) and keeps the newest coverageKeep.
+func (s *Service) storeCoverage(ctx context.Context) error {
+	c, ok := s.covers.get()
+	if !ok {
+		return nil
+	}
+	at := c.At
+	c.At = time.Time{}
+	b, err := json.Marshal(struct {
+		Coverage
+		At struct{} `json:"at,omitzero"`
+	}{Coverage: c})
+	if err != nil {
+		return fmt.Errorf("findings: coverage counts: %w", err)
+	}
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_coverage_run (ran_at, counts) VALUES (?, ?)`, store.FormatTS(at), string(b)); err != nil {
+			return fmt.Errorf("findings: storing the coverage: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_coverage_run WHERE id NOT IN (SELECT id FROM fnd_coverage_run ORDER BY id DESC LIMIT ?)`, coverageKeep); err != nil {
+			return fmt.Errorf("findings: pruning coverage runs: %w", err)
+		}
+		return nil
+	})
+}
+
+// pairState is what decided one (line, CVE) pair, or why it is undecided.
+type pairState struct {
+	by       string // the deciding source; "" when undecided
+	affected bool
+	cause    string // undecided: why (PossibleCause, or an unnamed class)
+	detail   string // undecided with a question: the matcher's own reason (coverDetail)
+	// gate: for a pair decided not affected by a proof or ruled out, the closing gate's answer in shadow (gateWould), its cause and
+	// the producer of the step that decided it; "" otherwise. exploited: some exploitation signal names the CVE (Vuln.exploited).
+	gate, gateCause, gateBy string
+	exploited               bool
+	// noFix: decided by CoverageDistroNoFix, the distribution's reason (NoFixReasons), and kernel whether the line is the device's
+	// running kernel; "" and false otherwise
+	noFix  string
+	kernel bool
+}
+
+// coverOf counts device dm.a's pairs and lines from the readings of its match (dm, every entry read) and its findings and questions as
+// the pass's write left them (rows), with what the possible CVEs of those questions are read from (in: the same as the lists).
+func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
+	state, linked := pairStates(dm, rows, in)
+	d := deviceCover{decided: map[string][2]int{}, possible: map[causeDetail]int{}, identity: map[string]int{}}
+	for _, st := range state {
+		switch {
+		case st.by != "" && st.affected:
+			n := d.decided[st.by]
+			d.decided[st.by] = [2]int{n[0] + 1, n[1]}
+			if st.noFix != "" {
+				if d.noFix == nil {
+					d.noFix = map[string][2]int{}
+				}
+				k := d.noFix[st.noFix]
+				k[0]++
+				if st.kernel {
+					k[1]++
+				}
+				d.noFix[st.noFix] = k
+			}
+		case st.by != "":
+			n := d.decided[st.by]
+			d.decided[st.by] = [2]int{n[0], n[1] + 1}
+		default:
+			d.possible[causeDetail{st.cause, st.detail}]++
+		}
+	}
+	counted := map[string]bool{}
+	for i, s := range dm.sws { // the first row of a line is its effective reading
+		if s.ID == "" || counted[s.ID] {
+			continue
+		}
+		counted[s.ID] = true
+		d.lines++
+		m := identityOf(s, dm.infos[i], linked[storedLine(s.ID)])
+		d.identity[m]++
+		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily || m == IdentityMetadata) {
+			if d.byAI == nil {
+				d.byAI = map[nameKey]bool{}
+			}
+			d.byAI[nameKey{p.Publisher, p.Name}] = true
+		}
+		if ask, ok := unlinkedOf(s, dm.infos[i], m); ok {
+			if d.unlinked == nil {
+				d.unlinked = map[nameKey]identityAsk{}
+			}
+			if _, ok := d.unlinked[ask.key]; !ok {
+				d.unlinked[ask.key] = ask
+			}
+		}
+	}
+	d.gate = gateCounts(state)
+	return d
+}
+
+// pairStates is the state of every pair of device dm.a, by lineKey, and the lines (stored id) with a related pair.
+func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool) {
+	related := map[string]string{}     // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
+	proofs := map[string]string{}      // lineKey -> the source of the proof of "not affected"
+	ruledOut := map[string]string{}    // lineKey -> the source of the rows that name another product (no proof)
+	var shadows map[string]*pairShadow // lineKey -> what the closing gate reads from the steps that decided it (Match.gate); nil when off
+	linked := map[string]bool{}        // stored line id -> the line has a related pair
+	noFix := map[string]noFixWord{}    // lineKey -> the distribution's "affected, no fix yet" that decides it (class DistroNoFixYet)
+	seen := make(map[string]bool, len(dm.vulns))
+	for vi, v := range dm.vulns {
+		if !ValidCVE(v.CVE) || seen[v.CVE] {
+			continue
+		}
+		seen[v.CVE] = true
+		e := dm.read(vi)
+		k := 0 // the next proof of e.provedEach: they come in the order of the outNotAffected rows
+		for _, o := range e.outs {
+			s := dm.sws[o.row]
+			line := storedLine(s.ID)
+			key := lineKey(v.CVE, line)
+			if related[key] == "" {
+				related[key] = CoverageOtherDropped
+			}
+			linked[line] = true
+			if o.gate != nil && (o.out == outNotAffected || o.out == outRuledOut) {
+				if shadows == nil {
+					shadows = map[string]*pairShadow{}
+				}
+				sh := shadows[key]
+				if sh == nil {
+					sh = &pairShadow{row: o.row, v: vi}
+					shadows[key] = sh
+				}
+				sh.steps = append(sh.steps, o.gate)
+			}
+			switch o.out {
+			case outNotAffected:
+				if k < len(e.provedEach) {
+					if _, ok := proofs[key]; !ok {
+						proofs[key] = proofBy(dm.a, s, dm.infos[o.row], v, e.provedEach[k])
+					}
+					k++
+				}
+			case outRuledOut:
+				if _, ok := ruledOut[key]; !ok {
+					ruledOut[key] = v.rangeOrigin()
+				}
+			}
+		}
+		// A row only its chosen product reached (the AI's or its package metadata's), whose reading of that product the guard set aside:
+		// related, undecided until a person confirms the product (identity_unproven).
+		for _, i := range e.weak {
+			line := storedLine(dm.sws[i].ID)
+			if key := lineKey(v.CVE, line); related[key] == "" {
+				related[key] = CauseIdentityUnproven
+			}
+			linked[line] = true
+		}
+		// A row the entry's key or its rows name, that the matcher read and left with nothing (a record row it cannot read, a
+		// distribution's package its data has no word on): the catalogue relates it all the same, undecided.
+		reached := make(map[int]bool, len(e.outs))
+		for _, o := range e.outs {
+			reached[o.row] = true
+		}
+		cand := dm.namedRows[vi]
+		ek := keyOf(v)
+		if v.Vendor != "" || v.Product != "" {
+			cand = dm.allRows
+		}
+		for _, i := range cand {
+			s := dm.sws[i]
+			// a row the record names, or one its distribution's data speaks for (a CVE only the distribution lists for its package)
+			if reached[i] || s.Guess || !keyedBy(dm.keys[i], ek) && (!dm.named[i][vi] || !recordNames(s, dm.infos[i], v) && !distroSpeaks(dm.infos[i], v)) {
+				continue
+			}
+			line, class := storedLine(s.ID), CoverageOtherRecordUnread
+			if in := dm.infos[i]; in.pkgBuilt() && !upstreamJudges(in, v) {
+				// only its distribution's word may decide it: decided "affected, no fix yet" (DistroNoFixYet), or why it has no word
+				if c := distroSilence(in, v); c != "" {
+					class = c
+				} else if _, ok := distroVerdict(in, v); !ok {
+					class = CoverageOtherDistroSilent
+				}
+			}
+			// the distribution's "affected, no fix yet" on one reading of the line decides it, whatever another reading's silence
+			if key := lineKey(v.CVE, line); related[key] == "" || class == DistroNoFixYet {
+				related[key] = class
+				if class == DistroNoFixYet {
+					noFix[key] = noFixOf(s, dm.infos[i], v)
+				}
+			}
+			linked[line] = true
+		}
+	}
+	state := map[string]pairState{}
+	for _, f := range rows.findings {
+		if f.Detected {
+			state[lineKey(f.CVE, f.SoftwareID)] = pairState{by: cmp.Or(f.RangeOrigin, RangeNVD), affected: true}
+			linked[f.SoftwareID] = true
+		}
+	}
+	ask := func(q Question, cve string) {
+		key := lineKey(cve, q.SoftwareID)
+		if _, ok := state[key]; ok || cve == "" {
+			return
+		}
+		linked[q.SoftwareID] = true
+		if q.Answer != "" {
+			state[key] = pairState{by: RangePerson, affected: q.Answer == AnswerAffected}
+			return
+		}
+		// as the lists read it: settled from the vendor's advisory the box read itself (an AI reading never settles), else possible
+		// with its cause (PossibleCause)
+		it := possibleItemOf(q, cve, in)
+		if it.State == PossibleSettled {
+			state[key] = pairState{by: RangeAdvisory}
+			return
+		}
+		state[key] = pairState{cause: PossibleCause(it, in.rs), detail: coverDetail(q)}
+	}
+	for _, q := range rows.questions {
+		switch {
+		case q.Kind == QuestionNothingToCheck:
+		case q.CVE != "":
+			ask(q, q.CVE)
+		default:
+			for _, c := range q.Detail.CVEList {
+				ask(q, c)
+			}
+		}
+	}
+	for key, class := range related {
+		if _, ok := state[key]; ok {
+			continue
+		}
+		switch {
+		case class == DistroNoFixYet: // the distribution says affected and has no fix: decided, raised once a fix or an exploitation signal comes;
+			// another installation's proof does not close it
+			state[key] = pairState{by: CoverageDistroNoFix, affected: true, noFix: noFix[key].reason, kernel: noFix[key].kernel}
+		case proofs[key] != "":
+			state[key] = shadows[key].on(dm, pairState{by: proofs[key]})
+		case ruledOut[key] != "":
+			state[key] = shadows[key].on(dm, pairState{by: ruledOut[key]})
+		default: // reached, and neither a finding, a question nor a proof
+			state[key] = pairState{cause: class}
+		}
+	}
+	return state, linked
+}
+
+// pairShadow is the steps that decided one pair "not affected" or "ruled out" (their Match.gate), with the first row that reached it
+// and the entry.
+type pairShadow struct {
+	row, v int
+	steps  []*gateShadow
+}
+
+// on is st with the closing gate's answer in shadow; st itself when no step recorded one.
+func (sh *pairShadow) on(dm *devMatch, st pairState) pairState {
+	if sh == nil {
+		return st
+	}
+	v := dm.vulns[sh.v]
+	var c GateCause
+	st.gate, c, st.gateBy = gateWould(dm.a, dm.sws[sh.row], dm.infos[sh.row], v, sh.steps)
+	st.gateCause, st.exploited = string(c), v.exploited()
+	return st
+}
+
+// gateCounts counts the gate's answers in shadow of the pairs of state.
+func gateCounts(state map[string]pairState) map[gateCount]int {
+	var out map[gateCount]int // nil when no pair has one (the shadow is off)
+	for _, st := range state {
+		if st.gate != "" {
+			if out == nil {
+				out = map[gateCount]int{}
+			}
+			out[gateCount{by: st.by, producer: st.gateBy, would: st.gate, cause: st.gateCause, exploited: st.exploited}]++
+		}
+	}
+	return out
+}
+
+// coverDetail is the matcher's own reason a question's CVE is undecided: its Undecided.Reason, else the question's kind (a question the
+// matcher asks for an input, such as the version, carries no reason).
+func coverDetail(q Question) string {
+	if u := q.Detail.Undecided; u != nil && u.Reason != "" {
+		return u.Reason
+	}
+	return string(q.Kind)
+}
+
+// recordNames says a row of v names the product of the line read as in (its CPE, its name or an alias), whatever versions it gives,
+// as the matcher reads the rows that name a line (rowEntries): an entry about another line of the product (Edge Legacy's on a
+// Chromium Edge, a row about no version beside versioned rows of the product) does not concern the line, so the pair is not related.
+func recordNames(s Software, in swInfo, v Vuln) bool {
+	return len(rowEntries(s, in, v)) > 0
+}
+
+// identityOf is how the box knows what product line s is: its source states it, the catalogue names it, its package metadata or the
+// customer's AI chose it, or its own name reaches a record (linked: a pair of the line is related), else none.
+func identityOf(s Software, in swInfo, linked bool) string {
+	switch {
+	case in.hasCPE || in.pkgBuilt():
+		return IdentityStated
+	case len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) > 0:
+		return IdentityCatalogue
+	case s.AIProduct != nil:
+		return s.AIProduct.method()
+	case linked:
+		return IdentityRecord
+	}
+	return IdentityNone
+}
+
+// proofBy is the source of a proof m that row s of device a is not affected by v, as resolve names the origin of a finding.
+func proofBy(a Asset, s Software, in swInfo, v Vuln, m Match) string {
+	switch {
+	case m.pkgFixed:
+		return RangeDistro
+	case m.why != "":
+		return CoveragePlatformList
+	}
+	if d, ok := distroVerdict(in, v); ok {
+		if d.kind == distroReleasedAfter { // counted apart: a release published after every fix, not a row about it
+			return ReasonReleasedAfterFix
+		}
+		return RangeDistro
+	}
+	if lineJudge(a, s, in, v).decides() {
+		return RangeVendorLine
+	}
+	if r, ok := schemeJudge(a, s, in, v); ok && r.origin != "" {
+		return r.origin
+	}
+	return v.rangeOrigin()
+}
+
+// rowOut is one row an entry reached and how (entryRead.outs), with what the closing gate reads from a "not affected" or a "ruled
+// out" (Match.gate).
+type rowOut struct {
+	row  int
+	out  outcome
+	gate *gateShadow
+}
+
+// causeInputsOf is what the possible CVEs of questions qs are read from in the coverage of a pass, as the lists read them.
+func (s *Service) causeInputsOf(ctx context.Context, qs []Question, exploited map[string]bool) (causeInputs, error) {
+	checks, err := checksFor(ctx, s.rd(ctx), qs)
+	if err != nil {
+		return causeInputs{}, err
+	}
+	readings, err := readingsFor(ctx, s.rd(ctx), qs)
+	if err != nil {
+		return causeInputs{}, err
+	}
+	return causeInputs{checks: checks, readings: readings, exploited: exploited, unread: s.unreadKeys(), rs: s.ReadState(ctx), now: s.now()}, nil
+}

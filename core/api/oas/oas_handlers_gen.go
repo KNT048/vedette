@@ -1139,6 +1139,132 @@ func (s *Server) handleAiGetAiActivityVerifyRequest(args [0]string, argsEscaped 
 	}
 }
 
+// handleAiGetAiAskConnectionsRequest handles ai_get_ai_ask_connections operation.
+//
+// Connections outside the network that Ask may use, each only after an administrator allows it.
+//
+// GET /ai/ask/connections
+func (s *Server) handleAiGetAiAskConnectionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: AiGetAiAskConnectionsOperation,
+			ID:   "ai_get_ai_ask_connections",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, AiGetAiAskConnectionsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *AiGetAiAskConnectionsOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    AiGetAiAskConnectionsOperation,
+			OperationSummary: "Connections outside the network that Ask may use, each only after an administrator allows it",
+			OperationID:      "ai_get_ai_ask_connections",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *AiGetAiAskConnectionsOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.AiGetAiAskConnections(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.AiGetAiAskConnections(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeAiGetAiAskConnectionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleAiGetAiAsksRequest handles ai_get_ai_asks operation.
 //
 // Recent "Ask your data" questions.
@@ -5035,6 +5161,162 @@ func (s *Server) handleAiPutAiActivitySettingsRequest(args [0]string, argsEscape
 	}
 }
 
+// handleAiPutAiAskConnectionsIDRequest handles ai_put_ai_ask_connections_id operation.
+//
+// Allow or forbid Ask to use one connection outside the network.
+//
+// PUT /ai/ask/connections/{id}
+func (s *Server) handleAiPutAiAskConnectionsIDRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: AiPutAiAskConnectionsIDOperation,
+			ID:   "ai_put_ai_ask_connections_id",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, AiPutAiAskConnectionsIDOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeAiPutAiAskConnectionsIDParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeAiPutAiAskConnectionsIDRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *AiPutAiAskConnectionsIDOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    AiPutAiAskConnectionsIDOperation,
+			OperationSummary: "Allow or forbid Ask to use one connection outside the network",
+			OperationID:      "ai_put_ai_ask_connections_id",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *AiPutAiAskConnectionsIDReq
+			Params   = AiPutAiAskConnectionsIDParams
+			Response = *AiPutAiAskConnectionsIDOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackAiPutAiAskConnectionsIDParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.AiPutAiAskConnectionsID(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.AiPutAiAskConnectionsID(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeAiPutAiAskConnectionsIDResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleAiPutAiAssignmentsRequest handles ai_put_ai_assignments operation.
 //
 // Save job assignments and the "internal data only to internal profiles" rule.
@@ -5178,7 +5460,8 @@ func (s *Server) handleAiPutAiAssignmentsRequest(args [0]string, argsEscaped boo
 
 // handleAiPutAiConfigRequest handles ai_put_ai_config operation.
 //
-// Save token tier, shared monthly budget and PII redaction.
+// Save token tier, shared monthly budget, PII redaction and the automatic reading of vendor advisories
+// (on or off, calls a day).
 //
 // PUT /ai/config
 func (s *Server) handleAiPutAiConfigRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5262,7 +5545,7 @@ func (s *Server) handleAiPutAiConfigRequest(args [0]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    AiPutAiConfigOperation,
-			OperationSummary: "Save token tier, shared monthly budget and PII redaction",
+			OperationSummary: "Save token tier, shared monthly budget, PII redaction and the automatic reading of vendor advisories (on or off, calls a day)",
 			OperationID:      "ai_put_ai_config",
 			Body:             request,
 			RawBody:          rawBody,
@@ -8415,7 +8698,7 @@ func (s *Server) handleCoreGetCoreDataRestoreRunRequest(args [0]string, argsEsca
 
 // handleCoreGetCoreGeneralRequest handles core_get_core_general operation.
 //
-// Organization name and time zone.
+// Organization name and the box's time zone, and whether the operating system uses that zone too.
 //
 // GET /core/general
 func (s *Server) handleCoreGetCoreGeneralRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8484,7 +8767,7 @@ func (s *Server) handleCoreGetCoreGeneralRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CoreGetCoreGeneralOperation,
-			OperationSummary: "Organization name and time zone",
+			OperationSummary: "Organization name and the box's time zone, and whether the operating system uses that zone too",
 			OperationID:      "core_get_core_general",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -9205,7 +9488,7 @@ func (s *Server) handleCoreGetCoreOidcRequest(args [0]string, argsEscaped bool, 
 
 // handleCoreGetCorePrivacyRequest handles core_get_core_privacy operation.
 //
-// The 14 data flows leaving the box and the verbatim anonymous-signal payload.
+// The data flows leaving the box and the verbatim anonymous-signal payload.
 //
 // GET /core/privacy
 func (s *Server) handleCoreGetCorePrivacyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9274,7 +9557,7 @@ func (s *Server) handleCoreGetCorePrivacyRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CoreGetCorePrivacyOperation,
-			OperationSummary: "The 14 data flows leaving the box and the verbatim anonymous-signal payload",
+			OperationSummary: "The data flows leaving the box and the verbatim anonymous-signal payload",
 			OperationID:      "core_get_core_privacy",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -10856,7 +11139,8 @@ func (s *Server) handleCorePatchCoreAccountRequest(args [0]string, argsEscaped b
 
 // handleCorePatchCorePrivacyRequest handles core_patch_core_privacy operation.
 //
-// Turn the anonymous signal and update checks on/off.
+// Turn the anonymous signal, update checks and the shared research (send, receive, relay address)
+// on/off.
 //
 // PATCH /core/privacy
 func (s *Server) handleCorePatchCorePrivacyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10940,7 +11224,7 @@ func (s *Server) handleCorePatchCorePrivacyRequest(args [0]string, argsEscaped b
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CorePatchCorePrivacyOperation,
-			OperationSummary: "Turn the anonymous signal and update checks on/off",
+			OperationSummary: "Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off",
 			OperationID:      "core_patch_core_privacy",
 			Body:             request,
 			RawBody:          rawBody,
@@ -13885,6 +14169,321 @@ func (s *Server) handleCorePostCoreDataRestoreRequest(args [0]string, argsEscape
 	}
 }
 
+// handleCorePostCoreDataRestoreFileRequest handles core_post_core_data_restore_file operation.
+//
+// Restore from a file, step 2: restore the uploaded backup as this box's data. As a restore of a kept
+// backup: 409 confirm_required without confirm_data_loss: true, then the current password (400
+// wrong_password, counted like a failed sign-in, 429 rate_limited) and, when two-step sign-in is on, a
+// fresh code (400 code_required / invalid_code); core first takes a copy of the current data, kept as
+// a pre_restore backup and put back by the helper when the restored data does not start. The saved
+// secrets come back with the key inside a protected file (key_included), with this box's own key when
+// it opens them (box_key), or with key (the key file of the box the backup comes from, base64: 400
+// invalid_key when not 32 bytes, 400 wrong_key when it opens none of them); otherwise
+// confirm_without_key: true is required (409 confirm_required). Everything is checked before anything
+// changes. 404 upload_unknown when the upload is gone (older than an hour); 409 busy, low_disk,
+// schema_newer, not_appliance as for a restore.
+//
+// POST /core/data/restore/file
+func (s *Server) handleCorePostCoreDataRestoreFileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CorePostCoreDataRestoreFileOperation,
+			ID:   "core_post_core_data_restore_file",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CorePostCoreDataRestoreFileOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCorePostCoreDataRestoreFileRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *CorePostCoreDataRestoreFileAccepted
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CorePostCoreDataRestoreFileOperation,
+			OperationSummary: "Restore from a file, step 2: restore the uploaded backup as this box's data. As a restore of a kept backup: 409 confirm_required without confirm_data_loss: true, then the current password (400 wrong_password, counted like a failed sign-in, 429 rate_limited) and, when two-step sign-in is on, a fresh code (400 code_required / invalid_code); core first takes a copy of the current data, kept as a pre_restore backup and put back by the helper when the restored data does not start. The saved secrets come back with the key inside a protected file (key_included), with this box's own key when it opens them (box_key), or with key (the key file of the box the backup comes from, base64: 400 invalid_key when not 32 bytes, 400 wrong_key when it opens none of them); otherwise confirm_without_key: true is required (409 confirm_required). Everything is checked before anything changes. 404 upload_unknown when the upload is gone (older than an hour); 409 busy, low_disk, schema_newer, not_appliance as for a restore",
+			OperationID:      "core_post_core_data_restore_file",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *CorePostCoreDataRestoreFileReq
+			Params   = struct{}
+			Response = *CorePostCoreDataRestoreFileAccepted
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CorePostCoreDataRestoreFile(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CorePostCoreDataRestoreFile(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCorePostCoreDataRestoreFileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCorePostCoreDataRestoreUploadRequest handles core_post_core_data_restore_upload operation.
+//
+// Restore from a file, step 1: upload a backup downloaded from Settings -> Data (the .tar.gz, or the
+// password-protected .tar.gz.age with X-Backup-Password, as the body). The box checks the file as the
+// first-run upload does (400 not_a_backup: not a Vedette backup, damaged, or of a box never set up;
+// 409 schema_newer: made by a newer Vedette), keeps it for an hour (one upload at a time: a new one
+// replaces it) and says what it holds and whether the saved secrets come back (key_included: the key
+// inside the protected file opens them; box_key: this box's own key opens them). Nothing on the box
+// changes. A wrong password is 400 wrong_backup_password, counted like a wrong setup code (429
+// rate_limited); a protected file without one 409 backup_password_required. 409 busy while another
+// upload is checked or a restore or update runs, 409 low_disk, 409 not_appliance, 413 over 4 GiB.
+//
+// POST /core/data/restore/upload
+func (s *Server) handleCorePostCoreDataRestoreUploadRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CorePostCoreDataRestoreUploadOperation,
+			ID:   "core_post_core_data_restore_upload",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, CorePostCoreDataRestoreUploadOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeCorePostCoreDataRestoreUploadParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCorePostCoreDataRestoreUploadRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *CorePostCoreDataRestoreUploadOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CorePostCoreDataRestoreUploadOperation,
+			OperationSummary: "Restore from a file, step 1: upload a backup downloaded from Settings -> Data (the .tar.gz, or the password-protected .tar.gz.age with X-Backup-Password, as the body). The box checks the file as the first-run upload does (400 not_a_backup: not a Vedette backup, damaged, or of a box never set up; 409 schema_newer: made by a newer Vedette), keeps it for an hour (one upload at a time: a new one replaces it) and says what it holds and whether the saved secrets come back (key_included: the key inside the protected file opens them; box_key: this box's own key opens them). Nothing on the box changes. A wrong password is 400 wrong_backup_password, counted like a wrong setup code (429 rate_limited); a protected file without one 409 backup_password_required. 409 busy while another upload is checked or a restore or update runs, 409 low_disk, 409 not_appliance, 413 over 4 GiB",
+			OperationID:      "core_post_core_data_restore_upload",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "X-Backup-Password",
+					In:   "header",
+				}: params.XBackupPassword,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = CorePostCoreDataRestoreUploadReq
+			Params   = CorePostCoreDataRestoreUploadParams
+			Response = *CorePostCoreDataRestoreUploadOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCorePostCoreDataRestoreUploadParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CorePostCoreDataRestoreUpload(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CorePostCoreDataRestoreUpload(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeCorePostCoreDataRestoreUploadResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCorePostCoreMcpTokensRequest handles core_post_core_mcp_tokens operation.
 //
 // Create a read-only token by scope; returns the full token once. At most 10 tokens (400 too_many).
@@ -16699,7 +17298,8 @@ func (s *Server) handleCorePutCoreConnectionsIDRequest(args [1]string, argsEscap
 
 // handleCorePutCoreGeneralRequest handles core_put_core_general operation.
 //
-// Save organization name and time zone.
+// Save organization name and the box's time zone: the schedules move with it and the box sets the
+// operating system to it (os_time_zone says how that went; the save stands either way).
 //
 // PUT /core/general
 func (s *Server) handleCorePutCoreGeneralRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -16783,7 +17383,7 @@ func (s *Server) handleCorePutCoreGeneralRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CorePutCoreGeneralOperation,
-			OperationSummary: "Save organization name and time zone",
+			OperationSummary: "Save organization name and the box's time zone: the schedules move with it and the box sets the operating system to it (os_time_zone says how that went; the save stands either way)",
 			OperationID:      "core_put_core_general",
 			Body:             request,
 			RawBody:          rawBody,
@@ -21392,7 +21992,7 @@ func (s *Server) handleExposurePatchExposureTreeIDRequest(args [1]string, argsEs
 //
 // "Detect now": the box asks three public "what is my IP" services (checkip.amazonaws.com,
 // icanhazip.com, ifconfig.me/ip) over several rounds of new connections, accepts an IP only when at
-// least two of the three agree in a round, and adds or renews (30 days from now) every IP that passed,
+// least two of the three agree in a round, and adds or renews (90 days from now) every IP that passed,
 // except those on the Ignored list, so several egress IPs behind a load balancer are all found. Takes
 // no IP input; refuses private, reserved and CGNAT results (400 not_public when none is public); 502
 // unreachable when no round gave an IP (no service answered, or they did not agree); rate limited to
@@ -21465,7 +22065,7 @@ func (s *Server) handleExposurePostExposureBoxIPVerifyRequest(args [0]string, ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePostExposureBoxIPVerifyOperation,
-			OperationSummary: "\"Detect now\": the box asks three public \"what is my IP\" services (checkip.amazonaws.com, icanhazip.com, ifconfig.me/ip) over several rounds of new connections, accepts an IP only when at least two of the three agree in a round, and adds or renews (30 days from now) every IP that passed, except those on the Ignored list, so several egress IPs behind a load balancer are all found. Takes no IP input; refuses private, reserved and CGNAT results (400 not_public when none is public); 502 unreachable when no round gave an IP (no service answered, or they did not agree); rate limited to 10 attempts per hour",
+			OperationSummary: "\"Detect now\": the box asks three public \"what is my IP\" services (checkip.amazonaws.com, icanhazip.com, ifconfig.me/ip) over several rounds of new connections, accepts an IP only when at least two of the three agree in a round, and adds or renews (90 days from now) every IP that passed, except those on the Ignored list, so several egress IPs behind a load balancer are all found. Takes no IP input; refuses private, reserved and CGNAT results (400 not_public when none is public); 502 unreachable when no round gave an IP (no service answered, or they did not agree); rate limited to 10 attempts per hour",
 			OperationID:      "exposure_post_exposure_box_ip_verify",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -21940,9 +22540,10 @@ func (s *Server) handleExposurePostExposureScanStopRequest(args [0]string, argsE
 // /.well-known/vedette-verify.txt on the IP (http or https, no redirect off the IP, the ACME HTTP-01
 // model), or forward-confirmed reverse DNS (its PTR is a name under a domain this box has proved, and
 // that name resolves back to the IP). An A record of a proved domain pointing at the IP is not proof.
-// The proof lasts 30 days and the box checks it again by itself (expires_at, next_check_at). 400
-// ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an address on the Ignored
-// list. The IP the box finds as its own egress address is added by detection, not here.
+// The proof lasts 90 days from its last pass and the box checks it again by itself (expires_at,
+// next_check_at). 400 ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an
+// address on the Ignored list. The IP the box finds as its own egress address is added by detection,
+// not here.
 //
 // POST /exposure/targets
 func (s *Server) handleExposurePostExposureTargetsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22026,7 +22627,7 @@ func (s *Server) handleExposurePostExposureTargetsRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePostExposureTargetsOperation,
-			OperationSummary: "Add a target (changes scan scope): a domain, or a public IPv4 address typed in. kind is domain or ip; left out, an IPv4 address is an IP and anything else a domain. A typed IP is accepted into the list at once and is never scanned, nor sent to Shodan, until it is proved: a token file at /.well-known/vedette-verify.txt on the IP (http or https, no redirect off the IP, the ACME HTTP-01 model), or forward-confirmed reverse DNS (its PTR is a name under a domain this box has proved, and that name resolves back to the IP). An A record of a proved domain pointing at the IP is not proof. The proof lasts 30 days and the box checks it again by itself (expires_at, next_check_at). 400 ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an address on the Ignored list. The IP the box finds as its own egress address is added by detection, not here",
+			OperationSummary: "Add a target (changes scan scope): a domain, or a public IPv4 address typed in. kind is domain or ip; left out, an IPv4 address is an IP and anything else a domain. A typed IP is accepted into the list at once and is never scanned, nor sent to Shodan, until it is proved: a token file at /.well-known/vedette-verify.txt on the IP (http or https, no redirect off the IP, the ACME HTTP-01 model), or forward-confirmed reverse DNS (its PTR is a name under a domain this box has proved, and that name resolves back to the IP). An A record of a proved domain pointing at the IP is not proof. The proof lasts 90 days from its last pass and the box checks it again by itself (expires_at, next_check_at). 400 ip_not_allowed for a private, reserved or IPv6 address, 400 bad_value for an address on the Ignored list. The IP the box finds as its own egress address is added by detection, not here",
 			OperationID:      "exposure_post_exposure_targets",
 			Body:             request,
 			RawBody:          rawBody,
@@ -22089,12 +22690,11 @@ func (s *Server) handleExposurePostExposureTargetsRequest(args [0]string, argsEs
 // checks the open TCP ports that scan found, and its outcome replaces that step in the same snapshot;
 // the other results are kept. Answers at once with 202 and the run (openvas_only, phase greenbone);
 // the page polls GET /exposure/scan and can stop it. The same refusals as Scan now come first (409
-// not_verified, expired, ip_not_current; 400 commitment_required when the target has no current
-// commitment; 400 out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400
-// bad_value for a domain (run its deep scan again), 409 nothing_to_rerun when the newest scan has no
-// such step or started more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now
-// (off, starting, loading its feed, testing terms not accepted). Every attempt is audited as
-// exposure.scan.
+// not_verified, expired; 400 commitment_required when the target has no current commitment; 400
+// out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400 bad_value for a domain
+// (run its deep scan again), 409 nothing_to_rerun when the newest scan has no such step or started
+// more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now (off, starting, loading
+// its feed, testing terms not accepted). Every attempt is audited as exposure.scan.
 //
 // POST /exposure/targets/{id}/openvas
 func (s *Server) handleExposurePostExposureTargetsIDOpenvasRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22173,7 +22773,7 @@ func (s *Server) handleExposurePostExposureTargetsIDOpenvasRequest(args [1]strin
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePostExposureTargetsIDOpenvasOperation,
-			OperationSummary: "Run OpenVAS again, on its own, for the newest scan of a public IP of this box, started less than 24 hours ago, whose OpenVAS step started and did not finish (stopped, cut by a restart, failed, or ended by OpenVAS before it found anything: findings it had are kept until a new deep scan). It checks the open TCP ports that scan found, and its outcome replaces that step in the same snapshot; the other results are kept. Answers at once with 202 and the run (openvas_only, phase greenbone); the page polls GET /exposure/scan and can stop it. The same refusals as Scan now come first (409 not_verified, expired, ip_not_current; 400 commitment_required when the target has no current commitment; 400 out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400 bad_value for a domain (run its deep scan again), 409 nothing_to_rerun when the newest scan has no such step or started more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now (off, starting, loading its feed, testing terms not accepted). Every attempt is audited as exposure.scan",
+			OperationSummary: "Run OpenVAS again, on its own, for the newest scan of a public IP of this box, started less than 24 hours ago, whose OpenVAS step started and did not finish (stopped, cut by a restart, failed, or ended by OpenVAS before it found anything: findings it had are kept until a new deep scan). It checks the open TCP ports that scan found, and its outcome replaces that step in the same snapshot; the other results are kept. Answers at once with 202 and the run (openvas_only, phase greenbone); the page polls GET /exposure/scan and can stop it. The same refusals as Scan now come first (409 not_verified, expired; 400 commitment_required when the target has no current commitment; 400 out_of_scope; 409 busy, also while OpenVAS runs; 429 rate_limited), then 400 bad_value for a domain (run its deep scan again), 409 nothing_to_rerun when the newest scan has no such step or started more than 24 hours ago, 503 scanner_unavailable when OpenVAS cannot scan now (off, starting, loading its feed, testing terms not accepted). Every attempt is audited as exposure.scan",
 			OperationID:      "exposure_post_exposure_targets_id_openvas",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -22384,34 +22984,36 @@ func (s *Server) handleExposurePostExposureTargetsIDOutsideRequest(args [1]strin
 //
 // Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in
 // the background and the page polls GET /exposure/scan. The checks below still answer synchronously.
-// 409 when not verified, verification expired or the DNS TXT record is gone (re-checked right before
-// the scan); 409 proof_missing when the proof of a typed IP is not found now (looked for again right
-// before the scan); 409 ip_not_current when an IP is no longer the one the box goes out through (the
-// latest check, or a fresh full check just before the scan, must see it); 400 commitment_required when
-// the commitment is missing and the caller is an operator (an administrator must run the first scan).
-// For an administrator that first scan IS the confirmation: it needs two-step sign-in on the account
-// (403 twofa_required otherwise) and `notice_version` of the sentence shown next to the button (400
-// commitment_required when left out, 409 notice_changed when it is not the current one); the
-// commitment is then recorded with who, when and that exact sentence, and the scan goes on. A target
-// whose commitment is of the current sentence records nothing again; one of an older sentence is asked
-// again once: it counts as missing (operators get 400 commitment_required "the confirmation text
-// changed"), a request without notice_version gets 409 notice_changed, and the administrator's press
-// replaces it. After those checks the scan module's runner does the scan (it follows this module's
-// switch, so the Vulnerability scans module may be off): ports and pages are scanned on the box's own
-// verified public IPs and on a typed public IP while its proof is found (looked for again right
-// before, one live result reused for 5 minutes); a domain's names from certificate transparency, its
-// MX and NS records and a list of common names (looked up through the box's DNS resolver) are listed
-// with the kind of each address (INV-27) and get one GET of / by name on ports 80 and 443; the deep
-// steps beyond that go to the box's own address, and to a typed IP or an address of a domain through
-// the executors' own fence. 409 module_off while the External exposure module is off. While another
-// scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status queued and
-// the queue, the checks above run again right before it starts, and GET /exposure/scan lists it until
-// then (409 busy only for the target whose scan runs now). 429 rate_limited within 10 minutes of the
-// target's last scan. Failures that come while the scan runs (400 too_many when the domain has more
-// than 300 names in the logs; 502 unreachable when the certificate-transparency search (crt.sh) does
-// not answer or the scan does not finish within 5 minutes; module_off when the module is switched off
-// meanwhile) end the run as status failed with that code and text, and nothing is saved. Every attempt
-// is audited.
+// 409 not_verified when never proved or the proof was withdrawn, 409 expired when the proof has not
+// passed for 90 days. Right before the scan the proof is looked for again (a domain's TXT record, a
+// typed IP's file or name, a fresh full check that the box goes out through its own IP): found renews
+// it for 90 days; not found is recorded in last_check as a warning and the scan goes on while the
+// proof is inside its 90 days; 400 commitment_required when the commitment is missing and the caller
+// is an operator (an administrator must run the first scan). For an administrator that first scan IS
+// the confirmation: it needs two-step sign-in on the account (403 twofa_required otherwise) and
+// `notice_version` of the sentence shown next to the button (400 commitment_required when left out,
+// 409 notice_changed when it is not the current one); the commitment is then recorded with who, when
+// and that exact sentence, and the scan goes on. A target whose commitment is of the current sentence
+// records nothing again; one of an older sentence is asked again once: it counts as missing (operators
+// get 400 commitment_required "the confirmation text changed"), a request without notice_version gets
+// 409 notice_changed, and the administrator's press replaces it. After those checks the scan module's
+// runner does the scan (it follows this module's switch, so the Vulnerability scans module may be
+// off): ports and pages are scanned on the box's own verified public IPs and on a typed public IP
+// while its proof is found (looked for again right before, one live result reused for 5 minutes); a
+// domain's names from certificate transparency, its MX and NS records and a list of common names
+// (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get
+// one GET of / by name on ports 80 and 443; the deep steps beyond that go to the box's own address,
+// and to a typed IP or an address of a domain through the executors' own fence. 409 module_off while
+// the External exposure module is off. While another scan runs on the box (or others wait) the scan
+// waits in the box's queue: 202 with status queued and the queue, the checks above run again right
+// before it starts, and GET /exposure/scan lists it until then (409 busy only for the target whose
+// scan runs now). 429 rate_limited within 10 minutes of the target's last scan. Failures that come
+// while the scan runs (400 too_many when the domain has more than 300 names in the logs; 502
+// unreachable when the certificate-transparency search (crt.sh) does not answer, the scan does not
+// finish within 5 minutes, or nothing of the target answered while the box could not reach the public
+// IP services either (the box's own network failed: the run is incomplete and the target keeps the
+// results of its last complete scan); module_off when the module is switched off meanwhile) end the
+// run as status failed with that code and text, and nothing is saved. Every attempt is audited.
 //
 // POST /exposure/targets/{id}/scan
 func (s *Server) handleExposurePostExposureTargetsIDScanRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22505,7 +23107,7 @@ func (s *Server) handleExposurePostExposureTargetsIDScanRequest(args [1]string, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePostExposureTargetsIDScanOperation,
-			OperationSummary: "Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in the background and the page polls GET /exposure/scan. The checks below still answer synchronously. 409 when not verified, verification expired or the DNS TXT record is gone (re-checked right before the scan); 409 proof_missing when the proof of a typed IP is not found now (looked for again right before the scan); 409 ip_not_current when an IP is no longer the one the box goes out through (the latest check, or a fresh full check just before the scan, must see it); 400 commitment_required when the commitment is missing and the caller is an operator (an administrator must run the first scan). For an administrator that first scan IS the confirmation: it needs two-step sign-in on the account (403 twofa_required otherwise) and `notice_version` of the sentence shown next to the button (400 commitment_required when left out, 409 notice_changed when it is not the current one); the commitment is then recorded with who, when and that exact sentence, and the scan goes on. A target whose commitment is of the current sentence records nothing again; one of an older sentence is asked again once: it counts as missing (operators get 400 commitment_required \"the confirmation text changed\"), a request without notice_version gets 409 notice_changed, and the administrator's press replaces it. After those checks the scan module's runner does the scan (it follows this module's switch, so the Vulnerability scans module may be off): ports and pages are scanned on the box's own verified public IPs and on a typed public IP while its proof is found (looked for again right before, one live result reused for 5 minutes); a domain's names from certificate transparency, its MX and NS records and a list of common names (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get one GET of / by name on ports 80 and 443; the deep steps beyond that go to the box's own address, and to a typed IP or an address of a domain through the executors' own fence. 409 module_off while the External exposure module is off. While another scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status queued and the queue, the checks above run again right before it starts, and GET /exposure/scan lists it until then (409 busy only for the target whose scan runs now). 429 rate_limited within 10 minutes of the target's last scan. Failures that come while the scan runs (400 too_many when the domain has more than 300 names in the logs; 502 unreachable when the certificate-transparency search (crt.sh) does not answer or the scan does not finish within 5 minutes; module_off when the module is switched off meanwhile) end the run as status failed with that code and text, and nothing is saved. Every attempt is audited",
+			OperationSummary: "Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in the background and the page polls GET /exposure/scan. The checks below still answer synchronously. 409 not_verified when never proved or the proof was withdrawn, 409 expired when the proof has not passed for 90 days. Right before the scan the proof is looked for again (a domain's TXT record, a typed IP's file or name, a fresh full check that the box goes out through its own IP): found renews it for 90 days; not found is recorded in last_check as a warning and the scan goes on while the proof is inside its 90 days; 400 commitment_required when the commitment is missing and the caller is an operator (an administrator must run the first scan). For an administrator that first scan IS the confirmation: it needs two-step sign-in on the account (403 twofa_required otherwise) and `notice_version` of the sentence shown next to the button (400 commitment_required when left out, 409 notice_changed when it is not the current one); the commitment is then recorded with who, when and that exact sentence, and the scan goes on. A target whose commitment is of the current sentence records nothing again; one of an older sentence is asked again once: it counts as missing (operators get 400 commitment_required \"the confirmation text changed\"), a request without notice_version gets 409 notice_changed, and the administrator's press replaces it. After those checks the scan module's runner does the scan (it follows this module's switch, so the Vulnerability scans module may be off): ports and pages are scanned on the box's own verified public IPs and on a typed public IP while its proof is found (looked for again right before, one live result reused for 5 minutes); a domain's names from certificate transparency, its MX and NS records and a list of common names (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get one GET of / by name on ports 80 and 443; the deep steps beyond that go to the box's own address, and to a typed IP or an address of a domain through the executors' own fence. 409 module_off while the External exposure module is off. While another scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status queued and the queue, the checks above run again right before it starts, and GET /exposure/scan lists it until then (409 busy only for the target whose scan runs now). 429 rate_limited within 10 minutes of the target's last scan. Failures that come while the scan runs (400 too_many when the domain has more than 300 names in the logs; 502 unreachable when the certificate-transparency search (crt.sh) does not answer, the scan does not finish within 5 minutes, or nothing of the target answered while the box could not reach the public IP services either (the box's own network failed: the run is incomplete and the target keeps the results of its last complete scan); module_off when the module is switched off meanwhile) end the run as status failed with that code and text, and nothing is saved. Every attempt is audited",
 			OperationID:      "exposure_post_exposure_targets_id_scan",
 			Body:             request,
 			RawBody:          rawBody,
@@ -22568,15 +23170,16 @@ func (s *Server) handleExposurePostExposureTargetsIDScanRequest(args [1]string, 
 // handleExposurePostExposureTargetsIDVerifyRequest handles exposure_post_exposure_targets_id_verify operation.
 //
 // Re-check ownership: domain = DNS TXT record; typed IP = its token file, then reverse DNS (a pass
-// renews it for 30 days; once every 30 seconds per target, and inside the box-wide bound of domain
-// checks); IP the box found = the box must currently egress through this same IP (renews it for 30
-// days). Not found is a normal answer (verified:false). Rate limited: a domain once every 30 seconds
-// per target, and a box-wide burst of 20 domain checks then one more every 10 seconds, the check of a
-// name just added included (429 rate_limited says in how many seconds the next check is allowed), an
-// IP within the 10 attempts an hour of the box. A domain already covered by the proof of another
-// target of the box (a TXT record on its registered domain covers that name and the names under it) is
-// verified with the message "Ownership already proven by the TXT record at example.com (checked 18 Nov
-// 2026, 10:00)".
+// renews it for 90 days; once every 30 seconds per target, and inside the box-wide bound of domain
+// checks); IP the box found = the box must currently egress through this same IP (renews it for 90
+// days). A domain's record found renews it for 90 days too. Not found is a normal answer
+// (verified:false) and, inside the 90 days of the last pass, a warning only. Rate limited: a domain
+// once every 30 seconds per target, and a box-wide burst of 20 domain checks then one more every 10
+// seconds, the check of a name just added included (429 rate_limited says in how many seconds the next
+// check is allowed), an IP within the 10 attempts an hour of the box. A domain already covered by the
+// proof of another target of the box (a TXT record on its registered domain covers that name and the
+// names under it) is verified with the message "Ownership already proven by the TXT record at
+// example.com (checked 18 Nov 2026, 10:00)".
 //
 // POST /exposure/targets/{id}/verify
 func (s *Server) handleExposurePostExposureTargetsIDVerifyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22655,7 +23258,7 @@ func (s *Server) handleExposurePostExposureTargetsIDVerifyRequest(args [1]string
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePostExposureTargetsIDVerifyOperation,
-			OperationSummary: "Re-check ownership: domain = DNS TXT record; typed IP = its token file, then reverse DNS (a pass renews it for 30 days; once every 30 seconds per target, and inside the box-wide bound of domain checks); IP the box found = the box must currently egress through this same IP (renews it for 30 days). Not found is a normal answer (verified:false). Rate limited: a domain once every 30 seconds per target, and a box-wide burst of 20 domain checks then one more every 10 seconds, the check of a name just added included (429 rate_limited says in how many seconds the next check is allowed), an IP within the 10 attempts an hour of the box. A domain already covered by the proof of another target of the box (a TXT record on its registered domain covers that name and the names under it) is verified with the message \"Ownership already proven by the TXT record at example.com (checked 18 Nov 2026, 10:00)\"",
+			OperationSummary: "Re-check ownership: domain = DNS TXT record; typed IP = its token file, then reverse DNS (a pass renews it for 90 days; once every 30 seconds per target, and inside the box-wide bound of domain checks); IP the box found = the box must currently egress through this same IP (renews it for 90 days). A domain's record found renews it for 90 days too. Not found is a normal answer (verified:false) and, inside the 90 days of the last pass, a warning only. Rate limited: a domain once every 30 seconds per target, and a box-wide burst of 20 domain checks then one more every 10 seconds, the check of a name just added included (429 rate_limited says in how many seconds the next check is allowed), an IP within the 10 attempts an hour of the box. A domain already covered by the proof of another target of the box (a TXT record on its registered domain covers that name and the names under it) is verified with the message \"Ownership already proven by the TXT record at example.com (checked 18 Nov 2026, 10:00)\"",
 			OperationID:      "exposure_post_exposure_targets_id_verify",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -23311,7 +23914,7 @@ func (s *Server) handleExposurePutExposureBoxIPSettingsRequest(args [0]string, a
 //
 // Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory
 // or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the
-// background (starting, then loading while it loads its feed, about 2 hours the first time). Off: no
+// background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no
 // scan uses it, its containers stop and its data is kept (502 host_error when they could not be
 // stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a
 // target whose testing terms are accepted. Audited.
@@ -23398,7 +24001,7 @@ func (s *Server) handleExposurePutExposureGreenboneRequest(args [0]string, argsE
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePutExposureGreenboneOperation,
-			OperationSummary: "Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the background (starting, then loading while it loads its feed, about 2 hours the first time). Off: no scan uses it, its containers stop and its data is kept (502 host_error when they could not be stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a target whose testing terms are accepted. Audited",
+			OperationSummary: "Turn the optional deep scan with OpenVAS on or off (off by default). On: refused with 409 low_memory or low_disk and the measured numbers below 6 GB of memory or 60 GB free; else OpenVAS starts in the background (starting, then loading while it loads its feed, 1 to 3 hours the first time). Off: no scan uses it, its containers stop and its data is kept (502 host_error when they could not be stopped). 501 not_implemented when OpenVAS is not available on this box. A scan uses it only on a target whose testing terms are accepted. Audited",
 			OperationID:      "exposure_put_exposure_greenbone",
 			Body:             request,
 			RawBody:          rawBody,
@@ -23455,15 +24058,16 @@ func (s *Server) handleExposurePutExposureGreenboneRequest(args [0]string, argsE
 
 // handleExposurePutExposureTargetsIDTermsRequest handles exposure_put_exposure_targets_id_terms operation.
 //
-// Accept the testing terms of a verified target: every scan of it is then a deep scan; disruptive adds
-// denial-of-service, password-guessing, default-password checks and exploit checks that send more than
-// a harmless read (off by default). Admin with two-step sign-in (403 twofa_required); 409
-// notice_changed when version is not the current terms_notice.version; 409 not_verified, expired or
-// ip_not_current (a paused IP); 409 shared_address for disruptive on an IP behind carrier-grade NAT
-// (terms_warning). Lowering or withdrawing them stops a scan of this target that runs above the new
-// level (ScanRun.stop_reason). Also records the Scan now commitment when the target has none of the
-// current sentence. Accepting what is accepted changes nothing. Audited (exposure.terms_accept, with
-// the flag).
+// Accept the testing terms of a verified target, one acceptance: every scan of it is then a deep scan,
+// and a scan a person starts also runs the disruptive checks (denial of service, password guessing,
+// default-password checks and exploit checks that send more than a harmless read); scheduled scans
+// never do. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not
+// the current terms_notice.version; 409 not_verified or expired (the box's own IP it does not go out
+// through now can accept them while its 90-day proof holds); 409 shared_address for the box's IP
+// behind carrier-grade NAT (terms_warning). Every refusal is logged (WARN, code and target id). Also
+// records the Scan now commitment when the target has none of the current sentence. Accepting what is
+// accepted changes nothing; over an older acceptance it replaces it. Audited (exposure.terms_accept,
+// with the flag).
 //
 // PUT /exposure/targets/{id}/terms
 func (s *Server) handleExposurePutExposureTargetsIDTermsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23557,7 +24161,7 @@ func (s *Server) handleExposurePutExposureTargetsIDTermsRequest(args [1]string, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePutExposureTargetsIDTermsOperation,
-			OperationSummary: "Accept the testing terms of a verified target: every scan of it is then a deep scan; disruptive adds denial-of-service, password-guessing, default-password checks and exploit checks that send more than a harmless read (off by default). Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not the current terms_notice.version; 409 not_verified, expired or ip_not_current (a paused IP); 409 shared_address for disruptive on an IP behind carrier-grade NAT (terms_warning). Lowering or withdrawing them stops a scan of this target that runs above the new level (ScanRun.stop_reason). Also records the Scan now commitment when the target has none of the current sentence. Accepting what is accepted changes nothing. Audited (exposure.terms_accept, with the flag)",
+			OperationSummary: "Accept the testing terms of a verified target, one acceptance: every scan of it is then a deep scan, and a scan a person starts also runs the disruptive checks (denial of service, password guessing, default-password checks and exploit checks that send more than a harmless read); scheduled scans never do. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not the current terms_notice.version; 409 not_verified or expired (the box's own IP it does not go out through now can accept them while its 90-day proof holds); 409 shared_address for the box's IP behind carrier-grade NAT (terms_warning). Every refusal is logged (WARN, code and target id). Also records the Scan now commitment when the target has none of the current sentence. Accepting what is accepted changes nothing; over an older acceptance it replaces it. Audited (exposure.terms_accept, with the flag)",
 			OperationID:      "exposure_put_exposure_targets_id_terms",
 			Body:             request,
 			RawBody:          rawBody,
@@ -23617,13 +24221,177 @@ func (s *Server) handleExposurePutExposureTargetsIDTermsRequest(args [1]string, 
 	}
 }
 
+// handleExposurePutExposureTreeIDDeepSettingsRequest handles exposure_put_exposure_tree_id_deep_settings operation.
+//
+// Save the deep-scan settings of a node, whole. They only narrow: a group turned on here still runs
+// only where the testing terms and the scan's rules allow it. Turning dos on needs two-step sign-in
+// (403 twofa_required); 400 invalid_settings for a port outside 1-65535, more than 64 ports, a path
+// that does not start with /, holds a pattern, a query or a space, is over 200 characters, or more
+// than 20 paths. A scan that runs now takes a group turned off at its next step and never a group
+// turned on; the ports and web paths to skip and the speed apply from the next scan. Audited
+// (exposure.deep_settings, before and after).
+//
+// PUT /exposure/tree/{id}/deep-settings
+func (s *Server) handleExposurePutExposureTreeIDDeepSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ExposurePutExposureTreeIDDeepSettingsOperation,
+			ID:   "exposure_put_exposure_tree_id_deep_settings",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, ExposurePutExposureTreeIDDeepSettingsOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeExposurePutExposureTreeIDDeepSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeExposurePutExposureTreeIDDeepSettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *ExposurePutExposureTreeIDDeepSettingsOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ExposurePutExposureTreeIDDeepSettingsOperation,
+			OperationSummary: "Save the deep-scan settings of a node, whole. They only narrow: a group turned on here still runs only where the testing terms and the scan's rules allow it. Turning dos on needs two-step sign-in (403 twofa_required); 400 invalid_settings for a port outside 1-65535, more than 64 ports, a path that does not start with /, holds a pattern, a query or a space, is over 200 characters, or more than 20 paths. A scan that runs now takes a group turned off at its next step and never a group turned on; the ports and web paths to skip and the speed apply from the next scan. Audited (exposure.deep_settings, before and after)",
+			OperationID:      "exposure_put_exposure_tree_id_deep_settings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ExposurePutExposureTreeIDDeepSettingsReq
+			Params   = ExposurePutExposureTreeIDDeepSettingsParams
+			Response = *ExposurePutExposureTreeIDDeepSettingsOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackExposurePutExposureTreeIDDeepSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ExposurePutExposureTreeIDDeepSettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ExposurePutExposureTreeIDDeepSettings(ctx, request, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeExposurePutExposureTreeIDDeepSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleExposurePutExposureTreeIDTermsRequest handles exposure_put_exposure_tree_id_terms operation.
 //
-// Accept the testing terms of a proven or covered node: its scans are then deep scans; disruptive adds
-// the disruptive checks. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when
-// version is not terms_notice.version; 409 not_verified; 409 shared_address for disruptive behind
-// carrier-grade NAT. Records the scan confirmation too when the node has none of the current sentence.
-// Audited.
+// Accept the testing terms of a node whose proof holds (proven, covered, or the box's own IP it does
+// not go out through now), one acceptance: its scans are then deep scans, and a scan a person starts
+// also runs the disruptive checks; scheduled scans never do. Admin with two-step sign-in (403
+// twofa_required); 409 notice_changed when version is not terms_notice.version; 409 not_verified or
+// expired; 409 shared_address for the box's IP behind carrier-grade NAT. Every refusal is logged
+// (WARN, code and node id). Records the scan confirmation too when the node has none of the current
+// sentence. Audited.
 //
 // PUT /exposure/tree/{id}/terms
 func (s *Server) handleExposurePutExposureTreeIDTermsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -23717,7 +24485,7 @@ func (s *Server) handleExposurePutExposureTreeIDTermsRequest(args [1]string, arg
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExposurePutExposureTreeIDTermsOperation,
-			OperationSummary: "Accept the testing terms of a proven or covered node: its scans are then deep scans; disruptive adds the disruptive checks. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not terms_notice.version; 409 not_verified; 409 shared_address for disruptive behind carrier-grade NAT. Records the scan confirmation too when the node has none of the current sentence. Audited",
+			OperationSummary: "Accept the testing terms of a node whose proof holds (proven, covered, or the box's own IP it does not go out through now), one acceptance: its scans are then deep scans, and a scan a person starts also runs the disruptive checks; scheduled scans never do. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not terms_notice.version; 409 not_verified or expired; 409 shared_address for the box's IP behind carrier-grade NAT. Every refusal is logged (WARN, code and node id). Records the scan confirmation too when the node has none of the current sentence. Audited",
 			OperationID:      "exposure_put_exposure_tree_id_terms",
 			Body:             request,
 			RawBody:          rawBody,
@@ -24862,6 +25630,132 @@ func (s *Server) handleFeedsGetFeedsWeeklyRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleFeedsGetFeedsWindowRequest handles feeds_get_feeds_window operation.
+//
+// Which CVEs the box reports: the last 12 months and older ones exploited in the wild, or every age.
+//
+// GET /feeds/window
+func (s *Server) handleFeedsGetFeedsWindowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FeedsGetFeedsWindowOperation,
+			ID:   "feeds_get_feeds_window",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FeedsGetFeedsWindowOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *FeedsGetFeedsWindowOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FeedsGetFeedsWindowOperation,
+			OperationSummary: "Which CVEs the box reports: the last 12 months and older ones exploited in the wild, or every age",
+			OperationID:      "feeds_get_feeds_window",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *FeedsGetFeedsWindowOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FeedsGetFeedsWindow(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FeedsGetFeedsWindow(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFeedsGetFeedsWindowResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFeedsPostFeedsCustomRequest handles feeds_post_feeds_custom operation.
 //
 // Add your own feed (vulnerabilities or IOC) with its parsing rules.
@@ -25754,6 +26648,149 @@ func (s *Server) handleFeedsPutFeedsSourcesIDRequest(args [1]string, argsEscaped
 	}
 }
 
+// handleFeedsPutFeedsWindowRequest handles feeds_put_feeds_window operation.
+//
+// Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the
+// default). Switched off, the older CVEs leave the data and their open findings close as outside the
+// reporting window.
+//
+// PUT /feeds/window
+func (s *Server) handleFeedsPutFeedsWindowRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FeedsPutFeedsWindowOperation,
+			ID:   "feeds_put_feeds_window",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FeedsPutFeedsWindowOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFeedsPutFeedsWindowRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FeedsPutFeedsWindowOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FeedsPutFeedsWindowOperation,
+			OperationSummary: "Report CVEs of every age, or only the last 12 months and older ones exploited in the wild (the default). Switched off, the older CVEs leave the data and their open findings close as outside the reporting window",
+			OperationID:      "feeds_put_feeds_window",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FeedsPutFeedsWindowReq
+			Params   = struct{}
+			Response = *FeedsPutFeedsWindowOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FeedsPutFeedsWindow(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FeedsPutFeedsWindow(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFeedsPutFeedsWindowResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsGetFindingsRequest handles findings_get_findings operation.
 //
 // The findings of one device in every state, newest first, each with its history: what a version
@@ -26038,6 +27075,133 @@ func (s *Server) handleFindingsGetFindingsAnsweredRequest(args [0]string, argsEs
 	}
 
 	if err := encodeFindingsGetFindingsAnsweredResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsGetFindingsCoverageRequest handles findings_get_findings_coverage operation.
+//
+// Decision coverage of the last match pass: pairs decided by source, undecided by cause, lines by
+// identity method.
+//
+// GET /findings/coverage
+func (s *Server) handleFindingsGetFindingsCoverageRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsCoverageOperation,
+			ID:   "findings_get_findings_coverage",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsCoverageOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsCoverageOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsCoverageOperation,
+			OperationSummary: "Decision coverage of the last match pass: pairs decided by source, undecided by cause, lines by identity method",
+			OperationID:      "findings_get_findings_coverage",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *FindingsGetFindingsCoverageOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsCoverage(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsCoverage(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsCoverageResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -26476,6 +27640,10 @@ func (s *Server) handleFindingsGetFindingsHandledRequest(args [0]string, argsEsc
 					Name: "to",
 					In:   "query",
 				}: params.To,
+				{
+					Name: "corrections",
+					In:   "query",
+				}: params.Corrections,
 				{
 					Name: "offset",
 					In:   "query",
@@ -27099,11 +28267,592 @@ func (s *Server) handleFindingsGetFindingsOverviewRequest(args [0]string, argsEs
 	}
 }
 
+// handleFindingsGetFindingsPossibleRequest handles findings_get_findings_possible operation.
+//
+// Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left
+// out), each with why it is undecided and any check of its advisories; never part of the open totals.
+// A finding of the same device, CVE and line wins.
+//
+// GET /findings/possible
+func (s *Server) handleFindingsGetFindingsPossibleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsPossibleOperation,
+			ID:   "findings_get_findings_possible",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsPossibleOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsGetFindingsPossibleParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsPossibleOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsPossibleOperation,
+			OperationSummary: "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins",
+			OperationID:      "findings_get_findings_possible",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "device",
+					In:   "query",
+				}: params.Device,
+				{
+					Name: "state",
+					In:   "query",
+				}: params.State,
+				{
+					Name: "offset",
+					In:   "query",
+				}: params.Offset,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsGetFindingsPossibleParams
+			Response = *FindingsGetFindingsPossibleOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsGetFindingsPossibleParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsPossible(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsPossible(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsPossibleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsGetFindingsPossibleAuditRequest handles findings_get_findings_possible_audit operation.
+//
+// Every possible CVE grouped by why it is undecided, with the rows or advisory text that blocked the
+// decision: what to teach the box to decide by itself.
+//
+// GET /findings/possible/audit
+func (s *Server) handleFindingsGetFindingsPossibleAuditRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsPossibleAuditOperation,
+			ID:   "findings_get_findings_possible_audit",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsPossibleAuditOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsPossibleAuditOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsPossibleAuditOperation,
+			OperationSummary: "Every possible CVE grouped by why it is undecided, with the rows or advisory text that blocked the decision: what to teach the box to decide by itself",
+			OperationID:      "findings_get_findings_possible_audit",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *FindingsGetFindingsPossibleAuditOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsPossibleAudit(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsPossibleAudit(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsPossibleAuditResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsGetFindingsPossibleCheckRequest handles findings_get_findings_possible_check operation.
+//
+// Whether a check of possible findings can run, and how the last one stands.
+//
+// GET /findings/possible/check
+func (s *Server) handleFindingsGetFindingsPossibleCheckRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsPossibleCheckOperation,
+			ID:   "findings_get_findings_possible_check",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsPossibleCheckOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsPossibleCheckOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsPossibleCheckOperation,
+			OperationSummary: "Whether a check of possible findings can run, and how the last one stands",
+			OperationID:      "findings_get_findings_possible_check",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *FindingsGetFindingsPossibleCheckOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsPossibleCheck(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsPossibleCheck(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsPossibleCheckResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsGetFindingsReviewRequest handles findings_get_findings_review operation.
+//
+// Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by
+// themselves and wait for a person (ignored devices left out), exploited first, with how the AI
+// researched each.
+//
+// GET /findings/review
+func (s *Server) handleFindingsGetFindingsReviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsGetFindingsReviewOperation,
+			ID:   "findings_get_findings_review",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsGetFindingsReviewOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsGetFindingsReviewParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsGetFindingsReviewOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsGetFindingsReviewOperation,
+			OperationSummary: "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each",
+			OperationID:      "findings_get_findings_review",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "device",
+					In:   "query",
+				}: params.Device,
+				{
+					Name: "software",
+					In:   "query",
+				}: params.Software,
+				{
+					Name: "confidence",
+					In:   "query",
+				}: params.Confidence,
+				{
+					Name: "evidence",
+					In:   "query",
+				}: params.Evidence,
+				{
+					Name: "offset",
+					In:   "query",
+				}: params.Offset,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsGetFindingsReviewParams
+			Response = *FindingsGetFindingsReviewOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsGetFindingsReviewParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsGetFindingsReview(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsGetFindingsReview(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsGetFindingsReviewResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsPostFindingsHandleRequest handles findings_post_findings_handle operation.
 //
 // Mark findings of one device as handled, with one note: by ids (at most 500) or every open finding of
 // one fix on one device; findings that already have this handling are skipped; one history and audit
-// row per finding, all or nothing.
+// row per finding, all or nothing. 409 still_reported: patched on a finding the device's latest
+// reading still shows inside the affected versions (the message names the reading); nothing is
+// written, and the same request with confirm keeps the mark.
 //
 // POST /findings/handle
 func (s *Server) handleFindingsPostFindingsHandleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27187,7 +28936,7 @@ func (s *Server) handleFindingsPostFindingsHandleRequest(args [0]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsPostFindingsHandleOperation,
-			OperationSummary: "Mark findings of one device as handled, with one note: by ids (at most 500) or every open finding of one fix on one device; findings that already have this handling are skipped; one history and audit row per finding, all or nothing",
+			OperationSummary: "Mark findings of one device as handled, with one note: by ids (at most 500) or every open finding of one fix on one device; findings that already have this handling are skipped; one history and audit row per finding, all or nothing. 409 still_reported: patched on a finding the device's latest reading still shows inside the affected versions (the message names the reading); nothing is written, and the same request with confirm keeps the mark",
 			OperationID:      "findings_post_findings_handle",
 			Body:             request,
 			RawBody:          rawBody,
@@ -27546,6 +29295,152 @@ func (s *Server) handleFindingsPostFindingsIDAppliedRequest(args [1]string, args
 	}
 
 	if err := encodeFindingsPostFindingsIDAppliedResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsIDIdentityRejectRequest handles findings_post_findings_id_identity_reject operation.
+//
+// Not this product: the software of a finding opened through a chosen product (the AI's
+// identification, or the package's metadata) is not that product. Stored for the software's name
+// (every device with it; for metadata, per package name and vendor), it wins: that product is never
+// chosen for the name again, and every finding resting on the choice closes at once (matched again). A
+// second click changes nothing. 404 not_found when the finding does not rest on a chosen product.
+// Audit findings.ai_identity_rejected or findings.metadata_identity_rejected.
+//
+// POST /findings/{id}/identity/reject
+func (s *Server) handleFindingsPostFindingsIDIdentityRejectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsIDIdentityRejectOperation,
+			ID:   "findings_post_findings_id_identity_reject",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsIDIdentityRejectOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsIDIdentityRejectParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsPostFindingsIDIdentityRejectOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsIDIdentityRejectOperation,
+			OperationSummary: "Not this product: the software of a finding opened through a chosen product (the AI's identification, or the package's metadata) is not that product. Stored for the software's name (every device with it; for metadata, per package name and vendor), it wins: that product is never chosen for the name again, and every finding resting on the choice closes at once (matched again). A second click changes nothing. 404 not_found when the finding does not rest on a chosen product. Audit findings.ai_identity_rejected or findings.metadata_identity_rejected",
+			OperationID:      "findings_post_findings_id_identity_reject",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsPostFindingsIDIdentityRejectParams
+			Response = *FindingsPostFindingsIDIdentityRejectOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsIDIdentityRejectParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsIDIdentityReject(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsIDIdentityReject(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsIDIdentityRejectResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -28009,6 +29904,873 @@ func (s *Server) handleFindingsPostFindingsIDVerifyRequest(args [1]string, argsE
 	}
 }
 
+// handleFindingsPostFindingsPossibleCheckRequest handles findings_post_findings_possible_check operation.
+//
+// Check possible findings (of one device, or all): queued in front of the research worker, which
+// checks them at once beside what is due, each possible CVE with no check yet (at most 40 evidence
+// identities), once per evidence: the box reads the CVE's reference pages itself and decides when the
+// vendor's ranges do; only the rest goes to the AI. 409 ai_unavailable, nothing_to_check. Audit
+// findings.possible_checked.
+//
+// POST /findings/possible/check
+func (s *Server) handleFindingsPostFindingsPossibleCheckRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsPossibleCheckOperation,
+			ID:   "findings_post_findings_possible_check",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsPossibleCheckOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsPossibleCheckRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsPossibleCheckOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsPossibleCheckOperation,
+			OperationSummary: "Check possible findings (of one device, or all): queued in front of the research worker, which checks them at once beside what is due, each possible CVE with no check yet (at most 40 evidence identities), once per evidence: the box reads the CVE's reference pages itself and decides when the vendor's ranges do; only the rest goes to the AI. 409 ai_unavailable, nothing_to_check. Audit findings.possible_checked",
+			OperationID:      "findings_post_findings_possible_check",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsPossibleCheckReq
+			Params   = struct{}
+			Response = *FindingsPostFindingsPossibleCheckOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsPossibleCheck(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsPossibleCheck(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsPossibleCheckResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsPossibleChecksKeyRejectRequest handles findings_post_findings_possible_checks_key_reject operation.
+//
+// Reject an AI proposal, or the AI's reading of a vendor's statement (the key of a check or of a
+// reading): it stays stored (the same evidence or page is never applied again) and the CVE is possible
+// again on every device that shares it; a finding the reading opened closes at once (every device on
+// the line is matched again). Audit findings.proposal_rejected or findings.ai_reading_rejected.
+//
+// POST /findings/possible/checks/{key}/reject
+func (s *Server) handleFindingsPostFindingsPossibleChecksKeyRejectRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsPossibleChecksKeyRejectOperation,
+			ID:   "findings_post_findings_possible_checks_key_reject",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsPossibleChecksKeyRejectOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsPossibleChecksKeyRejectParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsPostFindingsPossibleChecksKeyRejectOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsPossibleChecksKeyRejectOperation,
+			OperationSummary: "Reject an AI proposal, or the AI's reading of a vendor's statement (the key of a check or of a reading): it stays stored (the same evidence or page is never applied again) and the CVE is possible again on every device that shares it; a finding the reading opened closes at once (every device on the line is matched again). Audit findings.proposal_rejected or findings.ai_reading_rejected",
+			OperationID:      "findings_post_findings_possible_checks_key_reject",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "key",
+					In:   "path",
+				}: params.Key,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsPostFindingsPossibleChecksKeyRejectParams
+			Response = *FindingsPostFindingsPossibleChecksKeyRejectOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsPossibleChecksKeyRejectParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsPossibleChecksKeyReject(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsPossibleChecksKeyReject(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsPossibleChecksKeyRejectResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsPossibleConfirmRequest handles findings_post_findings_possible_confirm operation.
+//
+// Confirm every AI proposal of one class (verdict and confidence) at once, of one device or all, at
+// most 500; an exploited CVE proposed not affected is never among them. affected needs an admin.
+//
+// POST /findings/possible/confirm
+func (s *Server) handleFindingsPostFindingsPossibleConfirmRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsPossibleConfirmOperation,
+			ID:   "findings_post_findings_possible_confirm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsPossibleConfirmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsPossibleConfirmRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsPossibleConfirmOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsPossibleConfirmOperation,
+			OperationSummary: "Confirm every AI proposal of one class (verdict and confidence) at once, of one device or all, at most 500; an exploited CVE proposed not affected is never among them. affected needs an admin",
+			OperationID:      "findings_post_findings_possible_confirm",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsPossibleConfirmReq
+			Params   = struct{}
+			Response = *FindingsPostFindingsPossibleConfirmOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsPossibleConfirm(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsPossibleConfirm(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsPossibleConfirmResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsPossibleIDConfirmRequest handles findings_post_findings_possible_id_confirm operation.
+//
+// Confirm the AI proposal of one possible CVE (the question): affected records the finding, its
+// confirmation from who stated the version, never from the AI (admin, as answering affected); not
+// affected answers the question not affected (operator). 404 not_found when there is no waiting
+// proposal. Audit findings.proposal_confirmed.
+//
+// POST /findings/possible/{id}/confirm
+func (s *Server) handleFindingsPostFindingsPossibleIDConfirmRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsPossibleIDConfirmOperation,
+			ID:   "findings_post_findings_possible_id_confirm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsPossibleIDConfirmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsPossibleIDConfirmParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsPostFindingsPossibleIDConfirmOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsPossibleIDConfirmOperation,
+			OperationSummary: "Confirm the AI proposal of one possible CVE (the question): affected records the finding, its confirmation from who stated the version, never from the AI (admin, as answering affected); not affected answers the question not affected (operator). 404 not_found when there is no waiting proposal. Audit findings.proposal_confirmed",
+			OperationID:      "findings_post_findings_possible_id_confirm",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsPostFindingsPossibleIDConfirmParams
+			Response = *FindingsPostFindingsPossibleIDConfirmOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsPossibleIDConfirmParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsPossibleIDConfirm(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsPossibleIDConfirm(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsPossibleIDConfirmResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsPossibleIDResearchRequest handles findings_post_findings_possible_id_research operation.
+//
+// Research deeper: the customer's AI researches the release line of this possible CVE again now with
+// its strong profile (the research job's second profile; the first when there is none), queued in
+// front of the research worker (never twice for a line queued or being researched); the answer
+// replaces the line's reading. Costs tokens (GET /ai/config research_estimates.thorough), never money.
+// 409 ai_unavailable; 404 not_found when the CVE cannot be researched.
+//
+// POST /findings/possible/{id}/research
+func (s *Server) handleFindingsPostFindingsPossibleIDResearchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsPossibleIDResearchOperation,
+			ID:   "findings_post_findings_possible_id_research",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsPossibleIDResearchOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsPossibleIDResearchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsPostFindingsPossibleIDResearchOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsPossibleIDResearchOperation,
+			OperationSummary: "Research deeper: the customer's AI researches the release line of this possible CVE again now with its strong profile (the research job's second profile; the first when there is none), queued in front of the research worker (never twice for a line queued or being researched); the answer replaces the line's reading. Costs tokens (GET /ai/config research_estimates.thorough), never money. 409 ai_unavailable; 404 not_found when the CVE cannot be researched",
+			OperationID:      "findings_post_findings_possible_id_research",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsPostFindingsPossibleIDResearchParams
+			Response = *FindingsPostFindingsPossibleIDResearchOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsPossibleIDResearchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsPossibleIDResearch(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsPossibleIDResearch(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsPossibleIDResearchResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsQuestionsAcceptRiskRequest handles findings_post_findings_questions_accept_risk operation.
+//
+// Accept the risk of one device, or of one software line of it, until a day, on your word: every open
+// question there is answered "affected", the finding of each CVE it asks about is recorded and
+// accepted until the day, and so is every open finding of the same scope, confirmed or suspected; one
+// transaction, one summary audit row plus one history row per finding. The findings open again after
+// the day; a CVE that matches later is a new question. "Vedette cannot check this device" is left. It
+// records "affected" on your word, so it needs an admin as answering affected does (an operator gets
+// 403 forbidden).
+//
+// POST /findings/questions/accept-risk
+func (s *Server) handleFindingsPostFindingsQuestionsAcceptRiskRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsQuestionsAcceptRiskOperation,
+			ID:   "findings_post_findings_questions_accept_risk",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsQuestionsAcceptRiskOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsQuestionsAcceptRiskRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsQuestionsAcceptRiskOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsQuestionsAcceptRiskOperation,
+			OperationSummary: "Accept the risk of one device, or of one software line of it, until a day, on your word: every open question there is answered \"affected\", the finding of each CVE it asks about is recorded and accepted until the day, and so is every open finding of the same scope, confirmed or suspected; one transaction, one summary audit row plus one history row per finding. The findings open again after the day; a CVE that matches later is a new question. \"Vedette cannot check this device\" is left. It records \"affected\" on your word, so it needs an admin as answering affected does (an operator gets 403 forbidden)",
+			OperationID:      "findings_post_findings_questions_accept_risk",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsQuestionsAcceptRiskReq
+			Params   = struct{}
+			Response = *FindingsPostFindingsQuestionsAcceptRiskOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsQuestionsAcceptRisk(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsQuestionsAcceptRisk(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsQuestionsAcceptRiskResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsPostFindingsQuestionsIDAnswerRequest handles findings_post_findings_questions_id_answer operation.
 //
 // Answer a question about one CVE on one device: affected records a finding confirmed by the person
@@ -28301,6 +31063,293 @@ func (s *Server) handleFindingsPostFindingsQuestionsIDUnanswerRequest(args [1]st
 	}
 
 	if err := encodeFindingsPostFindingsQuestionsIDUnanswerResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsQuestionsIgnoreRequest handles findings_post_findings_questions_ignore operation.
+//
+// Ignore (bypass) every open question of one device, or of one software line of it: each is answered
+// "not affected" in one transaction with one audit row; each is listed under Answered and can be asked
+// again one by one. "Vedette cannot check this device" is left (operator).
+//
+// POST /findings/questions/ignore
+func (s *Server) handleFindingsPostFindingsQuestionsIgnoreRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsQuestionsIgnoreOperation,
+			ID:   "findings_post_findings_questions_ignore",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsQuestionsIgnoreOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsQuestionsIgnoreRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsQuestionsIgnoreOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsQuestionsIgnoreOperation,
+			OperationSummary: "Ignore (bypass) every open question of one device, or of one software line of it: each is answered \"not affected\" in one transaction with one audit row; each is listed under Answered and can be asked again one by one. \"Vedette cannot check this device\" is left (operator)",
+			OperationID:      "findings_post_findings_questions_ignore",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsQuestionsIgnoreReq
+			Params   = struct{}
+			Response = *FindingsPostFindingsQuestionsIgnoreOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsQuestionsIgnore(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsQuestionsIgnore(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsQuestionsIgnoreResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsReviewConfirmRequest handles findings_post_findings_review_confirm operation.
+//
+// Confirm AI "not affected" answers at once, at most 500, in one transaction: each question is
+// answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when
+// include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit
+// findings.proposal_confirmed.
+//
+// POST /findings/review/confirm
+func (s *Server) handleFindingsPostFindingsReviewConfirmRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsReviewConfirmOperation,
+			ID:   "findings_post_findings_review_confirm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsReviewConfirmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeFindingsPostFindingsReviewConfirmRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *FindingsPostFindingsReviewConfirmOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsReviewConfirmOperation,
+			OperationSummary: "Confirm AI \"not affected\" answers at once, at most 500, in one transaction: each question is answered not affected (Handled, reopenable). A row whose CVE is exploited is confirmed only when include_exploited names its CVE; an exploited list that cannot be read confirms nothing. Audit findings.proposal_confirmed",
+			OperationID:      "findings_post_findings_review_confirm",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *FindingsPostFindingsReviewConfirmReq
+			Params   = struct{}
+			Response = *FindingsPostFindingsReviewConfirmOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsReviewConfirm(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsReviewConfirm(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsReviewConfirmResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -30671,8 +33720,14 @@ func (s *Server) handleInventoryDeleteInventoryAgentsWazuhRequest(args [0]string
 
 // handleInventoryDeleteInventoryDevicesIDRequest handles inventory_delete_inventory_devices_id operation.
 //
-// Delete a device from the inventory, along with its findings (409 for the Vedette box itself, which
-// is always the first device).
+// Remove a device from the inventory, along with its findings (409 for the Vedette box itself, which
+// is always the first device). The removal stays: discovery does not add the device again by its
+// burned-in MAC, or by its address when it has none (GET /inventory/removed). agent=stop (admin) also
+// stops the osquery agent bound to it: its record goes, so its next call gets node_invalid, and its
+// token goes too when it was made for this device and no other machine uses it; a token other machines
+// share is never revoked, the machine is refused when it enrols again with it. agent=keep (default)
+// leaves the agent running: it adds the device back on its next report, so nothing is kept. 403
+// forbidden: agent=stop by an operator. Audit inventory.delete names the choice.
 //
 // DELETE /inventory/devices/{id}
 func (s *Server) handleInventoryDeleteInventoryDevicesIDRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -30751,7 +33806,7 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDRequest(args [1]string, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryDeleteInventoryDevicesIDOperation,
-			OperationSummary: "Delete a device from the inventory, along with its findings (409 for the Vedette box itself, which is always the first device)",
+			OperationSummary: "Remove a device from the inventory, along with its findings (409 for the Vedette box itself, which is always the first device). The removal stays: discovery does not add the device again by its burned-in MAC, or by its address when it has none (GET /inventory/removed). agent=stop (admin) also stops the osquery agent bound to it: its record goes, so its next call gets node_invalid, and its token goes too when it was made for this device and no other machine uses it; a token other machines share is never revoked, the machine is refused when it enrols again with it. agent=keep (default) leaves the agent running: it adds the device back on its next report, so nothing is kept. 403 forbidden: agent=stop by an operator. Audit inventory.delete names the choice",
 			OperationID:      "inventory_delete_inventory_devices_id",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -30760,6 +33815,10 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDRequest(args [1]string, 
 					Name: "id",
 					In:   "path",
 				}: params.ID,
+				{
+					Name: "agent",
+					In:   "query",
+				}: params.Agent,
 			},
 			Raw: r,
 		}
@@ -30949,6 +34008,149 @@ func (s *Server) handleInventoryDeleteInventoryDevicesIDSoftwareSidRequest(args 
 	}
 
 	if err := encodeInventoryDeleteInventoryDevicesIDSoftwareSidResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleInventoryDeleteInventoryRemovedIDRequest handles inventory_delete_inventory_removed_id operation.
+//
+// Forget a removal: the device comes back under To review the next time a sensor sees it, and its
+// agent may enrol again. Adding a device by hand at the address of a removal kept by its address does
+// the same. 404 not_found. Audit inventory.removal_forget.
+//
+// DELETE /inventory/removed/{id}
+func (s *Server) handleInventoryDeleteInventoryRemovedIDRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: InventoryDeleteInventoryRemovedIDOperation,
+			ID:   "inventory_delete_inventory_removed_id",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, InventoryDeleteInventoryRemovedIDOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeInventoryDeleteInventoryRemovedIDParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *InventoryDeleteInventoryRemovedIDNoContent
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    InventoryDeleteInventoryRemovedIDOperation,
+			OperationSummary: "Forget a removal: the device comes back under To review the next time a sensor sees it, and its agent may enrol again. Adding a device by hand at the address of a removal kept by its address does the same. 404 not_found. Audit inventory.removal_forget",
+			OperationID:      "inventory_delete_inventory_removed_id",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = InventoryDeleteInventoryRemovedIDParams
+			Response = *InventoryDeleteInventoryRemovedIDNoContent
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackInventoryDeleteInventoryRemovedIDParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				err = s.h.InventoryDeleteInventoryRemovedID(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		err = s.h.InventoryDeleteInventoryRemovedID(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeInventoryDeleteInventoryRemovedIDResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -32867,6 +36069,132 @@ func (s *Server) handleInventoryGetInventoryPossibleSameRequest(args [0]string, 
 	}
 }
 
+// handleInventoryGetInventoryRemovedRequest handles inventory_get_inventory_removed operation.
+//
+// The devices a person removed that discovery keeps out, newest first.
+//
+// GET /inventory/removed
+func (s *Server) handleInventoryGetInventoryRemovedRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: InventoryGetInventoryRemovedOperation,
+			ID:   "inventory_get_inventory_removed",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, InventoryGetInventoryRemovedOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+
+	var response *InventoryGetInventoryRemovedOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    InventoryGetInventoryRemovedOperation,
+			OperationSummary: "The devices a person removed that discovery keeps out, newest first",
+			OperationID:      "inventory_get_inventory_removed",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = *InventoryGetInventoryRemovedOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.InventoryGetInventoryRemoved(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.InventoryGetInventoryRemoved(ctx)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeInventoryGetInventoryRemovedResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleInventoryGetInventorySensorsRequest handles inventory_get_inventory_sensors operation.
 //
 // Sensors of this box only (multiple sites not supported yet).
@@ -33560,8 +36888,15 @@ func (s *Server) handleInventoryPatchInventoryDevicesIDRequest(args [1]string, a
 // INV-6c); a later edit of the version or product makes it an ordinary correction; DELETE clears it.
 // Audit inventory.mark_not_installed. The device is matched again. 400 bad_edit (nothing to change;
 // not_installed with another field; not_installed on a row a person added, which DELETE removes),
-// bad_version, bad_pkg_version, unknown_product, incomplete_product, bad_product. 409
-// duplicate_software; 409 box_device (not_installed on the box's own software).
+// bad_version, bad_pkg_version, unknown_product, incomplete_product, bad_product, not_a_package (a
+// package release on a line that is no distribution package, SoftwareLine.package_line false, unless
+// the text itself is a distribution's release). 409 duplicate_software; 409 box_device (not_installed
+// on the box's own software); 409 contradicts_device (the version differs from the release the device
+// itself states: its agent, its SNMP answer, the OS it states over LLDP; the message names it; send
+// confirm to keep the version); 409 version_read (version "" with no package release on a line a
+// source reads a release of: an entry without a version never hides what a source reads, so the clear
+// is refused; the message names the reading, who read it and when). An edit that changes nothing
+// writes nothing: changed false.
 //
 // PATCH /inventory/devices/{id}/software/{sid}
 func (s *Server) handleInventoryPatchInventoryDevicesIDSoftwareSidRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -33655,7 +36990,7 @@ func (s *Server) handleInventoryPatchInventoryDevicesIDSoftwareSidRequest(args [
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    InventoryPatchInventoryDevicesIDSoftwareSidOperation,
-			OperationSummary: "Change a software row (INV-41). A row a person declared changes in place. A row a sensor or agent reported is corrected: the values go in a manual correction row (source manual, correction set) that replaces exactly that row (its source, product and version, and its re-reports) for matching until it is deleted; another install of the product (another version or source) keeps matching. Fields left out keep their value (the CPE, the packaged flag, the source package; the package release while the version stays); another product starts clean. `not_installed: true` (alone) on a reported row, or on its correction, says the software is not installed (INV-41 (6)): a correction of the same kind that replaces the row with nothing while the row stays reported; its open findings close (findings INV-6c); a later edit of the version or product makes it an ordinary correction; DELETE clears it. Audit inventory.mark_not_installed. The device is matched again. 400 bad_edit (nothing to change; not_installed with another field; not_installed on a row a person added, which DELETE removes), bad_version, bad_pkg_version, unknown_product, incomplete_product, bad_product. 409 duplicate_software; 409 box_device (not_installed on the box's own software)",
+			OperationSummary: "Change a software row (INV-41). A row a person declared changes in place. A row a sensor or agent reported is corrected: the values go in a manual correction row (source manual, correction set) that replaces exactly that row (its source, product and version, and its re-reports) for matching until it is deleted; another install of the product (another version or source) keeps matching. Fields left out keep their value (the CPE, the packaged flag, the source package; the package release while the version stays); another product starts clean. `not_installed: true` (alone) on a reported row, or on its correction, says the software is not installed (INV-41 (6)): a correction of the same kind that replaces the row with nothing while the row stays reported; its open findings close (findings INV-6c); a later edit of the version or product makes it an ordinary correction; DELETE clears it. Audit inventory.mark_not_installed. The device is matched again. 400 bad_edit (nothing to change; not_installed with another field; not_installed on a row a person added, which DELETE removes), bad_version, bad_pkg_version, unknown_product, incomplete_product, bad_product, not_a_package (a package release on a line that is no distribution package, SoftwareLine.package_line false, unless the text itself is a distribution's release). 409 duplicate_software; 409 box_device (not_installed on the box's own software); 409 contradicts_device (the version differs from the release the device itself states: its agent, its SNMP answer, the OS it states over LLDP; the message names it; send confirm to keep the version); 409 version_read (version \"\" with no package release on a line a source reads a release of: an entry without a version never hides what a source reads, so the clear is refused; the message names the reading, who read it and when). An edit that changes nothing writes nothing: changed false",
 			OperationID:      "inventory_patch_inventory_devices_id_software_sid",
 			Body:             request,
 			RawBody:          rawBody,
@@ -42068,9 +45403,9 @@ func (s *Server) handleNotifyPostNotifyIncidentsStatusRequest(args [0]string, ar
 // handleNotifyPostNotifyNoticesIDSendRequest handles notify_post_notify_notices_id_send operation.
 //
 // Send now a vulnerability alert that no channel delivered (History, Not sent): written again from its
-// findings as they are now, queued on every channel that is on whatever its minimum severity, quiet
-// hours or grouping; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent)
-// or channel_not_ready.
+// findings as they are now, queued on every channel that is on whatever its minimum severity or quiet
+// hours; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent) or
+// channel_not_ready.
 //
 // POST /notify/notices/{id}/send
 func (s *Server) handleNotifyPostNotifyNoticesIDSendRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42149,7 +45484,7 @@ func (s *Server) handleNotifyPostNotifyNoticesIDSendRequest(args [1]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    NotifyPostNotifyNoticesIDSendOperation,
-			OperationSummary: "Send now a vulnerability alert that no channel delivered (History, Not sent): written again from its findings as they are now, queued on every channel that is on whatever its minimum severity, quiet hours or grouping; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent) or channel_not_ready",
+			OperationSummary: "Send now a vulnerability alert that no channel delivered (History, Not sent): written again from its findings as they are now, queued on every channel that is on whatever its minimum severity or quiet hours; 409 already_sent, nothing_to_send (its findings are handled or no longer urgent) or channel_not_ready",
 			OperationID:      "notify_post_notify_notices_id_send",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -43196,6 +46531,148 @@ func (s *Server) handleNotifyPutNotifyRulesRequest(args [0]string, argsEscaped b
 	}
 
 	if err := encodeNotifyPutNotifyRulesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleNotifyPutNotifyTriggersRequest handles notify_put_notify_triggers operation.
+//
+// Save which kinds of event send an alert and from which severity (a trigger left out keeps its rule);
+// audited with each change. 400 unknown_trigger, duplicate_trigger or bad_min.
+//
+// PUT /notify/triggers
+func (s *Server) handleNotifyPutNotifyTriggersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: NotifyPutNotifyTriggersOperation,
+			ID:   "notify_put_notify_triggers",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, NotifyPutNotifyTriggersOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeNotifyPutNotifyTriggersRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response *NotifyPutNotifyTriggersOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    NotifyPutNotifyTriggersOperation,
+			OperationSummary: "Save which kinds of event send an alert and from which severity (a trigger left out keeps its rule); audited with each change. 400 unknown_trigger, duplicate_trigger or bad_min",
+			OperationID:      "notify_put_notify_triggers",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *NotifyPutNotifyTriggersReq
+			Params   = struct{}
+			Response = *NotifyPutNotifyTriggersOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.NotifyPutNotifyTriggers(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.NotifyPutNotifyTriggers(ctx, request)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeNotifyPutNotifyTriggersResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -51938,7 +55415,9 @@ func (s *Server) handleScanPostScansCredentialedIDTestRequest(args [1]string, ar
 
 // handleScanPostScansRunsRequest handles scan_post_scans_runs operation.
 //
-// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked).
+// Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen
+// device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when
+// none has anything.
 //
 // POST /scans/runs
 func (s *Server) handleScanPostScansRunsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -52022,7 +55501,7 @@ func (s *Server) handleScanPostScansRunsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ScanPostScansRunsOperation,
-			OperationSummary: "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked)",
+			OperationSummary: "Scan the chosen targets now (only inside the confirmed scope, with the commitment ticked); a chosen device with nothing to check (checkable and again both 0) is left out, and 400 nothing_to_check when none has anything",
 			OperationID:      "scan_post_scans_runs",
 			Body:             request,
 			RawBody:          rawBody,

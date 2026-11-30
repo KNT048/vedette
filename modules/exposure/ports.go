@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/netip"
 	"regexp"
+	"time"
 
 	"github.com/knt048/vedette/core/events"
 )
@@ -63,6 +64,17 @@ type ScanTarget struct {
 	// Mode is what this scan may do: Full once the target's testing terms are accepted, else the basic scope. Every
 	// scanner seam reads it here, and only here.
 	Mode ScanMode
+	// SkipPorts are the TCP ports this scan leaves out on every address (the target's deep-scan settings): no engine is sent to
+	// them and nothing is concluded about them. SkipPaths are URL path prefixes the web scans leave out (ZAP; nuclei runs a template
+	// only when every request it can send is known and outside them, the index listing each request). Gentle is the slower speed.
+	// None of them is a permission; they only narrow.
+	SkipPorts []int
+	SkipPaths []string
+	Gentle    bool
+	// Groups are the groups the target's settings allow, apart from what the run's rules allow (Mode): nmap's full sweep runs the
+	// scripts of these groups' (scheduled scans too, which never run the disruptive checks themselves); the disruptive checks follow
+	// Mode. Zero is none (narrowest).
+	Groups Groups
 	// Typed: the target is a public IP a person typed in (INV-35); its proof is looked for again before the steps that reach the address.
 	Typed bool
 	// TypedWhy is, for a typed IP whose deep steps cannot run, the line that says why (no testing terms, no fence, the proof not found): the
@@ -76,10 +88,20 @@ type ScanTarget struct {
 	// Proof is, on a domain's scan, the domain target whose record proved it at the gate (the target itself, or a parent of the box
 	// that covers it) with that target's stored token: the host's re-check of a web page asks that domain's record (ZAP).
 	Proof *ProofOwner
+	// ProvenAt is, on the scan of an IP the box found as its own egress, the latest sighting of it that the gate took it on
+	// (Target.ownProof): the executors' own-IP fences (the host's ZAP fence) take the address on it while the box goes out through
+	// another line, for ValidDays from it. Zero on every other target.
+	ProvenAt time.Time
 	// Names is, on a domain's scan, which names under it this scan reaches (its scope, without the names its enabled children scan
 	// themselves), read when the scan starts. The runner lists the other names it finds without probing them (Content.Listed); nil on an
 	// IP target.
 	Names *NamePlan
+	// Grant is, on a page of the active web scan that asks for the disruptive rules, the host's grant of the person's press that
+	// started the scan (DisruptiveGranter); "" when none came. The host runs the disruptive rules only with one that holds.
+	Grant string
+	// dropped says why deepGate took the disruptive checks out of a step the run allowed them on (dropNotOwn, dropCNAME, dropNAT);
+	// "" when it did not. Only the lines of the deep scan read it.
+	dropped string
 }
 
 // ProofOwner is the domain whose record proves a scanned domain, and that domain's stored token. ProofAt is set when the
@@ -131,6 +153,23 @@ type HostResolver interface {
 // What it returns came from other hosts, so the service limits it before storing it (INV-10).
 type Runner interface {
 	Scan(ctx context.Context, t ScanTarget) (Content, error)
+}
+
+// PathChecker measures the vantage of a run (observe.go): what the network between the box and the Internet answers on a port for an
+// address that is never routed (the RFC 5737 documentation ranges). A firewall's SIP or SCCP helper, a transparent proxy or a SYN proxy
+// accepts a connect for any destination; an egress filter refuses one for any destination. Either way what the box sees on that port
+// says nothing about a target (INV-44). cmd/vedette implements it with plain TCP connects that reach no one.
+type PathChecker interface {
+	// PathAnswers says, for each of ports, what a TCP connect to the never-routed addresses got: PortOpen (accepted), PortClosed (a
+	// reset, or an ICMP refusal) or PortSilent (no answer), as two of the three addresses agree (PortSilent when they do not). An
+	// error: nothing is known of these ports this run.
+	PathAnswers(ctx context.Context, ports []int) (map[int]string, error)
+	// SameAsPath says whether what ip answers on port (on a web or TLS port the TLS certificate, else the status, Server header and
+	// page title of GET /; on any other port the banner a server that speaks first sends, nothing sent) is what a never-routed
+	// address gets through the same network on that port: true when it is the network's own answer (a proxy's error page,
+	// certificate or banner, or nothing sent by either), false when the target's own service answered. An error when nothing was
+	// compared, a web or TLS read of the target that got no answer among them: the port stays the network's, its row is not retired.
+	SameAsPath(ctx context.Context, ip netip.Addr, port int) (bool, error)
 }
 
 // Gateway tells the page which device probably answers the open ports of the box's public IP (S-EXP-1). cmd/vedette

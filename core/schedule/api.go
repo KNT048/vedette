@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/audit"
@@ -20,7 +21,7 @@ type View struct {
 	Enabled     bool       `json:"enabled"`
 	PausedUntil *time.Time `json:"paused_until"`
 	Rule        Rule       `json:"rule"`
-	Zone        string     `json:"zone"` // the IANA zone the rule is read in (the organization's for tz "org")
+	Zone        string     `json:"zone"` // the IANA zone the rule is read in: the box's (Settings, General)
 	NextDueAt   *time.Time `json:"next_due_at"`
 	// Upcoming are the next start times: the due times, moved into the scan window for a schedule that uses it.
 	Upcoming       []time.Time `json:"upcoming"`
@@ -40,6 +41,16 @@ type Setting struct {
 	Enabled     bool
 	PausedUntil *time.Time // nil, or a time in the past: not paused
 	Rule        Rule
+}
+
+// limitsOf is the limits of the schedule with this key: the subject's own (LimitsOf) or the owner's.
+func (o Owner) limitsOf(key string) Limits {
+	if o.PerSubject && o.LimitsOf != nil {
+		if l, ok := o.LimitsOf(strings.TrimPrefix(key, o.Key+":")); ok {
+			return l
+		}
+	}
+	return o.Limits
 }
 
 func (o Owner) editRole() string {
@@ -83,7 +94,7 @@ func future(r Rule, now time.Time) error {
 }
 
 func (s *Service) view(ctx context.Context, o Owner, r row, saved bool, org string, now time.Time) View {
-	loc := zoneOf(r.Rule.TZ, org)
+	loc := boxZone(org)
 	paused := r.PausedUntil // an interval's asked times start at the end of its pause, also once it has ended
 	if r.PausedUntil != nil && !r.PausedUntil.After(now) {
 		r.PausedUntil = nil // a pause that has ended is no pause
@@ -91,7 +102,7 @@ func (s *Service) view(ctx context.Context, o Owner, r row, saved bool, org stri
 	v := View{
 		OwnerKey: r.OwnerKey, Module: o.Module, Saved: saved, Enabled: r.Enabled, PausedUntil: r.PausedUntil, Rule: r.Rule,
 		Zone: loc.String(), NextDueAt: r.NextDueAt, Upcoming: []time.Time{}, LastDueAt: r.LastDueAt, LastRunID: r.LastRunID,
-		LastSkipReason: r.LastSkipReason, LastSkipAt: r.LastSkipAt, Limits: o.Limits.normalized(), EditRole: o.editRole(),
+		LastSkipReason: r.LastSkipReason, LastSkipAt: r.LastSkipAt, Limits: o.limitsOf(r.OwnerKey).normalized(), EditRole: o.editRole(),
 	}
 	if saved {
 		v.UpdatedBy, v.UpdatedAt = &r.UpdatedBy, &r.UpdatedAt
@@ -147,7 +158,7 @@ func (s *Service) Preview(ctx context.Context, key string, rl Rule, pausedUntil 
 		if err != nil {
 			return nil, "", err
 		}
-		if err := o.Limits.Check(rl); err != nil {
+		if err := o.limitsOf(key).Check(rl); err != nil {
 			return nil, "", err
 		}
 	}
@@ -159,7 +170,7 @@ func (s *Service) Preview(ctx context.Context, key string, rl Rule, pausedUntil 
 	if err := future(rl, now); err != nil {
 		return nil, "", err
 	}
-	loc := zoneOf(rl.TZ, org)
+	loc := boxZone(org)
 	if pausedUntil != nil { // as Save stores it
 		p := pausedUntil.UTC().Truncate(time.Millisecond)
 		pausedUntil = &p
@@ -217,7 +228,7 @@ func (s *Service) saveTx(ctx context.Context, tx *sql.Tx, o Owner, key string, s
 	if err != nil {
 		return err
 	}
-	if err := o.Limits.Check(rl); err != nil {
+	if err := o.limitsOf(key).Check(rl); err != nil {
 		return err
 	}
 	now := s.now()

@@ -15,6 +15,7 @@ import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useAiConfig, useAsk, useAsks, useRuns, useUsage } from './api'
 import ActivityPanel from './ActivityPanel'
+import ResearchUsage from './ResearchUsage'
 import { ActionError, ToSettings, useAiGate } from './parts'
 import { budgetPct } from './Budget'
 import type { AiRun, AskResult, Usage } from './types'
@@ -31,19 +32,20 @@ export default function AssistantPage() {
   const cfg = useAiConfig(on)
   const u = usage.data
   const [q, setQ] = useState('') // held here: switching tabs unmounts a tab, and a half-typed question must survive a look at History
-  const title = gate.state === 'off' ? t('page.titleOff')
-    : gate.state === 'unconfigured' ? t(gate.text === 'keyLost' ? 'page.titleKeyLost' : 'page.titleUnconfigured')
-      : u ? t('page.title', { used: fmtNumber(u.month.total), cap: fmtNumber(u.monthly_budget) }) : t('page.titleLoading')
+  // Not connected, or the key lost: the empty screen of the Ask tab already says so, the header only names the page.
+  const status = gate.state === 'off' ? t('page.titleOff')
+    : gate.state === 'unconfigured' ? null
+      : u ? t('page.title', { used: fmtNumber(u.month.total), cap: fmtNumber(u.monthly_budget) }) : null
   const tabs: PageTab[] = [{ id: 'ask', label: t('page.tabAsk'), panel: <Ask q={q} setQ={setQ} /> }]
   if (on) tabs.push({ id: 'history', label: t('page.tabHistory'), panel: <History /> })
   // AI not connected and never run: a 0/cap gauge and an empty log only add noise; the empty screen in the Ask tab already says what to do.
   // While loading the Usage tab is still there: the tab count changing 1 → 2 would rebuild the Ask tab and lose what the user is typing.
   if (gate.state !== 'off' && !(gate.state === 'unconfigured' && u && u.month.total === 0)) {
-    tabs.push({ id: 'usage', label: t('page.tabUsage'), panel: <><Meter query={usage} renews={cfg.data?.renews_on} /><RunLog /><ActivityPanel /></> })
+    tabs.push({ id: 'usage', label: t('page.tabUsage'), panel: <><Meter query={usage} renews={cfg.data?.renews_on} /><ResearchUsage /><RunLog /><ActivityPanel /></> })
   }
   return (
     <>
-      <PageHeader title={title} info={t('page.info')} meta={cfg.data?.configured ? t('page.meta', { tier: t(`settings.tier.${cfg.data.tier}.name`) }) : undefined} stories={['S-AI-4', 'S-AI-5', 'S-AI-6', 'S-AI-8']} />
+      <PageHeader title={t('common:shell.assistant')} info={t('page.info')} meta={<>{status}{cfg.data?.configured ? ` ${t('page.meta', { tier: t(`settings.tier.${cfg.data.tier}.name`) })}` : ''}</>} stories={['S-AI-4', 'S-AI-5', 'S-AI-6', 'S-AI-8']} />
       {/* S-UI-1: the meter is a KPI only when a person acts on it (80 % of the month's budget or more); below that the title already says it. */}
       {on && u && budgetPct(u.month.total, u.monthly_budget) >= 80 ? (
         <KpiStrip label={t('page.kpiLabel')} items={[{ value: `${fmtNumber(u.month.total)} / ${fmtNumber(u.monthly_budget)}`, label: t('page.kpiTokens'), to: '?tab=usage' }]} />
@@ -118,7 +120,7 @@ function History() {
   const [filter, setFilter] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
   return (
-    <Section title={t('history.title')} description={t('history.description')}>
+    <Section label={t('history.title')} description={t('history.description')}>
       <QueryState query={asks}>
         {(d) => {
           const items = [...d.items].sort((a, b) => b.asked_at.localeCompare(a.asked_at))

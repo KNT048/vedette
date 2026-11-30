@@ -179,16 +179,22 @@ func TestWiringEmailTwoStepCodeGoesThroughNotify(t *testing.T) {
 	}
 	sink := newSMTPSink(t)
 	s.email(sink)
+	if _, err := s.d.Auth.StartEmail2FA(ctx, u.ID, "", testUserSecret); err == nil {
+		t.Fatal("the email method started before the email channel passed a test")
+	}
+	if res, err := newNotify(s.d).TestChannel(ctx, "admin@acme.example", channel.Email); err != nil || !res.OK {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
 	if _, err := s.d.Auth.StartEmail2FA(ctx, u.ID, "", testUserSecret); err != nil {
 		t.Fatal(err)
 	}
 	msgs := sink.messages()
-	if len(msgs) != 1 {
-		t.Fatalf("%d messages after the start, want 1", len(msgs))
+	if len(msgs) != 2 {
+		t.Fatalf("%d messages after the test and the start, want 2", len(msgs))
 	}
-	m := codeRE.FindStringSubmatch(msgs[0])
-	if m == nil || !strings.Contains(msgs[0], "anh@acme.example") || !strings.Contains(msgs[0], "https://box.example:8443/login") {
-		t.Fatalf("the mailed code is missing, or the recipient or the sign-in link:\n%s", msgs[0])
+	m := codeRE.FindStringSubmatch(msgs[1])
+	if m == nil || !strings.Contains(msgs[1], "anh@acme.example") || !strings.Contains(msgs[1], "https://box.example:8443/login") {
+		t.Fatalf("the mailed code is missing, or the recipient or the sign-in link:\n%s", msgs[1])
 	}
 	if _, err := s.d.Auth.ConfirmEmail2FA(ctx, u.ID, "", m[1]); err != nil {
 		t.Fatal(err)
@@ -201,12 +207,12 @@ func TestWiringEmailTwoStepCodeGoesThroughNotify(t *testing.T) {
 		t.Fatal("password-only sign-in worked for an email two-step account")
 	}
 	msgs = sink.messages()
-	if len(msgs) != 2 {
-		t.Fatalf("%d messages after the sign-in prompt, want 2", len(msgs))
+	if len(msgs) != 3 {
+		t.Fatalf("%d messages after the sign-in prompt, want 3", len(msgs))
 	}
-	m = codeRE.FindStringSubmatch(msgs[1])
+	m = codeRE.FindStringSubmatch(msgs[2])
 	if m == nil {
-		t.Fatalf("no code in the second message:\n%s", msgs[1])
+		t.Fatalf("no code in the third message:\n%s", msgs[2])
 	}
 	req.Code = m[1]
 	res, err := s.d.Auth.Login(ctx, req)
@@ -234,7 +240,7 @@ func TestWiringQuietHoursFollowTheOrganizationTimeZone(t *testing.T) {
 	s.email(newSMTPSink(t))
 	ctx := t.Context()
 	svc := newNotify(s.d)
-	if _, err := svc.SaveRules(ctx, "admin@acme.example", notify.Rules{Quiet: notify.Quiet{Enabled: true, From: "22:00", To: "06:30"}, Grouping: notify.Grouping{WindowMin: 15}}); err != nil {
+	if _, err := svc.SaveRules(ctx, "admin@acme.example", notify.Rules{Quiet: notify.Quiet{Enabled: true, From: "22:00", To: "06:30"}}); err != nil {
 		t.Fatal(err)
 	}
 	setZone := func(sqlText string) { // the write PUT /core/general does (it needs a signed-in admin row, which this stack's test sessions are not)
@@ -246,7 +252,7 @@ func TestWiringQuietHoursFollowTheOrganizationTimeZone(t *testing.T) {
 	setZone(`INSERT INTO core_org (id, name, timezone, data_mode, install_id) VALUES (1, 'Acme', 'Asia/Ho_Chi_Minh', 'clean', 'ins-test')`)
 	reasons := func(id string) string {
 		s.t.Helper()
-		if err := svc.Publish(ctx, notify.Notice{ID: id, Kind: notify.KindVuln, Severity: notify.High, Title: "x is being exploited", What: "w", Action: "a", Product: "x", Devices: []string{"fw"}, At: now}); err != nil {
+		if err := svc.Publish(ctx, notify.Notice{ID: id, Kind: notify.KindVuln, Exploited: true, Severity: notify.High, Title: "x is being exploited", What: "w", Action: "a", Product: "x", Devices: []string{"fw"}, At: now}); err != nil {
 			s.t.Fatal(err)
 		}
 		var r string
@@ -308,6 +314,9 @@ func TestWiringCodeMailerIsAStepUpMailer(t *testing.T) {
 	sm, ok := any(m).(auth.StepUpMailer)
 	if !ok {
 		t.Fatal("the notify code mailer does not implement auth.StepUpMailer")
+	}
+	if _, ok := any(m).(auth.ProvenMailer); !ok {
+		t.Fatal("the notify code mailer does not implement auth.ProvenMailer: email two-step could be chosen before the channel was seen working")
 	}
 	if m.Available(t.Context()) || sm.SendStepUpCode(t.Context(), "op@acme.example", "123456", "Approve x") == nil {
 		t.Fatal("a step-up code was sent without an email channel")
@@ -371,12 +380,12 @@ func TestWiringApproveInDevicesClosesTheNewDeviceIncident(t *testing.T) {
 	// first-discovery summary. The sensor's first contact is made through the inventory (inv_* tables are its own, INV-2): a month
 	// ago it saw the box, which records the contact and creates no device.
 	monthAgo := time.Now().AddDate(0, -1, 0).UTC()
-	if _, err := s.d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "vedette-box", IP: "192.168.142.2"}); err != nil {
+	if _, err := s.d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "vedette-box", IP: "10.142.0.2"}); err != nil {
 		t.Fatal(err)
 	}
 	back.Store(&monthAgo)
 	if err := s.d.Inventory.Record(ctx, []observe.Observation{
-		{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("192.168.142.2")}, Field: observe.Hostname, Value: "vedette-box", Source: observe.Passive, Confidence: 0.7},
+		{AssetHint: observe.AssetHint{IP: netip.MustParseAddr("10.142.0.2")}, Field: observe.Hostname, Value: "vedette-box", Source: observe.Passive, Confidence: 0.7},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -389,7 +398,7 @@ func TestWiringApproveInDevicesClosesTheNewDeviceIncident(t *testing.T) {
 	}
 	const mac = "aa:bb:cc:00:01:45"
 	if err := s.d.Inventory.Record(ctx, []observe.Observation{
-		{AssetHint: observe.AssetHint{MAC: mac, IP: netip.MustParseAddr("192.168.142.145")}, Field: observe.Hostname, Value: "annas-macbook-air", Source: observe.Passive, Confidence: 0.7},
+		{AssetHint: observe.AssetHint{MAC: mac, IP: netip.MustParseAddr("10.142.0.145")}, Field: observe.Hostname, Value: "annas-macbook-air", Source: observe.Passive, Confidence: 0.7},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +417,7 @@ func TestWiringApproveInDevicesClosesTheNewDeviceIncident(t *testing.T) {
 	}
 	svc := newNotify(s.d)
 	list, err := svc.Incidents(ctx)
-	if err != nil || len(list) != 1 || list[0].Status != notify.StatusNew || list[0].Title != "A new unknown device appeared: annas-macbook-air (192.168.142.145)" {
+	if err != nil || len(list) != 1 || list[0].Status != notify.StatusNew || list[0].Title != "A new unknown device appeared: annas-macbook-air (10.142.0.145)" {
 		t.Fatalf("before approving = %+v, %v", list, err)
 	}
 	if err := s.d.Inventory.Approve(ctx, "it@acme.example", id); err != nil {
@@ -524,13 +533,13 @@ func TestWiringALearningSensorFoldsItsDevicesIntoTheSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.d.Inventory.Record(ctx, []observe.Observation{
-		{AssetHint: observe.AssetHint{MAC: "a4:bb:cc:00:01:46", IP: netip.MustParseAddr("192.168.142.146")}, Field: observe.Hostname, Value: "printer-2", Source: observe.Passive, Confidence: 0.7},
+		{AssetHint: observe.AssetHint{MAC: "a4:bb:cc:00:01:46", IP: netip.MustParseAddr("10.142.0.146")}, Field: observe.Hostname, Value: "printer-2", Source: observe.Passive, Confidence: 0.7},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	list, err := newNotify(s.d).Incidents(ctx)
 	if err != nil || len(list) != 1 || list[0].Link != "/devices" || list[0].Title != "1 device found on your network: add it in Devices" ||
-		len(list[0].Devices) != 1 || list[0].Devices[0].Name != "printer-2 (192.168.142.146)" || !strings.Contains(list[0].What, "A sensor started watching") {
+		len(list[0].Devices) != 1 || list[0].Devices[0].Name != "printer-2 (10.142.0.146)" || !strings.Contains(list[0].What, "A sensor started watching") {
 		t.Fatalf("incidents = %+v, %v", list, err)
 	}
 }

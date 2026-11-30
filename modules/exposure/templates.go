@@ -68,6 +68,10 @@ const (
 	fullTemplatesCap = 90 * time.Minute
 )
 
+// GentleTemplateScale is how many times longer a full job's templates take at the gentle speed (nucleiargv.TimeScale of its gentle
+// rate; cmd/vedette holds them equal). The step stays within fullTemplatesCap: a gentle step reaches it sooner and says so.
+const GentleTemplateScale = 5
+
 // FullTemplatesTimeout is the bound of the template step of a Full scan: the time of each port of the jobs, at most fullTemplatesCap.
 func FullTemplatesTimeout(jobs []TemplateJob) time.Duration {
 	seen := map[int]bool{}
@@ -200,6 +204,7 @@ var (
 // runTemplates is the template step of a scan of an IP, after service identification (INV-23). Only a stop of the run ends the scan
 // here; every other outcome is a line of what was checked or not checked, and the rest of the result is kept.
 func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr, c Content) (Content, error) {
+	runStepsOf(ctx).start(ctx, stepKeyNuclei) // nil inside the step of one of a domain's addresses
 	if s.cfg.Templates == nil {
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: NotSetUpTemplates})
 		return c, nil
@@ -256,6 +261,17 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 			Text: "Safe templates for exploited vulnerabilities: none needed, no identified service matched an exploited CVE."})
 		return c, nil
 	}
+	// The ports seen open earlier must still answer (probes.go): a port that stopped answering gets no template
+	if !s.beforeEngine(ctx, st, &c, stepKeyNuclei, stepNameNuclei, "templates") {
+		return c, nil
+	}
+	if kept := slices.DeleteFunc(slices.Clone(jobs), func(j TemplateJob) bool { return s.lostPort(ctx, ip.String(), j.Port) }); len(kept) < len(jobs) {
+		jobs = kept
+		if len(jobs) == 0 {
+			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: clipText("Templates did not run. "+s.lostText(ctx, st, s.observerOf(ctx).lostOf()), maxLineText)})
+			return c, nil
+		}
+	}
 	// M1: the gate of the run is minutes old (the runner and nmap came first): the target must still be verified, committed to the
 	// sentence in force, not paused and still the box's own IP right before anything is logged or sent. An address of a
 	// domain gets the core half of the domain fence again (deepGate), with the terms and the scope as they are now.
@@ -294,8 +310,11 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 		return c, nil
 	}
 	bound, slow := TemplatesTimeout, notTemplatesSlow
-	if st.Mode.Full { // the bound of a Full step follows its ports
+	if st.Mode.Full { // the bound of a Full step follows its ports, and its speed
 		bound = FullTemplatesTimeout(jobs)
+		if st.Gentle {
+			bound = min(bound*GentleTemplateScale, fullTemplatesCap)
+		}
 		slow = fmt.Sprintf(notFullSlow, minutes(bound))
 	}
 	tctx, cancel := context.WithTimeout(ctx, bound)
@@ -315,6 +334,9 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 	}
 	switch {
 	case err == nil:
+		if why := unanswered(ip.String(), res.Results); why != "" { // nuclei's own sign that a port stopped answering while it ran
+			incomplete(ctx, stepKeyNuclei, why)
+		}
 		rows, notKept := sanitizeTemplateResults(res.Results, jobs)
 		c.Templates = templateRows(c.Services, ip, rows)
 		c.TemplatesRan = append(c.TemplatesRan, TemplatesCovered(ip, jobs, res)...)

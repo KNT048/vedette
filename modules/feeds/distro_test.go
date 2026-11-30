@@ -3,6 +3,7 @@ package feeds
 import (
 	"archive/tar"
 	"bytes"
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -108,13 +109,31 @@ func TestParseUbuntuVEX(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []DistroFix{{Distro: "ubuntu", Release: "26.04", Package: "openssh", CVE: "CVE-2026-10001", Status: "not_affected"}}
+	// the plain release's and the esm-infra pocket's not affected (Pro), the affected package (open); the binary product and "fixed" keep
+	// no row
+	slices.SortFunc(res.Rows, func(a, b DistroFix) int {
+		return cmp.Or(strings.Compare(a.Package, b.Package), strings.Compare(a.Release, b.Release))
+	})
+	want := []DistroFix{{Distro: "ubuntu", Release: "20.04", Package: "openssh", CVE: "CVE-2026-10001", Status: "not_affected", Pro: true},
+		{Distro: "ubuntu", Release: "26.04", Package: "openssh", CVE: "CVE-2026-10001", Status: "not_affected"},
+		{Distro: "ubuntu", Release: "26.04", Package: "openssh-ssh1", CVE: "CVE-2026-10001", Status: "open"}}
 	if !slices.Equal(res.Rows, want) {
 		t.Fatalf("rows %+v", res.Rows)
 	}
+	want = want[1:2]
 	// the unknown codename is said once (with its name); the CVE whose product is not a deb package is rejected whole
 	if res.Accepted != 1 || res.Rejected != 2 || !strings.Contains(res.Reasons[0].Example+res.Reasons[1].Example, "zealous") {
 		t.Fatalf("stats %+v", res.Stats)
+	}
+	// a CVE of the catalogue's last 12 months: Ubuntu's "not affected" is kept for the devices' packages in the devices' releases (its
+	// only word that a release's package is not affected), not for another release or package
+	tier := DistroWant{Tier: map[string]bool{"CVE-2026-10001": true}, Packages: map[string]bool{"openssh": true}, Releases: map[string]bool{"26.04": true}}
+	if res, err = ParseUbuntuVEX(bytes.NewReader(data), tier); err != nil || !slices.Equal(res.Rows, want) {
+		t.Fatalf("tier rows %+v %v", res.Rows, err)
+	}
+	tier.Releases = map[string]bool{"24.04": true}
+	if res, err = ParseUbuntuVEX(bytes.NewReader(data), tier); err != nil || len(res.Rows) != 0 {
+		t.Fatalf("tier rows of another release %+v %v", res.Rows, err)
 	}
 }
 
@@ -136,23 +155,28 @@ func TestParseDebianTracker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	slices.SortFunc(res.Rows, func(a, b DistroFix) int { return strings.Compare(a.Release, b.Release) })
+	slices.SortFunc(res.Rows, func(a, b DistroFix) int {
+		return cmp.Or(strings.Compare(a.Release, b.Release), strings.Compare(a.Package, b.Package))
+	})
 	want := []DistroFix{
+		{Distro: "debian", Release: "11", Package: "sudo", CVE: "CVE-2026-10001", Status: "open", Reason: DistroReasonPostponed},
+		{Distro: "debian", Release: "12", Package: "openssh", CVE: "CVE-2026-10002", Status: "open"},
 		{Distro: "debian", Release: "12", Package: "sudo", CVE: "CVE-2026-10001", Status: "not_affected"},
 		{Distro: "debian", Release: "13", Package: "sudo", CVE: "CVE-2026-10001", Status: "fixed", Fixed: "1.9.16p2-3"},
+		{Distro: "debian", Release: "14", Package: "openssh", CVE: "CVE-2026-10002", Status: DistroTriage},
 	}
 	if !slices.Equal(res.Rows, want) {
 		t.Fatalf("rows %+v", res.Rows)
 	}
-	// openssh: nothing resolved, accepted with no row; glibc: one bad version drops the whole entry
+	// openssh: affected with no fix yet, an open row, and undetermined (being triaged) in forky; glibc: one bad version drops the whole entry
 	if res.Accepted != 2 || res.Rejected != 1 {
 		t.Fatalf("stats %+v", res.Stats)
 	}
 }
 
-// For a tier CVE of a package a device runs, the distribution's "affected, no fix yet" is kept as open (Debian's open entries, except
-// those Debian will not fix in a security update; an Ubuntu release with no fixed event, unless Ubuntu Pro has a fix), never for a CVE of the CISA list (the
-// matcher reads fixed and not affected only).
+// For a tier CVE of a package a device runs, the distribution's "affected, no fix yet" is kept as open (Debian's open entries, with
+// Debian's reason when it will not fix it in a security update; an Ubuntu release with no fixed event, unless Ubuntu Pro has a fix), and
+// for a CVE of the CISA list (the matcher judges a package the distribution built by its word alone, "affected, no fix yet" included).
 func TestDistroParsersKeepOpenRowsOfTierCVEs(t *testing.T) {
 	t.Parallel()
 	tier := DistroWant{Tier: map[string]bool{"CVE-2026-10001": true, "CVE-2026-10002": true}, Packages: map[string]bool{"sudo": true, "openssh": true}}
@@ -166,7 +190,7 @@ func TestDistroParsersKeepOpenRowsOfTierCVEs(t *testing.T) {
 			open[r.Package+"/"+r.Release] = r.Fixed == ""
 		}
 	}
-	if !maps.Equal(open, map[string]bool{"openssh/12": true}) { // sudo on bullseye is nodsa (Debian will not publish an update): no row
+	if !maps.Equal(open, map[string]bool{"openssh/12": true, "sudo/11": true}) { // sudo on bullseye is nodsa: kept with the reason
 		t.Fatalf("debian open rows %v (%+v)", open, deb.Rows)
 	}
 	osv := `{"id":"UBUNTU-CVE-2026-10002","affected":[{"package":{"ecosystem":"Ubuntu:24.04:LTS","name":"openssh"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"}]}]}]}`
@@ -185,8 +209,8 @@ func TestDistroParsersKeepOpenRowsOfTierCVEs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.ContainsFunc(kev.Rows, func(r DistroFix) bool { return r.Status == DistroOpen }) {
-		t.Fatalf("an open row of a CISA list CVE: %+v", kev.Rows)
+	if !slices.ContainsFunc(kev.Rows, func(r DistroFix) bool { return r.Status == DistroOpen && r.Package == "openssh" }) {
+		t.Fatalf("no open row of a CISA list CVE: %+v", kev.Rows)
 	}
 }
 
@@ -232,20 +256,23 @@ func TestDistroPull(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixes, err := e.svc.st.DistroFixes(t.Context())
-	if err != nil || len(fixes["CVE-2026-10001"]) != 2 || len(fixes) != 1 {
+	if err != nil || len(fixes["CVE-2026-10001"]) != 3 || len(fixes["CVE-2026-10002"]) != 2 || len(fixes) != 2 { // open rows: affected, no fix yet; forky's undetermined: being triaged
 		t.Fatalf("stored %+v %v", fixes, err)
 	}
-	if f := e.feed(debianTrackerFeedID); f.Status != "ok" || f.Records == nil || *f.Records != 2 {
+	if f := e.feed(debianTrackerFeedID); f.Status != "ok" || f.Records == nil || *f.Records != 5 {
 		t.Fatalf("feed %+v", f)
 	}
-	if len(got) != 1 || !got[0].First || !slices.Equal(got[0].CVEs, []string{"CVE-2026-10001"}) {
+	if n := rowsOf(t, e.db, "feeds_distro_triage"); n != 1 { // the triage row in its own table, never a status of feeds_distro_fix
+		t.Fatalf("%d triage rows", n)
+	}
+	if len(got) != 1 || !got[0].First || !slices.Equal(got[0].CVEs, []string{"CVE-2026-10001", "CVE-2026-10002"}) {
 		t.Fatalf("events %+v", got)
 	}
 	// unchanged file: 304, rows kept, no event
 	if err := e.svc.Fetch(t.Context(), debianTrackerFeedID); err != nil {
 		t.Fatal(err)
 	}
-	if fixes, _ := e.svc.st.DistroFixes(t.Context()); len(fixes["CVE-2026-10001"]) != 2 || len(got) != 1 || o.count("/tracker.json") != 2 {
+	if fixes, _ := e.svc.st.DistroFixes(t.Context()); len(fixes["CVE-2026-10001"]) != 3 || len(got) != 1 || o.count("/tracker.json") != 2 {
 		t.Fatalf("after 304: %+v, %d events, %d requests", fixes, len(got), o.count("/tracker.json"))
 	}
 	// a changed file: only the changed CVE is news
@@ -260,10 +287,10 @@ func TestDistroPull(t *testing.T) {
 	if c, b := e.put(debianTrackerFeedID, `{"enabled":false}`); c != 200 {
 		t.Fatalf("%d %v", c, b)
 	}
-	if fixes, _ := e.svc.st.DistroFixes(t.Context()); len(fixes) != 0 || rowsOf(t, e.db, "feeds_distro_fix") != 2 {
+	if fixes, _ := e.svc.st.DistroFixes(t.Context()); len(fixes) != 0 || rowsOf(t, e.db, "feeds_distro_fix") != 4 {
 		t.Fatalf("a feed that is off is used: %+v", fixes)
 	}
-	if len(got) != 3 || got[2].First || !slices.Equal(got[2].CVEs, []string{"CVE-2026-10001"}) {
+	if len(got) != 3 || got[2].First || !slices.Equal(got[2].CVEs, []string{"CVE-2026-10001", "CVE-2026-10002"}) {
 		t.Fatalf("turning the feed off told findings %+v", got)
 	}
 	e.every(debianTrackerFeedID, 12) // a change of schedule matches nothing again
@@ -273,22 +300,31 @@ func TestDistroPull(t *testing.T) {
 	if c, _ := e.put(debianTrackerFeedID, `{"enabled":true}`); c != 200 || len(got) != 4 {
 		t.Fatalf("turning the feed on did not match again: %d %+v", c, got)
 	}
-	if fixes, _ := e.svc.st.DistroFixes(t.Context()); len(fixes["CVE-2026-10001"]) != 2 {
+	if fixes, _ := e.svc.st.DistroFixes(t.Context()); len(fixes["CVE-2026-10001"]) != 3 {
 		t.Fatalf("turned on again: %+v", fixes)
 	}
 }
 
-// distroInv is an inventory that answers only Distros.
+// distroInv is an inventory that answers only Distros: the packages of each distribution (got) and its releases (rel, nil: every
+// release's rows are read).
 type distroInv struct {
 	Inventory
 	got   map[string]map[string]bool
+	rel   map[string]map[string]bool
 	err   error
 	asked int
 }
 
-func (d *distroInv) Distros(context.Context) (map[string]map[string]bool, error) {
+func (d *distroInv) Distros(context.Context) (map[string]DistroDevices, error) {
 	d.asked++
-	return d.got, d.err
+	if d.err != nil {
+		return nil, d.err
+	}
+	out := map[string]DistroDevices{}
+	for k, v := range d.got {
+		out[k] = DistroDevices{Packages: v, Releases: d.rel[k]}
+	}
+	return out, nil
 }
 
 var _ DistroLister = (*distroInv)(nil)
@@ -308,7 +344,7 @@ func TestDistroPullOnlyWhileADeviceNeedsIt(t *testing.T) {
 	if err := e.runPull(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if f := e.svc.live(t.Context(), e.feed(debianTrackerFeedID)); o.count("/tracker.json") != 1 || inv.asked != 1 || f.Status != "ok" || rowsOf(t, e.db, "feeds_distro_fix") != 2 { // asked for the packages, not to skip it
+	if f := e.svc.live(t.Context(), e.feed(debianTrackerFeedID)); o.count("/tracker.json") != 1 || inv.asked != 1 || f.Status != "ok" || rowsOf(t, e.db, "feeds_distro_fix") != 4 { // asked for the packages, not to skip it
 		t.Fatalf("first fill: %d requests, asked %d, feed %+v", o.count("/tracker.json"), inv.asked, f)
 	}
 	const note = "Not updated: no Debian device now. Vedette updates it on the next check after an agent reports the packages of a Debian device."
@@ -320,7 +356,7 @@ func TestDistroPullOnlyWhileADeviceNeedsIt(t *testing.T) {
 	}
 	f := e.svc.live(t.Context(), e.feed(debianTrackerFeedID)) // what the rows of the earlier pull hold, then why the feed waits
 	held := e.svc.heldNow(t.Context(), debianTrackerFeedID)
-	if o.count("/tracker.json") != 1 || inv.asked != 3 || f.Status != "ok" || held == "" || f.Error == nil || *f.Error != held+" "+note || rowsOf(t, e.db, "feeds_distro_fix") != 2 {
+	if o.count("/tracker.json") != 1 || inv.asked != 3 || f.Status != "ok" || held == "" || f.Error == nil || *f.Error != held+" "+note || rowsOf(t, e.db, "feeds_distro_fix") != 4 {
 		t.Fatalf("no Debian device: %d requests, asked %d, feed %+v", o.count("/tracker.json"), inv.asked, f)
 	}
 	if err := e.svc.Fetch(t.Context(), debianTrackerFeedID); err != nil || o.count("/tracker.json") != 1 {
@@ -355,7 +391,7 @@ func TestDistroPullOfNothingKeepsTheRows(t *testing.T) {
 	if err := e.svc.Fetch(t.Context(), debianTrackerFeedID); err != nil {
 		t.Fatal(err)
 	}
-	if f := e.feed(debianTrackerFeedID); f.Status != "error" || rowsOf(t, e.db, "feeds_distro_fix") != 2 {
+	if f := e.feed(debianTrackerFeedID); f.Status != "error" || rowsOf(t, e.db, "feeds_distro_fix") != 4 {
 		t.Fatalf("feed %+v, rows %d", f, rowsOf(t, e.db, "feeds_distro_fix"))
 	}
 }
@@ -397,7 +433,8 @@ func checkDistroRows(t *testing.T, res DistroResult) {
 	for _, r := range res.Rows {
 		if !wantKEV.KEV[r.CVE] || (r.Distro != DistroUbuntu && r.Distro != DistroDebian) || !debPackageRE.MatchString(r.Package) ||
 			r.Release == "" || len(r.Release) > 8 || strings.Trim(r.Release, "0123456789.") != "" ||
-			(r.Status == DistroFixed) == (r.Fixed == "") || (r.Status != DistroFixed && r.Status != DistroNotAffected) {
+			(r.Status == DistroFixed) == (r.Fixed == "") || (r.Status != DistroFixed && r.Status != DistroNotAffected && r.Status != DistroOpen && r.Status != DistroTriage) ||
+			r.Reason != "" && (r.Status != DistroOpen || !slices.Contains(DistroReasons, r.Reason)) {
 			t.Fatalf("row %+v", r)
 		}
 	}
@@ -456,10 +493,10 @@ func TestDistroParsersPassBodyErrorsThrough(t *testing.T) {
 // Review L4 of #732: a purl percent-encodes its package name.
 func TestSourcePurlUnescapesTheName(t *testing.T) {
 	t.Parallel()
-	if name, code, ok, bad := sourcePurl("pkg:deb/ubuntu/libsigc%2B%2B-2.0@2.12.1-2?arch=source&distro=noble"); name != "libsigc++-2.0" || code != "noble" || !ok || bad {
+	if name, code, _, ok, bad := sourcePurl("pkg:deb/ubuntu/libsigc%2B%2B-2.0@2.12.1-2?arch=source&distro=noble"); name != "libsigc++-2.0" || code != "noble" || !ok || bad {
 		t.Fatalf("%q %q %v %v", name, code, ok, bad)
 	}
-	if _, _, _, bad := sourcePurl("pkg:deb/ubuntu/a%2Fb@1?arch=source&distro=noble"); !bad {
+	if _, _, _, _, bad := sourcePurl("pkg:deb/ubuntu/a%2Fb@1?arch=source&distro=noble"); !bad {
 		t.Fatal("a name with a slash after unescaping is accepted")
 	}
 }
@@ -474,11 +511,11 @@ const debianTierJSON = `{
  "curl": {"CVE-2020-0003": {"releases": {"bookworm": {"status": "resolved", "fixed_version": "7.88.1-10+deb12u9"}}}}
 }`
 
-// A distribution pull also keeps the fixed rows of the tier CVEs (nvd-recent's 12 months) for the source packages the devices
-// run, and only those (not a package no device runs, not a CVE outside the 12 months; fixed, not affected or open); the KEV matcher and the
-// rematch events (pull and switch) see only the CISA list's rows, as before; the plan reads the tier rows with the CVE's day and EPSS;
-// the packages the rows were kept for are stored, so a device's new package (never a removal) pulls the whole file again (no 304) at
-// the next check at least 6 hours after the last good pull, and a failing feed keeps its back-off.
+// A distribution pull also keeps the rows of the tier CVEs (the catalogue's 12 months) for the source packages the devices run, and
+// only those (not a package no device runs, not a CVE outside the 12 months; fixed, not affected or open); the KEV matcher and the
+// devices the rematch events (pull and switch) name see only the CISA list's rows, as before, and findings' match pass reads the tier
+// rows (Catalogue); the packages the rows were kept for are stored, so a device's new package (never a removal) pulls the whole file
+// again (no 304) at the next check at least 6 hours after the last good pull, and a failing feed keeps its back-off.
 func TestDistroPullKeepsTierRowsOfTheDevicesPackages(t *testing.T) {
 	t.Parallel()
 	e, o := pullEnv(t)
@@ -538,9 +575,6 @@ func TestDistroPullKeepsTierRowsOfTheDevicesPackages(t *testing.T) {
 	if e.svc.distroBehind(t.Context(), e.feed(debianTrackerFeedID)) {
 		t.Fatal("behind within 6 hours of the last pull")
 	}
-	if e.svc.distroBehind(t.Context(), e.feed(ubuntuVEXFeedID)) {
-		t.Fatal("ubuntu-vex keeps no tier row: never behind")
-	}
 	e.setNow(now.Add(14 * time.Hour))
 	// a failing feed keeps its back-off: behind, but RunPull does not pull it (review r1 #4b of #808)
 	write(t, e.db, func(tx *sql.Tx) error {
@@ -570,8 +604,9 @@ func TestDistroPullKeepsTierRowsOfTheDevicesPackages(t *testing.T) {
 }
 
 // Debian's open entries that Debian has decided not to fix in a security update (urgency unimportant or end-of-life, nodsa, a
-// nodsa reason such as ignored or postponed) are not kept: the plan would say "No fix from Debian yet" for them for good.
-func TestParseDebianTrackerSkipsEntriesDebianWillNotFix(t *testing.T) {
+// nodsa reason such as ignored or postponed) are kept with that reason: findings says why no fixed package comes, and names why a
+// package of a CVE on no exploited list stays undecided. Only the releases the devices run are kept (DistroWant.Releases).
+func TestParseDebianTrackerKeepsEntriesDebianWillNotFixWithTheReason(t *testing.T) {
 	t.Parallel()
 	doc := `{"curl": {"CVE-2026-20001": {"releases": {
    "bullseye": {"status": "open", "urgency": "end-of-life"},
@@ -586,9 +621,44 @@ func TestParseDebianTrackerSkipsEntriesDebianWillNotFix(t *testing.T) {
 	}
 	got := map[string]string{}
 	for _, r := range res.Rows {
-		got[r.CVE+"/"+r.Release] = r.Status
+		got[r.CVE+"/"+r.Release] = r.Status + " " + r.Reason
 	}
-	if !maps.Equal(got, map[string]string{"CVE-2026-20002/12": DistroOpen, "CVE-2026-20002/13": DistroOpen}) {
+	if !maps.Equal(got, map[string]string{"CVE-2026-20001/11": "open end_of_life", "CVE-2026-20001/12": "open ignored", "CVE-2026-20001/13": "open minor",
+		"CVE-2026-20001/14": "open unimportant", "CVE-2026-20002/12": "open ", "CVE-2026-20002/13": "open "}) {
 		t.Fatalf("rows %v", got)
+	}
+	want.Releases = map[string]bool{"12": true}
+	if res, err = ParseDebianTracker(strings.NewReader(doc), want); err != nil || len(res.Rows) != 2 || res.Rows[0].Release != "12" || res.Rows[1].Release != "12" {
+		t.Fatalf("the devices' releases only: %+v %v", res.Rows, err)
+	}
+}
+
+// For a CVE of the CISA list, Debian's open entries it will not fix in a security update (no DSA, postponed, ignored, unimportant,
+// end-of-life) are still its word "affected": kept as open with the reason, so findings says why no fixed package comes; for a tier
+// CVE of a package a device runs too.
+func TestDebianOpenWithoutASecurityUpdateIsKeptForTheCISAList(t *testing.T) {
+	t.Parallel()
+	const js = `{"sudo": {"CVE-2026-10001": {"releases": {
+   "bullseye": {"status": "open", "nodsa": "Minor issue", "nodsa_reason": "postponed"},
+   "bookworm": {"status": "open", "nodsa": "Minor issue", "nodsa_reason": "ignored"},
+   "trixie": {"status": "open", "nodsa": "Minor issue"},
+   "forky": {"status": "open", "urgency": "unimportant"}}}}}`
+	kev, err := ParseDebianTracker(strings.NewReader(js), wantKEV)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range kev.Rows {
+		if r.Status != DistroOpen {
+			t.Fatalf("row %+v", r)
+		}
+		got[r.Release] = r.Reason
+	}
+	if !maps.Equal(got, map[string]string{"11": DistroReasonPostponed, "12": DistroReasonIgnored, "13": DistroReasonMinor, "14": DistroReasonUnimportant}) {
+		t.Fatalf("reasons %v (%+v)", got, kev.Rows)
+	}
+	tier := DistroWant{Tier: map[string]bool{"CVE-2026-10001": true}, Packages: map[string]bool{"sudo": true}}
+	if res, err := ParseDebianTracker(strings.NewReader(js), tier); err != nil || len(res.Rows) != 4 {
+		t.Fatalf("tier rows %+v %v", res.Rows, err)
 	}
 }

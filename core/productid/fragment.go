@@ -42,21 +42,52 @@ func words(s string) []string {
 }
 
 // FragmentMatch says whether a kev_match fragment ("vendor|product", see above) names the exploited-list product (vendor, product).
+// A caller that matches many fragments against many list names reads each once (ParseFragment, ReadListName) and calls Names.
 func FragmentMatch(fragment, vendor, product string) bool {
+	return ParseFragment(fragment).Names(ReadListName(vendor, product))
+}
+
+// A Fragment is a kev_match fragment read into words once.
+type Fragment struct {
+	vendor, product []string
+	star            bool
+}
+
+// ParseFragment reads a kev_match fragment ("vendor|product", see above).
+func ParseFragment(fragment string) Fragment {
 	fv, fp, _ := strings.Cut(fragment, "|")
-	if v, _ := fragWords(fv); len(v) > 0 && !hasRun(words(vendor), v) {
+	v, _ := fragWords(fv)
+	p, star := fragWords(fp)
+	return Fragment{vendor: v, product: p, star: star}
+}
+
+// A ListName is an exploited-list product read into words once: the vendor's words, and the words of the whole product name
+// followed by those of each product it lists.
+type ListName struct {
+	vendor []string
+	parts  [][]string
+}
+
+// ReadListName reads an exploited-list product (vendor, product).
+func ReadListName(vendor, product string) ListName {
+	name := bracketRE.ReplaceAllString(strings.ToLower(spaced(product)), " ")
+	parts := [][]string{wordRE.FindAllString(name, -1)}
+	for _, part := range partSplit.Split(name, -1) {
+		parts = append(parts, wordRE.FindAllString(part, -1))
+	}
+	return ListName{vendor: words(vendor), parts: parts}
+}
+
+// Names says whether the fragment names the list product (FragmentMatch).
+func (f Fragment) Names(n ListName) bool {
+	if len(f.vendor) > 0 && !hasRun(n.vendor, f.vendor) {
 		return false
 	}
-	p, star := fragWords(fp)
-	if len(p) == 0 {
+	if len(f.product) == 0 {
 		return true
 	}
-	name := bracketRE.ReplaceAllString(strings.ToLower(spaced(product)), " ")
-	if namesPart(wordRE.FindAllString(name, -1), p, star) {
-		return true
-	}
-	for _, part := range partSplit.Split(name, -1) {
-		if namesPart(wordRE.FindAllString(part, -1), p, star) {
+	for _, part := range n.parts {
+		if namesPart(part, f.product, f.star) {
 			return true
 		}
 	}
@@ -123,21 +154,16 @@ func familyWord(word, family string) bool {
 // "fortinet|fortios"). Such a name may be another product ("Cisco IOS XR" for IOS) or a component of the row's own product; a
 // person has to decide which, so the catalogue's tests list every one.
 func NearMiss(fragment, vendor, product string) bool {
-	if FragmentMatch(fragment, vendor, product) {
+	return ParseFragment(fragment).NearMiss(ReadListName(vendor, product))
+}
+
+// NearMiss is NearMiss for a fragment and a list name read once.
+func (f Fragment) NearMiss(n ListName) bool {
+	if f.Names(n) || len(f.product) == 0 || len(f.vendor) > 0 && !hasRun(n.vendor, f.vendor) {
 		return false
 	}
-	fv, fp, _ := strings.Cut(fragment, "|")
-	if v, _ := fragWords(fv); len(v) > 0 && !hasRun(words(vendor), v) {
-		return false
-	}
-	p, _ := fragWords(fp)
-	if len(p) == 0 {
-		return false
-	}
-	name := bracketRE.ReplaceAllString(strings.ToLower(spaced(product)), " ")
-	for _, part := range append([]string{name}, partSplit.Split(name, -1)...) {
-		w := wordRE.FindAllString(part, -1)
-		if len(w) > len(p) && slices.Equal(w[:len(p)], p) {
+	for _, w := range n.parts {
+		if len(w) > len(f.product) && slices.Equal(w[:len(f.product)], f.product) {
 			return true
 		}
 	}

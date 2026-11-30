@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
@@ -17,7 +17,7 @@ import { CHECK_FAILURES, checkScenario, mockSign, MOCK_IDP_USER } from './mocks'
 import { saveSsoFlow, takeSsoFlow } from './ssoFlow'
 import type { Role } from '@/lib/session'
 import { restartWait } from './BoxRestarting'
-import { nav, compareVersion, toBase64 } from './util'
+import { nav, compareVersion, toBase64, browserTimeZone } from './util'
 import { fmtDateTime } from '@/lib/format'
 
 // The offline bundle is hidden in the GUI for v1 (BUNDLE_IN_UI false) but its code is kept, so this file runs the bundle as
@@ -63,7 +63,7 @@ describe('core: initial setup', () => {
     expect(text).toHaveTextContent(/provided as-is, without warranty/)
     expect(text).toHaveTextContent(/It tests your systems the way an attacker would/)
     expect(text).toHaveTextContent(/every port, service version detection, vulnerability checks, including checks that confirm a flaw by sending the exploit request itself in a harmless form/)
-    expect(text).toHaveTextContent(/Disruptive checks are off by default and run only when you tick them for a target: denial of service, password guessing, sign-in attempts with default or well-known passwords/)
+    expect(text).toHaveTextContent(/The testing terms of a target also cover the disruptive checks, and they run only in a scan a person starts \(Scan now\), never in a scheduled scan: denial of service, password guessing, sign-in attempts with default or well-known passwords/)
     expect(text).toHaveTextContent(/A verified name is scanned at full depth on every IP address it resolves to/)
     expect(text).toHaveTextContent(`By ticking "${AGREE}"`) // the text quotes the box it asks you to tick
     expect(text).toHaveTextContent(`Version ${TERMS_VERSION}.`)
@@ -87,6 +87,10 @@ describe('core: initial setup', () => {
     await acceptTerms(u)
     expect(await screen.findByRole('heading', { level: 2, name: 'Organization and administrator account' })).toBeInTheDocument()
     await expectNoA11yViolations()
+    // the box's one time zone starts as this browser's; an alias is written under its current name by the box
+    expect(screen.getByLabelText('Time zone')).toHaveValue(browserTimeZone())
+    await u.clear(screen.getByLabelText('Time zone'))
+    await u.type(screen.getByLabelText('Time zone'), 'Asia/Saigon')
     // error at step 1: the password is too short
     await u.type(screen.getByLabelText('Organization name'), 'ABC Company')
     await u.type(screen.getByLabelText('Administrator name'), 'Lan')
@@ -143,6 +147,7 @@ describe('core: initial setup', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /^Today/ })).toBeInTheDocument()
     expect(orgStore.get().setup_complete).toBe(true)
     expect(orgStore.get().name).toBe('ABC Company')
+    expect(orgStore.get().timezone).toBe('Asia/Ho_Chi_Minh')
     expect(usersStore.get().map((x) => x.email)).toEqual(['lan@abc.vn'])
     expect(assetsStore.get()).toHaveLength(0)
     expect(modulesStore.get().find((m) => m.id === 'scan')!.enabled).toBe(true)
@@ -303,14 +308,14 @@ describe('core: initial setup', () => {
     await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.clear(await screen.findByLabelText('Range 1'))
-    await u.type(screen.getByLabelText('Range 1'), '192.168.0.0/16') // overlaps row 2: only the box checks that (overlap_range)
+    await u.type(screen.getByLabelText('Range 1'), '10.142.0.0/16') // overlaps row 2: only the box checks that (overlap_range)
     await u.click(screen.getByRole('button', { name: 'Add range' }))
-    await u.type(screen.getByLabelText('Range 2'), '192.168.142.0/24')
+    await u.type(screen.getByLabelText('Range 2'), '10.142.0.0/24')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     expect(await screen.findByRole('heading', { level: 2, name: 'Network to watch' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent(/Range 192.168.0.0\/16 overlaps 192.168.142.0\/24/)
-    expect(screen.getByLabelText('Range 2')).toHaveValue('192.168.142.0/24') // what was typed is kept
+    expect(screen.getByRole('alert')).toHaveTextContent(/Range 10.142.0.0\/16 overlaps 10.142.0.0\/24/)
+    expect(screen.getByLabelText('Range 2')).toHaveValue('10.142.0.0/24') // what was typed is kept
     expect(orgStore.get().setup_complete).toBe(false)
   })
 
@@ -352,14 +357,14 @@ describe('core: initial setup', () => {
 
   it('the LAN range typed in setup is stored where Settings › Scanning › Safety keeps ranges, and the commitment with it', async () => {
     orgStore.update((o) => ({ ...o, setup_complete: false }))
-    const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['192.168.142.0/24', '10.1.0.0/16'], bundle: 'smb', commitment: true }) })
+    const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['10.142.0.0/24', '10.1.0.0/16'], bundle: 'smb', commitment: true }) })
     expect(res.status).toBe(200)
     const st = (await (await fetch(`${location.origin}/api/v1/inventory/settings`)).json()) as { lan_ranges: string[]; scope_confirmed_at: string | null; scope_confirmed_by: string | null }
-    expect(st.lan_ranges).toEqual(['192.168.142.0/24', '10.1.0.0/16'])
+    expect(st.lan_ranges).toEqual(['10.142.0.0/24', '10.1.0.0/16'])
     expect(st).toMatchObject({ scope_confirmed_by: 'lan@abc.vn' })
     expect(st.scope_confirmed_at).not.toBeNull()
     const scan = (await (await fetch(`${location.origin}/api/v1/scans/config`)).json()) as { scope: { networks: string[] } }
-    expect(scan.scope.networks).toEqual(['192.168.142.0/24', '10.1.0.0/16'])
+    expect(scan.scope.networks).toEqual(['10.142.0.0/24', '10.1.0.0/16'])
   })
 
   it('setup takes a network in the RFC 6598 shared address space (100.64/10) and refuses the rest of 100/8, with the backend sentence', async () => {
@@ -376,17 +381,17 @@ describe('core: initial setup', () => {
 
   it('setup refuses overlapping LAN ranges like Settings › Scanning › Safety does, and nothing is set up (#350)', async () => {
     orgStore.update((o) => ({ ...o, setup_complete: false }))
-    const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['192.168.0.0/16', '192.168.142.0/24'], bundle: 'smb', commitment: true }) })
+    const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['10.142.0.0/16', '10.142.0.0/24'], bundle: 'smb', commitment: true }) })
     expect(res.status).toBe(400)
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe('overlap_range')
     expect(orgStore.get().setup_complete).toBe(false)
-    const same = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['192.168.142.0/24', '192.168.142.7/24'], bundle: 'smb', commitment: true }) })
+    const same = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['10.142.0.0/24', '10.142.0.7/24'], bundle: 'smb', commitment: true }) })
     expect(same.status).toBe(200) // the same network written twice is not an overlap
   })
 
   it('setup writes the same audit rows as the backend, oldest first: the administrator, the sign-in, the setup', async () => {
     orgStore.update((o) => ({ ...o, setup_complete: false }))
-    const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['192.168.142.0/24'], bundle: 'smb', commitment: true }) })
+    const res = await fetch(`${location.origin}/api/v1/core/setup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ setup_code: MOCK_SETUP_CODE, accept_terms: true, org: 'ABC Company', admin: { name: 'Lan', email: 'lan@abc.vn', password: 'mat-khau-dai-123' }, lan: ['10.142.0.0/24'], bundle: 'smb', commitment: true }) })
     expect(res.status).toBe(200)
     const rows = [...auditStore.get()].reverse()
     expect(rows.map((r) => [r.user, r.action, r.target])).toEqual([
@@ -419,7 +424,7 @@ describe('core: initial setup', () => {
 describe('core: Settings frame and roles', () => {
   it('/settings redirects to the first section, a11y clean', async () => {
     renderApp('/settings')
-    expect(await screen.findByRole('heading', { level: 1, name: /Sample Company box/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Settings sections' })
     for (const n of ['General', 'Modules', 'Users', 'Connections', 'Audit log', 'Updates', 'Privacy', 'MCP server', 'Data']) expect(within(nav).getByRole('link', { name: n })).toBeInTheDocument()
     await expectNoA11yViolations()
@@ -466,6 +471,20 @@ describe('core: Settings frame and roles', () => {
     expect(auditStore.get()[0]!.action).toBe('core.general')
   })
 
+  it('says whether the operating system of the box uses the zone too, and why not', async () => {
+    renderApp('/settings/general')
+    expect(await screen.findByText(/The operating system of the box uses this time zone too/)).toBeInTheDocument()
+    cleanup()
+    server.use(http.get('*/api/v1/core/general', () => HttpResponse.json({ name: 'Acme', timezone: 'Europe/Paris', os_time_zone: { state: 'failed', zone: 'Asia/Ho_Chi_Minh', message: 'The operating system does not know this time zone. Choose another name for it from the list.' } })))
+    renderApp('/settings/general')
+    const failed = await screen.findByText(/could not be set\. The operating system does not know this time zone/)
+    expect(failed).toHaveAttribute('data-state', 'failed')
+    cleanup()
+    server.use(http.get('*/api/v1/core/general', () => HttpResponse.json({ name: 'Acme', timezone: 'Europe/Berlin', os_time_zone: { state: 'pending', zone: 'Etc/UTC', message: 'The system helper is busy or not answering. Vedette sets the operating system\'s time zone as soon as it can.' } })))
+    renderApp('/settings/general')
+    expect(await screen.findByText(/still uses Etc\/UTC\. The system helper is busy/)).toBeInTheDocument()
+  })
+
   it('an API error shows a message and a retry button', async () => {
     server.use(http.get('*/api/v1/core/general', () => HttpResponse.json({ error: { code: 'x', message: 'The settings server is not responding.' } }, { status: 503 })))
     renderApp('/settings/general')
@@ -494,7 +513,7 @@ describe('core: module (S-CORE-1)', () => {
       renderApp('/settings/modules')
       expect(await screen.findByRole('switch', { name: /module Vulnerability scan$/ })).toBeInTheDocument()
       expect(screen.queryByText('Credentialed scan')).toBeNull()
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(`of ${modulesStore.get().length - 1} modules`)
+      expect(screen.getByRole('heading', { level: 1 }).closest('header')).toHaveTextContent(`of ${modulesStore.get().length - 1} modules`)
     } finally { credFlag.CREDENTIALED_IN_UI = true }
   })
 
@@ -527,18 +546,38 @@ describe('core: privacy (S-CORE-4)', () => {
     expect((await screen.findAllByText('Your own feeds right now: intel.partner.example.')).length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toContain('s3cret')
   })
-  it('shows all 16 flows; the anonymous signal says "not sent", no switch, no payload', async () => {
+  it('shows all 15 flows; the anonymous signal says "not sent", no switch, no payload', async () => {
     renderApp('/settings/privacy')
     const table = await screen.findByRole('table', { name: 'Data flows that leave the box' })
     expect(within(table).getAllByRole('row')).toHaveLength(17)
-    for (const n of ['MCP server, read by tools you connect', 'Pull feeds directly from their sources', 'Anonymous signal', 'AI assistant', 'Data sources that need a key', 'Notifications', 'Update check', 'Forwarding to a SIEM', 'News about a CVE', 'External exposure', 'Time sync', 'Single sign-on', 'Connections you add', 'Outside view of your public IP']) expect(within(table).getAllByText(new RegExp(n)).length).toBeGreaterThan(0)
+    for (const n of ['MCP server, read by tools you connect', 'Pull feeds directly from their sources', 'Anonymous signal', 'AI assistant', 'Notifications', 'Update check', 'Forwarding to a SIEM', 'News about a CVE', 'External exposure', 'Time sync', 'Single sign-on', 'Connections you add', 'Outside view of your public IP']) expect(within(table).getAllByText(new RegExp(n)).length).toBeGreaterThan(0)
     expect(screen.queryByRole('switch', { name: 'Send anonymous signal' })).toBeNull()
     expect(document.querySelector('pre code')).toBeNull()
-    expect(screen.getByText(/Anonymous signal: not sent\. The box sends nothing to the Vedette project\./)).toBeInTheDocument()
+    expect(screen.getByText(/Anonymous signal: not sent\. The box sends no usage counts and no device or finding data to the Vedette project\./)).toBeInTheDocument()
     const row = within(table).getByText(/2\. Anonymous signal/).closest('tr')!
     expect(within(row).getAllByText('Not sent').length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toMatch(/\bIDS\b|ids_matches/i) // there is no IDS on the box
     await expectNoA11yViolations()
+  })
+
+  it('shared research: no relay means nothing is sent, the example shows every field, and an administrator sets the relay in a dialog (flow 17)', async () => {
+    const user = userEvent.setup()
+    renderApp('/settings/privacy')
+    const section = (await screen.findByRole('heading', { name: 'Shared research' })).closest('section')!
+    expect(within(section).getByTestId('community-relay')).toHaveTextContent('No relay configured yet: nothing is sent.')
+    expect(within(section).getByTestId('community-last')).toHaveTextContent('No relay configured yet, so nothing has been sent.')
+    expect(within(section).getByRole('switch', { name: /Share researched product facts/ })).toBeChecked()
+    expect(within(section).getByTestId('community-example').textContent).toContain('"applies_to": "ranges"')
+    await user.click(within(section).getByRole('button', { name: 'Set relay address' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Relay address'), 'http://10.0.0.5')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(await within(dialog).findByText(/must be an https address on a public name/)).toBeInTheDocument()
+    await user.clear(within(dialog).getByLabelText('Relay address'))
+    await user.type(within(dialog).getByLabelText('Relay address'), 'https://relay.example.org/')
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(section).getByTestId('community-relay')).toHaveTextContent('https://relay.example.org'))
+    expect(within(section).getByTestId('community-last')).toHaveTextContent(/Last sent .*12 items, 11 accepted, 1 rejected/)
   })
 
   it('the anonymous signal cannot be turned on: 400 telemetry_unavailable, and it reads as off', async () => {
@@ -553,12 +592,11 @@ describe('core: privacy (S-CORE-4)', () => {
     expect(got.telemetry.enabled).toBe(false)
   })
 
-  it.each([true, false])('the title never says a signal is sent, whatever telemetry.enabled is (%s)', async (enabled) => {
+  it.each([true, false])('the page header never says a signal is sent, whatever telemetry.enabled is (%s)', async (enabled) => {
     await fetch(`${location.origin}/api/v1/core/privacy`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ telemetry: enabled }) }) // true is refused (400): the title does not depend on it
     renderApp('/settings/privacy')
-    const h1 = await screen.findByRole('heading', { level: 1 })
-    expect(h1).toHaveTextContent('The box connects out only for the flows listed below')
-    expect(h1.textContent).not.toMatch(/sends an anonymous signal/i)
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Privacy' })
+    expect(h1.closest('header')!.textContent).not.toMatch(/sends an anonymous signal/i)
     expect(screen.queryByRole('switch', { name: 'Send anonymous signal' })).toBeNull()
     expect(screen.queryByText(/Sending every hour/)).toBeNull()
   })
@@ -1448,9 +1486,10 @@ describe('core: updates (S-CORE-2)', () => {
 
   it('changes the channel and mode; on an automatic box the check button says it installs, and the check starts the install', async () => {
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=settings')
     await u.click(await screen.findByRole('button', { name: 'Automatic' }))
     expect(await screen.findByText(/a check you start here too, inside the maintenance window/)).toBeInTheDocument()
+    await u.click(screen.getByRole('tab', { name: /^Vedette/ }))
     await u.click(screen.getByRole('button', { name: 'Check and install new releases' }))
     expect(await screen.findByText('Found Vedette 0.9.4. Updates are automatic, so the box is installing it now.')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
@@ -1528,12 +1567,81 @@ describe('core: updates (S-CORE-2)', () => {
     expect(line).not.toHaveTextContent(/github\.com|Never checked/)
     expect(screen.queryByText(/^Never checked/)).toBeNull()
     expect(screen.queryByText('No rows.')).toBeNull()
-    expect(screen.getByText('None listed.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'About None listed.' })).toHaveAccessibleDescription(/^This list comes from the signed release information/)
     expect(screen.getByText('None known yet.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'About Vedette security advisories' })).toHaveAccessibleDescription(/Advisories arrive with the signed update information/)
     const running = s.components.find((c: { id: string }) => c.id === 'software').version
     expect(screen.getAllByRole('link', { name: `Vedette ${running}` })[0]).toHaveAttribute('href', '/settings/updates')
+  })
+
+  it('the page is four tabs: Vedette (the default), Operating system, Packages managed, Settings', async () => {
+    renderApp('/settings/updates')
+    const tabs = await screen.findAllByRole('tab')
+    expect(tabs.map((x) => x.textContent?.replace(/\s*\d.*$/, '').trim())).toEqual(['Vedette', 'Operating system', 'Packages managed', 'Settings'])
+    expect(screen.getByRole('tab', { name: /^Vedette/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('table', { name: 'Versions in use' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Check for Vedette releases' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stable' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Update history' })).toBeNull()
+  })
+
+  it('?tab= opens a tab: Settings has the channel, the update method and the history', async () => {
+    renderApp('/settings/updates?tab=settings')
+    expect(await screen.findByRole('button', { name: 'Stable' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Manual' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Update history' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('table', { name: 'Versions in use' })).toBeNull()
+  })
+
+  it('?tab=managed lists the pinned packages, and an unknown tab falls back to Vedette', async () => {
+    const { unmount } = renderApp('/settings/updates?tab=managed')
+    const managed = await screen.findByRole('table', { name: 'Packages managed by Vedette' })
+    for (const n of ['nuclei', 'nuclei templates', 'OpenCanary', 'ZAP', 'OpenVAS (Greenbone Community Edition)']) expect(within(managed).getByText(n)).toBeInTheDocument()
+    expect(within(managed).queryByText('nmap')).toBeNull() // nmap comes from the operating system packages
+    unmount()
+    renderApp('/settings/updates?tab=nope')
+    expect(await screen.findByRole('table', { name: 'Versions in use' })).toBeInTheDocument()
+  })
+
+  it('an install that is running shows on every tab', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
+    const run = { id: 'run-1', component: 'software', action: 'update', status: 'running', from: '0.9.3', to: '0.9.4', step: 'download', steps: ['download', 'verify', 'restart'], started_at: new Date().toISOString(), finished_at: null, user: 'admin@acme.example', error: null }
+    server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, run })))
+    renderApp('/settings/updates')
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    await user().click(screen.getByRole('tab', { name: 'Settings' }))
+    expect(screen.getByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+  })
+
+  describe('Packages managed: why the list can be empty', () => {
+    const empty = async (extra: Record<string, unknown>) => {
+      sessionStore.set({ userId: 'u-admin' })
+      const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
+      server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, managed: [], ...extra })))
+      renderApp('/settings/updates?tab=managed')
+    }
+    const sw = async (version: string) => {
+      sessionStore.set({ userId: 'u-admin' })
+      const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
+      return { components: s.components.map((c: { id: string }) => (c.id === 'software' ? { ...c, version } : c)) }
+    }
+    it('the update information did not verify: says so and points to the Vedette tab', async () => {
+      await empty({ last_check_error: { at: new Date().toISOString(), code: 'signature_invalid', message: 'The signature did not verify.' } })
+      expect(await screen.findByText(/^This list could not be read: the update information of this box did not verify or could not be checked/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'See the error on the Vedette tab.' })).toHaveAttribute('href', '/settings/updates?tab=vedette')
+      expect(screen.queryByText('None listed.')).toBeNull()
+    })
+    it('a build that is not a published release: says it has no signed package list', async () => {
+      await empty({ ...(await sw('0.1.9-test.n103')), last_check_error: null })
+      expect(await screen.findByText('This build is not a published release, so it has no signed package list.')).toBeInTheDocument()
+      expect(screen.queryByText('None listed.')).toBeNull()
+    })
+    it('otherwise a short "None listed."', async () => {
+      await empty({ ...(await sw('0.1.9')), last_check_error: null })
+      expect(await screen.findByText('None listed.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'About None listed.' })).toHaveAccessibleDescription(/nuclei and its template pack, OpenCanary, ZAP and OpenVAS/)
+    })
   })
 
   it('offline bundle: a wrong signature is refused, a right signature is installed', async () => {
@@ -1581,7 +1689,7 @@ describe('core: MCP (S-MCP-1)', () => {
   it('turn on, create a token shown only once, revoke', async () => {
     const u = user()
     renderApp('/settings/mcp')
-    expect(await screen.findByRole('heading', { level: 1, name: 'MCP server is off' })).toBeInTheDocument()
+    expect(await screen.findByText(/^MCP server is off/)).toBeInTheDocument()
     await u.click(screen.getByRole('switch', { name: 'Turn on MCP server' }))
     expect(await screen.findByText('127.0.0.1:8765')).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Create token' })) // opens the dialog
@@ -1609,12 +1717,12 @@ describe('core: MCP (S-MCP-1)', () => {
     const u = user()
     setModule('mcp-server', true)
     renderApp('/settings/mcp')
-    expect(await screen.findByRole('heading', { level: 1, name: 'MCP server is on, read-only, 0 tokens' })).toBeInTheDocument()
+    expect(await screen.findByText(/^MCP server is on, read-only, 0 tokens/)).toBeInTheDocument()
     const real = globalThis.fetch
     const asked: string[] = []
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => { asked.push(String(input instanceof Request ? input.url : input)); return real(input, init) })
     await u.click(screen.getByRole('switch', { name: 'Turn off MCP server' }))
-    expect(await screen.findByRole('heading', { level: 1, name: 'MCP server is off' })).toBeInTheDocument()
+    expect(await screen.findByText(/^MCP server is off/)).toBeInTheDocument()
     expect(await screen.findByRole('switch', { name: 'Turn on MCP server' })).toBeInTheDocument()
     expect(asked.filter((x) => x.endsWith('/api/v1/core/mcp'))).toEqual([]) // no 404 call once it is off
     spy.mockRestore()
@@ -1636,7 +1744,7 @@ describe('core: MCP (S-MCP-1)', () => {
   it('refuses what the server refuses: bad name, unknown scope, an 11th token', async () => {
     setModule('mcp-server', true)
     renderApp('/settings/mcp') // signs the admin in
-    await screen.findByRole('heading', { level: 1, name: 'MCP server is on, read-only, 0 tokens' })
+    await screen.findByText(/^MCP server is on, read-only, 0 tokens/)
     const create = (b: object) => call('/core/mcp/tokens', 'POST', b)
     expect(await errCode(await create({ name: '<b>', scopes: ['feeds'] }))).toBe('invalid_name')
     expect(await errCode(await create({ name: 'ok', scopes: ['feeds', 'secrets'] }))).toBe('invalid_scopes')
@@ -1734,7 +1842,7 @@ describe('core: account', () => {
   it('two-step on: an administrator sees the box-console reset with their email, another user is told to ask an administrator', async () => {
     usersStore.update((l) => l.map((x) => (x.id === 'u-admin' || x.id === 'u-op' ? { ...x, twofa: true, twofa_method: 'app' } : x)))
     const { unmount } = renderApp('/settings/account?tab=sign-in')
-    expect(await screen.findByText("docker exec vedette-core /vedette reset-admin 'admin@acme.example'")).toBeInTheDocument()
+    expect(await screen.findByText("sudo podman exec vedette-core /vedette reset-admin 'admin@acme.example'")).toBeInTheDocument()
     unmount()
     renderApp('/settings/account?tab=sign-in', { role: 'operator' })
     expect(await screen.findByText(/Ask an administrator to reset it in Settings → Users/)).toBeInTheDocument()
@@ -1786,7 +1894,7 @@ describe('core: two-step sign-in, email code method', () => {
     expect(btn).toBeDisabled()
     await user().type(screen.getByLabelText('Your current password'), 'vedette-demo')
     expect(btn).toBeDisabled() // the password alone does not enable it: the channel is missing
-    expect(screen.getByText(/the email alert channel, which is not set up or is turned off/)).toBeInTheDocument()
+    expect(screen.getByText(/Email codes need a working email channel: set it up, turn it on and send a test message that succeeds first\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open alert channels' })).toHaveAttribute('href', '/settings/channels')
     expect((await startEmail()).status).toBe(409)
     expect(screen.getByRole('button', { name: 'Set up authenticator app' })).toBeEnabled()
@@ -1794,6 +1902,22 @@ describe('core: two-step sign-in, email code method', () => {
     renderApp('/settings/account?tab=sign-in', { role: 'viewer' })
     expect(await screen.findByText(/Ask an administrator to set up the email channel\./)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Open alert channels' })).not.toBeInTheDocument()
+  })
+
+  it('account: a saved email channel whose test has not succeeded cannot be chosen yet; a successful test enables it', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    const saved = { enabled: true, min_severity: 'high', fields: { host: 'smtp.acme.example', port: '587', security: 'starttls', username: 'alerts@acme.example', from: 'alerts@acme.example', to: 'it@acme.example' }, secret: 'pass-word-1' }
+    expect((await call('/notify/channels/email', 'PUT', saved)).status).toBe(200) // saving clears the last test
+    const { unmount } = renderApp('/settings/account?tab=sign-in')
+    await user().type(await screen.findByLabelText('Your current password'), 'vedette-demo')
+    expect(screen.getByRole('button', { name: 'Set up email code' })).toBeDisabled()
+    expect(screen.getByText(/send a test message that succeeds first/)).toBeInTheDocument()
+    expect((await startEmail()).status).toBe(409)
+    unmount()
+    expect(((await (await call('/notify/channels/email/test')).json()) as { ok: boolean }).ok).toBe(true)
+    renderApp('/settings/account?tab=sign-in')
+    await user().type(await screen.findByLabelText('Your current password'), 'vedette-demo')
+    expect(screen.getByRole('button', { name: 'Set up email code' })).toBeEnabled()
   })
 
   it('account: Notifications module off is a separate reason', async () => {
@@ -2010,8 +2134,7 @@ describe('core: admin reset of two-step sign-in', () => {
     setUser('u-op', { twofa: true, twofa_method: 'email' })
     setUser('u-view', { twofa: true })
     renderApp('/settings/users')
-    const row = (await screen.findByRole('table', { name: 'Users' })).querySelectorAll('tbody tr')
-    const text = [...row].map((r) => r.textContent ?? '').join('|')
+    const text = (await screen.findByRole('list', { name: 'Users' })).textContent ?? ''
     expect(text).toContain('Email code')
     expect(text).toContain('Authenticator app')
     expect(screen.queryByRole('button', { name: 'Reset two-step sign-in of Director' })).toBeInTheDocument()
@@ -2071,9 +2194,10 @@ describe('core: operating system of the box (S-CORE-7)', () => {
 
   it('shows the operating system part even when the software part is not built yet (501, issue #230)', async () => {
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ error: { code: 'not_implemented', message: 'Not built yet.' } }, { status: 501 })))
-    renderApp('/settings/updates')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ubuntu 24.04.3 LTS: 5 security updates waiting' }, T)).toBeInTheDocument()
+    renderApp('/settings/updates?tab=os')
+    expect(await screen.findByText('Ubuntu 24.04.3 LTS: 5 security updates waiting', undefined, T)).toBeInTheDocument()
     expect(osSection().getByRole('button', { name: 'Check for OS updates' })).toBeInTheDocument()
+    await user().click(screen.getByRole('tab', { name: /^Vedette/ }))
     expect(await screen.findByText('Not built yet.')).toBeInTheDocument()
   })
 
@@ -2083,10 +2207,10 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     const r = await fetch(BASE)
     expect([r.status, (await r.json()).os]).toEqual([200, null]) // not a 409 in the console on every open
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     expect(await screen.findByText('The box has not looked for operating system updates yet. Click Check now.', undefined, T)).toBeInTheDocument()
     await u.click(osSection().getByRole('button', { name: 'Check for OS updates' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /Ubuntu 24.04.3 LTS/ }, T)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Updates' }, T)).toBeInTheDocument()
     expect(osSection().getByRole('table', { name: 'Pending operating system updates' })).toBeInTheDocument()
   })
 
@@ -2094,25 +2218,24 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     asAdmin()
     const os = await (await fetch(BASE)).json()
     server.use(http.get('*/api/v1/core/updates/os', () => HttpResponse.json({ ...os, pending: os.pending.slice(0, 1).map((p: object) => ({ ...p, security: true })) })))
-    renderApp('/settings/updates')
-    expect(await screen.findByRole('heading', { level: 1, name: /: 1 security update waiting$/ }, T)).toBeInTheDocument()
+    renderApp('/settings/updates?tab=os')
+    expect(await screen.findByText(/: 1 security update waiting$/, undefined, T)).toBeInTheDocument()
   })
 
-  it('a container-only install: the 409 is titled for what it is and the page still numbers 1, 2, 3 (issues #239, #241)', async () => {
+  it('a container-only install: the 409 is titled for what it is and the heading stays (issues #239, #241)', async () => {
     server.use(http.get('*/api/v1/core/updates/os', () => HttpResponse.json({ error: { code: 'not_appliance', message: 'This install has no operating system helper (container-only install).' } }, { status: 409 })))
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     expect(await screen.findByText('Not available on this install', undefined, T)).toBeInTheDocument()
     expect(screen.queryByText('Invalid request')).not.toBeInTheDocument()
     expect(screen.getByText('This install has no operating system helper (container-only install).')).toBeInTheDocument()
     expect(osSection().getByRole('heading', { level: 2, name: 'Operating system of this box' })).toBeInTheDocument()
-    const nums = Array.from(document.querySelectorAll('span[aria-hidden="true"]')).map((n) => n.textContent).filter((x) => /^[123]$/.test(x ?? ''))
-    expect(nums).toEqual(['1', '2', '3'])
+    expect(Array.from(document.querySelectorAll('span[aria-hidden="true"]')).map((n) => n.textContent).filter((x) => /^[123]$/.test(x ?? ''))).toEqual([]) // each part is a tab now: no band numbers
   })
 
   it('a failed install says Failed with the reason and no success toast (issue #238)', async () => {
     collection<{ on: boolean }>('core_os_install_fails', () => ({ on: false })).set({ on: true })
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     await u.click(await screen.findByRole('button', { name: /^Install security updates/ }, T))
     const log = await screen.findByRole('log', { name: 'apt output' })
     expect(await within(log.parentElement!).findByText('Failed', undefined, { timeout: 8000 })).toBeInTheDocument()
@@ -2124,8 +2247,8 @@ describe('core: operating system of the box (S-CORE-7)', () => {
   })
 
   it('shows the release, kernel, support end, auto updates, pending packages with security and CVEs, and guidance for a release upgrade', async () => {
-    renderApp('/settings/updates')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Ubuntu 24.04.3 LTS: 5 security updates waiting' }, T)).toBeInTheDocument()
+    renderApp('/settings/updates?tab=os')
+    expect(await screen.findByText('Ubuntu 24.04.3 LTS: 5 security updates waiting', undefined, T)).toBeInTheDocument()
     const os = osSection()
     expect(await os.findByText('6.8.0-71-generic')).toBeInTheDocument()
     expect(os.getByText('Until May 2029')).toBeInTheDocument()
@@ -2140,19 +2263,15 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     expect(os.getByText(/sudo do-release-upgrade/)).toBeInTheDocument()
     expect(os.queryByRole('button', { name: /^(?!About ).*upgrade/i })).toBeNull() // the ⓘ next to the notice title only explains
     expect(os.getByText(/vedette-host, runs a fixed list of apt commands/)).toBeInTheDocument()
-    // block 2
-    const managed = screen.getByRole('table', { name: 'Packages managed by Vedette' })
-    for (const n of ['nmap', 'OpenCanary', 'osquery mirror files', 'nuclei templates']) expect(within(managed).getByText(n)).toBeInTheDocument()
-    expect(within(managed).getAllByText('Updated together with Vedette releases').length).toBeGreaterThan(0)
     await expectNoA11yViolations()
   })
 
   it('Debian 12: standard support has ended, LTS runs to June 2028', async () => {
     const debian = { os: { distro: 'debian', name: 'Debian GNU/Linux 12 (bookworm)', release: '12', kernel: '6.1.0-37-amd64', support_end: '2026-06-10', extended_end: '2028-06-30', booted_at: new Date().toISOString(), last_check: new Date().toISOString(), mirrors: ['deb.debian.org', 'security.debian.org'] }, pending: [], reboot_required: false, reboot_reasons: [], reboot_scheduled_at: null, auto_security: false, window: { mode: 'always', days: [7], from: '02:00', to: '05:00' }, release_upgrade: { to: 'Debian 13 (trixie)', steps: ['Take a snapshot.'] }, busy: false }
     server.use(http.get('*/api/v1/core/updates/os', () => HttpResponse.json(debian)))
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     const os = osSection
-    expect(await screen.findByRole('heading', { level: 1, name: 'Debian GNU/Linux 12 (bookworm): no security updates waiting' }, T)).toBeInTheDocument()
+    expect(await screen.findByText('Debian GNU/Linux 12 (bookworm): no security updates waiting', undefined, T)).toBeInTheDocument()
     expect(os().getByText('Standard support ended')).toBeInTheDocument()
     expect(os().getByText('Extended (LTS) support until June 2028')).toBeInTheDocument()
     expect(os().getByText('Release upgrade to Debian 13 (trixie) is available')).toBeInTheDocument()
@@ -2165,7 +2284,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
 
   it('install security updates: live log, backup, health check, reboot required, then the security rows are gone; a second run is refused meanwhile', async () => {
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     await u.click(await screen.findByRole('button', { name: /^Install security updates/ }, T))
     expect(await screen.findByText('Install started. Watch the progress below.')).toBeInTheDocument()
     const log = await screen.findByRole('log', { name: 'apt output' })
@@ -2183,7 +2302,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     expect(within(panel).getByText(/^vedette-pre-update-.*\.db\.gz \(4\.2 MB\)$/)).toBeInTheDocument()
     for (const n of ['vedette-api', 'database', 'sensor', 'web interface']) expect(within(panel).getByText(n)).toBeInTheDocument()
     // no security update waits, but the installed ones need a reboot: the headline says that, not "nothing waiting"
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Ubuntu 24.04.3 LTS: updates installed, a reboot is needed to use them'), T)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 }).closest('header')).toHaveTextContent('Ubuntu 24.04.3 LTS: updates installed, a reboot is needed to use them'), T)
     const os = osSection()
     expect(os.getAllByText('Reboot required').length).toBeGreaterThan(0)
     expect(os.getByText(/Needed by: linux-image-6.8.0-87-generic .*libc6/)).toBeInTheDocument()
@@ -2202,21 +2321,22 @@ describe('core: operating system of the box (S-CORE-7)', () => {
     const u = user()
     asAdmin()
     await post('/install', { scope: 'security' })
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     await waitFor(() => expect(osSection().getByText('Reboot required')).toBeInTheDocument(), T)
     await u.click(osSection().getByRole('button', { name: 'Reboot now' }))
     const dlg = await screen.findByRole('dialog', { name: 'Reboot the box now?' })
     await u.click(within(dlg).getByRole('button', { name: 'Reboot now' }))
     await waitFor(() => expect(osSection().getByText('No reboot needed')).toBeInTheDocument(), T)
     expect(osSection().getByText('6.8.0-87-generic')).toBeInTheDocument()
-    const hist = screen.getByRole('table', { name: 'Update history' })
+    await user().click(screen.getByRole('tab', { name: 'Settings' }))
+    const hist = await screen.findByRole('table', { name: 'Update history' })
     expect(within(hist).getByText('Operating system')).toBeInTheDocument()
   })
 
   it('viewer sees everything read-only: every action is disabled with the reason', async () => {
-    renderApp('/settings/updates', { role: 'viewer' })
+    renderApp('/settings/updates?tab=os', { role: 'viewer' })
     const os = osSection
-    await screen.findByRole('heading', { level: 1, name: /security updates waiting/ }, T)
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Updates' }).closest('header')).toHaveTextContent(/security updates waiting/), T)
     for (const n of [/^Install security updates/, 'Install all updates', 'Reboot now', 'Schedule reboot', 'Check for OS updates']) expect(os().getByRole('button', { name: n })).toBeDisabled()
     expect(os().getByRole('switch', { name: 'Automatic security updates' })).toBeDisabled()
     expect(os().getByRole('button', { name: 'Save window' })).toBeDisabled()
@@ -2233,7 +2353,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
 
   it('check now refreshes the time; refused when update checks are off under Privacy', async () => {
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     await u.click(await screen.findByRole('button', { name: 'Check for OS updates' }, T))
     expect(await screen.findByText('Checked the package mirrors.', undefined, T)).toBeInTheDocument()
     asAdmin()
@@ -2245,7 +2365,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
 
   it('automatic security updates switch is saved and audited', async () => {
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     await screen.findByRole('button', { name: 'Check for OS updates' }, T)
     const sw = await osSection().findByRole('switch', { name: 'Automatic security updates' }, T)
     await u.click(sw)
@@ -2257,7 +2377,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
   describe('form matrix: maintenance window', () => {
     it('every mode shows only its own fields and rejects bad input', async () => {
       const u = user()
-      renderApp('/settings/updates')
+      renderApp('/settings/updates?tab=os')
       await screen.findByRole('button', { name: 'Save window' }, T)
       const os = osSection()
       const group = () => os.getByRole('group', { name: 'Window mode' })
@@ -2296,7 +2416,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
 
   it('saving a window warns first and says so when it cancelled the scheduled reboot (QA b3)', async () => {
     const u = user()
-    renderApp('/settings/updates')
+    renderApp('/settings/updates?tab=os')
     await screen.findByRole('button', { name: 'Check for OS updates' }, T)
     const os = osSection()
     await u.click(await os.findByRole('button', { name: 'Schedule reboot' }, T))
@@ -2321,7 +2441,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
 
     it('with a maintenance window: both choices usable, the time field only for "a time I choose"', async () => {
       const u = user()
-      renderApp('/settings/updates')
+      renderApp('/settings/updates?tab=os')
       const dlg = await open(u)
       const d = within(dlg)
       expect(d.getByRole('radio', { name: 'At the start of the next maintenance window' })).toBeEnabled()
@@ -2352,7 +2472,7 @@ describe('core: operating system of the box (S-CORE-7)', () => {
       const u = user()
       asAdmin()
       expect((await patch({ window: { mode: 'always', days: [7], from: '02:00', to: '05:00' } })).status).toBe(200)
-      renderApp('/settings/updates')
+      renderApp('/settings/updates?tab=os')
       const dlg = await open(u)
       const d = within(dlg)
       await eachOption([

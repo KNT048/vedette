@@ -9,6 +9,9 @@
 - **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (`log-digest`): changing the "AI-generated" label → violates S-AI-6.
 - Adding a new job: add it to `AiJob`, the assignment table, write `data: internal|public` (the INV-3 decision), update the GUI.
 
+## Modifying: `refFetcher.one`, `checkQuote`, `foldedQuote`, `quoteIn` (the page reader and the quote check) — callers: research, possible findings, `NewPageReader`/`QuoteOnPage` (`cmd/vedette-feed`)
+- **The shared research feed's aggregator** (`cmd/vedette-feed`, run by the feed repository's workflow pinned to a commit) reads cited pages and checks shared quotes with exactly this code: a change to the fold, the line rule or the page text changes which submitted items enter the feed. Run `go test ./cmd/vedette-feed/` with the module's own tests; the aggregator picks the change up when the feed repository moves its pin.
+
 ## Modifying: error codes of an AI job call, the output token cap, `ai_activity.stop` (POST-6)
 - **mitigation** (`POST /findings/{id}/ai`, through `cmd/vedette` `aiMitigation.Run`): returns the `*apierr.Error` of `ai` unchanged; changing a code or message = changing what the finding page shows (`web/src/features/findings/findings.test.tsx` "Ask my AI failing with …").
 - **response** (`planError` in `cmd/vedette/ai_plan.go`): only `budget_reached` (the monthly budget is used up), `rate_limited` (the loop fuse) and "not usable yet" stop the plan loop; any other new code only sets that finding back. `response` no longer has its own cap of 20 per day. A scheduled job (`Actor "system"`) receives 429 `budget_reached` once 80 % of the monthly budget has been spent (`scheduledPausePct`) with no `ai_activity` row, so the plan loop stops quietly; a temporarily reserved budget is 429 `rate_limited` (also stops the run, and the run 5 minutes later tries again). `Config.Alert` of `cmd/vedette` wraps `notify.ErrModuleOff` with `ai.ErrAlertOff`.
@@ -36,6 +39,12 @@
 - The data comes from the By device fix blocks of `findings.Service.ByDevice` through `aiAsk.DeviceUpdates` (cmd/vedette/ai.go); when the block shape changes in findings, change the adapter. The `status` words (confirmed, detected, suspected) come from each finding's verification; do not invent a rule here. `Ransomware`, `Likely`, `Reported`, `NVDLag`, `PlanRan` and `PlanCompared` were removed because nothing sets them any more.
 - The description and schema travel in every turn: making them longer breaks `TestAskBetaBoxQuestionStaysInBudget` (≤ 8,000) first.
 - The result is data leaving the box to the AI provider: PRIVACY.md flow 3 "Ask your data" and `privacy.flow.3.items` of `core.json` mention "the updates of one device"; when adding a field, change both in the same commit.
+
+## Modifying: `Untrusted`, `Instruction`, `decodeAnswer`, `jobPowers` (INV-21, INV-21a, INV-21b)
+- A new kind of untrusted text: add a `Source` to the closed list (`untrusted.go`) and to `TestUntrustedSourcesAreAClosedList`; never a `DataBlock` literal (the guard test walks `modules/` and `cmd/`).
+- A new job or a new tool: give it a row in `jobPowers`; a tool its row does not name is neither offered nor run. A new job that reads untrusted text gets a row in `attackJobs()` (`attack_test.go`).
+- A new decision answer: decode it with `decodeAnswer` and a check of its enums, indexes and caps; free text through `plainText`.
+- Callers outside the module: `cmd/vedette` (`aiMitigation`, `responsePlanner`, `reportsAI`) build blocks with `ai.Untrusted` and pass constant instructions (`reportsAITasks` maps a report job to `reports.PdplTask`).
 
 ## Modifying: `ForModel(job, tools) []provider.ToolDef` / `Offered` (INV-14)
 - **mcp-server**: not used. **ask-my-data / log-investigate**: adding a new read-only tool = changing the data surface the AI sees; a `write` tool never enters the list.
@@ -157,3 +166,20 @@
 - Callers: `cmd/vedette` `aiMitigation.Run` (finding page: data from `findingCase`, the view of the finding and the brief of its CVE), `aiFacts` (CVE page), `responsePlanner.factsOf` (response plan, the brief as text). Readers of the stored result: mitigation (`findings.AIResult.Answers`), the finding page and `web/src/features/ai/CvePanels.tsx`.
 - `device_updates` no longer reads `findings.Service.DeviceUpdates`; `aiAsk.DeviceUpdates` reads `Service.ByDevice` for the device and maps each fix block to a row (named release and urgent: update; named release and recommended: recommended update; urgent with no release: no named update). Ransomware and EPSS counts of a row are no longer given.
 - `ExplainResult` lost `why`, `patch_steps`, `temp_mitigations`, `detection_hints`; the cache key version is `explain-v3`, so an explanation stored before is never served.
+
+## Modifying: `Research`, `ResearchVerdict`, `ResearchAnswer`, the research job, `AutoReadState`, `Settings.AutoReadOff` / `DailyReads` / `ResearchMode` / `ResearchShare`
+- **findings** (P-6, P-7, P-12, through `cmd/vedette/aipossible.go` `possibleChecker.Research`): the answer's fields become the line's reading and its research row (`fnd_line_research`), the ground, release sentence and its check the later-line proposal (`releasedAfterFix`); renaming a verdict, a quote check value or a bound breaks every reading. `AutoReadState` is the automatic research's switch and daily number (`PossibleChecker.Budget`): it decides whether the research runs after a match pass and the cause `ai_budget`.
+- **provider**: the research needs `Request.Web` (Anthropic server tools), `Response.Web` (the text the tools returned, for the quote check) and `StopPause`; another adapter must keep refusing `Request.Web` with `ErrNoWebTools` so the box's own `fetch_page` tool is used.
+- **router**: the layers are the job's slots (`CallSlot`, `SlotProfile`); a change to how a slot is chosen changes which model answers each layer.
+- **web** (`features/ai/AiSettings.tsx` the "Research CVEs" routing row, `features/ai/contract.ts` `auto_read`, `daily_reads`, `reads_today`, `research_mode`, `research_share`, `research_used_month`, `research_estimates`), PRIVACY.md flow 3 and Settings → Privacy, which say what the research sends, the provider-side web search and fetch, and how to turn it off.
+- The daily count reads `ai_activity` rows by job, trigger and the summary prefixes `autoReadSummary` and `autoResearchSummary`; the measured tokens per mode read the research rows' summaries ("(quick layer, …)"): changing them resets the count of the day and the estimates.
+
+## Modifying: `IdentifyProducts`, `IdentifyItem`, `IdentifyChoice`, `autoIdentifySummary`
+- **findings** (P-9, through `cmd/vedette/aipossible.go` `softwareIdentifier`): a choice is a candidate id findings offered, `none` or `unsure`; findings stores it per software name and lets only an offered id open findings. Renaming the choices or the schema breaks every stored identification.
+- The automatic identification shares the daily number of automatic reads (at most half of it): `AutoReadState` counts the rows whose summary starts with the count tags `autoReadSummary` and `autoIdentifySummary` (failed calls too, `JobSpec.countTag`); changing either resets the count of the day. The `match` answer (`exact`, `family`) decides whether findings opens anything.
+- PRIVACY.md flow 3 and Settings → Privacy say what an identification call sends (publisher, scrubbed display name, version, candidates) and how to turn it off (the same switch).
+
+## Modifying: the automatic pace (`paceAuto`, `autoPerMinute`, `Config.Sleep`) or the fuse (`fuseCalls`)
+- The automatic reading and identification keep below the `explain-finding` fuse so a person's Explain in the same minute is not refused; raising the pace or lowering the fuse brings that back (`TestResearch_AutomaticPaceAndDailyNumber`).
+- **findings**: a run's time (`possibleCheckTimeout`, `identityRunTimeout`, 15 minutes) must hold its most calls at the pace (200 units, 100 names); a run whose time ends while it waits stops (`aiCallError` → `CheckStop`).
+- The error codes findings sorts (`cmd/vedette/aipossible.go` `aiCallError`): `blocked_by_hook` with `retry_after` (hooks out of time) is a failure for an hour, without it a refusal for a day; `ai_bad_format`/`ai_cut_off` are refusals that count toward the run's stop after 3 in a row.

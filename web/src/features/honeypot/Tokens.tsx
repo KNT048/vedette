@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { FlaskConical, Plus, Trash2 } from 'lucide-react'
+import { FlaskConical, Plus } from 'lucide-react'
 import { InfoTip } from '@/components/common/InfoTip'
 import { Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
@@ -12,22 +12,25 @@ import { CodeBlock } from '@/components/common/CodeBlock'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input, Select } from '@/components/ui/input'
+import { ListRow } from '@/components/common/ListParts'
 import { fmtRelative } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useAddToken, useDeleteToken, useTestToken, useTokens } from './api'
+import { useAddToken, useDeleteToken, useOverview, useTestToken, useTokens } from './api'
 import { testAlertToast } from './testAlert'
 import { TOKEN_PRESETS, tokenPresetName, type TokenPreset } from './presets'
 import { TOKEN_TYPES, type OfferedTokenType, type Token } from './types'
+import ReadyMade from './ReadyMade'
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-/** S-HP-2: honey tokens. Each says where to plant it and what triggers it. A preset fills a believable token, every field stays editable.
+/** S-HP-2: honey tokens. Ready-made decoys switch on and off in one click; Create custom opens the form, where a preset fills a
+ * believable token and every field stays editable. Each token says where to plant it and what triggers it.
  * No DNS token is offered: the box answers no DNS, so it could never alert; an older one still lists, saying so. */
 export default function TokensSection() {
   const { t } = useTranslation('honeypot')
   const q = useTokens()
   return (
-    <Section id="tokens" title={t('token.title')} description={t('token.description')} info={t('token.descriptionInfo')}>
+    <Section id="tokens" label={t('token.title')} description={t('token.description')} info={t('token.descriptionInfo')}>
       <QueryState query={q}>{(d) => <Inner items={d.items} />}</QueryState>
     </Section>
   )
@@ -35,6 +38,9 @@ export default function TokensSection() {
 
 function Inner({ items }: { items: Token[] }) {
   const { t } = useTranslation('honeypot')
+  const ov = useOverview().data
+  const smbName = ov?.smb_name ?? null
+  const noSmb = !!ov && !ov.smb_name
   const admin = useCan('admin')
   const operator = useCan('operator')
   const del = useDeleteToken()
@@ -48,11 +54,11 @@ function Inner({ items }: { items: Token[] }) {
   }, [asked, setParams])
   // what the list's search reads: the name, the type and where the token is planted
   const searchCols: ColumnDef<Token>[] = [{ id: 'text', accessorFn: (k) => [k.name, t(`token.type.${k.type}`), k.plant_at].join(' ') }]
+  // the add action sits in the list's toolbar; with no token yet there is no list, so it stands in the empty state
+  const addButton = <Button variant="primary" disabled={!admin} onClick={() => setAdding(true)} title={!admin ? t('common:needRole', { role: t('common:role.admin') }) : undefined}><Plus />{t('token.form.new')}</Button>
   return (
     <div className="grid gap-4">
-      <div>
-        <Button variant="primary" disabled={!admin} onClick={() => setAdding(true)} title={!admin ? t('common:needRole', { role: t('common:role.admin') }) : undefined}><Plus />{t('token.form.new')}</Button>
-      </div>
+      <ReadyMade items={items} />
       <Dialog open={adding} onOpenChange={setAdding}>
         {adding ? (
           <DialogContent title={t('token.form.new')}>
@@ -61,39 +67,33 @@ function Inner({ items }: { items: Token[] }) {
         ) : null}
       </Dialog>
 
-      {items.length === 0 ? <EmptyState title={t('token.emptyTitle')}>{t('token.emptyBody')}</EmptyState> : (
-        <DataTable urlKey="honey-tokens" caption={t('token.listLabel')} data={items} columns={searchCols} pageSize={25}
+      {items.length === 0 ? <EmptyState title={t('token.emptyTitle')} action={addButton}>{t('token.emptyBody')}</EmptyState> : (
+        <DataTable urlKey="honey-tokens" caption={t('token.listLabel')} data={items} columns={searchCols} pageSize={25} actions={addButton}
           list={(k) => (
-            <div className="py-1">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="grid gap-1">
-                  <p className="flex flex-wrap items-center gap-2 text-sm font-medium">{k.name} <Chip tone="accent">{t(`token.type.${k.type}`)}</Chip>{k.type === 'dns' ? <Chip tone="warn">{t('token.noAlert')}</Chip> : null}</p>
-                  <p className="text-meta text-muted">{t('token.plantedAt', { where: k.plant_at })}</p>
-                  <p className="text-meta text-muted">{k.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(k.last_triggered_at), count: k.triggers }) : t('token.never')}</p>
-                </div>
-                <div className="flex items-center gap-2">
+            <ListRow title={k.name} badges={<><Chip tone="accent">{t(`token.type.${k.type}`)}</Chip>{k.type === 'dns' ? <Chip tone="warn">{t('token.noAlert')}</Chip> : null}</>}
+              meta={[t('token.plantedAt', { where: k.plant_at }), k.last_triggered_at ? t('token.lastTriggered', { when: fmtRelative(k.last_triggered_at), count: k.triggers }) : t('token.never')]}
+              actions={<>
                   <Button size="sm" disabled={!operator || test.isPending} busy={test.isPending && test.variables === k.id} busyLabel={t('common:busy.testing')} title={operator ? undefined : t('common:needRole', { role: t('common:role.operator') })} aria-label={t('token.testLabel', { name: k.name })}
                     onClick={() => test.mutate(k.id, { onSuccess: (hit) => testAlertToast(t, t('token.testToast', { name: k.name }), hit), onError: (e) => toast.error(errMsg(e)) })}><FlaskConical />{t('token.test')}</Button>
-                  <Button size="sm" variant="ghost" disabled={!admin || del.isPending} busy={del.isPending && del.variables === k.id} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })} aria-label={t('token.deleteLabel', { name: k.name })}
-                    onClick={() => del.mutate(k.id, { onSuccess: () => toast.success(t('token.deleted', { name: k.name })), onError: (e) => toast.error(errMsg(e)) })}><Trash2 /></Button>
-                </div>
-              </div>
-              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <Button size="sm" disabled={!admin || del.isPending} busy={del.isPending && del.variables === k.id} busyLabel={t('common:busy.deleting')} title={admin ? undefined : t('common:needRole', { role: t('common:role.admin') })} aria-label={t('token.deleteLabel', { name: k.name })}
+                    onClick={() => del.mutate(k.id, { onSuccess: () => toast.success(t('token.deleted', { name: k.name })), onError: (e) => toast.error(errMsg(e)) })}>{t('common:delete')}</Button>
+                </>}>
+              <div className="grid gap-3 md:grid-cols-2">
                 <div className="grid content-start gap-2">
                   <CodeBlock code={k.type === 'credential' ? `user: ${k.value}\npassword: ${k.password ?? ''}` : k.value} label={t(`token.valueLabel.${k.type}`)} />
                 </div>
                 <div className="grid content-start gap-1 text-meta">
                   <div className="flex items-start gap-1">
-                    <p><span className="font-medium">{t('token.triggerLabel')}</span> {t(`token.trigger.${k.type}`)}</p>
+                    <p><span className="font-medium">{t('token.triggerLabel')}</span> {t(k.type === 'file' && noSmb ? 'token.trigger.fileNoSmb' : `token.trigger.${k.type}`, { name: smbName })}</p>
                     {k.type === 'dns' ? <InfoTip topic={t('token.triggerLabel')}>{t('token.trigger.dnsInfo')}</InfoTip> : null}
                   </div>
                   <div className="flex items-start gap-1">
-                    <p><span className="font-medium">{t('token.howLabel')}</span> {t(`token.how.${k.type}`, { value: k.value })}</p>
+                    <p><span className="font-medium">{t('token.howLabel')}</span> {t(k.type === 'file' && noSmb ? 'token.how.fileNoSmb' : `token.how.${k.type}`, { value: k.value })}</p>
                     {k.type !== 'dns' ? <InfoTip topic={t('token.howLabel')}>{t(`token.how.${k.type}Info`)}</InfoTip> : null}
                   </div>
                 </div>
               </div>
-            </div>
+            </ListRow>
           )} />
       )}
     </div>

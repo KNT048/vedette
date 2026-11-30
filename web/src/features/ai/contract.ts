@@ -7,7 +7,7 @@ const iso = z.iso.datetime()
 const Tokens = z.object({ input: z.number().int(), output: z.number().int() })
 const Citation = z.object({ title: z.string(), url: z.string().optional() })
 
-export const AiJob = z.enum(['explain-finding', 'mitigation-config', 'cve-news', 'log-digest', 'log-investigate', 'ask-my-data', 'weekly-report', 'pdpl-assessment', 'translate-advisory', 'response-plan'])
+export const AiJob = z.enum(['explain-finding', 'mitigation-config', 'cve-news', 'log-digest', 'log-investigate', 'ask-my-data', 'weekly-report', 'pdpl-assessment', 'translate-advisory', 'response-plan', 'research-cves'])
 export const ProfileKind = z.enum(['anthropic', 'openai', 'gemini', 'openai-compatible', 'custom'])
 export const ApiStyle = z.enum(['openai', 'anthropic', 'gemini']).describe('openai = Chat Completions, anthropic = Messages, gemini = generateContent')
 export const Location = z.enum(['internal', 'cloud']).describe('internal = runs inside the company network, data never leaves it; cloud = cloud provider')
@@ -31,13 +31,27 @@ export const ModelsResult = z.object({ models: z.array(z.string()).describe('Mod
 export const TestResult = z.object({ ok: z.literal(true), latency_ms: z.number(), tokens_in: z.number(), tokens_out: z.number(), capabilities: z.object({ tools: z.boolean(), structured: z.boolean() }) })
 const Slot = z.object({ primary: z.string().nullable(), fallback: z.string().nullable() })
 export const Assignments = z.object({ internal_only: z.boolean().describe('On: jobs that send logs/device data may only be assigned internal profiles'), jobs: z.record(AiJob, Slot) })
+export const ResearchMode = z.enum(['economy', 'balanced', 'thorough']).describe('How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only; balanced (default) = the quick profile, then the strong profile (the job\'s fallback) when the quick answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the strong profile only')
+export const ResearchEstimate = z.object({
+  tokens: z.number().int().min(0).describe('Tokens per CVE'),
+  measured: z.boolean().describe('true: the average of this box\'s own researches; false: the figure of a trial on real office software, until the box has researched enough'),
+})
 export const AiConfigView = z.object({
   configured: z.boolean().describe('At least one usable profile exists'), tier: AiTier, monthly_budget: z.number().int().describe('Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised'),
   month_used: z.number().int().describe('Tokens used this calendar month by all profiles'), renews_on: z.string().describe('Local date (YYYY-MM-DD) the monthly budgets start again'), redact_pii: z.boolean(),
   tier_estimates: z.record(AiTier, z.number().nullable()).describe('Estimated tokens/day per tier (no money). null = depends on alert count'),
   jobs_ready: z.record(AiJob, z.boolean()).describe('Which jobs have a usable, permitted profile'),
+  auto_read: z.boolean().describe('After each match pass the AI reads the vendor advisories of possible findings by itself (exploited first, then CVSS), sending only public data; off: only a person\'s "Check with AI" reads them'),
+  daily_reads: z.number().int().min(1).max(5000).describe('The automatic reading\'s AI calls a day (default 300); it also stops with scheduled jobs at 80 % of the monthly budget'),
+  reads_today: z.number().int().min(0).describe('The automatic reading\'s AI calls so far today (box time zone)'),
+  research_mode: ResearchMode,
+  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Research deeper" is held only by the budget itself'),
+  research_used_month: z.number().int().min(0).describe('Tokens the research of CVEs spent this calendar month (every layer, answered or not)'),
+  research_estimates: z.record(ResearchMode, ResearchEstimate).describe('Tokens one research takes in each mode, never money'),
 })
-export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1000).max(150_000_000), redact_pii: z.boolean() })
+export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1000).max(150_000_000), redact_pii: z.boolean(),
+  auto_read: z.boolean().optional().describe('Absent: unchanged'), daily_reads: z.number().int().min(1).max(5000).optional().describe('Absent: unchanged'),
+  research_mode: ResearchMode.optional().describe('Absent: unchanged'), research_share: z.number().int().min(1).max(100).optional().describe('Absent: unchanged') })
 
 export const Usage = z.object({
   tier: AiTier, monthly_budget: z.number(),
@@ -120,6 +134,17 @@ export const KnowledgeDoc = z.object({ id: z.string(), name: z.string(), size: z
 export const KnowledgeView = z.object({ index_profile: z.string().nullable().describe('AI profile id chosen for the index (required; it builds nothing until embeddings exist); null = none chosen'), items: z.array(KnowledgeDoc) })
 export const KnowledgeInput = z.object({ name: z.string().min(1).max(120), size: z.number().int().min(1).describe('Bytes of the file; 10 MB at most. PDF, MD, TXT or DOCX'), content: z.string().min(1).describe('The file itself, base64 (standard alphabet, no line breaks); it decodes to exactly `size` bytes. The box keeps only the text it finds in it, never the file'), jobs: z.array(AiJob).optional() })
 export const KnowledgeSettings = z.object({ index_profile: z.string().nullable() })
+export const AskConnection = z.object({
+  id: z.string(),
+  name: z.string(),
+  address: z.string().describe('The address the connection points to, as Settings, Connections has it'),
+  allowed: z.boolean().describe('Ask may call the read tools of this connection; the arguments the AI writes are sent to it'),
+  decided: z.boolean().describe('An administrator has chosen; false = never chosen, so not allowed'),
+})
+export const AskConnectionsView = z.object({
+  items: z.array(AskConnection).describe('Connections outside the network that have read tools; one inside the network is always usable and not listed'),
+  notice: z.boolean().describe('At least one of them was never chosen: Ask no longer uses such a connection until an administrator allows it'),
+})
 export const KnowledgePatch = z.object({ jobs: z.array(AiJob) })
 
 export const BuiltinHook = z.object({ id: z.string(), name: z.string(), description: z.string(), enabled: z.boolean(), locked: z.boolean().describe('true = always on, cannot be turned off') })
@@ -135,7 +160,7 @@ const CachedCve = z.object({ explain: ExplainResult.nullable(), news: NewsResult
 
 export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/config', summary: 'Usage tier, shared monthly budget and this month\'s use, PII redaction; which jobs are ready', stories: ['S-AI-1', 'S-AI-4'], role: 'viewer', response: AiConfigView },
-  { method: 'put', path: '/ai/config', summary: 'Save token tier, shared monthly budget and PII redaction', stories: ['S-AI-4'], role: 'admin', body: ConfigInput, response: AiConfigView },
+  { method: 'put', path: '/ai/config', summary: 'Save token tier, shared monthly budget, PII redaction and the automatic reading of vendor advisories (on or off, calls a day)', stories: ['S-AI-4'], role: 'admin', body: ConfigInput, response: AiConfigView },
   { method: 'get', path: '/ai/profiles', summary: 'List AI profiles (no full keys)', stories: ['S-AI-1'], role: 'viewer', response: z.object({ items: z.array(AiProfile) }) },
   { method: 'post', path: '/ai/profiles', summary: 'Add an AI profile: Anthropic, OpenAI, Gemini, OpenAI-compatible or custom', stories: ['S-AI-1'], role: 'admin', body: ProfileInput, response: AiProfile },
   { method: 'put', path: '/ai/profiles/{id}', summary: 'Edit an AI profile (blank key = keep the old key)', stories: ['S-AI-1'], role: 'admin', params: z.object({ id: z.string() }), body: ProfileInput, response: AiProfile },
@@ -147,6 +172,8 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/assignments/suggestion', summary: 'Suggested assignments: fast model for bulk jobs, strong model for reasoning jobs', stories: ['S-AI-1'], role: 'viewer', query: z.object({ internal_only: z.enum(['true', 'false']) }), response: Assignments, example: { query: { internal_only: 'false' } } },
   { method: 'get', path: '/ai/usage', summary: 'Token meter: today, this month, per job this month, earlier tier downgrades', stories: ['S-AI-4'], role: 'viewer', response: Usage },
   { method: 'get', path: '/ai/runs', summary: 'Log of AI calls (sent content is not stored)', stories: ['S-AI-4'], role: 'viewer', response: z.object({ items: z.array(AiRun) }) },
+  { method: 'get', path: '/ai/ask/connections', summary: 'Connections outside the network that Ask may use, each only after an administrator allows it', stories: ['S-AI-5'], role: 'admin', response: AskConnectionsView },
+  { method: 'put', path: '/ai/ask/connections/{id}', summary: 'Allow or forbid Ask to use one connection outside the network', stories: ['S-AI-5'], role: 'admin', params: z.object({ id: z.string() }), body: z.object({ allowed: z.boolean() }), response: AskConnection },
   { method: 'get', path: '/ai/asks', summary: 'Recent "Ask your data" questions', stories: ['S-AI-5'], role: 'viewer', response: z.object({ items: z.array(AskResult) }) },
   { method: 'post', path: '/ai/ask', summary: 'Ask about my data; the AI uses read-only tools', stories: ['S-AI-5', 'S-AI-6'], role: 'operator', body: z.object({ question: z.string().min(3).max(500) }), response: AskResult },
   { method: 'get', path: '/ai/activity', summary: 'AI activity log: every AI call with hooks, tools, hashes and result; filter by job, result and date. Entries cannot be edited or deleted', stories: ['S-AI-8'], role: 'operator', query: z.object({ job: z.string().optional(), result: ActivityResult.optional(), from: iso.optional(), to: iso.optional() }), response: ActivityList },

@@ -38,13 +38,17 @@ type Config struct {
 	Bus      Bus              // nil = events are dropped
 	Findings FindingDirectory // nil = finding events are logged and skipped
 	Signals  SignalDirectory  // nil = the History page counts no exploited vulnerability that matched nothing
+	Summary  SummarySources   // what the daily summary reads outside notify; a nil source leaves its line out
 	Devices  DeviceDirectory  // nil = device events show the asset id
 	Tokens   TokenRecorder    // nil = email approvers get a message that says to open Vedette instead of a link
 	// ApproverLinks, when set, makes an approver whose address the user has not linked in My account a skipped approver;
 	// an error from it skips the approver too (fail closed). nil = no link check, as before.
 	ApproverLinks ApproverLinks
 	Hits          HitConnections // trap incidents show the connections the trap saw; nil = notify's own count
-	Decisions     Decisions      // module response: takes decisions made in chat (13b-8); nil = chat decisions are not taken
+	// Sessions reads the hits of one source so a trap incident that groups a session says everything the source did (title and
+	// timeline); nil or an error = the incident keeps the words of the hit that opened it.
+	Sessions  HitSessions
+	Decisions Decisions // module response: takes decisions made in chat (13b-8); nil = chat decisions are not taken
 	// LinkCodes makes the code a Zalo personal approver replies with to prove their Zalo account; nil = no code is sent and the
 	// approver stays not linked.
 	LinkCodes LinkCodes

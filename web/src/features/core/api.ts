@@ -3,9 +3,9 @@ import { api, ApiError, download } from '@/lib/api'
 import type { InstallKind, ModuleId } from '@/lib/modules'
 import type { Role } from '@/lib/session'
 import type {
-  Account, AdminUser, AuditQuery, AuditResult, AuthOptions, GeneralSettings, McpState, McpTokenCreated, OidcConfig, OidcSave, PrivacyState, SetupModule, SetupPayload, SetupStatus, TermsState, TotpStart, EmailCodeSent,
+  Account, AdminUser, AuditQuery, AuditResult, AuthOptions, GeneralSettings, GeneralView, McpState, McpTokenCreated, OidcConfig, OidcSave, PrivacyState, SetupModule, SetupPayload, SetupStatus, TermsState, TotpStart, EmailCodeSent,
   UpdateChannel, UpdatesState, MaintenanceWindow, OsRebootBody, OsRun, OsState,
-  BoxBackups, RestoreRun, BackupUpload, SetupRestoreRun,
+  BoxBackups, RestoreRun, BackupUpload, DataBackupUpload, SetupRestoreRun,
   NetworkState, IfaceRole, ManagementBody, SpanConfig, SpanStatus, NtpConfig, Connector, ConnectorInput, ConnectorTestResult,
 } from './types'
 
@@ -51,11 +51,11 @@ export const useSetupRestoreRun = (enabled: boolean) => useQuery({
 export const useAuthOptions = () => useQuery({ queryKey: ['core', 'auth-options'], queryFn: () => api.get<AuthOptions>('/core/auth-options'), retry: false })
 
 // ---- chung ----
-export const useGeneral = () => useQuery({ queryKey: ['core', 'general'], queryFn: () => api.get<GeneralSettings>('/core/general') })
+export const useGeneral = () => useQuery({ queryKey: ['core', 'general'], queryFn: () => api.get<GeneralView>('/core/general') })
 export const useTerms = () => useQuery({ queryKey: ['core', 'terms'], queryFn: () => api.get<TermsState>('/core/terms') })
 export function useSaveGeneral() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (v: GeneralSettings) => api.put<GeneralSettings>('/core/general', v), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['core', 'general'] }); void qc.invalidateQueries({ queryKey: ['me'] }) } })
+  return useMutation({ mutationFn: (v: GeneralSettings) => api.put<GeneralView>('/core/general', { name: v.name, timezone: v.timezone }), onSuccess: () => { void qc.invalidateQueries({ queryKey: ['core', 'general'] }); void qc.invalidateQueries({ queryKey: ['me'] }) } })
 }
 
 // ---- module ----
@@ -178,7 +178,7 @@ export function useOsMutations() {
 export const usePrivacy = () => useQuery({ queryKey: ['core', 'privacy'], queryFn: () => api.get<PrivacyState>('/core/privacy') })
 export function useSavePrivacy() {
   const qc = useQueryClient()
-  return useMutation({ mutationFn: (v: { telemetry?: boolean; update_check?: boolean }) => api.patch<PrivacyState>('/core/privacy', v), onSuccess: (d) => { qc.setQueryData(['core', 'privacy'], d); void qc.invalidateQueries({ queryKey: ['core', 'updates'] }) } })
+  return useMutation({ mutationFn: (v: { telemetry?: boolean; update_check?: boolean; community_share?: boolean; community_feed?: boolean; community_relay_url?: string }) => api.patch<PrivacyState>('/core/privacy', v), onSuccess: (d) => { qc.setQueryData(['core', 'privacy'], d); void qc.invalidateQueries({ queryKey: ['core', 'updates'] }) } })
 }
 
 // ---- connections to devices ----
@@ -237,6 +237,18 @@ export const useRestore = () => {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (v: { backup_id: string; confirm_data_loss: true; password: string; code?: string }) => api.post<RestoreRun>('/core/data/restore', v),
+    onSuccess: (r) => { qc.setQueryData(['core', 'restore-run'], r); void qc.invalidateQueries({ queryKey: ['core', 'backups'] }) },
+  })
+}
+/** Restore from a file on a set-up box, step 1: the box checks the file and keeps it for an hour; nothing else changes. */
+export const useUploadBackupFile = () => useMutation({
+  mutationFn: (v: { file: File; password?: string }) => api.upload<DataBackupUpload>('/core/data/restore/upload', v.file, v.password ? { 'X-Backup-Password': passwordHeader(v.password) } : {}),
+})
+/** Step 2: the restore of the uploaded file, followed on the page like the restore of a kept backup. */
+export const useRestoreFile = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (v: { upload_id: string; confirm_data_loss: true; password: string; code?: string; key?: string; confirm_without_key?: boolean }) => api.post<RestoreRun>('/core/data/restore/file', v),
     onSuccess: (r) => { qc.setQueryData(['core', 'restore-run'], r); void qc.invalidateQueries({ queryKey: ['core', 'backups'] }) },
   })
 }

@@ -427,8 +427,8 @@ func TestSubscribeTurnsEventsIntoNoticesAndIncidents(t *testing.T) {
 	e := newEnv(t, func(c *notify.Config) {
 		c.Modules = gateFunc(func(string) bool { return on })
 		c.Findings = fakeFindings{map[string]notify.FindingInfo{
-			"f-1": {CVE: "CVE-2026-100", Product: "QNAP Photo Station", Severity: notify.High, Action: "a", Open: true, Layer: 2, Status: findings.StatusName(2), Meaning: findings.StatusMeaning(2), Devices: []string{"NAS-01"}},
-			"f-2": {CVE: "CVE-2026-101", Product: "WordPress", Severity: notify.High, Action: "a", Open: true, Layer: 2, Status: findings.StatusName(2), Meaning: findings.StatusMeaning(2)},
+			"f-1": {CVE: "CVE-2026-100", Product: "QNAP Photo Station", Severity: notify.High, Action: "a", Open: true, Layer: 2, Exploited: true, Status: findings.StatusName(2), Meaning: findings.StatusMeaning(2), Devices: []string{"NAS-01"}},
+			"f-2": {CVE: "CVE-2026-101", Product: "WordPress", Severity: notify.High, Action: "a", Open: true, Layer: 2, Exploited: true, Status: findings.StatusName(2), Meaning: findings.StatusMeaning(2)},
 		}}
 		c.Devices = fakeDevices{"a-new": "192.168.10.157"}
 	})
@@ -557,24 +557,60 @@ func TestAlertTargetAndEscaping(t *testing.T) {
 func TestRulesValidation(t *testing.T) {
 	e := newEnv(t)
 	v, _ := e.svc.Channels(e.ctx())
-	if v.Quiet.Enabled || !v.Grouping.Enabled || v.Grouping.WindowMin != 60 {
-		t.Fatalf("defaults = %+v %+v", v.Quiet, v.Grouping)
+	if v.Quiet.Enabled {
+		t.Fatalf("defaults = %+v", v.Quiet)
 	}
-	save := func(q notify.Quiet, g notify.Grouping) error {
-		_, err := e.svc.SaveRules(e.ctx(), "admin@acme.example", notify.Rules{Quiet: q, Grouping: g})
+	save := func(q notify.Quiet) error {
+		_, err := e.svc.SaveRules(e.ctx(), "admin@acme.example", notify.Rules{Quiet: q})
 		return err
 	}
-	ok := notify.Grouping{Enabled: true, WindowMin: 15}
-	wantCode(t, save(notify.Quiet{Enabled: true, From: "22:00", To: "22:00"}, ok), 400, "bad_quiet")
-	wantCode(t, save(notify.Quiet{Enabled: true, From: "25:00", To: "06:00"}, ok), 400, "bad_time")
-	wantCode(t, save(notify.Quiet{From: "22:00", To: "06:00"}, notify.Grouping{Enabled: true, WindowMin: 30}), 400, "bad_window")
-	if err := save(notify.Quiet{Enabled: true, From: "22:00", To: "06:30", AllowCritical: true}, ok); err != nil {
+	wantCode(t, save(notify.Quiet{Enabled: true, From: "22:00", To: "22:00"}), 400, "bad_quiet")
+	wantCode(t, save(notify.Quiet{Enabled: true, From: "25:00", To: "06:00"}), 400, "bad_time")
+	if err := save(notify.Quiet{Enabled: true, From: "22:00", To: "06:30", AllowCritical: true}); err != nil {
 		t.Fatal(err)
 	}
-	if v, _ = e.svc.Channels(e.ctx()); !v.Quiet.Enabled || v.Grouping.WindowMin != 15 {
-		t.Fatalf("rules = %+v %+v", v.Quiet, v.Grouping)
+	if v, _ = e.svc.Channels(e.ctx()); !v.Quiet.Enabled {
+		t.Fatalf("rules = %+v", v.Quiet)
 	}
 	if e.count(`SELECT COUNT(*) FROM core_audit WHERE action = 'notify.rules_save'`) != 1 {
 		t.Fatal("rules save not audited once")
+	}
+}
+
+// Email two-step sign-in may be chosen only once the email channel has shown it sends: its last test succeeded. Sign-in and
+// step-up codes keep using Available (configured and on), so a failed test never locks out an account that already uses email.
+func TestCodeMailerProvenNeedsASuccessfulTest(t *testing.T) {
+	e := newEnv(t)
+	m := e.svc.CodeMailer()
+	if m.Proven(e.ctx()) {
+		t.Fatal("proven without an email channel")
+	}
+	s := newFakeSMTP(t)
+	e.email(s)
+	if !m.Available(e.ctx()) || m.Proven(e.ctx()) {
+		t.Fatalf("saved, never tested: available %v, proven %v; want true, false", m.Available(e.ctx()), m.Proven(e.ctx()))
+	}
+	s.mu.Lock()
+	s.rcptReply = "550 5.1.1 no such user"
+	s.mu.Unlock()
+	if res, err := e.svc.TestChannel(e.ctx(), "admin@acme.example", channel.Email); err != nil || res.OK {
+		t.Fatalf("test = %+v, %v; want a failure", res, err)
+	}
+	if m.Proven(e.ctx()) || !m.Available(e.ctx()) {
+		t.Fatal("a failed test proves nothing, and must not make codes unavailable")
+	}
+	s.mu.Lock()
+	s.rcptReply = ""
+	s.mu.Unlock()
+	if res, err := e.svc.TestChannel(e.ctx(), "admin@acme.example", channel.Email); err != nil || !res.OK {
+		t.Fatalf("test = %+v, %v", res, err)
+	}
+	if !m.Proven(e.ctx()) {
+		t.Fatal("a successful test should prove the channel")
+	}
+	// Saving the channel again clears the proof: the new settings have not sent anything yet.
+	e.email(s)
+	if m.Proven(e.ctx()) {
+		t.Fatal("proven after the settings changed")
 	}
 }

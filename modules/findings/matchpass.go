@@ -26,6 +26,7 @@ type MatchScope struct {
 	prefix  []identity      // aliases that match every product starting with them
 	windows bool            // a Windows release row: every Microsoft Windows product
 	records map[string]bool // the lines' names as a CVE record writes them (recordIdentity)
+	devices bool            // the scope is the match of one or more devices, even ones whose lines name no product
 	// Pinned are the CVEs of the findings the devices have (any state).
 	Pinned []string
 	// Packages are the devices' distribution packages as the distributions' security data names them (DevicePackages): a CVE a
@@ -38,7 +39,7 @@ type DistroPackage struct{ Distro, Release, Package string }
 
 // NewMatchScope collects the products of every software line of assets, the network OS they state included.
 func NewMatchScope(assets []Asset, pinned []string) MatchScope {
-	sc := MatchScope{keys: map[string]bool{}, records: map[string]bool{}, Pinned: pinned}
+	sc := MatchScope{keys: map[string]bool{}, records: map[string]bool{}, Pinned: pinned, devices: len(assets) > 0}
 	seenPkg := map[DistroPackage]bool{}
 	for _, a := range assets {
 		if d, rel, pkgs := DevicePackages(a); d != "" {
@@ -50,7 +51,7 @@ func NewMatchScope(assets []Asset, pinned []string) MatchScope {
 			}
 		}
 		for _, s := range deviceSoftware(a) {
-			in := newSWInfo(s, a.OS)
+			in := swInfoOn(s, a)
 			if _, win := winDevice(in); win {
 				sc.windows = true
 			}
@@ -97,18 +98,26 @@ func (sc MatchScope) Keep(vendor, product string, record bool) bool {
 	return false
 }
 
+// PinnedOnly says the scope is pinned CVEs alone, of no device (NewMatchScope(nil, pinned)): a reader of a few CVEs' entries. A device
+// whose lines name no product is still a device: its match reads the reporting window and the whole exploited list.
+func (sc MatchScope) PinnedOnly() bool {
+	return !sc.devices && sc.Empty() && len(sc.records) == 0 && len(sc.Pinned) > 0
+}
+
 // Empty says the devices run nothing a range or a distribution's data could name.
 func (sc MatchScope) Empty() bool {
 	return len(sc.keys) == 0 && len(sc.prefix) == 0 && !sc.windows && len(sc.Packages) == 0
 }
 
 // matchSet is the list one pass compares with, indexed so that each device is compared only with the entries that can concern it:
-// every exploited-list entry (CISA's key reaches a row by its name) and the catalogue CVEs whose ranges name a vendor of one of its
-// rows.
+// every exploited-list entry (CISA's key reaches a row by its name), the catalogue CVEs whose ranges name a vendor of one of its
+// rows, and the catalogue CVEs a distribution's data states for one of its packages (whatever vendor the ranges name: Ubuntu's row
+// of rabbitmq-server reaches the line its agent read, while NVD names the product under broadcom).
 type matchSet struct {
 	vulns    []Vuln
 	listed   []int            // entries of an exploited list (Vendor set)
 	byVendor map[string][]int // normalised CPE vendor -> entries of the catalogue naming it
+	byPkg    map[string][]int // distribution|source package -> entries of the catalogue its data states anything about (Vuln.Distro)
 	// backlog and recent are the CVEs of the set's backlog and recent entries (Service.judgedParts), split once per pass at splitAt;
 	// every device's entries are split at the same time, so an entry that ages out of RecentKEV during the pass stays in one part.
 	splitOnce       sync.Once
@@ -117,6 +126,15 @@ type matchSet struct {
 	// hashes are the entries' hashes for the match stamps (entryHash), computed when first asked; hashed[i]: 1 done, 2 not hashable.
 	hashes [][32]byte
 	hashed []uint8
+	// cves is the set's CVEs (what possibleItems reads as the exploited list), computed when first asked (cveSetOnce).
+	cvesOnce sync.Once
+	cves     map[string]bool
+}
+
+// cveSetOnce is the set's CVEs, computed once per pass.
+func (m *matchSet) cveSetOnce() map[string]bool {
+	m.cvesOnce.Do(func() { m.cves = cveSet(m.vulns) })
+	return m.cves
 }
 
 // entryHash is a hash of every field of entry i (matchStamp); ok is false when it cannot be encoded.
@@ -140,7 +158,7 @@ func (m *matchSet) entryHash(i int) ([32]byte, bool) {
 }
 
 func newMatchSet(vulns []Vuln) *matchSet {
-	m := &matchSet{vulns: vulns, byVendor: map[string][]int{}}
+	m := &matchSet{vulns: vulns, byVendor: map[string][]int{}, byPkg: map[string][]int{}}
 	for i, v := range vulns {
 		if v.Vendor != "" || v.Product != "" || len(entryVendors(v)) == 0 {
 			m.listed = append(m.listed, i)
@@ -149,6 +167,11 @@ func newMatchSet(vulns []Vuln) *matchSet {
 		for _, vn := range entryVendors(v) {
 			if l := m.byVendor[vn]; len(l) == 0 || l[len(l)-1] != i {
 				m.byVendor[vn] = append(l, i)
+			}
+		}
+		for _, f := range v.Distro {
+			if k := f.Distro + "|" + f.Package; len(m.byPkg[k]) == 0 || m.byPkg[k][len(m.byPkg[k])-1] != i {
+				m.byPkg[k] = append(m.byPkg[k], i)
 			}
 		}
 	}
@@ -184,6 +207,13 @@ func (m *matchSet) devIdx(a Asset) []int {
 			}
 			seen[vn] = true
 			at = append(at, m.byVendor[vn]...)
+		}
+	}
+	if len(m.byPkg) > 0 {
+		if d, _, pkgs := DevicePackages(a); d != "" {
+			for _, p := range pkgs {
+				at = append(at, m.byPkg[d+"|"+p]...)
+			}
 		}
 	}
 	slices.Sort(at)

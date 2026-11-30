@@ -13,6 +13,8 @@ import { aiAssignStore, aiAvailable, aiConfigStore, aiProfilesStore, aiRunsStore
 import type { Role } from '@/lib/session'
 import AiSettings from './AiSettings'
 import { scheduledPause, scheduledProfileStop } from './mocks'
+import { askConnStore } from './askConnectionsMock'
+import { connectorsStore } from '@/mocks/connectors'
 import LogsPanel from './LogsPanel'
 import type { AiProfile } from './types'
 
@@ -39,7 +41,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
   })
   it('first sentence says how many tokens were used; no a11y violations', async () => {
     renderApp('/assistant?tab=usage')
-    expect(await screen.findByRole('heading', { level: 1, name: /[\d,]+ of 1,800,000 tokens used this month/ })).toBeInTheDocument()
+    expect(await screen.findByText(/[\d,]+ of 1,800,000 tokens used this month/)).toBeInTheDocument()
     expect(await screen.findByRole('table', { name: 'Log of AI calls' })).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Tokens used this month against the monthly budget' })).toBeInTheDocument()
     await expectNoA11yViolations()
@@ -182,7 +184,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
   it('no AI profile: guides to add one and nothing can be asked', async () => {
     clearProfiles()
     renderApp('/assistant')
-    expect(await screen.findByRole('heading', { level: 1, name: /No AI profile yet/ })).toBeInTheDocument()
+    expect(await screen.findByText('No AI profile yet')).toBeInTheDocument()
     expect(screen.getByText(/Add an AI profile \(provider, model and key\)/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Settings, AI assistant' })).toHaveAttribute('href', '/settings/ai#ai-profiles')
     // docs/UI.md §0: the first profile is added right here
@@ -207,7 +209,7 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
     const asked: string[] = []
     server.events.on('request:start', ({ request }) => { if (new URL(request.url).pathname.includes('/ai/')) asked.push(new URL(request.url).pathname) })
     renderApp('/assistant')
-    expect(await screen.findByRole('heading', { level: 1, name: /AI assistant is off/ })).toBeInTheDocument()
+    expect(await screen.findByText(/AI assistant is off/)).toBeInTheDocument()
     // Only the module-off card; no calls to routes that are 404 and no "Not found" cards for the meter and the logs.
     expect(screen.queryByText(/Not found/)).toBeNull()
     expect(screen.queryByRole('heading', { name: /Activity log/i })).toBeNull()
@@ -270,15 +272,17 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
   })
 
   it('Home warns at 80 % and says when the budget is used up; a profile near its own budget is named', async () => {
-    aiConfigStore.update((c) => ({ ...c, monthly_budget: 10_000_000 })) // the sample calls of this month add well under 1 %
+    // The sample calls of this month grow with the day of the month (up to about 100,000 tokens near its end), so the
+    // budget is large enough that they stay under 0.1 % on any day.
+    aiConfigStore.update((c) => ({ ...c, monthly_budget: 100_000_000 }))
     aiRunsStore.set([])
-    spend(8_500_000)
+    spend(85_000_000)
     const v = renderApp('/')
     expect(await screen.findByText("This month's AI budget is at 85 %")).toBeInTheDocument()
     expect(screen.getByText(/At 100 % every AI job .* stops until the budget renews on/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Raise the AI budget' })).toHaveAttribute('href', '/settings/ai#ai-cap')
     v.unmount()
-    spend(2_000_000)
+    spend(20_000_000)
     aiProfilesStore.update((l) => l.map((p) => (p.id === 'p-sonnet' ? { ...p, monthly_budget: 100_000_000 } : p)))
     spend(90_000_000, 'Claude Sonnet')
     renderApp('/')
@@ -598,7 +602,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    expect(within(table).getAllByRole('row')).toHaveLength(10) // the header and 9 tasks: the response plan row is left out while that module is not offered
+    expect(within(table).getAllByRole('row')).toHaveLength(11) // the header and 10 tasks: the response plan row is left out while that module is not offered
     const primary = within(table).getByLabelText('Primary profile for Log summaries')
     expect(primary).toHaveValue('p-ollama')
     await userEvent.selectOptions(primary, 'Claude Haiku')
@@ -773,6 +777,52 @@ describe('ai: settings, token level and global cap (S-AI-4)', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Mask personal information before sending' }))
     await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 90000, redact_pii: false }))
+  })
+  it('research of CVEs: on by default with its calls a day; off and a new number are saved; out of range is caught', async () => {
+    const v = renderUi(<AiSettings />)
+    await v.ready
+    const form = await screen.findByRole('form', { name: 'Research CVEs Vedette cannot decide' })
+    expect(within(form).getByText('Today: 42 of 300 calls.')).toBeInTheDocument()
+    const daily = within(form).getByLabelText('Research calls a day')
+    await userEvent.clear(daily)
+    await userEvent.type(daily, '0')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await within(form).findByText('The number must be a whole number from 1 to 5,000.')).toBeInTheDocument()
+    await userEvent.clear(daily)
+    await userEvent.type(daily, '50')
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Today: 42 of 50 calls.')).toBeInTheDocument()
+    const again = screen.getByRole('form', { name: 'Research CVEs Vedette cannot decide' })
+    await userEvent.click(within(again).getByRole('switch', { name: 'Research by itself after each match' }))
+    await userEvent.click(within(again).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(within(screen.getByRole('form', { name: 'Research CVEs Vedette cannot decide' })).getByRole('switch', { name: 'Research by itself after each match' })).not.toBeChecked())
+  })
+  it('a connection outside the network is used in Ask only once an administrator allows it; the page says so once; an operator does not see the list', async () => {
+    const v = renderUi(<AiSettings />)
+    await v.ready
+    const section = (await screen.findByRole('heading', { name: 'Connections outside your network in Ask' })).closest('section')!
+    expect(within(section).getByText('Ask no longer uses a connection outside your network until you allow it here.')).toBeInTheDocument()
+    const sw = within(section).getByRole('switch', { name: 'Allow Vendor advisories (HTTP) in Ask (data you ask about may be sent to it)' })
+    expect(sw).not.toBeChecked()
+    expect(within(section).queryByText(/Office FortiGate API/)).toBeNull() // inside the network: always usable, not listed
+    await userEvent.click(sw)
+    await waitFor(() => expect(askConnStore.get()).toEqual({ 'cn-http': { allowed: true, address: 'https://www.cisa.gov' } }))
+    await waitFor(() => expect(within(section).queryByText('Ask no longer uses a connection outside your network until you allow it here.')).toBeNull())
+    expect(within(section).getByRole('switch', { name: /Allow Vendor advisories/ })).toBeChecked()
+    await expectNoA11yViolations()
+    v.unmount()
+    // the connection is pointed somewhere else: the allow was for the old address, so the page asks again
+    connectorsStore.update((l) => l.map((c) => (c.id === 'cn-http' ? { ...c, target: 'https://advisories.example.net' } : c)))
+    const moved = renderUi(<AiSettings />)
+    await moved.ready
+    const again = (await screen.findByRole('heading', { name: 'Connections outside your network in Ask' })).closest('section')!
+    expect(within(again).getByText('Ask no longer uses a connection outside your network until you allow it here.')).toBeInTheDocument()
+    expect(within(again).getByRole('switch', { name: /Allow Vendor advisories/ })).not.toBeChecked()
+    moved.unmount()
+    const op = renderUi(<AiSettings />, 'operator')
+    await op.ready
+    await screen.findByRole('form', { name: 'Research CVEs Vedette cannot decide' })
+    expect(screen.queryByRole('heading', { name: 'Connections outside your network in Ask' })).toBeNull()
   })
 })
 

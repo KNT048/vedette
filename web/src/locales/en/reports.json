@@ -1,6 +1,5 @@
 {
   "page": {
-    "titleLoading": "Reports",
     "title_one": "{{count}} finding is open; {{handled}} handled in this report's period",
     "title_other": "{{count}} findings are open; {{handled}} handled in this report's period",
     "titleClear": "No open findings; {{handled}} handled in this report's period",
@@ -332,6 +331,8 @@
   },
   "history": {
     "caption": "Reports sent",
+    "summary_one": "{{count}} report sent",
+    "summary_other": "{{count}} reports sent",
     "empty": "No report sent yet",
     "emptyBody": "A report appears here the moment it is sent, by hand or on schedule.",
     "col": {
@@ -486,7 +487,9 @@
       "data_corrected_one": "{{count}} match corrected",
       "data_corrected_other": "{{count}} matches corrected",
       "not_installed_one": "{{count}} software not installed",
-      "not_installed_other": "{{count}} software not installed"
+      "not_installed_other": "{{count}} software not installed",
+      "outside_window_one": "{{count}} outside the reporting window",
+      "outside_window_other": "{{count}} outside the reporting window"
     },
     "handledFound": "Vedette saw {{count}} of them itself, without anyone telling it.",
     "moreHandled_one": "{{count}} more handled finding is not listed.",
@@ -506,9 +509,13 @@
     "moreOpen_other": "{{count}} more open findings are not listed.",
     "groupCount_one": "{{count}} finding",
     "groupCount_other": "{{count}} findings",
+    "groupShown_one": "{{shown}} of {{count}} finding shown",
+    "groupShown_other": "{{shown}} of {{count}} findings shown",
+    "listed_one": "{{count}} listed",
+    "listed_other": "{{count}} listed",
     "newNone": "No new finding in this period.",
-    "newStill_one": "{{count}} of them is still open.",
-    "newStill_other": "{{count}} of them are still open.",
+    "newOpen_one": "{{count}} still open",
+    "newOpen_other": "{{count}} still open",
     "moreNew_one": "{{count}} more new finding is not listed.",
     "moreNew_other": "{{count}} more new findings are not listed.",
     "exposureOff": "External exposure scanning is off, so this report does not cover what the Internet sees.",

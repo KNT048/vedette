@@ -84,7 +84,18 @@ func reportSeverity(c *reports.CveSeverity) string {
 
 // reportFix is the fix line of the report page and the finding page (web findings fixLine, useFixTitle), from being the listed
 // finding's own version ("" when the line names no device's version).
+// A fix only a subscription carries says so, as the page does: never the bare "Install … or later".
 func reportFix(f reports.Fix, from string) string {
+	switch {
+	case f.Channel == "ubuntu_pro" && f.Kind == "distro_update" && reportText(f.Version) != "":
+		return "Install the " + f.Product + " package " + reportText(f.Version) + " from Ubuntu Pro (ESM): only Ubuntu Pro has this fix"
+	case f.Channel == "esu" && f.Kind == "os_update":
+		return reportFixWords(f, from) + reports.ChannelNote(f.Channel)
+	}
+	return reportFixWords(f, from)
+}
+
+func reportFixWords(f reports.Fix, from string) string {
 	to, ref := reportText(f.Version), reportText(f.Ref)
 	switch f.Kind {
 	case "update":
@@ -245,7 +256,11 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		}
 		byDevice := o.Grouping != "cve"
 		for _, g := range o.Groups {
-			t := channel.DocTable{Caption: g.Label + " · " + reportPlural(len(g.Items), "finding", "findings"), Head: reportFindingHead}
+			count := reportPlural(len(g.Items), "finding", "findings")
+			if g.Total > len(g.Items) { // the group's own total, as the page says it: a report lists 100 rows at most
+				count = fmt.Sprintf("%d of %s shown", len(g.Items), reportPlural(g.Total, "finding", "findings"))
+			}
+			t := channel.DocTable{Caption: g.Label + " · " + count, Head: reportFindingHead}
 			if !byDevice { // grouped by CVE: each row names its device
 				t.Head = append([]string{"Finding", "Device"}, reportFindingHead[1:]...)
 			}
@@ -263,6 +278,12 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 		sec := channel.DocSection{Title: "New this period"}
 		if nw.Total == 0 {
 			sec.Paragraphs = append(sec.Paragraphs, "No new finding in this period.")
+		} else {
+			line := reportPlural(nw.Total, "finding", "findings") + fmt.Sprintf(", %d still open", nw.Open)
+			if len(nw.Items) < nw.Total {
+				line += fmt.Sprintf("; %d listed", len(nw.Items))
+			}
+			sec.Paragraphs = append(sec.Paragraphs, line+".")
 		}
 		t := channel.DocTable{Head: append([]string{"Finding", "Device"}, reportFindingHead[1:]...)}
 		for _, f := range nw.Items {

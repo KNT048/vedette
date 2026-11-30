@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/scan/commonports"
 )
@@ -81,6 +82,19 @@ type fakeGVM struct {
 	lastHost    string          // the hosts of the last create_target: the report's rows of ipA are this address's
 	ran         bool            // the task was served "Running" once: its progress is 50 from then on, -1 before
 	hangOnce    map[string]bool // commands not answered the first time they come
+	faf         []fakeFam       // the families "Full and fast" selects; nil is the short default list
+	factsReport string          // the get_reports answer to the facts-only request ("nvt=" in its filter); "" is report
+	factsFail   bool            // the facts-only request is answered with 400
+}
+
+// fakeFam is one family of the fake "Full and fast": how many of its max NVTs it selects, whether it is growing, and which NVTs
+// when it selects only some.
+type fakeFam struct {
+	name    string
+	count   int
+	max     int
+	growing bool
+	nvts    []string
 }
 
 const leftoverTask = "cccccccc-dddd-4eee-8fff-000000000000"
@@ -90,11 +104,12 @@ type fakeCfg struct {
 	id, name string
 	families []string
 	prefs    map[string]string
-	web      []string // the NVTs of Web application abuses; nil is the whole family (growing)
+	web      []string            // the NVTs of Web application abuses; nil is the whole family (growing)
+	sel      map[string][]string // the NVTs of any other family that was set one by one
 }
 
 // fakeWebNVTs is the feed's family Web application abuses in the fake gvmd.
-var fakeWebNVTs = []string{"1.3.6.1.4.1.25623.1.0.113002", gmpWebRootTravOID, "1.3.6.1.4.1.25623.1.0.117574"}
+var fakeWebNVTs = []string{"1.3.6.1.4.1.25623.1.0.100001", "1.3.6.1.4.1.25623.1.0.100002", "1.3.6.1.4.1.25623.1.0.113002", "1.3.6.1.4.1.25623.1.0.106756", "1.3.6.1.4.1.25623.1.0.117574"}
 
 var cfgIDRe = regexp.MustCompile(`config_id=([0-9a-f-]{36})`)
 
@@ -119,7 +134,7 @@ func (f *fakeGVM) cfg(name string) (fakeCfg, string) {
 			used = c.name
 		}
 		if c.name == name {
-			return fakeCfg{id: c.id, name: c.name, families: slices.Clone(c.families), prefs: maps.Clone(c.prefs), web: slices.Clone(c.web)}, used
+			return fakeCfg{id: c.id, name: c.name, families: slices.Clone(c.families), prefs: maps.Clone(c.prefs), web: slices.Clone(c.web), sel: maps.Clone(c.sel)}, used
 		}
 	}
 	return fakeCfg{}, used
@@ -200,12 +215,29 @@ func (f *fakeGVM) answer(cmd string, body string) string {
 		case f.cfgIn(body) != nil:
 			c := f.cfgIn(body)
 			fams := ""
-			for _, n := range c.families {
-				fams += "<family><name>" + n + "</name><nvt_count>10</nvt_count></family>"
+			listed := slices.Clone(c.families)
+			for n := range c.sel {
+				if !slices.Contains(listed, n) {
+					listed = append(listed, n)
+				}
+			}
+			for _, n := range listed {
+				count := "10"
+				if v, ok := c.sel[n]; ok {
+					count = fmt.Sprint(len(v))
+				}
+				fams += "<family><name>" + n + "</name><nvt_count>" + count + "</nvt_count></family>"
 			}
 			return ok(`<config id="` + c.id + `"><name>` + c.name + `</name><families>` + fams + `</families></config>`)
 		case f.noFAF:
 			return `<get_configs_response status="404" status_text="Failed to find config"/>`
+		}
+		if f.faf != nil {
+			fams := ""
+			for _, x := range f.faf {
+				fams += fmt.Sprintf("<family><name>%s</name><nvt_count>%d</nvt_count><max_nvt_count>%d</max_nvt_count><growing>%d</growing></family>", x.name, x.count, x.max, map[bool]int{true: 1}[x.growing])
+			}
+			return ok(`<config id="` + gmpFullAndFast + `"><name>Full and fast</name><families>` + fams + `</families></config>`)
 		}
 		return ok(`<config id="` + gmpFullAndFast + `"><name>Full and fast</name><families><family><name>General</name></family><family><name>Brute force attacks</name></family>` +
 			`<family><name>Default Accounts</name></family><family><name>Denial of Service</name></family><family><name>Web application abuses</name></family></families></config>`)
@@ -242,16 +274,26 @@ func (f *fakeGVM) answer(cmd string, body string) string {
 			c.prefs["safe_checks"] = value()
 		}
 		if strings.Contains(body, "nvt_selection") && !f.keepNVTs {
-			c.web = []string{}
+			fam := body[strings.Index(body, "<family>")+len("<family>") : strings.Index(body, "</family>")]
+			oids := []string{}
 			for _, part := range strings.Split(body, `<nvt oid="`)[1:] {
-				c.web = append(c.web, part[:strings.Index(part, `"`)])
+				oids = append(oids, part[:strings.Index(part, `"`)])
 			}
 			if f.partNVTs {
-				c.web = c.web[:1]
+				oids = oids[:1]
+			}
+			if fam == gmpWebFamily {
+				c.web = oids
+			} else {
+				if c.sel == nil {
+					c.sel = map[string][]string{}
+				}
+				c.sel[fam] = oids
 			}
 		}
 		if strings.Contains(body, "family_selection") && !f.keepFamily {
 			c.web = nil // all and growing: the whole family again
+			c.sel = nil
 			c.families = nil
 			for _, part := range strings.Split(body, "<family><name>")[1:] {
 				c.families = append(c.families, part[:strings.Index(part, "<")])
@@ -259,6 +301,15 @@ func (f *fakeGVM) answer(cmd string, body string) string {
 		}
 		return ok("")
 	case "get_nvts":
+		for _, x := range f.faf {
+			if x.nvts != nil && strings.Contains(body, "family="+x.name+" ") && strings.Contains(body, gmpFullAndFast) {
+				out := ""
+				for _, oid := range x.nvts {
+					out += `<nvt oid="` + oid + `"><name>x</name></nvt>`
+				}
+				return ok(out)
+			}
+		}
 		web := append(slices.Clone(fakeWebNVTs), f.webExtra...)
 		if c := f.cfgIn(body); c != nil && c.web != nil {
 			web = c.web
@@ -350,6 +401,14 @@ func (f *fakeGVM) answer(cmd string, body string) string {
 		}
 		return ok(`<task id="bbbbbbbb-cccc-4ddd-8eee-ffffffffffff"><name>x</name><status>` + st + `</status><progress>` + progress + `</progress></task>`)
 	case "get_reports":
+		if strings.Contains(body, "nvt=") {
+			if f.factsFail {
+				return `<get_reports_response status="400" status_text="Bogus"/>`
+			}
+			if f.factsReport != "" {
+				return strings.ReplaceAll(f.factsReport, ipA, f.lastHost)
+			}
+		}
 		if f.lastHost != "" {
 			return strings.ReplaceAll(f.report, ipA, f.lastHost)
 		}
@@ -485,9 +544,12 @@ func (h *fakeGB) with(fn func(*fakeGB)) { h.mu.Lock(); defer h.mu.Unlock(); fn(h
 func (h *fakeGB) dialCount() int { h.mu.Lock(); defer h.mu.Unlock(); return h.dials }
 
 // gbLog is the probe log of Config.Probes with the Greenbone face.
+// gbLog is the probe log of the OpenVAS tests: a second write with the same ID completes the row, as the probe log's upsert does;
+// planned is each row's result at its first write.
 type gbLog struct {
-	rows []GreenboneProbe
-	err  error
+	rows    []GreenboneProbe
+	planned map[string]string
+	err     error
 }
 
 func (l *gbLog) RecordTemplateProbes(context.Context, []TemplateProbe) error { return l.err }
@@ -495,6 +557,16 @@ func (l *gbLog) RecordGreenboneProbe(_ context.Context, p GreenboneProbe) error 
 	if l.err != nil {
 		return l.err
 	}
+	for i, r := range l.rows {
+		if r.ID == p.ID {
+			l.rows[i] = p
+			return nil
+		}
+	}
+	if l.planned == nil {
+		l.planned = map[string]string{}
+	}
+	l.planned[p.ID] = p.Result
 	l.rows = append(l.rows, p)
 	return nil
 }
@@ -732,7 +804,7 @@ func TestContract_INV25_StateMachine(t *testing.T) {
 	close(gate)
 	e.svc.gb().upWG.Wait()
 	h.gvm.with(func(g *fakeGVM) { g.syncing = true })
-	if v := e.gbState(); v.State != GBLoading || str(v.Reason) != "OpenVAS is loading its feed (first time takes about 2 hours)" {
+	if v := e.gbState(); v.State != GBLoading || str(v.Reason) != "OpenVAS is loading its feed (first time takes 1 to 3 hours)" {
 		t.Fatalf("syncing = %+v", v)
 	}
 	h.gvm.with(func(g *fakeGVM) { g.syncing, g.noFAF = false, true })
@@ -826,8 +898,8 @@ func TestContract_INV25_ScansTheVerifiedIP(t *testing.T) {
 	if !slices.Equal(c.families, []string{"General", "Web application abuses"}) {
 		t.Fatalf("families = %q", c.families)
 	}
-	// #915: the web-root traversal test, which the checkbox does not gate, is left out; the rest of its family stays
-	if want := []string{"1.3.6.1.4.1.25623.1.0.113002", "1.3.6.1.4.1.25623.1.0.117574"}; !slices.Equal(c.web, want) {
+	// the three generic traversal tests are left out; the rest of the family stays
+	if want := []string{"1.3.6.1.4.1.25623.1.0.100001", "1.3.6.1.4.1.25623.1.0.100002"}; !slices.Equal(c.web, want) {
 		t.Fatalf("web application tests = %q", c.web)
 	}
 	l := gvm.log
@@ -947,7 +1019,7 @@ func TestContract_INV25_WhenItDoesNotRun(t *testing.T) {
 			t.Fatalf("cmds %q, not checked %q", h.gvm.cmds, notChecked(s))
 		}
 	})
-	t.Run("unverified and paused", func(t *testing.T) {
+	t.Run("unverified and expired", func(t *testing.T) {
 		t.Parallel()
 		e, h := gbEnv(t)
 		e.enable()
@@ -959,10 +1031,10 @@ func TestContract_INV25_WhenItDoesNotRun(t *testing.T) {
 		if _, err := e.commit(ips[0].ID); err != nil {
 			t.Fatal(err)
 		}
-		e.advance(ScanEvery)
-		e.fullAs(ipB) // paused (INV-13)
+		e.prober.set(ipB)
+		e.advance(91 * day) // not seen for 90 days: expired (INV-4)
 		if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", ips[0].ID); err == nil {
-			t.Fatal("scanned a paused IP")
+			t.Fatal("scanned an expired IP")
 		}
 		if h.gvm.seen("create_target") {
 			t.Fatalf("cmds = %q", h.gvm.cmds)
@@ -1053,8 +1125,8 @@ func TestContract_INV25_Timeout(t *testing.T) {
 				}
 				h.gvm.mu.Lock()
 				reads, stops := 0, 0
-				for _, c := range h.gvm.cmds {
-					reads += map[bool]int{true: 1}[c == "get_reports"]
+				for i, c := range h.gvm.cmds {
+					reads += map[bool]int{true: 1}[c == "get_reports" && !strings.Contains(h.gvm.bodies[i], "nvt=")] // the facts read is a second request
 					stops += map[bool]int{true: 1}[c == "stop_task"]
 				}
 				h.gvm.mu.Unlock()
@@ -1142,6 +1214,39 @@ func TestContract_INV25_EndedByOpenVAS(t *testing.T) {
 	}
 }
 
+// An OpenVAS step that was due and never got going (the task stayed queued in OpenVAS for 90 minutes, or OpenVAS ended it before
+// it scanned) failed: the step says so and the run ends partly done with the reason. Only a step with nothing to scan is a plain skip.
+func TestContract_INV25_OpenVASThatNeverStartedEndsTheRunPartlyDone(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		set  func(*fakeGVM)
+		poll time.Duration
+		line string
+	}{
+		{"stayed queued", func(g *fakeGVM) { g.states, g.stopTo, g.report = []string{"Requested"}, "Stopped", gbEmptyReport }, gbPollDefault, notGBQueued},
+		{"ended before it scanned", func(g *fakeGVM) { g.states, g.report = []string{"Requested", "Interrupted"}, gbEmptyReport }, 0, notGBEndedEarly},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				e, h := gbEnv(t)
+				e.enable()
+				h.gvm.with(tc.set)
+				e.svc.gb().poll = tc.poll
+				s := e.scanIP(gbOpen())
+				d := e.runDetail(e.ctx(), s.RunID)
+				if s.GreenboneRun.State != GBRunNotRun || d.Status != corerun.Partial || !strings.Contains(d.Summary, tc.line) {
+					t.Fatalf("OpenVAS %s, run = %s %q, want partly done saying %q", s.GreenboneRun.State, d.Status, d.Summary, tc.line)
+				}
+				if st := stepOf(t, d, stepNameOpenVAS); st.Status != corerun.Failed || !strings.Contains(noteOf(st), tc.line) {
+					t.Fatalf("OpenVAS step = %s %q, want failed saying why", st.Status, noteOf(st))
+				}
+			})
+		})
+	}
+}
+
 // The probe row's port list is clipped with its count, so a row of 40 five-digit ports keeps what follows it.
 func TestGreenboneProbePortsAreClipped(t *testing.T) {
 	t.Parallel()
@@ -1209,7 +1314,7 @@ func TestContract_INV25_SafeConfigFailsClosed(t *testing.T) {
 	}
 }
 
-// M4: a task an earlier scan left running is stopped and deleted before a new one starts (its target and port list too); a task or
+// A task an earlier scan left running is stopped and deleted before a new one starts (its target and port list too); a task or
 // port list of another GMP user is not touched;
 // one that cannot be deleted while it stops blocks the new task; a failed cleanup is logged, audited and said on the page.
 func TestContract_INV25_LeftoversAndCleanup(t *testing.T) {
@@ -1252,7 +1357,7 @@ func TestContract_INV25_LeftoversAndCleanup(t *testing.T) {
 	}
 }
 
-// M5: a stop during the Greenbone step keeps the snapshot of the other steps, says Greenbone was stopped, stops gvmd's task, and
+// A stop during the Greenbone step keeps the snapshot of the other steps, says Greenbone was stopped, stops gvmd's task, and
 // writes one exposure.scan row (the snapshot) and one exposure.greenbone_scan row (stopped).
 func TestContract_INV25_StopKeepsTheEarlierResults(t *testing.T) {
 	t.Parallel()
@@ -1294,7 +1399,7 @@ func TestContract_INV25_StopKeepsTheEarlierResults(t *testing.T) {
 	}
 }
 
-// M3: a deadline is slow, not unreadable; a slow gvmd soon after Up reads as loading, later as an error that says it was slow.
+// A deadline is slow, not unreadable; a slow gvmd soon after Up reads as loading, later as an error that says it was slow.
 func TestContract_INV25_SlowIsNotUnreadable(t *testing.T) {
 	t.Parallel()
 	if _, err := decodeGMP(deadlineReader{}, "get_feeds", nil); !errors.Is(err, errGMPSlow) || errors.Is(err, ErrGMPBad) {
@@ -1323,7 +1428,7 @@ type deadlineReader struct{}
 
 func (deadlineReader) Read([]byte) (int, error) { return 0, os.ErrDeadlineExceeded }
 
-// L3: a read or a scan that saw "on" just before an administrator turned Greenbone off never starts it again.
+// A read or a scan that saw "on" just before an administrator turned Greenbone off never starts it again.
 func TestContract_INV25_OffIsNotUndoneByAPoll(t *testing.T) {
 	t.Parallel()
 	e, h := gbEnv(t)
@@ -1340,7 +1445,7 @@ func TestContract_INV25_OffIsNotUndoneByAPoll(t *testing.T) {
 	})
 }
 
-// L1: the note about results that are not kept appears only when more than 200 are kept.
+// The note about results that are not kept appears only when more than 200 are kept.
 func TestContract_INV25_TruncationNote(t *testing.T) {
 	t.Parallel()
 	rows := make([]GreenboneRow, maxGreenboneRows+5)
@@ -1352,7 +1457,7 @@ func TestContract_INV25_TruncationNote(t *testing.T) {
 	}
 }
 
-// L5: flow 16 follows the setting.
+// Flow 16 follows the setting.
 func TestContract_INV25_GreenboneEnabled(t *testing.T) {
 	t.Parallel()
 	e, _ := gbEnv(t)
@@ -1387,13 +1492,13 @@ func TestContract_INV25_TermsDecideGreenbone(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, used := h.gvm.cfg(gbDisruptive.name)
-	if v := c.prefs; used != gbDisruptive.name || v["Disable brute force checks"] != "no" || v["Disable default account checks"] != "no" || v["Enable generic web application scanning"] != "yes" || v["safe_checks"] != "no" {
+	if v := c.prefs; used != gbDisruptive.name || v["Disable brute force checks"] != "no" || v["Disable default account checks"] != "no" || v["Enable generic web application scanning"] != "no" || v["safe_checks"] != "no" {
 		t.Fatalf("config %q used, prefs %v", used, v)
 	}
 	if !slices.Equal(c.families, []string{"General", "Brute force attacks", "Default Accounts", "Denial of Service", "Web application abuses"}) {
 		t.Fatalf("families = %q", c.families)
 	}
-	if c.web != nil || h.gvm.seen("get_nvts") { // #915: the disruptive level keeps the whole family, growing
+	if !slices.Equal(c.web, []string{"1.3.6.1.4.1.25623.1.0.100001", "1.3.6.1.4.1.25623.1.0.100002"}) { // the disruptive level leaves the traversal tests out too
 		t.Fatalf("web application tests = %q", c.web)
 	}
 	if d, _ := h.gvm.cfg(gbDeep.name); d.id != "" {
@@ -1416,7 +1521,7 @@ func TestContract_INV25_TermsDecideGreenbone(t *testing.T) {
 		t.Fatal(err)
 	}
 	dials := h.dialCount()
-	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: id, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: ScanMode{Full: true, Disruptive: true}}, []int{443})
+	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: id, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: modeAll}, []int{443})
 	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBTerms || h.dialCount() != dials {
 		t.Fatalf("step = %+v, %v, dials %d -> %d", o, err, dials, h.dialCount())
 	}
@@ -1431,7 +1536,7 @@ func TestContract_INV25_WebRootTraversalOffFailsClosed(t *testing.T) {
 	h.gvm.with(func(g *fakeGVM) { g.keepNVTs = true })
 	s := e.scanIP(gbOpen())
 	if h.gvm.seen("create_task") || len(s.Greenbone) != 0 ||
-		!slices.ContainsFunc(notChecked(s), func(l string) bool { return strings.Contains(l, "did not keep the web-root traversal test off") }) {
+		!slices.ContainsFunc(notChecked(s), func(l string) bool { return strings.Contains(l, "did not keep the generic web traversal tests off") }) {
 		t.Fatalf("not checked %q, cmds %q", notChecked(s), h.gvm.cmds)
 	}
 	for name, set := range map[string]func(*fakeGVM){
@@ -1457,14 +1562,14 @@ func TestContract_INV25_WebFamilyFollowsTheFeed(t *testing.T) {
 	e.enable()
 	s := e.scanIP(gbOpen())
 	if !slices.ContainsFunc(s.Checks, func(c CheckRow) bool {
-		return c.Kind == "greenbone" && strings.Contains(c.Text, "web-root traversal test off")
+		return c.Kind == "greenbone" && strings.Contains(c.Text, "generic web fuzzing off")
 	}) {
 		t.Fatalf("checks = %+v", s.Checks)
 	}
 	h.gvm.with(func(g *fakeGVM) { g.webExtra = []string{"1.3.6.1.4.1.25623.1.0.200000"} })
 	e.advance(ScanEvery)
 	e.scanIP(gbOpen())
-	if c, _ := h.gvm.cfg(gbDeep.name); !slices.Contains(c.web, "1.3.6.1.4.1.25623.1.0.200000") || slices.Contains(c.web, gmpWebRootTravOID) {
+	if c, _ := h.gvm.cfg(gbDeep.name); !slices.Contains(c.web, "1.3.6.1.4.1.25623.1.0.200000") || slices.Contains(c.web, "1.3.6.1.4.1.25623.1.0.106756") {
 		t.Fatalf("web application tests = %q", c.web)
 	}
 }
@@ -1806,3 +1911,81 @@ func TestGMPFeedsNVTVersion(t *testing.T) {
 
 // personStop is the stop of a person who pressed Stop.
 func personStop(by string) *GreenboneStop { return &GreenboneStop{Reason: StopPerson, By: &by} }
+
+// An IP of the box proved within its days that the box no longer goes out through (a second Internet line, a router that balances
+// two lines) stays scannable for its whole proof window (INV-13), OpenVAS included: its step rests on the same proof as the other
+// steps, not on a sighting right before it. Past its days the gate refuses it, and OpenVAS never starts.
+func TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow(t *testing.T) {
+	t.Parallel()
+	e, h := gbEnv(t)
+	e.enable()
+	e.twoLines(ipA, ipB) // the box now goes out through its other line B; A is still inside its days and the lines overlapped
+	id := e.detectedID(ipA)
+	e.acceptTerms(id, false)
+	e.advance(ScanEvery)
+	e.svc.SetRunner(&fakeRunner{content: gbOpen()})
+	s, err := e.svc.Scan(e.ctx(), "admin@acme.example", id)
+	if err != nil {
+		t.Fatalf("the surface scan of an IP inside its days: %v", err)
+	}
+	if !h.gvm.seen("create_target") || !h.gvm.seen("create_task") || slices.Contains(notChecked(s), notGBNotOwn) {
+		t.Fatalf("cmds %q, not checked %q", h.gvm.cmds, notChecked(s))
+	}
+	// past its days, the step asked directly: the gate refuses and nothing is sent
+	h.gvm.mu.Lock()
+	h.gvm.cmds = nil
+	h.gvm.mu.Unlock()
+	e.advance(ValidDays * 24 * time.Hour)
+	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: id, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: modeDeepOnly}, []int{443})
+	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBGate || len(o.missed) != 0 || h.gvm.seen("create_target") { // a refusal: a plain skip
+		t.Fatalf("step = %+v, %v, cmds %q", o, err, h.gvm.cmds)
+	}
+}
+
+// An address the provider took back (last seen before the box's current egress address was first seen) gets no OpenVAS scan: the
+// lines never overlapped, so it may be someone else's now. Its other steps keep their own sighting (nothing without it).
+func TestContract_INV25_OpenVASNeverScansAReplacedAddress(t *testing.T) {
+	t.Parallel()
+	e, h := gbEnv(t)
+	e.enable()
+	ips := e.detect(ipA)
+	if _, err := e.commit(ips[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	e.acceptTerms(ips[0].ID, false)
+	e.advance(ScanEvery)
+	e.fullAs(ipB) // B is new: A was never seen while B was in use
+	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: ips[0].ID, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: modeDeepOnly}, []int{443})
+	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBNotOwn || len(o.missed) != 0 || h.gvm.seen("create_target") || h.gvm.seen("create_task") {
+		t.Fatalf("step = %+v, %v, cmds %q", o, err, h.gvm.cmds)
+	}
+}
+
+// A typed IP reaches OpenVAS only with its live proof as the domain scope: the step asked without that scope (the proof's cached
+// live result ran out between planning and starting) never starts OpenVAS on the bare address, whatever the 90-day gate says.
+func TestContract_INV25_OpenVASNeverScansATypedIPWithoutItsScope(t *testing.T) {
+	t.Parallel()
+	w, v := typedWithFence(t)
+	gvm := &fakeGVM{report: gbFixture(t)}
+	h := &fakeGB{gvm: gvm}
+	l := &gbLog{}
+	gvm.log = l
+	w.svc.cfg.Greenbone, w.svc.cfg.Probes, w.svc.cfg.DataDir = h, l, "/data"
+	w.svc.cfg.TwoStep = func(context.Context, string) (string, error) { return "app", nil }
+	g := w.svc.gb()
+	g.memInfo = func() (int64, int64, error) { return 16 * gib, 0, nil }
+	g.diskFree = func(string) (int64, error) { return 200e9, nil }
+	g.poll = 0
+	w.files.serve(ipC, "http", v.Token)
+	w.verify(v.ID)
+	if _, err := w.commit(v.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.acceptTerms(v.ID, false)
+	w.enable()
+	o, err := w.svc.greenboneStep(w.ctx(), ScanTarget{ID: v.ID, Kind: KindIP, Value: ipC, User: "admin@acme.example", Mode: modeDeepOnly, Typed: true}, []int{443})
+	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBNotOwn || h.gvm.seen("create_target") || h.gvm.seen("create_task") ||
+		!strings.Contains(o.not[0].Text, "not the box's own proven address") || !strings.Contains(o.audit, "not the box's own proven IP") {
+		t.Fatalf("step = %+v, %v, cmds %q", o, err, h.gvm.cmds)
+	}
+}

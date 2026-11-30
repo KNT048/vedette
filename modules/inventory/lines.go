@@ -34,7 +34,8 @@ type lineIdentity struct {
 // older build gave it (every exploited product of the vendor), and "Eclipse Adoptium" "Temurin" is Java, not a product of its own.
 func identify(it SoftwareItem, source string) (lineIdentity, string) {
 	id := lineIdentity{vendor: it.Vendor, product: it.Product}
-	version := reallyRelease(it.Version)
+	version := releaseOf(it.Version)
+	read := version
 	var p productid.Product
 	ok := false
 	if !agentSource(source) || len(it.KevKeys) > 0 {
@@ -72,32 +73,55 @@ func identify(it SoftwareItem, source string) (lineIdentity, string) {
 	if len(id.productKey) > 400 {
 		id.productKey = id.productKey[:400]
 	}
+	if given := reallyRelease(it.Version); version == read && given != read {
+		if _, _, ok := schemeStated(id.productKey, given, it.Display); ok {
+			version = given // the product's scheme reads the text as given (statedRelease): a build that places the release stays
+		}
+	}
 	return id, version
 }
 
 // statedRelease is the version and name a source or a person gave a line of productKey, written as every reader compares them: a
-// Debian upstream version "X+reallyY" is the release Y it really is ("4.16.0-2+really2.41.3" is util-linux 2.41.3); a product with a
-// version scheme takes the scheme's form (core/versionscheme Stated: ESXi "8.0 U3" or "8.0.3 build 24022510" is version "8.0.3" named
+// Debian upstream version "X+reallyY" is the release Y it really is ("4.16.0-2+really2.41.3" is util-linux 2.41.3), a version with a
+// token beside the release is that release (releaseOf: "v2.3.1" is 2.3.1); a product with a version scheme takes the scheme's form (core/versionscheme Stated: ESXi "8.0 U3" or "8.0.3 build 24022510" is version "8.0.3" named
 // "VMware ESXi 8.0 Update 3 (build 24022510)", as the host states itself; DSM "7.2.1-69057 Update 5" is "7.2.1-69057-5"). Anything
 // else is kept as given.
 func statedRelease(productKey, version, display string) (string, string) {
-	version = reallyRelease(version)
-	p, ok := productid.ByKey(productKey)
-	if !ok || p.Scheme == "" {
-		return version, display
-	}
-	sc, ok := versionscheme.Lookup(p.Scheme)
+	given := reallyRelease(version)
+	// the scheme reads its own forms first: ESXi's "8.0.3 (24280767)" is Update 3b by its build, which releaseOf would drop
+	v, d, ok := schemeStated(productKey, given, display)
 	if !ok {
-		return version, display
+		version = releaseOf(given)
+		if v, d, ok = schemeStated(productKey, version, display); !ok {
+			return version, display
+		}
 	}
-	v, d, ok := sc.Stated(version, display)
-	switch {
-	case !ok:
-		return version, display
-	case d == "":
+	if d == "" {
 		return v, display
 	}
 	return v, d
+}
+
+// schemeStated is the version scheme's reading of a line of productKey (core/versionscheme Stated); ok is false when the product
+// has no scheme or the scheme does not read the text.
+func schemeStated(productKey, version, display string) (string, string, bool) {
+	p, ok := productid.ByKey(productKey)
+	if !ok || p.Scheme == "" {
+		return "", "", false
+	}
+	sc, ok := versionscheme.Lookup(p.Scheme)
+	if !ok {
+		return "", "", false
+	}
+	return sc.Stated(version, display)
+}
+
+// releaseOf is the release a version a source or a person gave states: Debian's "X+reallyY" is Y (reallyRelease), and a version with
+// a token beside the release is that release (core/versionscheme Reported: "zx 5.4.2", "v2.3.1", "4.2.9 (31207)"). The source's own
+// text stays in its reading's item (itemEvidence). Anything else is returned as it is.
+func releaseOf(version string) string {
+	v, _ := versionscheme.Reported(reallyRelease(version))
+	return v
 }
 
 // reallyRelease is the release a Debian upstream version "X+reallyY" really is: Y (the package went back to an older upstream release
@@ -183,6 +207,12 @@ func readingsOf(ctx context.Context, tx *sql.Tx, lineID string) ([]Reading, erro
 
 // lineOf finds the line of a device for an identity, or creates it (state present, its effective reading the first one, history
 // "appeared"). A removed line found again comes back through settleLine.
+//
+// A version names a product's train; no version names the product only. So, for a product whose trains install side by side, a
+// reading without a release (a person's entry without a version, a banner without one) and a train of the product are one line
+// whenever the device has one of them: a reading without a release joins the device's line of the product (the newest seen), and
+// the first train read of a product whose line holds only readings without a release becomes that line's train (renamed in place:
+// its id, history and findings stay). A version-less line never stays beside the train a source reads, asking for a version.
 func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lineIdentity, first Reading) (lineID string, err error) {
 	err = tx.QueryRowContext(ctx, `SELECT id FROM inv_software WHERE asset_id = ? AND product_key = ? AND line = ?`, assetID, id.productKey, id.line).Scan(&lineID)
 	if err == nil {
@@ -190,6 +220,17 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("inventory: read software line: %w", err)
+	}
+	switch other, err := productLine(ctx, tx, assetID, id.productKey, id.line, hasRelease(first)); {
+	case err != nil:
+		return "", err
+	case other != "" && id.line != "":
+		if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET line = ? WHERE id = ?`, id.line, other); err != nil {
+			return "", fmt.Errorf("inventory: name the software line's train: %w", err)
+		}
+		return other, nil
+	case other != "":
+		return other, nil
 	}
 	lineID = store.NewID("s")
 	vendor, product := clip(id.vendor, maxSwField), clip(id.product, maxSwField)
@@ -209,6 +250,30 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 	return lineID, nil
 }
 
+// productLine is the device's other line of a product with trains that a reading belongs to (lineOf): for a train (train set), the
+// product's line without a train that holds no reading with a release; for a reading without a release (train "" and no release),
+// the product's line of a train, present first, the newest seen. "" when none, or when the product has no trains.
+func productLine(ctx context.Context, tx *sql.Tx, assetID, productKey, train string, release bool) (string, error) {
+	var q string
+	switch p, ok := productid.ByKey(productKey); {
+	case !ok || p.Trains == productid.TrainsNone:
+		return "", nil
+	case train != "":
+		q = `SELECT s.id FROM inv_software s WHERE s.asset_id = ? AND s.product_key = ? AND s.line = ''
+			AND NOT EXISTS (SELECT 1 FROM inv_software_reading r WHERE r.software_id = s.id AND (r.version IS NOT NULL OR r.pkg_version IS NOT NULL))`
+	case !release:
+		q = `SELECT s.id FROM inv_software s WHERE s.asset_id = ? AND s.product_key = ? AND s.line <> ''
+			ORDER BY s.state = 'present' DESC, s.last_seen DESC, s.id LIMIT 1`
+	default:
+		return "", nil
+	}
+	var id string
+	if err := tx.QueryRowContext(ctx, q, assetID, productKey).Scan(&id); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", fmt.Errorf("inventory: read software line: %w", err)
+	}
+	return id, nil
+}
+
 // itemEvidence is what a source sent of a reading as identify read it (inv_software_reading.item_*): its vendor and product names,
 // its version before the catalogue read a release from its name, its first exploited-list key, and its instance before two installs
 // of one train were told apart (readingsOfList). The reading keeps its name and CPE itself. It is kept so that an update of the
@@ -216,6 +281,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 // is not kept: a reading written by an earlier build, a person's edit of a line, a stated OS; such a reading follows its line.
 type itemEvidence struct {
 	vendor, product, version, kev, instance string
+	meta                                    string // pkg_meta (pkgmeta.go): who built the package, "" when not known
 	ok                                      bool
 }
 
@@ -246,13 +312,13 @@ func (e itemEvidence) item(r Reading) SoftwareItem {
 }
 
 // evidenceCols are the kept item of a reading r, as scanEvidence reads them.
-const evidenceCols = `r.item_vendor, r.item_product, ifnull(r.item_version, ''), ifnull(r.item_kev, ''), ifnull(r.item_instance, '')`
+const evidenceCols = `r.item_vendor, r.item_product, ifnull(r.item_version, ''), ifnull(r.item_kev, ''), ifnull(r.item_instance, ''), ifnull(r.pkg_meta, '')`
 
 // evidenceDest are the scan destinations of evidenceCols; done turns what they read into the evidence.
 func evidenceDest() (dst []any, done func() itemEvidence) {
 	var vendor, product sql.NullString
 	var e itemEvidence
-	return []any{&vendor, &product, &e.version, &e.kev, &e.instance}, func() itemEvidence {
+	return []any{&vendor, &product, &e.version, &e.kev, &e.instance, &e.meta}, func() itemEvidence {
 		e.vendor, e.product, e.ok = vendor.String, product.String, vendor.Valid && product.Valid
 		if !e.ok {
 			return itemEvidence{}
@@ -265,22 +331,25 @@ func evidenceDest() (dst []any, done func() itemEvidence) {
 // release stays (version and package release); a new release is a new reading (the lapse and "not installed" rules read it). ev is
 // what the source sent (itemEvidence); without it the reading keeps none.
 func putReading(ctx context.Context, tx *sql.Tx, lineID string, r Reading, ev itemEvidence) error {
-	var vendor, product, version, kev, inst any // NULL: not kept
+	var vendor, product, version, kev, inst, meta any // NULL: not kept
 	if ev.ok {
 		vendor, product, version, kev, inst = ev.vendor, ev.product, ev.version, ev.kev, ev.instance
+		if ev.meta != "" {
+			meta = ev.meta
+		}
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO inv_software_reading (software_id, source, instance, display, version, pkg_version, pkg_source, packaged, cpe, confidence, set_by, first_seen, seen_at, addr_id,
-			item_vendor, item_product, item_version, item_kev, item_instance)
-		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+			item_vendor, item_product, item_version, item_kev, item_instance, pkg_meta)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
 		ON CONFLICT (software_id, source, instance, addr_id) DO UPDATE SET
 			first_seen = CASE WHEN ifnull(inv_software_reading.version, '') = ifnull(excluded.version, '') AND ifnull(inv_software_reading.pkg_version, '') = ifnull(excluded.pkg_version, '')
 				AND excluded.source <> 'manual' THEN inv_software_reading.first_seen ELSE excluded.first_seen END,
 			display = excluded.display, version = excluded.version, pkg_version = excluded.pkg_version, pkg_source = excluded.pkg_source, packaged = excluded.packaged,
 			cpe = excluded.cpe, confidence = excluded.confidence, set_by = excluded.set_by, seen_at = excluded.seen_at,
 			item_vendor = excluded.item_vendor, item_product = excluded.item_product, item_version = excluded.item_version, item_kev = excluded.item_kev,
-			item_instance = excluded.item_instance`,
+			item_instance = excluded.item_instance, pkg_meta = excluded.pkg_meta`,
 		lineID, r.Source, r.Instance, clip(r.Display, maxSwField), nullStr(r.Version), nullStr(r.PkgVersion), nullStr(r.PkgSource), r.Packaged, nullStr(r.CPE), r.Confidence,
-		nullStr(r.SetBy), r.FirstSeen, r.SeenAt, r.Addr, vendor, product, version, kev, inst)
+		nullStr(r.SetBy), r.FirstSeen, r.SeenAt, r.Addr, vendor, product, version, kev, inst, meta)
 	if err != nil {
 		return fmt.Errorf("inventory: store software reading: %w", err)
 	}
@@ -364,8 +433,12 @@ func (s *Service) settleLine(ctx context.Context, tx *sql.Tx, lineID, now string
 		out.kept = kept
 	}
 	if l.state != stateRemoved && (e.Version != l.version || e.PkgVersion != l.pkgVersion) {
-		if err := softwareEvent(ctx, tx, l.assetID, lineID, l.productKey, e.Display, now, "version_changed", releaseText(l.version, l.pkgVersion), releaseText(e.Version, e.PkgVersion), e.Source, e.SetBy); err != nil {
-			return out, err
+		// the history names a release a person can read: a package release equal to the version reads as the version, so a change
+		// that only adds or drops such a copy is no version change to tell ("15.1R7.9 → 15.1R7.9" says nothing)
+		if from, to := releaseText(l.version, l.pkgVersion), releaseText(e.Version, e.PkgVersion); from != to {
+			if err := softwareEvent(ctx, tx, l.assetID, lineID, l.productKey, e.Display, now, "version_changed", from, to, e.Source, e.SetBy); err != nil {
+				return out, err
+			}
 		}
 		out.changed = true
 	}

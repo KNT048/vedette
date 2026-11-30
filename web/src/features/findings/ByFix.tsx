@@ -1,25 +1,29 @@
-// By fix: one card per fix across devices ("Update OpenSSH to 10.6: 3 devices, 61 findings"), the most urgent first, opening to
-// the devices it applies to. Mark as handled… acts on one device at a time, on the CVEs the person keeps ticked (all by default).
-// As Defender's security recommendations and Tenable's remediation view group by the fix (GET /findings/fixes).
+// By fix: the plan. One numbered step per fix across devices ("1. Update OpenSSH 9.6 → 10.6: 3 devices, 61 findings"), in the order
+// to do them (the most urgent first, then the fix that clears the most findings), opening to the devices it applies to. Mark as
+// handled… acts on one device at a time, on the CVEs the person keeps ticked (all by default). As Defender's security
+// recommendations and Tenable's remediation view group by the fix and rank it (GET /findings/fixes). After them, the possible
+// findings by product and version (Possible.tsx), counted apart.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ChevronDown } from 'lucide-react'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
-import { ListSearch } from '@/components/common/Pager'
+import { InfoTip } from '@/components/common/InfoTip'
+import { ListRow, ListToolbar, RowList } from '@/components/common/ListParts'
 import { useListParams } from '@/components/common/listParams'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { StatusBadge } from '@/components/common/status'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
-import { useDeviceCards, useFixCards } from './api'
+import { usePossibleSame } from '@/features/inventory/api'
+import { useAllPossible, useDeviceCards, useFixCards, usePossibleCounts, useReviewTotal } from './api'
+import { CoveredLines, PossibleLink } from './Possible'
 import { PAGE_DEFAULT, PAGE_MAX } from './contract'
 import { errMsg } from './errors'
 import { HandleDialog, type HandleRow } from './HandleDialog'
-import { DeviceLine, FixLink, SeverityLine, useFixTitle } from './parts'
+import { FixLink, SeverityLine, useDeviceRow, useFixTitle } from './parts'
 import { StatusFilter } from './StatusFilter'
-import type { DeviceRef, FixCard, FixDevice } from './types'
+import type { DeviceRef, FixCard, FixDevice, PossibleRow, SoftwareRef } from './types'
 
 type Want = { device: DeviceRef; fix: string; software: string | null }
 type Handling = { device: DeviceRef; rows: HandleRow[]; fix: string; software: string | null; complete: boolean }
@@ -36,56 +40,101 @@ function LoadRows({ want, q, status, onRows, onFail }: { want: Want; q: string; 
   return null
 }
 
-function DeviceRow({ d, fixTitle, busy, onHandle }: { d: FixDevice; fixTitle: string; busy: boolean; onHandle: () => void }) {
+function DeviceRow({ d, fixTitle, same, busy, onHandle }: { d: FixDevice; fixTitle: string; same: Ref[]; busy: boolean; onHandle: () => void }) {
   const { t } = useTranslation('findings')
   const can = useCan('operator')
+  const deviceRow = useDeviceRow()
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
-      <div className="grid gap-0.5">
-        <DeviceLine device={d.device} badge={false} />
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {d.software?.version ? <span className="text-meta text-muted">{t('byFix.installed', { software: d.software.name, version: d.software.version })}</span> : null}
-          <StatusBadge code={d.status} />
-          {d.findings > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(d.device.id)}`} className="text-meta text-accent underline-offset-4 hover:underline">{t('byFix.findings', { count: d.findings })}</Link> : null}
-          <SeverityLine counts={d.severity} />
-        </span>
-      </div>
-      <Button size="sm" disabled={!can} busy={busy} busyLabel={t('common:busy.working')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
-        aria-label={t('byFix.handleOf', { fix: fixTitle, device: d.device.name })} onClick={onHandle}>{t('byDevice.handleOne')}</Button>
-    </li>
+    <ListRow label={d.device.name} {...deviceRow(d.device, { badge: false })}
+      badges={<StatusBadge code={d.status} />}
+      meta={[
+        <>
+          {d.software?.version ? <span>{t('byFix.installed', { software: d.software.name, version: d.software.version })}</span> : null}
+          {d.findings > 0 ? <Link to={`/findings?tab=device&device=${encodeURIComponent(d.device.id)}`} className="text-accent underline-offset-4 hover:underline">{t('byFix.findings', { count: d.findings })}</Link> : null}
+          <SeverityLine counts={d.severity} className="" />
+        </>,
+        d.others.length || same.length ? <>
+          {d.others.length ? <span>{t('byFix.otherSteps', { count: d.others.length, product: d.others[0]!.product, fixes: listOf(d.others.map((o) => o.version ?? t(o.kind === 'none_yet' ? 'byFix.otherNoneYet' : 'byFix.otherAdvisory'))) })}</span> : null}
+          {same.length ? (
+            <Link to={`/devices/${encodeURIComponent(d.device.id)}#possible-same`} className="text-accent underline-offset-4 hover:underline">
+              {t('byFix.sameAs', { names: listOf(same.map((x) => x.name)) })}
+            </Link>
+          ) : null}
+        </> : null,
+      ]}
+      actions={<Button size="sm" disabled={!can} busy={busy} busyLabel={t('common:busy.working')} title={can ? undefined : t('common:needRole', { role: t('common:role.operator') })}
+        aria-label={t('byFix.handleOf', { fix: fixTitle, device: d.device.name })} onClick={onHandle}>{t('byDevice.handleOne')}</Button>} />
   )
 }
 
-function FixCardView({ card, loading, onHandle }: { card: FixCard; loading: Want | null; onHandle: (w: Want) => void }) {
+const listOf = (xs: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(xs)
+
+/** The version the card's devices run now, when they all run one ("from" of "Update nginx 1.30.5 → 1.31.9"); null otherwise. */
+function sharedFrom(card: FixCard): SoftwareRef | null {
+  const vs = [...new Set(card.items.map((d) => d.software?.version ?? null))]
+  const first = card.items[0]?.software
+  return vs.length === 1 && vs[0] && first ? first : null
+}
+
+type Ref = { id: string; name: string }
+/** For each device of the card, the other devices of the same card that may be the same machine (GET /inventory/possible-same). */
+type Same = Map<string, Ref[]>
+function sameIn(card: FixCard, pairs: { a: Ref; b: Ref }[]): Same {
+  const ids = new Set(card.items.map((d) => d.device.id))
+  const out: Same = new Map()
+  const add = (id: string, other: Ref) => out.set(id, [...(out.get(id) ?? []), other])
+  for (const p of pairs) {
+    if (p.a.id !== p.b.id && ids.has(p.a.id) && ids.has(p.b.id)) { add(p.a.id, p.b); add(p.b.id, p.a) }
+  }
+  return out
+}
+
+/** How many machines the card's devices may be, joining the devices that may be the same machine. */
+function machines(card: FixCard, same: Same): number {
+  const parent = new Map<string, string>()
+  const find = (x: string): string => { const p = parent.get(x); return p === undefined || p === x ? x : find(p) }
+  for (const [id, others] of same) for (const o of others) { const a = find(id), b = find(o.id); if (a !== b) parent.set(a, b) }
+  return new Set(card.items.map((d) => find(d.device.id))).size
+}
+
+function FixCardView({ card, rank, same, loading, covered, onHandle }: { card: FixCard; rank: number; same: Same; loading: Want | null; covered: PossibleRow[]; onHandle: (w: Want) => void }) {
   const { t } = useTranslation('findings')
-  const title = useFixTitle()(card.fix)
+  const from = sharedFrom(card)
+  const title = useFixTitle()(card.fix, from)
   const [open, setOpen] = useState(false)
   const panel = `fix-${card.fix.key.replace(/[^\w-]/g, '_')}`
+  const n = machines(card, same)
   const devices = t('byDevice.devices', { count: card.devices }) // "1 device", "3 devices"
+  const nowOn = !from && card.fix.kind === 'update' ? [...new Set(card.items.map((d) => d.software?.version).filter((v): v is string => !!v))] : []
   return (
-    <article aria-label={title} className="grid gap-2 py-1">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {/* empty-guard: a fix card exists only for a fix with open findings (at least one) */}
-        <Button variant="ghost" size="sm" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((o) => !o)}
-          className="-ml-2 h-auto min-h-8 justify-start gap-1.5 whitespace-normal py-1 text-left">
-          <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
-          <span className="text-sm font-semibold [overflow-wrap:anywhere]">{title}</span>
-          <span className="font-normal text-muted">{t('byFix.counts', { count: card.findings, devices })}</span>
-        </Button>
-        <StatusBadge code={card.status} />
-        {card.findings > 1 ? <span className="text-meta text-muted">{t('byDevice.cause', { cve: card.cause })}</span> : null}
-        <SeverityLine counts={card.severity} />
-        <FixLink fix={card.fix} cve={card.cause} />
-      </div>
+    <ListRow label={t('byFix.step', { n: rank, fix: title })} rank={rank} title={title}
+      toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: title }}
+      // empty-guard: a fix card exists only for a fix with open findings (at least one)
+      badges={<><StatusBadge code={card.status} /><FixLink fix={card.fix} cve={card.cause} /></>}
+      meta={[
+        <>
+          <span>{t('byFix.counts', { count: card.findings, devices })}</span>
+          {/* devices that may be one machine say so instead of counting it twice without a word */}
+          {n < card.devices ? <span>{t('byFix.machines', { count: n })}</span> : null}
+          {card.findings > 1 ? <span>{t('byDevice.cause', { cve: card.cause })}</span> : null}
+          <SeverityLine counts={card.severity} className="" />
+        </>,
+        // the undecided CVEs of these devices' software that this update already covers: part of the fix, not a number of their own
+        nowOn.length || covered.length ? <>
+          {nowOn.length ? <span>{t('byFix.nowOn', { versions: listOf(nowOn) })}</span> : null}
+          {covered.length ? <span data-testid="fix-covered">{t('possible.covered.more', { count: covered.length })}</span> : null}
+        </> : null,
+      ]}>
       {open ? (
-        <ul id={panel} aria-label={t('byFix.devicesOf', { fix: title })} className="ml-6 grid divide-y divide-rule border-l border-rule pl-3">
+        <RowList id={panel} label={t('byFix.devicesOf', { fix: title })}>
           {card.items.map((d) => (
-            <DeviceRow key={`${d.device.id}/${d.software?.id ?? ''}`} d={d} fixTitle={title} busy={loading?.device.id === d.device.id && loading.fix === card.fix.key && loading.software === (d.software?.id ?? null)}
+            <DeviceRow key={`${d.device.id}/${d.software?.id ?? ''}`} d={d} fixTitle={title} same={same.get(d.device.id) ?? []} busy={loading?.device.id === d.device.id && loading.fix === card.fix.key && loading.software === (d.software?.id ?? null)}
               onHandle={() => onHandle({ device: d.device, fix: card.fix.key, software: d.software?.id ?? null })} />
           ))}
-        </ul>
+        </RowList>
       ) : null}
-    </article>
+      {open && covered.length ? <CoveredLines rows={covered} withDevice caption={t('possible.covered.captionOf', { fix: title })} /> : null}
+    </ListRow>
   )
 }
 
@@ -98,22 +147,36 @@ export function ByFix({ status }: { status: string }) {
   const [want, setWant] = useState<Want | null>(null)
   const [handling, setHandling] = useState<Handling | null>(null)
   const filtered = !!(raw.q || status)
+  const pairs = usePossibleSame().data?.items // decoration only: without it (module off, no right) no device says "possibly the same"
+  const offset = list.page * size
+  // the possible findings are not searched or filtered by status here: their count is said only with the whole list
+  const possibleCounts = usePossibleCounts(undefined, !filtered).data
+  const possible = Math.max(0, (possibleCounts?.possible ?? 0) - (useReviewTotal(!filtered).data ?? 0))
+  const older = possibleCounts?.older_build ?? 0
+  const distro = possibleCounts?.distro_pending ?? 0
+  // the CVEs an update covers, by that update's fix key (read only when a count says there are some, and not under a search or filter)
+  const covered = useAllPossible({}, !filtered && (possibleCounts?.deferred ?? 0) > 0).data?.items
+  const coveredBy = useMemo(() => {
+    const m = new Map<string, PossibleRow[]>()
+    for (const r of covered ?? []) if (r.deferred?.fix_key) m.set(r.deferred.fix_key, [...(m.get(r.deferred.fix_key) ?? []), r])
+    return m
+  }, [covered])
   const gotRows = useMemo(() => (h: Handling) => { setWant(null); setHandling(h) }, [])
   const failed = useMemo(() => () => setWant(null), [])
-  const columns: ColumnDef<FixCard>[] = [
-    { id: 'fix', header: t('byFix.col'), cell: ({ row: { original: c } }) => <FixCardView card={c} loading={want} onHandle={setWant} /> },
-  ]
+  // a list of cards: the column only names it (the server searches and orders it)
+  const columns: ColumnDef<FixCard>[] = [{ id: 'fix', header: t('byFix.col') }]
   return (
     <div className="grid gap-3">
-      <StatusFilter />
-      <ListSearch value={raw.q} onChange={(v) => raw.set({ q: v, page: 0 })} label={t('byFix.search')} />
+      <ListToolbar search={{ value: raw.q, onChange: (v) => raw.set({ q: v, page: 0 }), label: t('byFix.search') }}>
+        <StatusFilter />
+      </ListToolbar>
       <QueryState query={q}>
         {(d) => d.total === 0 && !filtered ? <EmptyState art="no-findings" title={t('byDevice.empty')}>{t('byDevice.emptyBody')}</EmptyState> : (
           <>
-            <p role="status" className="text-sm" data-count="fix">{t('byFix.summary', { count: d.findings, fixes: t('byFix.fixes', { count: d.total }) })}</p>
             <DataTable urlKey="by-fix" caption={t('byFix.caption')} data={d.items} columns={columns} pageSize={PAGE_DEFAULT}
+              summary={<>{t('byFix.summary', { count: d.findings, fixes: t('byFix.fixes', { count: d.total }) })}<PossibleLink count={filtered ? 0 : possible} older={filtered ? 0 : older} distro={filtered ? 0 : distro} />{d.total > 1 ? <InfoTip topic={t('byFix.orderTopic')}>{t('byFix.order')}</InfoTip> : null}</>}
               server={{ total: d.total, list, max: PAGE_MAX }} filtered={filtered} onClearFilters={() => raw.set({ q: '', page: 0 })} resetPageOn={status}
-              mobileRow={(c) => <FixCardView card={c} loading={want} onHandle={setWant} />} />
+              list={(c) => <FixCardView card={c} rank={offset + d.items.indexOf(c) + 1} same={sameIn(c, pairs ?? [])} loading={want} covered={coveredBy.get(c.fix.key) ?? []} onHandle={setWant} />} />
           </>
         )}
       </QueryState>

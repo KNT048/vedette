@@ -16,7 +16,7 @@ import (
 )
 
 // Every list shows each device's badge. Inventory reads it from findings' device status through Config.Risk (RiskSource), never
-// from fnd_* tables: the most urgent open status with its distinct CVEs, else needs_input, nil when none. The Devices search filters
+// from fnd_* tables: the most urgent open status with its distinct CVEs, else possible, nil when none. The Devices search filters
 // on it.
 
 type fakeRisk map[string]inventory.Risk
@@ -232,7 +232,7 @@ func TestContract_TheCSVHasTheRisk(t *testing.T) {
 	if !strings.HasSuffix(lines[0], ",risk") {
 		t.Fatalf("header = %q", lines[0])
 	}
-	want := map[string]string{"192.168.142.10": ",2 exploited", "192.168.142.11": ",Update recommended", "192.168.142.12": ","}
+	want := map[string]string{"10.142.0.10": ",2 exploited", "10.142.0.11": ",Update recommended", "10.142.0.12": ","}
 	for _, l := range lines[1:] {
 		for ip, end := range want {
 			if strings.Contains(l, ","+ip+",") && !strings.HasSuffix(l, end) {
@@ -250,7 +250,7 @@ func TestContract_TheBoxIsMarkedLikeAnyDevice(t *testing.T) {
 	t.Parallel()
 	src := fakeRisk{}
 	e := newEnv(t, withRisk(src))
-	box, err := e.svc.EnsureBox(e.ctx(), inventory.BoxInfo{Hostname: "boxanna", IP: "192.168.142.2"})
+	box, err := e.svc.EnsureBox(e.ctx(), inventory.BoxInfo{Hostname: "boxanna", IP: "10.142.0.2"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +285,7 @@ func TestContract_HasFindingsIsOpenFindings(t *testing.T) {
 	e := newEnv(t, withRisk(src))
 	open, input, closed := riskDevices(e)
 	src.m[open] = inventory.Risk{Code: "exploited", Count: 1}
-	src.m[input] = inventory.Risk{Code: "needs_input", Count: 1}
+	src.m[input] = inventory.Risk{Code: "possible", Count: 1}
 	e.findg[open], e.findg[input], e.findg[closed] = 1, 2, 3 // every state counts in findings_count; closed's are all patched
 	ids := func(v string) []string {
 		f, err := inventory.ParseDeviceSearch("", "", v, "", "", "", "", "")

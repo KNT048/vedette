@@ -2,11 +2,11 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ScanSearch } from 'lucide-react'
+import { ExternalLink, ScanSearch } from 'lucide-react'
 import { PageHeader, Section, KeyValue, Notice } from '@/components/common/PageHeader'
 import { Breadcrumbs } from '@/components/common/Breadcrumbs'
 import { Card } from '@/components/common/Card'
-import { EmptyState, QueryState, RequireModule, SampleDataNote } from '@/components/common/States'
+import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { Chip } from '@/components/common/StatusChip'
 import { SourceBadge } from '@/components/common/SourceBadge'
 import { InfoTip } from '@/components/common/InfoTip'
@@ -19,6 +19,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { FindingStatus, legacySeverity } from './legacyStatus'
 import { overdue } from './accept'
 import { useFinding, useReopen, useView } from './api'
+import { AiCheckedBadge, AiIdentityBadge, AiIdentityReject, AiReadReject } from './Possible'
 import { useFindingAgentGone } from './agentNow'
 import { basisLabel, deviceName, hasIp, isOpen, unverified } from './basis'
 import { errMsg } from './errors'
@@ -28,7 +29,7 @@ import { FixGuide, FixLineOf } from './WhatToDo'
 import { useCve } from '@/features/feeds/api'
 import { GeneralChecks } from './Hardening'
 import { FindingStatusLines, ReopenedLine, SeverityBadge } from '@/components/common/status'
-import type { FindingDetail } from './types'
+import type { FindingDetail, PossibleCheck } from './types'
 import { IUpdatedFinding } from './Updated'
 import { NotAdded } from './NotAdded'
 import { HandleDialog } from './HandleDialog'
@@ -42,7 +43,24 @@ function evidenceSource(f: FindingDetail): string {
   return f.kev?.source === 'vulncheck-kev' ? 'vulncheck-kev' : f.kev ? 'kev' : 'catalogue'
 }
 
-function Evidence({ f, confirm }: { f: FindingDetail; confirm?: ReactNode }) {
+/** The source of a finding the AI's reading of the vendor's statement opened: the page it read (its host, linked), never NVD's data. */
+function AiReadSource({ check, at }: { check: PossibleCheck; at?: string }) {
+  const { t } = useTranslation('findings')
+  const page = check.sources.find((p) => p.cited) ?? check.sources[0]
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5 text-caption text-muted" data-testid="ai-read-source">
+      <span>{t(check.reading?.host ? 'evidence.aiReadSource' : 'evidence.aiReadRecord')}</span>
+      {check.reading?.host && page ? (
+        <a href={page.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline">
+          {check.reading.host}<ExternalLink className="size-3" aria-hidden />
+        </a>
+      ) : null}
+      {at ? <span>{fmtDateTime(at)}</span> : null}
+    </span>
+  )
+}
+
+function Evidence({ f, confirm, aiCheck }: { f: FindingDetail; confirm?: ReactNode; aiCheck?: PossibleCheck | null }) {
   // #850 r2 N4: with the vulnerability checks on, the device page re-runs them; off, it only identifies the device again (said so)
   const scanOn = useModuleEnabled('scan') === true
   const { t } = useTranslation('findings')
@@ -64,7 +82,7 @@ function Evidence({ f, confirm }: { f: FindingDetail; confirm?: ReactNode }) {
               { label: t('evidence.basis'), value: t(basisLabel(f)) },
               { label: t('evidence.confidence'), value: fmtPercent(f.confidence, 0) },
               { label: t('evidence.template'), value: ev.template ?? <span className="text-muted">{f.kev?.has_template ? t('evidence.noTemplateRun') : t('evidence.noTemplate')}</span> },
-              { label: t('evidence.source'), value: <SourceBadge source={evidenceSource(f)} confidence={f.confidence} at={ev.checked_at} /> },
+              { label: t('evidence.source'), value: aiCheck?.reading ? <AiReadSource check={aiCheck} at={ev.checked_at} /> : <SourceBadge source={evidenceSource(f)} confidence={f.confidence} at={ev.checked_at} /> },
             ]} />
             {ev.request ? <CodeBlock code={ev.request} label={t('evidence.request')} /> : null}
             {ev.response ? <CodeBlock code={ev.response} label={t('evidence.response')} /> : null}
@@ -153,7 +171,7 @@ function Aside({ f }: { f: FindingDetail }) {
         <h2 id="dev-title" className="text-base font-semibold">{t('aside.device')}</h2>
         {f.asset ? (
           <Card className="grid gap-1 text-sm">
-            <Link to={`/devices/${f.asset.id}`} title={deviceName(f.asset, t('removedDevice'))} className="w-fit font-medium text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline">{deviceName(f.asset, t('removedDevice'))}</Link>
+            <Link to={`/devices/${f.asset.id}`} title={deviceName(f.asset, t('removedDevice'))} className="w-fit text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline">{deviceName(f.asset, t('removedDevice'))}</Link>
             <span className="text-muted">{hasIp(f.asset) ? f.asset.ip : t('noIp')}</span>
             <span>{f.asset.display}</span>
           </Card>
@@ -211,7 +229,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
   const open_ = isOpen(f.status)
   const body = (
     <>
-      <Evidence f={f} confirm={<ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} />} />
+      <Evidence f={f} aiCheck={view.data?.ai_check} confirm={<ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} />} />
       <Section id="mitigation" title={t('rec.title')} description={t('rec.description')} info={t('rec.descriptionInfo')} stories={['S-MIT-1']}>
         {f.pack ? <RequireModule module="mitigation"><PackView finding={f} fix={<FixLineOf f={f} />} /></RequireModule> : <FixGuide f={f} />}
       </Section>
@@ -229,7 +247,11 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
             {/* the status lines every list says for this finding (its View); the older row's badge only until the view has loaded */}
             {view.data ? <FindingStatusLines value={{ status: view.data.status, urgency: view.data.urgency, verification: view.data.verification }} /> : <FindingStatus f={f} />}
             {/* open again after a handling: why, and who when a person's version change did it */}
-            {view.data?.reopened ? <ReopenedLine reopened={view.data.reopened} version={view.data.software?.version} /> : null}
+            {view.data?.reopened ? <ReopenedLine reopened={view.data.reopened} version={view.data.software?.version} proOnly={view.data.fix.channel === 'ubuntu_pro'} /> : null}
+            {/* confirmed by a person from an AI proposal: the check it rests on, behind the info icon */}
+            {view.data?.ai_check ? <AiCheckedBadge check={view.data.ai_check} /> : null}
+            {/* the software is named by no standard data: the customer's AI chose its product, behind the info icon why */}
+            {view.data?.identity ? <AiIdentityBadge identity={view.data.identity} /> : null}
             <SeverityBadge severity={legacySeverity(f)} detail />
             {unverified(f) ? <span className="inline-flex items-center gap-1 text-muted">{t('risk.unverifiedLine')}<InfoTip topic={t('risk.unverifiedLine')}>{t('risk.unverifiedLineInfo')}</InfoTip></span> : null}
             {f.kev?.ransomware ? <Chip tone="danger">{t('meta.ransomware')}</Chip> : null}
@@ -242,8 +264,9 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
         }
         actions={
           <>
-            <SampleDataNote />
             <IUpdatedFinding f={f} />
+            {view.data?.ai_check ? <AiReadReject check={view.data.ai_check} /> : null}
+            {view.data?.identity && open_ ? <AiIdentityReject findingId={f.id} identity={view.data.identity} /> : null}
             {canConfirm(f) && !f.asset ? <ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} /> : null}
             {canUndo(f) ? <UndoButton f={f} /> : null}
             {open_ ? <Button ref={opener} variant="primary" disabled={!can} title={needRole} onClick={() => setOpen(true)}>{t('status.mark')}</Button> : null}

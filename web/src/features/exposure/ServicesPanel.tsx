@@ -44,23 +44,23 @@ function ServicesTable({ node, services, issues, gateway }: { node: TargetNode; 
       const n = openIssues(row.original)
       const s = row.original
       // to the issues of this service only: each row's link has its own target and its own label
-      return n > 0 ? <Link className="font-medium text-accent underline-offset-4 hover:underline" to={issuesOf(s.id)} aria-label={t('services.issuesOn', { count: n, where: `${s.ip}:${s.port}/${s.proto}` })}>{t('services.issues', { count: n })}</Link> : <span className="text-muted">0</span>
+      return n > 0 ? <Link className="text-accent underline-offset-4 hover:underline" to={issuesOf(s.id)} aria-label={t('services.issuesOn', { count: n, where: `${s.ip}:${s.port}/${s.proto}` })}>{t('services.issues', { count: n })}</Link> : <span className="text-muted">0</span>
     } },
-    { id: 'seen', header: t('services.col.seen'), accessorFn: (s) => s.last_seen, cell: ({ row }) => <Seen i={row.original} /> },
+    { id: 'seen', header: t('services.col.seen'), accessorFn: (s) => s.last_seen, cell: ({ row }) => <ServiceSeen s={row.original} /> },
   ]
   return (
     <div className="grid gap-3">
       {gateway && open.length > 0 ? <GatewayNote g={gateway} /> : null}
       {noWeb ? <p className="max-w-3xl text-meta text-muted">{t('services.noWeb', { ports: [...new Set(open.map((s) => s.port))].sort((a, b) => a - b).join(', ') })}</p> : null}
-      <Segmented<View> className="w-fit" label={t('services.view')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v, label: t(`services.views.${v}`, { count: services.filter((s) => s.state === v).length }) }))} />
-      <DataTable urlKey="exposure-services" resetPageOn={view} caption={t('services.caption', { value: node.value })} data={rows} columns={columns} pageSize={25}
+      <DataTable urlKey="exposure-services" resetPageOn={view}
+        toolbar={<Segmented<View> className="w-fit" label={t('services.view')} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v, label: t(`services.views.${v}`, { count: services.filter((s) => s.state === v).length }) }))} />} caption={t('services.caption', { value: node.value })} data={rows} columns={columns} pageSize={25}
         initialSort={[{ id: 'port', desc: false }]}
         mobileRow={(s) => (
           <div className="grid gap-1.5">
             <span className="font-mono text-meta">{s.ip}:{s.port}/{s.proto}</span>
             <ServiceCell s={s} />
             <WebCell s={s} />
-            <Seen i={s} />
+            <ServiceSeen s={s} />
           </div>
         )}
         empty={<EmptyState title={t(`services.empty.${view}`)}>{view === 'open' && !node.last_scan ? t('services.emptyNever') : null}</EmptyState>} />
@@ -99,6 +99,20 @@ function WebCell({ s }: { s: Service }) {
       ) : null}
       {!s.is_web && !s.cert ? <span className="text-muted">—</span> : null}
     </span>
+  )
+}
+
+/** When the service was first and last seen; on an open one the last scans could not reach, since when, and what happens to it. */
+function ServiceSeen({ s }: { s: Service }) {
+  const { t } = useTranslation('exposure')
+  if (s.state !== 'open' || !s.not_reached_since) return <Seen i={s} />
+  return (
+    <div className="grid gap-0.5">
+      <Seen i={s} />
+      <InfoLine className="text-caption text-warn" topic={t('services.notReached', { date: fmtDate(s.not_reached_since) })} info={t('services.notReachedInfo')}>
+        {t('services.notReached', { date: fmtDate(s.not_reached_since) })}
+      </InfoLine>
+    </div>
   )
 }
 

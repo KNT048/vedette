@@ -22,15 +22,27 @@ type scanner interface{ Scan(dest ...any) error }
 
 // evidenceDoc is the JSON of fnd_finding.evidence (display only) and of the evidence field of the API.
 type evidenceDoc struct {
-	Summary   string    `json:"summary"`
-	Template  string    `json:"template,omitempty"`
-	Request   string    `json:"request,omitempty"`
-	Response  string    `json:"response,omitempty"`
-	CheckedAt time.Time `json:"checked_at"`
-	Agent     bool      `json:"agent,omitempty"`     // The version compared is the one the device's agent reports
-	AgentRow  bool      `json:"agent_row,omitempty"` // A product-only match on a row the agent reported with its version
-	Source    string    `json:"source,omitempty"`    // snmp or agent: the device itself stated the version (Evidence.Source)
-	Read      *readDoc  `json:"read,omitempty"`      // Stored only (Evidence.Read); apiEvidence leaves it out
+	Summary   string       `json:"summary"`
+	Template  string       `json:"template,omitempty"`
+	Request   string       `json:"request,omitempty"`
+	Response  string       `json:"response,omitempty"`
+	CheckedAt time.Time    `json:"checked_at"`
+	Agent     bool         `json:"agent,omitempty"`     // The version compared is the one the device's agent reports
+	AgentRow  bool         `json:"agent_row,omitempty"` // A product-only match on a row the agent reported with its version
+	Source    string       `json:"source,omitempty"`    // snmp or agent: the device itself stated the version (Evidence.Source)
+	Read      *readDoc     `json:"read,omitempty"`      // Stored only (Evidence.Read); apiEvidence leaves it out
+	Identity  *identityDoc `json:"identity,omitempty"`  // Evidence.Identity: the chosen product of the line the finding rests on (the AI's or the package metadata's)
+}
+
+// identityDoc is the JSON of Evidence.Identity.
+type identityDoc struct {
+	Method    string `json:"method"`
+	Vendor    string `json:"vendor"`
+	Product   string `json:"product"`
+	Title     string `json:"title"`
+	Publisher string `json:"publisher"`
+	Name      string `json:"name"`
+	Basis     string `json:"basis,omitempty"`
 }
 
 // readDoc is the JSON of Evidence.Read.
@@ -47,6 +59,9 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 		return nil
 	}
 	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source}
+	if n := e.Identity; n != nil {
+		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis}
+	}
 	if r := e.Read; r != nil {
 		d.Read = &readDoc{Software: r.Software, Source: r.Source, Version: r.Version, Pkg: r.Pkg, At: r.At.UTC()}
 		if r.At.IsZero() {
@@ -60,7 +75,7 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 func apiEvidence(e *Evidence) *evidenceDoc {
 	d := newEvidenceDoc(e)
 	if d != nil {
-		d.Read = nil
+		d.Read, d.Identity = nil, nil // the identity is the View's (View.identity)
 	}
 	return d
 }
@@ -70,6 +85,9 @@ func (d *evidenceDoc) evidence() *Evidence {
 		return nil
 	}
 	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source}
+	if n := d.Identity; n != nil {
+		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis}
+	}
 	if r := d.Read; r != nil {
 		e.Read = &Reading{Software: r.Software, Source: r.Source, Version: r.Version, Pkg: r.Pkg, At: r.At}
 	}
@@ -89,12 +107,17 @@ func encodeEvidence(e *Evidence) (any, error) {
 
 const findingColumns = `id, asset_id, cve, software_id, detected, basis, verified, range_origin, matched_version, fix_kind, fix_version, fix_ref,
 	fix_key, evidence, state, resolution, via, resolved_by, resolved_at, note, accepted_until, from_version, to_version, urgency, urgency_at,
-	first_seen, last_seen, updated_at`
+	first_seen, last_seen, updated_at, fix_channel`
+
+// findingSelect is findingColumns as read, with Finding.byEntry from the history: a finding confirmed by a person whose newest
+// confirmed event is Vedette's (only the version a person entered makes Vedette confirm one at that level).
+const findingSelect = findingColumns + `, (verified = 'person' AND ifnull((SELECT e.actor FROM fnd_finding_event e
+	WHERE e.finding_id = fnd_finding.id AND e.kind = 'confirmed' ORDER BY e.id DESC LIMIT 1), '') = '` + SystemUser + `')`
 
 func scanFinding(s scanner) (Finding, error) {
 	var (
 		f                                           Finding
-		basis, verified, fixKind, state             string
+		basis, verified, fixKind, state, channel    string
 		softwareID, matched, fixVersion, fixRef     sql.NullString
 		evidence, resolution, via, resolvedBy, note sql.NullString
 		resolvedAt, until, from, to                 sql.NullString
@@ -102,12 +125,15 @@ func scanFinding(s scanner) (Finding, error) {
 	)
 	if err := s.Scan(&f.ID, &f.AssetID, &f.CVE, &softwareID, &f.Detected, &basis, &verified, &f.RangeOrigin, &matched, &fixKind, &fixVersion, &fixRef,
 		&f.FixKey, &evidence, &state, &resolution, &via, &resolvedBy, &resolvedAt, &note, &until, &from, &to, &f.Urgency, &urgencyAt,
-		&first, &last, &updated); err != nil {
+		&first, &last, &updated, &channel, &f.byEntry); err != nil {
 		return Finding{}, err
 	}
 	f.SoftwareID, f.MatchedVersion = softwareID.String, matched.String
 	f.Basis, f.Verified, f.State = DetectionBasis(basis), Verified(verified), State(state)
 	f.Fix = Fix{Kind: FixKind(fixKind), Version: fixVersion.String, Ref: fixRef.String}
+	if FixChannel(channel) != ChannelPublic {
+		f.Fix.Channel = FixChannel(channel)
+	}
 	f.Resolution, f.Via, f.ResolvedBy, f.Note = Resolution(resolution.String), Via(via.String), resolvedBy.String, note.String
 	f.FromVersion, f.ToVersion = from.String, to.String
 	if evidence.Valid {
@@ -146,7 +172,7 @@ func findingArgs(f Finding) ([]any, error) {
 		string(f.Fix.Kind), nullString(f.Fix.Version), nullString(f.Fix.Ref), f.FixKey, ev, string(f.State), nullString(string(f.Resolution)),
 		nullString(string(f.Via)), nullString(f.ResolvedBy), nullTS(f.ResolvedAt), nullString(f.Note), nullDay(f.AcceptedUntil),
 		nullString(f.FromVersion), nullString(f.ToVersion), f.Urgency, store.FormatTS(f.UrgencyAt), store.FormatTS(f.FirstSeen),
-		store.FormatTS(f.LastSeen), store.FormatTS(f.UpdatedAt)}, nil
+		store.FormatTS(f.LastSeen), store.FormatTS(f.UpdatedAt), string(f.Fix.Chan())}, nil
 }
 
 func parseTS(s string) (time.Time, error) {
@@ -180,7 +206,7 @@ func nullTS(t time.Time) any {
 
 // loadFinding returns one finding, or an error wrapping ErrNotFound.
 func loadFinding(ctx context.Context, q querier, id string) (Finding, error) {
-	f, err := scanFinding(q.QueryRowContext(ctx, `SELECT `+findingColumns+` FROM fnd_finding WHERE id = ?`, id))
+	f, err := scanFinding(q.QueryRowContext(ctx, `SELECT `+findingSelect+` FROM fnd_finding WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Finding{}, fmt.Errorf("findings: loading finding: %w", ErrNotFound)
 	}
@@ -197,7 +223,7 @@ func queryFindings(ctx context.Context, q querier, where string, args ...any) ([
 
 // selectFindings returns the findings of a WHERE clause with its own order (and limit).
 func selectFindings(ctx context.Context, q querier, whereOrder string, args ...any) ([]Finding, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+findingColumns+` FROM fnd_finding WHERE `+whereOrder, args...)
+	rows, err := q.QueryContext(ctx, `SELECT `+findingSelect+` FROM fnd_finding WHERE `+whereOrder, args...)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading findings: %w", err)
 	}
@@ -228,12 +254,12 @@ func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []
 		return err
 	}
 	if isNew {
-		_, err = tx.ExecContext(ctx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		_, err = tx.ExecContext(ctx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	} else {
 		_, err = tx.ExecContext(ctx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
 			matched_version = ?9, fix_kind = ?10, fix_version = ?11, fix_ref = ?12, fix_key = ?13, evidence = ?14, state = ?15, resolution = ?16,
 			via = ?17, resolved_by = ?18, resolved_at = ?19, note = ?20, accepted_until = ?21, from_version = ?22, to_version = ?23, urgency = ?24,
-			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28 WHERE id = ?1`, args...)
+			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28, fix_channel = ?29 WHERE id = ?1`, args...)
 	}
 	if err != nil {
 		return fmt.Errorf("findings: writing finding: %w", err)
@@ -308,7 +334,7 @@ func eventsOf(ctx context.Context, q querier, where string, args ...any) (map[st
 	return out, rows.Err()
 }
 
-const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at`
+const questionColumns = `id, asset_id, software_id, cve, kind, detail, cves, asked_at, answer, answered_by, answered_at, check_key`
 
 func scanQuestion(s scanner) (Question, error) {
 	var (
@@ -316,7 +342,7 @@ func scanQuestion(s scanner) (Question, error) {
 		kind, asked                             string
 		softwareID, cve, detail, answer, by, at sql.NullString
 	)
-	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at); err != nil {
+	if err := s.Scan(&q.ID, &q.AssetID, &softwareID, &cve, &kind, &detail, &q.Cves, &asked, &answer, &by, &at, &q.CheckKey); err != nil {
 		return Question{}, err
 	}
 	q.SoftwareID, q.CVE, q.Kind, q.Answer, q.AnsweredBy = softwareID.String, cve.String, QuestionKind(kind), answer.String, by.String
@@ -373,7 +399,7 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 	keep := map[string]bool{}
 	qs = slices.Clone(qs)
 	for i, q := range qs {
-		if q.Kind != QuestionOlderLine {
+		if q.Kind != QuestionOlderLine || q.CVE != "" { // a group of a whole line (as earlier builds asked): its answered CVEs leave it
 			continue
 		}
 		var left []string
@@ -387,7 +413,7 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		qs[i].Detail.CVEList, qs[i].Cves = left, len(left)
 	}
 	for _, q := range qs {
-		if q.Kind == QuestionOlderLine && len(q.Detail.CVEList) == 0 {
+		if q.Kind == QuestionOlderLine && q.CVE == "" && len(q.Detail.CVEList) == 0 {
 			continue
 		}
 		q.AssetID = assetID
@@ -412,20 +438,20 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		if was, ok := have[k]; ok {
 			if was.Answer != "" && slices.ContainsFunc(q.Detail.CVEList, func(c string) bool { return !slices.Contains(was.Detail.CVEList, c) }) {
 				// a CVE the person did not answer for joined a group they answered: asked again, never decided by that answer
-				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, answer = NULL, answered_by = NULL, answered_at = NULL, asked_at = ?
-					WHERE id = ?`, string(detail), q.Cves, store.FormatTS(now), was.ID); err != nil {
+				if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ?, answer = NULL, answered_by = NULL, answered_at = NULL, asked_at = ?
+					WHERE id = ?`, string(detail), q.Cves, q.CheckKey, store.FormatTS(now), was.ID); err != nil {
 					return fmt.Errorf("findings: asking a question again: %w", err)
 				}
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ? WHERE id = ?`, string(detail), q.Cves, was.ID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
 				return fmt.Errorf("findings: updating a question: %w", err)
 			}
 			continue
 		}
 		q.ID, q.AskedAt = store.NewID("q"), now
-		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			q.ID, assetID, nullString(q.SoftwareID), nullString(q.CVE), string(q.Kind), string(detail), q.Cves, store.FormatTS(now)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			q.ID, assetID, nullString(q.SoftwareID), nullString(q.CVE), string(q.Kind), string(detail), q.Cves, store.FormatTS(now), q.CheckKey); err != nil {
 			return fmt.Errorf("findings: adding a question: %w", err)
 		}
 	}
@@ -447,7 +473,9 @@ func answeredFor(old []Question, sw, cve, version string) (Question, bool) {
 	var best Question
 	found := false
 	for _, q := range old {
-		if q.Answer == "" || q.CVE != cve || q.SoftwareID != sw || (q.Detail.Version != "" && q.Detail.Version != version) {
+		// an answer to an older_line question of a whole line (stored before each CVE was its own question) holds for each CVE it listed
+		of := q.CVE == cve || q.CVE == "" && q.Kind == QuestionOlderLine && slices.Contains(q.Detail.CVEList, cve)
+		if q.Answer == "" || !of || q.SoftwareID != sw || (q.Detail.Version != "" && q.Detail.Version != version) {
 			continue
 		}
 		if !found || q.AnsweredAt.After(best.AnsweredAt) {

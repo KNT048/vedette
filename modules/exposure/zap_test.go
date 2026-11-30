@@ -165,16 +165,18 @@ func FuzzParseZAPReport(f *testing.F) {
 
 // fakeWeb is the WebScanner seam with a canned answer per page; it records every page it was asked for. errAt fails the n-th call (from 0).
 type fakeWeb struct {
-	report func(page string) []byte
-	err    error
-	errAt  map[int]error
-	pages  []WebPage
-	asked  []string
-	log    *webLog // the probe log it must find rows in before it is called
-	logged []int   // how many rows the log held at each call
+	report  func(page string) []byte
+	err     error
+	errAt   map[int]error
+	pages   []WebPage
+	targets []ScanTarget // the target of each call
+	asked   []string
+	log     *webLog // the probe log it must find rows in before it is called
+	logged  []int   // how many rows the log held at each call
 }
 
-func (f *fakeWeb) Baseline(_ context.Context, _ ScanTarget, p WebPage) (WebScan, error) {
+func (f *fakeWeb) Baseline(_ context.Context, st ScanTarget, p WebPage) (WebScan, error) {
+	f.targets = append(f.targets, st)
 	if f.log != nil {
 		f.logged = append(f.logged, len(f.log.rows))
 	}
@@ -268,10 +270,10 @@ func TestContract_INV24_NoRequestForATargetThatDidNotPassTheGate(t *testing.T) {
 	if _, err := e.commit(ips[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	e.advance(ScanEvery)
-	e.fullAs(ipB) // a full check that no longer sees ipA pauses it (INV-13)
+	e.prober.set(ipB)   // the box goes out through another IP from now on
+	e.advance(91 * day) // and ipA has not been seen for 90 days: expired (INV-4)
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", ips[0].ID); err == nil {
-		t.Fatal("scanned a paused IP")
+		t.Fatal("scanned an expired IP")
 	}
 	if len(w.asked) != 0 {
 		t.Fatalf("asked for %q", w.asked)

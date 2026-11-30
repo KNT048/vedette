@@ -20,6 +20,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/jobs"
+	"github.com/knt048/vedette/core/orgtime"
 	"github.com/knt048/vedette/core/winrel"
 )
 
@@ -92,6 +93,9 @@ func (s *Service) RunPull(ctx context.Context) error {
 		if !due && r.Enabled && distroFeeds[r.ID] && r.Failures == 0 && !s.busy(r.ID) && s.distroBehind(ctx, r) {
 			due = true // A device runs a package its tier rows were not kept for (6 h floor); a failing feed keeps its back-off
 		}
+		if at, floor := r.fetchFloor(); floor && now.Before(at) {
+			due = false // a source that allows fewer downloads (Spamhaus DROP) waits whatever the schedule or the back-off says
+		}
 		if !r.Enabled || !due || s.busy(r.ID) { // busy: a "Fetch now" is pulling it; never a second pull
 			continue
 		}
@@ -156,7 +160,7 @@ type pullPlan struct {
 
 	distro     []DistroFix     // ubuntu-osv, ubuntu-vex, debian-tracker, alpine-osv: the feed's rows, replaced whole
 	distroKEV  map[string]bool // the CISA list's CVEs: only their changed rows are news for findings
-	distroKeep []string        // the packages the tier rows were kept for (distroKeep); nil: no tier row
+	distroKeep []string        // the packages and releases the tier rows were kept for (distroKeep); nil: no tier row
 	hasDistro  bool
 
 	epssAll    []EPSSAllScore // epss-all: every CVE's score, written in chunks (applyEPSSAll)
@@ -167,11 +171,21 @@ type pullPlan struct {
 	winRelUpd []winrel.Update  // windows-releases: the monthly updates of the pages read, replaced per release
 	hasWinRel bool
 
+	lines      []lineStatement // nodejs-security-wg: what the line source states, replaced whole (applyLines)
+	hasLines   bool
+	support    []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
+	hasSupport bool
+
+	cnas       []cnaRow    // cve-cna-list: the CVE Program's CNAs, replaced whole (applyCNAList)
+	cnaDomains []cnaDomain // and the identity index's contact rows of those that may be a vendor (applyIdentityContacts)
+	hasCNAs    bool
+
 	signals    []publicSignal // metasploit, exploit-db, poc-in-github: the index's CVEs, replaced whole (applyPublicSignals)
 	hasSignals bool
 
 	vendor    vendorRead // msrc, cisco-psirt, fortinet-psirt: the vendor's exploitation claims (applyVendorClaims)
 	hasVendor bool
+	lineMem   *oracleMemory   // oracle-cpu-csaf: what the box read of each document, kept once the statements are written
 	vendorMem *advisoryMemory // cisco-psirt, fortinet-psirt: what the box read of each advisory, kept once the claims are written
 }
 
@@ -314,6 +328,10 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildRecent(ctx, src, p)
 	case DecoderWinRel:
 		return s.buildWinRel(ctx, src, p)
+	case DecoderCNAList:
+		return s.buildCNAList(ctx, src, p)
+	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF:
+		return s.buildLines(ctx, src, p, dec)
 	case DecoderMetasploit, DecoderExploitDB, DecoderPoCGitHub:
 		return s.buildPublicExploit(ctx, src, p, dec)
 	case DecoderMSRC:
@@ -375,6 +393,17 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		}
 		p.templates, p.hasTemplates = n.Templates, true
 		p.out.fill(n.Stats, len(n.Templates))
+	case DecoderSpamhausDROP: // networks, stored as indicators of type ip ("192.0.2.0/24"); a cut or unreadable list keeps the old one
+		l, err := ParseSpamhausDROP(resp.Body, builtin.rowLimit())
+		if err != nil {
+			return p, err
+		}
+		p.iocs = make([]iocInput, 0, len(l.Prefixes))
+		for _, v := range l.Prefixes {
+			p.iocs = append(p.iocs, iocInput{Kind: "ip", Value: v})
+		}
+		p.hasIOCs = true
+		p.out.fill(l.Stats, l.Accepted)
 	default: // DecoderParser: the built-in IOC lists and every custom feed
 		var res Result
 		if src.Builtin {
@@ -478,6 +507,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	}
 	if !src.Enabled {
 		return sourceRow{}, 0, nil, ErrFeedDisabled
+	}
+	if at, floor := src.fetchFloor(); floor && s.now().Before(at) {
+		return src, 0, nil, &TooSoonError{Name: src.Name, Hours: builtinMinHours(src.ID), At: at, Zone: orgtime.At(ctx, s.Zone)}
 	}
 	started := s.now()
 	bctx, cancel := context.WithTimeout(ctx, pullBudget)
@@ -603,7 +635,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				if rangesChanged, rangesFirst, err = applyDistro(ctx, tx, src.ID, p.distro); err != nil {
 					return err
 				}
-				// a tier CVE's rows decide no finding: only the KEV CVEs are rematched
+				// the devices of the exploited-list CVEs are rematched now; a changed row of another CVE (the catalogue's last 12 months)
+				// runs findings' match pass, its one reader, now instead of at its next hour (Catalogue)
+				catalogue = slices.ContainsFunc(rangesChanged, func(c string) bool { return !p.distroKEV[c] })
 				rangesChanged = slices.DeleteFunc(rangesChanged, func(c string) bool { return !p.distroKEV[c] })
 				var kept any // the packages the rows were kept for, with the rows (distroBehind)
 				if p.distroKeep != nil {
@@ -622,6 +656,22 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 				}
 			case p.hasVendor:
 				if p.out.Records, err = applyVendorClaims(ctx, tx, p.out.Finished, prevGood(src), src.ID, p.vendor); err != nil {
+					return err
+				}
+			case p.hasLines: // findings matches the CVEs whose line statements changed
+				if rangesChanged, err = applyLines(ctx, tx, p.out.Finished, src.ID, p.lines); err != nil {
+					return err
+				}
+				rangesFirst, catalogue = cur.LastSuccess == nil, len(rangesChanged) > 0 // most are CVEs on no exploited list
+			case p.hasSupport: // a line's support decides what a line a source does not list means: every device is matched again
+				if catalogue, err = applySupport(ctx, tx, src.ID, p.support); err != nil {
+					return err
+				}
+			case p.hasCNAs: // which CNA is a vendor's own decides how record rows are read (trustRow): findings matches every CVE again
+				if catalogue, err = applyCNAList(ctx, tx, src.ID, p.cnas); err != nil {
+					return err
+				}
+				if err := applyIdentityContacts(ctx, tx, p.cnaDomains); err != nil {
 					return err
 				}
 			case p.hasWinRel: // findings matches the Windows entries again when the releases changed
@@ -656,6 +706,14 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	}
 	if p.vendorMem != nil && p.out.OK && !stale {
 		s.keepAdvisories(src.ID, p.vendorMem)
+	}
+	if p.lineMem != nil && p.out.OK && !stale {
+		s.keepOracle(p.lineMem)
+	}
+	// the identity index follows what it is derived from: the CNA list's domains and organizations, the CVE records' rows (rebuilt
+	// once the pull's events are out: identityAfterPull)
+	if p.out.OK && !stale && (p.hasCNAs || src.ID == cveOrgFeedID && (catalogue || len(rangesChanged) > 0)) {
+		s.identityWanted(src.ID, p.hasCNAs)
 	}
 	row, rerr := s.st.source(ctx, id)
 	if stale || rerr != nil {
@@ -731,6 +789,7 @@ func (s *Service) pull(ctx context.Context, id, actor string) (sourceRow, error)
 	for _, e := range evs {
 		s.publish(ctx, e.Name, e.Data)
 	}
+	s.identityAfterPull(ctx)
 	if err == nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}

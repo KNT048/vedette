@@ -43,9 +43,11 @@ export const SetupPayload = z.object({
   lan: z.array(z.string()).optional(),
   commitment: z.boolean().optional().describe('true = the user confirms the ranges belong to their company and they may scan them actively'),
   bundle: BundleId.optional(),
+  timezone: z.string().optional().describe('The box\'s time zone (an IANA name such as Europe/Berlin): every page, mail, log and schedule reads it, and the operating system is set to it. An old alias is stored under its current name (Asia/Saigon as Asia/Ho_Chi_Minh). Absent: Asia/Ho_Chi_Minh. Not a known zone: 400 invalid_timezone'),
   modules: z.array(ModuleId).optional(),
   setup_code: z.string().optional().describe('The one-time setup code the box prints in its log while setup is open. Required to create the first administrator: missing or wrong gives 403 invalid_setup_code, 429 rate_limited after repeated wrong tries'),
   accept_terms: z.boolean().optional().describe('true = the administrator read, understood and agrees to the terms of use (TERMS.md). Required to create the first administrator: anything else gives 400 terms_not_accepted, judged right after the setup code'),
+  community_share: z.boolean().optional().describe('Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked box of the setup form. Nothing is sent until a relay address is set'),
 })
 /** The terms of use accepted on this box (Settings -> General). */
 export const TermsState = z.object({
@@ -59,7 +61,13 @@ export const TermsState = z.object({
 })
 
 // ---- chung ----
-export const GeneralSettings = z.object({ name: z.string(), timezone: z.string() })
+export const GeneralSettings = z.object({ name: z.string(), timezone: z.string().describe('The box\'s one time zone (IANA name): pages, mails, logs, schedules and the operating system. An old alias is stored under its current name (Asia/Saigon as Asia/Ho_Chi_Minh)') })
+export const OsTimeZone = z.object({
+  state: z.enum(['in_sync', 'pending', 'failed', 'not_managed']).describe('in_sync: the operating system uses the box\'s zone; pending: not yet, the box tries again by itself (the system helper is busy or not answering); failed: the system helper could not set it (message says why); not_managed: this install has no system helper that can set it (a container-only install, or a helper older than this version), so the operating system keeps its own zone'),
+  zone: z.string().nullable().describe('The zone the operating system uses now; null when it could not be read'),
+  message: z.string().nullable().describe('Why it is not in sync, a sentence for the person; null when it is'),
+}).describe('The operating system side of the box\'s time zone')
+export const GeneralView = GeneralSettings.extend({ os_time_zone: OsTimeZone })
 export const AuthOptions = z.object({ oidc: z.boolean() })
 
 // ---- account ----
@@ -67,8 +75,8 @@ export const AccountSession = z.object({ id: z.string(), device: z.string(), ip:
 export const Account = z.object({
   user: z.object({ id: z.string(), name: z.string(), email: z.string(), role: Role, twofa: z.boolean(), twofa_method: TwofaMethod.nullable(), created_at: ts, last_login: ts.nullable(), sso: z.boolean().describe('The account signs in only through SSO: no Vedette password, two-step sign-in is the identity provider\'s') }),
   twofa_email: z.object({
-    available: z.boolean().describe('true only when the notify module is on and an email channel is configured and enabled'),
-    reason: z.enum(['module_off', 'channel_not_ready']).nullable().describe('Why the email method cannot be chosen, null when available'),
+    available: z.boolean().describe('true only when the notify module is on and the email channel is configured, enabled and its last test (since it was last saved) succeeded'),
+    reason: z.enum(['module_off', 'channel_not_ready']).nullable().describe('Why the email method cannot be chosen, null when available; channel_not_ready also covers a channel whose last test did not succeed'),
     sent_to: z.string().describe('Masked sign-in email where codes would go'),
   }),
   sessions: z.array(AccountSession),
@@ -208,6 +216,10 @@ export const BackupUpload = z.object({
   secrets: z.number().int().describe('Saved secrets (AI and feed keys, channel passwords, tokens, two-step keys): without the key they must be entered again'),
   key_included: z.boolean().describe('The password-protected file carried the decryption key and it opens the saved secrets: the restore keeps them and two-step sign-in, and needs no key file. false for a plain file, or when the backup holds no secret'),
 })
+export const DataBackupUpload = BackupUpload.extend({
+  id: z.string().describe('The uploaded backup, kept on the box for an hour; POST /core/data/restore/file names it'),
+  box_key: z.boolean().describe('The saved secrets of the backup open with this box\'s own decryption key (a backup of this box): the restore keeps them and two-step sign-in without a key file. false when key_included, or when the backup holds no secret'),
+})
 export const SetupRestoreRun = z.object({
   status: z.enum(['running', 'done', 'reverted', 'failed']).describe('reverted = the restored data did not start, so the box put back the fresh install'),
   error: z.string().nullable().describe('Only when not done: why, in words'),
@@ -217,11 +229,31 @@ export const UpdateCheck = UpdatesState.extend({ applied: z.number().describe('I
 export const BundleUpload = z.object({ name: z.string(), size: z.number(), sha256: z.string(), content: z.string().describe('Bundle file content, base64 (UTF-8)') })
 
 // ---- privacy ----
-export const PrivacyFlow = z.object({ id: z.number().int().min(1).max(16), state: z.enum(['on', 'off', 'conditional']), control: z.enum(['switch', 'reason']), configured: z.boolean().optional() })
+export const PrivacyFlow = z.object({ id: z.number().int().min(1).max(17), state: z.enum(['on', 'off', 'conditional']), control: z.enum(['switch', 'reason']), configured: z.boolean().optional() })
+export const CommunitySubmission = z.object({
+  at: ts,
+  status: z.enum(['sent', 'retry', 'refused', 'failed']).describe('sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused: the relay refused it as not well formed, its items dropped; failed: another answer (check the address), tried again the next day'),
+  items: z.number().int(), accepted: z.number().int(), rejected: z.number().int(),
+  message: z.string().nullable(),
+})
+export const CommunityFeedState = z.object({
+  at: ts, version: z.string().nullable(), items: z.number().int().describe('Items of the feed'), matched: z.number().int().describe('Items about a CVE this box has a possible question of'),
+  error: z.string().nullable(),
+})
+export const CommunityState = z.object({
+  share: z.boolean().describe('Send researched product facts to the relay (flow 17)'),
+  feed: z.boolean().describe('Receive the signed shared feed'),
+  relay_url: z.string().describe('The relay address an administrator set; empty: nothing is sent ("No relay configured yet")'),
+  last_submission: CommunitySubmission.nullable(),
+  next_due: ts.nullable().describe('When the next submission may go (at most one a day)'),
+  last_feed: CommunityFeedState.nullable(),
+  example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has (no data of this box)'),
+})
 export const PrivacyState = z.object({
-  flows: z.array(PrivacyFlow).describe('Exactly the 16 flows listed in PRIVACY.md'),
+  flows: z.array(PrivacyFlow).describe('Exactly the flows listed in PRIVACY.md'),
   telemetry: z.object({ enabled: z.boolean(), last_sent: ts.nullable(), payload: z.record(z.string(), z.unknown()).describe('Anonymous-signal payload verbatim, exactly what will be sent next hour') }),
   update_check: z.boolean(),
+  community: CommunityState,
 })
 
 // ---- connections to devices (S-AI-7, S-RESP-4) ----
@@ -300,7 +332,7 @@ export const ManagementBody = z.object({
 })
 
 // ---- schedules (core/schedule): every schedule a person can set, one model and one editor ----
-const clockTime = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).describe('HH:MM, 00:00 to 23:59, in the rule\'s zone')
+const clockTime = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/).describe('HH:MM, 00:00 to 23:59, in the box\'s time zone')
 const isoWeekday = z.number().int().min(1).max(7).describe('1 = Monday ... 7 = Sunday')
 export const ScheduleFreq = z.enum(['interval', 'daily', 'weekly', 'monthly', 'once']).describe('interval: every every_minutes (with at_time, a whole number of days: every N days at that time); daily at at_time; weekly on weekdays at at_time; monthly on month_day at at_time; once at once_at')
 export const ScheduleWindowMode = z.enum(['global', 'none', 'custom']).describe('global: it starts only inside the box\'s scan window (Settings › Scanning › Safety), and a due time outside it waits for it to open; none: at any time; custom: only inside its own days and hours (window_days, window_from, window_to), and a due time outside them moves to their next opening')
@@ -311,7 +343,7 @@ export const ScheduleRule = z.object({
   weekdays: z.array(isoWeekday).min(1).max(7).nullable().describe('weekly only'),
   month_day: z.number().int().min(0).max(31).nullable().describe('monthly only: 1 to 31, a month without that day runs on its last day; 0 = the last day'),
   once_at: ts.nullable().describe('once only'),
-  tz: z.string().max(64).describe('"org" (the organization\'s time zone, Settings › General, the default) or an IANA zone such as Europe/Berlin'),
+  tz: z.string().max(64).optional().describe('Always "org": every schedule reads its times in the box\'s time zone (Settings › General). Kept for clients of earlier versions: a value sent is ignored, and a zone an earlier version stored is read as the box\'s'),
   window: ScheduleWindowMode,
   window_days: z.array(isoWeekday).min(1).max(7).nullable().describe('custom window only'),
   window_from: clockTime.nullable().describe('custom window only: when it opens'),
@@ -330,7 +362,7 @@ export const Schedule = z.object({
   enabled: z.boolean(),
   paused_until: ts.nullable().describe('Due times before it are skipped: the next one counts from it'),
   rule: ScheduleRule,
-  zone: z.string().describe('The IANA zone the rule is read in (the organization\'s for tz "org")'),
+  zone: z.string().describe('The IANA zone the rule is read in: the box\'s (Settings › General)'),
   next_due_at: ts.nullable().describe('null while off or when it never comes due again (a once rule that ran)'),
   upcoming: z.array(ts).max(3).describe('The next three start times: a due time in the past starts now, and one outside the scan window when it opens'),
   waiting_for: z.string().nullable().describe('Due, and held: what it waits for ("The scan window to open")'),
@@ -367,7 +399,7 @@ export const endpoints = defineEndpoints([
   { method: 'patch', path: '/modules/{id}', summary: 'Turn a module on or off; turning on with missing dependencies gives 409 missing_dependencies; turning on a module this install cannot run (available false) gives 409 not_appliance', stories: ['S-CORE-1'], role: 'admin',
     params: id, body: z.object({ enabled: z.boolean(), with_dependencies: z.boolean().optional() }), response: ToggleResponse },
   // initial setup
-  { method: 'get', path: '/core/setup/modules', summary: 'Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for the setup code hint and the modules this install cannot run', stories: ['S-CORE-1'], role: 'public', response: z.object({ modules: z.array(SetupModule), install: InstallKind, lan: z.string().nullable().describe('The network of the box\'s management address (CIDR, like 192.168.142.0/24), offered as the first range of the network step; null when setup is done, on a container-only install, or when the box has no private IPv4 address') }) },
+  { method: 'get', path: '/core/setup/modules', summary: 'Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for the setup code hint and the modules this install cannot run', stories: ['S-CORE-1'], role: 'public', response: z.object({ modules: z.array(SetupModule), install: InstallKind, lan: z.string().nullable().describe('The network of the box\'s management address (CIDR, like 10.142.0.0/24), offered as the first range of the network step; null when setup is done, on a container-only install, or when the box has no private IPv4 address') }) },
   { method: 'post', path: '/core/setup/restore/upload', summary: 'First-run restore, step 1: upload a backup downloaded from Settings -> Data (the .tar.gz, or the password-protected .tar.gz.age with X-Backup-Password, as the body). Only before setup is done (409 already_setup) and with the setup code (403 invalid_setup_code, 429 rate_limited like setup). The box checks the file (400 not_a_backup: not a Vedette backup, damaged, or of a box never set up; 409 schema_newer: made by a newer Vedette), keeps it for an hour and says what it holds and what the decryption key changes. A password-protected file carries the decryption key inside its encryption (key_included); a key inside it that opens none of the saved secrets of the backup, or a damaged one, is 400 not_a_backup. 409 not_appliance on a container-only install, 409 busy while another upload is checked, 409 low_disk, 413 over 4 GiB', stories: ['S-CORE-1'], role: 'public',
     headers: z.object({ 'X-Setup-Code': z.string().optional().describe('The setup code from the box\'s log, as for POST /core/setup'), 'X-Backup-Password': z.string().optional().describe('The password of a backup downloaded with one, as base64 of its UTF-8 bytes. A password-protected file without it is 409 backup_password_required; a wrong one is 400 wrong_backup_password, counted like a wrong setup code (429 rate_limited)') }), body: 'file', response: BackupUpload },
   { method: 'post', path: '/core/setup/restore', status: 202, summary: 'First-run restore, step 2: restore the uploaded backup as the box\'s data, with the setup code. With key (the key file downloaded from Settings -> Data, base64), or without one when the upload carried the key (key_included), the saved secrets and two-step sign-in come back; a key that is not 32 bytes is 400 invalid_key, one that opens none of the backup\'s secrets 400 wrong_key, before anything changes. Without key, a backup that holds secrets needs confirm_without_key: true (409 confirm_required). 404 upload_unknown when the upload is gone (older than an hour); 409 already_setup, busy, low_disk, schema_newer, not_appliance as for a restore', stories: ['S-CORE-1'], role: 'public',
@@ -379,8 +411,8 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/auth/oidc/callback', summary: 'Finish an SSO sign-in: the page posts the code and state from /sso/callback with its binding; the box exchanges the code, checks the ID token and signs the person in like a password sign-in (session and CSRF cookies). 400 sso_expired, 400 sso_failed, 403 no_access, 403 email_unverified, 403 disabled, 409 email_in_use, 502 idp_unreachable', stories: ['S-CORE-3'], role: 'public', body: OidcCallback, response: Ok },
   // chung
   { method: 'get', path: '/core/terms', summary: 'The terms of use this box ships and who accepted them, when and which version; the text is TERMS.md, which the interface carries', stories: ['S-CORE-1'], role: 'viewer', response: TermsState },
-  { method: 'get', path: '/core/general', summary: 'Organization name and time zone', stories: ['S-CORE-1'], role: 'viewer', response: GeneralSettings },
-  { method: 'put', path: '/core/general', summary: 'Save organization name and time zone', stories: ['S-CORE-1'], role: 'admin', body: GeneralSettings, response: GeneralSettings },
+  { method: 'get', path: '/core/general', summary: 'Organization name and the box\'s time zone, and whether the operating system uses that zone too', stories: ['S-CORE-1'], role: 'viewer', response: GeneralView },
+  { method: 'put', path: '/core/general', summary: 'Save organization name and the box\'s time zone: the schedules move with it and the box sets the operating system to it (os_time_zone says how that went; the save stands either way)', stories: ['S-CORE-1'], role: 'admin', body: GeneralSettings, response: GeneralView },
   // account
   { method: 'get', path: '/core/account', summary: 'My profile and sign-in sessions', stories: ['S-CORE-3'], role: 'viewer', response: Account },
   { method: 'patch', path: '/core/account', summary: 'Change display name', stories: ['S-CORE-3'], role: 'viewer', body: z.object({ name: z.string() }), response: Ok },
@@ -421,8 +453,8 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/core/updates/bundle', summary: 'Export a signed offline bundle for an air-gapped box', stories: ['S-CORE-2'], role: 'operator', response: 'file' },
   { method: 'post', path: '/core/updates/bundle', summary: 'Import an offline bundle; a bad signature is rejected', stories: ['S-CORE-2'], role: 'admin', body: BundleUpload, response: z.object({ applied: z.number(), state: UpdatesState }) },
   // privacy
-  { method: 'get', path: '/core/privacy', summary: 'The 14 data flows leaving the box and the verbatim anonymous-signal payload', stories: ['S-CORE-4'], role: 'viewer', response: PrivacyState },
-  { method: 'patch', path: '/core/privacy', summary: 'Turn the anonymous signal and update checks on/off', stories: ['S-CORE-4'], role: 'admin', body: z.object({ telemetry: z.boolean().optional(), update_check: z.boolean().optional() }), response: PrivacyState },
+  { method: 'get', path: '/core/privacy', summary: 'The data flows leaving the box and the verbatim anonymous-signal payload', stories: ['S-CORE-4'], role: 'viewer', response: PrivacyState },
+  { method: 'patch', path: '/core/privacy', summary: 'Turn the anonymous signal, update checks and the shared research (send, receive, relay address) on/off', stories: ['S-CORE-4'], role: 'admin', body: z.object({ telemetry: z.boolean().optional(), update_check: z.boolean().optional(), community_share: z.boolean().optional(), community_feed: z.boolean().optional(), community_relay_url: z.string().optional().describe('https on a public name, port 443; empty clears it. Anything else: 400 invalid_relay_url') }), response: PrivacyState },
   // MCP
   { method: 'get', path: '/core/connections', summary: 'Connections to devices and services that response actions and the AI use: HTTP API, SSH, RESTCONF, automation platform, MCP server', stories: ['S-AI-7', 'S-RESP-4'], role: 'admin', response: z.object({ items: z.array(Connector) }) },
   { method: 'post', path: '/core/connections', status: 201, summary: 'Add a connection with its allow-list. Write tools start off and run only through approved response actions. "mcp-stdio" is refused: 400 kind_unsupported. The address may be public when the administrator declares it (privacy flow 12)', stories: ['S-AI-7', 'S-RESP-4'], role: 'admin', body: ConnectorInput, response: Connector },
@@ -439,6 +471,10 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/core/logs/export', summary: 'Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad connections, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited', stories: ['S-CORE-6'], role: 'admin', query: z.object({ categories: z.string().optional().describe('Comma list: audit, ai_activity, response, scan_probes, alerts, device_logs, known_bad, honeypot; none or an unknown one is 400 invalid_categories'), from: z.string().optional().describe('Start date, YYYY-MM-DD, inclusive, in the organization time zone'), to: z.string().optional().describe('End date, YYYY-MM-DD, inclusive, in the organization time zone; before from is 400 invalid_range'), format: z.string().optional().describe('json (default) or csv; anything else is 400 invalid_format') }), response: 'file', example: { query: { categories: 'audit,ai_activity', format: 'json' } } },
   { method: 'get', path: '/core/data/backups', summary: 'Backups the operating system helper keeps on this box; 409 not_appliance on a container-only install', stories: ['S-CORE-1'], role: 'admin', response: BoxBackups },
   { method: 'post', path: '/core/data/restore', status: 202, summary: 'Restore a backup kept on this box: core first takes a copy of the current data, kept as a pre_restore backup, and the helper puts it back by itself when the restored data does not start. 409 confirm_required without confirm_data_loss: true; 404 backup_unknown; then the current password (400 wrong_password, counted like a failed sign-in, 429 rate_limited) and, when two-step sign-in is on, a fresh code (400 code_required / invalid_code), as for the purge; 409 busy, low_disk, schema_newer, not_appliance; 412 secrets_missing; 502 checksum_mismatch', stories: ['S-CORE-1'], role: 'admin', body: z.object({ backup_id: z.string(), confirm_data_loss: z.boolean().optional().describe('Required (true): everything written since the backup is replaced'), password: z.string(), code: z.string().optional() }), response: RestoreRun },
+  { method: 'post', path: '/core/data/restore/upload', summary: 'Restore from a file, step 1: upload a backup downloaded from Settings -> Data (the .tar.gz, or the password-protected .tar.gz.age with X-Backup-Password, as the body). The box checks the file as the first-run upload does (400 not_a_backup: not a Vedette backup, damaged, or of a box never set up; 409 schema_newer: made by a newer Vedette), keeps it for an hour (one upload at a time: a new one replaces it) and says what it holds and whether the saved secrets come back (key_included: the key inside the protected file opens them; box_key: this box\'s own key opens them). Nothing on the box changes. A wrong password is 400 wrong_backup_password, counted like a wrong setup code (429 rate_limited); a protected file without one 409 backup_password_required. 409 busy while another upload is checked or a restore or update runs, 409 low_disk, 409 not_appliance, 413 over 4 GiB', stories: ['S-CORE-1'], role: 'admin',
+    headers: z.object({ 'X-Backup-Password': z.string().optional().describe('The password of a backup downloaded with one, as base64 of its UTF-8 bytes') }), body: 'file', response: DataBackupUpload },
+  { method: 'post', path: '/core/data/restore/file', status: 202, summary: 'Restore from a file, step 2: restore the uploaded backup as this box\'s data. As a restore of a kept backup: 409 confirm_required without confirm_data_loss: true, then the current password (400 wrong_password, counted like a failed sign-in, 429 rate_limited) and, when two-step sign-in is on, a fresh code (400 code_required / invalid_code); core first takes a copy of the current data, kept as a pre_restore backup and put back by the helper when the restored data does not start. The saved secrets come back with the key inside a protected file (key_included), with this box\'s own key when it opens them (box_key), or with key (the key file of the box the backup comes from, base64: 400 invalid_key when not 32 bytes, 400 wrong_key when it opens none of them); otherwise confirm_without_key: true is required (409 confirm_required). Everything is checked before anything changes. 404 upload_unknown when the upload is gone (older than an hour); 409 busy, low_disk, schema_newer, not_appliance as for a restore', stories: ['S-CORE-1'], role: 'admin',
+    body: z.object({ upload_id: z.string(), confirm_data_loss: z.boolean().optional().describe('Required (true): everything written since the backup is replaced'), password: z.string(), code: z.string().optional(), key: z.string().optional().describe('The decryption key file, base64'), confirm_without_key: z.boolean().optional().describe('Required (true) when the backup holds secrets that neither its own key nor this box\'s key opens: they are lost and two-step users cannot sign in') }), response: RestoreRun },
   { method: 'get', path: '/core/data/restore/run', summary: 'The current or latest restore run; null before the first one', stories: ['S-CORE-1'], role: 'admin', response: RestoreRun.nullable() },
   { method: 'post', path: '/core/data/key', summary: 'Download the decryption key once, to keep apart from the backups: without it a backup restores on another box with its saved secrets and two-step sign-in lost. The current password (400 wrong_password, counted like a failed sign-in, 429 rate_limited) and, when two-step sign-in is on, a fresh code (400 code_required / invalid_code), as for the purge; audited (data.key_download). The 32 bytes of vedette.key, never logged', stories: ['S-CORE-1'], role: 'admin', body: z.object({ password: z.string(), code: z.string().optional() }), response: 'file' },
   { method: 'get', path: '/core/data/export', summary: 'Export my data as JSON (every table except secrets; 409 busy while another export runs)', stories: ['S-CORE-1'], role: 'admin', response: 'file' },

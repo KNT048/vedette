@@ -1,5 +1,5 @@
 // Package ops implements the system commands of vedette-host (docs/specs/host-api.md section 6)
-// that WP-07b part 1 delivers: os.check, os.install, os.auto_security.set, os.reboot,
+// that the host delivers: os.check, os.install, os.auto_security.set, os.reboot,
 // os.reboot.cancel, backup.create, backup.restore and logs.export, plus the read-only state
 // endpoints that belong to them, and (part 3) net.apply, net.confirm, net.revert and the NTP
 // sources, (slice 3-5) decoy_ip.add and decoy_ip.remove with the honeypot namespace, and (slice 3-6)
@@ -89,6 +89,9 @@ type Deps struct {
 	// Interfaces lists the network interfaces and their addresses (default: the net package). Probe is
 	// the ARP side of the network commands (default: the real packet socket, Linux only).
 	Interfaces func() ([]HostIface, error)
+	// Hostname and LookupHost name this machine for box_agent.check (default: os.Hostname and the system resolver's IPv4 answer).
+	Hostname   func() (string, error)
+	LookupHost func(ctx context.Context, name string) ([]netip.Addr, error)
 	// NeighDump is the kernel's neighbour table as the reply of a netlink RTM_GETNEIGH dump (default: syscall.NetlinkRIB on Linux, an
 	// error elsewhere); state/net reads the default gateways' MACs from it.
 	NeighDump func() ([]byte, error)
@@ -141,6 +144,9 @@ type Deps struct {
 	// FenceCNAME is the CNAME lookup of the domain fence (default: the system resolver).
 	FenceKey   []byte
 	FenceCNAME func(ctx context.Context, name string) (string, error)
+	// FenceAuth asks the zone's own name servers for a name's TXT records, when the resolver's answer proves nothing (default: the
+	// real servers when ZapTXT is the system resolver's, none otherwise).
+	FenceAuth func(ctx context.Context, name string) (domainfence.AuthAnswer, error)
 	// FenceFetcher gets the proof file of a typed IP and FenceAddr is the fence's reverse DNS lookup (default: the real ones).
 	FenceFetcher domainfence.FileFetcher
 	FenceAddr    func(ctx context.Context, addr string) ([]string, error)
@@ -156,6 +162,8 @@ type Ops struct {
 	runner *vexec.Runner
 
 	installing *atomic.Bool // true while os.install runs (shared with Deps.Installing so a test can raise it)
+	tzMu       sync.Mutex   // one os.timezone.set at a time (it takes no shared write lock)
+	boxAgentMu sync.Mutex   // one box_agent.check at a time (it takes no shared write lock)
 
 	mu       sync.Mutex // guards the notifier and the export sweep timer
 	notifier Notifier
@@ -225,10 +233,17 @@ type Ops struct {
 	bkMu sync.Mutex // guards backups/index.json
 	exMu sync.Mutex // guards exports/index.json
 
-	// zap.baseline (zap.go): zapMu guards one run at a time (zapBusy) and the background pull of the image (zapPulling, and the
-	// reason the last pull failed). zapExec replaces the runner in internal tests.
+	// zap.baseline and zap.active (zap.go): zapMu guards one run at a time (zapBusy), the stop of the run that runs (zapStop ends
+	// it, zapDone is closed once its cleanup is over, zapReq names it), the stops of runs not started yet and the background pull of the image (zapPulling, and the reason the last pull
+	// failed). zapExec replaces the runner in internal tests.
 	zapMu      sync.Mutex
 	zapBusy    bool
+	zapStop    context.CancelFunc
+	zapDone    chan struct{}
+	zapReq     string               // the request id of the run that runs now
+	zapStopped map[string]time.Time // zap.stop of a run that had not started: its request id, until when it is kept
+	zapGrants  map[string]*zapGrant // zap.authorize: the grants of the disruptive rules by their value (zapgrant.go)
+	zapSpent   map[string]time.Time // grants whose pass is over, until their lifetime ends: only to refuse them as spent
 	zapPulling bool
 	zapPullErr string
 	zapExec    zapExecFn
@@ -324,6 +339,12 @@ func NewWithDeps(cfg Config, d Deps) (*Ops, error) {
 	if d.Interfaces == nil {
 		d.Interfaces = systemInterfaces
 	}
+	if d.Hostname == nil {
+		d.Hostname = os.Hostname
+	}
+	if d.LookupHost == nil {
+		d.LookupHost = lookupIPv4
+	}
 	if d.NeighDump == nil {
 		d.NeighDump = systemNeighDump
 	}
@@ -384,12 +405,13 @@ func NewWithDeps(cfg Config, d Deps) (*Ops, error) {
 // Commands are the registry entries of this part, for server.NewRegistry.
 func (o *Ops) Commands() []server.Command {
 	return []server.Command{
-		o.cmdOSCheck(), o.cmdOSInstall(), o.cmdAutoSecurity(), o.cmdReboot(), o.cmdRebootCancel(),
+		o.cmdOSCheck(), o.cmdOSInstall(), o.cmdAutoSecurity(), o.cmdTimezoneSet(), o.cmdReboot(), o.cmdRebootCancel(),
 		o.cmdBackupCreate(), o.cmdBackupRestore(), o.cmdBackupPurge(), o.cmdLogsExport(),
 		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(),
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
-		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdExposureToken(), o.cmdExposureFenceCheck(), o.cmdExposureTokenForget(),
+		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapAuthorize(), o.cmdZapPrepare(), o.cmdExposureToken(), o.cmdExposureFenceCheck(), o.cmdExposureTokenForget(),
+		o.cmdBoxAgentCheck(),
 		o.cmdGreenboneUp(), o.cmdGreenboneDown(), o.cmdGreenboneSyncFeed(),
 	}
 }
@@ -397,7 +419,7 @@ func (o *Ops) Commands() []server.Command {
 // Readers are the state endpoints of this part, for server.Options.Readers.
 func (o *Ops) Readers() server.Readers {
 	return server.Readers{
-		OS: o.readOS, Backups: o.readBackups, Net: o.readNet, Containers: o.readContainers, Host: o.readHost, Packages: o.readPackages, Ports: o.readPorts, HPTouches: o.readHPTouches,
+		OS: o.readOS, Time: o.readTime, Backups: o.readBackups, Net: o.readNet, Containers: o.readContainers, Host: o.readHost, Packages: o.readPackages, Ports: o.readPorts, HPTouches: o.readHPTouches,
 		BackupContent: o.backupContent, ExportContent: o.exportContent, ZapReport: o.zapReport,
 	}
 }

@@ -100029,6 +100029,9 @@ type FindingsGetFindingsCoverageOK struct {
 	Decided []FindingsGetFindingsCoverageOKDecidedItem `json:"decided"`
 	// Devices the pass matched (a device the pass found unchanged keeps the counts of its last full match).
 	Devices int `json:"devices"`
+	// The distribution's completeness (Ubuntu and Debian; Alpine's data lists fixed releases only and is
+	// not counted). null in a pass counted before this was kept.
+	DistroMissed NilFindingsGetFindingsCoverageOKDistroMissed `json:"distro_missed"`
 	// Software lines by how the box knows what product they are.
 	Identity []FindingsGetFindingsCoverageOKIdentityItem `json:"identity"`
 	// Their software lines, and the network OS a device states without one.
@@ -100045,6 +100048,10 @@ type FindingsGetFindingsCoverageOK struct {
 	Pairs int `json:"pairs"`
 	// Undecided pairs by cause, the most first.
 	Possible []FindingsGetFindingsCoverageOKPossibleItem `json:"possible"`
+	// Installations nothing on the box can judge: no distribution's own build with that distribution's
+	// data loaded, and no product identity of any method with a version. Their CVEs are never paired, so
+	// the pair counts do not show them. null in a pass counted before this was kept.
+	Unjudged NilFindingsGetFindingsCoverageOKUnjudged `json:"unjudged"`
 }
 
 // GetAt returns the value of At.
@@ -100060,6 +100067,11 @@ func (s *FindingsGetFindingsCoverageOK) GetDecided() []FindingsGetFindingsCovera
 // GetDevices returns the value of Devices.
 func (s *FindingsGetFindingsCoverageOK) GetDevices() int {
 	return s.Devices
+}
+
+// GetDistroMissed returns the value of DistroMissed.
+func (s *FindingsGetFindingsCoverageOK) GetDistroMissed() NilFindingsGetFindingsCoverageOKDistroMissed {
+	return s.DistroMissed
 }
 
 // GetIdentity returns the value of Identity.
@@ -100092,6 +100104,11 @@ func (s *FindingsGetFindingsCoverageOK) GetPossible() []FindingsGetFindingsCover
 	return s.Possible
 }
 
+// GetUnjudged returns the value of Unjudged.
+func (s *FindingsGetFindingsCoverageOK) GetUnjudged() NilFindingsGetFindingsCoverageOKUnjudged {
+	return s.Unjudged
+}
+
 // SetAt sets the value of At.
 func (s *FindingsGetFindingsCoverageOK) SetAt(val NilDateTime) {
 	s.At = val
@@ -100105,6 +100122,11 @@ func (s *FindingsGetFindingsCoverageOK) SetDecided(val []FindingsGetFindingsCove
 // SetDevices sets the value of Devices.
 func (s *FindingsGetFindingsCoverageOK) SetDevices(val int) {
 	s.Devices = val
+}
+
+// SetDistroMissed sets the value of DistroMissed.
+func (s *FindingsGetFindingsCoverageOK) SetDistroMissed(val NilFindingsGetFindingsCoverageOKDistroMissed) {
+	s.DistroMissed = val
 }
 
 // SetIdentity sets the value of Identity.
@@ -100135,6 +100157,11 @@ func (s *FindingsGetFindingsCoverageOK) SetPairs(val int) {
 // SetPossible sets the value of Possible.
 func (s *FindingsGetFindingsCoverageOK) SetPossible(val []FindingsGetFindingsCoverageOKPossibleItem) {
 	s.Possible = val
+}
+
+// SetUnjudged sets the value of Unjudged.
+func (s *FindingsGetFindingsCoverageOK) SetUnjudged(val NilFindingsGetFindingsCoverageOKUnjudged) {
+	s.Unjudged = val
 }
 
 type FindingsGetFindingsCoverageOKDecidedItem struct {
@@ -100178,6 +100205,94 @@ func (s *FindingsGetFindingsCoverageOKDecidedItem) SetBy(val string) {
 // SetNotAffected sets the value of NotAffected.
 func (s *FindingsGetFindingsCoverageOKDecidedItem) SetNotAffected(val int) {
 	s.NotAffected = val
+}
+
+type FindingsGetFindingsCoverageOKDistroMissed struct {
+	// Of pairs, those of a CVE on an exploited list.
+	Exploited int `json:"exploited"`
+	// By source package of one distribution release, the most first, at most 20.
+	Packages []FindingsGetFindingsCoverageOKDistroMissedPackagesItem `json:"packages"`
+	// (software line, CVE) pairs a loaded row of a distribution's data states anything about (any status)
+	// for the line's own-build package (release, source package), within the reporting window, that the
+	// pass did not relate. 0 by construction: more means a source of pairs skips the distribution's rows.
+	Pairs int `json:"pairs"`
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) GetExploited() int {
+	return s.Exploited
+}
+
+// GetPackages returns the value of Packages.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) GetPackages() []FindingsGetFindingsCoverageOKDistroMissedPackagesItem {
+	return s.Packages
+}
+
+// GetPairs returns the value of Pairs.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) GetPairs() int {
+	return s.Pairs
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetPackages sets the value of Packages.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) SetPackages(val []FindingsGetFindingsCoverageOKDistroMissedPackagesItem) {
+	s.Packages = val
+}
+
+// SetPairs sets the value of Pairs.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) SetPairs(val int) {
+	s.Pairs = val
+}
+
+type FindingsGetFindingsCoverageOKDistroMissedPackagesItem struct {
+	Distro  string `json:"distro"`
+	Package string `json:"package"`
+	Pairs   int    `json:"pairs"`
+	Release string `json:"release"`
+}
+
+// GetDistro returns the value of Distro.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) GetDistro() string {
+	return s.Distro
+}
+
+// GetPackage returns the value of Package.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) GetPackage() string {
+	return s.Package
+}
+
+// GetPairs returns the value of Pairs.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) GetPairs() int {
+	return s.Pairs
+}
+
+// GetRelease returns the value of Release.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) GetRelease() string {
+	return s.Release
+}
+
+// SetDistro sets the value of Distro.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) SetDistro(val string) {
+	s.Distro = val
+}
+
+// SetPackage sets the value of Package.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) SetPackage(val string) {
+	s.Package = val
+}
+
+// SetPairs sets the value of Pairs.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) SetPairs(val int) {
+	s.Pairs = val
+}
+
+// SetRelease sets the value of Release.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) SetRelease(val string) {
+	s.Release = val
 }
 
 type FindingsGetFindingsCoverageOKIdentityItem struct {
@@ -100424,11 +100539,15 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// releases only; distro_other_build: its row is about another build; distro_not_listed: no row of the
 	// CVE; distro_triage: the distribution states it is still triaging the CVE for this package;
 	// distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or
-	// an unnamed class: pairs the matcher reached and neither decided nor asked about, so nobody is told
-	// why (other_distro_silent: a distribution's package its data has no word on; other_record_unread: the
-	// rows name the product and give nothing the matcher compares; other_dropped: matched on the name
-	// alone or an old entry, not listed). A pass counted before causes were kept names an undecided reason
-	// (Undecided.reason), ai_proposal or other here.
+	// unproved: the matcher decided the pair not affected (or ruled it out) and the closing gate does not
+	// prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build,
+	// pre_release_channel, kind_not_allowed, product_unproved or identity_rule; affected_stated: the gate
+	// reads a statement that it is affected; vendor_advisory: settled from the vendor's advisory text,
+	// which the gate takes no proof from), or an unnamed class: pairs the matcher reached and neither
+	// decided nor asked about, so nobody is told why (other_distro_silent: a distribution's package its
+	// data has no word on; other_record_unread: the rows name the product and give nothing the matcher
+	// compares; other_dropped: matched on the name alone or an old entry, not listed). A pass counted
+	// before causes were kept names an undecided reason (Undecided.reason), ai_proposal or other here.
 	Cause string `json:"cause"`
 	Count int    `json:"count"`
 	// The same pairs by the matcher's own reason, the most first; empty for an unnamed class and for a
@@ -100491,6 +100610,146 @@ func (s *FindingsGetFindingsCoverageOKPossibleItemDetailsItem) SetCount(val int)
 // SetDetail sets the value of Detail.
 func (s *FindingsGetFindingsCoverageOKPossibleItemDetailsItem) SetDetail(val string) {
 	s.Detail = val
+}
+
+type FindingsGetFindingsCoverageOKUnjudged struct {
+	// By cause, those with an exploited product's name first, then the most; a cause with none is left out.
+	Causes []FindingsGetFindingsCoverageOKUnjudgedCausesItem `json:"causes"`
+	// Installations the pass counted: the readings of a software line that are one installation (the same
+	// version and package) count once.
+	Installations int `json:"installations"`
+}
+
+// GetCauses returns the value of Causes.
+func (s *FindingsGetFindingsCoverageOKUnjudged) GetCauses() []FindingsGetFindingsCoverageOKUnjudgedCausesItem {
+	return s.Causes
+}
+
+// GetInstallations returns the value of Installations.
+func (s *FindingsGetFindingsCoverageOKUnjudged) GetInstallations() int {
+	return s.Installations
+}
+
+// SetCauses sets the value of Causes.
+func (s *FindingsGetFindingsCoverageOKUnjudged) SetCauses(val []FindingsGetFindingsCoverageOKUnjudgedCausesItem) {
+	s.Causes = val
+}
+
+// SetInstallations sets the value of Installations.
+func (s *FindingsGetFindingsCoverageOKUnjudged) SetInstallations(val int) {
+	s.Installations = val
+}
+
+type FindingsGetFindingsCoverageOKUnjudgedCausesItem struct {
+	// Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder
+	// the box cannot tell; distro_no_data = a distribution's package whose security data the box does not
+	// hold (a distribution Vedette reads no data of, its feed off or not pulled yet); identity_pending =
+	// nothing names its product yet and the AI assistant has not answered for its name; identity_none =
+	// nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice);
+	// version_missing = its product is known and no source states its version.
+	Cause FindingsGetFindingsCoverageOKUnjudgedCausesItemCause `json:"cause"`
+	// Of them, those whose name carries the vendor's and product's name of an exploited-list entry: a hint
+	// of exposure nothing ties to that product.
+	Exploited     int `json:"exploited"`
+	Installations int `json:"installations"`
+}
+
+// GetCause returns the value of Cause.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) GetCause() FindingsGetFindingsCoverageOKUnjudgedCausesItemCause {
+	return s.Cause
+}
+
+// GetExploited returns the value of Exploited.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) GetExploited() int {
+	return s.Exploited
+}
+
+// GetInstallations returns the value of Installations.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) GetInstallations() int {
+	return s.Installations
+}
+
+// SetCause sets the value of Cause.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) SetCause(val FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) {
+	s.Cause = val
+}
+
+// SetExploited sets the value of Exploited.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) SetExploited(val int) {
+	s.Exploited = val
+}
+
+// SetInstallations sets the value of Installations.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) SetInstallations(val int) {
+	s.Installations = val
+}
+
+// Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder
+// the box cannot tell; distro_no_data = a distribution's package whose security data the box does not
+// hold (a distribution Vedette reads no data of, its feed off or not pulled yet); identity_pending =
+// nothing names its product yet and the AI assistant has not answered for its name; identity_none =
+// nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice);
+// version_missing = its product is known and no source states its version.
+type FindingsGetFindingsCoverageOKUnjudgedCausesItemCause string
+
+const (
+	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown   FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "origin_unknown"
+	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData    FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "distro_no_data"
+	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "identity_pending"
+	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone    FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "identity_none"
+	FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing  FindingsGetFindingsCoverageOKUnjudgedCausesItemCause = "version_missing"
+)
+
+// AllValues returns all FindingsGetFindingsCoverageOKUnjudgedCausesItemCause values.
+func (FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) AllValues() []FindingsGetFindingsCoverageOKUnjudgedCausesItemCause {
+	return []FindingsGetFindingsCoverageOKUnjudgedCausesItemCause{
+		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown,
+		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData,
+		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending,
+		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone,
+		FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) MarshalText() ([]byte, error) {
+	switch s {
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) UnmarshalText(data []byte) error {
+	switch FindingsGetFindingsCoverageOKUnjudgedCausesItemCause(data) {
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown
+		return nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData
+		return nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending
+		return nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone
+		return nil
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // True: only ignored devices (the Ignored devices tab); default false: none of them.
@@ -213543,6 +213802,96 @@ func (o NilFindingsGetFindingsAnsweredOKItemsItemSoftware) Get() (v FindingsGetF
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsGetFindingsAnsweredOKItemsItemSoftware) Or(d FindingsGetFindingsAnsweredOKItemsItemSoftware) FindingsGetFindingsAnsweredOKItemsItemSoftware {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsCoverageOKDistroMissed returns new NilFindingsGetFindingsCoverageOKDistroMissed with value set to v.
+func NewNilFindingsGetFindingsCoverageOKDistroMissed(v FindingsGetFindingsCoverageOKDistroMissed) NilFindingsGetFindingsCoverageOKDistroMissed {
+	return NilFindingsGetFindingsCoverageOKDistroMissed{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsCoverageOKDistroMissed is nullable FindingsGetFindingsCoverageOKDistroMissed.
+type NilFindingsGetFindingsCoverageOKDistroMissed struct {
+	Value FindingsGetFindingsCoverageOKDistroMissed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsCoverageOKDistroMissed) SetTo(v FindingsGetFindingsCoverageOKDistroMissed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsCoverageOKDistroMissed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsCoverageOKDistroMissed) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsCoverageOKDistroMissed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsCoverageOKDistroMissed) Get() (v FindingsGetFindingsCoverageOKDistroMissed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsCoverageOKDistroMissed) Or(d FindingsGetFindingsCoverageOKDistroMissed) FindingsGetFindingsCoverageOKDistroMissed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsGetFindingsCoverageOKUnjudged returns new NilFindingsGetFindingsCoverageOKUnjudged with value set to v.
+func NewNilFindingsGetFindingsCoverageOKUnjudged(v FindingsGetFindingsCoverageOKUnjudged) NilFindingsGetFindingsCoverageOKUnjudged {
+	return NilFindingsGetFindingsCoverageOKUnjudged{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsCoverageOKUnjudged is nullable FindingsGetFindingsCoverageOKUnjudged.
+type NilFindingsGetFindingsCoverageOKUnjudged struct {
+	Value FindingsGetFindingsCoverageOKUnjudged
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsCoverageOKUnjudged) SetTo(v FindingsGetFindingsCoverageOKUnjudged) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsCoverageOKUnjudged) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsCoverageOKUnjudged) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsCoverageOKUnjudged
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsCoverageOKUnjudged) Get() (v FindingsGetFindingsCoverageOKUnjudged, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsCoverageOKUnjudged) Or(d FindingsGetFindingsCoverageOKUnjudged) FindingsGetFindingsCoverageOKUnjudged {
 	if v, ok := o.Get(); ok {
 		return v
 	}

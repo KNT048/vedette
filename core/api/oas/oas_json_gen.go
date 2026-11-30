@@ -189967,6 +189967,10 @@ func (s *FindingsGetFindingsCoverageOK) encodeFields(e *jx.Encoder) {
 		e.Int(s.Devices)
 	}
 	{
+		e.FieldStart("distro_missed")
+		s.DistroMissed.Encode(e)
+	}
+	{
 		e.FieldStart("identity")
 		e.ArrStart()
 		for _, elem := range s.Identity {
@@ -190002,18 +190006,24 @@ func (s *FindingsGetFindingsCoverageOK) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		e.FieldStart("unjudged")
+		s.Unjudged.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsCoverageOK = [9]string{
-	0: "at",
-	1: "decided",
-	2: "devices",
-	3: "identity",
-	4: "lines",
-	5: "no_fix",
-	6: "outside_window",
-	7: "pairs",
-	8: "possible",
+var jsonFieldsNameOfFindingsGetFindingsCoverageOK = [11]string{
+	0:  "at",
+	1:  "decided",
+	2:  "devices",
+	3:  "distro_missed",
+	4:  "identity",
+	5:  "lines",
+	6:  "no_fix",
+	7:  "outside_window",
+	8:  "pairs",
+	9:  "possible",
+	10: "unjudged",
 }
 
 // Decode decodes FindingsGetFindingsCoverageOK from json.
@@ -190065,8 +190075,18 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"devices\"")
 			}
-		case "identity":
+		case "distro_missed":
 			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.DistroMissed.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"distro_missed\"")
+			}
+		case "identity":
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Identity = make([]FindingsGetFindingsCoverageOKIdentityItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -190084,7 +190104,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"identity\"")
 			}
 		case "lines":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Lines = int(v)
@@ -190096,7 +190116,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"lines\"")
 			}
 		case "no_fix":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				s.NoFix = make([]FindingsGetFindingsCoverageOKNoFixItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -190114,7 +190134,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"no_fix\"")
 			}
 		case "outside_window":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int()
 				s.OutsideWindow = int(v)
@@ -190126,7 +190146,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"outside_window\"")
 			}
 		case "pairs":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Int()
 				s.Pairs = int(v)
@@ -190138,7 +190158,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pairs\"")
 			}
 		case "possible":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.Possible = make([]FindingsGetFindingsCoverageOKPossibleItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -190155,6 +190175,16 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"possible\"")
 			}
+		case "unjudged":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Unjudged.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unjudged\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -190166,7 +190196,7 @@ func (s *FindingsGetFindingsCoverageOK) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -190338,6 +190368,293 @@ func (s *FindingsGetFindingsCoverageOKDecidedItem) MarshalJSON() ([]byte, error)
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsCoverageOKDecidedItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("packages")
+		e.ArrStart()
+		for _, elem := range s.Packages {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("pairs")
+		e.Int(s.Pairs)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsCoverageOKDistroMissed = [3]string{
+	0: "exploited",
+	1: "packages",
+	2: "pairs",
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKDistroMissed from json.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsCoverageOKDistroMissed to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "exploited":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "packages":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Packages = make([]FindingsGetFindingsCoverageOKDistroMissedPackagesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsCoverageOKDistroMissedPackagesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Packages = append(s.Packages, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"packages\"")
+			}
+		case "pairs":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Pairs = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pairs\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsCoverageOKDistroMissed")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsCoverageOKDistroMissed) {
+					name = jsonFieldsNameOfFindingsGetFindingsCoverageOKDistroMissed[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsCoverageOKDistroMissed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("distro")
+		e.Str(s.Distro)
+	}
+	{
+		e.FieldStart("package")
+		e.Str(s.Package)
+	}
+	{
+		e.FieldStart("pairs")
+		e.Int(s.Pairs)
+	}
+	{
+		e.FieldStart("release")
+		e.Str(s.Release)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsCoverageOKDistroMissedPackagesItem = [4]string{
+	0: "distro",
+	1: "package",
+	2: "pairs",
+	3: "release",
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKDistroMissedPackagesItem from json.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsCoverageOKDistroMissedPackagesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "distro":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Distro = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"distro\"")
+			}
+		case "package":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Package = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"package\"")
+			}
+		case "pairs":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Pairs = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pairs\"")
+			}
+		case "release":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Release = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"release\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsCoverageOKDistroMissedPackagesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsCoverageOKDistroMissedPackagesItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsCoverageOKDistroMissedPackagesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -190930,6 +191247,303 @@ func (s *FindingsGetFindingsCoverageOKPossibleItemDetailsItem) MarshalJSON() ([]
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FindingsGetFindingsCoverageOKPossibleItemDetailsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudged) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsCoverageOKUnjudged) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("causes")
+		e.ArrStart()
+		for _, elem := range s.Causes {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("installations")
+		e.Int(s.Installations)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsCoverageOKUnjudged = [2]string{
+	0: "causes",
+	1: "installations",
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKUnjudged from json.
+func (s *FindingsGetFindingsCoverageOKUnjudged) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsCoverageOKUnjudged to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "causes":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Causes = make([]FindingsGetFindingsCoverageOKUnjudgedCausesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsCoverageOKUnjudgedCausesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Causes = append(s.Causes, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"causes\"")
+			}
+		case "installations":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Installations = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"installations\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsCoverageOKUnjudged")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsCoverageOKUnjudged) {
+					name = jsonFieldsNameOfFindingsGetFindingsCoverageOKUnjudged[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudged) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudged) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("cause")
+		s.Cause.Encode(e)
+	}
+	{
+		e.FieldStart("exploited")
+		e.Int(s.Exploited)
+	}
+	{
+		e.FieldStart("installations")
+		e.Int(s.Installations)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsCoverageOKUnjudgedCausesItem = [3]string{
+	0: "cause",
+	1: "exploited",
+	2: "installations",
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKUnjudgedCausesItem from json.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsCoverageOKUnjudgedCausesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "cause":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Cause.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cause\"")
+			}
+		case "exploited":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Exploited = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"exploited\"")
+			}
+		case "installations":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int()
+				s.Installations = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"installations\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsCoverageOKUnjudgedCausesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsCoverageOKUnjudgedCausesItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsCoverageOKUnjudgedCausesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsCoverageOKUnjudgedCausesItemCause as json.
+func (s FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKUnjudgedCausesItemCause from json.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsCoverageOKUnjudgedCausesItemCause to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch FindingsGetFindingsCoverageOKUnjudgedCausesItemCause(v) {
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseOriginUnknown
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseDistroNoData
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityPending
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseIdentityNone
+	case FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCauseVersionMissing
+	default:
+		*s = FindingsGetFindingsCoverageOKUnjudgedCausesItemCause(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsCoverageOKUnjudgedCausesItemCause) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -343048,6 +343662,94 @@ func (s NilFindingsGetFindingsAnsweredOKItemsItemSoftware) MarshalJSON() ([]byte
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilFindingsGetFindingsAnsweredOKItemsItemSoftware) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsCoverageOKDistroMissed as json.
+func (o NilFindingsGetFindingsCoverageOKDistroMissed) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKDistroMissed from json.
+func (o *NilFindingsGetFindingsCoverageOKDistroMissed) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsCoverageOKDistroMissed to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsCoverageOKDistroMissed
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsCoverageOKDistroMissed) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsCoverageOKDistroMissed) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes FindingsGetFindingsCoverageOKUnjudged as json.
+func (o NilFindingsGetFindingsCoverageOKUnjudged) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FindingsGetFindingsCoverageOKUnjudged from json.
+func (o *NilFindingsGetFindingsCoverageOKUnjudged) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFindingsGetFindingsCoverageOKUnjudged to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FindingsGetFindingsCoverageOKUnjudged
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFindingsGetFindingsCoverageOKUnjudged) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFindingsGetFindingsCoverageOKUnjudged) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

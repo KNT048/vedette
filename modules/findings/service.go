@@ -80,7 +80,7 @@ type Service struct {
 	onChange  atomic.Pointer[func(context.Context)] // asks the overview for a new answer after each write (changed); nil until Home is served
 	stamps    stamps                                // each device's match stamp of its last full match (matchstamp.go)
 	covers    covers                                // each device's decision coverage of its last full match, and the last pass's sum (coverage.go)
-	// gateShadow: record the closing gate's answer in shadow beside each closing step (gateshadow.go, ShadowGate). Off by default.
+	// gateShadow: the pass keeps the closing gate's report in memory (gateshadow.go, ShadowGate). Off by default.
 	gateShadow atomic.Bool
 	check      checkState     // the one check of possible findings at a time (possiblecheck.go)
 	idCache    identityCache  // fnd_identity as the match reads it (aiidentity.go)
@@ -622,7 +622,7 @@ func (s *Service) upsertPart(ctx context.Context, a Asset, vulns []Vuln, judged 
 			qm = *whole
 		}
 		// the shadow of a pass's match; not of one computed again for a newer reading (MatchAsset records none)
-		r, err := s.applyMatch(ctx, tx, a, vulns, judged, m, qm, existing, now, emit, pre != nil && pre.dm.shadow && !changed)
+		r, err := s.applyMatch(ctx, tx, a, vulns, judged, m, qm, existing, now, emit, pre != nil && pre.dm.report && !changed)
 		res = r
 		if err != nil || pre == nil {
 			return err

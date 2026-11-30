@@ -21,8 +21,11 @@ import (
 // what decided it and, for what stays undecided, why: decided by the source whose data decided (the range-origin vocabulary of
 // fnd_finding.range_origin, plus the platform list) as affected or not affected, or possible by its cause (PossibleCause, the one
 // function the lists call too: a question's CVE is counted as the lists show it). A pair the matcher reached that ended as neither a finding, a question nor a
-// proof is counted under a CoverageOther class: it is undecided and no one is told why, so its target is zero. Beside it, the identity coverage
-// counts the software lines by how the box knows what product they are (CoverageIdentity*). The counts are of the readings the pass
+// proof is counted under a CoverageOther class: it is undecided and no one is told why, so its target is zero. A pair counts decided
+// "not affected" only when the closing gate proves it (or a person answered): one the matcher ruled out or decided not affected that the
+// gate does not prove is undecided under CoverageUnproved, with the gate's cause. Beside it, the identity coverage
+// counts the software lines by how the box knows what product they are (CoverageIdentity*), and coverjudge.go what the pass cannot
+// reach: the installations nothing can judge and the distribution's pairs it missed. The counts are of the readings the pass
 // made: a device the pass found unchanged keeps the counts of its last full match. Each pass's sum is one row of fnd_coverage_run, only
 // when it is of every device of the inventory (covers.pass); the counting changes no finding or question.
 
@@ -80,7 +83,24 @@ type Coverage struct {
 	// NoFix is the pairs of Decided's CoverageDistroNoFix (affected, no fix from the distribution yet, no finding) by the distribution's
 	// reason, in NoFixReasons order (the lowest priorities last); a reason with no pair is left out.
 	NoFix []CoverageNoFix `json:"no_fix"`
+	// Unjudged is the installations nothing on the box can judge, by cause (coverjudge.go); DistroMissed the pairs a loaded distribution
+	// row states anything about that the pass did not relate (zero by construction). Both nil in a row stored before they were counted.
+	Unjudged     *CoverageUnjudged     `json:"unjudged"`
+	DistroMissed *CoverageDistroMissed `json:"distro_missed"`
 }
+
+// CoverageUnproved is the cause of a pair the matcher decided "not affected" (or ruled out) that the closing gate does not prove not
+// affected: undecided, its detail the gate's cause (GateCause), UnprovedAffectedStated or UnprovedAdvisory. Only a gate's proof or a
+// person's answer counts a pair decided "not affected".
+const CoverageUnproved = "unproved"
+
+// The details of CoverageUnproved beside the gate's causes.
+const (
+	// UnprovedAffectedStated: the gate reads a statement that the installation is affected.
+	UnprovedAffectedStated = "affected_stated"
+	// UnprovedAdvisory: the box settled it from the vendor's advisory text, which the gate takes no proof from.
+	UnprovedAdvisory = "vendor_advisory"
+)
 
 // CoverageNoFix is how many pairs the distribution states affected with no fix yet for one reason, and how many of them are of a
 // device's running kernel (its Kernel row: one flaw of the kernel the device runs, whatever kernel packages it keeps).
@@ -158,6 +178,12 @@ type deviceCover struct {
 	byAI     map[nameKey]bool
 	gate     map[gateCount]int // the closing gate's answers in shadow (gateCount without n)
 	noFix    map[string][2]int // affected, no fix yet: reason -> pairs, of them the running kernel's
+	// installs: the device's installations; unjudged: cause -> those nothing can judge, of them with an exploited product's name;
+	// missed: the distribution's pairs the pass did not relate, by package, missedExploited of them on an exploited list (coverjudge.go)
+	installs        int
+	unjudged        map[string][2]int
+	missed          map[missedPackage]int
+	missedExploited int
 }
 
 // covers is the counts of each device the pass matched, by device id, and the sum of the last pass.
@@ -232,8 +258,18 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 	slices.Sort(missing)
 	out := Coverage{At: at, OutsideWindow: outside, Decided: []CoverageSource{}, Possible: []CoverageCause{}, Identity: []CoverageMethod{}, NoFix: []CoverageNoFix{}}
 	decided, possible, identity, noFix := map[string][2]int{}, map[causeDetail]int{}, map[string]int{}, map[string][2]int{}
+	unjudged, missed, installs, missedExploited := map[string][2]int{}, map[missedPackage]int{}, 0, 0
 	var gate map[gateCount]int // nil when the shadow is off
 	for _, d := range c.m {
+		installs += d.installs
+		for k, n := range d.unjudged {
+			s := unjudged[k]
+			unjudged[k] = [2]int{s[0] + n[0], s[1] + n[1]}
+		}
+		for k, n := range d.missed {
+			missed[k] += n
+		}
+		missedExploited += d.missedExploited
 		for k, n := range d.gate {
 			if !shadow {
 				break
@@ -294,6 +330,7 @@ func (c *covers) pass(live map[string]bool, at time.Time, outside int, shadow bo
 	for _, m := range IdentityMethods {
 		out.Identity = append(out.Identity, CoverageMethod{Method: m, Lines: identity[m]})
 	}
+	out.Unjudged, out.DistroMissed = unjudgedSum(installs, unjudged), distroMissedSum(missed, missedExploited)
 	c.gate = gateReport{}
 	if shadow && (gate != nil || c.gone != nil) {
 		c.gate = gateReport{would: sortedGateCounts(gate), gone: c.takeGone()}
@@ -394,12 +431,19 @@ type pairState struct {
 }
 
 // coverOf counts device dm.a's pairs and lines from the readings of its match (dm, every entry read) and its findings and questions as
-// the pass's write left them (rows), with what the possible CVEs of those questions are read from (in: the same as the lists).
+// the pass's write left them (rows), with what the possible CVEs of those questions are read from (in: the same as the lists) and what
+// the installations nothing can judge and the distribution's missed pairs are read from (in.judge).
 func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 	state, linked := pairStates(dm, rows, in)
 	d := deviceCover{decided: map[string][2]int{}, possible: map[causeDetail]int{}, identity: map[string]int{}}
 	for _, st := range state {
+		why := ""
+		if st.by != "" && !st.affected {
+			why = unproved(st)
+		}
 		switch {
+		case why != "": // the matcher's "not affected" that the closing gate does not prove: undecided
+			d.possible[causeDetail{CoverageUnproved, why}]++
 		case st.by != "" && st.affected:
 			n := d.decided[st.by]
 			d.decided[st.by] = [2]int{n[0] + 1, n[1]}
@@ -421,6 +465,8 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 			d.possible[causeDetail{st.cause, st.detail}]++
 		}
 	}
+	d.installs, d.unjudged = unjudgedOf(dm, in.judge)
+	d.missed, d.missedExploited = distroMissedOf(dm, state, in.judge)
 	counted := map[string]bool{}
 	for i, s := range dm.sws { // the first row of a line is its effective reading
 		if s.ID == "" || counted[s.ID] {
@@ -449,8 +495,29 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 	return d
 }
 
-// pairStates is the state of every pair of device dm.a, by lineKey, and the lines (stored id) with a related pair.
+// unproved is why the closing gate does not prove pair st "not affected" as the matcher decided it: the gate's cause, or what the gate
+// reads instead (UnprovedAffectedStated, an identity rule), or UnprovedAdvisory for the box's own reading of an advisory's text; "" when
+// the gate proves it or a person answered (the gate takes a person's answer as a proof).
+func unproved(st pairState) string {
+	switch {
+	case st.by == RangePerson || st.gate == GateNotAffected.String():
+		return ""
+	case st.gate == gateWouldIdentity:
+		return string(CauseIdentityRule)
+	case st.gate == GateAffected.String():
+		return UnprovedAffectedStated
+	case st.gate != "":
+		return cmp.Or(st.gateCause, string(CauseNoProof))
+	case st.by == RangeAdvisory:
+		return UnprovedAdvisory
+	}
+	return string(CauseNoProof) // a step that recorded nothing for the gate
+}
+
+// pairStates is the state of every pair of device dm.a, by lineKey, and the lines (stored id) with a related pair. It marks the rows
+// that reached a related pair (dm.relatedRow): a line's other installation is not tied to a product by them.
 func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool) {
+	dm.relatedRow = make([]bool, len(dm.sws))
 	related := map[string]string{}     // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
 	proofs := map[string]string{}      // lineKey -> the source of the proof of "not affected"
 	ruledOut := map[string]string{}    // lineKey -> the source of the rows that name another product (no proof)
@@ -472,7 +539,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			if related[key] == "" {
 				related[key] = CoverageOtherDropped
 			}
-			linked[line] = true
+			linked[line], dm.relatedRow[o.row] = true, true
 			if o.gate != nil && (o.out == outNotAffected || o.out == outRuledOut) {
 				if shadows == nil {
 					shadows = map[string]*pairShadow{}
@@ -505,7 +572,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			if key := lineKey(v.CVE, line); related[key] == "" {
 				related[key] = CauseIdentityUnproven
 			}
-			linked[line] = true
+			linked[line], dm.relatedRow[i] = true, true
 		}
 		// A row the entry's key or its rows name, that the matcher read and left with nothing (a record row it cannot read, a
 		// distribution's package its data has no word on): the catalogue relates it all the same, undecided.
@@ -540,7 +607,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 					noFix[key] = noFixOf(s, dm.infos[i], v)
 				}
 			}
-			linked[line] = true
+			linked[line], dm.relatedRow[i] = true, true
 		}
 	}
 	state := map[string]pairState{}

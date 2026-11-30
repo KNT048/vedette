@@ -127,8 +127,9 @@ type matchSet struct {
 	hashes [][32]byte
 	hashed []uint8
 	// cves is the set's CVEs (what possibleItems reads as the exploited list), computed when first asked (cveSetOnce).
-	cvesOnce sync.Once
-	cves     map[string]bool
+	cvesOnce     sync.Once
+	cves         map[string]bool
+	matchSetOnce // the distribution's rows and the exploited names the coverage reads (coverjudge.go)
 }
 
 // cveSetOnce is the set's CVEs, computed once per pass.

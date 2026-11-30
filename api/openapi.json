@@ -59809,7 +59809,7 @@
                           "cause": {
                             "type": "string",
                             "maxLength": 64,
-                            "description": "The cause of a possible CVE (PossibleCause: vendor_silent, page_unreadable, needs_reading, ai_unsure, ai_budget, identity_unproven, version_needed, pending_nvd, needs_person, distro_silent), why a distribution's package its distribution's data has no word on stays undecided with no question (distro_other_packages, distro_other_releases: the distribution lists the CVE for other packages or releases only; distro_other_build: its row is about another build; distro_not_listed: no row of the CVE; distro_triage: the distribution states it is still triaging the CVE for this package; distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or an unnamed class: pairs the matcher reached and neither decided nor asked about, so nobody is told why (other_distro_silent: a distribution's package its data has no word on; other_record_unread: the rows name the product and give nothing the matcher compares; other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes were kept names an undecided reason (Undecided.reason), ai_proposal or other here"
+                            "description": "The cause of a possible CVE (PossibleCause: vendor_silent, page_unreadable, needs_reading, ai_unsure, ai_budget, identity_unproven, version_needed, pending_nvd, needs_person, distro_silent), why a distribution's package its distribution's data has no word on stays undecided with no question (distro_other_packages, distro_other_releases: the distribution lists the CVE for other packages or releases only; distro_other_build: its row is about another build; distro_not_listed: no row of the CVE; distro_triage: the distribution states it is still triaging the CVE for this package; distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or unproved: the matcher decided the pair not affected (or ruled it out) and the closing gate does not prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build, pre_release_channel, kind_not_allowed, product_unproved or identity_rule; affected_stated: the gate reads a statement that it is affected; vendor_advisory: settled from the vendor's advisory text, which the gate takes no proof from), or an unnamed class: pairs the matcher reached and neither decided nor asked about, so nobody is told why (other_distro_silent: a distribution's package its data has no word on; other_record_unread: the rows name the product and give nothing the matcher compares; other_dropped: matched on the name alone or an old entry, not listed). A pass counted before causes were kept names an undecided reason (Undecided.reason), ai_proposal or other here"
                           },
                           "count": {
                             "type": "integer",
@@ -59920,6 +59920,131 @@
                         "additionalProperties": false
                       },
                       "description": "The pairs of decided by distro_no_fix (affected, no fix from the distribution yet, no finding) by the distribution's reason, in that order; a reason with no pair is left out"
+                    },
+                    "unjudged": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "installations": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Installations the pass counted: the readings of a software line that are one installation (the same version and package) count once"
+                            },
+                            "causes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "cause": {
+                                    "type": "string",
+                                    "enum": [
+                                      "origin_unknown",
+                                      "distro_no_data",
+                                      "identity_pending",
+                                      "identity_none",
+                                      "version_missing"
+                                    ],
+                                    "description": "Why nothing can judge them: origin_unknown = a package with the distribution's marks whose builder the box cannot tell; distro_no_data = a distribution's package whose security data the box does not hold (a distribution Vedette reads no data of, its feed off or not pulled yet); identity_pending = nothing names its product yet and the AI assistant has not answered for its name; identity_none = nothing names its product (no CPE, catalogue alias, CVE record, package metadata or AI choice); version_missing = its product is known and no source states its version"
+                                  },
+                                  "installations": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "exploited": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Of them, those whose name carries the vendor's and product's name of an exploited-list entry: a hint of exposure nothing ties to that product"
+                                  }
+                                },
+                                "required": [
+                                  "cause",
+                                  "installations",
+                                  "exploited"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "By cause, those with an exploited product's name first, then the most; a cause with none is left out"
+                            }
+                          },
+                          "required": [
+                            "installations",
+                            "causes"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Installations nothing on the box can judge: no distribution's own build with that distribution's data loaded, and no product identity of any method with a version. Their CVEs are never paired, so the pair counts do not show them. null in a pass counted before this was kept"
+                    },
+                    "distro_missed": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "pairs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "(software line, CVE) pairs a loaded row of a distribution's data states anything about (any status) for the line's own-build package (release, source package), within the reporting window, that the pass did not relate. 0 by construction: more means a source of pairs skips the distribution's rows"
+                            },
+                            "exploited": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Of pairs, those of a CVE on an exploited list"
+                            },
+                            "packages": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "distro": {
+                                    "type": "string",
+                                    "maxLength": 32
+                                  },
+                                  "release": {
+                                    "type": "string",
+                                    "maxLength": 32
+                                  },
+                                  "package": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "pairs": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "distro",
+                                  "release",
+                                  "package",
+                                  "pairs"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "description": "By source package of one distribution release, the most first, at most 20"
+                            }
+                          },
+                          "required": [
+                            "pairs",
+                            "exploited",
+                            "packages"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The distribution's completeness (Ubuntu and Debian; Alpine's data lists fixed releases only and is not counted). null in a pass counted before this was kept"
                     }
                   },
                   "required": [
@@ -59931,7 +60056,9 @@
                     "decided",
                     "possible",
                     "identity",
-                    "no_fix"
+                    "no_fix",
+                    "unjudged",
+                    "distro_missed"
                   ],
                   "additionalProperties": false,
                   "description": "Decision coverage of the last match pass: what decided each related (line, CVE) pair, why the rest is undecided, and how each line is identified. Counts only, no device data"

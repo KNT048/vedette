@@ -292,11 +292,12 @@ var recordSkipVendors = map[string]bool{"juniper": true, "microsoft": true}
 // ("Multiple Products"), a vendor of recordSkipVendors or a product with a version scheme (recordSkipped) has none. nvd names the CVEs
 // NVD gives ranges for: their record rows are read beside NVD's (matchRows' rule: a partial list's rows only say "affected"), with
 // the CNA's rows of the record's other products, which only ever say "affected" (otherRecordRows).
-func kevRecordView(ctx context.Context, q queryer) (aff map[string][]AffectedRow, src map[string]string, nvd map[string]bool, err error) {
+func kevRecordView(ctx context.Context, q queryer, only ...string) (aff map[string][]AffectedRow, src map[string]string, nvd map[string]bool, err error) {
+	filter, args := onlyCVEs("k.cve", only)
 	rows, err := q.QueryContext(ctx, `SELECT k.cve, k.vendor, k.product, EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'nvd') FROM feeds_kev k
-WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')
+WHERE k.source_id IN ('cisa-kev', 'vulncheck-kev')`+filter+`
   AND k.list = (SELECT k2.list FROM feeds_kev k2 WHERE k2.cve = k.cve AND k2.source_id IN ('cisa-kev', 'vulncheck-kev') ORDER BY `+ownerOrder+` LIMIT 1)
-  AND EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'cna' AND `+genericRowSQL+`)`)
+  AND EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.cve = k.cve AND r.origin = 'cna' AND `+genericRowSQL+`)`, args...)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("feeds: read record ranges: %w", err)
 	}

@@ -73,7 +73,9 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 				causes = append(causes, c)
 				continue
 			}
-			if before { // whatever the proof's kind: below where the flaw came in is an inference, refused for an exploited CVE
+			// below where the flaw came in is an inference of the data, refused for an exploited CVE whatever kind states it; a person's own
+			// answer is no inference: they name themselves for it (an AI's word has no format at all, so it never reaches here)
+			if before && p.Kind != ProofPersonNotAffected {
 				causes = append(causes, CauseExploitedKind)
 				continue
 			}
@@ -101,8 +103,9 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 
 // belowIntroduced says the installation's version is below the lowest release that the affected statements about it (every part of
 // their scope but the versions holds for it: its installation, product, build and platform) start at. Such a version is not
-// affected only because the flaw had not come in yet: an inference, which closes no exploited CVE, whatever kind of proof would say it
-// (a list of the affected releases says it of every unlisted one, a fix past the last row of an older line too). An affected
+// affected only because the flaw had not come in yet: an inference, which closes no exploited CVE, whatever kind of proof of the data
+// would say it (a list of the affected releases says it of every unlisted one, a fix past the last row of an older line too); only a
+// person's answer still closes it. An affected
 // statement from the first release, or none, states no such point.
 func belowIntroduced(cve string, in Installation, ev []Proof) bool {
 	lowest := ""

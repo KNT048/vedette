@@ -577,3 +577,30 @@ func TestGate_ExploitedBelowTheIntroductionNeverCloses(t *testing.T) {
 		}
 	}
 }
+
+// Below where the flaw came in on an exploited CVE, the data's proofs are refused but a person's answer closes: they name themselves
+// for it. A statement with no declared format (as an AI's word would be) never closes.
+func TestGate_BelowTheIntroductionOnlyAPersonCloses(t *testing.T) {
+	t.Parallel()
+	in := Installation{Device: "d", Line: "l", InstallKey: "l", Product: []ProductRef{{Vendor: "acme", Product: "widget"}}, Origin: Origin{Kind: OriginUpstream},
+		Version: VersionValue{Scheme: SchemeGeneric, Raw: "1.0"}}
+	scope := func(vs VersionSet) Scope {
+		return Scope{Product: ProductRef{Vendor: "acme", Product: "widget"}, Origin: OriginSet{Upstream: true}, Versions: vs, Platform: PlatformSet{Any: true}}
+	}
+	aff := Proof{Kind: ProofFixedAt, CVE: mCVE, Says: SaysAffected, Src: ProofSource{Format: FormatNVDCPE},
+		Scope: scope(VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: "2.0", To: "3.0"}}})}
+	for _, c := range []struct {
+		name string
+		p    Proof
+		want GateState
+	}{
+		{"a person's answer", Proof{Kind: ProofPersonNotAffected, Src: ProofSource{Format: FormatPerson}, Scope: scope(VersionSet{Every: true})}, GateNotAffected},
+		{"the vendor's statement", Proof{Kind: ProofStatedUnaffected, Src: ProofSource{Format: FormatCSAF}, Scope: scope(VersionSet{Every: true})}, GateUndecided},
+		{"a statement with no format", Proof{Kind: ProofPersonNotAffected, Scope: scope(VersionSet{Every: true})}, GateUndecided},
+	} {
+		c.p.CVE, c.p.Says = mCVE, SaysNotAffected
+		if d := Gate(mCVE, in, []Proof{c.p, aff}, nil, true); d.State != c.want {
+			t.Errorf("%s: %s (%s), want %s", c.name, d.State, d.Cause, c.want)
+		}
+	}
+}

@@ -2,6 +2,7 @@
 // the menu lead back to what the run is about (the target's Scans tab, the device), or to Settings › Scanning › Runs when opened there.
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderApp } from '@/test/render'
 
 vi.setConfig({ testTimeout: 20_000 })
@@ -83,12 +84,17 @@ describe('where a run belongs', () => {
 })
 
 describe('a target\'s Scans tab', () => {
-  it('shows the newest scan\'s steps, the same list as its run page, and opens the run', async () => {
+  it('lists the scans only; a scan\'s report leads its run page, its steps fold below it (#1516)', async () => {
     renderApp('/exposure/xt-14?tab=scans')
-    const items = within(await screen.findByRole('list', { name: /^Steps of the scan of / }, T)).getAllByRole('listitem')
-    expect(items).toHaveLength(8)
-    expect(screen.getByText(/OpenVAS did not finish within 90 minutes, so its results are not shown/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: /^Latest scan/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Open the run' }).some((a) => a.getAttribute('href') === '/runs/run-x14-2')).toBe(true)
+    await screen.findByRole('table', { name: /^Scans of / }, T)
+    expect(screen.queryByRole('heading', { level: 3, name: /^Latest scan/ })).toBeNull()
+    expect(screen.queryByRole('list', { name: /^Steps of the scan of / })).toBeNull()
+    renderApp('/runs/run-x14-2')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Report' }, T)).toBeInTheDocument()
+    const steps = (await screen.findByText('Steps', {}, T)).closest('details')!
+    expect(steps).not.toHaveAttribute('open')
+    await userEvent.click(within(steps).getByText('Steps'))
+    expect(steps).toHaveAttribute('open')
+    expect(within(steps).getAllByRole('listitem').length).toBeGreaterThan(1)
   })
 })

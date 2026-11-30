@@ -73,6 +73,18 @@ func exposureService(d deps) *exposure.Service {
 	// send time.
 	cfg.Schedules = d.Schedules
 	cfg.Alert = exposureAlert(d)
+	// A target whose deep-scan settings ask for it gets each scan's report by email, to the recipients of the email alert channel,
+	// through notify's report mail (the same path as the weekly report; PRIVACY flow 5). newNotify is read at send time.
+	cfg.ReportMail = func(ctx context.Context, m exposure.ReportMail) error {
+		err := newNotify(&d).SendReport(ctx, nil, notify.ReportMail{Title: m.Title, What: m.What, Action: m.Action, Items: m.Items, Path: m.Path})
+		switch {
+		case err == nil:
+			return nil
+		case errors.Is(err, notify.ErrEmailNotReady), errors.Is(err, notify.ErrModuleOff):
+			return errors.New("the email alert channel is not set up or is turned off (Settings, Alert channels)")
+		}
+		return errors.New(strings.TrimPrefix(err.Error(), "notify: report: ")) // a fixed text, at most an SMTP status
+	}
 	cfg.Exploited = exploitedCVEs(d) // only an issue that carries a CVE exploited in the wild alerts at once; the rest is in the daily summary
 	// S-EXP-2 (INV-19, INV-20): identified services are compared with exploited CVEs when a snapshot is read. cfg.Services is
 	// the scan container's nmap -sV on the box's own verified public IP (sensor-active ScanExternal). The commitment sentence of

@@ -112,6 +112,7 @@ type scanExec struct {
 	gaps     []GapRow
 	gbRun    GreenboneRun
 	written  bool // its rows are written
+	closed   []string // the services its save step closed, for its report
 	first    bool // they were the target's first rows: its baseline, announced to nobody
 	started  bool // its work began in this process (a queued scan has not)
 	err      error
@@ -443,6 +444,9 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 	if err != nil {
 		ex.err = err
 	}
+	if ex.written { // its rows are stored, whatever ended it: the scan has a report (and an email when the target asks for one)
+		s.finishReport(ctx, x.ID(), targetID, ex.closed)
+	}
 	if err != nil && ctx.Err() != nil { // a stop: the run says stopped, not failed
 		return corerun.Result{Status: corerun.Partial}, nil
 	}
@@ -579,7 +583,7 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 			lost = " " + l.row.Text + " This scan does not count as a miss of any port there."
 		}
 	}
-	ex.content, ex.vulns, ex.gaps, ex.written, ex.first = wr.final.Content, wr.final.Vulns, wr.final.VersionGaps, true, wr.first
+	ex.content, ex.vulns, ex.gaps, ex.written, ex.first, ex.closed = wr.final.Content, wr.final.Vulns, wr.final.VersionGaps, true, wr.first, wr.closed
 	s.alertNews(ctx, t, x.ID(), "", wr.first, wr.openedAt, wr.newAt)
 	rs.end(ctx, stepKeySave, corerun.Done, fmt.Sprintf("%s (%d new, %d closed), %s (%d new).",
 		plural(wr.counts.Services, "open service"), wr.counts.NewServices, wr.counts.ClosedServices, plural(wr.counts.Issues, "open issue"), wr.counts.NewIssues)+

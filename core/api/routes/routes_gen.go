@@ -172,6 +172,7 @@ var Operations = map[string]Operation{
 	"exposure_delete_exposure_tree_id_terms":                 {Method: "DELETE", Path: "/exposure/tree/{id}/terms", MinRole: Admin, Tag: "exposure"},
 	"exposure_get_exposure_greenbone":                        {Method: "GET", Path: "/exposure/greenbone", MinRole: Viewer, Tag: "exposure"},
 	"exposure_get_exposure_scan":                             {Method: "GET", Path: "/exposure/scan", MinRole: Viewer, Tag: "exposure"},
+	"exposure_get_exposure_scans_run_id_report":              {Method: "GET", Path: "/exposure/scans/{run_id}/report", MinRole: Viewer, Tag: "exposure"},
 	"exposure_get_exposure_targets":                          {Method: "GET", Path: "/exposure/targets", MinRole: Viewer, Tag: "exposure"},
 	"exposure_get_exposure_targets_id":                       {Method: "GET", Path: "/exposure/targets/{id}", MinRole: Viewer, Tag: "exposure"},
 	"exposure_get_exposure_targets_id_diff":                  {Method: "GET", Path: "/exposure/targets/{id}/diff", MinRole: Viewer, Tag: "exposure"},

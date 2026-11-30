@@ -23,7 +23,7 @@ import { seedTree, seedTreeRows, type StoredNode, type TreeRows } from './treeSe
 import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, PORT_NOT_SEEN, TERMS_KEPT_VERSIONS, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION, VERSION_NOT_READ } from './contract'
 import { mockDeviceProgress } from '@/lib/progress'
 import { scheduleSubjects } from '@/features/core/schedulesMock'
-import type { DeepSettings, Proof, ProofState, Resolution, RunStatus, Scan, ScopeMode, Severity, TargetKind, TargetNode } from './types'
+import type { DeepSettings, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
 import type { BoxIpSettings, Commitment, Terms, Diff, DiffChange, DiffItem, Greenbone, IgnoredIp, OutsideView, ScanRun, Snapshot, Target } from './types'
 import { fmtDate, fmtDateTime } from '@/lib/format'
 
@@ -525,7 +525,7 @@ function advanceRuns() {
 }
 
 /** The settings of a node without saved ones: the denial-of-service checks off, everything else on (modules/exposure DefaultDeepSettings). */
-const DEFAULT_DEEP_SETTINGS: DeepSettings = { dos: false, logins: true, web_active: true, data_change: true, openvas: true, speed: 'normal', skip_ports: [], skip_paths: [], updated_at: null, updated_by: null, problem: null }
+const DEFAULT_DEEP_SETTINGS: DeepSettings = { dos: false, logins: true, web_active: true, data_change: true, openvas: true, speed: 'normal', skip_ports: [], skip_paths: [], report_email: false, updated_at: null, updated_by: null, problem: null }
 
 /** Why a path to skip is refused, or null (modules/exposure validSkipPath): it starts with /, at most 200 characters of a URL path, matched as written. */
 function skipPathProblem(p: string): string | null {
@@ -763,7 +763,7 @@ const treeHandlers = [
     const me = currentUser()!
     if (b.dos && !before.dos && !me.twofa && !me.sso) return fail(403, 'twofa_required', 'Turn on two-step sign-in for your account first (My account), then turn the denial-of-service checks on again.')
     const after: DeepSettings = { dos: !!b.dos, logins: !!b.logins, web_active: !!b.web_active, data_change: !!b.data_change, openvas: !!b.openvas, speed: b.speed,
-      skip_ports: ports, skip_paths: paths, updated_at: nowIso(), updated_by: me.email, problem: null }
+      skip_ports: ports, skip_paths: paths, report_email: !!b.report_email, updated_at: nowIso(), updated_by: me.email, problem: null }
     audit('exposure.deep_settings', n.value, 'settings saved')
     return HttpResponse.json(nodeView(patchNode(n.id, (x) => ({ ...x, deep_settings: after }))))
   }),
@@ -803,6 +803,15 @@ const treeHandlers = [
     treeRows.update((r) => ({ ...r, scans: [s, ...r.scans] }))
     audit('exposure.scan', n.value, `${s.mode} scan ${s.status}`)
     return HttpResponse.json(s, { status: 202 })
+  }),
+
+  http.get(`${API}/exposure/scans/:run_id/report`, ({ params }) => {
+    const denied = guard('viewer'); if (denied) return denied
+    advanceRuns()
+    const s = treeRows.get().scans.find((x) => x.run_id === params.run_id)
+    if (!s) return fail(404, 'not_found', 'There is no external scan with this id.')
+    const r = mockReport(s)
+    return r ? HttpResponse.json(r) : fail(404, 'no_report', 'This scan has no report: it is still running, it saved nothing, or it ran before reports were kept.')
   }),
 
   http.get(`${API}/exposure/tree/:id/scans`, ({ params }) => {
@@ -894,6 +903,43 @@ treeHandlers.push(http.post(`${API}/runs/:id/stop`, ({ params }) => {
     trigger: s.trigger, trigger_note: null, requested_by: s.requested_by, schedule_id: null, subject: null, parent_id: null, status: 'stopped', waiting_for: null,
     stop_reason: stopped.stop_reason, error: null, total: 0, done: 0, queued_at: s.queued_at, started_at: s.started_at, ended_at: at, updated_at: at, can_stop: false, can_resume: false })
 }))
+
+// The risky services of the mock's reports, as the box names them (exposure scanreport.go): by port.
+const RISKY: Record<number, { what: string; risk: 'high' | 'medium'; why: string }> = {
+  3389: { what: 'Remote Desktop (RDP)', risk: 'high', why: 'remote control of a Windows machine: a favourite of ransomware gangs; reach it through a VPN' },
+  445: { what: 'Windows file sharing (SMB)', risk: 'high', why: 'file shares and Windows remote calls must never answer the Internet' },
+  23: { what: 'Telnet', risk: 'high', why: 'a remote shell that sends passwords in clear text' },
+  3306: { what: 'MySQL database', risk: 'high', why: 'a database must be reached by its applications, never by the whole Internet' },
+  1433: { what: 'Microsoft SQL Server database', risk: 'high', why: 'a database must be reached by its applications, never by the whole Internet' },
+  22: { what: 'SSH remote shell', risk: 'medium', why: 'keep it to keys only, or to the addresses that need it' },
+  21: { what: 'FTP', risk: 'medium', why: 'file transfer that sends passwords in clear text' },
+}
+
+/** A scan's report as the box keeps it, read from the mock's rows of its target: what opened during the scan is new. */
+function mockReport(s: Scan): ScanReport | null {
+  if (!s.ended_at || !s.counts) return null
+  const rows = treeRows.get()
+  const value = nodeOf(s.target_id)?.value ?? s.target_id
+  const from = s.started_at ?? s.queued_at
+  const baseline = !rows.scans.some((x) => x.target_id === s.target_id && x.counts && x.queued_at < s.queued_at)
+  const open = (rows.services[s.target_id] ?? []).filter((x) => x.state === 'open')
+  const line = (x: (typeof open)[number]): ReportService => ({ where: value, ip: x.ip, port: x.port, service: [x.product, x.version].filter(Boolean).join(' ') || x.name || 'unknown service' })
+  const fresh = baseline ? [] : open.filter((x) => x.first_seen >= from)
+  const risky = open.filter((x) => RISKY[x.port]).map((x) => ({ ...line(x), service: RISKY[x.port]!.what + (x.product ? `: ${x.product}` : ''), risk: RISKY[x.port]!.risk, why: RISKY[x.port]!.why }))
+  const order = ['critical', 'high', 'medium', 'low', 'info']
+  const issues = rows.issues.filter((i) => i.target_id === s.target_id && i.state === 'open').sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity))
+  const iline = (i: (typeof issues)[number]) => ({ id: i.id, where: value, title: i.title, severity: i.severity, cves: i.cves.map((c) => c.cve), exploited: i.cves.some((c) => c.cve === 'CVE-2021-41773') })
+  const newIssues = baseline ? [] : issues.filter((i) => i.first_seen >= from)
+  const count = (sev: string) => issues.filter((i) => i.severity === sev).length
+  const report = (nodeOf(s.target_id)?.deep_settings ?? DEFAULT_DEEP_SETTINGS).report_email
+  return {
+    run_id: s.run_id, target_id: s.target_id, target: value, mode: s.mode, ended_at: s.ended_at, baseline, open_services: open.length,
+    new_services: fresh.map(line), new_services_total: fresh.length, closed_services: [], closed_services_total: s.counts.closed_services,
+    risky_services: risky, new_issues: newIssues.map(iline), new_issues_total: newIssues.length,
+    open_issues: { critical: count('critical'), high: count('high'), medium: count('medium'), low: count('low'), info: count('info') },
+    top_issues: issues.slice(0, 50).map(iline), emailed: report ? { at: s.ended_at, ok: true } : null,
+  }
+}
 
 function issueIdsOf(v: unknown): Set<string> | null {
   if (!Array.isArray(v) || v.length < 1 || v.length > MAX_ISSUE_IDS || v.some((x) => typeof x !== 'string')) return null

@@ -387,6 +387,26 @@ export const Scan = z.object({
 })
 
 export const Severity = z.enum(['critical', 'high', 'medium', 'low', 'info'])
+/** The report of one scan, read when it ended and kept with it (its run page shows it; the email is the same report). */
+export const ReportService = z.object({
+  where: z.string().describe('The target that holds the row: a name or an address'), ip: z.string(), port: z.number().int(),
+  service: z.string().describe('What answers: product and version when identified'),
+  risk: z.enum(['high', 'medium']).optional().describe('Risky services only: how risky it is to leave open to the Internet'),
+  why: z.string().optional().describe('Risky services only: what it is and why it should not answer everyone'),
+})
+export const ReportIssue = z.object({ id: z.string(), where: z.string(), title: z.string(), severity: Severity, cves: z.array(z.string()), exploited: z.boolean().describe('It carries a CVE exploited in the wild') })
+export const ScanReport = z.object({
+  run_id: z.string(), target_id: z.string(), target: z.string(), mode: ScanMode, ended_at: z.iso.datetime(),
+  baseline: z.boolean().describe("The target's first scan: nothing is new or closed since a previous one"),
+  open_services: z.number().int(),
+  new_services: z.array(ReportService).describe('Opened during this scan (at most 50)'), new_services_total: z.number().int(),
+  closed_services: z.array(ReportService).describe('Closed by this scan (at most 50)'), closed_services_total: z.number().int(),
+  risky_services: z.array(ReportService).describe('Open services that should not answer the Internet: remote desktops and shells, Windows file sharing, databases, container control, clear-text protocols (at most 50), most risky first'),
+  new_issues: z.array(ReportIssue).describe('Opened during this scan (at most 50)'), new_issues_total: z.number().int(),
+  open_issues: z.object({ critical: z.number().int(), high: z.number().int(), medium: z.number().int(), low: z.number().int(), info: z.number().int() }),
+  top_issues: z.array(ReportIssue).describe('The most severe open issues this scan saw (at most 50)'),
+  emailed: z.object({ at: z.iso.datetime(), ok: z.boolean(), error: z.string().optional() }).nullable().describe('How the email of the report went; null when it was not emailed'),
+})
 /** The deep-scan settings of a target: they only narrow what the testing terms and the scan's own rules allow (a scheduled scan, a
  * typed IP, an address that is not the box's own, carrier-grade NAT never get the disruptive groups, whatever is set here). */
 export const MAX_SKIP_PORTS = 64
@@ -401,6 +421,7 @@ const deepGroups = {
   speed: DeepSpeed.describe('gentle: the engines that can run slower do (OpenVAS runs fewer checks at once)'),
   skip_ports: z.array(z.number().int().min(1).max(65535)).max(MAX_SKIP_PORTS).describe('TCP ports no engine is sent to; their stored services are left as they are (never closed by a scan that skipped them)'),
   skip_paths: z.array(z.string()).max(MAX_SKIP_PATHS).describe('URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port'),
+  report_email: z.boolean().describe('After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does'),
 }
 export const DeepSettings = z.object({
   ...deepGroups,
@@ -549,6 +570,7 @@ export const endpoints = defineEndpoints([
   { method: 'put', path: '/exposure/tree/{id}/deep-settings', summary: `Save the deep-scan settings of a node, whole. They only narrow: a group turned on here still runs only where the testing terms and the scan's rules allow it. Turning dos on needs two-step sign-in (403 twofa_required); 400 invalid_settings for a port outside 1-65535, more than ${MAX_SKIP_PORTS} ports, a path that does not start with /, holds a pattern, a query or a space, is over 200 characters, or more than ${MAX_SKIP_PATHS} paths. A scan that runs now takes a group turned off at its next step and never a group turned on; the ports and web paths to skip and the speed apply from the next scan. Audited (exposure.deep_settings, before and after)`, stories: ['S-EXP-2'], role: 'admin', params: id, body: z.object(deepGroups), response: TargetNode },
   { method: 'post', path: '/exposure/tree/{id}/scan', status: 202, summary: 'Scan now: queues a run for this node (202 with the scan, status queued or running). Refused when blocked: 409 disabled, 409 not_verified (the proof is re-checked right before), 400 commitment_required for an operator; an administrator\'s first Scan now records the confirmation and needs two-step sign-in (403 twofa_required) and notice_version (409 notice_changed when not current). 409 busy when a run of this node is queued or running. Stop it through the shared run', stories: ['S-EXP-1'], role: 'operator', params: id, body: z.object({ notice_version: z.string().optional() }), bodyOptional: true, response: Scan },
   { method: 'get', path: '/exposure/tree/{id}/scans', summary: 'The runs of this node, newest first (at most 100)', stories: ['S-EXP-1'], role: 'viewer', params: id, response: z.object({ items: z.array(Scan) }), example: nodeEx },
+  { method: 'get', path: '/exposure/scans/{run_id}/report', summary: 'The report of one external scan, kept with it when it ended: what opened and closed since the previous scan, the new issues, the risky services open to the Internet and the open issues. 404 not_found for an id that is not an external scan, 404 no_report while it runs, when it saved nothing or ran before reports were kept', stories: ['S-EXP-1'], role: 'viewer', params: z.object({ run_id: z.string() }), response: ScanReport },
   { method: 'get', path: '/exposure/tree/{id}/hosts', summary: 'Names found under this domain node, with source, first and last seen, the choice for scope selected and the child target that owns a name; empty for an IP', stories: ['S-EXP-1'], role: 'viewer', params: id, response: z.object({ items: z.array(Host) }), example: nodeEx },
   { method: 'get', path: '/exposure/tree/{id}/addresses', summary: 'Addresses of this node and of its names, with kind and first and last seen', stories: ['S-EXP-1'], role: 'viewer', params: id, response: z.object({ items: z.array(Address) }), example: nodeEx },
   { method: 'get', path: '/exposure/tree/{id}/services', summary: 'Services found on this node\'s public addresses, open and closed, with first and last seen and whether they answered HTTP', stories: ['S-EXP-1', 'S-EXP-2'], role: 'viewer', params: id, response: z.object({ items: z.array(Service) }), example: nodeEx },

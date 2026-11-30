@@ -189,16 +189,19 @@ var (
 	errReportSend    = errors.New("notify: report: the message could not be sent")
 )
 
-// SendReport mails a report digest to the given addresses (at most 20) through the saved SMTP settings (reports INV-4: the
-// email channel of notify, no mail path of its own). The message is not logged or put into the history of alerts. A failure is a
+// SendReport mails a report digest to the given addresses (at most 20), or to the email channel's own recipients when none is given,
+// through the saved SMTP settings (reports INV-4: the email channel of notify, no mail path of its own). The message is not logged or put into the history of alerts. A failure is a
 // fixed error that may carry the numeric SMTP status and nothing else.
 func (s *Service) SendReport(ctx context.Context, to []string, r ReportMail) error {
 	if ok, _ := s.EmailReady(ctx); !ok {
 		return ErrEmailNotReady
 	}
-	rcpt, err := channel.ParseRecipients(strings.Join(to, ","))
-	if err != nil || len(rcpt) != len(to) {
-		return errReportAddress
+	var rcpt []string // none given: the email channel's own recipients (an external scan's report, exposure #1516)
+	if len(to) > 0 {
+		var err error
+		if rcpt, err = channel.ParseRecipients(strings.Join(to, ",")); err != nil || len(rcpt) != len(to) {
+			return errReportAddress
+		}
 	}
 	c, err := loadChannel(ctx, s.cfg.DB.Reader(), channel.Email)
 	if err != nil {

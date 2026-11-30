@@ -73,7 +73,9 @@ func (s *Settings) UnmarshalJSON(b []byte) error {
 		return err //nolint:wrapcheck // encoding/json's own error
 	}
 	*s = Settings(v.settingsJSON)
-	s.MonthlyBudget = v.Legacy
+	if v.Legacy != 0 { // neither key: the budget stays as it was (the default)
+		s.MonthlyBudget = v.Legacy
+	}
 	if v.Budget != nil {
 		s.MonthlyBudget = *v.Budget
 	}

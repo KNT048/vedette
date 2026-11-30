@@ -446,28 +446,61 @@ func (h *AIHandlers) AiPostAiHooksTest(ctx context.Context, req *oas.AiPostAiHoo
 	return convert[oas.AiPostAiHooksTestOK](v)
 }
 
-// AiPostAiAsk implements POST /ai/ask (operator): the AI answers from the box's data with read-only tools (S-AI-5, S-AI-6).
+// AiPostAiAsk implements POST /ai/ask (operator): the AI answers from the box's data with read-only tools (S-AI-5, S-AI-6), as a new
+// conversation or the next turn of one of the person's own.
 func (h *AIHandlers) AiPostAiAsk(ctx context.Context, req *oas.AiPostAiAskReq) (*oas.AiPostAiAskOK, error) {
 	who, err := actor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	v, err := h.svc.Ask(ctx, who, req.Question)
+	v, err := h.svc.Ask(ctx, who, req.Question, req.ConversationID.Or(""))
 	if err != nil {
 		return nil, err
 	}
 	return convert[oas.AiPostAiAskOK](v)
 }
 
-// AiGetAiAsks implements GET /ai/asks (viewer): the recent questions, newest first.
-func (h *AIHandlers) AiGetAiAsks(ctx context.Context) (*oas.AiGetAiAsksOK, error) {
-	items, err := h.svc.Asks(ctx)
+// AiGetAiConversations implements GET /ai/conversations (viewer): the person's own conversations, the most recently used first.
+func (h *AIHandlers) AiGetAiConversations(ctx context.Context) (*oas.AiGetAiConversationsOK, error) {
+	who, err := actor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return convert[oas.AiGetAiAsksOK](struct {
-		Items []AskResult `json:"items"`
+	items, err := h.svc.Conversations(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiGetAiConversationsOK](struct {
+		Items []ConversationView `json:"items"`
 	}{items})
+}
+
+// AiGetAiConversationsID implements GET /ai/conversations/{id} (viewer): one of the person's conversations with its turns.
+func (h *AIHandlers) AiGetAiConversationsID(ctx context.Context, params oas.AiGetAiConversationsIDParams) (*oas.AiGetAiConversationsIDOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.svc.Conversation(ctx, who, params.ID)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiGetAiConversationsIDOK](v)
+}
+
+// AiDeleteAiConversationsID implements DELETE /ai/conversations/{id} (operator): removes one of the person's conversations.
+func (h *AIHandlers) AiDeleteAiConversationsID(ctx context.Context, params oas.AiDeleteAiConversationsIDParams) (*oas.AiDeleteAiConversationsIDOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	n, err := h.svc.DeleteConversation(ctx, who, params.ID)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiDeleteAiConversationsIDOK](struct {
+		Deleted int `json:"deleted"`
+	}{n})
 }
 
 // AiGetAiLogsDigest implements GET /ai/logs/digest (viewer): the stored digest of the level in force, with no AI call; null when none.

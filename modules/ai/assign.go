@@ -233,7 +233,7 @@ func (s *Service) SetConfig(ctx context.Context, who string, in Settings) (Confi
 		if err := saveHookSwitch(ctx, tx, HookBlockPII, in.RedactPII); err != nil {
 			return err
 		}
-		return s.auditTx(ctx, tx, who, "ai.config", "tier", fmt.Sprintf("tier=%s, monthly_budget=%d, redact_pii=%t, auto_read=%t, daily_reads=%d, research_mode=%s, research_share=%d", in.Tier, in.MonthlyBudget, in.RedactPII,
+		return s.auditTx(ctx, tx, who, "ai.config", "tier", fmt.Sprintf("tier=%s, monthly_budget=%s, redact_pii=%t, auto_read=%t, daily_reads=%d, research_mode=%s, research_share=%d", in.Tier, budgetText(in.MonthlyBudget), in.RedactPII,
 			!in.AutoReadOff, in.dailyReads(), cmpStr(in.ResearchMode, ResearchBalanced), in.researchShare()))
 	})
 	if err != nil {

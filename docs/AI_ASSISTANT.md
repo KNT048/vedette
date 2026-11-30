@@ -44,7 +44,7 @@ offered. Customers cannot add skills in v1. The `skills/` folder of the reposito
 | `cve-news` | Summarises the advisories, public exploit code and blog posts the box fetched for a CVE | text the box fetched (NVD, one vendor advisory, a GitHub search, six security blogs), cleaned and capped; the provider never browses the web |
 | `log-digest` | Turns grouped log events into a short list of what to look at | kinds of log line with counts, spikes and connections to listed bad addresses; never a log line |
 | `log-investigate` | Checks points of the digest with read-only tools (maximum level only) | as above, plus read-only lookups |
-| `ask-my-data` | Answers questions about devices and findings | the question, then the results of read-only tools the model asks for |
+| `ask-my-data` | Answers questions about devices and findings, as conversations: a follow-up can refer to earlier answers | the question (for a follow-up, the earlier questions and answers of the conversation as fenced data), then the results of read-only tools the model asks for |
 | `weekly-report` | Writes the one-page weekly summary | the week's figures |
 | `pdpl-assessment` | Fills the data protection self-assessment | inventory and scan figures |
 | `translate-advisory` | Translates a vendor advisory, keeping numbers and versions exact | the advisory text |

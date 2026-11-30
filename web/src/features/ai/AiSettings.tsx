@@ -580,7 +580,7 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
   const admin = useCan('admin')
   const save = useSaveConfig()
   const [tier, setTier] = useState<AiTier>(cfg.tier)
-  // Any whole number of tokens, or unlimited (null): then only the AI provider's own limits apply (Mlee: some limit at the provider only)
+  // Any whole number of tokens, or unlimited (null): then only the AI provider's own limits apply
   const [limited, setLimited] = useState(cfg.monthly_budget != null)
   const [cap, setCap] = useState(String(cfg.monthly_budget ?? 6_000_000))
   const [redact, setRedact] = useState(cfg.redact_pii)

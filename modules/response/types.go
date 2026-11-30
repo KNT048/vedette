@@ -573,6 +573,9 @@ type BlocklistView struct {
 	TokenLast4 string       `json:"token_last4"`
 	Entries    []BlockEntry `json:"entries"`
 	LastFetch  *LastFetch   `json:"last_fetch"`
+	// TokenLost: the token was sealed under another master key (a backup restored without its decryption key). URL is empty; the
+	// firewall still pulls the address that ends in TokenLast4, until an administrator presses Regenerate.
+	TokenLost bool `json:"token_lost"`
 }
 
 // LogEntry is one line of the response log.

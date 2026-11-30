@@ -24,7 +24,6 @@
     "meta": "{{tier}} level. Every answer needs a person to confirm before acting on it.",
     "tabs": "Assistant sections",
     "tabAsk": "Ask",
-    "tabHistory": "Recent questions",
     "tabUsage": "Usage",
     "kpiLabel": "AI usage at a glance",
     "kpiTokens": "tokens used this month",
@@ -43,13 +42,6 @@
     "translate-advisory": "Translate advisory",
     "response-plan": "Response plan",
     "research-cves": "Research CVEs"
-  },
-  "history": {
-    "title": "Recent questions",
-    "description": "Questions you asked before, newest first. Open one to read its answer.",
-    "filter": "Search your questions",
-    "empty": "No questions asked yet.",
-    "noMatch": "No question contains \"{{q}}\"."
   },
   "ask": {
     "title": "Ask your data",
@@ -871,5 +863,33 @@
       "askAdminProfile": "An administrator can raise or remove this profile's own limit in Settings, AI assistant."
     },
     "useUnlimited": "{{used}} tokens, unlimited"
+  },
+  "chat": {
+    "listLabel": "Your conversations",
+    "new": "New conversation",
+    "filter": "Search your conversations",
+    "none": "No conversations yet. Your questions and answers are kept here, only for you.",
+    "noMatch": "No conversation starts with a question containing \"{{q}}\".",
+    "meta_one": "{{count}} question, {{time}}",
+    "meta_other": "{{count}} questions, {{time}}",
+    "kept": "Only you see your conversations. The box keeps your last {{n}}.",
+    "remove": "Remove",
+    "removeNamed": "Remove the conversation {{title}}",
+    "removeTitle": "Remove this conversation?",
+    "removeBody_one": "\"{{title}}\" and its {{count}} answer are removed for good. The AI activity log keeps its record of the call.",
+    "removeBody_other": "\"{{title}}\" and its {{count}} answers are removed for good. The AI activity log keeps its record of the calls.",
+    "removeConfirm": "Remove conversation",
+    "removed": "Conversation removed",
+    "start": "Ask a question to start a conversation. Then ask follow-up questions: the AI sees the earlier questions and answers of the conversation.",
+    "threadLabel": "Conversation: {{title}}",
+    "followLabel": "Follow-up question",
+    "followHint": "For example: which of those are not approved?",
+    "followInfo": "The earlier questions and answers of this conversation go with your question, so you can refer to them. The AI still reads the data again with its tools. Each follow-up costs a little more: the earlier turns count as input tokens (up to about 3,000).",
+    "followPlaceholder": "Ask a follow-up question",
+    "full": "This conversation has {{n}} questions, the most one can hold",
+    "fullBody": "Start a new conversation to ask more; this one stays in the list.",
+    "gone": "This conversation is not here",
+    "goneBody": "It was removed, or it belongs to another person. Start a new conversation."
+
   }
 }

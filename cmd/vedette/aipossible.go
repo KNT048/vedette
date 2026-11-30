@@ -117,8 +117,8 @@ func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.C
 	}
 	out := findings.CVERecordText{Description: b.Description, Solution: b.Solution, Workaround: b.Workaround, Read: b.RecordAt != nil,
 		Kept: kept[cve], Rows: recordRows(b.Ranges), Stamp: stamps[cve]}
-	if b.Modified != nil {
-		out.Modified = *b.Modified // the CVE's last change: a shared research item older than it is not used
+	if b.RecordUpdated != nil {
+		out.Modified = *b.RecordUpdated // the CVE record's last change: a shared research item older than it is not used
 	}
 	if b.Published != nil {
 		out.Published = *b.Published

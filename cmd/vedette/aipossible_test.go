@@ -277,3 +277,25 @@ func TestPossibleCheckerRecord_KeptUntilAPull(t *testing.T) {
 		t.Errorf("after the record's pull the kept answer still says the record was never read: %+v", r)
 	}
 }
+
+// A research is compared with the CVE record's own dateUpdated: NVD's lastModified (which moves for NVD-only reasons) is not it, and a
+// CVE whose record was never read has none.
+func TestPossibleCheckerRecord_ModifiedIsTheRecordsDateUpdated(t *testing.T) {
+	s := newStack(t)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := possibleChecker{feeds: fs.Store()}
+	const cve = "CVE-2019-90113"
+	s.exec(`INSERT INTO feeds_cve (cve, published, modified, description, updated_at) VALUES (?, '2019-03-01T00:00:00.000Z', '2026-11-25T00:00:00.000Z', 'Acme Desk 3.0.4 contains a flaw.', '2026-11-25T00:00:00.000Z')`, cve)
+	rec, err := c.Record(ctx, cve)
+	if err != nil || !rec.Modified.IsZero() {
+		t.Fatalf("only NVD's copy: modified %v %v, want zero", rec.Modified, err)
+	}
+	s.exec(`UPDATE feeds_cve SET record_at = '2026-11-26T00:00:00.000Z', record_updated = '2026-11-20T08:59:00.000Z' WHERE cve = ?`, cve)
+	if rec, err = c.Record(ctx, cve); err != nil || !rec.Modified.Equal(time.Date(2026, 11, 20, 8, 59, 0, 0, time.UTC)) {
+		t.Fatalf("record read: modified %v %v, want its dateUpdated", rec.Modified, err)
+	}
+}

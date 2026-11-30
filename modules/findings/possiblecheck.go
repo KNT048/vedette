@@ -120,8 +120,8 @@ type CVERecordText struct {
 	// Stamp is the record's stamp as the catalogue holds it now (feeds.RecordStamps); "" when unknown. A research reads the record as
 	// it is now, so its reading is keyed by this stamp, whatever stamp a question's older match carries.
 	Stamp string
-	// Modified is the CVE's last modification as the catalogue holds it (NVD's lastModified); zero when unknown. A shared research
-	// item older than it is not used (community.go).
+	// Modified is the CVE record's own dateUpdated as the catalogue holds it (not NVD's lastModified, which moves for NVD-only reasons);
+	// zero when the box has not read the CVE record. A shared research item older than it is not used (community.go).
 	Modified time.Time
 	// Published is the day the CVE was published (zero when unknown): a line first released after it came after every fix the vendor
 	// had stated (releasedAfterFix).

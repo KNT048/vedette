@@ -195,3 +195,19 @@ func TestCommunity_AStaleOrUnquotedItemIsResearchedHere(t *testing.T) {
 		}
 	}
 }
+
+// An item carries whole seconds while the catalogue keeps milliseconds: a record that has not changed since the research (the same
+// dateUpdated, with a fraction) does not make the item stale.
+func TestCommunity_ARecordUnchangedSinceTheResearchKeepsTheItemUsable(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a)
+	b, fc := quillWorld(t, "115.14.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-1", quillModified.Add(500*time.Millisecond)
+	fc.records[cveQuill] = rec
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
+		t.Errorf("applied %d (%v), want the item used", n, err)
+	}
+}

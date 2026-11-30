@@ -525,7 +525,7 @@
     "/ai/ask": {
       "post": {
         "operationId": "ai_post_ai_ask",
-        "summary": "Ask about my data; the AI uses read-only tools",
+        "summary": "Ask about my data; the AI uses read-only tools. With conversation_id the question follows that conversation of the same person: its earlier answered turns (newest first, up to 10 and about 3,000 tokens) go with it as data. 409 conversation_full past 30 questions",
         "tags": [
           "ai"
         ],
@@ -545,6 +545,11 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 500
+                  },
+                  "conversation_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 96
                   }
                 },
                 "required": [
@@ -565,6 +570,10 @@
                   "properties": {
                     "id": {
                       "type": "string"
+                    },
+                    "conversation_id": {
+                      "type": "string",
+                      "description": "The conversation this question belongs to; a question asked before conversations is one of its own"
                     },
                     "question": {
                       "type": "string"
@@ -767,6 +776,7 @@
                   },
                   "required": [
                     "id",
+                    "conversation_id",
                     "question",
                     "asked_at",
                     "answer",
@@ -951,271 +961,6 @@
                     "address",
                     "allowed",
                     "decided"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/ai/asks": {
-      "get": {
-        "operationId": "ai_get_ai_asks",
-        "summary": "Recent \"Ask your data\" questions",
-        "tags": [
-          "ai"
-        ],
-        "x-stories": [
-          "S-AI-5"
-        ],
-        "x-min-role": "viewer",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "question": {
-                            "type": "string"
-                          },
-                          "asked_at": {
-                            "type": "string",
-                            "format": "date-time",
-                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                          },
-                          "answer": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "table": {
-                            "anyOf": [
-                              {
-                                "type": "object",
-                                "properties": {
-                                  "columns": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "string"
-                                    }
-                                  },
-                                  "rows": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "properties": {
-                                        "href": {
-                                          "type": "string"
-                                        },
-                                        "cells": {
-                                          "type": "array",
-                                          "items": {
-                                            "type": "string"
-                                          }
-                                        }
-                                      },
-                                      "required": [
-                                        "cells"
-                                      ],
-                                      "additionalProperties": false
-                                    }
-                                  }
-                                },
-                                "required": [
-                                  "columns",
-                                  "rows"
-                                ],
-                                "additionalProperties": false
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "tool_calls": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "tool": {
-                                  "type": "string"
-                                },
-                                "args": {
-                                  "type": "string"
-                                },
-                                "result": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "tool",
-                                "args",
-                                "result"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "citations": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "title": {
-                                  "type": "string"
-                                },
-                                "url": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "title"
-                              ],
-                              "additionalProperties": false
-                            }
-                          },
-                          "model": {
-                            "type": "string"
-                          },
-                          "profile": {
-                            "type": "string"
-                          },
-                          "tokens": {
-                            "type": "object",
-                            "properties": {
-                              "input": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              },
-                              "output": {
-                                "type": "integer",
-                                "minimum": -9007199254740991,
-                                "maximum": 9007199254740991
-                              }
-                            },
-                            "required": [
-                              "input",
-                              "output"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "hooks": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "name": {
-                                  "type": "string"
-                                },
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "builtin",
-                                    "custom"
-                                  ]
-                                },
-                                "when": {
-                                  "type": "string",
-                                  "enum": [
-                                    "before_ai",
-                                    "after_ai",
-                                    "before_tool"
-                                  ],
-                                  "description": "before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call the AI wants to make"
-                                },
-                                "action": {
-                                  "type": "string",
-                                  "enum": [
-                                    "block",
-                                    "mask",
-                                    "approve"
-                                  ],
-                                  "description": "block = refuse, mask = replace the matching text, approve = hold until a person approves"
-                                },
-                                "message": {
-                                  "type": "string"
-                                },
-                                "step": {
-                                  "type": "string",
-                                  "enum": [
-                                    "question",
-                                    "tool_call",
-                                    "tool_result",
-                                    "answer"
-                                  ],
-                                  "description": "Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI made, a tool result before it went to the AI, or the answer"
-                                },
-                                "tool": {
-                                  "description": "The tool of a tool_call or tool_result step",
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "id",
-                                "name",
-                                "kind",
-                                "when",
-                                "action",
-                                "message",
-                                "step"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "description": "Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did"
-                          },
-                          "memories_suggested": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "maximum": 9007199254740991,
-                            "description": "memories the AI suggested with this answer (0 when read back); they wait for an administrator (S-AI-7)"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "question",
-                          "asked_at",
-                          "answer",
-                          "table",
-                          "tool_calls",
-                          "citations",
-                          "model",
-                          "profile",
-                          "tokens",
-                          "hooks",
-                          "memories_suggested"
-                        ],
-                        "additionalProperties": false
-                      }
-                    }
-                  },
-                  "required": [
-                    "items"
                   ],
                   "additionalProperties": false
                 }
@@ -2103,6 +1848,429 @@
                     "research_share",
                     "research_used_month",
                     "research_estimates"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/conversations": {
+      "get": {
+        "operationId": "ai_get_ai_conversations",
+        "summary": "The signed-in person's own \"Ask your data\" conversations, the most recently used first (the box keeps the last 50 of each person)",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-5"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string",
+                            "description": "The first question as stored (hidden or masked by the hooks), cut to 80 characters"
+                          },
+                          "started_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "updated_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "turns": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "Questions in the conversation; at most 30"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "started_at",
+                          "updated_at",
+                          "turns"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ai/conversations/{id}": {
+      "delete": {
+        "operationId": "ai_delete_ai_conversations_id",
+        "summary": "Remove one of the signed-in person's conversations and its answers (the activity log keeps its rows)",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-5"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "ai_get_ai_conversations_id",
+        "summary": "One of the signed-in person's conversations with its questions and answers; another person's answers 404 conversation_not_found",
+        "tags": [
+          "ai"
+        ],
+        "x-stories": [
+          "S-AI-5"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "turns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "conversation_id": {
+                            "type": "string",
+                            "description": "The conversation this question belongs to; a question asked before conversations is one of its own"
+                          },
+                          "question": {
+                            "type": "string"
+                          },
+                          "asked_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "answer": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "table": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "columns": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "rows": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "href": {
+                                          "type": "string"
+                                        },
+                                        "cells": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        }
+                                      },
+                                      "required": [
+                                        "cells"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "columns",
+                                  "rows"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tool_calls": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "tool": {
+                                  "type": "string"
+                                },
+                                "args": {
+                                  "type": "string"
+                                },
+                                "result": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "tool",
+                                "args",
+                                "result"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "citations": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "title": {
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "title"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string"
+                          },
+                          "tokens": {
+                            "type": "object",
+                            "properties": {
+                              "input": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "output": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "input",
+                              "output"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "hooks": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "builtin",
+                                    "custom"
+                                  ]
+                                },
+                                "when": {
+                                  "type": "string",
+                                  "enum": [
+                                    "before_ai",
+                                    "after_ai",
+                                    "before_tool"
+                                  ],
+                                  "description": "before_ai = on the text sent to the AI, after_ai = on the AI answer, before_tool = on a tool call the AI wants to make"
+                                },
+                                "action": {
+                                  "type": "string",
+                                  "enum": [
+                                    "block",
+                                    "mask",
+                                    "approve"
+                                  ],
+                                  "description": "block = refuse, mask = replace the matching text, approve = hold until a person approves"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "step": {
+                                  "type": "string",
+                                  "enum": [
+                                    "question",
+                                    "tool_call",
+                                    "tool_result",
+                                    "answer"
+                                  ],
+                                  "description": "Which step the hook acted on: the question (blocked = the AI was not asked), a tool call the AI made, a tool result before it went to the AI, or the answer"
+                                },
+                                "tool": {
+                                  "description": "The tool of a tool_call or tool_result step",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "kind",
+                                "when",
+                                "action",
+                                "message",
+                                "step"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "description": "Hooks that acted on this question, a tool call, a tool result or the answer; empty when none did"
+                          },
+                          "memories_suggested": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "memories the AI suggested with this answer (0 when read back); they wait for an administrator (S-AI-7)"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "conversation_id",
+                          "question",
+                          "asked_at",
+                          "answer",
+                          "table",
+                          "tool_calls",
+                          "citations",
+                          "model",
+                          "profile",
+                          "tokens",
+                          "hooks",
+                          "memories_suggested"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Oldest first"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "turns"
                   ],
                   "additionalProperties": false
                 }
@@ -6984,7 +7152,7 @@
     "/auth/login": {
       "post": {
         "operationId": "core_post_auth_login",
-        "summary": "Sign in with email and password (plus the two-step code when on; email-code users get a code sent and 401 twofa_required). An expired temporary password is 400 temp_password_expired",
+        "summary": "Sign in with email and password (plus the two-step code when on: without it the answer is 200 with ok false and twofa, and email-code users get a code sent). An expired temporary password is 400 temp_password_expired",
         "tags": [
           "core"
         ],
@@ -7007,7 +7175,7 @@
                     "type": "string"
                   },
                   "code": {
-                    "description": "6-digit code when the account has two-step sign-in; a missing code gives 401 twofa_required with method (app|email) and, for email, sent_to (masked address) and resend_after (seconds). The email code is sent by that same call. Email channel off or unconfigured: 503 twofa_email_unavailable, never password-only",
+                    "description": "6-digit code when the account has two-step sign-in; a right password without it is 200 with ok false and twofa (method; for email also sent_to and resend_after). The email code is sent by that same call. Email channel off or unconfigured: 503 twofa_email_unavailable, never password-only",
                     "type": "string"
                   }
                 },
@@ -7030,7 +7198,35 @@
                   "properties": {
                     "ok": {
                       "type": "boolean",
-                      "const": true
+                      "description": "true: signed in, the session cookies are set. false: the password was right and the account has two-step sign-in; send the same body again with code"
+                    },
+                    "twofa": {
+                      "description": "Present when ok is false: the code the sign-in needs",
+                      "type": "object",
+                      "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "app",
+                            "email"
+                          ],
+                          "description": "app = authenticator app (TOTP), email = 6-digit code sent to the sign-in email"
+                        },
+                        "sent_to": {
+                          "description": "email method: the masked sign-in email the code was just sent to, like a•••@acme.example",
+                          "type": "string"
+                        },
+                        "resend_after": {
+                          "description": "email method: seconds before another code can be sent (60)",
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "method"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [

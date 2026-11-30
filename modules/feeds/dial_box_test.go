@@ -356,3 +356,23 @@ func TestOwnAddress_DecoyRefusedOnEveryPort(t *testing.T) {
 		t.Error("a feed on a decoy was accepted at save")
 	}
 }
+
+func TestCheckDest_RefusesNonStandardNumericHosts(t *testing.T) {
+	t.Parallel()
+	for raw, want := range map[string]string{
+		"http://2130706433/x": nonStandardText, "https://0x7f.1/": nonStandardText, "http://0177.0.0.1/": nonStandardText,
+		"http://127.1/": nonStandardText, "https://0x7f000001/feed": nonStandardText, "http://10.1/": nonStandardText,
+		"http://192.168.10.1/x": "", "https://example.com/feed": "", "https://1password.com/": "",
+	} {
+		err := CheckDest(raw, ownAddrs{})
+		var fe *Error
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("CheckDest(%s) = %v, want nil", raw, err)
+		case want != "" && !errors.As(err, &fe):
+			t.Errorf("CheckDest(%s) = %v, want %q", raw, err, want)
+		case want != "" && (fe.Detail != want || !errors.Is(err, ErrInvalidURL)):
+			t.Errorf("CheckDest(%s) = %q, want %q", raw, fe.Detail, want)
+		}
+	}
+}

@@ -33,13 +33,20 @@ type recordCache struct {
 	stamp string
 	at    time.Time
 	m     map[string]findings.CVERecordText
+	used  map[string]bool // the CVEs a read other than the warm-reads job's asked for since the job's last renewal (refreshRecords)
 }
 
-func (c *recordCache) get(stamp string, now time.Time, cve string) (findings.CVERecordText, bool) {
+func (c *recordCache) get(ctx context.Context, stamp string, now time.Time, cve string) (findings.CVERecordText, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil || c.stamp != stamp || now.Sub(c.at) >= pinnedTTL || now.Before(c.at) {
 		c.m, c.stamp, c.at = map[string]findings.CVERecordText{}, stamp, now
+	}
+	if ctx.Value(warmKey{}) == nil {
+		if c.used == nil {
+			c.used = map[string]bool{}
+		}
+		c.used[cve] = true
 	}
 	r, ok := c.m[cve]
 	return r, ok
@@ -51,6 +58,41 @@ func (c *recordCache) put(stamp, cve string, r findings.CVERecordText) {
 	if c.stamp == stamp { // a newer stamp replaced the map meanwhile: what was read under the old one is not kept
 		c.m[cve] = r
 	}
+}
+
+// refreshRecords reads again the kept records read since its last run and puts them in at once under stamp (the stamps read before), as refreshPinned
+// does for the entries: a list never finds them missing while they are read. Nothing is put in when a stamp moved during the read.
+func (c possibleChecker) refreshRecords(ctx context.Context, stamp string, now time.Time) error {
+	if c.records == nil {
+		return nil
+	}
+	c.records.mu.Lock()
+	var cves []string
+	for cve := range c.records.m {
+		if c.records.used[cve] { // the records read since the last renewal: the others leave the kept set
+			cves = append(cves, cve)
+		}
+	}
+	c.records.used = nil
+	c.records.mu.Unlock()
+	if len(cves) == 0 {
+		return nil
+	}
+	fresh := make(map[string]findings.CVERecordText, len(cves))
+	for _, cve := range cves {
+		r, err := c.readRecord(ctx, cve)
+		if err != nil {
+			return err
+		}
+		fresh[cve] = cloneRecord(r)
+	}
+	if moved, err := feedsStamps(ctx, c.feeds); err != nil || moved != stamp {
+		return err
+	}
+	c.records.mu.Lock()
+	c.records.m, c.records.stamp, c.records.at = fresh, stamp, now
+	c.records.mu.Unlock()
+	return nil
 }
 
 // clone gives each caller its own slices of a kept answer.
@@ -90,7 +132,7 @@ func (c possibleChecker) Record(ctx context.Context, cve string) (findings.CVERe
 		return findings.CVERecordText{}, err
 	}
 	stamp := ms + "\x00" + ps
-	if r, ok := c.records.get(stamp, time.Now(), cve); ok {
+	if r, ok := c.records.get(ctx, stamp, time.Now(), cve); ok {
 		return cloneRecord(r), nil
 	}
 	r, err := c.readRecord(ctx, cve)

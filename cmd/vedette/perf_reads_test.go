@@ -5,11 +5,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"runtime"
 	"runtime/pprof"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,6 +75,13 @@ func TestPerfReads(t *testing.T) {
 	}
 	svc.SetChecker(checker)
 	h := findings.NewFindingHandlers(svc, inv, feed, reg)
+	if os.Getenv("VEDETTE_PERF_WARM") != "" { // the warm-reads job's first run, as at a start, before any route is asked
+		t0 := time.Now()
+		if err := (&readWarmer{}).run(ctx, feed, &checker, svc); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("warm-reads run: %d ms", time.Since(t0).Milliseconds())
+	}
 	routes := []struct {
 		name string
 		fn   func() (any, error)
@@ -88,6 +97,17 @@ func TestPerfReads(t *testing.T) {
 			return h.FindingsGetFindingsDevices(ctx, oas.FindingsGetFindingsDevicesParams{})
 		}},
 		{"fixes", func() (any, error) { return svc.ByFix(ctx, findings.ListFilter{}, findings.ParsePage("", "20")) }},
+		{"fixes-api", func() (any, error) { return h.FindingsGetFindingsFixes(ctx, oas.FindingsGetFindingsFixesParams{}) }},
+		{"findings-page", func() (any, error) { // what the Findings page asks at once: By device, Review, the nav's overview
+			var wg sync.WaitGroup
+			errs := make([]error, 3)
+			wg.Go(func() { _, errs[0] = h.FindingsGetFindingsDevices(ctx, oas.FindingsGetFindingsDevicesParams{}) })
+			wg.Go(func() { _, errs[1] = h.FindingsGetFindingsReview(ctx, oas.FindingsGetFindingsReviewParams{}) })
+			wg.Go(func() { _, errs[2] = findings.NewFindingHandlers(svc, inv, feed, reg).Overview(ctx) })
+			wg.Wait()
+			return nil, errors.Join(errs...)
+		}},
+		{"review-api", func() (any, error) { return h.FindingsGetFindingsReview(ctx, oas.FindingsGetFindingsReviewParams{}) }},
 		{"inventory", func() (any, error) {
 			f, err := inventory.ParseDeviceSearch("", "", "", "", "", "", "", "")
 			if err != nil {
@@ -132,7 +152,7 @@ func TestPerfReads(t *testing.T) {
 		}
 		var prof *os.File
 		if out != "" {
-			if prof, err = os.Create(out + "/" + r.name + ".pprof"); err != nil {
+			if prof, err = os.Create(out + "/" + r.name + "-first.pprof"); err != nil {
 				t.Fatal(err)
 			}
 			_ = pprof.StartCPUProfile(prof)
@@ -146,6 +166,14 @@ func TestPerfReads(t *testing.T) {
 		for i := range runs {
 			if gap, _ := time.ParseDuration(os.Getenv("VEDETTE_PERF_GAP")); gap > 0 && i > 0 { // calls as far apart as a person's clicks
 				time.Sleep(gap)
+			}
+			if prof != nil && i == 1 { // the first call alone: the cold one, in a process that has not read anything yet
+				pprof.StopCPUProfile()
+				_ = prof.Close()
+				if prof, err = os.Create(out + "/" + r.name + ".pprof"); err != nil {
+					t.Fatal(err)
+				}
+				_ = pprof.StartCPUProfile(prof)
 			}
 			t0 := time.Now()
 			v, err := r.fn()

@@ -301,9 +301,10 @@ func (s *Service) StartManual(ctx context.Context, by string, targets []string, 
 				return ManualRun{}, err
 			}
 			m.Progress, m.Queued = s.stateOfRun(ctx, sw.ID)
-			if r, err := s.runs.Read(ctx, sw.ID); err == nil && m.Progress != nil && m.Progress.Message != nil {
-				// the answer says plainly that the old pass goes on, and how far it got, before what it waits for now
-				msg := join([]string{"Goes on with the pass that was waiting, from where it stopped (" + run.Count(r.Done, r.Total, unitAddresses) + " done)", *m.Progress.Message})
+			if m.Progress != nil && m.Progress.Message != nil {
+				// the answer says plainly that the old pass goes on, and how far it got, before what it waits for now; how far is the
+				// cursor read while it waited (sw): once resumed it may already be sending its next batch
+				msg := join([]string{"Goes on with the pass that was waiting, from where it stopped (" + run.Count(sw.Done, sw.Total, unitAddresses) + " done)", *m.Progress.Message})
 				m.Progress.Message = &msg
 			}
 			return m, nil

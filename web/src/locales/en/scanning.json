@@ -483,7 +483,8 @@
       "vuln_check": "Vulnerability checks",
       "exposure_scan": "Public scan",
       "zap_passive": "Web checks (ZAP)",
-      "openvas": "OpenVAS deep scan"
+      "openvas": "OpenVAS deep scan",
+      "backup": "Backup"
     },
     "outcome": {
       "found": "found",

@@ -24,6 +24,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/auth"
 	"github.com/knt048/vedette/core/orgtime"
+	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/host/api"
@@ -95,6 +96,10 @@ type OSHandlers struct {
 	fileMu  sync.Mutex   // one restore from a file at a time on a set-up box, from its upload to the start of its restore (restore_upload.go)
 	setup   *APIHandlers // the setup code gate, the first-run lock and the migrations of the first-run restore (restore_upload.go)
 	keyPath string       // the master key file, for its download (POST /core/data/key)
+
+	runMgr     *corerun.Manager                                        // OSConfig.Runs
+	alert      func(ctx context.Context, id, title, text string) error // OSConfig.Alert
+	backupWait time.Duration                                           // OSConfig.BackupWait, or backupWaitPoll
 }
 
 // stateTTL is how long GET /core/updates/os may answer from one read of the host: the host allows 60 requests a
@@ -156,6 +161,15 @@ type OSConfig struct {
 	// container of a service whose module is off (serviceModule), whatever state systemd shows for its unit. nil: no module
 	// is known to be off (the unit's own state decides).
 	ModuleOn func(id string) bool
+
+	// Scheduled backups (backup_scheduled.go). Runs is the box's run manager: the backup run's kind is registered on it
+	// (BackupRunKind) and the Data page reads the latest runs from it; nil: no scheduled backup status. Alert sends a notice to the
+	// administrators' alert channels (wiring: notify's system notice path); nil sends none, and an error is only logged.
+	// BackupWait is how often a scheduled backup that waits for an update, an OS install or a restore looks again; 0 =
+	// backupWaitPoll (tests shorten it).
+	Runs       *corerun.Manager
+	Alert      func(ctx context.Context, id, title, text string) error
+	BackupWait time.Duration
 }
 
 // NewOSHandlers returns the handlers and sweeps the snapshot directories an earlier run left behind.
@@ -166,7 +180,11 @@ func NewOSHandlers(c OSConfig) (*OSHandlers, error) {
 	if c.Clock == nil {
 		c.Clock = time.Now
 	}
-	h := &OSHandlers{gate: c.Gate, db: c.DB, auth: c.Auth, audit: c.Audit, host: c.Host, zone: c.Zone, log: c.Log, now: c.Clock, loadTimeout: loadTimeout, started: time.Now(), installed: c.Installed, setup: c.Setup, keyPath: c.KeyPath, moduleOn: c.ModuleOn}
+	h := &OSHandlers{gate: c.Gate, db: c.DB, auth: c.Auth, audit: c.Audit, host: c.Host, zone: c.Zone, log: c.Log, now: c.Clock, loadTimeout: loadTimeout, started: time.Now(), installed: c.Installed, setup: c.Setup, keyPath: c.KeyPath, moduleOn: c.ModuleOn,
+		runMgr: c.Runs, alert: c.Alert, backupWait: c.BackupWait}
+	if h.backupWait <= 0 {
+		h.backupWait = backupWaitPoll
+	}
 	if err := h.upd.init(c, c.Clock()); err != nil {
 		return nil, err
 	}
@@ -892,32 +910,9 @@ func (h *OSHandlers) downloadBackup(ctx context.Context, password string) (io.Re
 	}
 	err = h.act(ctx, c, true, "data.backup", "backup", detail, func(id, actor string) error {
 		h.lastDL = h.now()
-		snap, err := h.snaps.create(ctx, false)
-		if err != nil {
-			return h.snapshotFailure(ctx, err)
-		}
-		keepSnap := false
-		defer func() {
-			if !keepSnap {
-				snap.remove()
-			}
-		}()
-		run, keep, err := h.startBackup(ctx, api.BackupCreateArgs{Kind: "manual", IncludeSecrets: false, Label: backupLabel, Snapshot: snap.ID}, id, actor)
-		if err != nil {
-			keepSnap = keep // the host may be reading it: the start-up sweep removes it later
-			return err
-		}
-		run, err = waitRun(ctx, h.log, h.host, run, 16*time.Minute)
-		if err != nil {
-			return err
-		}
-		res := api.BackupResult{}
-		if err := json.Unmarshal(run.Result, &res); err != nil || res.BackupID == "" {
-			h.log.ErrorContext(ctx, "core: backup run without a usable result", "run", run.RunID)
-			return apierr.New(502, CodeHostError, "The operating system helper could not do this. The details are in the box log.")
-		}
+		res, err := h.makeBackup(ctx, api.BackupCreateArgs{Kind: "manual", IncludeSecrets: false, Label: backupLabel}, false, id, actor)
 		backupID = res.BackupID
-		return nil
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -970,6 +965,39 @@ func (h *OSHandlers) downloadBackup(ctx context.Context, password string) (io.Re
 	return body, nil // the encoder closes body when the copy ends
 }
 
+// makeBackup is the work of a backup on the box, shared by the download and the scheduled backup: core writes a snapshot of
+// its data (with the master key when withKey), asks the host for backup.create of it (args without the snapshot) and follows
+// the host's run to its end. The snapshot is removed when the call ends, unless the host could not be asked and may still be
+// reading it (the start-up sweep removes it later). id and actor are the host call's request id and actor label.
+func (h *OSHandlers) makeBackup(ctx context.Context, args api.BackupCreateArgs, withKey bool, id, actor string) (api.BackupResult, error) {
+	snap, err := h.snaps.create(ctx, withKey)
+	if err != nil {
+		return api.BackupResult{}, h.snapshotFailure(ctx, err)
+	}
+	keepSnap := false
+	defer func() {
+		if !keepSnap {
+			snap.remove()
+		}
+	}()
+	args.Snapshot = snap.ID
+	run, keep, err := h.startBackup(ctx, args, id, actor)
+	if err != nil {
+		keepSnap = keep
+		return api.BackupResult{}, err
+	}
+	run, err = waitRun(ctx, h.log, h.host, run, 16*time.Minute)
+	if err != nil {
+		return api.BackupResult{}, err
+	}
+	res := api.BackupResult{}
+	if err := json.Unmarshal(run.Result, &res); err != nil || res.BackupID == "" {
+		h.log.ErrorContext(ctx, "core: backup run without a usable result", "run", run.RunID)
+		return api.BackupResult{}, apierr.New(502, CodeHostError, "The operating system helper could not do this. The details are in the box log.")
+	}
+	return res, nil
+}
+
 // hostBusyWait is how long a backup the user asked for waits while vedette-host finishes another write command, and
 // hostBusyPause the least time between two tries that had no new command to follow (#866).
 const (
@@ -992,6 +1020,10 @@ func (h *OSHandlers) startBackup(ctx context.Context, args api.BackupCreateArgs,
 			return run, false, nil
 		}
 		var he *client.Error
+		if errors.As(err, &he) && he.Code == api.CodeInvalidArgs && args.Kind == "scheduled" {
+			// A helper older than this core does not know the kind: say so, the cause is not a broken disk.
+			return api.Run{}, false, apierr.New(502, CodeHostOutdated, hostOutdatedMsg)
+		}
 		if !errors.As(err, &he) || he.Code != api.CodeBusy {
 			var found, known bool
 			if run, found, known = h.recoverRun(ctx, err, api.CmdBackupCreate, id); !found {

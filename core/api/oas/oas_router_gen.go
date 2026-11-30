@@ -14497,7 +14497,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = CoreGetCoreDataBackupsOperation
-									r.summary = "Backups the operating system helper keeps on this box; 409 not_appliance on a container-only install"
+									r.summary = "Backups the operating system helper keeps on this box, and the state of the scheduled backups; 409 not_appliance on a container-only install"
 									r.operationID = "core_get_core_data_backups"
 									r.operationGroup = ""
 									r.pathPattern = "/core/data/backups"

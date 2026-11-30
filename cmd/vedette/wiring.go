@@ -1071,6 +1071,14 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.OS, err = newOSHandlers(*d); err != nil {
 		return fmt.Errorf("os updates: %w", err)
 	}
+	if d.HostSocket != "" && d.Runs != nil && d.Schedules != nil { // scheduled backups: only a box with the helper keeps backups
+		if err := d.Runs.Register(d.OS.BackupRunKind()); err != nil {
+			return fmt.Errorf("scheduled backups: %w", err)
+		}
+		if err := d.Schedules.Register(d.OS.BackupScheduleOwner()); err != nil {
+			return fmt.Errorf("scheduled backups: %w", err)
+		}
+	}
 	sensor := &spanSensor{reg: d.Reg} // its service comes below: the Box network page needs the sensor and the sensor needs the page's settings
 	//nolint:contextcheck // AddressesChanged (core) has no context; Invalidate bounds its own read (boxAddrTimeout)
 	if d.Network, err = newNetworkHandlers(d, sensor); err != nil {
@@ -1536,6 +1544,7 @@ func newOSHandlers(d deps) (*core.OSHandlers, error) {
 	return core.NewOSHandlers(core.OSConfig{
 		DB: d.DB, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Host: h, DataDir: d.DataDir, KeyPath: d.KeyPath,
 		Zone: d.Core.OrgTimeZone, Setup: d.Core, Clock: d.Clock, Gate: d.PurgeGate, ModuleOn: moduleOn,
+		Runs: d.Runs, Alert: backupAlert(d),
 		Version: version, // the software update check: release documents from core.DefaultReleaseBase with core's own client and the embedded keys
 		Wake: func() { // the job of coreJobs (sensorwire.go)
 			if d.Wake != nil {
@@ -1548,6 +1557,16 @@ func newOSHandlers(d deps) (*core.OSHandlers, error) {
 			}
 		},
 	})
+}
+
+// backupAlert sends the notices of scheduled backups (a failure, and "work again" after one) to the administrators' alert channels
+// through notify's system notice path, as the CISA list and the AI budget alerts do (feeds.go, ai.go): an incident-kind notice, high
+// for both so a channel that carries the failure also carries its end. newNotify is read at send time. Notify off: ErrModuleOff,
+// which core only logs; the backup itself never depends on it.
+func backupAlert(d deps) func(ctx context.Context, id, title, text string) error {
+	return func(ctx context.Context, id, title, text string) error {
+		return newNotify(&d).Publish(ctx, notify.Notice{ID: id, Kind: notify.KindIncident, Severity: notify.High, Title: title, What: text, At: d.Clock()})
+	}
 }
 
 // newNetworkHandlers wires the Box network handlers (S-CORE-8) on the host client of the socket path (nil without

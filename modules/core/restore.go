@@ -125,8 +125,8 @@ func restoreReason(ctx context.Context, h *OSHandlers, e *api.RunError) string {
 
 // ---- GET /core/data/backups ----
 
-// CoreGetCoreDataBackups implements GET /core/data/backups (admin): the backups the helper keeps, newest first.
-// Kinds the API does not name are left out.
+// CoreGetCoreDataBackups implements GET /core/data/backups (admin): the backups the helper keeps, newest first, and the
+// state of the scheduled backups (backupStatus). Kinds the API does not name are left out.
 func (h *OSHandlers) CoreGetCoreDataBackups(ctx context.Context) (*oas.CoreGetCoreDataBackupsOK, error) {
 	if err := h.needHost(); err != nil {
 		return nil, err
@@ -144,6 +144,24 @@ func (h *OSHandlers) CoreGetCoreDataBackups(ctx context.Context) (*oas.CoreGetCo
 		out.Backups = append(out.Backups, oas.CoreGetCoreDataBackupsOKBackupsItem{ID: b.BackupID, Kind: k, CreatedAt: b.CreatedAt, Size: int(b.Size), IncludesKey: b.IncludesSecrets})
 	}
 	slices.SortStableFunc(out.Backups, func(a, b oas.CoreGetCoreDataBackupsOKBackupsItem) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	st := h.backupStatus(ctx, bl)
+	out.Scheduled.Last.Null, out.Scheduled.Failure.Null = true, true
+	if st.Last != nil {
+		out.Scheduled.Last = oas.NewNilCoreGetCoreDataBackupsOKScheduledLast(oas.CoreGetCoreDataBackupsOKScheduledLast{CreatedAt: st.Last.CreatedAt, Size: int(st.Last.Size)})
+	}
+	if f := st.Failed; f != nil {
+		at := h.now()
+		if f.EndedAt != nil {
+			if t, err := time.Parse(time.RFC3339Nano, *f.EndedAt); err == nil {
+				at = t
+			}
+		}
+		reason := "The backup failed."
+		if f.Error != nil && *f.Error != "" {
+			reason = *f.Error
+		}
+		out.Scheduled.Failure = oas.NewNilCoreGetCoreDataBackupsOKScheduledFailure(oas.CoreGetCoreDataBackupsOKScheduledFailure{At: at, Reason: reason, RunID: f.ID})
+	}
 	return out, nil
 }
 
@@ -430,7 +448,7 @@ func (h *OSHandlers) followRestore(run api.Run) {
 
 // backupKindWords names a backup kind as the Data page does.
 var backupKindWords = map[string]string{
-	"manual": "Manual", "pre_update": "Before Vedette update", "pre_os_update": "Before operating system update", "pre_restore": "Before restore",
+	"manual": "Manual", "scheduled": "Scheduled", "pre_update": "Before Vedette update", "pre_os_update": "Before operating system update", "pre_restore": "Before restore",
 }
 
 // restoreDetail is the detail of data.restore_done: the end, and the backup in words (its time in the organization's zone and

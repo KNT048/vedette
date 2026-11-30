@@ -66,3 +66,13 @@ func TestOSRunRebuildHasATimeLimit(t *testing.T) {
 		t.Error("the request's own deadline was not what ended it")
 	}
 }
+
+// Every kind of backup the host makes has words for the audit of a restore (and a kind added to the host without them fails here).
+func TestEveryBackupKindHasWords(t *testing.T) {
+	t.Parallel()
+	for _, k := range api.BackupKinds {
+		if backupKindWords[k] == "" {
+			t.Errorf("backup kind %q has no words in backupKindWords", k)
+		}
+	}
+}

@@ -661,7 +661,7 @@ func (e *env) limit(n int64) {
 		e.t.Fatal(err)
 	}
 	e.svc.spaceMu.Lock()
-	e.svc.space = spaceCache{}
+	e.svc.space = spaceCache{gen: e.svc.space.gen + 1}
 	e.svc.spaceMu.Unlock()
 }
 

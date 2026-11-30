@@ -77,8 +77,10 @@ func (l limits) effective() int64 {
 func (l limits) byDisk() bool { return l.disk && (l.max == 0 || l.room < l.max) }
 
 // spaceCache keeps the storage limit and the last disk reading, so that Ingest checks the bound without a write and with at most one
-// statfs every diskReadEvery. room stays right while the file grows: what the file takes, the filesystem loses.
+// statfs every diskReadEvery. room stays right while the file grows: what the file takes, the filesystem loses. gen counts the saves
+// of the limit: a read of the limit that started before a save does not replace what the save put here.
 type spaceCache struct {
+	gen      uint64
 	maxKnown bool
 	max      int64
 	diskAt   time.Time
@@ -102,29 +104,42 @@ func (s *Service) readMax(ctx context.Context) (int64, error) {
 
 // limitsFor returns the bounds for a logs.db of file bytes. fresh reads the limit and the disk now (a purge pass); otherwise the cached
 // ones are used, the limit read once and the disk at most every diskReadEvery (Ingest: no write, never the main database's writer).
+// Only what was read is put back in the cache, under the lock, and a limit read before a save of the limit is not kept.
 func (s *Service) limitsFor(ctx context.Context, file int64, fresh bool) (limits, error) {
+	now := s.now()
 	s.spaceMu.Lock()
-	c := s.space
+	gen, readLimit := s.space.gen, fresh || !s.space.maxKnown
+	readDisk := fresh || s.space.diskAt.IsZero() || now.Sub(s.space.diskAt) >= diskReadEvery || now.Before(s.space.diskAt)
 	s.spaceMu.Unlock()
-	if fresh || !c.maxKnown {
-		m, err := s.readMax(ctx)
-		if err != nil {
+	var m int64
+	if readLimit {
+		var err error
+		if m, err = s.readMax(ctx); err != nil {
 			return limits{}, err
 		}
+		if s.afterMaxRead != nil {
+			s.afterMaxRead()
+		}
+	}
+	var free, total int64
+	var diskErr error
+	if readDisk {
+		free, total, diskErr = s.disk(s.cfg.DataDir)
+	}
+	s.spaceMu.Lock()
+	defer s.spaceMu.Unlock()
+	c := &s.space
+	if readLimit && c.gen == gen {
 		c.max, c.maxKnown = m, true
 	}
-	if now := s.now(); fresh || c.diskAt.IsZero() || now.Sub(c.diskAt) >= diskReadEvery || now.Before(c.diskAt) {
+	if readDisk {
 		c.diskAt = now
-		free, total, err := s.disk(s.cfg.DataDir)
-		c.disk = err == nil && total > 0
+		c.disk = diskErr == nil && total > 0
 		if c.disk {
 			c.floor = diskFloor(total)
 			c.room, c.total = file+free-c.floor, total
 		}
 	}
-	s.spaceMu.Lock()
-	s.space = c
-	s.spaceMu.Unlock()
 	return limits{max: c.max, disk: c.disk, room: c.room, floor: c.floor, total: c.total}, nil
 }
 
@@ -165,6 +180,7 @@ func (s *Service) SetStorageLimit(ctx context.Context, user string, maxBytes *in
 		return nil, err
 	}
 	s.spaceMu.Lock()
+	s.space.gen++ // a read of the limit under way keeps its older value out of the cache
 	s.space.max, s.space.maxKnown = 0, true
 	if maxBytes != nil {
 		s.space.max = *maxBytes

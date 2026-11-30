@@ -123,6 +123,8 @@ type Service struct {
 	timeUp   func(chunks int) bool
 	// afterStart, when set by a test, runs right after the "logs.purge_started" row is written.
 	afterStart func()
+	// afterMaxRead, when set by a test, runs in limitsFor between reading the storage limit and keeping it in the cache.
+	afterMaxRead func()
 	// changed wakes the syslog listener (capacity 1) when the sources change; listening is the running listener, nil when none.
 	changed chan struct{}
 	// loadForListener, when set by a test, replaces the read of the sources that feeds the listener.

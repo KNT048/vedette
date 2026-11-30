@@ -399,3 +399,24 @@ func TestDiskFloor(t *testing.T) {
 		}
 	}
 }
+
+// A read of the storage limit that started before an administrator saved a new one never keeps its older value: the next check uses
+// the new limit.
+func TestAStaleReadNeverOverwritesANewerLimit(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	eight := int64(8_000_000_000)
+	e.svc.afterMaxRead = func() {
+		e.svc.afterMaxRead = nil
+		if _, err := e.svc.SetStorageLimit(t.Context(), "admin@acme.example", &eight); err != nil {
+			t.Error(err)
+		}
+	}
+	if l, err := e.svc.limitsFor(t.Context(), 0, true); err != nil || l.max != eight {
+		t.Fatalf("the read that started first: %+v %v, want the limit saved during it, not the 4 GB it read", l, err)
+	}
+	l, err := e.svc.limitsFor(t.Context(), 0, false)
+	if err != nil || l.max != eight {
+		t.Fatalf("after the save: max %d %v, want %d (a stale read overwrote the new limit)", l.max, err, eight)
+	}
+}

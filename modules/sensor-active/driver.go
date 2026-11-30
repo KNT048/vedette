@@ -174,7 +174,6 @@ func (s *Service) resumePersonsPass(ctx context.Context) {
 	if other, _, err := s.laneBusy(ctx, sw.ID); err != nil || other != "" {
 		return
 	}
-	s.setYielded(sw.ID, false)
 	if err := s.resumeWaiting(ctx, sw.ID); err != nil && !errors.Is(err, run.ErrNotResumable) {
 		s.log.WarnContext(ctx, "sensoractive: resuming a person's pass once the scan worker reported failed", "run", sw.ID, "error", err)
 	}
@@ -485,8 +484,7 @@ func (s *Service) followPass(ctx context.Context, id string, turns, resumeOnce b
 				}
 				resumed = true
 			}
-			s.setYielded(id, false)
-			s.expect(id)
+			s.expect(id) // its mark stays until it runs (runSweep): another resumer may be resuming it now too
 			if err := s.resumeWaiting(ctx, id); err != nil && !errors.Is(err, run.ErrNotResumable) {
 				return r, err
 			}

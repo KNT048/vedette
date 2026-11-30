@@ -191,6 +191,7 @@ func (s *Service) sweepSpec(ctx context.Context, st Settings, base run.Spec) (ru
 func (s *Service) runSweep(ctx context.Context, x *run.Exec) (run.Result, error) {
 	s.lockRun(ctx)
 	defer s.runMu.Unlock()
+	s.setYielded(x.ID(), false) // it goes on: the give-way that marked it is over (it marks itself again if it gives way again)
 	d, err := x.Run(ctx)
 	if err != nil {
 		return run.Result{}, err

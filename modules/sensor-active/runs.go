@@ -166,8 +166,7 @@ func (s *Service) resumeYielded(ctx context.Context, ending string) {
 	if s.sweepWait(withManualUntil(ctx, s.sweepUntil(ctx, *sw))).Status == run.Waiting {
 		return
 	}
-	s.setYielded(sw.ID, false)
-	if err := s.resumeWaiting(ctx, sw.ID); err != nil && !errors.Is(err, run.ErrNotResumable) {
+	if err := s.resumeWaiting(ctx, sw.ID); err != nil && !errors.Is(err, run.ErrNotResumable) { // its mark stays until it runs (runSweep)
 		s.log.WarnContext(ctx, "sensoractive: resuming the pass after the work it gave way to failed", "run", sw.ID, "error", err)
 	}
 }

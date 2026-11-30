@@ -120,14 +120,11 @@ func readingRank(r Reading) int {
 	return 0
 }
 
-// agentSource says whether a reading source is one of the agents (they rank as one class, observe.ClassOf).
-func agentSource(source string) bool {
-	switch source {
-	case "osquery", "wazuh", "box", "agent":
-		return true
-	}
-	return false
-}
+// agentSources are the reading sources of the agents (they rank as one class, observe.ClassOf).
+var agentSources = []string{"osquery", "wazuh", "box", "agent"}
+
+// agentSource says whether a reading source is one of the agents.
+func agentSource(source string) bool { return slices.Contains(agentSources, source) }
 
 // sourceClass is the class a reading source is shown and matched as: "agent" for the agents, the source otherwise.
 func sourceClass(source string) string {

@@ -364,7 +364,7 @@ func (s *Service) editEntryTx(ctx context.Context, tx *sql.Tx, o *outbox, actor 
 	}
 	next := Reading{Source: sourceManual, Display: base.Display, Version: base.Version, PkgVersion: base.PkgVersion, PkgSource: base.PkgSource, CPE: base.CPE,
 		Packaged: base.Packaged, Confidence: 1, SetBy: actor}
-	target := lineIdentity{productKey: l.productKey, line: l.line}
+	target := lineIdentity{productKey: l.productKey, line: l.line, install: l.install} // another train of the product: the same installation's line
 	var catID lineIdentity
 	if cat != nil {
 		catID, _ = identify(SoftwareItem{Display: cat.display, Vendor: cat.vendor, Product: cat.product, KevKeys: cat.kev}, sourceManual)
@@ -431,7 +431,7 @@ func (s *Service) editEntryTx(ctx context.Context, tx *sql.Tx, o *outbox, actor 
 				return false, fmt.Errorf("inventory: read software: %w", err)
 			}
 		}
-		id, err := s.lineOf(ctx, tx, l.assetID, target, next)
+		id, err := s.lineOf(ctx, tx, l.assetID, target, next, nil)
 		if err != nil {
 			return false, err
 		}
@@ -484,18 +484,25 @@ func (s *Service) editEntryTx(ctx context.Context, tx *sql.Tx, o *outbox, actor 
 func (s *Service) addEntryTx(ctx context.Context, tx *sql.Tx, actor, assetID string, it SoftwareItem) (dup string, moved bool, err error) {
 	id, version := s.ident(it, sourceManual)
 	version, display := statedRelease(id.productKey, version, it.Display)
+	now := s.now()
+	r := Reading{Source: sourceManual, Display: display, Version: version, Confidence: 1, SetBy: actor, FirstSeen: now, SeenAt: now}
 	var lineID, state string
 	var guess bool
-	err = tx.QueryRowContext(ctx, `SELECT s.id, s.state, `+guessLine+` FROM inv_software s WHERE s.asset_id = ? AND s.product_key = ? AND s.line = ?`, assetID, id.productKey, id.line).
-		Scan(&lineID, &state, &guess)
-	if errors.Is(err, sql.ErrNoRows) && version == "" { // the product without a version is any train of it the device has (lineOf)
-		other, perr := productLine(ctx, tx, assetID, id.productKey, id.line, false)
-		if perr != nil {
-			return "", false, perr
+	cands, err := linesOf(ctx, tx, assetID, id.productKey, id.line)
+	if err != nil {
+		return "", false, err
+	}
+	other := ""
+	if len(cands) > 0 { // the line a person's entry lands on (pickLine: of two installations, the one at the entry's release)
+		other, _ = pickLine(cands, "", r, nil, nil)
+	} else if version == "" { // the product without a version is any train of it the device has (lineOf)
+		if other, err = productLine(ctx, tx, assetID, id.productKey, id.line, "", false); err != nil {
+			return "", false, err
 		}
-		if other != "" {
-			err = tx.QueryRowContext(ctx, `SELECT s.id, s.state, `+guessLine+` FROM inv_software s WHERE s.id = ?`, other).Scan(&lineID, &state, &guess)
-		}
+	}
+	err = sql.ErrNoRows
+	if other != "" {
+		err = tx.QueryRowContext(ctx, `SELECT s.id, s.state, `+guessLine+` FROM inv_software s WHERE s.id = ?`, other).Scan(&lineID, &state, &guess)
 	}
 	switch {
 	case err == nil && state == statePresent && !guess:
@@ -503,9 +510,7 @@ func (s *Service) addEntryTx(ctx context.Context, tx *sql.Tx, actor, assetID str
 	case err != nil && !errors.Is(err, sql.ErrNoRows):
 		return "", false, fmt.Errorf("inventory: check software: %w", err)
 	}
-	now := s.now()
-	r := Reading{Source: sourceManual, Display: display, Version: version, Confidence: 1, SetBy: actor, FirstSeen: now, SeenAt: now}
-	lineID, err = s.lineOf(ctx, tx, assetID, id, r)
+	lineID, err = s.lineOf(ctx, tx, assetID, id, r, nil)
 	if err != nil {
 		return "", false, err
 	}

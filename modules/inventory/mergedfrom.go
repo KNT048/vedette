@@ -190,16 +190,18 @@ func rememberMerged(ctx context.Context, tx *sql.Tx, into, from, now string) err
 		return fmt.Errorf("inventory: keep the merged device: %w", err)
 	}
 	// Every reading of from's lines, but the ones an earlier merge into from brought (they go back with the device that brought them).
-	// shared: into reads the same product, train, source and instance, so a copy goes back and into's own stays.
+	// shared: into reads the same product, train, source and instance on a line of the same installation (or of one not known), so a copy
+	// goes back and into's own stays; two installations never fold (foldSoftware).
 	for _, q := range []string{
 		`DELETE FROM inv_merged_reading WHERE asset_id = ?2 AND from_id = ?1`,
 		`INSERT OR IGNORE INTO inv_merged_reading (asset_id, from_id, software_id, product_key, line, source, instance, shared)
 		SELECT ?2, ?1, w.id, w.product_key, w.line, r.source, r.instance,
 			EXISTS (SELECT 1 FROM inv_software k JOIN inv_software_reading kr ON kr.software_id = k.id WHERE k.asset_id = ?2 AND k.product_key = w.product_key
-				AND k.line = w.line AND kr.source = r.source AND kr.instance = r.instance)
+				AND k.line = w.line AND (k.install = w.install OR '' IN (k.install, w.install)) AND kr.source = r.source AND kr.instance = r.instance)
 		FROM inv_software w JOIN inv_software_reading r ON r.software_id = w.id WHERE w.asset_id = ?1
 			AND NOT EXISTS (SELECT 1 FROM inv_merged_reading m WHERE m.asset_id = ?1 AND m.product_key = w.product_key AND m.line = w.line
-				AND m.source = r.source AND m.instance = r.instance)`,
+				AND m.source = r.source AND m.instance = r.instance
+				AND (m.software_id = w.id OR NOT EXISTS (SELECT 1 FROM inv_software x WHERE x.id = m.software_id AND x.install NOT IN ('', w.install))))`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, from, into); err != nil {
 			return fmt.Errorf("inventory: keep the merged device's software: %w", err)
@@ -213,7 +215,8 @@ func rememberMerged(ctx context.Context, tx *sql.Tx, into, from, now string) err
 func shareMergedReadings(ctx context.Context, tx *sql.Tx, from, into string) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_merged_reading SET shared = 1 WHERE asset_id = ?1 AND shared = 0 AND EXISTS (SELECT 1 FROM inv_software k
 		JOIN inv_software_reading kr ON kr.software_id = k.id WHERE k.asset_id = ?2 AND k.product_key = inv_merged_reading.product_key
-		AND k.line = inv_merged_reading.line AND kr.source = inv_merged_reading.source AND kr.instance = inv_merged_reading.instance)`, from, into); err != nil {
+		AND k.line = inv_merged_reading.line AND kr.source = inv_merged_reading.source AND kr.instance = inv_merged_reading.instance
+		AND (k.install = '' OR NOT EXISTS (SELECT 1 FROM inv_software x WHERE x.id = inv_merged_reading.software_id AND x.install NOT IN ('', k.install))))`, from, into); err != nil {
 		return fmt.Errorf("inventory: keep the merged devices' software: %w", err)
 	}
 	return nil
@@ -406,8 +409,12 @@ func (s *Service) giveBackSoftware(ctx context.Context, tx *sql.Tx, id, newID, a
 	for _, sid := range slices.Sorted(maps.Keys(lines)) {
 		l := lines[sid]
 		var cur, vendor, product string
-		err := tx.QueryRowContext(ctx, `SELECT id, vendor, product FROM inv_software WHERE asset_id = ?1 AND (id = ?2 OR product_key = ?3 AND line = ?4) ORDER BY id = ?2 DESC LIMIT 1`,
-			id, sid, l.key, l.train).Scan(&cur, &vendor, &product)
+		// the line itself, else (it folded into a line of id) the line of its product and train that holds the readings it brought: of two
+		// installations, the one they are on
+		err := tx.QueryRowContext(ctx, `SELECT id, vendor, product FROM inv_software WHERE asset_id = ?1 AND (id = ?2 OR product_key = ?3 AND line = ?4)
+			ORDER BY id = ?2 DESC, (SELECT count(*) FROM inv_software_reading r JOIN inv_merged_reading m ON m.asset_id = ?1 AND m.from_id = ?5 AND m.software_id = ?2
+				AND m.source = r.source AND m.instance = r.instance WHERE r.software_id = inv_software.id) DESC, first_seen, id LIMIT 1`,
+			id, sid, l.key, l.train, m.fromID).Scan(&cur, &vendor, &product)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue // the line is gone since the merge (a person removed it)
 		} else if err != nil {
@@ -466,7 +473,8 @@ func (s *Service) giveBackSoftware(ctx context.Context, tx *sql.Tx, id, newID, a
 			if !ok || x.r.Addr != "" || x.r.Source == "nmap" || x.r.Source == "scan" || x.r.Instance == instanceOS {
 				continue
 			}
-			target, err := s.lineOf(ctx, tx, newID, lineIdentity{productKey: l.key, line: l.train, vendor: vendor, product: product}, x.r)
+			target, err := s.lineOf(ctx, tx, newID, lineIdentity{productKey: l.key, line: l.train, install: installOf(x.r.Source, x.r.Packaged, x.ev.meta),
+				vendor: vendor, product: product}, x.r, nil)
 			if err != nil {
 				return err
 			}

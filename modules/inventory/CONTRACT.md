@@ -67,7 +67,8 @@ detail is in its doc comment.
   id and history), so its findings follow its software again; the kept device gets back its own name, and the type and OS a person
   set on it, when the merge changed them and nobody changed them since. The preview lists
   the type and OS rows also when only one device states them (the other's type as the rules guess it, or none).
-- **INV-53** A merge, split or delete calls every `core/lifecycle` participant inside inventory's write transaction, so every module's
+- **INV-53** A merge, split or delete, and a second installation given its own line (`LineSplit`, INV-54), calls every
+  `core/lifecycle` participant inside inventory's write transaction, so every module's
   rows change with the device or none do. A merge folds colliding rows instead of dropping them. A split names every software line of
   the device that stays whose readings went to the device split off (`lifecycle.Split.Software`, with whether
   the device that stays still has that software); a line that moves whole keeps its id and is named mapped to itself, gone. It also
@@ -75,8 +76,33 @@ detail is in its doc comment.
   the inventory's ordinary reads inside the write.
 
 **Software lines**
-- **INV-54** One `inv_software` row per installed software line: unique on (device, `product_key`, `line`); the id never changes
-  (a version move is an update with a `version_changed` event). Readings per source are `inv_software_reading`; history is the
+- **INV-54** One `inv_software` row per installed software line: unique on (device, `product_key`, `line`, `install`); the id never
+  changes (a version move is an update with a `version_changed` event). A line is one installation of its product and train
+  (`install`, `installOf` in `installs.go`, from what an agent's reading stores: `distro` for the distribution's own package,
+  `repo:<host>` / `vendor:<name>` / `vendor` for a vendor's, `upstream` for a program outside any package, '' when not known: a
+  sensor, a scan, a person's entry, an agent that does not say who built its packages). Two builds of one product and train on one
+  device are two lines, each with its readings, findings, history and fix; no build hides as a reading of another build's line. One
+  rule chooses the line of every lookup by device, product and train (`lineOf`, `pickLine`). In an agent's list a build keeps its
+  line by what it is, not by its release: an item goes first to the line where the same source's stored reading of the same build
+  sits (`buildKey`: the package or program the item names, its source package, packaged flag and instance; a package manager installs
+  one version of one package name at a time), whatever its installation, while no item of another installation of the same list took
+  that line. Otherwise: the line of the reading's installation; a reading of none known joins the line at its release, else the oldest
+  present one, and in an agent's list only a line no item of another installation took (else a line of no installation, else a new
+  one: two items of one list are two installations), placed before a newcomer of a known installation, which so gets a line of its
+  own; a known one claims a free line (no other item of the same list on it, no reading of another known installation the write
+  keeps), so a single build whose key changes keeps its line; else a new line (history `split` when the build was read on another
+  line before). Only an agent's reading claims or makes an installation: a person's entry on another train joins that installation's
+  line when there is one, else is a reading of none known. Lines stored before with two installations on one line (the second a
+  reading with its release as instance) are told apart over the stored readings and their `pkg_meta` (`splitInstalls`): at start
+  (`ReidentifyLines` runs it first, idempotent) and, before an agent's list lands, for the lines that list's source reads, so a list
+  that comes before the start pass lands on split lines. The line's installation, else the effective reading's, keeps the id; each
+  other installation moves with its readings and what they keep to its own line (a line of no installation whose readings are of one
+  another line already is goes into it), and `lifecycle.LineSplit` names the readings that moved and those left (findings moves the
+  findings of the moved build, keeping their ids). A merge folds a line only into the other device's line of the same installation,
+  or of none known (one target at most). Known limit: two agents on one device that name one build by two keys (`repo:<host>` and
+  `vendor:<name>`) give it two lines, each with its findings.
+  The selfchecks `inventory.one_line_per_installation` and `inventory.line_is_one_installation` hold it.
+  `TestInstalls_*` (`installs_internal_test.go`), `cmd/vedette/installsplit_test.go`. Readings per source are `inv_software_reading`; history is the
   append-only `inv_software_event`. Removal is a state; a removed line is deleted after 400 days. Of a product whose trains install
   side by side, a reading without a release and a train are one line (`lineOf`, and `joinTrains` for lines stored apart before):
   a reading without a release joins the device's line of a train of the product, and the first train read of a line that holds

@@ -860,18 +860,24 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   ("0ubuntu0.22.04.3" or "~22.04.1" on 24.04, "+deb12u5" on 13: left from the release the device was upgraded from) is that release's,
   and an ESM upload ("+esmN", "~esmN") is of the release's Ubuntu Pro pocket. A fixed release or a "not affected" of the release
   itself speaks for its Pro pocket's builds too (an ESM upload is a later upload of the release's package); a row of Ubuntu Pro speaks
-  for the Pro pocket, and for the main archive's build too only when the release states nothing of its own about the package
-  (Canonical tracks a universe package of an LTS release only in its Pro pocket); an "affected, no fix yet" or a triage of the
-  release is about its main archive (`rowBuilds`). Beside the chosen word, a row of the same release and package about the
+  for the Pro pocket, and its "not affected" or "affected" for the main archive's build too only when the release states nothing of
+  its own about the package (Canonical tracks a universe package of an LTS release only in its Pro pocket); a fixed release of the Pro
+  pocket never speaks for a main archive's build (a later public upload that sorts above the ESM upload need not carry its patch: the
+  matcher gives no word there either); an "affected, no fix yet" or a triage of the release is about its main archive (`rowBuilds`,
+  `speaksFor`). Beside the chosen word, a row of the same release and package about the
   installation's build that says "being triaged" is a blocker (`distro_triage`), and beside a fixed release one that says "affected,
   no fix yet" is a blocker (`record_conflict`): neither ever proves (beside a "not affected" the stated word stands, as the match
-  ranks it over Ubuntu's OSV record without a fixed event). The matcher never takes the device release's fix or "not affected" as a word on a build
+  ranks it over Ubuntu's OSV record without a fixed event). The matcher reads the same disagreement: a build at or above a fix beside
+  such a row of its build stays affected with no fixed release (a finding of an exploited CVE stays detected; the evidence says the
+  data disagrees), and a "not affected" beside a triage of its build decides nothing. A package the device's package manager says
+  another party's archive gave (`Software.PkgOrigin` = `vendor`) is its upstream product whatever its version looks like. The matcher never takes the device release's fix or "not affected" as a word on a build
   marked for another release (no word: `distro_other_build`; a build below the fix still opens). Ubuntu's own revision form includes
   its ESM uploads in either form and order (`3.9.2-1ubuntu0.1~esm1`, `2.7.12-1ubuntu0~16.04.18+esm1`). The generated layer
   (`TestDistroProofs_EveryClosureIsStatedForItsBuild`: Ubuntu with its Pro pocket, Debian, Alpine × package, binary of another name,
   kernel × every row combination × installed revision shape × NVD's rows × exploited, through the real match and `gateStepsOf`)
-  checks that every pair the gate closes is stated not affected by the generated rows for that build, that the proof's scope is
-  inside what a row states, and that upstream data closes only an upstream build.
+  checks that every pair the gate closes, and every pair the matcher closes by a distribution's word, is stated not affected by the
+  generated rows for that build, that the proof's scope is inside what a row states, and that upstream data closes only an upstream
+  build; its oracle orders versions by hand-written lists (`lbOrder`, checked against the comparators), not by the comparators.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

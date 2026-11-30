@@ -37,14 +37,14 @@ func TestUpgradeTurnsTheFilledInProfileLimitIntoNone(t *testing.T) {
 	if err := store.Migrate(ctx, db, "ai", ai.Migrations); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]int{"p-default": ai.MaxMonthlyBudget, "p-chosen": 1_000_000, "p-other": 6_000_001}
+	want := map[string]sql.NullInt64{"p-default": {}, "p-chosen": {Int64: 1_000_000, Valid: true}, "p-other": {Int64: 6_000_001, Valid: true}}
 	for id, w := range want {
-		var got int
-		if err := db.Reader().QueryRowContext(ctx, `SELECT monthly_budget FROM ai_profile WHERE id = ?`, id).Scan(&got); err != nil {
+		var got sql.NullInt64
+		if err := db.Reader().QueryRowContext(ctx, `SELECT own_limit FROM ai_profile WHERE id = ?`, id).Scan(&got); err != nil {
 			t.Fatal(err)
 		}
 		if got != w {
-			t.Errorf("%s: limit %d after the upgrade, want %d", id, got, w)
+			t.Errorf("%s: own limit %+v after the upgrade, want %+v", id, got, w)
 		}
 	}
 }

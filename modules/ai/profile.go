@@ -118,7 +118,7 @@ func (p Profile) Validate() error {
 		return perr("key_required", "Enter the API key. It stays on this box and is encrypted.")
 	}
 	if p.MonthlyBudget != 0 && !ValidMonthlyBudget(p.MonthlyBudget) {
-		return perr("invalid_cap", "The profile's own monthly limit must be a whole number of tokens from %d to %d, or none.", MinMonthlyBudget, MaxMonthlyBudget)
+		return perr("invalid_cap", "The profile's own monthly limit must be a whole number of tokens of at least 1, or none.")
 	}
 	return nil
 }

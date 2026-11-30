@@ -3606,7 +3606,7 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("reads_today")
@@ -3734,9 +3734,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -10317,7 +10315,7 @@ func (s *AiGetAiUsageOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Float64(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("tier")
@@ -10396,9 +10394,7 @@ func (s *AiGetAiUsageOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
-				v, err := d.Float64()
-				s.MonthlyBudget = float64(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -21304,7 +21300,7 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("reads_today")
@@ -21432,9 +21428,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil
@@ -21982,7 +21976,7 @@ func (s *AiPutAiConfigReq) encodeFields(e *jx.Encoder) {
 	}
 	{
 		e.FieldStart("monthly_budget")
-		e.Int(s.MonthlyBudget)
+		s.MonthlyBudget.Encode(e)
 	}
 	{
 		e.FieldStart("redact_pii")
@@ -22048,9 +22042,7 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 		case "monthly_budget":
 			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
-				v, err := d.Int()
-				s.MonthlyBudget = int(v)
-				if err != nil {
+				if err := s.MonthlyBudget.Decode(d); err != nil {
 					return err
 				}
 				return nil

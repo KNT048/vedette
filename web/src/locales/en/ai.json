@@ -27,7 +27,8 @@
     "tabHistory": "Recent questions",
     "tabUsage": "Usage",
     "kpiLabel": "AI usage at a glance",
-    "kpiTokens": "tokens used this month"
+    "kpiTokens": "tokens used this month",
+    "titleUnlimited": "{{used}} tokens used this month, no monthly budget. The AI only reads data and changes nothing."
   },
   "skill": {
     "ask-my-data": "Ask your data",
@@ -120,7 +121,9 @@
       "caption": "Tokens the research of CVEs used on each of the last 14 days",
       "none": "No research yet in the last 14 days.",
       "day": "{{day}}: {{tokens}} tokens"
-    }
+    },
+    "todayUnlimited": "This month: {{used}} tokens",
+    "unlimited": "No monthly budget: Vedette stops nothing for it, only your AI provider's own limits apply."
   },
   "runs": {
     "title": "AI run log",
@@ -186,13 +189,13 @@
       "estimateMax": "Depends on how many tool calls the AI makes; the monthly budget below is the limit."
     },
     "cap": "Monthly AI budget for all profiles together (tokens)",
-    "capHint": "From 1,000 to 150,000,000 tokens a month; default 6,000,000.",
-    "capInfo": "This budget covers every AI job. A profile can also have its own, lower limit (AI profiles, Edit); a profile's limit stops its jobs even when this budget has room. Set a spend limit in your provider's console too: Vedette counts tokens, not money.",
+    "capHint": "Any whole number of tokens; default 6,000,000.",
+    "capInfo": "This budget covers every AI job: at 80 % Home warns and response plans pause, at 100 % every AI job stops until it renews. Switch it off for no budget at all: Vedette then stops nothing and only your AI provider's own limits apply (set a spend limit in the provider's console: Vedette counts tokens, not money). A profile can also have its own limit (AI profiles, Edit), which stops that profile's jobs even when this budget has room.",
     "redact": "Mask personal information before sending",
     "redactHint": "Masks emails, phone numbers and device secrets before sending.",
     "redactInfo": "This is the Block personal data hook: it masks email addresses and phone numbers, and stops a call whose text holds an ID number, before anything is sent. It also masks device secrets that come with their marker in configurations, log lines and tool results (passwords, password hashes, SNMP communities, keys). A password or token in free text is not caught; add a hook for those.",
     "err": {
-      "cap": "The budget must be a whole number from 1,000 to 150,000,000."
+      "cap": "The budget must be a whole number of tokens, at least 1."
     },
     "askConn": {
       "title": "Connections outside your network in Ask",
@@ -249,8 +252,12 @@
       "perCveMeasured": "On this box: about {{tokens}} tokens per CVE (last 30 days)",
       "shareInfo": "A person's Research deeper is held only by the monthly budget itself, not by this share.",
       "dailyInfo": "Identifying software counts here too, at most half of it; a call that failed after it was sent counts. It also pauses with other background jobs at 80 % of the monthly budget.",
-      "unitPercent": "%"
-    }
+      "unitPercent": "%",
+      "shareUnlimited": "This month: {{used}} tokens used. The AI budget is unlimited, so there is no share: the automatic research is held by its calls a day only."
+    },
+    "capOn": "Limit the AI's tokens each month",
+    "capOnHint": "Vedette stops every AI job when this budget is used up.",
+    "capOffHint": "Unlimited: Vedette stops nothing; only your AI provider's own limits apply. Tokens are still counted."
   },
   "cve": {
     "askTitle": "Ask my AI",
@@ -464,7 +471,7 @@
       "ownHint": "Off: the profile uses the box's monthly AI budget alone.",
       "ownInfo": "An own limit keeps one profile, such as a paid cloud provider, below the box's budget. When it is used up, its jobs move to their fallback profile, or stop when they have none, even if the box's budget has room.",
       "cap": "Own monthly limit (tokens)",
-      "capHint": "From 1,000 to 150,000,000.",
+      "capHint": "Any whole number of tokens.",
       "capInfo": "When the limit is used up, its jobs move to their fallback profile, or stop when they have none.",
       "ack": "I understand the data for tasks assigned to this profile will be sent to {{host}}.",
       "ackNoHost": "I understand the data for tasks assigned to this profile will be sent to the server address above.",
@@ -481,7 +488,7 @@
       "keyMoved": "Changing the address needs the API key entered again.",
       "keyLost": "The saved key was not restored with the backup. Enter the key again.",
       "keyShape": "The key is too short or contains spaces. Copy the whole key again from the provider's console.",
-      "cap": "The limit must be a whole number from 1,000 to 150,000,000."
+      "cap": "The limit must be a whole number of tokens, at least 1."
     }
   },
   "assign": {
@@ -862,6 +869,7 @@
       "raiseProfile": "Change {{name}}'s limit",
       "askAdmin": "An administrator can raise the budget in Settings, AI assistant.",
       "askAdminProfile": "An administrator can raise or remove this profile's own limit in Settings, AI assistant."
-    }
+    },
+    "useUnlimited": "{{used}} tokens, unlimited"
   }
 }

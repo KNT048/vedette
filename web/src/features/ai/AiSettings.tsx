@@ -297,7 +297,7 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
     else if (key === '' && location === 'cloud' && moved) n.key = t('profiles.err.keyMoved')
     else if (key === '' && location === 'cloud' && !hadKey) n.key = t('profiles.err.keyRequired')
     else if (key !== '' && (key.length < 8 || /\s/.test(key))) n.key = t('profiles.err.keyShape')
-    if (!forTest && own) { const c = Number(cap); if (!Number.isInteger(c) || c < 1000 || c > 150_000_000) n.cap = t('profiles.err.cap') }
+    if (!forTest && own) { const c = Number(cap); if (!Number.isSafeInteger(c) || c < 1) n.cap = t('profiles.err.cap') }
     setErrs(n)
     if (n.base_url || n.cap || n.style) setAdv(true)
     return Object.keys(n).length === 0
@@ -388,7 +388,7 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
                 </div>
                 {own ? (
                   <Field label={t('profiles.f.cap')} htmlFor="pf-cap" hint={t('profiles.f.capHint')} info={t('profiles.f.capInfo')} error={err('cap')}>
-                    <Input id="pf-cap" type="number" min={1000} max={150000000} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); upd('cap') }} autoFocus={focusLimit} {...aria('cap', true)} />
+                    <Input id="pf-cap" type="number" min={1} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); upd('cap') }} autoFocus={focusLimit} {...aria('cap', true)} />
                   </Field>
                 ) : null}
               </div>
@@ -580,7 +580,9 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
   const admin = useCan('admin')
   const save = useSaveConfig()
   const [tier, setTier] = useState<AiTier>(cfg.tier)
-  const [cap, setCap] = useState(String(cfg.monthly_budget))
+  // Any whole number of tokens, or unlimited (null): then only the AI provider's own limits apply (Mlee: some limit at the provider only)
+  const [limited, setLimited] = useState(cfg.monthly_budget != null)
+  const [cap, setCap] = useState(String(cfg.monthly_budget ?? 6_000_000))
   const [redact, setRedact] = useState(cfg.redact_pii)
   const [capErr, setCapErr] = useState('')
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
@@ -588,12 +590,12 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const c = Number(cap)
-    if (!Number.isInteger(c) || c < 1000 || c > 150_000_000) { setCapErr(t('settings.err.cap')); return }
+    if (limited && (!Number.isSafeInteger(c) || c < 1)) { setCapErr(t('settings.err.cap')); return }
     setCapErr('')
-    save.mutate({ tier, monthly_budget: c, redact_pii: redact }, { onSuccess: () => toast.success(t('settings.saved')) })
+    save.mutate({ tier, monthly_budget: limited ? c : null, redact_pii: redact }, { onSuccess: () => toast.success(t('settings.saved')) })
   }
   const err = capErr || serverCap
-  const pct = budgetPct(cfg.month_used, cfg.monthly_budget)
+  const pct = cfg.monthly_budget == null ? 0 : budgetPct(cfg.month_used, cfg.monthly_budget)
   return (
     <form onSubmit={submit} noValidate aria-label={t('settings.tier.title')}>
       <Section title={t('settings.tier.title')} description={t('settings.tier.intro')} info={<><p>{t('settings.tier.introInfo')}</p><p>{t('settings.tier.maxInfo')}</p></>} stories={['S-AI-4']}>
@@ -610,16 +612,26 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
           ))}
         </RadioGroup>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label={t('settings.cap')} htmlFor="ai-cap" hint={t('settings.capHint')} info={t('settings.capInfo')} error={err || undefined}>
-            <Input id="ai-cap" type="number" min={1000} max={150000000} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); setCapErr('') }} disabled={!admin} aria-invalid={err ? true : undefined} aria-describedby={err ? 'ai-cap-error' : 'ai-cap-hint'} />
+          <div className="grid content-start gap-3">
+            <div className="flex items-start gap-3">
+              <Switch id="ai-cap-on" checked={limited} onCheckedChange={(v) => { setLimited(v); setCapErr('') }} disabled={!admin} className="mt-0.5" />
+              <div className="grid gap-0.5">
+                <div className="flex items-center gap-1"><Label htmlFor="ai-cap-on">{t('settings.capOn')}</Label><InfoTip topic={t('settings.capOn')}>{t('settings.capInfo')}</InfoTip></div>
+                <p className="text-meta text-muted">{t(limited ? 'settings.capOnHint' : 'settings.capOffHint')}</p>
+              </div>
+            </div>
+            {limited ? (
+              <Field label={t('settings.cap')} htmlFor="ai-cap" hint={t('settings.capHint')} error={err || undefined}>
+                <Input id="ai-cap" type="number" min={1} step={1000} value={cap} onChange={(e) => { setCap(e.target.value); setCapErr('') }} disabled={!admin} aria-invalid={err ? true : undefined} aria-describedby={err ? 'ai-cap-error' : 'ai-cap-hint'} />
+              </Field>
+            ) : null}
             <p className="text-meta">{t('settings.budgetNow')}{' '}
-              <BudgetUse used={cfg.month_used} budget={cfg.monthly_budget} />{' '}<span className="text-muted">{t('settings.budgetRenews', { date: fmtDate(cfg.renews_on) })}</span>
+              <BudgetUse used={cfg.month_used} budget={cfg.monthly_budget} of="box" />{' '}<span className="text-muted">{t('settings.budgetRenews', { date: fmtDate(cfg.renews_on) })}</span>
             </p>
             {pct >= 100 ? <p role="status" className="text-meta text-danger">{t('settings.budgetStop', { date: fmtDate(cfg.renews_on) })}</p>
               : pct >= 80 ? <div role="status" className="flex items-center gap-1 text-meta text-warn"><p>{t('settings.budgetWarn')}</p><InfoTip topic={t('settings.cap')}>{t('settings.budgetWarnInfo')}</InfoTip></div> : null}
-          </Field>
-          <AiBudgetPrompt only="profiles" className="sm:col-span-2" />
-          <div className="flex items-start gap-3 pt-6">
+          </div>
+          <div className="flex items-start gap-3">
             <Switch id="ai-redact" checked={redact} onCheckedChange={setRedact} disabled={!admin} />
             <div className="grid gap-0.5">
               <div className="flex items-center gap-1">
@@ -629,6 +641,7 @@ function TierForm({ cfg }: { cfg: AiConfigView }) {
               <p className="text-meta text-muted">{t('settings.redactHint')}</p>
             </div>
           </div>
+          <AiBudgetPrompt only="profiles" className="sm:col-span-2" />
         </div>
         {save.error && !serverCap ? <div className="mt-3"><ActionError error={save.error} /></div> : null}
         <div className="mt-4"><Button type="submit" variant="primary" disabled={!admin} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('common:save')}</Button></div>

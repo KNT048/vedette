@@ -42,7 +42,7 @@ var ErrProfileHeld = errors.New("ai: other AI calls in flight are holding the re
 type MeterConfig struct {
 	Clock     func() time.Time
 	Location  *time.Location
-	GlobalCap int // the shared monthly budget in tokens
+	GlobalCap int // the shared monthly budget in tokens; 0 = unlimited
 	Tier      Tier
 }
 
@@ -99,8 +99,8 @@ func (m *Meter) set(t Tier, capTokens int) error {
 	if !t.Valid() {
 		return fmt.Errorf("ai: unknown token level %q", t)
 	}
-	if !ValidMonthlyBudget(capTokens) {
-		return fmt.Errorf("ai: the monthly token budget must be a whole number from %d to %d", MinMonthlyBudget, MaxMonthlyBudget)
+	if capTokens != 0 && !ValidMonthlyBudget(capTokens) {
+		return fmt.Errorf("ai: the monthly token budget must be a whole number of at least %d, or 0 (unlimited)", MinMonthlyBudget)
 	}
 	m.tier, m.cap = t, capTokens
 	return nil
@@ -174,7 +174,7 @@ func (m *Meter) UsedUp() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.roll()
-	return m.total >= m.cap
+	return m.cap > 0 && m.total >= m.cap
 }
 
 // Reached reports that the tokens already spent this month are at least pct % of the shared budget (holds not counted).
@@ -182,10 +182,11 @@ func (m *Meter) Reached(pct int) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.roll()
-	return int64(m.total)*100 >= int64(m.cap)*int64(pct)
+	return m.cap > 0 && int64(m.total)*100 >= int64(m.cap)*int64(pct)
 }
 
-func (m *Meter) exhausted() bool { return satAdd(m.total, m.pending) >= m.cap }
+// exhausted: the shared budget (none when unlimited) is used up, counting the holds of calls in flight.
+func (m *Meter) exhausted() bool { return m.cap > 0 && satAdd(m.total, m.pending) >= m.cap }
 
 func satAdd(a, b int) int {
 	if b > 0 && a > math.MaxInt-b {
@@ -215,7 +216,7 @@ func (m *Meter) Reserve(profileID string, profileCap, estimate int) (*Reservatio
 	defer m.mu.Unlock()
 	m.roll()
 	switch {
-	case m.total >= m.cap:
+	case m.cap > 0 && m.total >= m.cap:
 		return nil, ErrCapped
 	case m.exhausted():
 		return nil, ErrBudgetHeld

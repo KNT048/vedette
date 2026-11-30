@@ -205,7 +205,10 @@ func (b BudgetView) pct() int {
 // budgets lists the box's budget and every profile's, with this month's use from the meter.
 func (s *Service) budgets() []BudgetView {
 	sn := s.snap.Load()
-	out := []BudgetView{{Scope: "box", Used: s.meter.Used(), Budget: sn.cfg.MonthlyBudget}}
+	var out []BudgetView
+	if !sn.cfg.Unlimited() { // an unlimited box has no budget to warn about; its profiles' own limits still do
+		out = append(out, BudgetView{Scope: "box", Used: s.meter.Used(), Budget: sn.cfg.MonthlyBudget})
+	}
 	for _, p := range sn.profiles {
 		if p.MonthlyBudget <= 0 { // no own limit: the box's budget is the only one
 			continue

@@ -160,9 +160,9 @@ func (s *Service) Suggestion(internalOnly bool) AssignmentsView {
 type ConfigView struct {
 	Configured    bool            `json:"configured"`
 	Tier          Tier            `json:"tier"`
-	MonthlyBudget int             `json:"monthly_budget"`
-	MonthUsed     int             `json:"month_used"` // tokens this month, all profiles
-	RenewsOn      string          `json:"renews_on"`  // the local date the budgets start again (YYYY-MM-DD)
+	MonthlyBudget *int            `json:"monthly_budget"` // null = unlimited
+	MonthUsed     int             `json:"month_used"`     // tokens this month, all profiles
+	RenewsOn      string          `json:"renews_on"`      // the local date the budgets start again (YYYY-MM-DD)
 	RedactPII     bool            `json:"redact_pii"`
 	TierEstimates map[Tier]*int   `json:"tier_estimates"`
 	JobsReady     map[string]bool `json:"jobs_ready"`
@@ -180,7 +180,7 @@ type ConfigView struct {
 // Config returns the settings. Tier is the configured level (the monthly budget never lowers it).
 func (s *Service) Config(ctx context.Context) ConfigView {
 	sn := s.snap.Load()
-	v := ConfigView{Tier: s.meter.Tier(), MonthlyBudget: sn.cfg.MonthlyBudget, MonthUsed: s.meter.Used(), RenewsOn: s.meter.Renews().Format("2006-01-02"), RedactPII: s.redactPII(),
+	v := ConfigView{Tier: s.meter.Tier(), MonthlyBudget: budgetOrNil(sn.cfg.MonthlyBudget), MonthUsed: s.meter.Used(), RenewsOn: s.meter.Renews().Format("2006-01-02"), RedactPII: s.redactPII(),
 		TierEstimates: map[Tier]*int{}, JobsReady: make(map[string]bool, len(Jobs()))}
 	for _, p := range sn.profiles {
 		v.Configured = v.Configured || p.Usable()

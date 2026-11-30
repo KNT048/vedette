@@ -384,10 +384,72 @@ func TestTheBudgetThatStopsTheAIIsTheOneNamedAndRaised(t *testing.T) {
 			t.Fatalf("own limit after removing it = %v, want null", m["monthly_budget"])
 		}
 	}
-	// A new profile without a limit in the request has none; an own limit outside 1,000 to 150,000,000 is refused.
+	// A new profile without a limit in the request has none; an own limit of 0 is refused (none is null).
 	added := a.addProfile(strings.Replace(internalBody("Local"), `,"monthly_budget":300000`, ``, 1))
 	if added["monthly_budget"] != nil {
 		t.Fatalf("a new profile without a limit got %v", added["monthly_budget"])
 	}
-	a.want("POST", "/ai/profiles", "admin", strings.Replace(internalBody("Local 2"), `"monthly_budget":300000`, `"monthly_budget":999`, 1), 400, "invalid")
+	a.want("POST", "/ai/profiles", "admin", strings.Replace(internalBody("Local 2"), `"monthly_budget":300000`, `"monthly_budget":0`, 1), 400, "invalid") // none is null
+}
+
+// An administrator sets any budget, however large, or none: an unlimited box stops and warns about nothing for its own budget (only
+// the providers' limits apply), still counts every token, and lets the automatic research run on its daily number of calls alone. A
+// profile's own limit still stops that profile's jobs on an unlimited box. The setting survives a restart and is stored so that a
+// release before unlimited budgets reads a valid budget.
+func TestAnyBudgetOrUnlimited(t *testing.T) {
+	a := newAPI(t)
+	huge := `{"tier":"med","monthly_budget":5000000000000,"redact_pii":true}` // five trillion tokens
+	if got := a.want("PUT", "/ai/config", "admin", huge, 200, ""); got["monthly_budget"] != float64(5_000_000_000_000) {
+		t.Fatalf("a very large budget = %v", got["monthly_budget"])
+	}
+	id := a.addProfile(strings.Replace(cloudBody("Claude", keyA), `"monthly_budget":60000`, `"monthly_budget":1000`, 1))["id"].(string)
+	a.want("PUT", "/ai/assignments", "admin", assignBody(false, map[string][2]string{"explain-finding": {id, ""}}), 200, "")
+	a.fake.setAnswer(goodExplain)
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":1000,"redact_pii":true}`, 200, "")
+	a.fake.setUsage(1200, 300)
+	a.explain("CVE-2022-27593", 200, "")
+	// Unlimited: the box's budget is gone (null), the meter still counts the 1,500 tokens.
+	got := a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true}`, 200, "")
+	if got["monthly_budget"] != nil || got["month_used"] != float64(1500) {
+		t.Fatalf("unlimited = %v, used %v", got["monthly_budget"], got["month_used"])
+	}
+	if u := a.want("GET", "/ai/usage", "viewer", "", 200, ""); u["monthly_budget"] != nil {
+		t.Fatalf("usage budget = %v", u["monthly_budget"])
+	}
+	// ... the profile's own limit of 1,000, spent, still stops its jobs, and says so
+	a.facts.mu.Lock()
+	a.facts.assets["CVE-2022-27593"][0].Name += "+"
+	a.facts.mu.Unlock()
+	m := a.explain("CVE-2022-27593", 429, "budget_reached")
+	if msg, _ := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "own monthly limit of 1,000 tokens") {
+		t.Fatalf("the profile limit on an unlimited box: %s", msg)
+	}
+	// ... without it, nothing stops a call: the box is far past what any budget it had would allow
+	a.want("PUT", "/ai/profiles/"+id, "admin", strings.Replace(noKey(cloudBody("Claude", keyA)), `"monthly_budget":60000`, `"monthly_budget":null`, 1), 200, "")
+	a.fake.setUsage(50_000, 10_000)
+	for i := range 3 {
+		a.facts.mu.Lock()
+		a.facts.assets["CVE-2022-27593"][0].Name += fmt.Sprint(i)
+		a.facts.mu.Unlock()
+		a.explain("CVE-2022-27593", 200, "")
+	}
+	// ... the budget watch has no box budget to warn about, and the research has no share to use up
+	var alerts []sentAlert
+	if err := budgetWatch(t, a, &alerts)(a.ctx()); err != nil || len(alerts) != 0 {
+		t.Fatalf("alerts on an unlimited box = %v %v", alerts, err)
+	}
+	if a.svc.ResearchShareUsed(a.ctx()) {
+		t.Fatal("the research share is used up on an unlimited box")
+	}
+	// ... and the setting survives a restart, stored with a budget an earlier release reads (150,000,000, its highest)
+	if back := newAPIOver(a.env).want("GET", "/ai/config", "viewer", "", 200, ""); back["monthly_budget"] != nil {
+		t.Fatalf("after restart = %v", back["monthly_budget"])
+	}
+	var raw string
+	if err := a.db.Reader().QueryRowContext(a.ctx(), `SELECT value FROM ai_setting WHERE key = 'config'`).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(raw, `"budget":0`) || !strings.Contains(raw, `"monthly_budget":150000000`) {
+		t.Fatalf("stored config = %s", raw)
+	}
 }

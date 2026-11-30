@@ -1546,8 +1546,9 @@ type AiGetAiConfigOK struct {
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
-	// % until it renews or is raised.
-	MonthlyBudget int `json:"monthly_budget"`
+	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
+	// providers' own limits apply; tokens are still counted.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	// The automatic reading's AI calls so far today (box time zone).
 	ReadsToday int  `json:"reads_today"`
 	RedactPii  bool `json:"redact_pii"`
@@ -1561,7 +1562,8 @@ type AiGetAiConfigOK struct {
 	// strong profile only.
 	ResearchMode AiGetAiConfigOKResearchMode `json:"research_mode"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Research deeper" is held only by the budget itself.
+	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
+	// is no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
 	ResearchUsedMonth int                 `json:"research_used_month"`
@@ -1596,7 +1598,7 @@ func (s *AiGetAiConfigOK) GetMonthUsed() int {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiGetAiConfigOK) GetMonthlyBudget() int {
+func (s *AiGetAiConfigOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -1671,7 +1673,7 @@ func (s *AiGetAiConfigOK) SetMonthUsed(val int) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiGetAiConfigOK) SetMonthlyBudget(val int) {
+func (s *AiGetAiConfigOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -3708,9 +3710,9 @@ type AiGetAiProfilesOKItemsItem struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiGetAiProfilesOKItemsItemLocation `json:"location"`
 	Model    string                             `json:"model"`
-	// The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch
-	// to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget
-	// limits it (150,000,000, the highest box budget, reads as null).
+	// The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop
+	// with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or
+	// only the provider's limits when the box is unlimited.
 	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
@@ -4606,8 +4608,9 @@ type AiGetAiUsageOK struct {
 	BySkill    []AiGetAiUsageOKBySkillItem    `json:"by_skill"`
 	Downgrades []AiGetAiUsageOKDowngradesItem `json:"downgrades"`
 	// This calendar month in the box time zone: what the budget counts.
-	Month         AiGetAiUsageOKMonth `json:"month"`
-	MonthlyBudget float64             `json:"monthly_budget"`
+	Month AiGetAiUsageOKMonth `json:"month"`
+	// Null = unlimited.
+	MonthlyBudget NilFloat64          `json:"monthly_budget"`
 	Tier          AiGetAiUsageOKTier  `json:"tier"`
 	Today         AiGetAiUsageOKToday `json:"today"`
 }
@@ -4628,7 +4631,7 @@ func (s *AiGetAiUsageOK) GetMonth() AiGetAiUsageOKMonth {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiGetAiUsageOK) GetMonthlyBudget() float64 {
+func (s *AiGetAiUsageOK) GetMonthlyBudget() NilFloat64 {
 	return s.MonthlyBudget
 }
 
@@ -4658,7 +4661,7 @@ func (s *AiGetAiUsageOK) SetMonth(val AiGetAiUsageOKMonth) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiGetAiUsageOK) SetMonthlyBudget(val float64) {
+func (s *AiGetAiUsageOK) SetMonthlyBudget(val NilFloat64) {
 	s.MonthlyBudget = val
 }
 
@@ -8551,9 +8554,9 @@ type AiPostAiProfilesOK struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPostAiProfilesOKLocation `json:"location"`
 	Model    string                     `json:"model"`
-	// The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch
-	// to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget
-	// limits it (150,000,000, the highest box budget, reads as null).
+	// The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop
+	// with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or
+	// only the provider's limits when the box is unlimited.
 	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
@@ -8895,7 +8898,7 @@ type AiPostAiProfilesReq struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPostAiProfilesReqLocation `json:"location"`
 	Model    string                      `json:"model"`
-	// The profile's own monthly limit; null or missing = none (the box's budget alone).
+	// The profile's own monthly limit, any whole number of tokens; null or missing = none.
 	MonthlyBudget OptNilInt `json:"monthly_budget"`
 	Name          string    `json:"name"`
 }
@@ -10021,8 +10024,9 @@ type AiPutAiConfigOK struct {
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
 	// Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100
-	// % until it renews or is raised.
-	MonthlyBudget int `json:"monthly_budget"`
+	// % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the
+	// providers' own limits apply; tokens are still counted.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	// The automatic reading's AI calls so far today (box time zone).
 	ReadsToday int  `json:"reads_today"`
 	RedactPii  bool `json:"redact_pii"`
@@ -10036,7 +10040,8 @@ type AiPutAiConfigOK struct {
 	// strong profile only.
 	ResearchMode AiPutAiConfigOKResearchMode `json:"research_mode"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Research deeper" is held only by the budget itself.
+	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
+	// is no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
 	ResearchUsedMonth int                 `json:"research_used_month"`
@@ -10071,7 +10076,7 @@ func (s *AiPutAiConfigOK) GetMonthUsed() int {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiConfigOK) GetMonthlyBudget() int {
+func (s *AiPutAiConfigOK) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -10146,7 +10151,7 @@ func (s *AiPutAiConfigOK) SetMonthUsed(val int) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiConfigOK) SetMonthlyBudget(val int) {
+func (s *AiPutAiConfigOK) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -10363,8 +10368,9 @@ type AiPutAiConfigReq struct {
 	// Absent: unchanged.
 	AutoRead OptBool `json:"auto_read"`
 	// Absent: unchanged.
-	DailyReads    OptInt `json:"daily_reads"`
-	MonthlyBudget int    `json:"monthly_budget"`
+	DailyReads OptInt `json:"daily_reads"`
+	// Any whole number of tokens; null = unlimited.
+	MonthlyBudget NilInt `json:"monthly_budget"`
 	RedactPii     bool   `json:"redact_pii"`
 	// Absent: unchanged.
 	ResearchMode OptAiPutAiConfigReqResearchMode `json:"research_mode"`
@@ -10384,7 +10390,7 @@ func (s *AiPutAiConfigReq) GetDailyReads() OptInt {
 }
 
 // GetMonthlyBudget returns the value of MonthlyBudget.
-func (s *AiPutAiConfigReq) GetMonthlyBudget() int {
+func (s *AiPutAiConfigReq) GetMonthlyBudget() NilInt {
 	return s.MonthlyBudget
 }
 
@@ -10419,7 +10425,7 @@ func (s *AiPutAiConfigReq) SetDailyReads(val OptInt) {
 }
 
 // SetMonthlyBudget sets the value of MonthlyBudget.
-func (s *AiPutAiConfigReq) SetMonthlyBudget(val int) {
+func (s *AiPutAiConfigReq) SetMonthlyBudget(val NilInt) {
 	s.MonthlyBudget = val
 }
 
@@ -12090,9 +12096,9 @@ type AiPutAiProfilesIDOK struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPutAiProfilesIDOKLocation `json:"location"`
 	Model    string                      `json:"model"`
-	// The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch
-	// to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget
-	// limits it (150,000,000, the highest box budget, reads as null).
+	// The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop
+	// with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or
+	// only the provider's limits when the box is unlimited.
 	MonthlyBudget NilInt `json:"monthly_budget"`
 	Name          string `json:"name"`
 	Usable        bool   `json:"usable"`
@@ -12434,7 +12440,7 @@ type AiPutAiProfilesIDReq struct {
 	// Internal = runs inside the company network, data never leaves it; cloud = cloud provider.
 	Location AiPutAiProfilesIDReqLocation `json:"location"`
 	Model    string                       `json:"model"`
-	// The profile's own monthly limit; null or missing = none (the box's budget alone).
+	// The profile's own monthly limit, any whole number of tokens; null or missing = none.
 	MonthlyBudget OptNilInt `json:"monthly_budget"`
 	Name          string    `json:"name"`
 }

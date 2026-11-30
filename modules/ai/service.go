@@ -32,8 +32,10 @@ const MaxProfiles = 12
 
 // Settings are the shared token settings (`ai_setting` key config, INV-4).
 type Settings struct {
-	Tier          Tier `json:"tier"`
-	MonthlyBudget int  `json:"monthly_budget"`
+	Tier Tier `json:"tier"`
+	// MonthlyBudget is the box's monthly budget in tokens; 0 = unlimited (only the providers' own limits apply). Stored as "budget";
+	// "monthly_budget" keeps the value a release before unlimited budgets reads (legacyBudget), see MarshalJSON.
+	MonthlyBudget int  `json:"-"`
 	RedactPII     bool `json:"redact_pii"`
 	// AutoReadOff switches off the automatic reading of vendor advisories for possible findings after each match pass (on by default,
 	// so a box saved before it existed reads them); a person's "Check with AI" still runs.
@@ -45,6 +47,41 @@ type Settings struct {
 	// ResearchShare is the percent of the monthly budget the automatic research may spend (0: DefaultResearchShare).
 	ResearchShare int `json:"research_share,omitempty"`
 }
+
+// settingsJSON is Settings as stored, without its methods.
+type settingsJSON Settings
+
+// MarshalJSON stores the budget twice: exactly ("budget", 0 = unlimited) and as a release before unlimited budgets reads it
+// ("monthly_budget", within its range), so a rollback starts with a valid setting.
+func (s Settings) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct { //nolint:wrapcheck // encoding/json's own error
+		settingsJSON
+		Budget int `json:"budget"`
+		Legacy int `json:"monthly_budget"`
+	}{settingsJSON(s), s.MonthlyBudget, legacyBudget(s.MonthlyBudget)})
+}
+
+// UnmarshalJSON reads "budget", or "monthly_budget" from a setting saved before unlimited budgets.
+func (s *Settings) UnmarshalJSON(b []byte) error {
+	var v struct {
+		settingsJSON
+		Budget *int `json:"budget"`
+		Legacy int  `json:"monthly_budget"`
+	}
+	v.settingsJSON = settingsJSON(*s)
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err //nolint:wrapcheck // encoding/json's own error
+	}
+	*s = Settings(v.settingsJSON)
+	s.MonthlyBudget = v.Legacy
+	if v.Budget != nil {
+		s.MonthlyBudget = *v.Budget
+	}
+	return nil
+}
+
+// Unlimited says the box has no monthly budget: nothing is stopped by it, nothing warns about it, the tokens are still counted.
+func (s Settings) Unlimited() bool { return s.MonthlyBudget == 0 }
 
 // The automatic reading's calls a day: the default and the range an administrator may set.
 const (
@@ -78,8 +115,8 @@ func (s Settings) validate() error {
 	if !s.Tier.Valid() {
 		return perr("invalid_tier", "Pick a tier: minimum, medium or maximum.")
 	}
-	if !ValidMonthlyBudget(s.MonthlyBudget) {
-		return perr("invalid_cap", "The monthly AI budget must be a whole number of tokens from %d to %d.", MinMonthlyBudget, MaxMonthlyBudget)
+	if s.MonthlyBudget != 0 && !ValidMonthlyBudget(s.MonthlyBudget) {
+		return perr("invalid_cap", "The monthly AI budget must be a whole number of tokens of at least 1, or unlimited.")
 	}
 	if s.DailyReads < 0 || s.DailyReads > MaxDailyReads {
 		return perr("invalid_daily_reads", "The automatic reads a day must be a whole number from 1 to %d.", MaxDailyReads)
@@ -401,7 +438,7 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 		return nil, err
 	}
 
-	prof, err := q.QueryContext(ctx, `SELECT id, name, kind, api_style, base_url, model, secret_id, key_last4, location, monthly_budget FROM ai_profile ORDER BY rowid`)
+	prof, err := q.QueryContext(ctx, `SELECT id, name, kind, api_style, base_url, model, secret_id, key_last4, location, own_limit FROM ai_profile ORDER BY rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("profiles: %w", err)
 	}
@@ -409,16 +446,17 @@ func (s *Service) load(ctx context.Context) (*snapshot, error) {
 		p        Profile
 		secretID sql.NullString
 		last4    sql.NullString
+		limit    sql.NullInt64
 	}
 	var raws []raw
 	for prof.Next() {
 		var r raw
 		var style, loc string
-		if err := prof.Scan(&r.p.ID, &r.p.Name, &r.p.Kind, &style, &r.p.BaseURL, &r.p.Model, &r.secretID, &r.last4, &loc, &r.p.MonthlyBudget); err != nil {
+		if err := prof.Scan(&r.p.ID, &r.p.Name, &r.p.Kind, &style, &r.p.BaseURL, &r.p.Model, &r.secretID, &r.last4, &loc, &r.limit); err != nil {
 			_ = prof.Close()
 			return nil, fmt.Errorf("profiles: %w", err)
 		}
-		r.p.APIStyle, r.p.Location, r.p.MonthlyBudget = provider.APIStyle(style), Location(loc), readOwnLimit(r.p.MonthlyBudget) // the ceiling: no own limit
+		r.p.APIStyle, r.p.Location, r.p.MonthlyBudget = provider.APIStyle(style), Location(loc), int(r.limit.Int64) // NULL: no own limit
 		raws = append(raws, r)
 	}
 	if err := prof.Err(); err != nil {

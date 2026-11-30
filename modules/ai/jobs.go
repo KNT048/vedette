@@ -99,14 +99,35 @@ func (t Tier) EstimatePerDay() (tokens int, ok bool) {
 	return 0, false
 }
 
-// Monthly budget limits in tokens (INV-4, PRE-3): the old daily range times 30, so a box that kept its daily cap keeps the
-// same allowance over a month (migration 0009).
+// Monthly budgets in tokens (INV-4, PRE-3). An administrator sets any whole number of tokens, or none: the box's budget may be
+// unlimited (0 in Settings, null on the API) and a profile may have no own limit (0, null), and then only the provider's own limits
+// apply. MaxMonthlyBudget only keeps a number exact everywhere it goes (a JSON number in the browser), so it is no cap anyone meets.
 const (
-	MinMonthlyBudget = 1_000
-	MaxMonthlyBudget = 150_000_000
-	// DefaultMonthlyBudget is the shared budget of a fresh box and the budget a new profile form starts with.
+	MinMonthlyBudget = 1
+	MaxMonthlyBudget = 1<<53 - 1
+	// DefaultMonthlyBudget is the shared budget of a fresh box and the limit a profile form offers when one is switched on.
 	DefaultMonthlyBudget = 6_000_000
+	// legacyMaxBudget is the highest budget a release before unlimited budgets reads; what this release stores for those releases
+	// (legacyBudget) stays within it, so a rollback reads a valid value.
+	legacyMinBudget = 1_000
+	legacyMaxBudget = 150_000_000
 )
 
-// ValidMonthlyBudget reports whether n is allowed as the shared or a per-profile monthly token budget.
+// ValidMonthlyBudget reports whether n is allowed as a set shared budget or a set per-profile limit (0, none, is checked apart).
 func ValidMonthlyBudget(n int) bool { return n >= MinMonthlyBudget && n <= MaxMonthlyBudget }
+
+// budgetOrNil is a budget as the API shows it: null for unlimited (0).
+func budgetOrNil(n int) *int {
+	if n <= 0 {
+		return nil
+	}
+	return &n
+}
+
+// legacyBudget is n as a release before unlimited budgets can read it: none (0) or more than it reads is its highest budget.
+func legacyBudget(n int) int {
+	if n <= 0 || n > legacyMaxBudget {
+		return legacyMaxBudget
+	}
+	return max(n, legacyMinBudget)
+}

@@ -78,7 +78,7 @@ export function audit(action: string, target: string, detail?: string) {
 }
 
 // BYOK AI (S-AI-1/4): the shared configuration and token gauge; the ai module owns the UI/endpoints; other modules read it to know whether "Ask my AI" is usable.
-export interface AiConfig { configured: boolean; provider: 'anthropic' | 'openai' | 'gemini' | 'openai-compatible'; base_url: string; model: string; key_last4: string | null; tier: 'min' | 'med' | 'max'; monthly_budget: number; redact_pii: boolean }
+export interface AiConfig { configured: boolean; provider: 'anthropic' | 'openai' | 'gemini' | 'openai-compatible'; base_url: string; model: string; key_last4: string | null; tier: 'min' | 'med' | 'max'; /** null = unlimited */ monthly_budget: number | null; redact_pii: boolean }
 export const aiConfigStore = collection<AiConfig>('ai_config', () => ({ configured: true, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: '7Qk2', tier: 'med', monthly_budget: 1_800_000, redact_pii: true }),
   () => ({ configured: false, provider: 'anthropic', base_url: 'https://api.anthropic.com', model: '', key_last4: null, tier: 'min', monthly_budget: 300_000, redact_pii: true }))
 export interface AiRun { id: string; ts: string; skill: string; model: string; tokens_in: number; tokens_out: number; status: 'ok' | 'schema_error' | 'capped' | 'failed'; target?: string; /** The name of the AI profile that answered (added later, optional) */ profile?: string; /** true when the primary profile failed, was over its cap or was not allowed, so the fallback profile ran */ fallback?: boolean }

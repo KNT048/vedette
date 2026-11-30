@@ -791,21 +791,44 @@ describe('ai: settings, job routing and privacy rule', () => {
 })
 
 describe('ai: settings, token level and global cap (S-AI-4)', () => {
-  it('changes level and cap, saves; a cap outside the range is caught at the field', async () => {
+  it('changes level and cap, saves; any whole number is a budget, however large; a cap that is not one is caught at the field', async () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const cap = await screen.findByLabelText('Monthly AI budget for all profiles together (tokens)')
     await userEvent.clear(cap)
-    await userEvent.type(cap, '50')
+    await userEvent.type(cap, '0')
     await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('The budget must be a whole number from 1,000 to 150,000,000.')).toBeInTheDocument()
+    expect(await screen.findByText('The budget must be a whole number of tokens, at least 1.')).toBeInTheDocument()
     expect(cap).toBeInvalid()
     await userEvent.clear(cap)
-    await userEvent.type(cap, '90000')
+    await userEvent.type(cap, '5000000000000') // five trillion: no upper bound
     await userEvent.click(screen.getByRole('radio', { name: /Maximum/ }))
     await userEvent.click(screen.getByRole('switch', { name: 'Mask personal information before sending' }))
     await userEvent.click(within(screen.getByRole('form', { name: 'Token level' })).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 90000, redact_pii: false }))
+    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 5_000_000_000_000, redact_pii: false }))
+  })
+  it('unlimited: the switch off saves no budget; nothing warns or stops for it, the tokens are still counted and the provider is named as the limit', async () => {
+    sessionStore.set({ userId: 'u-admin' })
+    aiConfigStore.update((c) => ({ ...c, monthly_budget: 1000 }))
+    aiRunsStore.set([])
+    spend(5000) // far past a budget of 1,000
+    const user = userEvent.setup()
+    const v = renderUi(<AiSettings />)
+    await v.ready
+    const form = await screen.findByRole('form', { name: 'Token level' })
+    await user.click(within(form).getByRole('switch', { name: "Limit the AI's tokens each month" }))
+    expect(within(form).queryByLabelText('Monthly AI budget for all profiles together (tokens)')).toBeNull()
+    expect(within(form).getByText(/^Unlimited: Vedette stops nothing; only your AI provider's own limits apply/)).toBeInTheDocument()
+    await user.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(aiConfigStore.get().monthly_budget).toBeNull())
+    v.unmount()
+    renderApp('/')
+    expect(await screen.findByRole('search')).toBeInTheDocument()
+    expect(screen.queryByText(/This month's AI budget/)).toBeNull()
+    expect((await api('/ai/cve/CVE-2022-27593/news', { method: 'POST' })).status).toBe(200) // nothing stops it
+    renderApp('/assistant?tab=usage')
+    expect(await screen.findByText(/No monthly budget: Vedette stops nothing for it, only your AI provider's own limits apply/)).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar', { name: /tokens/i })).toBeNull()
   })
   it('research of CVEs: on by default with its calls a day; off and a new number are saved; out of range is caught', async () => {
     const v = renderUi(<AiSettings />)

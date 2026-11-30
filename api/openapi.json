@@ -1657,10 +1657,17 @@
                       ]
                     },
                     "monthly_budget": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised"
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the providers' own limits apply; tokens are still counted"
                     },
                     "month_used": {
                       "type": "integer",
@@ -1763,7 +1770,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "research_used_month": {
                       "type": "integer",
@@ -1870,9 +1877,17 @@
                     ]
                   },
                   "monthly_budget": {
-                    "type": "integer",
-                    "minimum": 1000,
-                    "maximum": 150000000
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Any whole number of tokens; null = unlimited"
                   },
                   "redact_pii": {
                     "type": "boolean"
@@ -1934,10 +1949,17 @@
                       ]
                     },
                     "monthly_budget": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised"
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Shared monthly token budget, summed across all profiles: warning at 80 %, every AI job stops at 100 % until it renews or is raised. null = unlimited: nothing is stopped or warned by it, only the providers' own limits apply; tokens are still counted"
                     },
                     "month_used": {
                       "type": "integer",
@@ -2040,7 +2062,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "research_used_month": {
                       "type": "integer",
@@ -5298,7 +5320,7 @@
                                 "type": "null"
                               }
                             ],
-                            "description": "The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"
+                            "description": "The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or only the provider's limits when the box is unlimited"
                           },
                           "usable": {
                             "type": "boolean"
@@ -5443,12 +5465,12 @@
                     "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                   },
                   "monthly_budget": {
-                    "description": "The profile's own monthly limit; null or missing = none (the box's budget alone)",
+                    "description": "The profile's own monthly limit, any whole number of tokens; null or missing = none",
                     "anyOf": [
                       {
                         "type": "integer",
-                        "minimum": 1000,
-                        "maximum": 150000000
+                        "minimum": 1,
+                        "maximum": 9007199254740991
                       },
                       {
                         "type": "null"
@@ -5538,7 +5560,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"
+                      "description": "The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or only the provider's limits when the box is unlimited"
                     },
                     "usable": {
                       "type": "boolean"
@@ -5756,12 +5778,12 @@
                     "description": "internal = runs inside the company network, data never leaves it; cloud = cloud provider"
                   },
                   "monthly_budget": {
-                    "description": "The profile's own monthly limit; null or missing = none (the box's budget alone)",
+                    "description": "The profile's own monthly limit, any whole number of tokens; null or missing = none",
                     "anyOf": [
                       {
                         "type": "integer",
-                        "minimum": 1000,
-                        "maximum": 150000000
+                        "minimum": 1,
+                        "maximum": 9007199254740991
                       },
                       {
                         "type": "null"
@@ -5851,7 +5873,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "The profile's own monthly token limit, below the box's shared budget; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached. null = no own limit: only the box's budget limits it (150,000,000, the highest box budget, reads as null)"
+                      "description": "The profile's own monthly token limit; when used up, its jobs switch to the fallback profile or stop with 429 budget_reached, whatever the box's budget. null = no own limit: the box's budget alone, or only the provider's limits when the box is unlimited"
                     },
                     "usable": {
                       "type": "boolean"
@@ -6880,7 +6902,11 @@
                       ]
                     },
                     "monthly_budget": {
-                      "type": "number"
+                      "description": "null = unlimited",
+                      "type": [
+                        "number",
+                        "null"
+                      ]
                     },
                     "today": {
                       "type": "object",

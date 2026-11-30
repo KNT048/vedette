@@ -11,10 +11,11 @@ import { useAiConfig, useProfiles } from './api'
 export const budgetPct = (used: number, budget: number) => (budget > 0 ? Math.floor((used * 100) / budget) : 0)
 const tone = (pct: number) => (pct >= 100 ? 'font-medium text-danger' : pct >= 80 ? 'font-medium text-warn' : undefined)
 
-/** "1,234 of 6,000,000 tokens (0 %)", red at 100 %, amber from 80 % (S-AI-4); a profile without its own limit shows its use only. */
-export function BudgetUse({ used, budget }: { used: number; budget: number | null }) {
+/** "1,234 of 6,000,000 tokens (0 %)", red at 100 %, amber from 80 % (S-AI-4); without a budget (an unlimited box, a profile with no
+ *  own limit) its use only. */
+export function BudgetUse({ used, budget, of = 'profile' }: { used: number; budget: number | null; of?: 'box' | 'profile' }) {
   const { t } = useTranslation('ai')
-  if (budget == null) return <span>{t('budget.useNoLimit', { used: fmtNumber(used) })}</span>
+  if (budget == null) return <span>{t(of === 'box' ? 'budget.useUnlimited' : 'budget.useNoLimit', { used: fmtNumber(used) })}</span>
   const pct = budgetPct(used, budget)
   return <span className={tone(pct)}>{t('budget.use', { used: fmtNumber(used), budget: fmtNumber(budget), pct })}</span>
 }
@@ -33,8 +34,8 @@ function useBudgetLines(on: boolean, only?: 'profiles'): Line[] | null {
   const c = cfg.data
   const date = fmtDate(c.renews_on)
   const lines: Line[] = []
-  const box = budgetPct(c.month_used, c.monthly_budget)
-  if (box >= 80 && only !== 'profiles') {
+  const box = c.monthly_budget == null ? 0 : budgetPct(c.month_used, c.monthly_budget) // unlimited: nothing to warn about
+  if (box >= 80 && c.monthly_budget != null && only !== 'profiles') {
     const v = { used: fmtNumber(c.month_used), budget: fmtNumber(c.monthly_budget), pct: box, date }
     lines.push({ key: 'box', stop: box >= 100, title: t(box >= 100 ? 'budget.home.boxStopTitle' : 'budget.home.boxWarnTitle', v), body: t(box >= 100 ? 'budget.home.boxStop' : 'budget.home.boxWarn', v), info: t(box >= 100 ? 'budget.home.boxStopInfo' : 'budget.home.boxWarnInfo', v), to: '/settings/ai#ai-cap', action: t('budget.home.raise'), ask: t('budget.home.askAdmin') })
   }

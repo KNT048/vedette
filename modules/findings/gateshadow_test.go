@@ -237,6 +237,12 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		{"ranges with no start around a long-term line: past every row", "153.8.0", []Affected{upTo("115.31.0"), upTo("146.0"), row("116.0", "140.6.0")}, "not_affected", ""},
 		{"a range with no start beside the same bounded range: past every row", "4.0.1", []Affected{upTo("2.1.4"), row("2.0.0", "2.1.4")}, "not_affected", ""},
 		{"a range with no start inside the main line, a row above it: past every row", "12.1.0", []Affected{upTo("10.4.17"), row("10.0.0", "10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"a range with no start ending where the next row starts: past every row", "11.3.2", []Affected{upTo("11.0.0"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"a range with no start up to and with a release, a row from after it: past every row", "11.3.2", []Affected{{CPE: cpe, Range: VersionRange{EndIncl: "11.0.0"}}, {CPE: cpe, Range: VersionRange{StartExcl: "11.0.0", EndExcl: "11.2.9"}}}, "undecided", CauseLineNotStated},
+		{"a row with both starts beside a second line: past every row", "12.1.0", []Affected{row("10.0.0", "10.4.17"), {CPE: cpe, Range: VersionRange{StartIncl: "0", StartExcl: "11.0.0", EndExcl: "11.2.9"}}}, "undecided", CauseLineNotStated},
+		{"a row with two starts beside a range with no start: past every row", "12.1.0", []Affected{upTo("10.4.17"), {CPE: cpe, Range: VersionRange{StartIncl: "10.0.0", StartExcl: "11.0.0", EndExcl: "11.2.9"}}}, "undecided", CauseLineNotStated},
+		{"ranges ending at the next minor's first release: a later minor of the fix's major", "16.4.2", []Affected{row("16.0.0", "16.1.0"), row("17.0.0", "17.1.0")}, "undecided", CauseLineNotStated},
+		{"lines by major, two-number releases ending at the major's second release", "16.6", []Affected{row("16.0", "16.1"), row("17.0", "17.2")}, "not_affected", ""},
 		{"a range with no start over rows on two lines: past every row", "2.3.3", []Affected{upTo("2.2.2"), upTo("2.0.5"), row("2.1.0", "2.1.5"), row("2.2.0", "2.2.2")}, "undecided", CauseLineNotStated},
 		{"a range with no start ending at a row's start, a later row on the same line: past every row", "158.0.1", []Affected{row("143.0.7499.41", "143.0.7499.110"), row("143.0.7499.40", "143.0.7499.109"), {CPE: cpe, Range: VersionRange{EndIncl: "143.0.7499.40"}}}, "not_affected", ""},
 		// ranges that stay on their major's first minor line name minor lines, not majors
@@ -260,6 +266,9 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 	}
 	if got := fixEnd("8.19.19", []string{"v-next"}, true, false); got != "8.20" {
 		t.Errorf("only an unordered start: got %q", got)
+	}
+	if got := fixEnd("8.19.19", []string{"8.20-49.20"}, true, false); got != "8.19.19" {
+		t.Errorf("the fix's line and the next start cannot be ordered: the fix holds nowhere, got %q", got)
 	}
 }
 

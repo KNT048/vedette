@@ -57,4 +57,36 @@ func TestReconcile_AnUnchangedPassWritesNoQuestion(t *testing.T) {
 	if questions != 0 {
 		t.Errorf("an unchanged pass wrote %d question rows, want 0", questions)
 	}
+	// A row an older build wrote in another form (here a key this build no longer knows) is rewritten once, then left alone.
+	count := func() int {
+		t.Helper()
+		var n int
+		if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM test_writes WHERE tbl = 'question'`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(t.Context(), `UPDATE fnd_question SET detail = json_set(detail, '$.dropped_key', 1) WHERE rowid = (SELECT min(rowid) FROM fnd_question)`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(t.Context(), `DELETE FROM test_writes`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(time.Hour)
+	pass()
+	if n := count(); n != 1 {
+		t.Errorf("a pass over a row in an older form wrote %d question rows, want 1 (that row, once)", n)
+	}
+	e.advance(time.Hour)
+	pass()
+	if n := count(); n != 1 {
+		t.Errorf("the pass after it wrote %d more, want none", n-1)
+	}
+	var left int
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT COUNT(*) FROM fnd_question WHERE json_extract(detail, '$.dropped_key') IS NOT NULL`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("rows still holding the dropped key: %d (%v)", left, err)
+	}
 }

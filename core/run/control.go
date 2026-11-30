@@ -55,7 +55,7 @@ func (m *Manager) Stop(ctx context.Context, id, by, reason string) error {
 		c, ok := m.live[rid]
 		m.mu.Unlock()
 		if ok {
-			c(errStopAsked)
+			c.cancel(errStopAsked)
 			continue
 		}
 		// Nothing in this process executes it (its kind is not registered here): it ends now.

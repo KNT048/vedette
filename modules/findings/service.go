@@ -124,6 +124,7 @@ func (s *Service) write(ctx context.Context, fn func(tx *sql.Tx, now time.Time, 
 	var events []event
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		events = events[:0]
+		defer keepStatements(tx)()
 		return fn(tx, s.now().UTC().Truncate(time.Millisecond), func(name string, payload any) { events = append(events, event{name, payload}) })
 	})
 	if err != nil {
@@ -348,7 +349,7 @@ func (s *Service) List(ctx context.Context, assetID string) ([]Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.records(ctx, q, fs, "(?1 = '' OR f.asset_id = ?1)", assetID)
+	return s.records(ctx, q, fs, eqOrAll("f.asset_id", "?1", assetID), assetID)
 }
 
 // Finding returns one finding, or an error wrapping ErrNotFound.

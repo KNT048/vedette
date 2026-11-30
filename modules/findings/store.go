@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -246,7 +247,17 @@ func selectFindings(ctx context.Context, q querier, whereOrder string, args ...a
 
 // findingsOf returns the findings of one device, or of every device when assetID is "".
 func findingsOf(ctx context.Context, q querier, assetID string) ([]Finding, error) {
-	return queryFindings(ctx, q, `(?1 = '' OR asset_id = ?1)`, assetID)
+	return queryFindings(ctx, q, eqOrAll("asset_id", "?1", assetID), assetID)
+}
+
+// eqOrAll is the condition "col = param" when v is set, else one that holds for every row ("param = ”", which keeps the parameter
+// bound). SQLite plans a statement before it sees the value, so "(param = ” OR col = param)" reads the whole table even for one value:
+// every device of a match pass read every finding and question of the box (TestNoFilterReadsTheWholeTableForOneValue).
+func eqOrAll(col, param, v string) string {
+	if v == "" {
+		return param + " = ''"
+	}
+	return col + " = " + param
 }
 
 // writeFinding inserts a new finding or updates the row, and appends its events.
@@ -256,9 +267,9 @@ func writeFinding(ctx context.Context, tx *sql.Tx, f Finding, isNew bool, evs []
 		return err
 	}
 	if isNew {
-		_, err = tx.ExecContext(ctx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
+		err = execKept(ctx, tx, `INSERT INTO fnd_finding (`+findingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, args...)
 	} else {
-		_, err = tx.ExecContext(ctx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
+		err = execKept(ctx, tx, `UPDATE fnd_finding SET software_id = ?4, detected = ?5, basis = ?6, verified = ?7, range_origin = ?8,
 			matched_version = ?9, fix_kind = ?10, fix_version = ?11, fix_ref = ?12, fix_key = ?13, evidence = ?14, state = ?15, resolution = ?16,
 			via = ?17, resolved_by = ?18, resolved_at = ?19, note = ?20, accepted_until = ?21, from_version = ?22, to_version = ?23, urgency = ?24,
 			urgency_at = ?25, first_seen = ?26, last_seen = ?27, updated_at = ?28, fix_channel = ?29 WHERE id = ?1`, args...)
@@ -279,7 +290,7 @@ func insertEvents(ctx context.Context, tx *sql.Tx, evs []Event) error {
 		if string(d) != "{}" {
 			detail = string(d)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail) VALUES (?, ?, ?, ?, ?)`,
+		if err := execKept(ctx, tx, `INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail) VALUES (?, ?, ?, ?, ?)`,
 			e.FindingID, store.FormatTS(e.TS), e.Actor, string(e.Kind), detail); err != nil {
 			return fmt.Errorf("findings: inserting an event: %w", err)
 		}
@@ -367,7 +378,7 @@ func scanQuestion(s scanner) (Question, error) {
 
 // questionsOf returns the questions of one device, or of every device when assetID is "", the most CVEs first.
 func questionsOf(ctx context.Context, q querier, assetID string) ([]Question, error) {
-	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE (?1 = '' OR asset_id = ?1)
+	rows, err := q.QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question WHERE `+eqOrAll("asset_id", "?1", assetID)+`
 		ORDER BY asset_id, cves DESC, kind, ifnull(cve, ''), rowid`, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading questions: %w", err)
@@ -446,13 +457,16 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 				}
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
+			if sameQuestion(was, detail, q) {
+				continue // still holds as stored: no write (a pass rewrote every question of every device it matched)
+			}
+			if err := execKept(ctx, tx, `UPDATE fnd_question SET detail = ?, cves = ?, check_key = ? WHERE id = ?`, string(detail), q.Cves, q.CheckKey, was.ID); err != nil {
 				return fmt.Errorf("findings: updating a question: %w", err)
 			}
 			continue
 		}
 		q.ID, q.AskedAt = store.NewID("q"), now
-		if _, err := tx.ExecContext(ctx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		if err := execKept(ctx, tx, `INSERT INTO fnd_question (id, asset_id, software_id, cve, kind, detail, cves, asked_at, check_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			q.ID, assetID, nullString(q.SoftwareID), nullString(q.CVE), string(q.Kind), string(detail), q.Cves, store.FormatTS(now), q.CheckKey); err != nil {
 			return fmt.Errorf("findings: adding a question: %w", err)
 		}
@@ -461,11 +475,22 @@ func replaceQuestions(ctx context.Context, tx *sql.Tx, assetID string, qs []Ques
 		if keep[k] {
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_question WHERE id = ?`, q.ID); err != nil {
+		if err := execKept(ctx, tx, `DELETE FROM fnd_question WHERE id = ?`, q.ID); err != nil {
 			return fmt.Errorf("findings: removing a question: %w", err)
 		}
 	}
 	return nil
+}
+
+// sameQuestion says the stored question (was) already holds what the UPDATE would write: q's detail (encoded), count and check key.
+// The stored detail is compared as it reads back (decoded and encoded again): every reader decodes it, so a row that reads the same
+// is left as it is; any difference writes.
+func sameQuestion(was Question, detail []byte, q Question) bool {
+	if was.Cves != q.Cves || was.CheckKey != q.CheckKey {
+		return false
+	}
+	stored, err := json.Marshal(was.Detail)
+	return err == nil && bytes.Equal(stored, detail)
 }
 
 // answeredFor is the person's answer to CVE cve on software line sw that still applies to the line at version: the latest answered

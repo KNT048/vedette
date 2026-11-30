@@ -211,6 +211,7 @@ var seedsInvRows = map[string]bool{
 var checksInvRows = map[string]bool{
 	"../../modules/findings/selfcheck.go":         true,
 	"../../cmd/vedette/winrel_onedecider_test.go": true, // reads a seeded device's id back; writes go through the inventory service
+	"../../cmd/vedette/installsource_test.go":     true, // counts lines and readings; writes go through the inventory service
 }
 
 func TestContract_INV2_OnlyTheServiceWritesInvTables(t *testing.T) {

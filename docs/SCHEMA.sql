@@ -1392,6 +1392,13 @@ CREATE TABLE fnd_line_research (
 
 CREATE INDEX fnd_line_statement_line_ix ON fnd_line_statement (cve, product_key, line, record_hash, page_hash);
 
+CREATE TABLE fnd_overview_kept (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+    shape TEXT NOT NULL,
+    notify_on INTEGER NOT NULL CHECK (notify_on IN (0, 1)),
+    body TEXT NOT NULL CHECK (json_valid(body)),
+    generated_at TEXT NOT NULL);
+
 -- module mitigation
 
 CREATE TABLE mit_applied (

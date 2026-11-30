@@ -74,9 +74,14 @@ func (l storedLine) resolveBreak() string {
 
 // installBreak says which two readings of a line are of two known installations (installOf); "" when they are of one or none known.
 func (l storedLine) installBreak() string {
+	keys, sources, versions := make([]string, len(l.readings)), make([]string, len(l.readings)), make([]string, len(l.readings))
+	for i, rd := range l.readings {
+		keys[i], sources[i], versions[i] = installOf(rd.Source, rd.Packaged, rd.PkgSource, l.metas[i]), rd.PkgSource, rd.Version
+	}
+	settleKeys(keys, sources, versions)
 	first := ""
 	for i, rd := range l.readings {
-		k := installOf(rd.Source, rd.Packaged, l.metas[i])
+		k := keys[i]
 		switch {
 		case k == "" || k == first:
 		case first == "":

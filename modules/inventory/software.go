@@ -215,10 +215,11 @@ func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt strin
 		if agentSource(source) {
 			ev.meta = metaJSON(it.Meta)
 		}
-		id.install = installOf(source, packaged(it, source), ev.meta)
+		id.install = installOf(source, packaged(it, source), ps, ev.meta)
 		out = append(out, listed{id: id, reading: Reading{Source: source, Instance: inst, Display: display, Version: version, PkgVersion: pv, PkgSource: ps,
 			CPE: it.CPE, Packaged: packaged(it, source), Confidence: it.Confidence, FirstSeen: seenAt, SeenAt: seenAt}, ev: ev})
 	}
+	settlePackages(out)
 	type slot struct{ key, line, inst, install string }
 	versions := map[slot]map[string]bool{}
 	installs := map[slot]map[string]bool{} // product, train and instance -> the installations the list reads of it

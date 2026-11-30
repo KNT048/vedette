@@ -311,6 +311,7 @@ export function overview(): Overview {
     incidents: notifyOn ? openIncidents() : null,
     first_run_summary: null, // the sample box has sent no first-run summary
     generated_at: nowIso(),
+    stale: false,
   }
 }
 

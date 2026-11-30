@@ -79,8 +79,14 @@ detail is in its doc comment.
 - **INV-54** One `inv_software` row per installed software line: unique on (device, `product_key`, `line`, `install`); the id never
   changes (a version move is an update with a `version_changed` event). A line is one installation of its product and train
   (`install`, `installOf` in `installs.go`, from what an agent's reading stores: `distro` for the distribution's own package,
-  `repo:<host>` / `vendor:<name>` / `vendor` for a vendor's, `upstream` for a program outside any package, '' when not known: a
-  sensor, a scan, a person's entry, an agent that does not say who built its packages). Two builds of one product and train on one
+  `repo:<host>` / `vendor:<name>` / `vendor` for a vendor's, `upstream` for a program outside any package, `package:<source
+  package>` for an agent's package whose builder is not stated (osquery reads no apt archive: a package manager installs one version
+  of one package name at a time, so two source packages are two installations; source packages of one product and train at one
+  version are one, the smallest key, as are, in an agent's list, a binary whose source is not kept beside the one package of its
+  product and train; a source package whose builder another reading of the device states is that builder's installation, whatever
+  release each read: the box's own list reads the apt archive and osquery on the box does not, and the two are one line
+  (`settleKeys`, `builderLine`, `freeFor`); a line's builder key is kept when the build's builder stops being stated), '' when not
+  known: a sensor, a scan, a person's entry). Two builds of one product and train on one
   device are two lines, each with its readings, findings, history and fix; no build hides as a reading of another build's line. One
   rule chooses the line of every lookup by device, product and train (`lineOf`, `pickLine`). In an agent's list a build keeps its
   line by what it is, not by its release: an item goes first to the line where the same source's stored reading of the same build
@@ -100,7 +106,8 @@ detail is in its doc comment.
   another line already is goes into it), and `lifecycle.LineSplit` names the readings that moved and those left (findings moves the
   findings of the moved build, keeping their ids). A merge folds a line only into the other device's line of the same installation,
   or of none known (one target at most). Known limit: two agents on one device that name one build by two keys (`repo:<host>` and
-  `vendor:<name>`) give it two lines, each with its findings.
+  `vendor:<name>`) give it two lines, each with its findings. A vendor's build at the same upstream version as the distribution's under another package name is one item of the agent
+  (agent-intake joins the same product and version) and so one line.
   The selfchecks `inventory.one_line_per_installation` and `inventory.line_is_one_installation` hold it.
   `TestInstalls_*` (`installs_internal_test.go`), `cmd/vedette/installsplit_test.go`. Readings per source are `inv_software_reading`; history is the
   append-only `inv_software_event`. Removal is a state; a removed line is deleted after 400 days. Of a product whose trains install

@@ -349,6 +349,8 @@ export function HomeDashboard({ kevNotice, prompts }: { kevNotice: ReactNode; pr
       <Onboarding s={s} firstRun={firstRun} prompts={prompts} />
       {firstRun ? null : (
         <>
+          {/* the box answered with its kept counts while it counts newer ones (after a restart, a change of the findings) */}
+          {s.stale ? <p role="status" className="mb-2 text-meta text-muted">{t('dash.staleCounts', { time: fmtDateTime(s.generated_at) })}</p> : null}
           <Tiles o={s} noClaim={!!kevNotice} />
           <PossibleLine o={s} />
           <HeldLine o={s} />

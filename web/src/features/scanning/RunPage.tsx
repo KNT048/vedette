@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -18,9 +18,21 @@ import { RunBar, RunStateChip, useKindLabel, useStartedBy } from './RunParts'
 import { RunSteps, useStepsLine } from './RunSteps'
 import type { Run, RunDetail } from './types'
 import { RowTitle } from '@/components/common/ListParts'
+import { ScanReport } from '@/features/exposure/ScanReport'
 
 const link = 'text-accent underline-offset-4 hover:underline [overflow-wrap:anywhere]'
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** A part of a run page: its own section, or, under a report, folded (closed until opened) so the report leads the page. */
+function Part({ id, title, description, fold, children }: { id: string; title: string; description?: string; fold: boolean; children: ReactNode }) {
+  if (!fold) return <Section id={id} title={title} description={description}>{children}</Section>
+  return (
+    <details id={id} className="group mb-4 rounded-md border border-rule bg-surface">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-medium"><span>{title}</span>{description ? <span className="ml-2 font-normal text-muted">{description}</span> : null}</summary>
+      <div className="border-t border-rule">{children}</div>
+    </details>
+  )
+}
 
 /** Where a subject of a run (a device, a public target) has its own page; null for what has none (an address no device has yet). */
 function subjectHref(kind: string, id: string | null): string | null {
@@ -100,9 +112,12 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
   // addresses, so they are neither listed nor counted (the count can only leave out the ones among the items read).
   const items = r.items.filter((it) => it.subject_kind !== 'port')
   const itemsTotal = r.items_total - (r.items.length - items.length)
+  // an external scan's report leads its page (#1516); the steps, items and log fold below it. Read again when the run's state changes.
+  const report = r.kind === 'exposure_scan'
   return (
     <>
       <PageHeader breadcrumbs={crumbs} title={r.title} meta={`${kindLabel(r.kind)} · ${startedBy(r)}`} actions={<Actions r={r} />} stories={['S-SCAN-4']} />
+      {report ? <ScanReport key={r.status} runId={r.id} /> : null}
       <Card className="mb-6 grid gap-3">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <RunStateChip status={r.status} />
@@ -124,14 +139,14 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
         ]} />
       </Card>
       {r.steps.length > 1 || r.steps.some((s) => s.note) ? (
-        <Section id="run-steps" title={t('runs.steps')} description={stepsLine(r.steps)}>
+        <Part id="run-steps" title={t('runs.steps')} description={stepsLine(r.steps)} fold={report}>
           <Card flush>
             <RunSteps steps={r.steps} label={t('runs.stepsOf', { title: r.title })} />
           </Card>
-        </Section>
+        </Part>
       ) : null}
       {r.children.length ? (
-        <Section id="run-children" title={t('runs.children')}>
+        <Part id="run-children" title={t('runs.children')} fold={report}>
           <Card flush>
             <ul className="divide-y divide-rule">
               {r.children.map((c) => (
@@ -142,10 +157,10 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
               ))}
             </ul>
           </Card>
-        </Section>
+        </Part>
       ) : null}
       {items.length ? (
-        <Section id="run-items" title={t('runs.items', { count: itemsTotal })}>
+        <Part id="run-items" title={t('runs.items', { count: itemsTotal })} fold={report}>
           <Card flush>
             <ul className="divide-y divide-rule">
               {items.map((it) => {
@@ -163,7 +178,7 @@ function Body({ r, crumbs }: { r: RunDetail; crumbs: Crumb[] }) {
             </ul>
           </Card>
           {itemsTotal > items.length ? <p className="mt-2 text-meta text-muted">{t('runs.itemsFirst', { shown: fmtNumber(items.length), total: fmtNumber(itemsTotal) })}</p> : null}
-        </Section>
+        </Part>
       ) : null}
       {r.log.length ? (
         <details className="group rounded-md border border-rule bg-surface">

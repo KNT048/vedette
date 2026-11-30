@@ -26358,6 +26358,448 @@
         }
       }
     },
+    "/exposure/scans/{run_id}/report": {
+      "get": {
+        "operationId": "exposure_get_exposure_scans_run_id_report",
+        "summary": "The report of one external scan, kept with it when it ended: what opened and closed since the previous scan, the new issues, the risky services open to the Internet and the open issues. 404 not_found for an id that is not an external scan, 404 no_report while it runs, when it saved nothing or ran before reports were kept",
+        "tags": [
+          "exposure"
+        ],
+        "x-stories": [
+          "S-EXP-1"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run_id": {
+                      "type": "string"
+                    },
+                    "target_id": {
+                      "type": "string"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "surface",
+                        "deep"
+                      ]
+                    },
+                    "ended_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "done",
+                        "partial",
+                        "stopped",
+                        "failed"
+                      ],
+                      "description": "How the scan ended: partial = it did not check everything, so the report is not a clean result"
+                    },
+                    "outcome_reason": {
+                      "description": "Why it is not done",
+                      "type": "string"
+                    },
+                    "not_checked": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "description": "udp, ports, non_exploited, services, templates, cve, web, greenbone; a domain's surface (INV-27): wordlist (common names not tried: wildcard DNS), by_name (names on other public addresses: checked by name only), address_family (IPv6 not scanned), lookup (names whose address lookup got no answer: left as the last scan found them); names (only the chosen names were looked up: more than one scan lists); ct (the certificate-transparency search did not answer: the names earlier scans listed were scanned instead); deep (the deep scan of the names' addresses: the cap, needs the domain fence, private addresses, a refused re-check)"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "What the scan did not check and why (at most 50)"
+                    },
+                    "baseline": {
+                      "type": "boolean",
+                      "description": "The target's first scan: nothing is new or closed since a previous one"
+                    },
+                    "open_services": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "new_services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "where": {
+                            "type": "string",
+                            "description": "The target that holds the row: a name or an address"
+                          },
+                          "ip": {
+                            "type": "string"
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "service": {
+                            "type": "string",
+                            "description": "What answers: product and version when identified"
+                          },
+                          "risk": {
+                            "description": "Risky services only: how risky it is to leave open to the Internet",
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium"
+                            ]
+                          },
+                          "why": {
+                            "description": "Risky services only: what it is and why it should not answer everyone",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "where",
+                          "ip",
+                          "port",
+                          "service"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Opened during this scan (at most 50)"
+                    },
+                    "new_services_total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "closed_services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "where": {
+                            "type": "string",
+                            "description": "The target that holds the row: a name or an address"
+                          },
+                          "ip": {
+                            "type": "string"
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "service": {
+                            "type": "string",
+                            "description": "What answers: product and version when identified"
+                          },
+                          "risk": {
+                            "description": "Risky services only: how risky it is to leave open to the Internet",
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium"
+                            ]
+                          },
+                          "why": {
+                            "description": "Risky services only: what it is and why it should not answer everyone",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "where",
+                          "ip",
+                          "port",
+                          "service"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Closed by this scan (at most 50)"
+                    },
+                    "closed_services_total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "risky_services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "where": {
+                            "type": "string",
+                            "description": "The target that holds the row: a name or an address"
+                          },
+                          "ip": {
+                            "type": "string"
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "service": {
+                            "type": "string",
+                            "description": "What answers: product and version when identified"
+                          },
+                          "risk": {
+                            "description": "Risky services only: how risky it is to leave open to the Internet",
+                            "type": "string",
+                            "enum": [
+                              "high",
+                              "medium"
+                            ]
+                          },
+                          "why": {
+                            "description": "Risky services only: what it is and why it should not answer everyone",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "where",
+                          "ip",
+                          "port",
+                          "service"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Open services that should not answer the Internet: remote desktops and shells, Windows file sharing, databases, container control, clear-text protocols (at most 50), most risky first"
+                    },
+                    "new_issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "where": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low",
+                              "info"
+                            ]
+                          },
+                          "cves": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "exploited": {
+                            "type": "boolean",
+                            "description": "It carries a CVE exploited in the wild"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "where",
+                          "title",
+                          "severity",
+                          "cves",
+                          "exploited"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Opened during this scan (at most 50)"
+                    },
+                    "new_issues_total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "open_issues": {
+                      "type": "object",
+                      "properties": {
+                        "critical": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "high": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "medium": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "low": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "info": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low",
+                        "info"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "top_issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "where": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low",
+                              "info"
+                            ]
+                          },
+                          "cves": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "exploited": {
+                            "type": "boolean",
+                            "description": "It carries a CVE exploited in the wild"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "where",
+                          "title",
+                          "severity",
+                          "cves",
+                          "exploited"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The most severe open issues this scan saw (at most 50)"
+                    },
+                    "emailed": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            "ok": {
+                              "type": "boolean"
+                            },
+                            "error": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "ok"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "How the email of the report went; null when it was not emailed"
+                    }
+                  },
+                  "required": [
+                    "run_id",
+                    "target_id",
+                    "target",
+                    "mode",
+                    "ended_at",
+                    "outcome",
+                    "not_checked",
+                    "baseline",
+                    "open_services",
+                    "new_services",
+                    "new_services_total",
+                    "closed_services",
+                    "closed_services_total",
+                    "risky_services",
+                    "new_issues",
+                    "new_issues_total",
+                    "open_issues",
+                    "top_issues",
+                    "emailed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/exposure/targets": {
       "get": {
         "operationId": "exposure_get_exposure_targets",
@@ -33868,6 +34310,10 @@
                                 },
                                 "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                               },
+                              "report_email": {
+                                "type": "boolean",
+                                "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                              },
                               "updated_at": {
                                 "anyOf": [
                                   {
@@ -33905,6 +34351,7 @@
                               "speed",
                               "skip_ports",
                               "skip_paths",
+                              "report_email",
                               "updated_at",
                               "updated_by",
                               "problem"
@@ -34878,6 +35325,10 @@
                           },
                           "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                         },
+                        "report_email": {
+                          "type": "boolean",
+                          "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                        },
                         "updated_at": {
                           "anyOf": [
                             {
@@ -34915,6 +35366,7 @@
                         "speed",
                         "skip_ports",
                         "skip_paths",
+                        "report_email",
                         "updated_at",
                         "updated_by",
                         "problem"
@@ -35763,6 +36215,10 @@
                           },
                           "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                         },
+                        "report_email": {
+                          "type": "boolean",
+                          "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                        },
                         "updated_at": {
                           "anyOf": [
                             {
@@ -35800,6 +36256,7 @@
                         "speed",
                         "skip_ports",
                         "skip_paths",
+                        "report_email",
                         "updated_at",
                         "updated_by",
                         "problem"
@@ -36630,6 +37087,10 @@
                           },
                           "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                         },
+                        "report_email": {
+                          "type": "boolean",
+                          "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                        },
                         "updated_at": {
                           "anyOf": [
                             {
@@ -36667,6 +37128,7 @@
                         "speed",
                         "skip_ports",
                         "skip_paths",
+                        "report_email",
                         "updated_at",
                         "updated_by",
                         "problem"
@@ -37134,6 +37596,10 @@
                       "type": "string"
                     },
                     "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
+                  },
+                  "report_email": {
+                    "type": "boolean",
+                    "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
                   }
                 },
                 "required": [
@@ -37144,7 +37610,8 @@
                   "openvas",
                   "speed",
                   "skip_ports",
-                  "skip_paths"
+                  "skip_paths",
+                  "report_email"
                 ],
                 "additionalProperties": false
               }
@@ -37640,6 +38107,10 @@
                           },
                           "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                         },
+                        "report_email": {
+                          "type": "boolean",
+                          "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                        },
                         "updated_at": {
                           "anyOf": [
                             {
@@ -37677,6 +38148,7 @@
                         "speed",
                         "skip_ports",
                         "skip_paths",
+                        "report_email",
                         "updated_at",
                         "updated_by",
                         "problem"
@@ -39568,6 +40040,10 @@
                           },
                           "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                         },
+                        "report_email": {
+                          "type": "boolean",
+                          "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                        },
                         "updated_at": {
                           "anyOf": [
                             {
@@ -39605,6 +40081,7 @@
                         "speed",
                         "skip_ports",
                         "skip_paths",
+                        "report_email",
                         "updated_at",
                         "updated_by",
                         "problem"
@@ -40426,6 +40903,10 @@
                           },
                           "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                         },
+                        "report_email": {
+                          "type": "boolean",
+                          "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                        },
                         "updated_at": {
                           "anyOf": [
                             {
@@ -40463,6 +40944,7 @@
                         "speed",
                         "skip_ports",
                         "skip_paths",
+                        "report_email",
                         "updated_at",
                         "updated_by",
                         "problem"
@@ -41272,6 +41754,10 @@
                               },
                               "description": "URL path prefixes the web scans leave out, matched as written (not a pattern): ZAP, and nuclei, which runs a template only when every request it can send is known and outside them; nmap and OpenVAS keep off a path only by skipping its port"
                             },
+                            "report_email": {
+                              "type": "boolean",
+                              "description": "After each scan (scheduled or Scan now) email its report to the recipients of the email alert channel (off by default); changes nothing the scan does"
+                            },
                             "updated_at": {
                               "anyOf": [
                                 {
@@ -41309,6 +41795,7 @@
                             "speed",
                             "skip_ports",
                             "skip_paths",
+                            "report_email",
                             "updated_at",
                             "updated_by",
                             "problem"

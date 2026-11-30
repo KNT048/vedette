@@ -161,7 +161,7 @@ describe('honeypot: Trap IPs (S-HP-1, S-HP-2)', () => {
     expect(await screen.findByLabelText('Details of Trap IP FILESRV-02')).toBeInTheDocument()
   })
 
-  it('a coverage action opens the Add dialog on the look it names', async () => {
+  it('a link with ?add= opens the Add dialog on the look it names', async () => {
     renderApp('/honeypot?tab=trap-ips&add=linux')
     const form = (await screen.findByLabelText('Looks like')).closest('form')!
     expect(within(form).getByLabelText('Looks like')).toHaveValue('linux')
@@ -332,7 +332,7 @@ describe('honeypot: device.panels slot', () => {
   })
 })
 
-describe('honeypot: S-HP-2 suggestions, tokens, respond, coverage', () => {
+describe('honeypot: S-HP-2 suggestions, tokens, respond', () => {
   it('a viewer sees the bait password masked (last 4 only), an administrator sees it in full', async () => {
     const { unmount } = renderApp('/honeypot?tab=tokens', { role: 'viewer' })
     const list = await screen.findByRole('list', { name: 'Honey tokens' })
@@ -355,10 +355,11 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond, coverage', () => {
     expect(list.textContent).not.toMatch(/Word or Excel|hidden image|Download /)
   })
 
-  it('suggests Trap IP types from the inventory, lists tokens with last triggered, links Respond, shows coverage', async () => {
+  it('suggests Trap IP types from the inventory, lists tokens with last triggered, links Respond; the tabs keep Bait tokens next to Trap IPs', async () => {
     renderApp('/honeypot?tab=trap-ips')
     expect(await screen.findByText(/You have \d+ Synology or QNAP NAS/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /Tokens/ }))
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Overview', 'Trap IPs', 'Bait tokens', 'Services', 'Hits'].map((n) => expect.stringMatching(new RegExp(`^${n}\\b`))))
+    await userEvent.click(screen.getByRole('tab', { name: /Bait tokens/ }))
     const tokens = await screen.findByRole('list', { name: 'Honey tokens' })
     expect(within(tokens).getByText('svc-backup-old')).toBeInTheDocument()
     expect(within(tokens).getAllByText(/Never triggered/).length).toBe(3)
@@ -366,8 +367,10 @@ describe('honeypot: S-HP-2 suggestions, tokens, respond, coverage', () => {
     const hits = await screen.findByRole('table', { name: 'Trap hits' })
     expect(within(hits).getAllByText('Credential token svc-backup-old').length).toBeGreaterThan(0)
     expect(within(hits).getAllByRole('link', { name: /^Respond to the hit/ })[0]).toHaveAttribute('href', '/response?tab=rules') // rules for trap hits live there; the inbox opens first
+    // the overview has no coverage checklist: what each trap and token sees is said on its own tab
     await userEvent.click(screen.getByRole('tab', { name: /Overview/ }))
-    expect(await screen.findByRole('heading', { name: 'Is this enough?' })).toBeInTheDocument()
+    expect(await screen.findByRole('tabpanel')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Coverage by attacker move' })).toBeNull()
   })
 
   it('admin creates a URL token and a test trigger updates last triggered', async () => {

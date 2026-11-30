@@ -12,11 +12,11 @@
 
 ## Steps
 
-1. **Open Intrusion detection → Internal traps.** The overview shows how many decoy machines (Trap IPs) listen, the hits today and in 7 days, and **Is this enough?**: which attacker moves your traps can see. Connections from the Vedette box itself are always ignored.
+1. **Open Intrusion detection → Internal traps.** The overview shows how many decoy machines (Trap IPs) listen and the hits today and in 7 days. Connections from the Vedette box itself are always ignored.
 
    ![The Internal traps overview](images/06-honeypot.webp)
 
-   ① the counters ② the tabs: Trap IPs, Services, Tokens, Hits ③ Is this enough?
+   ① the counters ② the tabs: Trap IPs, Bait tokens, Services, Hits
 
 2. **Add a decoy machine:** tab **Trap IPs**. Use a suggestion ("You have 3 Windows file server devices, so an attacker expects to find them") or press **Add a Trap IP**.
 
@@ -30,7 +30,7 @@
 
    ① Looks like ② Name ③ Address ④ Vendor ⑤ Services: it answers only on these ports
 
-4. **Plant honey tokens:** tab **Tokens → Add a token**. Start from a template (payroll spreadsheet, password list, VPN guide, old admin account…), choose the type (decoy file, fake credentials, URL token), the file name and where you will plant it. Press **Create token**, then put the file, credentials or link where an intruder would look.
+4. **Plant honey tokens:** tab **Bait tokens → Add a token**. Start from a template (payroll spreadsheet, password list, VPN guide, old admin account…), choose the type (decoy file, fake credentials, URL token), the file name and where you will plant it. Press **Create token**, then put the file, credentials or link where an intruder would look.
 
    ![The Add a token dialog](images/06-add-token.webp)
 

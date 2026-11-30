@@ -442,6 +442,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-40** Issues are handled in the findings vocabulary (`patched`, `mitigated`, `accepted` with a last day from tomorrow to
   365 days ahead, `not_relevant`, `false_positive`); an accepted issue reopens after its last day.
 
+- **INV-48** (#1516) **A scan's report** (`scanreport.go`). When a scan that wrote its rows ends (done, partial or stopped), the
+  box reads what it left and keeps it in `exp_scan.summary.report`: the services opened during the run and the ones it closed, the issues
+  opened during the run (an exploited CVE marked, `Config.Exploited`), the risky services open to the Internet (remote desktop and shells,
+  Windows file sharing and RPC, databases and caches, Docker API, Telnet, FTP, SNMP: by the probe's service name, else by the port when no
+  probe named it; a report line, never an alert of its own), and the open issues by severity with the 50 most severe. Rows of every target
+  the run saw last (`last_run_id`) count, so a domain's report holds its children's names. The first scan of a target is its baseline:
+  nothing is new or closed. The report is not read again later: the run page shows it as it was (`GET /exposure/scans/{run_id}/report`,
+  404 `no_report` while the scan runs or when it wrote nothing). When the target's deep-scan settings turn `report_email` on (off by
+  default; migration 0004), the report is mailed after each scan, scheduled or Scan now, through `Config.ReportMail` (cmd/vedette:
+  notify's report mail to the email channel's own recipients, PRIVACY flow 5), and how it went is kept with it (`emailed`). A failure
+  to build, store or mail it never fails the scan. `TestScanReport_KeptWithEachScanAndEmailedWhenAsked`, `TestScanReport_RiskOf`.
+
 ## Preconditions and postconditions
 
 - **PRE-1 / POST-1** `StartScan`: operator and INV-1 (first scan of a target: INV-17); when the run ends, its rows are written and

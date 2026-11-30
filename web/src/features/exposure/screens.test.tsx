@@ -245,7 +245,7 @@ describe('exposure screens: deep scan settings', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan settings' }))
     return screen.findByRole('dialog', { name: /^Deep scan settings: / })
   }
-  const base = { dos: false, logins: true, web_active: true, data_change: true, openvas: true, speed: 'normal' as const, skip_ports: [], skip_paths: [], updated_at: null, updated_by: null, problem: null }
+  const base = { dos: false, logins: true, web_active: true, data_change: true, openvas: true, speed: 'normal' as const, skip_ports: [], skip_paths: [], report_email: false, updated_at: null, updated_by: null, problem: null }
 
   it('a target without saved settings opens with the denial-of-service checks off and everything else on; the Deep scan dialog says so in one line', async () => {
     renderApp('/exposure/xt-14')
@@ -272,6 +272,19 @@ describe('exposure screens: deep scan settings', () => {
     expect(settingsOf('xt-14')).toMatchObject({ dos: false, logins: true, web_active: false, data_change: true, openvas: true, speed: 'gentle', skip_ports: [22, 3389], skip_paths: ['/admin/delete'] })
     await userEvent.click(screen.getByRole('button', { name: 'Deep scan now' }))
     expect(await screen.findByTestId('deep-summary')).toHaveTextContent('Denial-of-service checks: off · Active web attacks: off · Gentle · 2 ports skipped · 1 path skipped')
+  })
+
+  it('the report by email is off by default and saved with the settings; it goes to the email alert channel (#1516)', async () => {
+    renderApp('/exposure/xt-14')
+    const dialog = await openSettings()
+    const sw = within(dialog).getByRole('switch', { name: 'Email the report after each scan' })
+    expect(sw).not.toBeChecked()
+    expect(within(dialog).getByText(/goes to the recipients of the email alert channel/)).toBeInTheDocument()
+    await waitFor(() => expect(sw).toBeEnabled()) // the sample box has its email channel on
+    await userEvent.click(sw)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save settings' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(settingsOf('xt-14')).toMatchObject({ report_email: true, dos: false, speed: 'normal' })
   })
 
   it('the summary line has Change, which closes the confirmation and opens the settings', async () => {
@@ -333,7 +346,7 @@ describe('exposure screens: deep scan settings', () => {
   it('a target without accepted testing terms says so, and the disruptive groups are off-limits', async () => {
     renderApp('/exposure/xt-13')
     const dialog = await openSettings()
-    expect(within(dialog).getAllByText(/Deep scans need the testing terms of this target to be accepted/).length).toBeGreaterThan(0)
+    expect(within(dialog).getAllByText(/Nothing deep runs until the testing terms of this target are accepted/).length).toBeGreaterThan(0)
     expect(within(dialog).getByRole('switch', { name: 'Denial-of-service checks' })).toBeDisabled()
   })
 

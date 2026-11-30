@@ -19,7 +19,7 @@ export function AskConnectionsSection() {
   return (
     <QueryState query={list}>
       {(v) => v.items.length === 0 ? null : (
-        <Section title={t('settings.askConn.title')} description={t('settings.askConn.intro')} info={<p>{t('settings.askConn.info')}</p>} stories={['S-AI-5']}>
+        <Section title={t('settings.askConn.title')} description={t('settings.askConn.line')} info={<><p>{t('settings.askConn.intro')}</p><p>{t('settings.askConn.info')}</p></>} stories={['S-AI-5']}>
           {v.notice ? <Notice tone="warn" role="status" title={t('settings.askConn.notice')} /> : null}
           <Card className="grid gap-4">
             {v.items.map((c) => (

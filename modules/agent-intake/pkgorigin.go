@@ -12,11 +12,16 @@ import (
 // same for every package; nothing in it names a product.
 //
 //  1. An apt archive holds the installed version (Archive): the device's distribution built it when the archive's Origin label is the
-//     distribution's ("Ubuntu", "UbuntuESM" on ubuntu; "Debian", "Debian Backports" on debian), another party did otherwise (a vendor's
-//     repository, a PPA, another distribution's archive). This is how the distribution's own tools tell third-party packages apart
-//     (ubuntu-security-status: a version no Ubuntu archive offers).
+//     distribution's ("Ubuntu", "UbuntuESM" on ubuntu; "Debian", "Debian Backports" on debian) and the archive is read from one of
+//     the distribution's own hosts (Repo, archiveHosts); another party did when the label is not the distribution's (a vendor's
+//     repository, a PPA, another distribution's archive), whatever the host. This is how the distribution's own tools tell
+//     third-party packages apart (ubuntu-security-status: a version no Ubuntu archive offers). The label is written by whoever
+//     publishes the archive, so any repository can call itself "Ubuntu": a label that names the distribution on any other host, or
+//     with no host known, proves nothing either way (not known), since a local mirror or caching proxy of the real archive is as
+//     common as a third party's archive and is not a vendor's build.
 //  2. An rpm's Vendor tag: the distribution's when it names the distribution, another party's otherwise (EPEL's "Fedora Project" on
-//     Rocky Linux is not Rocky's build).
+//     Rocky Linux is not Rocky's build). The Vendor is the builder's word too, and no row carries where the package came from (the
+//     repository, or the key that signed it), so it is taken as written; nothing proves a pair closed from an rpm's origin.
 //  3. Anything else, or no known distribution: not known (""). A maintainer address alone decides nothing either way: Debian's own
 //     maintainers often write a personal address, so another domain never says a vendor built the package, and a vendor's
 //     repository that rebuilds the distribution's source keeps the distribution's Maintainer, so the distribution's domain never says
@@ -47,6 +52,52 @@ var distroBuilders = map[string]distroMarks{
 	"sled":                {vendors: []string{"suse"}},
 	"opensuse-leap":       {vendors: []string{"suse", "opensuse"}},
 	"opensuse-tumbleweed": {vendors: []string{"suse", "opensuse"}},
+}
+
+// archiveHosts are the hosts a distribution publishes its own apt archives from, as its installer and documentation write them into
+// apt's sources: one row per DISTRIBUTION, never per product. An entry is an exact host; "*." before it also takes every host under
+// it (a country or cloud mirror the distribution names in its own domain); a "*" label inside it is one label (Debian's
+// ftp.<country>.debian.org). A host is never matched by substring. A distribution without a row has no host its label is proved on.
+var archiveHosts = map[string][]string{
+	// The archive and its country and cloud mirrors (<cc>.archive.ubuntu.com, <region>.ec2.archive.ubuntu.com), the security
+	// archive, the archive of other architectures and its mirrors, Ubuntu Pro's archives (ESM, FIPS: esm.ubuntu.com), and the
+	// archive of releases past their end of life.
+	"ubuntu": {"archive.ubuntu.com", "*.archive.ubuntu.com", "security.ubuntu.com", "ports.ubuntu.com", "*.ports.ubuntu.com",
+		"esm.ubuntu.com", "old-releases.ubuntu.com"},
+	// The CDN and its back ends (debian, debian-security), the security archive, the per-country mirror aliases
+	// (ftp.<cc>.debian.org), the old redirector, and the archive of past releases.
+	"debian": {"deb.debian.org", "*.deb.debian.org", "security.debian.org", "ftp.debian.org", "ftp.*.debian.org",
+		"httpredir.debian.org", "archive.debian.org"},
+}
+
+// officialHost says whether host (a cleaned host name, observe.PkgMeta.Repo) is one of distribution id's archive hosts.
+func officialHost(host, id string) bool {
+	if host == "" {
+		return false
+	}
+	for _, p := range archiveHosts[id] {
+		if hostIs(host, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// hostIs says whether host is the archiveHosts entry p, label by label.
+func hostIs(host, p string) bool {
+	if under, ok := strings.CutPrefix(p, "*."); ok {
+		return strings.HasSuffix(host, "."+under) && len(host) > len(under)+1
+	}
+	hl, pl := strings.Split(host, "."), strings.Split(p, ".")
+	if len(hl) != len(pl) {
+		return false
+	}
+	for i := range pl {
+		if pl[i] != "*" && pl[i] != hl[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // distroIDRE is an os-release ID: lower case letters, digits and "._-" (os-release(5)).
@@ -114,10 +165,13 @@ func originOf(m observe.PkgMeta, id string) string {
 	}
 	switch {
 	case m.Archive != "":
-		if namesDistro(m.Archive, id) {
+		switch {
+		case !namesDistro(m.Archive, id):
+			return observe.OriginVendor
+		case officialHost(m.Repo, id):
 			return observe.OriginDistribution
 		}
-		return observe.OriginVendor
+		return "" // the distribution's label on a host that is not its own: a third party's archive or a mirror, not known
 	case m.Vendor != "":
 		if namesDistro(m.Vendor, id) {
 			return observe.OriginDistribution

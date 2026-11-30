@@ -28,9 +28,10 @@
 ## Modifying: `RevokeToken` — revoking deletes the token row and (through the foreign key) its machines
 - An enrolled machine gets `node_invalid` on its next call (POST-3); data already received in `inv_*` is kept. Switching to "mark as revoked" requires changing the lookup in `service.go` and the `node-prune` job.
 
-## Modifying: who built a package (`pkgorigin.go` `originOf`, `distroBuilders`, `pkgMetaColumns`; `core/observe.PkgMeta`, INV-29)
+## Modifying: who built a package (`pkgorigin.go` `originOf`, `distroBuilders`, `archiveHosts`, `pkgMetaColumns`; `core/observe.PkgMeta`, INV-29)
 - **Three senders, one rule**: osquery's `deb_packages`/`rpm_packages` queries (`schedule.go` and `agentConfig.ts`, compared by test), the package reporter's dpkg and rpm sections (`scripts/osquery.sh`), and vedette-host's package read (`host/ops/packages.go`, `host/ops/aptorigin.go`, through `MapDebPackages` in `cmd/vedette/inventory.go`). A field added to one must be cut to a domain or host on the machine in all three: the person's name and address never leave the device.
 - **inventory** stores it per reading (`pkg_meta`, `modules/inventory/pkgmeta.go`) after `PkgMeta.Clean`; nothing matches on it yet. A later reader (findings) must treat a missing origin as unknown, not as distribution.
+- **findings** proves pairs from `distribution` only (`releasedafter.go`: the released-after rule needs it; `metaidentity.go` and `aiidentity.go` skip a distribution's package), and **inventory** keys a line's installation by it (`installs.go` `installOf`: `distribution` → "distro", unknown attaches by version). Unknown must never prove anything, so a rule change may only move a reading towards unknown where the evidence is weaker (`archiveHosts`: a distribution-named label off the distribution's own hosts). A host added to `archiveHosts` must be one the distribution itself publishes from or names in its own domain (never a third party's mirror by its own name), and is matched exactly or at a dot boundary.
 - **PRIVACY.md** "Who built each package stays on the box" and Settings → Privacy (`privacy.packageNote`, word for word, `privacyFlows.test.ts`): a field that could leave the box needs a flow row first.
 
 ## Modifying: the display name of a vendor's channel package (`mapper.go` `upstreamDisplay`, `addPackage`, `core/productid.PreReleaseChannel`)

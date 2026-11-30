@@ -24,7 +24,10 @@ func TestIgnoredDevice_LeftOutOfHomeAndByDevice(t *testing.T) {
 	e.inv.mu.Lock()
 	e.inv.ignored = map[string]bool{"a-1": true}
 	e.inv.mu.Unlock()
-	e.svc.gen.Add(1) // a new answer, not the cached one
+	e.svc.gen.Add(1) // a new answer, not the kept one (computed here: the background's is TestOverview_*)
+	if _, err := e.fh.refreshOverview(t.Context(), HomeSources{}); err != nil {
+		t.Fatal(err)
+	}
 	if o, d := count(); o != 0 || d != 0 {
 		t.Fatalf("ignored: open %d, by device %d", o, d)
 	}

@@ -3,6 +3,7 @@ package findings
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -53,7 +54,7 @@ func (h *FindingHandlers) SetHome(src HomeSources) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.home = src
-	h.ov.val = nil
+	h.ov.gen = staleGen // counted without these sources: computed again in the background, the kept answer meanwhile
 }
 
 // SummaryAlerts is notify's counts over the last Days days.
@@ -69,9 +70,19 @@ type SummaryIncidents struct {
 	Urgent int `json:"urgent"`
 }
 
-// summaryState is the part of FindingHandlers that holds Home's overview: sumMu serialises the computations.
+// summaryState is the part of FindingHandlers that holds Home's overview: sumMu serialises the computations; the background loop
+// (overview.go) starts once, on the first request.
 type summaryState struct {
-	sumMu sync.Mutex
-	ov    overviewCache
-	home  HomeSources
+	sumMu       sync.Mutex
+	ov          overviewCache
+	ovLoaded    bool // fnd_overview_kept was read (or an answer computed)
+	home        HomeSources
+	refreshOnce sync.Once
+	refreshing  atomic.Bool   // a refresher runs (overview.go)
+	refreshAsks atomic.Uint64 // the service's writes since the start, as the refresher counts them
+	// under mu: the last request for Home, and the failed computations in a row (the last error, when the next try may start)
+	lastAsked time.Time
+	failures  int
+	lastErr   error
+	retryAt   time.Time
 }

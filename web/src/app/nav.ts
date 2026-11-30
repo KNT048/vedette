@@ -14,7 +14,7 @@ export const GROUPS: ShellGroup[] = ['assets', 'detect', 'assist']
 
 /** The part of GET /findings/overview the nav reads. Optional fields: an older box, or one whose overview lacks a count, shows no badge. */
 type Layers = Partial<Record<'under_attack' | 'exploited' | 'public_exploit' | 'critical_edge' | 'update_recommended', number>>
-export type NavSummary = { open?: { by_status?: Layers }; devices?: { affected?: Layers }; incidents?: { open?: number; urgent?: number } | null }
+export type NavSummary = { open?: { by_status?: Layers }; devices?: { affected?: Layers }; incidents?: { open?: number; urgent?: number } | null; stale?: boolean }
 
 /** The badge of one entry: count and the words read after it. `urgent`: work waits for the user (red, and summed on a closed group). */
 export type NavBadge = { count: number; key: string; urgent: boolean }
@@ -46,8 +46,9 @@ export function useNavSummary(enabled: boolean) {
     queryFn: () => api.get<NavSummary>('/findings/overview'),
     enabled,
     staleTime: 60_000,
-    // An error (a box without the endpoint yet, a 5xx) stops the polling instead of asking every minute.
-    refetchInterval: (q) => (q.state.status === 'error' ? false : 60_000),
+    // An error (a box without the endpoint yet, a 5xx) stops the polling instead of asking every minute. A kept answer while the box
+    // counts a newer one (stale: after a person's own action too) is asked again every few seconds, as Home does.
+    refetchInterval: (q) => (q.state.status === 'error' ? false : q.state.data?.stale ? 3_000 : 60_000),
     refetchIntervalInBackground: false,
     retry: false,
   }).data

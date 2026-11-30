@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { ApiError } from '@/lib/api'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -128,7 +129,7 @@ export function PendingPanel({ items, seen = [], total, notifyNew, notifyAvailab
   // Devices marked unknown are left for a person to look at one by one
   const ready = pending.filter((d) => !d.suspicious)
   // a stop part-way says how many were added before it, in the dialog, which stays open so the rest can be tried again
-  const allFailed = { submittedAt: approveAll.submittedAt, error: approveAll.error && new Error(t('pending.approveAllFailed', { done: (approveAll.error as { done?: number }).done ?? 0, count: approveAll.variables?.length ?? 0, error: errMsg(approveAll.error) })) }
+  const allFailed = { submittedAt: approveAll.submittedAt, error: approveAll.error && (t('pending.approveAllFailed', { done: (approveAll.error as { done?: number }).done ?? 0, count: approveAll.variables?.length ?? 0, error: approveAll.error instanceof ApiError ? approveAll.error.message : t('common:error.unknown') })) }
   return (
     <section aria-labelledby="pending-title" className="mb-8 grid min-w-0 gap-3">
       {total ? search : null}

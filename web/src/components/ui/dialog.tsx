@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/common/InfoTip'
+import { ApiError } from '@/lib/api'
 
 export const Dialog = DialogPrimitive.Root
 export const DialogTrigger = DialogPrimitive.Trigger
@@ -45,7 +46,7 @@ export function DialogContent({ className, children, title, description, info, w
   )
 }
 
-/** What `DialogFooter` reads of a mutation (a `useMutation` result fits as it is). */
+/** What `DialogFooter` reads of a mutation (a `useMutation` result fits as it is). `error` may also be a sentence the dialog wrote. */
 export type DialogFailure = { error: unknown; submittedAt: number }
 
 /**
@@ -59,7 +60,10 @@ export function DialogFooter({ className, error, children, ...props }: Component
   const [openedAt] = useState(() => Date.now()) // the content mounts on each opening
   const failed = ([] as DialogFailure[]).concat(error ?? []).filter((m) => m.error && m.submittedAt >= openedAt)
     .sort((a, b) => b.submittedAt - a.submittedAt)[0]
-  const message = failed ? (failed.error instanceof Error && failed.error.message ? failed.error.message : t('error.unknown')) : null
+  // The server's own words (an ApiError), or a sentence the dialog wrote itself (a string). Any other error (the network dropped while
+  // the box restarted, a bug) would show a browser's or a program's words, so it gets the plain sentence instead.
+  const message = !failed ? null : typeof failed.error === 'string' ? failed.error
+    : failed.error instanceof ApiError && failed.error.message ? failed.error.message : t('error.unknown')
   return (
     <div className={cn('flex flex-wrap justify-end gap-2 pt-2', className)} {...props}>
       {message ? <p role="alert" className="basis-full text-meta text-danger">{message}</p> : null}

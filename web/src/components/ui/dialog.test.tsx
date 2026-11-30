@@ -37,21 +37,29 @@ describe('DialogFooter error', () => {
     expect(alert.nextElementSibling).toHaveTextContent('Remove')
   })
 
-  it('an error left from an earlier opening does not come back; an error without a message says so plainly', () => {
+  it('an error left from an earlier opening does not come back; an error that is not the server\'s says so plainly', () => {
     vi.useFakeTimers({ now: 1_000 })
     const old = { error: new ApiError(500, 'x', 'Earlier failure.'), submittedAt: 1_000 }
     const { rerender } = render(<Box open={false} error={old} />)
     act(() => { vi.advanceTimersByTime(5_000) })
     rerender(<Box open error={old} />)
     expect(screen.queryByRole('alert')).toBeNull()
-    rerender(<Box open error={{ error: 'boom', submittedAt: Date.now() }} />)
+    rerender(<Box open error={{ error: new Error('boom'), submittedAt: Date.now() }} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Try again in a few minutes.')
     vi.useRealTimers()
   })
 
+  it('a network or program error never shows its own words; a sentence the dialog wrote shows as it is', () => {
+    const { rerender } = render(<Box open error={{ error: new TypeError('Failed to fetch'), submittedAt: Date.now() + 60_000 }} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Try again in a few minutes.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Failed to fetch')
+    rerender(<Box open error={{ error: 'Added 2 of 5, then it stopped.', submittedAt: Date.now() + 60_001 }} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Added 2 of 5, then it stopped.')
+  })
+
   it('with several actions, the latest failure shows', () => {
     const now = Date.now() + 10
-    render(<Dialog open><DialogContent title="Updates"><DialogFooter error={[{ error: new Error('First.'), submittedAt: now }, { error: new Error('Second.'), submittedAt: now + 5 }]} /></DialogContent></Dialog>)
+    render(<Dialog open><DialogContent title="Updates"><DialogFooter error={[{ error: new ApiError(409, 'a', 'First.'), submittedAt: now }, { error: new ApiError(409, 'b', 'Second.'), submittedAt: now + 5 }]} /></DialogContent></Dialog>)
     expect(screen.getByRole('alert')).toHaveTextContent('Second.')
   })
 })

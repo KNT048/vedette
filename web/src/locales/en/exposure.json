@@ -876,7 +876,7 @@
     },
     "report": {
       "label": "Email the report after each scan",
-      "help": "After every scan of this target, scheduled or Scan now, its report goes to the recipients of the email alert channel. It changes nothing the scan does.",
+      "help": "After every scan of this target, scheduled or Scan now, its report goes to the email channel's recipients. The scan itself does not change.",
       "noEmail": "Set up the email alert channel and turn it on first.",
       "setUp": "Alert channels"
     }

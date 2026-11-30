@@ -39,6 +39,7 @@ type lbShape struct {
 	strict bool
 	rel    string
 	esm    bool
+	vendor bool // the device's package manager says another party's archive gave it (PkgOrigin vendor)
 }
 
 const (
@@ -71,90 +72,93 @@ func lbExpand(s []lbShape, r, o string) []lbShape {
 var lbDistros = []lbDistro{
 	{id: "ubuntu", os: "Ubuntu 24.04.1 LTS", rel: "24.04", other: "22.04", scheme: SchemeDeb,
 		shapes: lbExpand([]lbShape{
-			{"2.4.1-1ubuntu0.1", lbOwn, true, "R", false},
-			{"2.4.1-1ubuntu0.2", lbOwn, true, "R", false},
-			{"2.4.1-1ubuntu0.3", lbOwn, true, "R", false},
-			{"2.4.1-1ubuntu0.2build1", lbOwn, true, "R", false},
-			{"2.4.1-1build1", lbOwn, true, "R", false},
-			{"2.4.1-0ubuntu0.{R}.1", lbOwn, true, "R", false},
-			{"2.4.1-0ubuntu0.{R}.3", lbOwn, true, "R", false},
-			{"2.4.1-1ubuntu0.3~{R}.1", lbOwn, true, "R", false},
-			{"2.5.0-1ubuntu1", lbOwn, true, "R", false},
-			{"2.3.0-1ubuntu1", lbOwn, true, "R", false},
-			{"2.4.1-1", lbOwn, false, "R", false}, // taken from Debian unchanged: Ubuntu's for a fix, no mark for a "not affected"
-			{"2.4.1-3", lbOwn, false, "R", false},
-			{"1:2.4.1-1ubuntu0.3", lbOwn, true, "R", false},
-			{"2.4.1-1ubuntu0.2+esm1", lbOwn, true, "R", true},
-			{"2.4.1-1ubuntu0.1+esm1", lbOwn, true, "R", true},
-			{"2.4.1-1ubuntu0.1~esm1", lbOwn, true, "R", true},
-			{"2.4.1-1ubuntu0.3~esm1", lbOwn, true, "R", true},
-			{"2.4.1-1ubuntu0.3~{R}.1+esm1", lbOwn, true, "R", true},
-			{"2.4.1-0ubuntu0.{O}.3", lbOwn, true, "O", false}, // left from the release the device was upgraded from
-			{"2.4.1-1ubuntu0.3~{O}.1", lbOwn, true, "O", false},
-			{"2.4.1-1ubuntu{R}", lbMarked, false, "", false}, // a vendor's revision named after the release
-			{"2.4.1-1~ubuntu{R}.1", lbMarked, false, "", false},
-			{"2.4.1-1ubuntu0.3~ppa1", lbMarked, false, "", false},
-			{"2.4.1-1~noble", lbUpstream, false, "", false},
-			{"2.4.1-1ppa1~noble", lbUpstream, false, "", false},
-			{"2.4.1-1+ubuntu{R}.1+deb.sury.org+1", lbUpstream, false, "", false},
-			{"2.4.1", lbUpstream, false, "", false},
-			{"2.4.1-1+deb12u3", lbUpstream, false, "", false}, // Debian's build installed on Ubuntu
+			{"2.4.1-1ubuntu0.1", lbOwn, true, "R", false, false},
+			{"2.4.1-1ubuntu0.2", lbOwn, true, "R", false, false},
+			{"2.4.1-1ubuntu0.3", lbOwn, true, "R", false, false},
+			{"2.4.1-1ubuntu0.2build1", lbOwn, true, "R", false, false},
+			{"2.4.1-1build1", lbOwn, true, "R", false, false},
+			{"2.4.1-0ubuntu0.{R}.1", lbOwn, true, "R", false, false},
+			{"2.4.1-0ubuntu0.{R}.3", lbOwn, true, "R", false, false},
+			{"2.4.1-1ubuntu0.3~{R}.1", lbOwn, true, "R", false, false},
+			{"2.5.0-1ubuntu1", lbOwn, true, "R", false, false},
+			{"2.3.0-1ubuntu1", lbOwn, true, "R", false, false},
+			{"2.4.1-1", lbOwn, false, "R", false, false}, // taken from Debian unchanged: Ubuntu's for a fix, no mark for a "not affected"
+			{"2.4.1-3", lbOwn, false, "R", false, false},
+			{"1:2.4.1-1ubuntu0.3", lbOwn, true, "R", false, false},
+			{"2.4.1-1ubuntu0.2+esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-1ubuntu0.1+esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-1ubuntu0.1~esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-1ubuntu0.3~esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-1ubuntu0.3~{R}.1+esm1", lbOwn, true, "R", true, false},
+			{"2.4.1-0ubuntu0.{O}.3", lbOwn, true, "O", false, false}, // left from the release the device was upgraded from
+			{"2.4.1-1ubuntu0.3~{O}.1", lbOwn, true, "O", false, false},
+			{"2.4.1-1ubuntu0.3~24.10.1", lbOwn, true, "X", false, false}, // an interim release's backport
+			{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false, true},     // Ubuntu's form, from another party's archive
+			{"2.4.1-1ubuntu{R}", lbMarked, false, "", false, false},      // a vendor's revision named after the release
+			{"2.4.1-1~ubuntu{R}.1", lbMarked, false, "", false, false},
+			{"2.4.1-1ubuntu0.3~ppa1", lbMarked, false, "", false, false},
+			{"2.4.1-1~noble", lbUpstream, false, "", false, false},
+			{"2.4.1-1ppa1~noble", lbUpstream, false, "", false, false},
+			{"2.4.1-1+ubuntu{R}.1+deb.sury.org+1", lbUpstream, false, "", false, false},
+			{"2.4.1", lbUpstream, false, "", false, false},
+			{"2.4.1-1+deb12u3", lbUpstream, false, "", false, false}, // Debian's build installed on Ubuntu
 		}, "24.04", "22.04"),
 		fixes:    []string{"2.4.1-1ubuntu0.2", "2.4.1-0ubuntu0.24.04.2", "1:2.4.1-1ubuntu0.2"},
-		proFixes: []string{"2.4.1-1ubuntu0.2+esm1", "2.4.1-1ubuntu0.1~esm1"},
+		proFixes: []string{"2.4.1-1ubuntu0.2+esm1", "2.4.1-1ubuntu0.1~esm1", "2.4.1-1ubuntu0.1+esm1"}, // the last: a later public upload sorts above it
 		otherFix: "2.4.1-0ubuntu0.22.04.2",
 		kernel: []lbShape{
-			{"6.8.0-45.45", lbOwn, true, "R", false},
-			{"6.8.0-47.47", lbOwn, true, "R", false},
-			{"6.8.0-49.49", lbOwn, true, "R", false},
-			{"6.8.0-49.49~22.04.1", lbOwn, true, "O", false}, // 22.04's HWE kernel
-			{"6.8.0-49.49~ppa1", lbUpstream, false, "", false},
-			{"6.5.0-50.50", lbOwn, true, "R", false},
-			{"6.11.0-10.10", lbOwn, true, "R", false},
+			{"6.8.0-45.45", lbOwn, true, "R", false, false},
+			{"6.8.0-47.47", lbOwn, true, "R", false, false},
+			{"6.8.0-49.49", lbOwn, true, "R", false, false},
+			{"6.8.0-49.49~22.04.1", lbOwn, true, "O", false, false}, // 22.04's HWE kernel
+			{"6.8.0-49.49~ppa1", lbUpstream, false, "", false, false},
+			{"6.5.0-50.50", lbOwn, true, "R", false, false},
+			{"6.11.0-10.10", lbOwn, true, "R", false, false},
 		},
 		kernelFix: "6.8.0-47.47", kernelSrc: "linux-signed", kernelOther: "6.5.0-10.10", older: "20.04"},
 	{id: "debian", os: "Debian GNU/Linux 13 (trixie)", rel: "13", other: "12", scheme: SchemeDeb,
 		shapes: []lbShape{
-			{"2.4.1-1+deb13u1", lbOwn, true, "R", false},
-			{"2.4.1-1+deb13u2", lbOwn, true, "R", false},
-			{"2.4.1-1+deb13u3", lbOwn, true, "R", false},
-			{"2.4.1-1~deb13u3", lbOwn, true, "R", false},
-			{"2.4.1-1+deb13u2+b1", lbOwn, true, "R", false},
-			{"2.4.1-1", lbOwn, true, "R", false},
-			{"2.4.1-3", lbOwn, true, "R", false},
-			{"2.5.0-1", lbOwn, true, "R", false},
-			{"2.3.0-1", lbOwn, true, "R", false},
-			{"1:2.4.1-1+deb13u3", lbOwn, true, "R", false},
-			{"2.5.0-1+deb13u1", lbOwn, true, "R", false},
-			{"2.4.1-1+deb12u5", lbOwn, true, "O", false},
-			{"2.4.1-1~deb12u5", lbOwn, true, "O", false},
-			{"2.4.1-1~bpo13+1", lbMarked, false, "", false},
-			{"2.4.1-1~trixie", lbUpstream, false, "", false},
-			{"2.4.1", lbUpstream, false, "", false},
-			{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false},
-			{"2.4.1-1debian13", lbUpstream, false, "", false},
+			{"2.4.1-1+deb13u1", lbOwn, true, "R", false, false},
+			{"2.4.1-1+deb13u2", lbOwn, true, "R", false, false},
+			{"2.4.1-1+deb13u3", lbOwn, true, "R", false, false},
+			{"2.4.1-1~deb13u3", lbOwn, true, "R", false, false},
+			{"2.4.1-1+deb13u2+b1", lbOwn, true, "R", false, false},
+			{"2.4.1-1", lbOwn, true, "R", false, false},
+			{"2.4.1-3", lbOwn, true, "R", false, false},
+			{"2.5.0-1", lbOwn, true, "R", false, false},
+			{"2.3.0-1", lbOwn, true, "R", false, false},
+			{"1:2.4.1-1+deb13u3", lbOwn, true, "R", false, false},
+			{"2.5.0-1+deb13u1", lbOwn, true, "R", false, false},
+			{"2.4.1-1+deb12u5", lbOwn, true, "O", false, false},
+			{"2.4.1-1~deb12u5", lbOwn, true, "O", false, false},
+			{"2.4.1-1+deb13u3", lbUpstream, false, "", false, true}, // Debian's form, from another party's archive
+			{"2.4.1-1~bpo13+1", lbMarked, false, "", false, false},
+			{"2.4.1-1~trixie", lbUpstream, false, "", false, false},
+			{"2.4.1", lbUpstream, false, "", false, false},
+			{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false, false},
+			{"2.4.1-1debian13", lbUpstream, false, "", false, false},
 		},
 		fixes:    []string{"2.4.1-1+deb13u2", "2.4.1-1~deb13u2", "2.4.1-2", "1:2.4.1-1+deb13u2"},
 		otherFix: "2.4.1-1+deb12u2",
 		kernel: []lbShape{
-			{"6.12.48-1", lbOwn, true, "R", false},
-			{"6.12.57-1", lbOwn, true, "R", false},
-			{"6.12.60-1", lbOwn, true, "R", false},
-			{"6.12.60-1+deb13u1", lbOwn, true, "R", false},
-			{"6.1.128-1", lbOwn, true, "R", false},
-			{"6.1.128-1+deb12u1", lbOwn, true, "O", false},
-			{"6.16.3-1~bpo13+1", lbMarked, false, "", false},
+			{"6.12.48-1", lbOwn, true, "R", false, false},
+			{"6.12.57-1", lbOwn, true, "R", false, false},
+			{"6.12.60-1", lbOwn, true, "R", false, false},
+			{"6.12.60-1+deb13u1", lbOwn, true, "R", false, false},
+			{"6.1.128-1", lbOwn, true, "R", false, false},
+			{"6.1.128-1+deb12u1", lbOwn, true, "O", false, false},
+			{"6.16.3-1~bpo13+1", lbMarked, false, "", false, false},
 		},
 		kernelFix: "6.12.57-1", kernelSrc: "linux-signed-amd64", kernelOther: "6.1.100-1", older: "11"},
 	{id: DistroAlpine, os: "Alpine Linux v3.20", rel: "3.20", other: "3.21", scheme: SchemeAPK,
 		shapes: []lbShape{
-			{"2.4.1-r1", lbOwn, true, "R", false},
-			{"2.4.1-r2", lbOwn, true, "R", false},
-			{"2.4.1-r3", lbOwn, true, "R", false},
-			{"2.5.0-r0", lbOwn, true, "R", false},
-			{"2.3.0-r5", lbOwn, true, "R", false},
-			{"2.4.1_p1-r0", lbOwn, true, "R", false},
-			{"2.4.2-r0", lbOwn, true, "R", false},
+			{"2.4.1-r1", lbOwn, true, "R", false, false},
+			{"2.4.1-r2", lbOwn, true, "R", false, false},
+			{"2.4.1-r3", lbOwn, true, "R", false, false},
+			{"2.5.0-r0", lbOwn, true, "R", false, false},
+			{"2.3.0-r5", lbOwn, true, "R", false, false},
+			{"2.4.1_p1-r0", lbOwn, true, "R", false, false},
+			{"2.4.2-r0", lbOwn, true, "R", false, false},
 		},
 		fixes: []string{"2.4.1-r2"}, otherFix: "2.4.1-r4"},
 }
@@ -251,20 +255,74 @@ func lbUpstreamOf(ver string) string {
 	return ver
 }
 
-func lbCompare(scheme, a, b string) (int, bool) {
-	if scheme == SchemeAPK {
-		x, ok1 := parseAPK(a)
-		y, ok2 := parseAPK(b)
-		return compareAPK(x, y), ok1 && ok2
+func lbCompare(_, a, b string) (int, bool) {
+	for _, order := range lbOrder {
+		i, j := slices.Index(order, a), slices.Index(order, b)
+		if i >= 0 && j >= 0 {
+			return i - j, true
+		}
 	}
-	c, err := debver.Compare(a, b)
-	return c, err == nil
+	return 0, false
+}
+
+// lbOrder is the order of every installed own build and fixed release the generated rows compare, written out by hand from the
+// packaging conventions (dpkg: the epoch first, then the upstream version, then the revision, where "~" sorts before the end, the end
+// before a letter and a letter before "+" or "."; apk: "_p" after the release, then "-rN"), ascending, one list per numbering. The
+// generated layer's oracle reads versions from these lists only, never from the comparators under test, and
+// TestDistroProofs_VersionOrderIsTheConventions checks the comparators against them.
+var lbOrder = [][]string{
+	{ // Ubuntu packages
+		"2.3.0-1ubuntu1",
+		"2.4.1-0ubuntu0.22.04.2", "2.4.1-0ubuntu0.24.04.1", "2.4.1-0ubuntu0.24.04.2", "2.4.1-0ubuntu0.24.04.3",
+		"2.4.1-1", "2.4.1-1build1",
+		"2.4.1-1ubuntu0.1~esm1", "2.4.1-1ubuntu0.1", "2.4.1-1ubuntu0.1+esm1",
+		"2.4.1-1ubuntu0.2", "2.4.1-1ubuntu0.2build1", "2.4.1-1ubuntu0.2+esm1",
+		"2.4.1-1ubuntu0.3~24.04.1", "2.4.1-1ubuntu0.3~24.04.1+esm1", "2.4.1-1ubuntu0.3~esm1", "2.4.1-1ubuntu0.3",
+		"2.4.1-3", "2.5.0-1ubuntu1",
+		"1:2.4.1-1ubuntu0.2", "1:2.4.1-1ubuntu0.3",
+	},
+	{"6.5.0-10.10", "6.5.0-50.50", "6.8.0-45.45", "6.8.0-47.47", "6.8.0-49.49", "6.11.0-10.10"}, // Ubuntu kernels
+	{ // Debian packages
+		"2.3.0-1", "2.4.1-1~deb13u2", "2.4.1-1~deb13u3", "2.4.1-1", "2.4.1-1+deb12u2", "2.4.1-1+deb13u1", "2.4.1-1+deb13u2",
+		"2.4.1-1+deb13u2+b1", "2.4.1-1+deb13u3", "2.4.1-2", "2.4.1-3", "2.5.0-1", "2.5.0-1+deb13u1", "1:2.4.1-1+deb13u2",
+		"1:2.4.1-1+deb13u3",
+	},
+	{"6.1.100-1", "6.1.128-1", "6.12.48-1", "6.12.57-1", "6.12.60-1", "6.12.60-1+deb13u1"},              // Debian kernels
+	{"2.3.0-r5", "2.4.1-r1", "2.4.1-r2", "2.4.1-r3", "2.4.1-r4", "2.4.1_p1-r0", "2.4.2-r0", "2.5.0-r0"}, // Alpine packages
+}
+
+// The comparators the producers use order the generated versions as the hand-written lists do.
+func TestDistroProofs_VersionOrderIsTheConventions(t *testing.T) {
+	t.Parallel()
+	for k, order := range lbOrder {
+		for i := 1; i < len(order); i++ {
+			a, b := order[i-1], order[i]
+			var c int
+			if k == len(lbOrder)-1 {
+				x, ok1 := parseAPK(a)
+				y, ok2 := parseAPK(b)
+				if !ok1 || !ok2 {
+					t.Fatalf("apk %s or %s unreadable", a, b)
+				}
+				c = compareAPK(x, y)
+			} else {
+				var err error
+				if c, err = debver.Compare(a, b); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if c >= 0 {
+				t.Errorf("%s sorts at or after %s, want before", a, b)
+			}
+		}
+	}
 }
 
 // lbCovers says row f is about a build of release rel in the Pro pocket (esm) or the main archive. A fixed release or a "not affected"
 // of the release is about its Pro pocket's builds too (an ESM upload is a later upload of the release's package); an "affected" or a
-// triage of the release is about its main archive. A row of Ubuntu Pro is about the Pro pocket, and the main archive too when the
-// release states nothing of its own about the package (Canonical tracks a universe package of an LTS release only in its Pro pocket).
+// triage of the release is about its main archive. A row of Ubuntu Pro is about the Pro pocket; its "not affected" or "affected" is
+// about the main archive too when the release states nothing of its own about the package (Canonical tracks a universe package of an
+// LTS release only in its Pro pocket), its fixed release never (an ESM upload's patch is not in a later public upload).
 func lbCovers(f DistroFix, c lbCase, rel string, esm bool) bool {
 	if f.Distro != c.d.id || f.Package != c.pkg || f.Release != rel {
 		return false
@@ -273,6 +331,8 @@ func lbCovers(f DistroFix, c lbCase, rel string, esm bool) bool {
 		return !r.Pro && r.Distro == f.Distro && r.Package == f.Package && r.Release == f.Release
 	})
 	switch {
+	case f.Pro && f.Status == "fixed": // an ESM upload's fix: a later public upload need not carry it
+		return esm
 	case f.Pro:
 		return esm || !public
 	case f.Status == "fixed" || f.Status == "not_affected":
@@ -410,7 +470,10 @@ func lbDevice(c lbCase) (Asset, Software, Vuln) {
 			PkgVersion: c.sh.ver, PkgSource: c.d.kernelSrc, KevKeys: []string{"linux|kernel"}}
 		cpe, inside, outside = "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*", "6.20", "6.0"
 	}
-	if c.sh.build == lbOwn {
+	switch {
+	case c.sh.vendor:
+		s.PkgOrigin = PkgOriginVendor
+	case c.sh.build == lbOwn:
 		s.PkgOrigin = PkgOriginDistribution
 	}
 	if c.exploited {
@@ -511,6 +574,11 @@ func TestDistroProofs_EveryClosureIsStatedForItsBuild(t *testing.T) {
 		if ok {
 			stated++
 		}
+		// the matcher's own closure (it still decides a pair it finds no finding for): a distribution's word that the records do not
+		// state for this build drops a finding silently, which the gate never sees
+		if len(gs) > 0 && !ok && strings.HasPrefix(gs[0].producer, "distro") {
+			t.Errorf("%s: the matcher closes it by %s, but the records do not state it not affected", c, gs[0].producer)
+		}
 		if dec.State != GateNotAffected {
 			if ok {
 				missed[c.what+" / "+c.sh.ver]++
@@ -550,6 +618,47 @@ func TestDistroProofs_EveryClosureIsStatedForItsBuild(t *testing.T) {
 		slices.Sort(keys)
 		for _, k := range keys {
 			t.Logf("left open, stated: %s (%d)", k, missed[k])
+		}
+	}
+}
+
+// Hand-written cases beside the generated layer, exploited, through the match and the gate: what a device must end with.
+func TestDistroProofs_HandCases(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
+	u := lbDistros[0]
+	row := func(status, fixed string, pro bool) DistroFix {
+		return DistroFix{Distro: "ubuntu", Release: "24.04", Package: "widget", Status: status, Fixed: fixed, Pro: pro}
+	}
+	for _, c := range []struct {
+		name            string
+		sh              lbShape
+		rows            []DistroFix
+		nvd             string
+		finding, closed bool
+	}{
+		{"a later public upload above a fix only Ubuntu Pro carries: no proof", lbShape{"2.4.1-1ubuntu0.2", lbOwn, true, "R", false, false},
+			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", true, false},
+		{"the ESM upload at that fix: closed", lbShape{"2.4.1-1ubuntu0.1+esm1", lbOwn, true, "R", true, false},
+			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.1+esm1", true)}, "inside", false, true},
+		{"an ESM build past the public fix, the Pro pocket states it affected: stays a finding", lbShape{"2.4.1-1ubuntu0.3~esm1", lbOwn, true, "R", true, false},
+			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false), row("open", "", true)}, "outside", true, false},
+		{"the same, the Pro pocket still triaging it: stays a finding", lbShape{"2.4.1-1ubuntu0.3~esm1", lbOwn, true, "R", true, false},
+			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false), row(distroTriage, "", true)}, "outside", true, false},
+		{"the main archive's build past the public fix, the Pro pocket's word is not about it: closed", lbShape{"2.4.1-1ubuntu0.3", lbOwn, true, "R", false, false},
+			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false), row("open", "", true)}, "inside", false, true},
+		{"Ubuntu's form from another party's archive: its upstream release, NVD's range", lbShape{"2.4.1-1ubuntu0.3", lbUpstream, false, "", false, true},
+			[]DistroFix{row("fixed", "2.4.1-1ubuntu0.2", false)}, "inside", true, false},
+	} {
+		a, s, v := lbDevice(lbCase{d: u, pkg: "widget", sh: c.sh, rows: c.rows, nvd: c.nvd, exploited: true})
+		r := MatchAsset(a, []Vuln{v}, nil, now)
+		gs := gateStepsOf(a, v, nil, storedLine(s.ID), now)
+		would, cause, _ := gateWould(a, s, rowInfo(s, a), v, gs)
+		if got := len(r.New) == 1; got != c.finding {
+			t.Errorf("%s: finding %v, want %v (%+v)", c.name, got, c.finding, r)
+		}
+		if got := would == GateNotAffected.String(); got != c.closed {
+			t.Errorf("%s: gate %q (%s), want closed %v", c.name, would, cause, c.closed)
 		}
 	}
 }

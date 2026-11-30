@@ -184,9 +184,11 @@ const pocketESM = "esm"
 // about its Pro pocket's builds too: an ESM upload is a later upload of the release's package (Ubuntu's version order places it after
 // the release's update it was built on, and its tracker states one status per release, with the Pro pocket as where a fix is
 // published), so a fix or a "not affected" of the release holds there; an "affected" or a triage of the release is about its main
-// archive (a fix may come in the Pro pocket only). A row of Ubuntu Pro (esm-apps, esm-infra) is about the Pro pocket, and about the
-// main archive's build too when the release states nothing of its own about the package: Canonical tracks a universe package of an LTS
-// release only in its Pro pocket, so that row is the release's only word on it. Debian and Alpine have no such pocket.
+// archive (a fix may come in the Pro pocket only). A row of Ubuntu Pro (esm-apps, esm-infra) is about the Pro pocket, and, unless it
+// is a fixed release, about the main archive's build too when the release states nothing of its own about the package: Canonical
+// tracks a universe package of an LTS release only in its Pro pocket, so its "not affected" (a statement about the release's code) or
+// "affected" is the release's only word on it; a fixed release of the Pro pocket is an ESM upload, and a later public upload that
+// sorts above it need not carry its patch. Debian and Alpine have no such pocket.
 func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
 	b := Origin{Kind: OriginDistro, Distro: f.Distro, Release: f.Release}
 	if f.Distro != "ubuntu" {
@@ -198,6 +200,8 @@ func rowBuilds(f DistroFix, rows []DistroFix) []Origin {
 	case f.Pro && slices.ContainsFunc(rows, func(r DistroFix) bool {
 		return !r.Pro && r.Distro == f.Distro && r.Release == f.Release && r.Package == f.Package
 	}):
+		return []Origin{esm}
+	case f.Pro && f.Status == "fixed": // a fixed release of the Pro pocket: an ESM upload's lineage, not a public upload's
 		return []Origin{esm}
 	case f.Pro, f.Status == "fixed", f.Status == "not_affected":
 		return []Origin{b, esm}

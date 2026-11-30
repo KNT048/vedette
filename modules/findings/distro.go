@@ -98,6 +98,9 @@ type distroAnswer struct {
 	fixed   string // the fixed version (fixed here, needed)
 	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
 	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
+	// clash is, for distroNeeded with no fixed release, the status of the row that states the build affected ("open") or being triaged
+	// beside a fixed release it is at or above (clashFix); "" otherwise.
+	clash, clashFix string
 	// latest is, for distroReleasedAfter, the newest release the data lists for the CVE (published before the device's), whose fixed
 	// release or word it names; fixed is then the highest fixed release the data names in any release. "" otherwise.
 	latest string
@@ -459,17 +462,23 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		if !ok {
 			return distroAnswer{}, false // a version Vedette cannot compare: NVD decides
 		}
-		if c >= 0 && otherReleaseBuild(d.id, in.pkgRel, ver) {
-			// a build marked for another release (left from the release the device was upgraded from): the device release's fix is a
-			// statement about that release's own builds, so it never proves this one fixed (its own release's word may differ)
+		if c >= 0 && !speaksFor(f, rows, d, in.pkgRel, ver) {
+			// a fix about other builds: of the release's Ubuntu Pro pocket only, while this is the main archive's build (a later public
+			// upload need not carry the ESM patch), or of the device's release while this build was made for another (left from the
+			// release the device was upgraded from): it never proves this build fixed
 			return distroAnswer{}, false
 		}
 		a.fixed, a.pro, a.kind = f.Fixed, f.Pro, distroNeeded
 		if c >= 0 {
 			a.kind = distroFixedHere
+			if g, ok := disagreeing(rows, d, in.pkgRel, ver); ok {
+				// the distribution's data also states this build affected with no fix yet, or still being triaged (Ubuntu's OSV and VEX
+				// files disagree): the cautious word stands, the pair stays affected and a finding of an exploited CVE stays detected
+				a.kind, a.fixed, a.reason, a.pro, a.clash, a.clashFix = distroNeeded, "", g.Reason, g.Pro, g.Status, f.Fixed
+			}
 		}
-	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself; never another release's build
-		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || otherReleaseBuild(d.id, in.pkgRel, ver) {
+	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself; never another build's word
+		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || !speaksFor(f, rows, d, in.pkgRel, ver) {
 			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
 			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
 			// cautious word stands
@@ -478,6 +487,11 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 				a.kind, a.reason, a.pro = distroNeeded, g.Reason, g.Pro
 				return a, true
 			}
+			return distroAnswer{}, false
+		}
+		if g, ok := disagreeing(rows, d, in.pkgRel, ver); ok && g.Status == distroTriage {
+			// the distribution also states that it is still triaging this build: no word that decides, as for the triage alone (an
+			// "affected, no fix yet" beside it is Ubuntu's OSV record without a fixed event, which the stated word outranks)
 			return distroAnswer{}, false
 		}
 		a.kind, a.pro = distroNotAffected, f.Pro
@@ -492,6 +506,28 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		return distroAnswer{}, false
 	}
 	return a, true
+}
+
+// speaksFor says the distribution's row f (one of rows, the rows of its source package) is about the installed release ver on the
+// device's release rel: the build the revision names (packageBuild: the release it was made for, the Ubuntu Pro pocket) is one the
+// row speaks for (rowBuilds). A distribution whose rows of every release are read (Alpine) has one build per branch: always.
+func speaksFor(f DistroFix, rows []DistroFix, d *distroData, rel, ver string) bool {
+	if d.anyRelease {
+		return true
+	}
+	t, _ := OriginSet{Builds: rowBuilds(f, rows)}.contains(packageBuild(Origin{Kind: OriginDistro, Distro: d.id, Release: rel}, ver))
+	return t == Yes
+}
+
+// disagreeing is a row of rows (the rows of one source package) about the device's release rel that states the installed build ver
+// affected with no fix yet or still being triaged (speaksFor); ok is false when none does.
+func disagreeing(rows []DistroFix, d *distroData, rel, ver string) (DistroFix, bool) {
+	for _, f := range rows {
+		if f.Release == rel && (f.Status == "open" || f.Status == distroTriage) && speaksFor(f, rows, d, rel, ver) {
+			return f, true
+		}
+	}
+	return DistroFix{}, false
 }
 
 // signedKernel says a source package is a signing source of a kernel ("linux-signed", "linux-signed-hwe-7.0", "linux-signed-amd64"): the
@@ -597,7 +633,14 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 			said = fmt.Sprintf("%s lists its %s package as affected by %s and %s (%s)", d.name, clean(d.pkg), v.CVE, w, src)
 			until = "so this device has the flaw until a fixed package comes; watch for it or accept the risk."
 		}
-		if d.pro { // the release's package is tracked in an Ubuntu Pro pocket only: no public fix is promised
+		if d.clash != "" { // the distribution's files disagree about this build
+			word := "affected, with no fixed release yet"
+			if d.clash == distroTriage {
+				word = "still being triaged"
+			}
+			said = fmt.Sprintf("%s fixed %s in %s %s, but its data also lists this build as %s (%s)", d.name, v.CVE, clean(d.pkg), clean(d.clashFix), word, src)
+			until = fmt.Sprintf("so it stays open until %s's data agrees.", d.name)
+		} else if d.pro { // the release's package is tracked in an Ubuntu Pro pocket only: no public fix is promised
 			said = fmt.Sprintf("%s lists its %s package of %s %s as affected by %s in Ubuntu Pro (ESM), with no fixed release yet (%s)",
 				d.name, clean(d.pkg), d.name, d.release, v.CVE, src)
 			until = fmt.Sprintf("so this device has the flaw until %s publishes a fixed package, which for this package comes through Ubuntu Pro (ESM) only, and the device installs it.", d.name)

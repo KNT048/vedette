@@ -119,10 +119,19 @@ func TestDistroStatus_StatedVEXStatusOutranksAnOSVRecordWithoutAFix(t *testing.T
 			t.Fatalf("%+v: %+v", rows, r)
 		}
 	}
-	// a fixed release still outranks a triage: the version comparison decides
-	v.Distro = []DistroFix{quillRow(distroTriage, false), {Distro: "ubuntu", Release: "24.04", Package: "quillpad", Status: "fixed", Fixed: "2.4.1-3ubuntu0.2"}}
-	if r := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, distroNow); len(r.NotAffected) != 1 {
-		t.Fatalf("a fixed release under a triage: %+v", r)
+	// a fixed release the build is below still decides it affected, with the fix; one it is at or above, beside a triage of the same
+	// build, is no proof: the files disagree, the cautious word stands and the finding stays detected, saying why
+	fixed := func(f string) DistroFix {
+		return DistroFix{Distro: "ubuntu", Release: "24.04", Package: "quillpad", Status: "fixed", Fixed: f}
+	}
+	v.Distro = []DistroFix{quillRow(distroTriage, false), fixed("2.4.1-3ubuntu0.3")}
+	if r := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, distroNow); len(r.Existing) != 1 || !strings.Contains(r.Existing[0].Evidence.Summary, "fixed CVE-2026-71101 in quillpad 2.4.1-3ubuntu0.3") {
+		t.Fatalf("a fixed release above the build under a triage: %+v", r)
+	}
+	v.Distro = []DistroFix{quillRow(distroTriage, false), fixed("2.4.1-3ubuntu0.2")}
+	r := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, distroNow)
+	if len(r.NotAffected) != 0 || len(r.Existing) != 1 || !strings.Contains(r.Existing[0].Evidence.Summary, "but its data also lists this build as still being triaged") {
+		t.Fatalf("a fixed release under a triage of the same build: %+v", r)
 	}
 }
 

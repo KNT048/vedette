@@ -298,9 +298,9 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 
 // rangeProofs reads v's rows that name the line (its own names, or the exploited list's key) one by one. Each row's affected span is
 // an affected statement; a row's end is a fix (an excluded end) or a last affected release (an included end) on its line: the fix holds
-// up to the next row's start, and past the last row only when the rows are one line of releases (no two rows start on different
-// release lines); a record that lists every affected version (VendorList) states every other version not affected. A row of a product
-// only the exploited list's key names is a statement about that product, not about the line's. A row the reader lost blocks.
+// up to the next row's start, and past the last row only when the rows are one line of releases (oneReleaseLine); a record that lists
+// every affected version (VendorList) states every other version not affected. A row of a product only the exploited list's key names
+// is a statement about that product, not about the line's. A row the reader lost blocks.
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
@@ -314,7 +314,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	}
 	var rows []row
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
-	lines := map[ProductRef]map[string]bool{}
+	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
 	// the rows the match reads, then the lists of the products whose own CNA states every unlisted version unaffected (VendorLists:
 	// on an exploited-list entry the match reads NVD's rows alone, and the vendor's word is in its record)
@@ -345,24 +345,26 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		}
 		rows = append(rows, row{af, ref, src})
 		r := af.Range
-		if lines[ref] == nil {
-			lines[ref] = map[string]bool{}
-		}
+		ranges[ref] = append(ranges[ref], r)
 		for _, st := range []string{r.StartIncl, r.StartExcl} {
 			if st != "" && st != "0" {
 				starts[ref] = append(starts[ref], st)
-				lines[ref][lineOfVersion(st)] = true
 			}
 		}
 		if ver, ok := c.Version.Literal(); ok && r.IsZero() && ver != "" && ver != "*" && ver != "-" {
 			starts[ref] = append(starts[ref], ver)
 		}
 	}
+	branched := map[ProductRef]bool{} // the rows are not one line of releases
+	for ref, rs := range ranges {
+		branched[ref] = !oneReleaseLine(rs)
+	}
 	// majors: the rows name the product's lines by their major: at least two of its ranges have a start and an end, and each such range
-	// starts at the first release of a major (15.0 to 15.19 beside 16.0 to 16.15; 116.0 to 140.17.0 beside 141.0 to 153.4.0). A range
-	// from inside a major (16.6.0 to 16.6.2) leaves the product's lines at two numbers.
+	// starts at the first release of a major and ends past that major's first minor line (15.0 to 15.19 beside 16.0 to 16.15; 116.0 to
+	// 140.17.0 beside 141.0 to 153.4.0). A range from inside a major (16.6.0 to 16.6.2), or one that ends on its start's own minor line
+	// (16.0.0 to 16.0.8: a fix on the line 16.0, said nothing of 16.1 and later), leaves the product's lines at two numbers.
 	bounded := map[ProductRef]int{} // the ranges with a start and an end, per product
-	inside := map[ProductRef]bool{} // a product with such a range that starts inside a major
+	inside := map[ProductRef]bool{} // a product with such a range that starts inside a major or stays on its first minor line
 	for _, x := range rows {
 		r := x.af.Range
 		from, to := cmp.Or(r.StartIncl, r.StartExcl), cmp.Or(r.EndExcl, r.EndIncl)
@@ -370,7 +372,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		bounded[x.ref]++
-		if !firstOfAMajor(from) {
+		if !firstOfAMajor(from) || lineOfVersion(to) == lineOfVersion(from) {
 			inside[x.ref] = true
 		}
 	}
@@ -421,7 +423,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			continue
 		}
 		fix := Proof{Kind: ProofFixedAt, CVE: v.CVE, Src: src, Says: SaysNotAffected, Producer: prodRanges, Scope: base}
-		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], len(lines[ref]) > 1, majors[ref])}}}
+		fix.Scope.Versions = VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: span.To, FromExcl: span.ToIncl, To: fixEnd(span.To, starts[ref], branched[ref], majors[ref])}}}
 		g.proofs = append(g.proofs, fix)
 	}
 	for ref, l := range listed {
@@ -437,11 +439,46 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	return g
 }
 
+// oneReleaseLine says a product's rows are one line of releases, so the highest fix holds on past every row: no two rows start on
+// different release lines (their first two numbers). A row with no start reaches down to the first release: it shares the line of a
+// row that starts at or below its end (NVD's "and earlier" row beside a bounded one, or a long-term line inside the main line's
+// range); when every row starts above its end, it is a line of its own. Rows up to 10.4.17 and from 11.0.0 are two lines (11.0 kept
+// a line of its own beside 10.4); rows up to 146.0 and from 116.0 to 140.6.0 one; rows up to 2.138.3 and up to 2.153 one; rows up to
+// 2.2.2 and from 2.1.0 and 2.2.0 two. A start that cannot be ordered against the end shares no line with it.
+func oneReleaseLine(rs []VersionRange) bool {
+	top := "" // the highest end of the rows with no start
+	for _, r := range rs {
+		end := cmp.Or(r.EndExcl, r.EndIncl)
+		if from := cmp.Or(r.StartIncl, r.StartExcl); (from != "" && from != "0") || end == "" {
+			continue
+		}
+		if c, ok := compareBound(end, top); top == "" || ok && c > 0 {
+			top = end
+		}
+	}
+	lines := map[string]bool{}
+	shared := false // a row starts at or below the rows with no start's end
+	for _, r := range rs {
+		from := cmp.Or(r.StartIncl, r.StartExcl)
+		if from == "" || from == "0" {
+			continue
+		}
+		lines[lineOfVersion(from)] = true
+		if c, ok := compareBound(from, top); top != "" && ok && c <= 0 {
+			shared = true
+		}
+	}
+	if top != "" && !shared {
+		lines[""] = true
+	}
+	return len(lines) <= 1
+}
+
 // fixEnd is where a fix at end stops holding. Below the next row's start (nextStart) it holds only on its own release line: its first
 // two numbers, or its major where the rows name the lines by their major (majors): a fix on one line says nothing about a line between
 // it and the next row, which may have shipped before the fix (8.19.19 does not cover 9.1.5 below a row from 9.3.0, a fix at 11.0.9 not
 // 11.1.2 below a row from 12.0.0; 15.19 covers 15.20 below a row from 16.0 when every range starts its major). Past every row it holds
-// on when the rows are one line of releases (no two starts on different lines), else only on its own two-number line (11.3.2 past a row
+// on when the rows are one line of releases (oneReleaseLine), else only on its own two-number line (11.3.2 past a row
 // ending at 11.2.9 may have shipped before the fix, whatever the rows say of majors). When the fix's line and the next start cannot be
 // ordered, the fix holds nowhere: an empty span.
 func fixEnd(end string, starts []string, branched, majors bool) string {

@@ -228,6 +228,22 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 		{"one range from inside a major: no lines by major", "15.20", []Affected{row("14.0", "14.24"), row("15.0", "15.19"), row("16.2", "16.15")}, "undecided", CauseLineNotStated},
 		{"one range from a major's first release only", "11.1.2", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
 		{"lines by major, a gap below a next start inside the major", "16.6.1", []Affected{row("15.0.0", "16.5.6"), row("16.7.0", "17.0.2")}, "undecided", CauseLineNotStated},
+		// a range with no start beside one with a start: two lines (the oldest line's start left off), as with an explicit start
+		{"a newer minor past the last row, the first range with no start", "11.3.2", []Affected{upTo("10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"a newer major past the last row, the first range with no start", "12.1.0", []Affected{upTo("10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"past the last row's fix on its own minor, the first range with no start", "11.2.12", []Affected{upTo("10.4.17"), row("11.0.0", "11.2.9")}, "not_affected", ""},
+		{"a newer minor past the only range with a start, beside a range with no start", "12.2.0", []Affected{upTo("11.0.9"), row("12.0.0", "12.1.4")}, "undecided", CauseLineNotStated},
+		// a range with no start that reaches past a row's start is on that row's line: one line of releases
+		{"ranges with no start around a long-term line: past every row", "153.8.0", []Affected{upTo("115.31.0"), upTo("146.0"), row("116.0", "140.6.0")}, "not_affected", ""},
+		{"a range with no start beside the same bounded range: past every row", "4.0.1", []Affected{upTo("2.1.4"), row("2.0.0", "2.1.4")}, "not_affected", ""},
+		{"a range with no start inside the main line, a row above it: past every row", "12.1.0", []Affected{upTo("10.4.17"), row("10.0.0", "10.4.17"), row("11.0.0", "11.2.9")}, "undecided", CauseLineNotStated},
+		{"a range with no start over rows on two lines: past every row", "2.3.3", []Affected{upTo("2.2.2"), upTo("2.0.5"), row("2.1.0", "2.1.5"), row("2.2.0", "2.2.2")}, "undecided", CauseLineNotStated},
+		{"a range with no start ending at a row's start, a later row on the same line: past every row", "158.0.1", []Affected{row("143.0.7499.41", "143.0.7499.110"), row("143.0.7499.40", "143.0.7499.109"), {CPE: cpe, Range: VersionRange{EndIncl: "143.0.7499.40"}}}, "not_affected", ""},
+		// ranges that stay on their major's first minor line name minor lines, not majors
+		{"ranges on their major's first minor: a later minor of the fix's major", "16.4.2", []Affected{row("16.0.0", "16.0.8"), row("17.0.0", "17.0.3")}, "undecided", CauseLineNotStated},
+		{"ranges on their major's first minor: past the fix on its own minor", "16.0.9", []Affected{row("16.0.0", "16.0.8"), row("17.0.0", "17.0.3")}, "not_affected", ""},
+		{"lines by major beside a range on its major's first minor", "16.4.2", []Affected{row("14.0.0", "14.3.1"), row("15.0.0", "15.4.2"), row("16.0.0", "16.0.8"), row("17.0.0", "17.0.3")}, "undecided", CauseLineNotStated},
+		{"lines by major, two-number releases: past the fix below the next major", "16.6", []Affected{row("16.0", "16.4"), row("17.0", "17.2")}, "not_affected", ""},
 	} {
 		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",
 			Version: c.version, Source: "agent", CPE: "cpe:2.3:a:acme:search_server:" + c.version + ":*:*:*:*:*:*:*"}}}

@@ -640,25 +640,45 @@ func (s *Store) RangesOf(ctx context.Context, cves []string) ([]Range, error) {
 
 // UnlistedUnaffected returns, per CVE, the products whose own CNA states in the CVE record that every version it does not list is
 // unaffected (Range.UnlistedUnaffectedCPE), as the matcher's CPE names, each once. Findings reads it before it calls a version of a
-// release line the rows do not list undecided: the vendor's own word decides that line.
-func (s *Store) UnlistedUnaffected(ctx context.Context, cves []string) (map[string][]string, error) {
-	out := map[string][]string{}
+// release line the rows do not list undecided: the vendor's own word decides that line. lists is, per CVE, every row of those
+// products' lists as the generic comparison reads them (Range.MatchRow): what the vendor lists as affected, so that the closing gate
+// can state every other version unaffected. A product whose list has a row the generic comparison cannot read (a vendor's own
+// notation, a scheme's row) or a row of unaffected versions gives no rows: its list cannot be read whole as affected spans.
+func (s *Store) UnlistedUnaffected(ctx context.Context, cves []string) (names map[string][]string, lists map[string][]AffectedRow, err error) {
+	names, lists = map[string][]string{}, map[string][]AffectedRow{}
 	for chunk := range slices.Chunk(cves, 400) {
 		part, err := json.Marshal(chunk)
 		if err != nil {
-			return nil, fmt.Errorf("feeds: unlisted unaffected: %w", err)
+			return nil, nil, fmt.Errorf("feeds: unlisted unaffected: %w", err)
 		}
 		rows, err := readRanges(ctx, s.db.Reader(), `WHERE r.origin = 'cna' AND r.default_status = 'unaffected' AND r.cve IN (SELECT value FROM json_each(?))`, string(part))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
+		}
+		whole := map[[2]string]bool{} // (CVE, product name) -> every row of the list is one the generic comparison reads
+		for _, r := range rows {
+			c, ok := r.UnlistedUnaffectedCPE()
+			if !ok {
+				continue
+			}
+			if !slices.Contains(names[r.CVE], c) {
+				names[r.CVE] = append(names[r.CVE], c)
+			}
+			k := [2]string{r.CVE, c}
+			w, seen := whole[k]
+			whole[k] = (w || !seen) && r.Generic() && !recordSkipped(r) && !r.Unaffected()
 		}
 		for _, r := range rows {
-			if c, ok := r.UnlistedUnaffectedCPE(); ok && !slices.Contains(out[r.CVE], c) {
-				out[r.CVE] = append(out[r.CVE], c)
+			c, ok := r.UnlistedUnaffectedCPE()
+			if !ok || !whole[[2]string{r.CVE, c}] {
+				continue
+			}
+			if row, ok := r.MatchRow(); ok {
+				lists[r.CVE] = append(lists[r.CVE], row)
 			}
 		}
 	}
-	return out, nil
+	return names, lists, nil
 }
 
 // SchemeRangesOf returns the ranges of these CVEs a product's version scheme reads (RangeScheme): the rows kept in their vendor's

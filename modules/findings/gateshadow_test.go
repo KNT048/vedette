@@ -183,3 +183,45 @@ func TestGateShadow_NextStartReadsBuildTails(t *testing.T) {
 		t.Errorf("next start = %q, want 13.1-49.20", got)
 	}
 }
+
+// An exploited-list entry is matched on NVD's rows; the record of the product's own CNA that states every unlisted version unaffected
+// (CVE JSON 5 defaultStatus) reaches the gate as the vendor's list (VendorLists). A release line newer than every listed one is then
+// proved not affected by the vendor's word, and only by it: without the list the gate leaves it undecided. A version the vendor lists
+// as affected that NVD's rows leave out is affected for the gate, whatever the matcher reads from NVD alone.
+func TestGateShadow_TheVendorsWholeListProvesUnlistedLines(t *testing.T) {
+	t.Parallel()
+	const nvdCPE, listCPE = "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*", "cpe:2.3:*:acme:widget_server:*:*:*:*:*:*:*:*"
+	nvd := []Affected{{CPE: nvdCPE, Range: VersionRange{StartIncl: "8.0.0", EndExcl: "8.0.21"}}, {CPE: nvdCPE, Range: VersionRange{StartIncl: "9.0.0", EndExcl: "9.0.4"}}}
+	list := []Affected{{CPE: listCPE, Range: VersionRange{StartIncl: "7.0.0", EndExcl: "7.0.9"}, VendorList: true, VendorCNA: true},
+		{CPE: listCPE, Range: VersionRange{StartIncl: "8.0.0", EndExcl: "8.0.21"}, VendorList: true, VendorCNA: true},
+		{CPE: listCPE, Range: VersionRange{StartIncl: "9.0.0", EndExcl: "9.0.4"}, VendorList: true, VendorCNA: true}}
+	for _, c := range []struct {
+		name, version string
+		list          []Affected
+		would         string
+		cause         GateCause
+	}{
+		{"a later line, the vendor's list", "10.2.1", list, "not_affected", ""},
+		{"a later line, no list", "10.2.1", nil, "undecided", CauseLineNotStated},
+		{"past the fix of a listed line", "9.0.7", list, "not_affected", ""},
+		{"a line only the vendor lists as affected", "7.0.3", list, "affected", ""},
+	} {
+		v := Vuln{CVE: "CVE-2026-1001", Vendor: "Acme", Product: "Widget Server", Source: "cisa-kev", NVDAnswered: true, Origin: RangeNVD,
+			Affected: nvd, UnlistedUnaffected: []string{listCPE}, VendorLists: c.list}
+		a := Asset{ID: "a-1", Name: "app01", Software: []Software{{ID: "s-ws", Display: "Acme Widget Server", Vendor: "Acme", Product: "Widget Server",
+			Version: c.version, Source: "agent", KevKeys: []string{"acme|widget server"}}}}
+		dm := newDevMatch(a, []Vuln{v}, t0)
+		dm.shadowGate()
+		var gs []*gateShadow
+		for _, x := range dm.read(0).provedEach {
+			gs = append(gs, x.gate)
+		}
+		if len(gs) == 0 {
+			t.Fatalf("%s: the matcher proves nothing on %s", c.name, c.version)
+		}
+		would, cause, _ := gateWould(a, dm.sws[0], dm.infos[0], v, gs)
+		if would != c.would || cause != c.cause {
+			t.Errorf("%s (%s): gate %s (%s), want %s (%s)", c.name, c.version, would, cause, c.would, c.cause)
+		}
+	}
+}

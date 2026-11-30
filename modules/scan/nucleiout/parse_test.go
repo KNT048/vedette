@@ -528,3 +528,46 @@ func TestRead_GaveUpNamesTheTargetsNucleiSkipped(t *testing.T) {
 		t.Fatalf("gave up %v", got)
 	}
 }
+
+// The pinned nuclei v3.11.1 writes the no-match line of an ssl template with "port":"80" and a "url" without the port, while
+// the tlsx handshake in "response" names the port it connected to; its match lines carry the right port (recorded on the
+// test box against a TLS admin port, 2026-11-30; address changed to a documentation one). A no-match line is the job's when
+// the handshake's address is the line's host and its port one the job named; anything else stays skipped, and a match or
+// another protocol is never moved.
+func TestRead_TLSNoMatchLineTakesThePortOfItsHandshake(t *testing.T) {
+	t.Parallel()
+	tpls := []string{"expired-ssl", "tls-version", "lab-miss"}
+	targets := []string{"192.0.2.10:11443"}
+	hs := func(ip, port string) string {
+		return `{\"timestamp\":\"2026-11-30T05:08:27Z\",\"host\":\"` + ip + `\",\"ip\":\"` + ip + `\",\"port\":\"` + port + `\",\"probe_status\":true,\"tls_version\":\"tls12\"}`
+	}
+	lines := []string{
+		`{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","url":"192.0.2.10","response":"` + hs("192.0.2.10", "11443") + `","ip":"192.0.2.10","matcher-status":false}`,
+		`{"template-id":"tls-version","type":"ssl","host":"192.0.2.10","port":"11443","matched-at":"192.0.2.10:11443","ip":"192.0.2.10","matcher-status":true}`,
+		`{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","response":"` + hs("192.0.2.99", "11443") + `","matcher-status":false}`, // another address
+		`{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","response":"` + hs("192.0.2.10", "8443") + `","matcher-status":false}`,  // a port the job did not name
+		`{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","response":"not json","matcher-status":false}`,                          // unreadable handshake
+		`{"template-id":"lab-miss","type":"http","host":"192.0.2.10","port":"80","response":"` + hs("192.0.2.10", "11443") + `","matcher-status":false}`,   // not an ssl line
+		`{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","response":"` + hs("192.0.2.10", "11443") + `","matcher-status":true}`,  // a match is never moved
+	}
+	res, skip, err := Read([]byte(strings.Join(lines, "\n")), tpls, targets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res) != 2 || res[0].Template != "expired-ssl" || res[0].Target != "192.0.2.10:11443" || res[0].Matched || res[1].Template != "tls-version" || !res[1].Matched {
+		t.Fatalf("res %+v", res)
+	}
+	if skip.Lines != 5 || skip.Matched != 1 {
+		t.Fatalf("skip %+v", skip)
+	}
+}
+
+// A job that names port 80 of the address too: the no-match line's "port":"80" is the nuclei quirk, its handshake says 11443.
+func TestRead_TLSNoMatchLineGoesToItsHandshakePortWhenTheJobAlsoNames80(t *testing.T) {
+	t.Parallel()
+	line := `{"template-id":"expired-ssl","type":"ssl","host":"192.0.2.10","port":"80","response":"{\"host\":\"192.0.2.10\",\"ip\":\"192.0.2.10\",\"port\":\"11443\"}","matcher-status":false}`
+	res, _, err := Read([]byte(line), []string{"expired-ssl"}, []string{"192.0.2.10:80", "192.0.2.10:11443"})
+	if err != nil || len(res) != 1 || res[0].Target != "192.0.2.10:11443" {
+		t.Fatalf("res %+v err %v", res, err)
+	}
+}

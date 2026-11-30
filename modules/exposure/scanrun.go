@@ -662,14 +662,23 @@ func (s *Service) engines(ctx context.Context, t Target, user string, mode ScanM
 	rs := runStepsOf(ctx)
 	s.calibrateStart(ctx, t) // the vantage: what the network answers for every address on the fixed list and the ports open before
 	rs.start(ctx, stepKeySurface)
+	if st.Kind == KindDomain { // INV-27: the names earlier scans listed stand in for the certificate search when it gives no answer
+		st.Known = s.knownHosts(ctx, t.ID)
+	}
 	content, err := s.scanRunner().Scan(ctx, st)
 	content.Hosts = clearDeep(content.Hosts) // The deep state of a run is exposure's own, never the runner's
 	content = dropSkipped(st, content)       // the ports this target's settings skip are not observed (no verdict, no engine)
 	if err == nil {
-		content = s.dropPathPorts(ctx, content) // INV-44: a port the box's own network answers for any address is not the target's
+		content = s.dropPathPorts(ctx, content)   // INV-44: a port the box's own network answers for any address is not the target's
+		content = s.noteBlocked(ctx, st, content) // INV-48: the pages a firewall answered with its block page, said once
 	}
 	if err == nil {
-		rs.end(ctx, stepKeySurface, corerun.Done, surfaceNote(st.Kind, content))
+		how, note := corerun.Done, surfaceNote(st.Kind, content)
+		if line := notCheckedOf(content, "ct"); line != "" { // the names may miss one: the step and the run say so, once
+			rs.problem(line)
+			how, note = corerun.Partial, note+" "+line
+		}
+		rs.end(ctx, stepKeySurface, how, note)
 	}
 	deepDomain := st.Kind == KindDomain && st.Mode.Full
 	if err == nil {
@@ -705,6 +714,45 @@ func (s *Service) engines(ctx context.Context, t Target, user string, mode ScanM
 		rs.settle(ctx, stepKeyZAPActive, content, "web_active")
 	}
 	return content, deep, err
+}
+
+// knownHosts are the names earlier scans of the domain target id listed, newest first, with where they were found (ScanTarget.Known).
+// A read that fails gives none: the scan then goes on as before, with the certificate search's names only.
+func (s *Service) knownHosts(ctx context.Context, id string) []HostRow {
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT name, source FROM exp_host WHERE target_id = ? ORDER BY last_seen DESC, name LIMIT ?`, id, 2*maxKnownNames)
+	if err != nil {
+		s.cfg.Log.ErrorContext(ctx, "exposure: reading the names of earlier scans failed", "target", id, "error", err)
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+	var out []HostRow
+	for rows.Next() {
+		var h HostRow
+		if err := rows.Scan(&h.Name, &h.Source); err != nil {
+			s.cfg.Log.ErrorContext(ctx, "exposure: reading the names of earlier scans failed", "target", id, "error", err)
+			return nil
+		}
+		out = append(out, h)
+	}
+	if err := rows.Err(); err != nil {
+		s.cfg.Log.ErrorContext(ctx, "exposure: reading the names of earlier scans failed", "target", id, "error", err)
+		return nil
+	}
+	return out
+}
+
+// maxKnownNames is the bound of the names one domain scan reads (the runner's own, 300): twice as many stored names are handed over, the
+// runner keeps the newest it may scan.
+const maxKnownNames = 300
+
+// notCheckedOf is the first "Not checked" line of kind, "" when there is none.
+func notCheckedOf(c Content, kind string) string {
+	for _, n := range c.NotChecked {
+		if n.Kind == kind {
+			return n.Text
+		}
+	}
+	return ""
 }
 
 // scanTarget is what the runner and the engines are told about t.

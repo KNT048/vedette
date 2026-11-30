@@ -418,36 +418,82 @@ func TestNoProbeWithoutTheLog(t *testing.T) {
 	})
 }
 
-// No answer from CT stops the scan (a snapshot without the subdomains would say they are gone): asked twice, nothing dialed. A
-// redirect from crt.sh is not followed. Too many names stop it too, without a second request.
-func TestCTFailuresStopTheScan(t *testing.T) {
+// No answer from CT does not stop the scan (the search is often down): asked twice, then the names earlier scans listed stand in for
+// its names and are looked up and checked like them, keeping where they were found; a name out of the scope or not under the domain is
+// never probed; the result says the search was silent. A redirect from crt.sh is not followed. Too many names stop the scan, without a
+// second request.
+func TestCTFailuresKeepScanningTheKnownNames(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
+		known := []KnownName{{Name: "shop.acme.example", Source: SourceCT}, {Name: "mail.acme.example", Source: SourceMX},
+			{Name: "child.acme.example", Source: SourceCT}, {Name: "evil.example", Source: SourceCT}, {Name: "gone.acme.example", Source: SourceWordlist}}
+		names := Names{Find: true, Known: known, Scans: func(n string) bool { return n != "child.acme.example" }}
+		dns := fakeResolver{"acme.example": addrs("203.0.113.10"), "shop.acme.example": addrs("203.0.113.11"), "mail.acme.example": addrs("203.0.113.12"),
+			"child.acme.example": addrs("203.0.113.13"), "evil.example": addrs("203.0.113.14")}
+		for _, c := range []struct {
+			status int
+			body   string
+		}{{502, "Bad Gateway"}, {200, "<html>busy</html>"}, {302, ""}} {
+			n := &fakeNet{open: map[string]handler{"203.0.113.11:443": overTLS(selfSigned(t, "shop.acme.example", ""), serve(htmlPage("Shop")))}}
+			var asked []string
+			log := &probeLog{}
+			res, err := newScanner(t, n, dns, ctAnswer(c.status, c.body, &asked), log).
+				Domain(t.Context(), "acme.example", names, func(context.Context, netip.Addr) bool { return false })
+			if err != nil || len(asked) != 2 {
+				t.Fatalf("%d: err %v, asked %d", c.status, err, len(asked))
+			}
+			if !res.CTDown || res.KnownNames != 3 {
+				t.Fatalf("%d: CTDown %v, known %d", c.status, res.CTDown, res.KnownNames)
+			}
+			var got []string
+			for _, h := range res.Hosts {
+				got = append(got, h.Name+" "+h.Source+" "+h.IP.String())
+			}
+			if !slices.Equal(got, []string{"acme.example dns 203.0.113.10", "mail.acme.example mx 203.0.113.12", "shop.acme.example ct 203.0.113.11"}) {
+				t.Fatalf("%d: hosts %q", c.status, got)
+			}
+			if len(res.Skipped) != 1 || res.Skipped[0].Name != "child.acme.example" {
+				t.Fatalf("%d: skipped %+v", c.status, res.Skipped)
+			}
+			if n.dials("203.0.113.11:") == 0 || n.dials("203.0.113.13:") != 0 || n.dials("203.0.113.14:") != 0 {
+				t.Fatalf("%d: dialed %q", c.status, n.dialed)
+			}
+			if !slices.ContainsFunc(log.requests(), func(r string) bool { return strings.Contains(r, "3 names from earlier scans (no answer from crt.sh)") }) {
+				t.Fatalf("%d: probe log %q", c.status, log.requests())
+			}
+			allLogged(t, n, log)
+		}
 		var many strings.Builder
 		many.WriteString("[")
 		for i := range maxNames {
 			fmt.Fprintf(&many, `{"name_value":"h%d.acme.example"},`, i)
 		}
 		many.WriteString(`{"name_value":"last.acme.example"}]`)
-		for _, c := range []struct {
-			status int
-			body   string
-			want   error
-			asks   int
-		}{{502, "Bad Gateway", ErrCT, 2}, {200, "<html>busy</html>", ErrCT, 2}, {302, "", ErrCT, 2}, {200, many.String(), ErrTooManyNames, 1}} {
-			n := &fakeNet{open: map[string]handler{}}
-			var asked []string
-			_, err := newScanner(t, n, fakeResolver{"acme.example": addrs("203.0.113.10")}, ctAnswer(c.status, c.body, &asked), &probeLog{}).
-				Domain(t.Context(), "acme.example", Every, func(context.Context, netip.Addr) bool { return true })
-			if !errors.Is(err, c.want) || len(asked) != c.asks || len(n.dialed) != 0 {
-				t.Fatalf("%d: err %v, asked %d, dialed %d", c.status, err, len(asked), len(n.dialed))
-			}
+		n := &fakeNet{open: map[string]handler{}}
+		var asked []string
+		_, err := newScanner(t, n, dns, ctAnswer(200, many.String(), &asked), &probeLog{}).
+			Domain(t.Context(), "acme.example", Every, func(context.Context, netip.Addr) bool { return true })
+		if !errors.Is(err, ErrTooManyNames) || len(asked) != 1 || len(n.dialed) != 0 {
+			t.Fatalf("too many: err %v, asked %d, dialed %d", err, len(asked), len(n.dialed))
 		}
 		s, err := New(Config{Public: testPublic, Probes: &probeLog{}, Log: slog.New(slog.DiscardHandler)})
 		if err != nil || s.ct.CheckRedirect == nil || !errors.Is(s.ct.CheckRedirect(nil, nil), http.ErrUseLastResponse) {
 			t.Fatal("the crt.sh client follows redirects")
 		}
 	})
+}
+
+// The names that stand in for a silent search are bounded like its answer: at most maxNames-1 that the scan probes, the newest.
+func TestKnownNamesAreBounded(t *testing.T) {
+	t.Parallel()
+	var known []KnownName
+	for i := range maxNames + 50 {
+		known = append(known, KnownName{Name: fmt.Sprintf("h%03d.acme.example", i), Source: SourceCT})
+	}
+	names, skipped := knownNames("acme.example", known, nil)
+	if len(names) != maxNames || names[0] != "acme.example" || len(skipped) != 0 || slices.Contains(names, fmt.Sprintf("h%03d.acme.example", maxNames-1)) {
+		t.Fatalf("%d names, %d skipped, first %q", len(names), len(skipped), names[0])
+	}
 }
 
 // A redirect is never followed (one GET of "/"): its Location is matched as a hint, and nothing but the planned address is dialed.

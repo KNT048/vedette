@@ -363,6 +363,10 @@ type Content struct {
 	// Unresolved are the names whose address lookup got no clear answer this time (INV-27): their rows keep what the scan before
 	// saw, and their addresses are not taken as checked.
 	Unresolved []string `json:"-"`
+	// Blocked are the pages whose GET / by the runner got a web application firewall's block or challenge page instead of the site
+	// (INV-48); wafWhy is the one line that says so (noteBlocked), "" when there is none.
+	Blocked []BlockedPage `json:"-"`
+	wafWhy  string
 	// The NSE script results of a deep scan: a confirmed finding becomes an issue of the surface engine.
 	Scripts []ScriptRow `json:"-"`
 	// Listed are the names a domain's scan found under it and did not probe (ScanTarget.Names: another target scans them, or the

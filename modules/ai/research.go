@@ -333,6 +333,9 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	if !cveRE.MatchString(req.CVE) || strings.TrimSpace(req.Product) == "" {
 		return ResearchAnswer{}, errors.New("ai: research: invalid request")
 	}
+	// one research of a CVE is one run for the run limit (guards.go): its layers share one meter, so a research that escalates cannot
+	// spend the limit once per layer; a person's "Research deeper" too
+	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit)
 	mode := s.ResearchMode()
 	if req.Deeper {
 		mode = "deeper"

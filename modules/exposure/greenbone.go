@@ -161,11 +161,11 @@ const (
 	GBOff         = "off"
 	// GBWaiting: on by default (no administrator has chosen yet) and not started, because no target has accepted testing terms:
 	// nothing could use it yet, so its images, feed and memory are not taken (gbWanted).
-	GBWaiting     = "waiting"
-	GBStarting    = "starting"
-	GBLoading     = "loading" // the feed loads (the first time 1 to 3 hours): a phase, not a hang
-	GBReady       = "ready"
-	GBError       = "error"
+	GBWaiting  = "waiting"
+	GBStarting = "starting"
+	GBLoading  = "loading" // the feed loads (the first time 1 to 3 hours): a phase, not a hang
+	GBReady    = "ready"
+	GBError    = "error"
 )
 
 // The sentences of the deep scan. NotAvailableGreenbone is the page's and the scan's line when no GreenboneHost is wired.
@@ -174,9 +174,9 @@ const (
 	notGBOff              = "Optional deep scan with OpenVAS is off. An administrator can turn it on under Settings on the External exposure page."
 	// gbWaitingReason is the page's line while OpenVAS is on by default and nothing could use it yet (GBWaiting).
 	gbWaitingReason = "OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours."
-	notGBSettings         = "OpenVAS: " + NotBySettings
-	notGBProof            = "OpenVAS did not scan: the proof of this IP (its token file or reverse DNS name) was not found just now."
-	notGBDomain           = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
+	notGBSettings   = "OpenVAS: " + NotBySettings
+	notGBProof      = "OpenVAS did not scan: the proof of this IP (its token file or reverse DNS name) was not found just now."
+	notGBDomain     = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
 	// notGBNoDeep: a domain with accepted terms whose deep scan reached no address this run.
 	notGBNoDeep   = "OpenVAS did not scan: no address of this domain's names got the deep scan this run."
 	notGBStarting = "OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan."

@@ -30897,6 +30897,8 @@ func (s ExposureGetExposureGreenboneOKState) Validate() error {
 		return nil
 	case "off":
 		return nil
+	case "waiting":
+		return nil
 	case "starting":
 		return nil
 	case "loading":
@@ -44671,6 +44673,8 @@ func (s ExposurePutExposureGreenboneOKState) Validate() error {
 	case "unavailable":
 		return nil
 	case "off":
+		return nil
+	case "waiting":
 		return nil
 	case "starting":
 		return nil

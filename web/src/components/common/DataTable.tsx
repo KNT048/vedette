@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { isValidElement, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
@@ -9,6 +9,7 @@ import { Select } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ListSummary, ListToolbar } from './ListParts'
+import { EmptyState } from './States'
 import { Pager, RangeText } from './Pager'
 import { decodeSort, encodeSort, listKey, useListParams, type ListParams } from './listParams'
 
@@ -17,6 +18,17 @@ export type { ColumnDef }
 const NARROW = '(max-width: 767px)'
 /** A row that needs a look carries a 3 px bar of its tone at the leading edge (docs/UI.md §5). */
 const TONE_BAR = { danger: 'shadow-[inset_3px_0_0_var(--danger)]', warn: 'shadow-[inset_3px_0_0_var(--warn)]' } as const // ui-guard: an inset bar, not a shadow
+/**
+ * A column's header or cell. `flexRender` mounts a function as a component of its own, and the columns of most pages are written
+ * inline (a new function on every render of the page), so every cell was a new component type on each render: React rebuilt every
+ * cell, a button found on screen was replaced before it was clicked and focus inside a cell was lost. Called here, the function is the
+ * body of this one stable component, so a cell keeps its nodes and state across renders.
+ */
+function Flex<C extends object>({ of, ctx }: { of: unknown; ctx: C }) {
+  if (typeof of === 'function' && !(of.prototype as { isReactComponent?: unknown } | undefined)?.isReactComponent) return (of as (c: C) => ReactNode)(ctx)
+  return flexRender(of as Parameters<typeof flexRender<C>>[0], ctx)
+}
+
 function useNarrow() {
   return useSyncExternalStore(
     (l) => { if (typeof matchMedia === 'undefined') return () => {}; const m = matchMedia(NARROW); m.addEventListener('change', l); return () => m.removeEventListener('change', l) },
@@ -38,6 +50,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   filterPlaceholder?: string
   onRowClick?: (row: T) => void
   rowTone?: (row: T) => 'danger' | 'warn' | undefined
+  /** "Nothing yet". An <EmptyState> takes the table's place under the toolbar, which stays: a list never trades its search,
+   *  filters and actions for its empty state (docs/UI.md §5, §6). Anything else (a line of text, a span with an ⓘ) is drawn in
+   *  the table's body. */
   empty?: ReactNode
   /** docs/UI.md §6: shown instead of `empty` when filters hide every row, the table's own text filter or the page's (`filtered`).
    *  Default: "No rows match these filters." and a "Clear filters" button. */
@@ -127,9 +142,10 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const setSize = (n: number) => list.set({ size: n === pageSize ? undefined : n, page: 0 })
   const sizeChanged = list.size !== undefined && list.size !== pageSize
   const paged = pages > 1 || sizeChanged
-  // Every list with rows has a search box (and keeps it while a search is on, also when nothing matches): a person finds the search
-  // in the same place on every list, however long it is. A list the server pages searches on the server, with the page's own box.
-  const showSearch = !server && search && (data.length > 0 || !!list.q)
+  // Every list has its search box, also when it is empty or nothing matches: a person finds the search in the same place on every
+  // list, however long it is, and the toolbar does not jump when the last row goes. A list the server pages searches on the server,
+  // with the page's own box.
+  const showSearch = !server && search
   const noMatch = filtered || (data.length > 0 && !!filter)
   const clear = () => { list.set({ q: '', page: 0 }); onClearFilters?.() }
   const none = noMatch
@@ -144,6 +160,8 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const narrow = useNarrow()
   const rowItem = listRow ?? mobileRow
   const asList = !!listRow || (!!mobileRow && narrow)
+  // Nothing exists yet and the page gave an empty state of its own: it stands in the table's place, under the toolbar
+  const blank = rows.length === 0 && !noMatch && isValidElement(empty) && empty.type === EmptyState
   const sortable = sortSelect ? table.getAllLeafColumns().filter((c) => c.getCanSort() && typeof c.columnDef.header === 'string') : []
 
   return (
@@ -162,15 +180,16 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
           {toolbar}
         </ListToolbar>
       ) : null}
-      {summary ? <ListSummary id={urlKey ?? listKey(caption)}>{summary}</ListSummary> : null}
-      {sortable.length > 0 ? (
+      {summary && !blank ? <ListSummary id={urlKey ?? listKey(caption)}>{summary}</ListSummary> : null}
+      {sortable.length > 0 && !blank ? (
         <Select className="w-full sm:w-auto sm:max-w-64" aria-label={t('table.sortBy')} value={sorting[0]?.id ?? ''}
           onChange={(e) => { const c = table.getColumn(e.target.value); setSorting(c ? [{ id: c.id, desc: c.getFirstSortDir() === 'desc' }] : []) }}>
           {sorting.length === 0 ? <option value="">{t('table.sortBy')}</option> : null}
           {sortable.map((c) => <option key={c.id} value={c.id}>{t('table.sortOption', { column: c.columnDef.header as string })}</option>)}
         </Select>
       ) : null}
-      {asList && rowItem ? (
+      {/* the empty list keeps the table's name, so the place it fills is still found by it */}
+      {blank ? <section aria-label={caption}>{empty}</section> : asList && rowItem ? (
         <ul aria-label={caption} className="grid divide-y divide-rule rounded-md border border-rule bg-surface">
           {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r) => {
             const tone = rowTone?.(r.original)
@@ -191,10 +210,10 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
                     <th key={h.id} scope="col" aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined} className="h-9 whitespace-nowrap border-b border-rule px-3 text-caption font-medium text-muted">
                       {h.isPlaceholder ? null : h.column.getCanSort() ? (
                         <button type="button" className="-mx-1 inline-flex h-8 items-center gap-1 px-1 hover:text-ink" onClick={h.column.getToggleSortingHandler()}>
-                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          <Flex of={h.column.columnDef.header} ctx={h.getContext()} />
                           {sort === 'asc' ? <ArrowUp className="size-3" /> : sort === 'desc' ? <ArrowDown className="size-3" /> : null}
                         </button>
-                      ) : flexRender(h.column.columnDef.header, h.getContext())}
+                      ) : <Flex of={h.column.columnDef.header} ctx={h.getContext()} />}
                     </th>
                   )
                 })}
@@ -212,7 +231,7 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
                   onClick={onRowClick ? () => onRowClick(r.original) : undefined}
                   className={cn('h-10 border-b border-rule last:border-b-0', onRowClick && 'cursor-pointer hover:bg-sunken', tone && TONE_BAR[tone])}
                 >
-                  {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle', c.column.id === fillColumn && 'w-full max-w-0')}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}
+                  {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle', c.column.id === fillColumn && 'w-full max-w-0')}><Flex of={c.column.columnDef.cell} ctx={c.getContext()} /></td>)}
                 </tr>
               )
             })}

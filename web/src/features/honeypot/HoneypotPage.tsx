@@ -219,15 +219,16 @@ export function HitsTable({ items, anyTrapOn = true }: { items: Hit[]; anyTrapOn
     { id: 'excerpt', header: t('hits.col.excerpt'), enableSorting: false, accessorFn: (r) => r.excerpt, cell: ({ row }) => <span className="block max-w-xs truncate text-meta text-muted" title={row.original.excerpt}>{row.original.excerpt}</span> },
     ...(respond ? [{ id: 'respond', header: t('hits.col.respond'), enableSorting: false, cell: ({ row }) => <RespondLink h={row.original} /> } satisfies ColumnDef<Hit>] : []),
   ]
-  // UI.md §6: no hit at all yet is "nothing yet" (the drawing, and the way to the step it waits for); the table's own filter keeps its text-only state.
-  if (items.length === 0) return (
+  // UI.md §6: no hit at all yet is "nothing yet" (the drawing, and the way to the step it waits for) under the list's search; the
+  // table's own filter keeps its text-only state.
+  const empty = (
     <EmptyState art="no-alerts" title={t('hits.emptyTitle')} info={anyTrapOn ? t('hits.emptyBodyInfo') : t('hits.emptyBodyOffInfo')}
       action={<Link className="text-sm font-medium text-accent underline underline-offset-4" to={anyTrapOn ? '?tab=services#services' : admin ? '?tab=trap-ips#trap-ip-add' : '?tab=trap-ips'}>{anyTrapOn ? t('hits.emptyActionTest') : t('hits.emptyActionAdd')}</Link>}>
       {anyTrapOn ? t('hits.emptyBody') : t('hits.emptyBodyOff')}
     </EmptyState>
   )
   return (
-    <DataTable urlKey="honeypot-hits" caption={t('hits.caption')} data={items} columns={columns}
+    <DataTable urlKey="honeypot-hits" caption={t('hits.caption')} data={items} columns={columns} empty={empty}
       mobileRow={(h) => (
         <div className="grid gap-1">
           <div className="flex flex-wrap items-center justify-between gap-2">

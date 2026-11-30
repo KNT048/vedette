@@ -269,11 +269,15 @@ func (s *Service) splitStoredInstalls(ctx context.Context) error {
 // devicesToSplit lists the devices with a line splitInstalls may change: a line without an installation that holds an agent's reading of
 // a known one, or a line with two or more agent readings.
 func devicesToSplit(ctx context.Context, q querier) ([]string, error) {
+	agents, err := json.Marshal(agentSources)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.QueryContext(ctx, `SELECT DISTINCT s.asset_id FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
-		WHERE r.source IN ('osquery', 'wazuh', 'box', 'agent') AND (s.install = '' AND (r.packaged = 0 OR r.pkg_meta IS NOT NULL)
-			OR EXISTS (SELECT 1 FROM inv_software_reading g WHERE g.software_id = s.id AND g.source IN ('osquery', 'wazuh', 'box', 'agent')
+		WHERE r.source IN (SELECT value FROM json_each(?1)) AND (s.install = '' AND (r.packaged = 0 OR r.pkg_meta IS NOT NULL)
+			OR EXISTS (SELECT 1 FROM inv_software_reading g WHERE g.software_id = s.id AND g.source IN (SELECT value FROM json_each(?1))
 				AND (g.source, g.instance, g.addr_id) <> (r.source, r.instance, r.addr_id)))
-		ORDER BY s.asset_id`)
+		ORDER BY s.asset_id`, string(agents))
 	if err != nil {
 		return nil, fmt.Errorf("inventory: list devices to split: %w", err)
 	}

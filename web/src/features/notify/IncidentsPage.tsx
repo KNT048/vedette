@@ -111,12 +111,17 @@ function Content() {
   const onlyUrgent = params.get('severity') === 'urgent'
   const onlyUnsent = params.get('sent') === 'no'
   const setParam = (k: string, v: string) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p, { replace: true }) }
-  const [kind, setKind] = useState<IncidentKind | 'all'>('all')
   // a container-only install cannot run the honeypot (module state available=false): no trap can be touched, so no trap filter
   const noTraps = useModules().data?.modules.find((m) => m.id === 'honeypot')?.available === false
   const kinds = INCIDENT_KINDS.filter((k) => k !== 'trap' || !noTraps)
-  // All kinds leaves out the kinds the viewer chose (a new device by default); the counts above the list follow All kinds
-  const [hidden, setShown] = useAllKindsHidden()
+  // The kind filter is in the address (?kind=trap), so a link shows what its sender saw. All kinds leaves out the kinds the viewer chose
+  // (a new device by default) and the counts above the list follow it; ?kind=every shows every kind (Home's count links there).
+  const [chosenHidden, setShown] = useAllKindsHidden()
+  const kindParam = params.get('kind')
+  const every = kindParam === 'every'
+  const kind: IncidentKind | 'all' = kindParam && (kinds as readonly string[]).includes(kindParam) ? kindParam : 'all'
+  const setKind = (v: IncidentKind | 'all') => setParam('kind', v === 'all' ? '' : v)
+  const hidden: ReadonlySet<string> = every ? new Set() : chosenHidden
   const can = useCan('operator')
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [bulk, setBulk] = useState<BulkStatus | null>(null)
@@ -144,7 +149,7 @@ function Content() {
   const clear = () => { setSelected(new Set()); setPageIds(null) }
   // A filter of the page hides rows: an empty table then says "no match" and clears them (docs/UI.md §5), not "nothing yet".
   const filtersOn = kind !== 'all' || (tab === 'open' && (onlyUrgent || onlyUnsent))
-  const clearFilters = () => { setKind('all'); setPageIds(null); const p = new URLSearchParams(params); p.delete('severity'); p.delete('sent'); setParams(p, { replace: true }) }
+  const clearFilters = () => { setPageIds(null); const p = new URLSearchParams(params); p.delete('severity'); p.delete('sent'); p.delete('kind'); setParams(p, { replace: true }) }
   // another page, sort or filter: the banner of the page the box selected goes (the selection stays)
   const onPage = useCallback((key: string) => setPageIds((p) => (p && p.join(',') !== key ? null : p)), [])
   const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
@@ -222,10 +227,11 @@ function Content() {
                   <DropdownMenuContent align="start">
                     <DropdownMenuLabel>{t('incidents.allKinds.label')}</DropdownMenuLabel>
                     {kinds.map((k) => (
-                      <DropdownMenuCheckboxItem key={k} checked={!hidden.has(k)} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => { setShown(k, v === true); setPageIds(null) }}>{t(`incidents.kf.${k}`)}</DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem key={k} checked={!chosenHidden.has(k)} onSelect={(e) => e.preventDefault()} onCheckedChange={(v) => { setShown(k, v === true); setPageIds(null) }}>{t(`incidents.kf.${k}`)}</DropdownMenuCheckboxItem>
                     ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
+                {every ? <Button size="sm" onClick={() => setParam('kind', '')}><X />{t('incidents.allKinds.every')}</Button> : null}
                 {tab === 'open' && onlyUrgent ? <Button size="sm" onClick={() => setParam('severity', '')}><X />{t('incidents.clearUrgent')}</Button> : null}
                 {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
               </>} data={rows} columns={columns} onRowClick={(r) => navigate(`/incidents/${r.id}`)} rowTone={(r) => (r.status === 'new' ? (r.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}

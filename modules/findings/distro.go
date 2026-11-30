@@ -98,6 +98,9 @@ type distroAnswer struct {
 	fixed   string // the fixed version (fixed here, needed)
 	pro     bool   // the fix is in Ubuntu Pro (ESM) only; affected with no fix: tracked in an Ubuntu Pro pocket only
 	reason  string // affected with no fix (open, fixed ""): why the distribution publishes no security update (feeds' reasons), "" otherwise
+	// clash is, for distroNeeded with no fixed release, the status of the row that states the build affected ("open") or being triaged
+	// beside a fixed release it is at or above (clashFix); "" otherwise.
+	clash, clashFix string
 	// latest is, for distroReleasedAfter, the newest release the data lists for the CVE (published before the device's), whose fixed
 	// release or word it names; fixed is then the highest fixed release the data names in any release. "" otherwise.
 	latest string
@@ -307,15 +310,17 @@ var debianArch = map[string]bool{"amd64": true, "arm64": true, "i386": true, "ar
 // "2.4.58-1ubuntu8.8") while being another build, so the word applies only to a revision the distribution itself builds,
 // and anything else is left to NVD:
 //   - Ubuntu: a revision with Ubuntu's own mark ("3ubuntu13.14", "0ubuntu0.24.04.1", "1ubuntu0.1~22.04.1", "2build1",
-//     "+esm6", "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), or a plain Debian revision ("43.43" of a
-//     kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
+//     "1~exp2ubuntu1.1" of an upload Ubuntu took from Debian experimental), followed by any of Ubuntu's later marks in any order: an
+//     Ubuntu Pro (ESM) upload ("4ubuntu0.13+esm3" after the release's last update, "1ubuntu0.1~esm1" of a package with no update of
+//     its own, written to sort below a public "1ubuntu0.1") and a release backport ("~22.04.1", "0~16.04.18+esm1"); or a plain
+//     Debian revision ("43.43" of a kernel, "2" of a package Ubuntu took from Debian unchanged) for a fix;
 //   - Debian: a plain revision, optionally a stable update ("+deb12u3", "~deb12u1") and a binNMU ("+b1").
 //
 // A PPA (~ppa, ondrej's +deb.sury.org), a backport (~bpo12+1), a vendor suffix (~noble, ~ubuntu.24.04, ~bookworm) or a
 // native version with no revision does not match. "Not affected" has no version to compare, so on Ubuntu it needs
 // Ubuntu's own mark (a plain revision may be a vendor's own .deb).
 var (
-	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*(~exp[0-9]+)?((build|ubuntu)[0-9][0-9.]*)+(\+esm[0-9]+)?(~[0-9][0-9.]*)*$`)
+	ubuntuOwnRE = regexp.MustCompile(`^[0-9][0-9.]*(~exp[0-9]+)?((build|ubuntu)[0-9][0-9.]*)+([+~]esm[0-9]+|~[0-9][0-9.]*)*$`)
 	debianOwnRE = regexp.MustCompile(`^[0-9][0-9.]*([+~]deb[0-9]+u[0-9]+)?(\+b[0-9]+)?$`)
 	// ubuntuCountRE is the counter of Ubuntu's mark ("7.21" of "2ubuntu7.21", "5.24.04.1" of "3ubuntu5.24.04.1").
 	ubuntuCountRE = regexp.MustCompile(`(?:build|ubuntu)([0-9][0-9.]*)`)
@@ -368,11 +373,11 @@ const (
 	buildUpstream                 // none of the distribution's marks: a release in its upstream's own numbering
 )
 
-// The distribution's packaging marks anywhere in a version: Ubuntu's upload mark ("2ubuntu7", "3build1"), its ESM mark ("+esm3") and
-// the release suffix of its backports ("~24.04.1", "~ubuntu24.04.3", "~ubuntu0.22.04.2"); Debian's stable updates ("+deb13u1",
-// "~deb12u1"), binary rebuilds ("+b1") and backports ("~bpo12+1").
+// The distribution's packaging marks anywhere in a version: Ubuntu's upload mark ("2ubuntu7", "3build1"), its ESM mark ("+esm3",
+// "~esm1") and the release suffix of its backports ("~24.04.1", "~ubuntu24.04.3", "~ubuntu0.22.04.2"); Debian's stable updates
+// ("+deb13u1", "~deb12u1"), binary rebuilds ("+b1") and backports ("~bpo12+1").
 var (
-	ubuntuMarkRE = regexp.MustCompile(`[0-9](?:ubuntu|build)[0-9]|\+esm[0-9]|~(?:ubuntu)?(?:0\.)?[0-9]{2}\.[0-9]{2}`)
+	ubuntuMarkRE = regexp.MustCompile(`[0-9](?:ubuntu|build)[0-9]|[+~]esm[0-9]|~(?:ubuntu)?(?:0\.)?[0-9]{2}\.[0-9]{2}`)
 	debianMarkRE = regexp.MustCompile(`[+~]deb[0-9]+u[0-9]+|\+b[0-9]+$|~bpo[0-9]`)
 )
 
@@ -457,12 +462,23 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		if !ok {
 			return distroAnswer{}, false // a version Vedette cannot compare: NVD decides
 		}
+		if c >= 0 && !speaksFor(f, rows, d, in.pkgRel, ver) {
+			// a fix about other builds: of the release's Ubuntu Pro pocket only, while this is the main archive's build (a later public
+			// upload need not carry the ESM patch), or of the device's release while this build was made for another (left from the
+			// release the device was upgraded from): it never proves this build fixed
+			return distroAnswer{}, false
+		}
 		a.fixed, a.pro, a.kind = f.Fixed, f.Pro, distroNeeded
 		if c >= 0 {
 			a.kind = distroFixedHere
+			if g, ok := disagreeing(rows, d, in.pkgRel, ver, f); ok {
+				// the distribution's data also states this build affected with no fix yet, or still being triaged (Ubuntu's OSV and VEX
+				// files disagree): the cautious word stands, the pair stays affected and a finding of an exploited CVE stays detected
+				a.kind, a.fixed, a.reason, a.pro, a.clash, a.clashFix = distroNeeded, "", g.Reason, g.Pro, g.Status, f.Fixed
+			}
 		}
-	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself
-		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) {
+	case "not_affected": // no version to compare: the strict rule, or a kernel the distribution signed itself; never another build's word
+		if !d.own(pkg, ver, true) && (!d.kernelRule || !signedKernel(in.pkgSrc) || !d.own(pkg, ver, false)) || !speaksFor(f, rows, d, in.pkgRel, ver) {
 			// a "not affected" this build does not carry the mark for (a plain revision the distribution took unchanged) never hides
 			// the release's own "affected, no fix yet" that does apply to it (Ubuntu's OSV record beside its VEX statement): the
 			// cautious word stands
@@ -473,7 +489,12 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 			}
 			return distroAnswer{}, false
 		}
-		a.kind = distroNotAffected
+		if g, ok := disagreeing(rows, d, in.pkgRel, ver, f); ok && g.Status == distroTriage {
+			// the distribution also states that it is still triaging this build: no word that decides, as for the triage alone (an
+			// "affected, no fix yet" beside it is Ubuntu's OSV record without a fixed event, which the stated word outranks)
+			return distroAnswer{}, false
+		}
+		a.kind, a.pro = distroNotAffected, f.Pro
 	case "open": // affected, no fix yet: the device has the flaw until the distribution publishes a fixed package
 		// A word on every CVE: the pair is decided affected. Only a CVE some exploitation signal names becomes a finding (judge); any
 		// other would ask for an update that does not exist, so it is decided with no finding (DistroNoFixYet) until the fix comes.
@@ -485,6 +506,35 @@ func distroVerdict(in swInfo, v Vuln) (distroAnswer, bool) {
 		return distroAnswer{}, false
 	}
 	return a, true
+}
+
+// speaksFor says the distribution's row f (one of rows, the rows of its source package) is about the installed release ver on the
+// device's release rel: the build the revision names (packageBuild: the release it was made for, the Ubuntu Pro pocket) is one the
+// row speaks for (rowBuilds). A distribution whose rows of every release are read (Alpine) has one build per branch: always.
+func speaksFor(f DistroFix, rows []DistroFix, d *distroData, rel, ver string) bool {
+	if d.anyRelease {
+		return true
+	}
+	t, _ := OriginSet{Builds: rowBuilds(f, rows)}.contains(packageBuild(Origin{Kind: OriginDistro, Distro: d.id, Release: rel}, ver))
+	return t == Yes
+}
+
+// disagreeing is a row of rows (the rows of one source package) about the device's release rel that states the installed build ver
+// affected with no fix yet or still being triaged (speaksFor), beside fix, the row that decided; ok is false when none does.
+func disagreeing(rows []DistroFix, d *distroData, rel, ver string, fix DistroFix) (DistroFix, bool) {
+	for _, f := range rows {
+		if f.Release == rel && (f.Status == "open" || f.Status == distroTriage) && speaksFor(f, rows, d, rel, ver) && !publicBelowProFix(fix, f) {
+			return f, true
+		}
+	}
+	return DistroFix{}, false
+}
+
+// publicBelowProFix says row g, an "affected, no fix yet" or a triage of the release itself, is about the public archive's builds below
+// fix, a Pro fix that speaks for every build (proFixEveryBuild): past standard support the public archive takes no more uploads, so its
+// word is about its last build, below the fix, and does not disagree with a build at or above it.
+func publicBelowProFix(fix, g DistroFix) bool {
+	return !g.Pro && proFixEveryBuild(fix)
 }
 
 // signedKernel says a source package is a signing source of a kernel ("linux-signed", "linux-signed-hwe-7.0", "linux-signed-amd64"): the
@@ -590,7 +640,14 @@ func distroMatch(a Asset, s Software, in swInfo, v Vuln, d distroAnswer, now tim
 			said = fmt.Sprintf("%s lists its %s package as affected by %s and %s (%s)", d.name, clean(d.pkg), v.CVE, w, src)
 			until = "so this device has the flaw until a fixed package comes; watch for it or accept the risk."
 		}
-		if d.pro { // the release's package is tracked in an Ubuntu Pro pocket only: no public fix is promised
+		if d.clash != "" { // the distribution's files disagree about this build
+			word := "affected, with no fixed release yet"
+			if d.clash == distroTriage {
+				word = "still being triaged"
+			}
+			said = fmt.Sprintf("%s fixed %s in %s %s, but its data also lists this build as %s (%s)", d.name, v.CVE, clean(d.pkg), clean(d.clashFix), word, src)
+			until = fmt.Sprintf("so it stays open until %s's data agrees.", d.name)
+		} else if d.pro { // the release's package is tracked in an Ubuntu Pro pocket only: no public fix is promised
 			said = fmt.Sprintf("%s lists its %s package of %s %s as affected by %s in Ubuntu Pro (ESM), with no fixed release yet (%s)",
 				d.name, clean(d.pkg), d.name, d.release, v.CVE, src)
 			until = fmt.Sprintf("so this device has the flaw until %s publishes a fixed package, which for this package comes through Ubuntu Pro (ESM) only, and the device installs it.", d.name)

@@ -2234,9 +2234,10 @@ func newSWInfo(s Software, osName string) swInfo {
 		if in.pkgDistro = distroOfOS(osName); in.pkgDistro != nil {
 			in.pkgRel = in.pkgDistro.rel(osName)
 		}
-		if d := in.pkgDistro; d != nil && d.upstream != nil && in.pkgSrc != "" && d.upstream(d.source(in.pkgSrc), in.pkgVer) {
-			// a package the distribution did not build (a vendor's or PPA's .deb, a native package): its upstream product, judged by the
-			// upstream ranges like a program, never by the distribution's word on its own build of the same source
+		if d := in.pkgDistro; d != nil && d.upstream != nil && in.pkgSrc != "" && (in.pkgOrigin == PkgOriginVendor || d.upstream(d.source(in.pkgSrc), in.pkgVer)) {
+			// a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one the device's package manager
+			// says another party's archive gave, whatever its version looks like): its upstream product, judged by the upstream ranges
+			// like a program, never by the distribution's word on its own build of the same source
 			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgDistro, in.pkgRel, in.upstreamBuild = false, "", "", "", nil, "", true
 		}
 	}

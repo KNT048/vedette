@@ -1,6 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { Dialog, DialogContent } from './dialog'
+import { Dialog, DialogContent, DialogFooter } from './dialog'
+import { ApiError } from '@/lib/api'
 
 describe('DialogContent title', () => {
   it('without a description the title is in the dialog once and the dialog has no description', () => {
@@ -19,5 +20,38 @@ describe('DialogContent title', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add a token' })
     expect(dialog).toHaveAccessibleDescription('A fake key that alerts when used.')
     expect(dialog.textContent!.split('Add a token')).toHaveLength(2)
+  })
+})
+
+describe('DialogFooter error', () => {
+  const Box = ({ open, error }: { open: boolean; error: { error: unknown; submittedAt: number } }) => (
+    <Dialog open={open}><DialogContent title="Remove channel"><DialogFooter error={error}><button type="button">Remove</button></DialogFooter></DialogContent></Dialog>
+  )
+
+  it('shows the failure of an action run while the dialog is open, above its buttons, as an alert', () => {
+    const { rerender } = render(<Box open error={{ error: null, submittedAt: 0 }} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    rerender(<Box open error={{ error: new ApiError(409, 'in_use', 'The channel is used by 2 rules.'), submittedAt: Date.now() }} />)
+    const alert = within(screen.getByRole('dialog')).getByRole('alert')
+    expect(alert).toHaveTextContent('The channel is used by 2 rules.')
+    expect(alert.nextElementSibling).toHaveTextContent('Remove')
+  })
+
+  it('an error left from an earlier opening does not come back; an error without a message says so plainly', () => {
+    vi.useFakeTimers({ now: 1_000 })
+    const old = { error: new ApiError(500, 'x', 'Earlier failure.'), submittedAt: 1_000 }
+    const { rerender } = render(<Box open={false} error={old} />)
+    act(() => { vi.advanceTimersByTime(5_000) })
+    rerender(<Box open error={old} />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    rerender(<Box open error={{ error: 'boom', submittedAt: Date.now() }} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong. Try again in a few minutes.')
+    vi.useRealTimers()
+  })
+
+  it('with several actions, the latest failure shows', () => {
+    const now = Date.now() + 10
+    render(<Dialog open><DialogContent title="Updates"><DialogFooter error={[{ error: new Error('First.'), submittedAt: now }, { error: new Error('Second.'), submittedAt: now + 5 }]} /></DialogContent></Dialog>)
+    expect(screen.getByRole('alert')).toHaveTextContent('Second.')
   })
 })

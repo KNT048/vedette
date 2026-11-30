@@ -256,6 +256,35 @@ type Vuln struct {
 	// statement, a public exploit or scan template, an intrusion alert here). A distribution's "affected, no fix yet" of such a CVE is a
 	// finding; of any other it is a decided pair with no finding (exploited).
 	Signalled bool
+	// FixBounds are, per product every row of which states a fix from the vendor's own source (NVD, or the product's own CNA), those
+	// fixes and the latest time any of them can have been stated (feeds FixBounds); a product with any other row (open, unreadable,
+	// a third party's, undated) has none. Releases are the release lines of the products the rows name, with the day each was first
+	// released (feeds ReleaseLines); their Lines slices are shared between entries: read only. The closing gate's shadow reads both
+	// (lineAfterFix): a release line first released after the fix is not affected.
+	FixBounds []FixBound
+	Releases  []ProductReleases
+}
+
+// FixBound is, for Product, every fix the CVE's sources state (Fixes) and an upper bound on when the last of those statements was made
+// (At: the latest update time of the sources whose rows of the product state them: NVD's last modification of the CVE, or the time
+// the box's copy of the CVE record was current). Origin is the source of that time (RangeNVD or RangeCNA).
+type FixBound struct {
+	Product ProductRef
+	At      time.Time
+	Origin  string
+	Fixes   []string
+}
+
+// ReleaseLine is one release line of a product ("160", "17.5") and the day it was first released.
+type ReleaseLine struct {
+	Line     string
+	Released time.Time
+}
+
+// ProductReleases is the release lines of one product, as the release-date source names it by CPE (endoflife.date).
+type ProductReleases struct {
+	Product ProductRef
+	Lines   []ReleaseLine
 }
 
 // exploited says some exploitation signal names the CVE: it is an exploited list's entry, or Signalled.
@@ -372,6 +401,13 @@ type Evidence struct {
 	// package metadata), that choice: the finding page says "Identified by AI as <title>" or "Identified from package metadata as
 	// <title>" and offers "Not this product". nil for any other finding.
 	Identity *IdentityNote `json:",omitempty"`
+	// Held is, on an open finding the match no longer detects that nothing proves gone, the closing gate's cause (GateCause): the
+	// finding stays open and listed until the data detects it again (cleared then), proves it gone, or a person handles it (TrHeld).
+	Held GateCause `json:",omitempty"`
+	// Recheck is, on a finding Vedette closed as data_corrected before the closing gate decided such closes (migration 0009 marks
+	// them), the closing gate's one look still to come: the next match that reads its CVE asks the gate and opens it, held, unless the
+	// gate proves it gone (TrRecheck). Stored only.
+	Recheck bool `json:",omitempty"`
 }
 
 // IdentityNote is the identification a finding rests on when the line's own names do not reach the CVE (Evidence.Identity).
@@ -778,8 +814,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	infos := make([]swInfo, len(sws))
 	keys := make([][]string, len(sws))
 	for i, s := range sws {
-		infos[i] = swInfoOn(s, a)
-		infos[i].platformOS = platformOS(s, a)
+		infos[i] = rowInfo(s, a)
 		if d, ok := winDevice(infos[i]); ok {
 			infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
 			infos[i].winBuild = winBuildMonth(winList, d)        // From the whole list, never a part of it
@@ -1807,7 +1842,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	ps := platformCheck(a, s, in, v.CVE, v.Distro, v.DistroLoading) // what a platform-limited CVE still needs on this row
 	if ps.fixed {
 		note := "Not affected: " + ps.note + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in)}, outNotAffected
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in, ps)}, outNotAffected
 	}
 	if why, out := edgeLegacyOnly(s, in, v); out { // An Edge Legacy (EdgeHTML) CVE on the Chromium-based Edge
 		note := "Not affected: " + why + " Vedette closed this by itself and reopens it if a later match says the device is affected."
@@ -1870,7 +1905,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note := fmt.Sprintf("NVD lists %s for %s, not %s; check the vendor advisory and close it if it does not apply.", nvdProducts(v.Vendor, v.Affected), v.CVE, clean(s.Display))
 			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOthersOnly)}, outRuledOut
 		}
-		return Match{lineUnlisted: unlisted, gate: shadowStop(in, prodRuledOutNoProof)}, outRuledOut
+		return Match{lineUnlisted: unlisted, gate: shadowRuledOut(in, v, key, isWin)}, outRuledOut
 	case tri == No:
 		note := fmt.Sprintf("Not affected: version %s of %s is outside every version range %s lists for %s. Vedette closed this by itself and reopens it if a later match says the device is affected.", clean(in.ver), clean(s.Display), v.rangesBy(false), v.CVE)
 		switch {
@@ -2122,6 +2157,11 @@ type swInfo struct {
 	personPkg string
 	// install: the build attributes the box derives for the row (installOf: edition, platform, architecture); zero when not derived.
 	install installAttrs
+	// channel: the pre-release channel the row's name states beside its product's ("Chrome Beta", "Microsoft Edge Canary":
+	// productid.PreReleaseChannel; agent-intake names a vendor package's channel so), "" for none. Such a build ships before its
+	// line's first stable release, whatever its version says: the gate refuses every proof read from versions for it
+	// (Installation.Channel).
+	channel string
 	// shadow: the closing steps record what the closing gate would read from them (Match.gate, Service.ShadowGate); off by default,
 	// and then they build nothing.
 	shadow bool
@@ -2135,6 +2175,38 @@ type swInfo struct {
 // the matcher compares the row: a person's release still goes by NVD's range unless the distribution's data decides.
 func (in swInfo) pkgBuilt() bool {
 	return in.packaged || in.personPkg != "" && (linuxDistro(in.osName) != "" || pkgReleaseText(in.personPkg))
+}
+
+// build is the build row in is of, the one the matcher reads a distribution's data for and the closing gate reads every proof against
+// (installationOf), so that a proof the match decided on speaks for the installation it decided. A distribution's package (pkgBuilt)
+// is that distribution's build of one release: an agent's package row, of the distribution and release its data is asked for
+// (pkgDistro, pkgRel: distroVerdict); a package release a person gave, of the distribution the device's stated OS names and its
+// release there (platformOS: the OS the platform list's fixed releases are read against, platformCheck). A package of a distribution
+// whose data Vedette does not read is of an unknown build. Any other row is the upstream build: no distribution's statement speaks
+// for it.
+func (in swInfo) build() Origin {
+	switch {
+	case !in.pkgBuilt():
+		return Origin{Kind: OriginUpstream}
+	case in.packaged:
+		if in.pkgDistro == nil {
+			return Origin{}
+		}
+		return Origin{Kind: OriginDistro, Distro: in.pkgDistro.id, Release: in.pkgRel}
+	}
+	os := cmp.Or(in.platformOS, in.osName)
+	d := distroOfOS(os)
+	if d == nil {
+		return Origin{}
+	}
+	return Origin{Kind: OriginDistro, Distro: d.id, Release: d.rel(os)}
+}
+
+// rowInfo is row s of device a as the match reads it (newDevMatch): swInfoOn with the OS that is evidence of its platform.
+func rowInfo(s Software, a Asset) swInfo {
+	in := swInfoOn(s, a)
+	in.platformOS = platformOS(s, a)
+	return in
 }
 
 func newSWInfo(s Software, osName string) swInfo {
@@ -2151,6 +2223,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.ver, _ = in.cpe.Version.Literal()
 	}
 	in.given = versionGiven(in.ver)
+	in.channel = productid.PreReleaseChannel(s.Display, s.Vendor+" "+s.Product)
 	in.banner = s.Banner
 	if s.Source == "manual" {
 		in.personPkg = strings.TrimSpace(s.PkgVersion)

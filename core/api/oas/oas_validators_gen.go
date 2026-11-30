@@ -56817,6 +56817,24 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Validate()
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Held.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -56882,6 +56900,70 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) Validate()
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemSeverity) Validate() error {
@@ -62432,6 +62514,24 @@ func (s *FindingsGetFindingsIDViewOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Held.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Identity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -63602,6 +63702,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -63806,6 +63908,70 @@ func (s FindingsGetFindingsIDViewOKHandledVia) Validate() error {
 	case "not_installed":
 		return nil
 	case "outside_window":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FindingsGetFindingsIDViewOKHeld) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsIDViewOKHeldCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -67082,6 +67248,34 @@ func (s *FindingsGetFindingsOverviewOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.Held == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Held {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Incidents.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -67789,6 +67983,24 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Validate() err
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Held.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Severity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -67854,6 +68066,70 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) Validate() err
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemSeverity) Validate() error {
@@ -68763,6 +69039,91 @@ func (s FindingsGetFindingsOverviewOKFirstRunSummaryState) Validate() error {
 	case "waiting":
 		return nil
 	case "not_sent":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FindingsGetFindingsOverviewOKHeldItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Count)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "count",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsGetFindingsOverviewOKHeldItemCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -79605,6 +79966,24 @@ func (s *FindingsPostFindingsIDReopenOK) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.Held.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Identity.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -80775,6 +81154,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -80979,6 +81360,70 @@ func (s FindingsPostFindingsIDReopenOKHandledVia) Validate() error {
 	case "not_installed":
 		return nil
 	case "outside_window":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FindingsPostFindingsIDReopenOKHeld) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsPostFindingsIDReopenOKHeldCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -81627,6 +82072,24 @@ func (s *FindingsPostFindingsIDUnverifyOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "handled",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Held.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
 			Error: err,
 		})
 	}
@@ -82801,6 +83264,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -83005,6 +83470,70 @@ func (s FindingsPostFindingsIDUnverifyOKHandledVia) Validate() error {
 	case "not_installed":
 		return nil
 	case "outside_window":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FindingsPostFindingsIDUnverifyOKHeld) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsPostFindingsIDUnverifyOKHeldCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -83618,6 +84147,24 @@ func (s *FindingsPostFindingsIDVerifyOK) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "handled",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Held.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "held",
 			Error: err,
 		})
 	}
@@ -84792,6 +85339,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemKind) Validate() error {
 		return nil
 	case "acceptance_expired":
 		return nil
+	case "held":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -84996,6 +85545,70 @@ func (s FindingsPostFindingsIDVerifyOKHandledVia) Validate() error {
 	case "not_installed":
 		return nil
 	case "outside_window":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *FindingsPostFindingsIDVerifyOKHeld) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Cause.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "cause",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s FindingsPostFindingsIDVerifyOKHeldCause) Validate() error {
+	switch s {
+	case "other_installation":
+		return nil
+	case "conflict_may_cover":
+		return nil
+	case "lost_row":
+		return nil
+	case "row_unread":
+		return nil
+	case "distro_triage":
+		return nil
+	case "record_conflict":
+		return nil
+	case "product_unproved":
+		return nil
+	case "origin_other_build":
+		return nil
+	case "pre_release_channel":
+		return nil
+	case "line_not_stated":
+		return nil
+	case "scheme_mismatch":
+		return nil
+	case "platform_unknown":
+		return nil
+	case "version_unreadable":
+		return nil
+	case "kind_not_allowed":
+		return nil
+	case "exploited_kind":
+		return nil
+	case "no_proof":
+		return nil
+	case "identity_rule":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

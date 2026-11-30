@@ -126,6 +126,24 @@ function PossibleLine({ o }: { o: Overview }) {
   )
 }
 
+/** The open findings the data no longer detects that nothing proves gone, held open by Vedette (only a stated fix or a person closes
+ *  them), with how many each cause holds: "3 findings held open ... · 2: no fix is stated for this release line · 1: ...". */
+function HeldLine({ o }: { o: Overview }) {
+  const { t } = useTranslation('feeds')
+  const total = o.held.reduce((n, h) => n + h.count, 0)
+  if (!total) return null
+  return (
+    <p className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="home-held">
+      <Link to="/findings?tab=device" className="text-accent underline-offset-4 hover:underline">{t('dash.held', { count: total, formatted: fmtNumber(total) })}</Link>
+      {o.held.map((h) => (
+        <span key={h.cause} data-cause={h.cause} className="text-muted">
+          {t('dash.heldCause', { formatted: fmtNumber(h.count), why: t(`common:held.cause.${h.cause}`) })}
+        </span>
+      ))}
+    </p>
+  )
+}
+
 /** One "Fix first" row: the fix (a link to the device's findings), the device, the status of the block and its CVEs. */
 function FixRow({ item, rank }: { item: FirstItem; rank: number }) {
   const { t } = useTranslation('feeds')
@@ -142,7 +160,7 @@ function FixRow({ item, rank }: { item: FirstItem; rank: number }) {
           {block.findings.length > 1 ? <span>{t('dash.cause', { cve: block.cause })}</span> : null}
         </>,
         // the badge beside the block is its cause's status: its reasons and confirmation lines, as on the finding's page
-        cause ? <FindingStatusLines key="status" badge={false} value={{ status: cause.status, urgency: cause.urgency, verification: cause.verification }} /> : null,
+        cause ? <FindingStatusLines key="status" badge={false} value={{ status: cause.status, urgency: cause.urgency, verification: cause.verification, held: cause.held }} /> : null,
       ]}>
       <CveList first={0} label={t('dash.cvesOf', { fix: what })}
         items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, to: `/findings/${encodeURIComponent(f.id)}` }))} />
@@ -333,6 +351,7 @@ export function HomeDashboard({ kevNotice, prompts }: { kevNotice: ReactNode; pr
         <>
           <Tiles o={s} noClaim={!!kevNotice} />
           <PossibleLine o={s} />
+          <HeldLine o={s} />
           <FixFirst o={s} kevNotice={kevNotice} />
         </>
       )}

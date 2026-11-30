@@ -100,7 +100,7 @@ func TestParseEOL_Count(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sup, st, err := parseEOL([]byte(testFile(t, "lines/eol-products-full.json")), cat.support[eolFeedID])
+	sup, _, st, err := parseEOL([]byte(testFile(t, "lines/eol-products-full.json")), cat.support[eolFeedID])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestParseEOL_NotADay(t *testing.T) {
 {"name":"18","releaseDate":"2022-04-19","isEol":true,"eolFrom":"2025-02-30"},
 {"name":"20","releaseDate":"2023-13-18","isEol":true,"eolFrom":"2026-04-30"},
 {"name":"22","releaseDate":"2024-04-24","isEol":false,"eolFrom":"2027-04-30","latest":{"date":"2026-11-31"}}]}]}`
-	sup, st, err := parseEOL([]byte(body), map[string]string{"nodejs": "node.js|node.js"})
+	sup, _, st, err := parseEOL([]byte(body), map[string]string{"nodejs": "node.js|node.js"})
 	if err != nil {
 		t.Fatal(err)
 	}

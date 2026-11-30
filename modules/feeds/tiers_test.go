@@ -9,7 +9,7 @@ import (
 )
 
 // The catalogue keeps the time NVD published each CVE from the same answer as the ranges; a record whose dates are not NVD timestamps
-// is rejected whole.
+// (or has no last modification) is rejected whole.
 func TestParseNVD_Published(t *testing.T) {
 	t.Parallel()
 	d, err := ParseNVD([]byte(testFile(t, "nvd-kev-page.json")))
@@ -20,8 +20,8 @@ func TestParseNVD_Published(t *testing.T) {
 	if recs["CVE-2016-4655"].Published.Format(time.DateOnly) != "2016-08-25" || recs["CVE-2024-21762"].Published.Format(time.DateOnly) != "2024-02-09" {
 		t.Fatalf("published = %+v", recs)
 	}
-	d, err = ParseNVD([]byte(`{"totalResults":2,"vulnerabilities":[{"cve":{"id":"CVE-2020-0001","published":"x'; DROP TABLE","lastModified":"2020-01-01T00:00:00.000","vulnStatus":"Analyzed","configurations":[]}},{"cve":{"id":"CVE-2020-0002","configurations":[]}}]}`))
-	if err != nil || len(d.Records) != 0 || d.Rejected != 2 {
+	d, err = ParseNVD([]byte(`{"totalResults":3,"vulnerabilities":[{"cve":{"id":"CVE-2020-0001","published":"x'; DROP TABLE","lastModified":"2020-01-01T00:00:00.000","vulnStatus":"Analyzed","configurations":[]}},{"cve":{"id":"CVE-2020-0002","configurations":[]}},{"cve":{"id":"CVE-2020-0003","published":"2020-01-01T00:00:00.000","lastModified":"0001-01-01T00:00:00.000","vulnStatus":"Analyzed","configurations":[]}}]}`))
+	if err != nil || len(d.Records) != 0 || d.Rejected != 3 {
 		t.Fatalf("records %+v, rejected %d, %v", d.Records, d.Rejected, err)
 	}
 }

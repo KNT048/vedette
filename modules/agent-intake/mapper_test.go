@@ -326,3 +326,40 @@ func TestMapPackages_JDKDistributions(t *testing.T) {
 		}
 	}
 }
+
+// A vendor's package of a pre-release channel keeps its channel in the name it is listed under: the catalogue maps every channel's
+// package to the one product, and a channel build's version may carry no pre-release word, so the name is what tells it from the
+// line's stable release. A stable package, and a product whose own name holds the word, keep the product's name.
+func TestUpstreamDisplay_PreReleaseChannel(t *testing.T) {
+	t.Parallel()
+	browser := productid.Product{Vendor: "Example", Product: "Browser", Upstream: true}
+	for pkg, want := range map[string]string{
+		"example-browser-beta": "Browser Beta", "example-browser-unstable": "Browser Unstable", "example-browser-canary": "Browser Canary",
+		"example-browser-stable": "Browser", "example-browser": "Browser",
+	} {
+		if got := upstreamDisplay(browser, pkg); got != want {
+			t.Errorf("%s: %q, want %q", pkg, got, want)
+		}
+	}
+	if got := upstreamDisplay(productid.Product{Vendor: "Example", Product: "Dev Studio", Upstream: true}, "example-dev-studio"); got != "Dev Studio" {
+		t.Errorf("a product named after the word: %q", got)
+	}
+	if got := upstreamDisplay(productid.Product{Vendor: "Example", Product: "Crypto Library"}, "libexample-crypto-dev"); got != "Crypto Library" {
+		t.Errorf("a distribution's own -dev package (the headers) names no channel: %q", got)
+	}
+	// the catalogue's own channel packages, from every package manager's list (Arch's from the AUR too)
+	for list, rows := range map[string][]row{
+		"deb_packages":    {{"name": "microsoft-edge-dev", "version": "158.0.3700.5-1"}},
+		"rpm_packages":    {{"name": "microsoft-edge-dev", "version": "158.0.3700.5"}},
+		"pacman_packages": {{"name": "microsoft-edge-dev", "version": "158.0.3700.5-1"}},
+	} {
+		items, _ := mapPackages(map[string][]row{list: rows}, 10)
+		if len(items) != 1 || items[0].Display != "Edge Dev" || items[0].Product != "Edge" || items[0].Packaged {
+			t.Errorf("%s: items %+v", list, items)
+		}
+	}
+	items, _ := mapPackages(map[string][]row{"pacman_packages": {{"name": "google-chrome-beta", "version": "158.0.7380.5-1"}}}, 10)
+	if len(items) != 1 || items[0].Display != "Chrome Beta" || items[0].Product != "Chrome" || items[0].Version != "158.0.7380.5" {
+		t.Errorf("pacman google-chrome-beta: items %+v", items)
+	}
+}

@@ -32,23 +32,30 @@ func transitionStates() map[string]Finding {
 	moved := undetected(by(base, ResolutionPatched, ViaVersionMoved, SystemUser))
 	moved.FromVersion, moved.ToVersion = "1.0", "2.0"
 	return map[string]Finding{
-		"new":                          {ID: "f-1", AssetID: "a-1", CVE: "CVE-2026-0001"},
-		"open":                         base,
-		"open, not detected":           undetected(base),
-		"open, safe check":             scan,
-		"open, confirmed by a person":  personVerified,
-		"patched by a person":          by(base, ResolutionPatched, ViaPerson, "anna@example.com"),
-		"mitigated":                    by(base, ResolutionMitigated, ViaPerson, "anna@example.com"),
-		"accepted":                     accepted(dayOf(t0).AddDate(0, 0, 10), true),
-		"accepted, last day over":      accepted(dayOf(t0).AddDate(0, 0, -2), true),
-		"accepted, over, not detected": accepted(dayOf(t0).AddDate(0, 0, -2), false),
-		"false positive":               by(base, ResolutionFalsePositive, ViaPerson, "anna@example.com"),
-		"not relevant (person)":        by(base, ResolutionNotRelevant, ViaPerson, "anna@example.com"),
-		"patched, version moved":       moved,
-		"patched, safe check clear":    undetected(by(scan, ResolutionPatched, ViaScanClear, SystemUser)),
-		"not relevant, corrected":      undetected(by(base, ResolutionNotRelevant, ViaDataCorrected, SystemUser)),
-		"not relevant, not installed":  undetected(by(base, ResolutionNotRelevant, ViaNotInstalled, "anna@example.com")),
+		"new":                                   {ID: "f-1", AssetID: "a-1", CVE: "CVE-2026-0001"},
+		"open":                                  base,
+		"open, not detected":                    undetected(base),
+		"open, safe check":                      scan,
+		"open, confirmed by a person":           personVerified,
+		"patched by a person":                   by(base, ResolutionPatched, ViaPerson, "anna@example.com"),
+		"mitigated":                             by(base, ResolutionMitigated, ViaPerson, "anna@example.com"),
+		"accepted":                              accepted(dayOf(t0).AddDate(0, 0, 10), true),
+		"accepted, last day over":               accepted(dayOf(t0).AddDate(0, 0, -2), true),
+		"accepted, over, not detected":          accepted(dayOf(t0).AddDate(0, 0, -2), false),
+		"false positive":                        by(base, ResolutionFalsePositive, ViaPerson, "anna@example.com"),
+		"not relevant (person)":                 by(base, ResolutionNotRelevant, ViaPerson, "anna@example.com"),
+		"patched, version moved":                moved,
+		"patched, safe check clear":             undetected(by(scan, ResolutionPatched, ViaScanClear, SystemUser)),
+		"not relevant, corrected":               undetected(by(base, ResolutionNotRelevant, ViaDataCorrected, SystemUser)),
+		"not relevant, not installed":           undetected(by(base, ResolutionNotRelevant, ViaNotInstalled, "anna@example.com")),
+		"not relevant, corrected, gate to look": beforeTheGate(undetected(by(base, ResolutionNotRelevant, ViaDataCorrected, SystemUser))),
 	}
+}
+
+// beforeTheGate is f as migration 0009 marks a close Vedette made on data before the closing gate decided closes (Evidence.Recheck).
+func beforeTheGate(f Finding) Finding {
+	f.Evidence = &Evidence{Summary: "inside the range", Recheck: true}
+	return f
 }
 
 // The triggers of the table test, all at t0.
@@ -89,6 +96,9 @@ func transitionTriggers() map[string]Trigger {
 		"unverify":                    {Kind: TrUnverify, At: t0, Actor: "bob@example.com"},
 		"tick":                        {Kind: TrTick, At: t0},
 		"urgency 3":                   {Kind: TrUrgency, At: t0, Layer: 3},
+		"held, no proof":              {Kind: TrHeld, At: t0, Cause: CauseNoProof},
+		"recheck, held":               {Kind: TrRecheck, At: t0, Cause: CauseLineNotStated},
+		"recheck, proved":             {Kind: TrRecheck, At: t0},
 	}
 }
 

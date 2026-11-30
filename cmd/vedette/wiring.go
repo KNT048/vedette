@@ -403,7 +403,7 @@ type vulnCache struct {
 func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
-	v.VendorLists = slices.Clip(v.VendorLists)
+	v.Releases, v.FixBounds, v.VendorLists = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists)
 	return v
 }
 
@@ -679,7 +679,89 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 	if err := a.withLines(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := a.withReleases(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// withReleases adds to each entry of vulns what findings' closing gate reads for a release line first released after the fix
+// (findings lineAfterFix): the release lines of the products its rows name (feeds ReleaseLines: one slice per product, shared by
+// every entry that names it) and, for an entry with some, the fixes its sources state with the bound of their time (feeds FixBounds:
+// none for a product a row of which is open, unreadable, a third party's or undated). An entry whose rows name no dated product gets
+// neither.
+func (a findingsFeeds) withReleases(ctx context.Context, vulns []findings.Vuln) error {
+	asked := map[string]feeds.ProductKey{} // by productid.NormKey
+	named := make([][]string, len(vulns))  // per entry, the products its rows name
+	for i := range vulns {
+		vulns[i].Releases, vulns[i].FixBounds = nil, nil // a copy of a cached entry shares its slices
+		for _, af := range vulns[i].Affected {
+			v, p, ok := cpeNames(af.CPE)
+			if !ok {
+				continue
+			}
+			k := productid.NormKey(v, p)
+			if _, seen := asked[k]; !seen {
+				asked[k] = feeds.ProductKey{Vendor: v, Product: p}
+			}
+			if !slices.Contains(named[i], k) {
+				named[i] = append(named[i], k)
+			}
+		}
+	}
+	if len(asked) == 0 {
+		return nil
+	}
+	lines, err := a.st.ReleaseLines(ctx, slices.Collect(maps.Values(asked)))
+	if err != nil {
+		return err
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	byKey := make(map[string]findings.ProductReleases, len(lines))
+	for k, ls := range lines {
+		rl := make([]findings.ReleaseLine, len(ls))
+		for i, l := range ls {
+			rl[i] = findings.ReleaseLine{Line: l.Line, Released: l.Released}
+		}
+		byKey[productid.NormKey(k.Vendor, k.Product)] = findings.ProductReleases{Product: findings.ProductRef{Vendor: k.Vendor, Product: k.Product}, Lines: rl}
+	}
+	var dated []string
+	for i := range vulns {
+		for _, k := range named[i] {
+			if pr, ok := byKey[k]; ok {
+				vulns[i].Releases = append(vulns[i].Releases, pr)
+			}
+		}
+		if len(vulns[i].Releases) > 0 {
+			dated = append(dated, vulns[i].CVE)
+		}
+	}
+	bounds, err := a.st.FixBounds(ctx, dated)
+	if err != nil {
+		return err
+	}
+	for i := range vulns {
+		for _, b := range bounds[vulns[i].CVE] {
+			vulns[i].FixBounds = append(vulns[i].FixBounds, findings.FixBound{Product: findings.ProductRef{Vendor: b.Vendor, Product: b.Product}, At: b.At, Origin: b.Origin,
+				Fixes: b.Fixes})
+		}
+	}
+	return nil
+}
+
+// cpeNames is the vendor and product of a CPE 2.3 match string, lower case and without escapes; false when it names none.
+func cpeNames(cpe string) (vendor, product string, ok bool) {
+	f := strings.SplitN(cpe, ":", 6)
+	if len(f) < 5 || f[0] != "cpe" || f[1] != "2.3" {
+		return "", "", false
+	}
+	vendor, product = strings.ToLower(strings.ReplaceAll(f[3], `\`, "")), strings.ToLower(strings.ReplaceAll(f[4], `\`, ""))
+	if vendor == "" || product == "" || vendor == "*" || product == "*" || vendor == "-" || product == "-" {
+		return "", "", false
+	}
+	return vendor, product, true
 }
 
 // withLines adds to each entry of vulns what the vendor line sources that are on state about its CVE (findings M-13): the rows per

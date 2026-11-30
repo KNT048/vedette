@@ -46,7 +46,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   checked and not affected has no row; a pair Vedette cannot decide is a `fnd_question`, never a finding.
 - **M-2 Three facts, one writer each.** Detection (`detected` … `evidence`) is written by the match pass and safe checks; handling
   (`state` … `to_version`) only through `Transition`; urgency (`urgency`, `urgency_at`) only by the urgency pass. `evidence` and
-  event `detail` are for display; no logic reads them.
+  event `detail` are for display; no logic reads them, except the closing gate's two stored-only marks in `evidence` (`held`, `recheck`,
+  M-3a), which the API never sends as evidence.
 - **M-3 One state machine.** `Transition(finding, trigger)` is total over every state and trigger and returns the row and the
   events to append; `TestTransition_EveryStateAndTrigger` covers the whole table. In short: a detection creates or detects again; a finding
   Vedette closed opens when detected again; a person's `patched` opens on a reading newer than their mark (`still_detected`);
@@ -70,6 +71,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   it back, also on a finding that rests on an entered version; the two are told apart by the newest `confirmed` event (Vedette's for
   the entry, `Finding.byEntry`), no column of their own. `TestMatch_EnteredVersionIsThePersonsWord`,
   `TestMatch_OwnConfirmOnEnteredVersionHolds`.
+- **M-3a Only the closing gate closes on data.** A finding the match no longer detects closes on data only when the closing gate,
+  asked with what the steps of its pair state (`gateGoneOf`, `gateStepsOf`), proves the pair not affected (`version_moved` with the
+  gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not
+  installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
+  (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them). The gate reads the line as the
+  build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
+  release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
+  row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on
+  speaks for the build it decided. A person's correction of a source's version is a fact about the version, decided by the gate like a
+  source's newer reading; a finding the AI's reading opened that went any other way (the version moved past the AI's bounds, the check
+  settled, the matcher decides the pair) is asked of the gate too: the AI never closes. Otherwise the finding is held: it stays open
+  and detected with the gate's cause (`Evidence.Held`, `TrHeld`, one `held` event per new cause; a detection clears it), and a held
+  finding whose CVE the pass no longer reads still ends when its software goes. An accepted risk whose last day is over and that
+  nothing detects opens held (`no_proof`) for the next match to ask the gate. Closes Vedette made as `data_corrected` before this rule
+  (migration 0009 marks them, `Evidence.Recheck`) are asked of the gate once by the next pass that reads their CVE (`TrRecheck`): held
+  open again unless the gate proves them gone or their line is gone; a person's reopen of one before that opens it held. "Mark
+  patched" on a held finding needs no "anyway" (the data no longer shows the version). The cause is `View.held` and `CveRow.held`
+  (`HeldCause`; the finding page's and list rows' held line, `HeldLine`), and Home counts held findings by cause (`Overview.held`).
+  `TestReconcile_AFindingNothingProvesGoneIsHeld`, `TestHeld_*`, `TestCredit_APersonsCorrectionIsNoUpdate`,
+  `TestGateShadow_ARowIsTheBuildTheMatchReadItAs`, `TestLineReading_ARejectionOfTheReadingIsThePersonsClose`.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);
@@ -804,6 +825,33 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   CVE-… was fixed (or not affected) in every Ubuntu release its data lists …"); the closing gate reads it as a `ProofReleasedAfterFix`
   of the distribution tracker format, scoped to the distribution's build of that release and source package from the highest fixed
   release on; the coverage counts it under its own source `released_after_fix`. `TestReleasedAfterFix_*`, `TestDistroReleases_DataIsValid`.
+- **INV-14s** A release line first released after the fix (closing gate, in shadow only: it closes nothing yet). Once a vendor has
+  shipped a fix for a CVE, every release it ships after that fix contains it; with no fix shipped, no release is fixed. Where the
+  generic rows decide a pair not affected (the ranges step) or rule it out with nothing that proves it, the gate's shadow also reads,
+  for each product the line's own rows name (`lineAfterFix`), a `ProofReleasedAfterFix` of NVD's format (`nvd_cpe`) or the CVE record's
+  (`cve5`), whichever source gives the bound, only when every fact holds: the product's release lines (feeds `ReleaseLines`,
+  endoflife.date by CPE) name the version's line, the longest line name that is the version or a dot-separated prefix of it ("160" of
+  160.0.1, "17.5" of 17.5.1), with a release day and a name of dotted numbers, and the version is a plain release (no pre-release tail:
+  rc, beta, alpha, preview, dev or any word but a release's own such as "esr"); the product has a fix bound (`Vuln.FixBounds`, feeds
+  `FixBounds`: every row of the product in every source states a fix from NVD or the product's own CNA, with a known time; the latest
+  of those times, by which every fix read was stated; the latest of several bounds) and the line's release day, read in any time zone,
+  is after it; every fix the bound holds and every row of the product the matcher reads states a fix (an excluded end, or a fixed
+  release past the row) at or below the line's first release, and none was lost (an open-ended row, an exact version, a last affected
+  release alone: no fix covers it). No margin is added to the bound: it is already a time by which the fix was stated. The proof
+  speaks for the line from its first release to the next line's (`[160, 161)`, `[17.5, 17.6)`), the vendor's own builds, every platform,
+  an exploited CVE's too. A line first released before the bound (an older line, a parallel branch the rows do not list), a line with no
+  day, a version on no listed line and a CVE with no stated fix are never proved. The allowed-kind table (`kindFormats`) lets
+  `released_after_fix` come from a distribution tracker, NVD's configurations and a CVE record, from the latter two only scoped to the
+  vendor's own builds (a distribution's build is its tracker's word); the matrix's oracle states the same independently
+  (`gate_matrix_test.go`, `oFormatKind`, `oAfterFixOrigin`). `TestLineAfterFix_*`, `TestGateMatrix_LayerA`.
+- **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
+  states a pre-release channel beside its product's (`Installation.Channel`, `core/productid.PreReleaseChannel` of the display name:
+  "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds
+  like the product's releases and may be built before a fix they carry. The gate refuses for it, in one place whatever step produced
+  it, every not-affected proof read from versions (`versionProof`: a fix, a release after it, the versions before the flaw, the
+  versions a source lists), with the cause `pre_release_channel`; another platform, other hardware and a person's answer still decide.
+  The matcher's own decision is unchanged. `TestGate_ChannelBuildNeverProvedByVersions` (a channel build past NVD's one fix, a line
+  released after the fix; exploited too; the stable build of the same version is closed).
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

@@ -32,6 +32,8 @@ type evidenceDoc struct {
 	Source    string       `json:"source,omitempty"`    // snmp or agent: the device itself stated the version (Evidence.Source)
 	Read      *readDoc     `json:"read,omitempty"`      // Stored only (Evidence.Read); apiEvidence leaves it out
 	Identity  *identityDoc `json:"identity,omitempty"`  // Evidence.Identity: the chosen product of the line the finding rests on (the AI's or the package metadata's)
+	Held      GateCause    `json:"held,omitempty"`      // Stored only (Evidence.Held): the closing gate's cause a finding is held open by
+	Recheck   bool         `json:"recheck,omitempty"`   // Stored only (Evidence.Recheck): the closing gate's one look at an older close is still to come
 }
 
 // identityDoc is the JSON of Evidence.Identity.
@@ -58,7 +60,7 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 	if e == nil {
 		return nil
 	}
-	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source}
+	d := &evidenceDoc{Summary: e.Summary, Template: e.Template, Request: e.Request, Response: e.Response, CheckedAt: e.CheckedAt.UTC(), Agent: e.Agent, AgentRow: e.AgentRow, Source: e.Source, Held: e.Held, Recheck: e.Recheck}
 	if n := e.Identity; n != nil {
 		d.Identity = &identityDoc{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis}
 	}
@@ -75,7 +77,7 @@ func newEvidenceDoc(e *Evidence) *evidenceDoc {
 func apiEvidence(e *Evidence) *evidenceDoc {
 	d := newEvidenceDoc(e)
 	if d != nil {
-		d.Read, d.Identity = nil, nil // the identity is the View's (View.identity)
+		d.Read, d.Identity, d.Held, d.Recheck = nil, nil, "", false // the identity is the View's (View.identity); the held cause is the View's (View.held)
 	}
 	return d
 }
@@ -84,7 +86,7 @@ func (d *evidenceDoc) evidence() *Evidence {
 	if d == nil {
 		return nil
 	}
-	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source}
+	e := &Evidence{Summary: d.Summary, Template: d.Template, Request: d.Request, Response: d.Response, CheckedAt: d.CheckedAt, Agent: d.Agent, AgentRow: d.AgentRow, Source: d.Source, Held: d.Held, Recheck: d.Recheck}
 	if n := d.Identity; n != nil {
 		e.Identity = &IdentityNote{Method: n.Method, Vendor: n.Vendor, Product: n.Product, Title: n.Title, Publisher: n.Publisher, Name: n.Name, Basis: n.Basis}
 	}

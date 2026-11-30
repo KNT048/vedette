@@ -87,30 +87,33 @@ func TestScanProof_TheCheckConfirmsOneLine(t *testing.T) {
 }
 
 // A distribution's package fix (same upstream, a new revision) credits a finding a safe check confirmed, whether or not a match pass
-// ran between the check and the fix: the package release is compared whenever the line has one.
+// ran between the check and the fix: the package release is compared whenever the line has one. Ubuntu's data states the fix in
+// the new revision, which proves the installed package not affected.
 func TestScanProof_APackageFixAfterTheCheck(t *testing.T) {
 	t.Parallel()
 	for _, between := range []bool{false, true} {
 		e := newEnv(t)
 		sw := Software{ID: "s-1", Display: "App", Vendor: "Acme", Product: "App", Source: "agent", Version: "1.0", Packaged: true,
 			PkgVersion: "1.0-1ubuntu1", PkgSource: "app", SeenAt: t0}
-		a := Asset{ID: "a-1", Name: "host-1", Software: []Software{sw}}
+		a := Asset{ID: "a-1", Name: "host-1", OS: acmeAppOS, Software: []Software{sw}}
 		e.inv.mu.Lock()
 		e.inv.match["a-1"] = a
 		e.inv.mu.Unlock()
-		e.feeds.vulns = []Vuln{{CVE: "CVE-2026-1001"}}
-		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}})
+		v := withUbuntu(creditVuln(VersionRange{StartIncl: "1.0", EndExcl: "2.0"}),
+			DistroFix{Distro: "ubuntu", Release: "24.04", Package: "app", Status: "fixed", Fixed: "1.0-1ubuntu2"})
+		e.feeds.vulns = []Vuln{v}
+		e.matchPass(t, a, MatchResult{New: []Match{versionMatch(sw)}}, v)
 		e.advance(time.Hour)
 		if _, err := e.svc.ConfirmFromScan(t.Context(), "a-1", "CVE-2026-1001", scanEv("t1")); err != nil {
 			t.Fatal(err)
 		}
 		if between {
 			e.advance(time.Hour)
-			e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(sw)}})
+			e.matchPass(t, a, MatchResult{Existing: []Match{versionMatch(sw)}}, v)
 		}
 		e.advance(time.Hour)
 		a.Software[0].PkgVersion, a.Software[0].SeenAt = "1.0-1ubuntu2", *e.clock
-		e.matchPass(t, a, MatchResult{NotAffected: []Match{{CVE: "CVE-2026-1001", SoftwareID: "s-1", pkgFixed: true}}})
+		e.matchPass(t, a, MatchResult{NotAffected: []Match{{CVE: "CVE-2026-1001", SoftwareID: "s-1", pkgFixed: true}}}, v)
 		f := e.only(t)
 		if f.State != StateHandled || f.Via != ViaVersionMoved || f.FromVersion != "1.0-1ubuntu1" || f.ToVersion != "1.0-1ubuntu2" {
 			t.Errorf("a match pass between: %v: %+v", between, f)

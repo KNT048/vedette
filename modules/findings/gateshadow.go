@@ -7,12 +7,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
-// The closing gate in shadow. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or "ruled out"
-// (outRuledOut) also says what the gate would read from it (gateShadow): the proofs the step's data states, with their scope, and the
-// blockers. The coverage of a pass and the closing of a finding that went away ask Gate with them and record its answer beside their
-// own (pairState.gate, covers.gate: in memory only). Nothing here changes a finding, a question or a count of the coverage.
+// What the closing gate reads from the matcher. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or
+// "ruled out" (outRuledOut) can also say what the gate reads from it (gateShadow): the proofs the step's data states, with their scope,
+// and the blockers. A finding the match no longer detects closes only when Gate, asked with what its pair's steps state, proves it
+// not affected, or for a reason that is not data (gateGoneOf); else it is held open with the gate's cause. Those steps are read again
+// for that one pair (gateStepsOf), so a match records nothing by default. With the report on (ShadowGate), every step records, and the
+// coverage of a pass keeps the gate's answer beside its own counts (pairState.gate, covers.gate: in memory only).
 
 // The producers: the matcher step a shadow comes from.
 const (
@@ -38,6 +41,7 @@ const (
 	prodOtherSeries      = "other_series"              // the exploited list names other Juniper series
 	prodOthersOnly       = "others_only"               // NVD lists other products only
 	prodRuledOutNoProof  = "ruled_out_no_proof"        // outside every row with nothing that proves it
+	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
 	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
 	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
 	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
@@ -58,9 +62,10 @@ type gateShadow struct {
 	ver      string
 }
 
-// ShadowGate switches the closing gate's shadow on or off for the next passes: with it on, each closing step records what the gate
-// would read from it, and the pass keeps the gate's answers in memory beside its counts (for measurement runs; nothing reads them to
-// decide). Off by default, and then no shadow work is done. A pass reads the setting once, when it starts, and the device match stamp
+// ShadowGate switches the closing gate's report on or off for the next passes: with it on, each closing step records what the gate
+// would read from it, and the pass keeps the gate's answers in memory beside its counts, and for every finding that went away (for
+// measurement runs). Off by default, and then a match records nothing: the gate's decision on a finding that went away reads its pair
+// again (gateStepsOf). A pass reads the setting once, when it starts, and the device match stamp
 // holds it: the first pass after a switch matches every device again, so its report never mixes the two settings.
 func (s *Service) ShadowGate(on bool) { s.gateShadow.Store(on) }
 
@@ -178,16 +183,16 @@ func rowsFormat(origin string) Format {
 	return FormatCVE5
 }
 
-// shadowPlatformFixed is the platform list's distribution step: the distribution's fix, taken as read.
-func shadowPlatformFixed(v Vuln, in swInfo) *gateShadow {
+// shadowPlatformFixed is the platform list's distribution step: the fix of the distribution's branch that proved it (ps), taken as
+// read, for that branch's own build.
+func shadowPlatformFixed(v Vuln, in swInfo, ps platformState) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
-	distro, rel := distroID(in)
 	ver := cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))
 	p := asRead(prodPlatformFixed, ProofFixedAt, FormatDistroTracker, v, in, ver)
-	p.Scope.Versions.Scheme = distroScheme(distro)
-	p.Scope.Origin = OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: distro, Release: rel}}}
+	p.Scope.Versions.Scheme = distroScheme(ps.distro)
+	p.Scope.Origin = OriginSet{Builds: []Origin{{Kind: OriginDistro, Distro: ps.distro, Release: ps.branch}}}
 	return &gateShadow{producer: prodPlatformFixed, proofs: []Proof{p}}
 }
 
@@ -262,9 +267,33 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 	case via:
 		return shadowStop(in, prodWindowsSibling)
 	case v.RangesFrom == RangesCVEOrgPartial:
-		return &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
+		g := &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
+		after, products := lineAfterFix(in, v, key)
+		g.proofs, g.products = append(g.proofs, after...), products
+		return g
 	}
 	return rangeProofs(in, v, key)
+}
+
+// shadowRuledOut is a pair the generic rows rule out with nothing in them that proves it (a partial record outside its list, a line the
+// rows do not list): the gate reads only a release line first released after the rows' fix (lineAfterFix), with a row the reader lost
+// as a blocker. Windows rows are read by the Windows steps alone: their pairs state nothing here.
+func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
+	if !in.shadow {
+		return nil
+	}
+	if isWin {
+		return shadowStop(in, prodRuledOutNoProof)
+	}
+	after, products := lineAfterFix(in, v, key)
+	if len(after) == 0 {
+		return shadowStop(in, prodRuledOutNoProof)
+	}
+	g := &gateShadow{producer: prodLineAfterFix, proofs: after, products: products}
+	if lostRow(in, v, key) {
+		g.blockers = []Blocker{{CVE: v.CVE, Cause: CauseLostRow, Producer: prodLineAfterFix}}
+	}
+	return g
 }
 
 // rangeProofs reads v's rows that name the line (its own names, or the exploited list's key) one by one. Each row's affected span is
@@ -403,6 +432,8 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			Src:   listedBy[ref],
 			Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: *l, Platform: PlatformSet{Any: true}}})
 	}
+	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
+	g.proofs = append(g.proofs, after...)
 	return g
 }
 
@@ -508,24 +539,207 @@ func leadingNumbers(ver string, n int) []uint64 {
 	return out
 }
 
-// installationOf is the line of row s (read as in) as the gate reads it, with what the steps in gs established about it.
+// A release line first released after the fix. Once a vendor has shipped a fix for a CVE, every release it ships after that fix
+// contains it; with no fix shipped, no release is fixed. No dataset gives the day a fix itself shipped, so the bound is a safe upper
+// one: a fix a source states existed by that source's last update (NVD's last modification of the CVE, or the time the box's copy of
+// the CVE record was current), and every fix of the product by the latest of those (FixBound). A release line whose first release (the
+// release-date source, by the product's CPE) is after that bound came with every fix. A line first released before it (an older line,
+// a parallel branch the rows do not list) proves nothing, nor does a product a row of which states no fix, or is one the gate cannot
+// read or trust: when unsure, no proof.
+
+// releaseDateSource names where the release days come from, in a proof's reference and note.
+const releaseDateSource = "endoflife.date"
+
+// releaseDayLead: a release day is a calendar day in the vendor's own time zone; its earliest instant anywhere is 14 hours before
+// its midnight in UTC (UTC+14), which is what is compared with the bound.
+const releaseDayLead = 14 * time.Hour
+
+// lineAfterFix is, for each product the line's own rows name (as rangeProofs reads them: the line's own names, rows of the
+// installation's edition and system), a not-affected proof of kind ProofReleasedAfterFix about the installed version's release line,
+// when every fact holds:
+//   - the version is a release, not a pre-release build (notPlainRelease) (a build of a pre-release channel its name states is
+//     refused by the gate for every proof read from versions: Installation.Channel), and the product's release lines name its line: the longest line
+//     name that is the version or a dot-separated prefix of it ("160" of 160.0.1, "17.5" of 17.5.1), with its first release day, its
+//     name dotted numbers;
+//   - the product has a fix bound (FixBounds: every row of the product, in every source and notation, states a fix from NVD or the
+//     product's own CNA, each source with a known update time), and the line was first released after it (the latest update time of
+//     the sources of those fixes) on any time zone's reading of its release day;
+//   - every fix the bound holds, and every row of the product the matcher reads, states a fix (an excluded end, or a fixed release a
+//     CVE record names past the row's end) at or below the line's first release: an open-ended row, an exact version, a last affected
+//     release with no fix stated, or a row the reader lost means no stated fix covers the CVE, and a fix past the line's first
+//     release is a statement about the line itself (the ranges proofs read it).
+//
+// The proof speaks for the line ([line, next line)), the vendor's own builds, every platform. products are the products proved.
+func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
+	ver := strings.TrimSpace(in.ver)
+	if len(v.FixBounds) == 0 || len(v.Releases) == 0 || ver == "" {
+		return nil, nil
+	}
+	sib := siblingsOf(&v)
+	var own []ProductRef
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		if mine, _, _ := entryFor(c, in, key); !mine {
+			continue
+		}
+		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok {
+			continue
+		}
+		if ref := cpeProduct(c); !slices.ContainsFunc(own, ref.same) {
+			own = append(own, ref)
+		}
+	}
+	var out []Proof
+	var proved []ProductRef
+	for _, p := range own {
+		if pr, ok := afterFixProof(v, p, ver); ok {
+			out, proved = append(out, pr), append(proved, p)
+		}
+	}
+	return out, proved
+}
+
+// afterFixProof is lineAfterFix's proof for product p and version ver; false when a fact does not hold.
+func afterFixProof(v Vuln, p ProductRef, ver string) (Proof, bool) {
+	line, ok := releaseLineOf(v.Releases, p, ver)
+	if !ok {
+		return Proof{}, false
+	}
+	next, ok := nextReleaseLine(line.Line)
+	if !ok {
+		return Proof{}, false
+	}
+	if notPlainRelease(ver) {
+		return Proof{}, false
+	}
+	var bound FixBound // the latest of the product's bounds, with every fix any of them states
+	var fixes []string
+	for _, b := range v.FixBounds {
+		if !b.Product.same(p) {
+			continue
+		}
+		if b.At.IsZero() || len(b.Fixes) == 0 {
+			return Proof{}, false
+		}
+		if bound.At.IsZero() || b.At.After(bound.At) {
+			bound = b
+		}
+		fixes = append(fixes, b.Fixes...)
+	}
+	if bound.At.IsZero() || !line.Released.Add(-releaseDayLead).After(bound.At) {
+		return Proof{}, false
+	}
+	for _, fix := range fixes { // every fix a source states for the product, in every row it has
+		if o, ok := compareBound(fix, line.Line); !ok || o > 0 {
+			return Proof{}, false
+		}
+	}
+	rows := 0
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || !cpeProduct(c).same(p) {
+			continue
+		}
+		fix := cmp.Or(af.LineFix, af.Range.EndExcl)
+		if af.Lost || fix == "" {
+			return Proof{}, false
+		}
+		if o, ok := compareBound(fix, line.Line); !ok || o > 0 {
+			return Proof{}, false
+		}
+		rows++
+	}
+	if rows == 0 {
+		return Proof{}, false
+	}
+	f, pub := FormatNVDCPE, cmp.Or(bound.Origin, RangeNVD)
+	if pub != RangeNVD {
+		f = FormatCVE5
+	}
+	return Proof{Kind: ProofReleasedAfterFix, CVE: v.CVE, Says: SaysNotAffected, Producer: prodLineAfterFix,
+		Src: ProofSource{Format: f, Publisher: pub, Ref: releaseDateSource},
+		Scope: Scope{Product: p, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
+			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: line.Line, To: next}}}},
+		Note: fmt.Sprintf("Release line %s was first released on %s (%s), after the fix %s states existed (by %s).", line.Line,
+			line.Released.Format(time.DateOnly), releaseDateSource, pub, bound.At.UTC().Format(time.DateOnly))}, true
+}
+
+// notPlainRelease says ver is not plainly a release: it carries letters other than a release's own words (releaseWord: "esr", "lts",
+// "ga"). An alpha, beta, release candidate, preview, nightly or dev build ("160.0b1", "159.0.1-rc1", "2.5.0.dev3") ships before the
+// line's first release and may be built before the fix, so the line's day says nothing about it; an unknown tail is read the same way.
+func notPlainRelease(ver string) bool {
+	for _, w := range strings.FieldsFunc(strings.ToLower(ver), func(r rune) bool { return r < 'a' || r > 'z' }) {
+		if !releaseWord[w] {
+			return true
+		}
+	}
+	return false
+}
+
+// releaseLineOf is the release line of version ver among p's lines: the longest line name that is ver or a dot-separated prefix of
+// it, the earliest dated when two give the same name; false when none does or it has no release day.
+func releaseLineOf(rs []ProductReleases, p ProductRef, ver string) (ReleaseLine, bool) {
+	var best ReleaseLine
+	found := false
+	for _, r := range rs {
+		if !r.Product.same(p) {
+			continue
+		}
+		for _, l := range r.Lines {
+			n := l.Line
+			if n == "" || !strings.HasPrefix(ver, n) || len(ver) > len(n) && ver[len(n)] != '.' {
+				continue
+			}
+			if !found || len(n) > len(best.Line) || len(n) == len(best.Line) && l.Released.Before(best.Released) {
+				best, found = l, true
+			}
+		}
+	}
+	return best, found && !best.Released.IsZero()
+}
+
+// nextReleaseLine is the first release of the line after line, its last number one up ("161" after "160", "17.6" after "17.5"); false
+// when line is not dot-separated numbers.
+func nextReleaseLine(line string) (string, bool) {
+	parts := strings.Split(line, ".")
+	for _, p := range parts {
+		if p == "" || len(p) > 9 || strings.TrimLeft(p, "0123456789") != "" {
+			return "", false
+		}
+	}
+	n, err := strconv.Atoi(parts[len(parts)-1])
+	if err != nil {
+		return "", false
+	}
+	parts[len(parts)-1] = strconv.Itoa(n + 1)
+	return strings.Join(parts, "."), true
+}
+
+// cpeProduct is the vendor and product c names.
+func cpeProduct(c CPE) ProductRef {
+	vn, _ := c.Vendor.Literal()
+	pn, _ := c.Product.Literal()
+	return ProductRef{Vendor: vn, Product: pn}
+}
+
+// installationOf is the line of row s (read as in) as the gate reads it, with what the steps in gs established about it. Its build is
+// the one the match read the row as (swInfo.build).
 func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installation {
 	line := storedLine(s.ID)
-	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: Origin{Kind: OriginUpstream},
+	out := Installation{Device: a.ID, Line: line, InstallKey: line, Origin: in.build(), Channel: in.channel,
 		Version: VersionValue{Scheme: SchemeGeneric, Raw: strings.TrimSpace(in.ver)}}
 	for _, id := range in.ids {
 		if !id.weak {
 			out.Product = append(out.Product, ProductRef{Vendor: id.vendor, Product: id.product})
 		}
 	}
-	if in.pkgBuilt() {
-		distro, rel := distroID(in)
-		out.Origin = Origin{}
-		if distro != "" {
-			out.Origin = Origin{Kind: OriginDistro, Distro: distro, Release: rel}
-			if strings.Contains(in.pkgVer, "esm") {
-				out.Origin.Pocket = "esm"
-			}
+	if out.Origin.Kind != OriginUpstream {
+		distro := out.Origin.Distro
+		if distro != "" && strings.Contains(in.pkgVer, "esm") {
+			out.Origin.Pocket = "esm"
 		}
 		out.Version = VersionValue{Scheme: distroScheme(distro), Raw: cmp.Or(strings.TrimSpace(in.pkgVer), strings.TrimSpace(in.personPkg))}
 		if in.pkgSrc != "" {
@@ -559,7 +773,7 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 		ev = append(ev, g.proofs...)
 		bl = append(bl, g.blockers...)
 	}
-	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.listed())
+	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.exploited())
 	return d.State.String(), d.Cause, gs[0].producer
 }
 
@@ -571,10 +785,10 @@ type gateCount struct {
 	n                          int
 }
 
-// gateGone is the closing gate's answer in shadow for a finding a pass closed because the match no longer detects it: via is how it
-// closed today; would is exit (a change on the device or a person's word: removed, not installed, identity rejected, or a version
-// moved to one the gate proves not affected), not_affected (the gate closes it too), held (the gate would keep it listed, with
-// cause) or identity (an identity rule decided).
+// gateGone is the closing gate's answer for a finding the match no longer detects: via is how it went away (goneVia); would is exit
+// (a change on the device or a person's word: removed, not installed, a person's "Not this product", a person's answer or rejection of
+// the AI's reading a finding of the AI's rests on, or a version moved to one the gate proves not affected), not_affected (the gate
+// proves the pair not affected) or held (nothing proves it gone: the finding stays open, with cause).
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
 	exploited                                      bool
@@ -614,46 +828,67 @@ func exploitedRank(b bool) int {
 	return 0
 }
 
-// gateGoneMax bounds the closures a pass keeps in memory for the shadow.
+// gateGoneMax bounds the findings that went away a pass keeps in memory for the report.
 const gateGoneMax = 500
 
-// gateGoneOf is the gate's answer for finding f of device a that closed as gone through via (rejected: a person rejected its
-// identity), from the proof of its pair the match made (p, when ok).
-func gateGoneOf(a Asset, lines map[string]line, vulns []Vuln, f Finding, via Via, rejected bool, p Match, ok bool) gateGone {
-	v := Vuln{CVE: f.CVE}
-	for _, x := range vulns {
-		if x.CVE == f.CVE {
-			v = x
-			break
-		}
+// gateGoneOf is the gate's answer for finding f of device a that the match no longer detects and goneVia says went away through via
+// (personSaid: a person's word about the pair, not the version, made it go: their "Not this product", or their answer or rejection of
+// the AI's reading the finding rests on), from what the steps of its pair state (gateStepsOf; winList: the device's whole list of
+// entries, from which a Windows build's month is read). A person's correction of the version is not such a word: the gate decides what
+// the corrected version means, as for a source's newer reading. A finding the AI's reading opened that went another way (the version
+// moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
+// identity rule is not a proof about this product: held.
+func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, now time.Time) gateGone {
+	v, ok := vulns[f.CVE]
+	if !ok {
+		v = Vuln{CVE: f.CVE}
 	}
 	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || rejected {
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || personSaid {
 		g.would = gateWouldExit
 		return g
 	}
 	l, found := lines[f.SoftwareID]
-	if !found {
+	if !found || !ok {
 		g.would, g.cause, g.producer = gateWouldHeld, string(CauseNoProof), prodGoneNoLine
 		return g
 	}
-	var steps []*gateShadow
-	if ok && p.gate != nil {
-		steps = []*gateShadow{p.gate}
-	}
-	would, cause, producer := gateWould(a, l.sw, swInfoOn(l.sw, a), v, steps)
+	would, cause, producer := gateWould(a, l.sw, rowInfo(l.sw, a), v, gateStepsOf(a, v, winList, f.SoftwareID, now))
 	g.producer, g.cause = producer, string(cause)
 	switch {
 	case would == GateNotAffected.String() && via == ViaVersionMoved:
 		g.would = gateWouldExit
 	case would == GateNotAffected.String():
 		g.would = gateWouldNotAffected
-	case would == gateWouldIdentity:
-		g.would = gateWouldIdentity
 	default:
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(cause, CauseNoProof))
 	}
 	return g
+}
+
+// aiOpened says finding f rests on the AI's reading of the line, or on a person's answer to it: a person's word on that reading (an
+// answer, a rejection) ends it.
+func aiOpened(f Finding) bool {
+	return f.RangeOrigin == RangeAIRead || f.RangeOrigin == RangeAIConfirmed
+}
+
+// gateStepsOf is what the steps that proved CVE v not affected on line of device a state, every reading of the line's: the device's
+// entry read again for v alone, with every step recording (an entry's reading depends on the device, its Windows list and the entry
+// alone, so it is the pass's own decision). Read from the entry's proof of each row, so a line the CVE left is judged also while another
+// line of the device still has it (the match's NotAffected then says nothing). None when nothing proves the line not affected.
+func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []*gateShadow {
+	if a.winList == nil {
+		a.winList = winList
+	}
+	dm := newDevMatch(a, []Vuln{v}, now)
+	dm.shadowGate()
+	var gs []*gateShadow
+	for _, x := range dm.read(0).provedEach {
+		if storedLine(x.SoftwareID) == line && x.gate != nil {
+			gs = append(gs, x.gate)
+		}
+	}
+	return gs
 }
 
 // recordGone keeps g for the pass's coverage (one per device, line and CVE; at most gateGoneMax).

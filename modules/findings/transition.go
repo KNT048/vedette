@@ -27,10 +27,16 @@ const (
 	TrTick TriggerKind = "tick"
 	// TrUrgency: the urgency pass sets the layer (Trigger.Layer).
 	TrUrgency TriggerKind = "urgency"
+	// TrHeld: the data no longer detects it, and the closing gate does not prove it gone (Trigger.Cause, the gate's cause): it is
+	// held open (Evidence.Held), never closed on data that proves nothing.
+	TrHeld TriggerKind = "held"
+	// TrRecheck: the one look of the closing gate at a finding Vedette closed on data before closes went through the gate
+	// (Evidence.Recheck): with a cause (Trigger.Cause: the gate does not prove it gone) it opens again, held; with none it stays closed.
+	TrRecheck TriggerKind = "recheck"
 )
 
 // TriggerKinds lists every trigger.
-var TriggerKinds = []TriggerKind{TrDetected, TrGone, TrHandle, TrReopen, TrVerify, TrUnverify, TrTick, TrUrgency}
+var TriggerKinds = []TriggerKind{TrDetected, TrGone, TrHandle, TrReopen, TrVerify, TrUnverify, TrTick, TrUrgency, TrHeld, TrRecheck}
 
 // Trigger is one input of Transition.
 type Trigger struct {
@@ -38,7 +44,8 @@ type Trigger struct {
 	At   time.Time // when it happened (the pass, the person's action, the clock)
 	// Actor is the person of handle, reopen, verify and unverify, of gone via not_installed (who said the software is not
 	// installed), of gone via version_moved on a person's entry (who changed the version) and of gone via data_corrected, corrected,
-	// on a person's "Not this product" (who said it); "" means SystemUser.
+	// on a person's "Not this product" or their answer to (or rejection of) the AI's reading a finding rests on (who said it); ""
+	// means SystemUser.
 	Actor string
 
 	Detection Detection // TrDetected
@@ -56,6 +63,8 @@ type Trigger struct {
 	Until      time.Time  // TrHandle accepted: the last day
 
 	Layer int // TrUrgency
+
+	Cause GateCause // TrHeld: why the closing gate does not close it; TrRecheck: the same, "" when it proves the finding gone
 }
 
 // Detection is what the match pass, or a safe check, found for one (device, CVE, software line).
@@ -100,9 +109,16 @@ type Detection struct {
 //     closed it takes it over with the person's note, except Vedette's patch credit, which stays (the person's note is an event).
 //     A finding is open only while the latest match detects it: a person who reopens one the device no longer has is recorded, and
 //     Vedette closes it again at once on the data's word, saying why (closeUndetected); gone also closes an open finding that is not
-//     detected (one reopened before this rule).
-//   - tick: an accepted risk whose last day is over opens again while detected, else Vedette closes it as corrected.
+//     detected (one reopened before this rule). A close of Vedette's the closing gate has not looked at yet (Evidence.Recheck) rested
+//     on no proof: reopened, it stays open, held, for the next match to ask the gate.
+//   - tick: an accepted risk whose last day is over opens again: detected, or held (no_proof) when the data no longer detects it, so
+//     the next match asks the closing gate, which alone closes on data.
 //   - urgency: the layer, with an event when it changes.
+//   - held: an open finding the data no longer detects while the closing gate proves nothing stays open and detected, with the gate's
+//     cause (Evidence.Held) and an event when the cause first shows or changes; a detection clears the cause (redetected). A safe
+//     check's or a person's confirmation already holds it (no cause recorded), and a handled finding is unchanged.
+//   - recheck: a finding Vedette closed as data_corrected before closes went through the closing gate (Evidence.Recheck) opens again,
+//     held, when the gate does not prove it gone (a cause); the mark goes either way, so the gate looks once.
 func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 	if t.At.IsZero() {
 		return f, nil, fmt.Errorf("findings: transition %s without a time", t.Kind)
@@ -130,6 +146,10 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 		tr.tick()
 	case TrUrgency:
 		err = tr.urgency(t.Layer)
+	case TrHeld:
+		err = tr.held(t.Cause)
+	case TrRecheck:
+		tr.recheck(t.Cause)
 	default:
 		err = fmt.Errorf("findings: unknown trigger %q", t.Kind)
 	}
@@ -159,11 +179,28 @@ func (t *transition) emit(actor string, kind EventKind, d EventDetail) {
 	t.events = append(t.events, Event{FindingID: t.f.ID, TS: t.now, Actor: actor, Kind: kind, Detail: d})
 }
 
-// open clears the handling.
+// open clears the handling, and the gate's one look at an older close (Evidence.Recheck): an open finding is judged at every match.
 func (t *transition) open() {
 	f := &t.f
 	f.State, f.Resolution, f.Via, f.ResolvedBy, f.ResolvedAt, f.Note, f.AcceptedUntil, f.FromVersion, f.ToVersion =
 		StateOpen, "", "", "", time.Time{}, "", time.Time{}, "", ""
+	if f.recheck() {
+		ev := *f.Evidence
+		ev.Recheck = false
+		f.Evidence = &ev
+	}
+}
+
+// holdOpen marks an open finding held by the closing gate's cause, detected (open means detected), with its event.
+func (t *transition) holdOpen(cause GateCause) {
+	f := &t.f
+	ev := Evidence{}
+	if f.Evidence != nil {
+		ev = *f.Evidence
+	}
+	ev.Held = cause
+	f.Evidence, f.Detected = &ev, true
+	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause)})
 }
 
 // close sets the handling.
@@ -171,6 +208,11 @@ func (t *transition) close(res Resolution, via Via, by, note string, until time.
 	f := &t.f
 	f.State, f.Resolution, f.Via, f.ResolvedBy, f.ResolvedAt, f.Note, f.AcceptedUntil, f.FromVersion, f.ToVersion =
 		StateHandled, res, via, by, t.now, note, until, from, to
+	if f.held() != "" { // a handled finding is not held: the cause belongs to the open finding it was
+		ev := *f.Evidence
+		ev.Held = ""
+		f.Evidence = &ev
+	}
 	d := EventDetail{Resolution: res, Via: via, Note: note, FromVersion: from, ToVersion: to}
 	if !until.IsZero() {
 		d.AcceptedUntil = until.Format(time.DateOnly)
@@ -256,7 +298,7 @@ func (t *transition) detected(d Detection) error {
 	}
 	switch {
 	case was.State == StateOpen:
-		if !was.Detected {
+		if !was.Detected || was.held() != "" { // detected again, or the data confirms a held finding again
 			t.emit(SystemUser, EvRedetected, EventDetail{})
 		}
 	case was.Via == ViaPerson && was.Resolution == ResolutionPatched:
@@ -280,6 +322,39 @@ func (t *transition) detected(d Detection) error {
 		t.emit(SystemUser, EvReopened, EventDetail{Why: WhyDetectedAgain, By: by})
 	}
 	return nil
+}
+
+func (t *transition) held(cause GateCause) error {
+	if cause == "" {
+		return fmt.Errorf("findings: held without a cause")
+	}
+	f := &t.f
+	if f.State != StateOpen || f.proofHolds() { // a person's handling stands; a safe check's or a person's confirmation holds it
+		return nil
+	}
+	if f.Detected && f.held() == cause {
+		return nil
+	}
+	t.holdOpen(cause) // open means detected: an open row an older build left not detected is listed again
+	return nil
+}
+
+// recheck is the closing gate's one look at a close Vedette made on data alone before the gate decided closes (Evidence.Recheck):
+// a finding still closed that way (data_corrected by Vedette, not detected) opens again, held by cause, when the gate does not prove
+// it gone ("" when it does: it stays closed). The mark goes either way.
+func (t *transition) recheck(cause GateCause) {
+	f := &t.f
+	if !f.recheck() {
+		return
+	}
+	ev := *f.Evidence
+	ev.Recheck = false
+	f.Evidence = &ev
+	if cause == "" || f.State != StateHandled || f.Via != ViaDataCorrected || f.ResolvedBy != SystemUser || f.Detected {
+		return
+	}
+	t.open()
+	t.holdOpen(cause)
 }
 
 func (t *transition) gone(tr Trigger) error {
@@ -390,7 +465,10 @@ func (t *transition) reopen(tr Trigger) error {
 	}
 	t.open()
 	t.emit(t.actor, EvReopened, EventDetail{Why: WhyPerson, Note: note})
-	if !t.f.Detected {
+	switch {
+	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
+		t.holdOpen(CauseNoProof)
+	case !t.f.Detected:
 		t.closeUndetected(tr.Via, tr.FromVersion, tr.ToVersion)
 	}
 	return nil
@@ -507,7 +585,9 @@ func (t *transition) tick() {
 		return
 	}
 	t.emit(SystemUser, EvAcceptanceExpire, d)
-	t.close(ResolutionNotRelevant, ViaDataCorrected, SystemUser, "", time.Time{}, "", "") // nothing detects it any more
+	// nothing detects it now, and only the closing gate closes on data: open, held, until the next match asks the gate
+	t.open()
+	t.holdOpen(CauseNoProof)
 }
 
 func (t *transition) urgency(layer int) error {

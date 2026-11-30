@@ -61,6 +61,18 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await expectNoA11yViolations()
   })
 
+  it('Home counts the findings Vedette holds open, with their causes', async () => {
+    const { overview } = await import('@/features/findings/modelMocks')
+    server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json({ ...overview(),
+      held: [{ cause: 'line_not_stated', count: 2 }, { cause: 'no_proof', count: 1 }] })))
+    renderApp('/')
+    const line = await screen.findByTestId('home-held')
+    expect(within(line).getByRole('link', { name: '3 findings held open: Vedette no longer detects them, but nothing proves them fixed' }))
+      .toHaveAttribute('href', '/findings?tab=device')
+    expect(line).toHaveTextContent('2: no fix is stated for this release line')
+    expect(line).toHaveTextContent('1: nothing states this version is not affected')
+  })
+
   it('the trend line says the change since the first day', async () => {
     const { overview } = await import('@/features/findings/modelMocks')
     server.use(http.get('*/api/v1/findings/overview', () => {

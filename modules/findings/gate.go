@@ -73,6 +73,12 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 				causes = append(causes, c)
 				continue
 			}
+			// a pre-release channel's build: a statement about versions (a fix, a release after it, the versions before the flaw or the
+			// ones a source lists) never places it, whichever producer read it
+			if in.Channel != "" && versionProof(p.Kind) {
+				causes = append(causes, CausePreReleaseChannel)
+				continue
+			}
 			// below where the flaw came in is an inference of the data, refused for an exploited CVE whatever kind states it; a person's own
 			// answer is no inference: they name themselves for it (an AI's word has no format at all, so it never reaches here)
 			if before && p.Kind != ProofPersonNotAffected {
@@ -99,6 +105,12 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 		d.Cause = cmp.Or(firstCause(causes), CauseNoProof)
 	}
 	return d
+}
+
+// versionProof says a not-affected proof of kind k is read from the installation's version: every kind but another platform, other
+// hardware and a person's answer.
+func versionProof(k ProofKind) bool {
+	return k != ProofOtherPlatform && k != ProofOtherHardware && k != ProofPersonNotAffected
 }
 
 // belowIntroduced says the installation's version is below the lowest release that the affected statements about it (every part of
@@ -152,8 +164,9 @@ var kindFormats = map[ProofKind][]Format{
 	ProofOtherPlatform:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofOtherHardware:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatLineSource},
 	ProofPersonNotAffected: {FormatPerson},
-	// only a distribution's tracker lists every release it tracks a CVE for, with each release's word
-	ProofReleasedAfterFix: {FormatDistroTracker},
+	// a distribution's tracker lists every release it tracks a CVE for, with each release's word; NVD's configurations and a CVE
+	// record state the fixes a release line first released after them contains (the line's release day is the other fact)
+	ProofReleasedAfterFix: {FormatCVE5, FormatNVDCPE, FormatDistroTracker},
 }
 
 // allowedProof says whether not-affected proof p may close a pair: its format is a declared one that can state its kind, its version
@@ -180,6 +193,11 @@ func allowedProof(p Proof, exploited bool) (bool, GateCause) {
 			if r.From == "" || f == FormatNVDCPE && r.FromExcl { // NVD: only a range's excluded end is a fixed release
 				return false, CauseKindNotAllowed
 			}
+		}
+		// a release line first released after the fix NVD's configurations or a CVE record state is the vendor's own build: a
+		// distribution's build of it is the distribution tracker's word
+		if o := p.Scope.Origin; p.Kind == ProofReleasedAfterFix && f != FormatDistroTracker && (o.Any || !o.Upstream || len(o.Builds) > 0) {
+			return false, CauseKindNotAllowed
 		}
 	case ProofBeforeIntroduced: // versions below the first affected release, stated by the format's own semantics
 		if f == FormatCVE5 && !p.Src.DefaultUnaffected || vs.Every || vs.AllExceptListed || len(vs.Exact) > 0 || len(vs.Ranges) == 0 {
@@ -229,4 +247,53 @@ func sortedBlockers(bl []Blocker) []Blocker {
 		return cmp.Or(strings.Compare(string(a.Cause), string(b.Cause)), strings.Compare(a.Producer, b.Producer), strings.Compare(a.CVE, b.CVE))
 	})
 	return out
+}
+
+// HeldCauses are the closing gate's causes a finding can be held open by, as the API names them (contract.ts HeldCause; each has a
+// label in web/src/locales/en/common.json held.cause). heldCause maps any other to no_proof.
+var HeldCauses = []GateCause{CauseOtherInstallation, CauseConflict, CauseLostRow, CauseRowUnread, CauseDistroTriage, CauseRecordClash,
+	CauseProductUnproved, CauseOriginOtherBuild, CausePreReleaseChannel, CauseLineNotStated, CauseSchemeMismatch, CausePlatformUnknown, CauseVersionUnreadable,
+	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule}
+
+// heldCause is c as the API names it: one of HeldCauses.
+func heldCause(c GateCause) GateCause {
+	if slices.Contains(HeldCauses, c) {
+		return c
+	}
+	return CauseNoProof
+}
+
+// HeldWords says why a finding the match no longer detects is held open (TrHeld): nothing in the data proves it gone, and what the
+// closing gate found instead, as the finding's history says it.
+func HeldWords(c GateCause) string {
+	why := "no source states that this installation is not affected"
+	switch c {
+	case CauseOtherInstallation:
+		why = "the only statement is about another installation of the product"
+	case CauseConflict:
+		why = "a statement still says this version may be affected"
+	case CauseProductUnproved:
+		why = "the statement names a product this software is not identified as"
+	case CauseOriginOtherBuild:
+		why = "the statement is about another build of the software (the vendor's or a distribution's)"
+	case CausePreReleaseChannel:
+		why = "this is a pre-release channel's build, which no stated version places in a fixed release"
+	case CauseLineNotStated:
+		why = "the statement does not name this release line"
+	case CauseSchemeMismatch:
+		why = "the statement numbers versions differently from this software"
+	case CausePlatformUnknown:
+		why = "the statement is limited to platforms this device does not state"
+	case CauseVersionUnreadable:
+		why = "the installed version cannot be compared with the statement"
+	case CauseKindNotAllowed, CauseExploitedKind:
+		why = "the source cannot state this kind of proof for this CVE"
+	case CauseLostRow, CauseRowUnread, CauseRecordClash:
+		why = "a statement about the product could not be read, or two records disagree"
+	case CauseDistroTriage:
+		why = "the distribution is still assessing the CVE for this package"
+	case CauseIdentityRule:
+		why = "only a naming rule says the CVE is about another product"
+	}
+	return "The data no longer confirms this, and nothing proves it gone: " + why + ". It stays open until the data decides or you handle it."
 }

@@ -299,6 +299,7 @@ export const CveRow = z.object({
   safe_check: z.boolean().describe('A safe check exists for the CVE and can reach the device: a vulnerability check of the device can confirm it, rule it out, or see whether a fix holds'),
   urgency: Urgency.describe('The same urgency and reasons as the finding\'s View: the reasons line under the status'),
   verification: Verification.describe('The same verification as the finding\'s View: the confirmation line under the status'),
+  ai: z.boolean().describe('The finding rests on the AI\'s reading of the vendor\'s statement or on an AI proposal a person confirmed: its View carries ai_check, and the list marks it "Found by your AI"'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const SeverityCounts = z.object({
   critical: z.number().int().min(0), high: z.number().int().min(0), medium: z.number().int().min(0), low: z.number().int().min(0),
@@ -320,6 +321,7 @@ export const FixBlock = z.object({
   cause: cve.describe('The CVE that gives the block its status'),
   severity: SeverityCounts,
   findings: z.array(CveRow).min(1).describe('Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id'),
+  ai_found: z.number().int().min(0).describe('How many of findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
 }).describe('One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when fix.kind is none_yet')
 export const DeviceCard = z.object({
   device: DeviceRef,
@@ -349,6 +351,7 @@ export const FixCard = z.object({
   devices: z.number().int().min(1),
   findings: z.number().int().min(1),
   severity: SeverityCounts,
+  ai_found: z.number().int().min(0).describe('How many of findings the AI found (CveRow.ai), every device'),
   items: z.array(FixDevice).min(1).describe('Every device the fix applies to, the most urgent first. A device\'s CVEs: its card in GET /findings/devices?device=<id> (the block with the same fix key)'),
 }).describe('One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings"')
 export const FixCards = z.object({

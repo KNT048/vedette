@@ -1111,7 +1111,11 @@
     "chip": "Found by your AI",
     "notRight": "Not right?",
     "notRightOf": "Not right: {{cve}} found by your AI",
-    "notRightHow": "Rejects what the AI read: the finding closes on every device of the line and the CVE is undecided again."
+    "notRightHow": "Rejects what the AI read: the finding closes on every device of the line and the CVE is undecided again.",
+    "count_one": "Found by your AI",
+    "count_other": "{{count}} found by your AI",
+    "countTitle_one": "Your AI read the vendor's statement behind this finding: open it to see the source and \"Not right?\"",
+    "countTitle_other": "Your AI read the vendor's statements behind {{count}} of these findings: open them to see the sources and \"Not right?\""
   },
   "review": {
     "caption": "AI answers that a CVE does not affect a device",

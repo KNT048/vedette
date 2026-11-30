@@ -21,6 +21,7 @@ import { CoveredLines, PossibleLink } from './Possible'
 import { PAGE_DEFAULT, PAGE_MAX } from './contract'
 import { errMsg } from './errors'
 import { HandleDialog, type HandleRow } from './HandleDialog'
+import { AiFoundCount } from './FoundByAi'
 import { FixLink, SeverityLine, useDeviceRow, useFixTitle } from './parts'
 import { StatusFilter } from './StatusFilter'
 import type { DeviceRef, FixCard, FixDevice, PossibleRow, SoftwareRef } from './types'
@@ -110,7 +111,7 @@ function FixCardView({ card, rank, same, loading, covered, onHandle }: { card: F
     <ListRow label={t('byFix.step', { n: rank, fix: title })} rank={rank} title={title}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: title }}
       // empty-guard: a fix card exists only for a fix with open findings (at least one)
-      badges={<><StatusBadge code={card.status} /><FixLink fix={card.fix} cve={card.cause} /></>}
+      badges={<><StatusBadge code={card.status} /><FixLink fix={card.fix} cve={card.cause} /><AiFoundCount count={card.ai_found} /></>}
       meta={[
         <>
           <span>{t('byFix.counts', { count: card.findings, devices })}</span>

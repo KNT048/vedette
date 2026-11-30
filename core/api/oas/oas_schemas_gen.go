@@ -100539,6 +100539,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItem) SetStatus(val NilFindingsGetFind
 // One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
 // fix.kind is none_yet.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
+	// How many of findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it.
+	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
 	// Every open finding of the block, the most severe first (no score last), then the most urgent, then
@@ -100552,6 +100554,11 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	Software NilFindingsGetFindingsDevicesOKItemsItemBlocksItemSoftware `json:"software"`
 	// The most urgent status inside the block.
 	Status FindingsGetFindingsDevicesOKItemsItemBlocksItemStatus `json:"status"`
+}
+
+// GetAiFound returns the value of AiFound.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetAiFound() int {
+	return s.AiFound
 }
 
 // GetCause returns the value of Cause.
@@ -100582,6 +100589,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetSoftware() NilFindi
 // GetStatus returns the value of Status.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetStatus() FindingsGetFindingsDevicesOKItemsItemBlocksItemStatus {
 	return s.Status
+}
+
+// SetAiFound sets the value of AiFound.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetAiFound(val int) {
+	s.AiFound = val
 }
 
 // SetCause sets the value of Cause.
@@ -100616,6 +100628,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetStatus(val Findings
 
 // One CVE of a list, a link to its finding, with the status lines its finding's page shows.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
+	// The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person
+	// confirmed: its View carries ai_check, and the list marks it "Found by your AI".
+	Ai  bool   `json:"ai"`
 	Cve string `json:"cve"`
 	// The finding.
 	ID string `json:"id"`
@@ -100636,6 +100651,11 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerified `json:"verified"`
+}
+
+// GetAi returns the value of Ai.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetAi() bool {
+	return s.Ai
 }
 
 // GetCve returns the value of Cve.
@@ -100676,6 +100696,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetVerific
 // GetVerified returns the value of Verified.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetVerified() FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerified {
 	return s.Verified
+}
+
+// SetAi sets the value of Ai.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetAi(val bool) {
+	s.Ai = val
 }
 
 // SetCve sets the value of Cve.
@@ -102719,6 +102744,8 @@ func (s *FindingsGetFindingsFixesOK) SetTotal(val int) {
 
 // One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings".
 type FindingsGetFindingsFixesOKItemsItem struct {
+	// How many of findings the AI found (CveRow.ai), every device.
+	AiFound  int                                    `json:"ai_found"`
 	Cause    string                                 `json:"cause"`
 	Devices  int                                    `json:"devices"`
 	Findings int                                    `json:"findings"`
@@ -102730,6 +102757,11 @@ type FindingsGetFindingsFixesOKItemsItem struct {
 	Severity FindingsGetFindingsFixesOKItemsItemSeverity `json:"severity"`
 	// The most urgent status inside the card.
 	Status FindingsGetFindingsFixesOKItemsItemStatus `json:"status"`
+}
+
+// GetAiFound returns the value of AiFound.
+func (s *FindingsGetFindingsFixesOKItemsItem) GetAiFound() int {
+	return s.AiFound
 }
 
 // GetCause returns the value of Cause.
@@ -102765,6 +102797,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) GetSeverity() FindingsGetFindingsF
 // GetStatus returns the value of Status.
 func (s *FindingsGetFindingsFixesOKItemsItem) GetStatus() FindingsGetFindingsFixesOKItemsItemStatus {
 	return s.Status
+}
+
+// SetAiFound sets the value of AiFound.
+func (s *FindingsGetFindingsFixesOKItemsItem) SetAiFound(val int) {
+	s.AiFound = val
 }
 
 // SetCause sets the value of Cause.
@@ -122406,6 +122443,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItem) SetDevice(val FindingsGetFindin
 // One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when
 // fix.kind is none_yet.
 type FindingsGetFindingsOverviewOKFirstItemBlock struct {
+	// How many of findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it.
+	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
 	// Every open finding of the block, the most severe first (no score last), then the most urgent, then
@@ -122419,6 +122458,11 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	Software NilFindingsGetFindingsOverviewOKFirstItemBlockSoftware `json:"software"`
 	// The most urgent status inside the block.
 	Status FindingsGetFindingsOverviewOKFirstItemBlockStatus `json:"status"`
+}
+
+// GetAiFound returns the value of AiFound.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetAiFound() int {
+	return s.AiFound
 }
 
 // GetCause returns the value of Cause.
@@ -122449,6 +122493,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetSoftware() NilFindingsG
 // GetStatus returns the value of Status.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetStatus() FindingsGetFindingsOverviewOKFirstItemBlockStatus {
 	return s.Status
+}
+
+// SetAiFound sets the value of AiFound.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetAiFound(val int) {
+	s.AiFound = val
 }
 
 // SetCause sets the value of Cause.
@@ -122483,6 +122532,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetStatus(val FindingsGetF
 
 // One CVE of a list, a link to its finding, with the status lines its finding's page shows.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
+	// The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person
+	// confirmed: its View carries ai_check, and the list marks it "Found by your AI".
+	Ai  bool   `json:"ai"`
 	Cve string `json:"cve"`
 	// The finding.
 	ID string `json:"id"`
@@ -122503,6 +122555,11 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerified `json:"verified"`
+}
+
+// GetAi returns the value of Ai.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetAi() bool {
+	return s.Ai
 }
 
 // GetCve returns the value of Cve.
@@ -122543,6 +122600,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetVerificatio
 // GetVerified returns the value of Verified.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetVerified() FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerified {
 	return s.Verified
+}
+
+// SetAi sets the value of Ai.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetAi(val bool) {
+	s.Ai = val
 }
 
 // SetCve sets the value of Cve.

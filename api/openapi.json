@@ -60446,6 +60446,10 @@
                                         ],
                                         "additionalProperties": false,
                                         "description": "The same verification as the finding's View: the confirmation line under the status"
+                                      },
+                                      "ai": {
+                                        "type": "boolean",
+                                        "description": "The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person confirmed: its View carries ai_check, and the list marks it \"Found by your AI\""
                                       }
                                     },
                                     "required": [
@@ -60456,12 +60460,19 @@
                                       "verified",
                                       "safe_check",
                                       "urgency",
-                                      "verification"
+                                      "verification",
+                                      "ai"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
                                   },
                                   "description": "Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id"
+                                },
+                                "ai_found": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many of findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
                                 }
                               },
                               "required": [
@@ -60470,7 +60481,8 @@
                                 "status",
                                 "cause",
                                 "severity",
-                                "findings"
+                                "findings",
+                                "ai_found"
                               ],
                               "additionalProperties": false,
                               "description": "One fix on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
@@ -60735,6 +60747,12 @@
                             ],
                             "additionalProperties": false,
                             "description": "Findings by severity band: \"2 Critical · 18 High · 5 Medium\""
+                          },
+                          "ai_found": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many of findings the AI found (CveRow.ai), every device"
                           },
                           "items": {
                             "minItems": 1,
@@ -61065,6 +61083,7 @@
                           "devices",
                           "findings",
                           "severity",
+                          "ai_found",
                           "items"
                         ],
                         "additionalProperties": false,
@@ -63900,6 +63919,10 @@
                                       ],
                                       "additionalProperties": false,
                                       "description": "The same verification as the finding's View: the confirmation line under the status"
+                                    },
+                                    "ai": {
+                                      "type": "boolean",
+                                      "description": "The finding rests on the AI's reading of the vendor's statement or on an AI proposal a person confirmed: its View carries ai_check, and the list marks it \"Found by your AI\""
                                     }
                                   },
                                   "required": [
@@ -63910,12 +63933,19 @@
                                     "verified",
                                     "safe_check",
                                     "urgency",
-                                    "verification"
+                                    "verification",
+                                    "ai"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
                                 },
                                 "description": "Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id"
+                              },
+                              "ai_found": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
                               }
                             },
                             "required": [
@@ -63924,7 +63954,8 @@
                               "status",
                               "cause",
                               "severity",
-                              "findings"
+                              "findings",
+                              "ai_found"
                             ],
                             "additionalProperties": false,
                             "description": "One fix on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"

@@ -79,7 +79,10 @@ const openRows = (ignored = false) => rows().filter((r) => r.state === 'open' &&
 
 const cveRow = (r: FindingRecord): CveRow => ({ id: r.id, cve: r.cve, status: statusOf(r), severity: severityOf(r.cve), verified: r.verified, safe_check: SAFE_CHECKS.has(r.cve),
   urgency: { layer: r.layer, since: r.urgency_at, reasons: r.reasons, internet: r.internet },
-  verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at } })
+  verification: { verified: r.verified, basis: r.basis, by: r.verified_by, at: r.verified_at }, ai: aiFound(r) })
+/** The finding rests on the AI's reading (the backend's range origin ai_read or ai_confirmed): the sample data seeds its check. */
+const aiFound = (r: FindingRecord) => !!r.ai_check?.reading && !r.ai_check.rejected
+const aiCount = (l: FindingRecord[]) => l.filter(aiFound).length
 const bySeverity = (a: FindingRecord, b: FindingRecord) => sevRank(a.cve) - sevRank(b.cve) || a.layer - b.layer || a.cve.localeCompare(b.cve)
 function severityCounts(l: FindingRecord[]): SeverityCounts {
   const c: SeverityCounts = { critical: 0, high: 0, medium: 0, low: 0, none: 0, unscored: 0 }
@@ -95,7 +98,7 @@ const mostUrgent = (l: FindingRecord[]) => [...l].sort((a, b) => a.layer - b.lay
 
 function block(l: FindingRecord[]): FixBlock {
   const top = mostUrgent(l)
-  return { fix: { channel: 'public' as const, ...top.fix }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map(cveRow) }
+  return { fix: { channel: 'public' as const, ...top.fix }, software: top.software, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, severity: severityCounts(l), findings: [...l].sort(bySeverity).map(cveRow), ai_found: aiCount(l) }
 }
 const groupBy = <T>(l: T[], key: (x: T) => string) => { const m = new Map<string, T[]>(); for (const x of l) m.set(key(x), [...(m.get(key(x)) ?? []), x]); return m }
 /** Urgency first, then the most findings, then the name: the order of cards and blocks. */
@@ -246,7 +249,7 @@ export function fixCards(p: URLSearchParams): FixCards {
     }
     const items = [...groupBy(g, (r) => r.asset_id).values()].map((d): FixDevice => ({ device: deviceRef(d[0]!.asset), software: mostUrgent(d).software, status: OPEN_STATUSES[mostUrgent(d).layer - 1]!, severity: severityCounts(d), findings: d.length, others: others(d) }))
       .sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.device.name }, { layer: layerOf(b.status), n: b.findings, name: b.device.name }))
-    return { fix: { channel: 'public' as const, ...top.fix }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: items.length, findings: g.length, severity: severityCounts(g), items }
+    return { fix: { channel: 'public' as const, ...top.fix }, status: OPEN_STATUSES[top.layer - 1]!, cause: top.cve, devices: items.length, findings: g.length, severity: severityCounts(g), ai_found: aiCount(g), items }
   }).sort((a, b) => byUrgency({ layer: layerOf(a.status), n: a.findings, name: a.fix.product }, { layer: layerOf(b.status), n: b.findings, name: b.fix.product }))
   return { items: slice(cards), total: cards.length, findings: l.length }
 }

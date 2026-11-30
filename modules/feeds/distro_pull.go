@@ -451,6 +451,11 @@ func (s *Store) DistroFixes(ctx context.Context) (map[string][]DistroFix, error)
 	return s.distroFixes(ctx, "")
 }
 
+// KevDistroFixesOf is DistroFixes for these CVEs alone.
+func (s *Store) KevDistroFixesOf(ctx context.Context, cves []string) (map[string][]DistroFix, error) {
+	return s.distroFixes(ctx, "", nonNil(cves)...)
+}
+
 // DistroLoading lists the distributions one of whose feeds is on but holds no row while a first pull can still come: never
 // completed, not yet failed DistroGiveUpFailures times in a row, and the CISA list it waits for on the box or still coming
 // (kevCanArrive). findings then keeps an Alpine CVE of the platform list a question ("not loaded yet") instead of letting NVD decide; a
@@ -641,10 +646,11 @@ WHERE status IN ('fixed', 'not_affected', 'open')
 UNION ALL SELECT source_id, distro, release, package, cve, '` + DistroTriage + `', '', 0, '' FROM feeds_distro_triage`
 
 // distroFixes reads DistroFixes, of one CVE when cve is not "".
-func (s *Store) distroFixes(ctx context.Context, cve string) (map[string][]DistroFix, error) {
+func (s *Store) distroFixes(ctx context.Context, cve string, only ...string) (map[string][]DistroFix, error) {
+	filter, args := onlyCVEs("d.cve", only)
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason
 FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (SELECT cve FROM feeds_kev WHERE list = 'cisa')
-AND (? = '' OR d.cve = ?) ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, cve, cve)
+AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, append([]any{cve, cve}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read distro: %w", err)
 	}

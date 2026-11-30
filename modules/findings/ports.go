@@ -200,6 +200,11 @@ type Feeds interface {
 	CVSS(ctx context.Context, cves []string) (map[string]CVSS, error)
 	// Vulns returns the exploited-vulnerability list with the NVD affected ranges, for matching.
 	Vulns(ctx context.Context) ([]Vuln, error)
+	// Listed says which of these CVEs are on the exploited lists Vulns returns (absent: not on them), reading those alone.
+	Listed(ctx context.Context, cves []string) (map[string]bool, error)
+	// ListedDistro is the distributions' word on these CVEs of the exploited lists, as their Vulns entries carry it (Vuln.Distro), read
+	// for those alone; a CVE not listed, or with no word, is absent.
+	ListedDistro(ctx context.Context, cves []string) (map[string][]DistroFix, error)
 	// MatchSet returns what the match pass compares the devices with: every exploited-list entry (as Vulns) and every other catalogue
 	// CVE whose ranges name a product of scope (MatchScope.Keep) or that scope pins, each with its ranges as the catalogue's precedence
 	// gives them (NVD's when NVD has any, else the CVE record's; Vuln.Origin), its publication day, EPSS and the distributions' word on

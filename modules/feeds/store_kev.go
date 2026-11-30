@@ -178,6 +178,7 @@ func (s *Store) KevVulns(ctx context.Context) ([]VulnRow, error) {
 // KevVulnsByCVE returns the owner entries of the exploited lists for these CVEs (upper case); CVEs not on them are absent.
 func (s *Store) KevVulnsByCVE(ctx context.Context, cves []string) ([]VulnRow, error) {
 	out := []VulnRow{}
+	cves = slices.Compact(slices.Sorted(slices.Values(cves))) // a CVE repeated in two chunks is one entry
 	for chunk := range slices.Chunk(cves, 400) {
 		part, err := json.Marshal(chunk)
 		if err != nil {

@@ -207,10 +207,14 @@ func readingsOf(ctx context.Context, tx *sql.Tx, lineID string) ([]Reading, erro
 }
 
 // lineOf finds the line of a device for an identity, or creates it (state present, its effective reading the first one, history
-// "appeared", or "split" when it is a second installation of a product and train another line holds). A removed line found again comes
-// back through settleLine. Of the device's lines of the identity's product and train, the one rule of installs.go (pickLine) chooses:
-// the line of the identity's installation (id.install, "" when not known), else a free line it claims, else a new one. pl is the write
-// of a list the reading is part of (nil for a write of one reading): the lines its other items claimed, the readings it replaces.
+// "appeared", or "split" when the write's source read the build on another line before). A removed line found again comes back
+// through settleLine. Of the device's lines of the identity's product and train, the one rule of installs.go chooses: in an agent's
+// list, the line the item's build was read on before (pl.home) while no item of another installation took it; else pickLine: the
+// line of the identity's installation (id.install, "" when not known), else a free line it claims, else a new one. Only an agent's
+// reading claims an installation: another reading of a known one joins that installation's line, else it is a reading of none known.
+// pl is the write of a list the reading is part of (nil for a write of one reading): the lines its other items took, the readings it
+// replaces. In an agent's list a reading of no known installation joins only a line no item of another installation took, else a
+// line of none known, else a new one: two items of one list are two installations.
 //
 // A version names a product's train; no version names the product only. So, for a product whose trains install side by side, a
 // reading without a release (a person's entry without a version, a banner without one) and a train of the product are one line
@@ -223,23 +227,52 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 	if err != nil {
 		return "", err
 	}
+	if k != "" && !agentSource(first.Source) && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
+		k = "" // a person's entry names no installation of its own: it never claims or makes one
+	}
+	id.install = k
+	agentList := pl != nil && pl.agent
 	if len(cands) > 0 {
+		if agentList && pl.home != "" {
+			if i := slices.IndexFunc(cands, func(c lineCand) bool { return c.id == pl.home }); i >= 0 && pl.open(pl.home, k) {
+				c := cands[i]
+				if k != "" && c.install != k && !slices.ContainsFunc(cands, func(o lineCand) bool { return o.install == k }) {
+					// the same build under another key (another mirror, a repository it moved to): the line takes it
+					if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, c.id); err != nil {
+						return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
+					}
+				}
+				pl.take(c.id, k)
+				return c.id, nil
+			}
+		}
 		free := func(lineCand) bool { return false }
 		if k != "" && !slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == k }) {
 			if free, err = freeFor(ctx, tx, cands, k, pl); err != nil {
 				return "", err
 			}
 		}
-		lineID, claim := pickLine(cands, k, first, free)
+		var avail func(lineCand) bool
+		if agentList && k == "" {
+			avail = func(c lineCand) bool { return len(pl.takenBy[c.id]) == 0 }
+		}
+		lineID, claim := pickLine(cands, k, first, free, avail)
+		if lineID == "" && avail != nil { // every line is another item's: a line of no installation, which cannot be made twice
+			var blank []lineCand
+			for _, c := range cands {
+				if c.install == "" {
+					blank = append(blank, c)
+				}
+			}
+			lineID, claim = pickLine(blank, "", first, nil, nil)
+		}
 		if claim {
 			if _, err := tx.ExecContext(ctx, `UPDATE inv_software SET install = ? WHERE id = ?`, k, lineID); err != nil {
 				return "", fmt.Errorf("inventory: name a software line's installation: %w", err)
 			}
 		}
 		if lineID != "" {
-			if pl != nil && k != "" {
-				pl.claimed[lineID] = true
-			}
+			pl.take(lineID, k)
 			return lineID, nil
 		}
 	} else {
@@ -252,9 +285,7 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 				line = CASE WHEN ?3 <> '' THEN ?3 ELSE line END WHERE id = ?2`, k, other, id.line); err != nil {
 				return "", fmt.Errorf("inventory: name the software line's train: %w", err)
 			}
-			if pl != nil && k != "" {
-				pl.claimed[other] = true
-			}
+			pl.take(other, k)
 			return other, nil
 		}
 	}
@@ -274,13 +305,9 @@ func (s *Service) lineOf(ctx context.Context, tx *sql.Tx, assetID string, id lin
 	if lineID, err = insertLine(ctx, tx, assetID, id, first, kind, firstSeen); err != nil {
 		return "", err
 	}
-	if pl != nil {
-		if k != "" {
-			pl.claimed[lineID] = true
-		}
-		if len(from) > 0 {
-			pl.split[lineID] = splitFrom{reading: first, from: from}
-		}
+	pl.take(lineID, k)
+	if pl != nil && len(from) > 0 {
+		pl.split[lineID] = splitFrom{reading: first, install: k, from: from}
 	}
 	return lineID, nil
 }

@@ -44,6 +44,8 @@ var readingsDecls = map[string]bool{
 	"modules/inventory/installs.go:installLines":        true,
 	"modules/inventory/installs.go:moveInstall":         true,
 	"modules/inventory/installs.go:restoreInstances":    true,
+	"modules/inventory/installs.go:buildsOn":            true,
+	"modules/inventory/installs.go:splitBefore":         true,
 	"modules/inventory/software.go:replaceSoftwareTx":   true,
 	"modules/inventory/statedos.go:syncStatedOS":        true,
 	"modules/inventory/entries.go:editEntryTx":          true,

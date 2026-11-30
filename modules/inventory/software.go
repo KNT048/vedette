@@ -13,6 +13,7 @@ import (
 
 	"github.com/knt048/vedette/core/apkver"
 	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/lifecycle"
 	"github.com/knt048/vedette/core/observe"
 )
 
@@ -183,11 +184,13 @@ func (s *Service) matchAfter(assetID string, before, after []string, rematch boo
 	}
 }
 
-// listed is one item of a list as it lands: its line, its reading and what the source sent of it.
+// listed is one item of a list as it lands: its line, its reading and what the source sent of it; for an agent's list, its build
+// (buildKey) and the line the source read that build on before (home, "" when none or when that cannot be told).
 type listed struct {
-	id      lineIdentity
-	reading Reading
-	ev      itemEvidence
+	id          lineIdentity
+	reading     Reading
+	ev          itemEvidence
+	build, home string
 }
 
 // readingsOfList turns a validated list into readings, one per line, installation and instance. Each item carries its installation
@@ -249,11 +252,13 @@ func readingsOfList(ident identifier, items []SoftwareItem, source, seenAt strin
 	return kept
 }
 
-// placeOrder is the order a list's readings take their lines in (lineOf): a reading of a known installation one of the device's lines
-// already has first, then one at the release a line of its product and train shows (the build the line shows keeps its id when two
-// builds stored on one line become two), then the others of a known installation, then those of none known.
+// placeOrder is the order an agent list's readings take their lines in (lineOf): a reading whose build has a line (home) first, the
+// one at the release that line shows before the others (the build a line shows keeps its id when two builds stored on one line become
+// two); then a reading of a known installation one of the device's lines already has; then a reading of no known installation at the
+// release a line shows (it keeps that line, so a newcomer of a known installation gets a line of its own); then a known one at the
+// release a line shows; then the other known ones; then the other unknown ones.
 func (s *Service) placeOrder(ctx context.Context, tx *sql.Tx, assetID string, list []listed) ([]listed, error) {
-	rows, err := tx.QueryContext(ctx, `SELECT product_key, line, install, ifnull(version, ''), ifnull(pkg_version, '') FROM inv_software WHERE asset_id = ?`, assetID)
+	rows, err := tx.QueryContext(ctx, `SELECT id, product_key, line, install, ifnull(version, ''), ifnull(pkg_version, '') FROM inv_software WHERE asset_id = ?`, assetID)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read software lines: %w", err)
 	}
@@ -261,7 +266,7 @@ func (s *Service) placeOrder(ctx context.Context, tx *sql.Tx, assetID string, li
 	for rows.Next() {
 		var key, train string
 		var c lineCand
-		if err := rows.Scan(&key, &train, &c.install, &c.version, &c.pkgVersion); err != nil {
+		if err := rows.Scan(&c.id, &key, &train, &c.install, &c.version, &c.pkgVersion); err != nil {
 			_ = rows.Close()
 			return nil, fmt.Errorf("inventory: read software lines: %w", err)
 		}
@@ -272,15 +277,23 @@ func (s *Service) placeOrder(ctx context.Context, tx *sql.Tx, assetID string, li
 	}
 	rank := func(l listed) int {
 		cands := held[[2]string{l.id.productKey, l.id.line}]
+		atRelease := slices.ContainsFunc(cands, func(c lineCand) bool { return c.sameRelease(l.reading) })
+		known := l.id.install != ""
 		switch {
-		case l.id.install == "":
-			return 3
-		case slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == l.id.install }):
+		case l.home != "" && slices.ContainsFunc(cands, func(c lineCand) bool { return c.id == l.home && c.sameRelease(l.reading) }):
 			return 0
-		case slices.ContainsFunc(cands, func(c lineCand) bool { return c.sameRelease(l.reading) }):
+		case l.home != "" && slices.ContainsFunc(cands, func(c lineCand) bool { return c.id == l.home }):
 			return 1
+		case known && slices.ContainsFunc(cands, func(c lineCand) bool { return c.install == l.id.install }):
+			return 2
+		case !known && atRelease:
+			return 3
+		case known && atRelease:
+			return 4
+		case known:
+			return 5
 		}
-		return 2
+		return 6
 	}
 	slices.SortStableFunc(list, func(a, b listed) int { return rank(a) - rank(b) })
 	return list, nil
@@ -305,21 +318,38 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 	if err != nil {
 		return err
 	}
-	type have struct {
-		line, version, pkg, first string
+	touched := map[string]bool{}
+	agent := agentSource(source)
+	changed, released := false, false
+	if agent { // lines stored with two installations are told apart first, over what they store, so the list lands on settled lines
+		split, err := s.splitBefore(ctx, tx, assetID, source, addr)
+		if err != nil {
+			return err
+		}
+		for _, id := range split {
+			touched[id], changed = true, true
+		}
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.instance, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.first_seen FROM inv_software_reading r
-		JOIN inv_software s ON s.id = r.software_id WHERE s.asset_id = ? AND r.source = ? AND r.addr_id = ?`, assetID, source, addr)
+	type have struct {
+		line, version, pkg, first, build string
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT r.software_id, r.instance, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.first_seen, r.packaged, ifnull(r.pkg_source, ''),
+		`+evidenceCols+` FROM inv_software_reading r JOIN inv_software s ON s.id = r.software_id WHERE s.asset_id = ? AND r.source = ? AND r.addr_id = ?`, assetID, source, addr)
 	if err != nil {
 		return fmt.Errorf("inventory: read software: %w", err)
 	}
 	old := map[[2]string]have{} // line, instance -> what it read
 	for rows.Next() {
 		var h have
-		var inst string
-		if err := rows.Scan(&h.line, &inst, &h.version, &h.pkg, &h.first); err != nil {
+		var inst, pkgSource string
+		var packaged bool
+		evDst, ev := evidenceDest()
+		if err := rows.Scan(append([]any{&h.line, &inst, &h.version, &h.pkg, &h.first, &packaged, &pkgSource}, evDst...)...); err != nil {
 			_ = rows.Close()
 			return fmt.Errorf("inventory: read software: %w", err)
+		}
+		if agent {
+			h.build = buildKey(packaged, pkgSource, ev())
 		}
 		old[[2]string{h.line, inst}] = h
 	}
@@ -333,11 +363,9 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 		}
 	}
 	inScope := func(inst string) bool { return scope == nil || slices.Contains(scope, inst) }
-	touched := map[string]bool{}
 	names := map[string]map[[2]string][2]string{} // line -> the names its readings of this list carry
 	kept := map[[2]string]bool{}
-	changed, released := false, false
-	pl := newPlacing(func(src, inst, at string) bool { return src == source && at == addr && inScope(inst) },
+	pl := newPlacing(agent, func(src, inst, at string) bool { return src == source && at == addr && inScope(inst) },
 		func(r Reading, lines []string) []string {
 			var from []string
 			for _, h := range old {
@@ -348,9 +376,26 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 			slices.Sort(from)
 			return from
 		})
-	list, err := s.placeOrder(ctx, tx, assetID, readingsOfList(s.ident, items, source, seenAt))
-	if err != nil {
-		return err
+	list := readingsOfList(s.ident, items, source, seenAt)
+	if agent { // each item's build was read on its line before: it goes there first (continuity by build, not by release)
+		stored, listedN := map[string][]string{}, map[string]int{}
+		for _, h := range old {
+			if h.build != "" {
+				stored[h.build] = append(stored[h.build], h.line)
+			}
+		}
+		for i := range list {
+			list[i].build = buildKey(list[i].reading.Packaged, list[i].reading.PkgSource, list[i].ev)
+			listedN[list[i].build]++
+		}
+		for i := range list {
+			if b := list[i].build; b != "" && listedN[b] == 1 && len(stored[b]) == 1 { // one reading of the build on each side: told apart
+				list[i].home = stored[b][0]
+			}
+		}
+		if list, err = s.placeOrder(ctx, tx, assetID, list); err != nil {
+			return err
+		}
 	}
 	for _, l := range list {
 		l.reading.Addr = addr
@@ -361,6 +406,7 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 		if f, ok := firstOf[[2]string{l.reading.Version, l.reading.PkgVersion}]; ok && f < l.reading.FirstSeen {
 			l.reading.FirstSeen = f
 		}
+		pl.home = l.home
 		lineID, err := s.lineOf(ctx, tx, assetID, l.id, l.reading, pl)
 		if err != nil {
 			return err
@@ -409,18 +455,10 @@ func (s *Service) replaceSoftwareTx(ctx context.Context, tx *sql.Tx, o *outbox, 
 	for _, into := range slices.Sorted(maps.Keys(pl.split)) {
 		sp := pl.split[into]
 		for _, f := range sp.from {
-			if err := s.splitLine(ctx, tx, assetID, f, into, []string{sp.reading.Version, sp.reading.PkgVersion}); err != nil {
+			if err := s.splitLine(ctx, tx, assetID, f, into, []lifecycle.LineBuild{lineBuild(sp.reading, sp.install)}); err != nil {
 				return err
 			}
 		}
-	}
-	// lines stored before that hold two installations are told apart now (splitInstalls), also of readings other sources keep
-	split, err := s.splitInstalls(ctx, tx, assetID, slices.Sorted(maps.Keys(touched)))
-	if err != nil {
-		return err
-	}
-	for _, id := range split {
-		touched[id], changed = true, true
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE inv_asset SET last_seen = max(last_seen, ?) WHERE id = ?`, seenAt, assetID); err != nil {
 		return fmt.Errorf("inventory: touch device: %w", err)

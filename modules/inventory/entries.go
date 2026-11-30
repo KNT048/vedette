@@ -494,7 +494,7 @@ func (s *Service) addEntryTx(ctx context.Context, tx *sql.Tx, actor, assetID str
 	}
 	other := ""
 	if len(cands) > 0 { // the line a person's entry lands on (pickLine: of two installations, the one at the entry's release)
-		other, _ = pickLine(cands, "", r, nil)
+		other, _ = pickLine(cands, "", r, nil, nil)
 	} else if version == "" { // the product without a version is any train of it the device has (lineOf)
 		if other, err = productLine(ctx, tx, assetID, id.productKey, id.line, "", false); err != nil {
 			return "", false, err

@@ -12,9 +12,10 @@
 -- own line). At most 120 characters, bounded in Go (installOf, insertLine): an added column carries no CHECK. The
 -- one-line-per-product-and-train unique index becomes one line per device, product, train and installation.
 -- Rollback: the index swap is not add-only, so the release that ships this file declares rollback.safe=false and a rollback restores the
--- pre-update database backup. A build from before this file also runs on the new schema: it never names the column (its rows get ''), the
--- new index is less strict than the one it knew, and of two lines of one product and train it reads the first one (one build shown, as
--- before). Forward-only: there is no Down section.
+-- pre-update database backup. A build from before this file still starts on the new schema (it never names the column, so its rows get
+-- '', and the new index is less strict than the one it knew), but it shows both lines of a product and train that was split (its lists
+-- read every row) and its own self-check inventory.one_line_per_product_and_train fails on each split line; the backup the rollback
+-- restores has neither. Forward-only: there is no Down section.
 ALTER TABLE inv_software ADD COLUMN install TEXT NOT NULL DEFAULT '';
 DROP INDEX inv_software_line_uq;
 CREATE UNIQUE INDEX inv_software_install_uq ON inv_software (asset_id, product_key, line, install);

@@ -108,12 +108,21 @@ type LinesDelete struct {
 }
 
 // LineSplit is a build of a software line of Device that is another installation of the line's product and train (another origin:
-// the distribution's own package and a vendor repository's) and now has its own line: the readings of that build moved from line From
-// to line Into. Versions are the releases (versions and package releases) of the readings that moved and that no reading still on From
-// reads, so a module that keeps rows by line moves those of a release only the build that moved runs. Nothing about the device changes.
+// the distribution's own package and a vendor repository's, a package and a copy outside any package) and now has its own line: the
+// readings of that build moved from line From to line Into. Moved are those readings, Left the readings still on From, so a module that
+// keeps rows by line moves those of the build that moved: by release when only that build reads it, else by what its own evidence says
+// it read. Nothing about the device changes.
 type LineSplit struct {
 	Device, From, Into string
-	Versions           []string
+	Moved, Left        []LineBuild
+}
+
+// LineBuild is one reading of a software line as a LineSplit names it.
+type LineBuild struct {
+	Source  string // the source as the matcher sees it ("agent" for every agent, else the source: "nmap", "manual", ...)
+	Version string // the release read
+	Pkg     string // its package release, "" when none
+	Distro  bool   // the device's distribution built the package
 }
 
 // Participant is one module's part. Every function may be nil.
@@ -230,7 +239,7 @@ func (h *Hooks) LinesDeleted(ctx context.Context, tx *sql.Tx, l LinesDelete) err
 // LineSplit calls every participant's LineSplit in tx, after the inventory moved the build's readings to their own line; the first error
 // stops and is returned (the caller rolls back).
 func (h *Hooks) LineSplit(ctx context.Context, tx *sql.Tx, l LineSplit) error {
-	if l.From == "" || l.Into == "" || l.From == l.Into || len(l.Versions) == 0 {
+	if l.From == "" || l.Into == "" || l.From == l.Into || len(l.Moved) == 0 {
 		return nil
 	}
 	for _, p := range h.list() {

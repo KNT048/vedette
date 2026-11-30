@@ -25,6 +25,12 @@ var (
 	acmeRepo    = observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme", Repo: "pkg.acme.example"}
 )
 
+// The readings of the two builds as a LineSplit names them.
+var (
+	distroMoved = lifecycle.LineBuild{Source: "agent", Version: "2.0.1", Pkg: "2.0.1-1", Distro: true}
+	repoLeft    = lifecycle.LineBuild{Source: "agent", Version: "2.1.0", Pkg: "2.1.0-1acme1"}
+)
+
 // acmeDB is an agent's package row of the synthetic product acme-db (no release trains), built as m says.
 func acmeDB(version, pkg string, m observe.PkgMeta) observe.Software {
 	return observe.Software{Display: "acme-db", Vendor: "acme", Product: "acme-db", Version: version, Confidence: 0.95, Packaged: true,
@@ -98,7 +104,7 @@ func (r *installRig) acme(asset string) map[string]acmeLine {
 	r.t.Helper()
 	rows, err := r.b.db.Reader().QueryContext(r.t.Context(), `SELECT s.id, s.install, ifnull(s.version, ''), ifnull(s.pkg_version, ''),
 		ifnull(r.source || ' ' || r.instance || ' ' || ifnull(r.pkg_version, ifnull(r.version, '')), '')
-		FROM inv_software s LEFT JOIN inv_software_reading r ON r.software_id = s.id WHERE s.asset_id = ? AND s.product = 'acme-db' AND s.state <> 'removed'
+		FROM inv_software s LEFT JOIN inv_software_reading r ON r.software_id = s.id WHERE s.asset_id = ? AND s.product_key IN ('acme|acme-db', 'acme|database') AND s.state <> 'removed'
 		ORDER BY s.id, r.source, r.instance`, asset)
 	if err != nil {
 		r.t.Fatal(err)
@@ -215,7 +221,7 @@ func TestPickLine(t *testing.T) {
 		{"3: a free line at the release", "upstream", Reading{Version: "2.0.1"}, all, "s-old", true},
 		{"4: no free line", "upstream", Reading{Version: "2.0.1"}, none, "", false},
 	} {
-		got, claim := pickLine(lines, c.k, c.r, c.free)
+		got, claim := pickLine(lines, c.k, c.r, c.free, nil)
 		if got != c.want || claim != c.wantClaim {
 			t.Errorf("%s: line %q claim %v, want %q claim %v", c.name, got, claim, c.want, c.wantClaim)
 		}
@@ -276,7 +282,7 @@ func TestInstalls_StartSplitsTheBuildsALineHeld(t *testing.T) {
 	if ev := r.events(distro.id); !slices.Equal(ev, []string{"split"}) {
 		t.Errorf("the new line's history %v, want split", ev)
 	}
-	want := []lifecycle.LineSplit{{Device: dev, From: line, Into: distro.id, Versions: []string{"2.0.1", "2.0.1-1"}}}
+	want := []lifecycle.LineSplit{{Device: dev, From: line, Into: distro.id, Moved: []lifecycle.LineBuild{distroMoved}, Left: []lifecycle.LineBuild{repoLeft}}}
 	if fmt.Sprint(r.splits) != fmt.Sprint(want) {
 		t.Errorf("the lifecycle was told %+v, want %+v", r.splits, want)
 	}
@@ -312,7 +318,7 @@ func TestInstalls_TheNextListSplitsTheBuildsALineHeld(t *testing.T) {
 	if ev := r.events(distro.id); !slices.Equal(ev, []string{"split"}) {
 		t.Errorf("the new line's history %v, want split", ev)
 	}
-	want := []lifecycle.LineSplit{{Device: dev, From: line, Into: distro.id, Versions: []string{"2.0.1", "2.0.1-1"}}}
+	want := []lifecycle.LineSplit{{Device: dev, From: line, Into: distro.id, Moved: []lifecycle.LineBuild{distroMoved}, Left: []lifecycle.LineBuild{repoLeft}}}
 	if fmt.Sprint(r.splits) != fmt.Sprint(want) {
 		t.Errorf("the lifecycle was told %+v, want %+v", r.splits, want)
 	}

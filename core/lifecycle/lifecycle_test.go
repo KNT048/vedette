@@ -117,7 +117,7 @@ func TestSoftwareIDFollowsAFold(t *testing.T) {
 	}
 }
 
-// A line split reaches the participants that take part in it, with what moved; one that names no release that moved, or the same line
+// A line split reaches the participants that take part in it, with what moved; one that names no reading that moved, or the same line
 // twice, calls nobody; a participant's error is the caller's.
 func TestLineSplitReachesItsParticipants(t *testing.T) {
 	t.Parallel()
@@ -134,17 +134,17 @@ func TestLineSplitReachesItsParticipants(t *testing.T) {
 	}})
 	for _, l := range []lifecycle.LineSplit{
 		{Device: "a", From: "s1", Into: "s2"},
-		{Device: "a", From: "s1", Into: "s1", Versions: []string{"2.0.1"}},
-		{Device: "a", From: "s1", Into: "s2", Versions: []string{"2.0.1", "2.0.1-1"}},
+		{Device: "a", From: "s1", Into: "s1", Moved: []lifecycle.LineBuild{{Source: "agent", Version: "2.0.1"}}},
+		{Device: "a", From: "s1", Into: "s2", Moved: []lifecycle.LineBuild{{Source: "agent", Version: "2.0.1", Pkg: "2.0.1-1"}}},
 	} {
 		if err := h.LineSplit(t.Context(), nil, l); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(got) != 1 || got[0].Into != "s2" || !slices.Equal(got[0].Versions, []string{"2.0.1", "2.0.1-1"}) {
+	if len(got) != 1 || got[0].Into != "s2" || len(got[0].Moved) != 1 || got[0].Moved[0].Pkg != "2.0.1-1" {
 		t.Fatalf("participants were told %+v, want the one split that moved releases", got)
 	}
-	if err := h.LineSplit(t.Context(), nil, lifecycle.LineSplit{Device: "a", From: "s1", Into: "fails", Versions: []string{"2.0.1"}}); !errors.Is(err, fail) {
+	if err := h.LineSplit(t.Context(), nil, lifecycle.LineSplit{Device: "a", From: "s1", Into: "fails", Moved: []lifecycle.LineBuild{{Version: "2.0.1"}}}); !errors.Is(err, fail) {
 		t.Fatalf("a participant's error: %v", err)
 	}
 }

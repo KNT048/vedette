@@ -22,20 +22,27 @@ import (
 // findings, history and fix. inv_software.install holds which installation a line is (installOf); the version is never part of it, so
 // an upgrade keeps the line, its id and its findings.
 //
-// Every place that looks a line up by device, product and train goes through one rule (pickLine, run by lineOf):
+// Every place that looks a line up by device, product and train goes through one rule (lineOf, pickLine):
+//  0. in an agent's list, a build keeps its line by what it is, not by its release: an item goes to the line where the same source's
+//     stored reading of the same build sits (buildKey: the package or program it names; a package manager installs one version of one
+//     package name at a time), whatever its installation ('' included: a package whose origin is no longer stated, an old agent, a
+//     hand-installed .deb), while no item of another installation of the same list took that line;
 //  1. the line of the same product and train with the reading's installation;
 //  2. a reading whose installation is not known (a scan, a sensor, a person's entry, an agent that does not say who built its
 //     packages) joins the line whose effective version or package release is the reading's, else the oldest present line, else the
-//     oldest line;
-//  3. a reading of a known installation claims a free line: one no other item of the same write landed on, whose other readings
-//     (those the write does not replace) are of no other known installation. A single build whose key changes (another mirror, an
-//     agent that stops saying who built it) so keeps its line: a line is made only when two builds are read at the same time;
-//  4. else a new line, with the history row "split" when another line of the product and train still has readings.
+//     oldest line. In an agent's list it joins only a line no item of another installation took, else a line of no installation, else
+//     a new one (two items of one list are two installations), and it is placed before a known newcomer (placeOrder);
+//  3. an agent's reading of a known installation claims a free line: one no other item of the same write landed on, whose other
+//     readings (those the write does not replace) are of no other known installation. A single build whose key changes (another
+//     mirror, an agent that stops saying who built it) so keeps its line: a line is made only when two builds are read at the same time;
+//  4. else a new line, with the history row "split" when the write's source read the build on another line before.
+// A person's entry never claims or makes an installation.
 //
-// Lines stored before (two builds on one line, the second a reading with its release as instance, installInstance) are settled by splitInstalls, over the
-// stored readings: at start (splitStoredInstalls, idempotent) and at the end of every software write for the lines it touched. The
-// group holding the line's installation, else the effective reading, keeps the line's id; every other installation moves to its own
-// line with its readings and what they keep, and the lifecycle's LineSplit lets findings move the findings of the build that moved.
+// Lines stored before (two builds on one line, the second a reading with its release as instance, installInstance) are settled by
+// splitInstalls, over the stored readings and their pkg_meta: at start (splitStoredInstalls, idempotent) and before an agent's list
+// lands, for the lines its source reads (splitBefore). The group holding the line's installation, else the effective reading, keeps the
+// line's id; every other installation moves to its own line with its readings and what they keep, and the lifecycle's LineSplit lets
+// findings move the findings of the build that moved.
 
 // Installation keys (installOf): the distribution's own build, a program read outside any package. A vendor's build is "repo:<host>",
 // "vendor:<name>" or installVendor.
@@ -111,18 +118,23 @@ func (c lineCand) sameRelease(r Reading) bool {
 
 // pickLine is the line choice (the rules at the top of this file) over a device's lines of the reading's product and train, oldest
 // first: the line the reading of installation k goes to, "" for a new line, and claim when the line takes k as its installation.
-// free says whether a line may take k (rule 3); it is asked only when k is known and no line has it.
-func pickLine(cands []lineCand, k string, r Reading, free func(lineCand) bool) (id string, claim bool) {
+// free says whether a line may take k (rule 3); it is asked only when k is known and no line has it. avail, when set, is the lines a
+// reading of no known installation may join (rule 2; nil: every line).
+func pickLine(cands []lineCand, k string, r Reading, free, avail func(lineCand) bool) (id string, claim bool) {
 	if k != "" {
 		if i := slices.IndexFunc(cands, func(c lineCand) bool { return c.install == k }); i >= 0 {
 			return cands[i].id, false
 		}
 	}
-	pool := cands
+	keep := avail
 	if k != "" {
+		keep = free
+	}
+	pool := cands
+	if keep != nil {
 		pool = nil
 		for _, c := range cands {
-			if free(c) {
+			if keep(c) {
 				pool = append(pool, c)
 			}
 		}
@@ -154,21 +166,53 @@ func pickLine(cands []lineCand, k string, r Reading, free func(lineCand) bool) (
 
 // placing is what one write of a list knows while it places the list's readings (nil for a write of one reading).
 type placing struct {
-	claimed  map[string]bool                          // lines an item of a known installation landed on in this write
+	// agent: the list is an agent's, whose items are installations (a package, a program); a scan's items are not, and take their line
+	// by release alone
+	agent    bool
+	takenBy  map[string]map[string]bool               // line -> the installations of the items of this write that landed on it
 	replaces func(source, instance, addr string) bool // stored readings this write replaces (they do not hold a line)
+	// home is the line the item being placed was read on before (its build: the same source's stored reading of the same package or
+	// program, buildKey), "" when none or when that cannot be told
+	home string
 	// before says on which of lines the write's source read reading r's release before it (a build stored on another build's line)
 	before func(r Reading, lines []string) []string
 	split  map[string]splitFrom // lines this write made for a build read before on another line
 }
 
-// splitFrom is a line a write split off: the reading placed there and the lines the build was read on before.
+// splitFrom is a line a write split off: the reading placed there, its installation and the lines the build was read on before.
 type splitFrom struct {
 	reading Reading
+	install string
 	from    []string
 }
 
-func newPlacing(replaces func(source, instance, addr string) bool, before func(r Reading, lines []string) []string) *placing {
-	return &placing{claimed: map[string]bool{}, replaces: replaces, before: before, split: map[string]splitFrom{}}
+func newPlacing(agent bool, replaces func(source, instance, addr string) bool, before func(r Reading, lines []string) []string) *placing {
+	return &placing{agent: agent, takenBy: map[string]map[string]bool{}, replaces: replaces, before: before, split: map[string]splitFrom{}}
+}
+
+// take records that an item of installation k landed on line id.
+func (pl *placing) take(id, k string) {
+	if pl == nil {
+		return
+	}
+	if pl.takenBy[id] == nil {
+		pl.takenBy[id] = map[string]bool{}
+	}
+	pl.takenBy[id][k] = true
+}
+
+// open says whether an item of installation k may land on line id beside the items of this write already there: none, or only items
+// of the same installation.
+func (pl *placing) open(id, k string) bool {
+	if pl == nil {
+		return true
+	}
+	for t := range pl.takenBy[id] {
+		if t != k {
+			return false
+		}
+	}
+	return true
 }
 
 // freeFor is pickLine's free for installation k: no item of this write landed on the line, and every reading on it the write does not
@@ -183,11 +227,21 @@ func freeFor(ctx context.Context, tx *sql.Tx, cands []lineCand, k string, pl *pl
 		return nil, err
 	}
 	return func(c lineCand) bool {
-		if pl != nil && pl.claimed[c.id] {
+		if pl != nil && len(pl.takenBy[c.id]) > 0 {
 			return false
 		}
 		return !slices.ContainsFunc(held[c.id], func(h string) bool { return h != "" && h != k })
 	}, nil
+}
+
+// buildKey is what identifies one installation of an agent's list across its lists: the package or program the item names (its
+// vendor and product names, the source package, whether it is a package) and its instance. A package manager installs one version of
+// one package name at a time, so two builds of one product read at once differ here; "" when the reading keeps no item.
+func buildKey(packaged bool, pkgSource string, ev itemEvidence) string {
+	if !ev.ok {
+		return ""
+	}
+	return fmt.Sprint(packaged, "\x00", pkgSource, "\x00", strings.ToLower(ev.vendor), "\x00", strings.ToLower(ev.product), "\x00", ev.instance)
 }
 
 // installsOn is the installation of every reading on lines, line by line, but those pl's write replaces.
@@ -331,22 +385,21 @@ func installLines(ctx context.Context, q querier, assetID string, ids []string) 
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, fmt.Errorf("inventory: read software lines: %w", err)
 	}
-	rows, err = q.QueryContext(ctx, `SELECT `+readingCols+`, r.software_id, `+evidenceCols+` FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
+	rows, err = q.QueryContext(ctx, `SELECT `+readingCols+`, r.software_id, ifnull(r.pkg_meta, ''), `+evidenceCols+` FROM inv_software_reading r JOIN inv_software w ON w.id = r.software_id
 		WHERE w.asset_id = ?1 AND (?2 OR w.id IN (SELECT value FROM json_each(?3))) ORDER BY r.software_id, r.source, r.instance, r.addr_id`, assetID, all, string(only))
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read software readings: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
-		var line string
+		var line, meta string // pkg_meta apart from the item: a reading that keeps no item may still say who built it
 		evDst, ev := evidenceDest()
-		r, err := scanReading(rows, append([]any{&line}, evDst...)...)
+		r, err := scanReading(rows, append([]any{&line, &meta}, evDst...)...)
 		if err != nil {
 			return nil, fmt.Errorf("inventory: read software readings: %w", err)
 		}
 		if i, ok := at[line]; ok {
-			e := ev()
-			lines[i].readings = append(lines[i].readings, installReading{r: r, ev: e, install: installOf(r.Source, r.Packaged, e.meta)})
+			lines[i].readings = append(lines[i].readings, installReading{r: r, ev: ev(), install: installOf(r.Source, r.Packaged, meta)})
 		}
 	}
 	return lines, rows.Err()
@@ -384,15 +437,22 @@ func (l installLine) plan(taken func(k string) bool) splitPlan {
 		return splitPlan{}
 	case 1:
 		k := slices.Collect(maps.Keys(groups))[0]
-		if l.install != "" || taken(k) {
+		switch {
+		case l.install != "":
 			return splitPlan{}
+		case taken(k): // a line of no installation holds readings of one another line is: they go to it
+			return splitPlan{moves: groups}
 		}
 		return splitPlan{install: k}
 	}
 	keep := l.keeper(groups)
 	p := splitPlan{moves: map[string][]installReading{}}
-	if l.install != keep && !taken(keep) {
+	switch {
+	case l.install == keep:
+	case !taken(keep):
 		p.install = keep
+	case l.install == "": // the keeper's installation has a line already: every known installation goes to its own
+		p.moves[keep] = groups[keep]
 	}
 	for k, g := range groups {
 		if k != keep {
@@ -516,7 +576,7 @@ func (s *Service) moveInstall(ctx context.Context, tx *sql.Tx, assetID string, l
 			return "", err
 		}
 	}
-	var versions []string
+	var moved []lifecycle.LineBuild
 	for _, hr := range g {
 		r := hr.r
 		if _, err := tx.ExecContext(ctx, `DELETE FROM inv_software_reading WHERE software_id = ?1 AND source = ?2 AND instance = ?3 AND addr_id = ?4
@@ -531,33 +591,73 @@ func (s *Service) moveInstall(ctx context.Context, tx *sql.Tx, assetID string, l
 			l.id, r.Source, r.Instance, r.Addr); err != nil { // a newer reading of the same source was there already
 			return "", fmt.Errorf("inventory: move a software reading: %w", err)
 		}
-		versions = append(versions, r.Version, r.PkgVersion)
+		moved = append(moved, lineBuild(r, hr.install))
 	}
 	if err := restoreInstances(ctx, tx, into); err != nil {
 		return "", err
 	}
-	return into, s.splitLine(ctx, tx, assetID, l.id, into, versions)
+	return into, s.splitLine(ctx, tx, assetID, l.id, into, moved)
 }
 
-// splitLine tells the lifecycle participants that readings of the given releases moved from line from to line into of the same device
-// (lifecycle.LineSplit), with the releases still read on from left out: a finding of a release only the build that moved runs follows it.
-func (s *Service) splitLine(ctx context.Context, tx *sql.Tx, assetID, from, into string, versions []string) error {
-	left, err := readingsOf(ctx, tx, from)
+// splitLine tells the lifecycle participants that the readings moved went from line from to line into of the same device
+// (lifecycle.LineSplit), with the readings still on from: what follows a release only the moved build reads, or what its own evidence
+// says it read of that build, follows it.
+func (s *Service) splitLine(ctx context.Context, tx *sql.Tx, assetID, from, into string, moved []lifecycle.LineBuild) error {
+	left, err := buildsOn(ctx, tx, from)
 	if err != nil {
 		return err
 	}
-	var moved []string
-	for _, v := range versions {
-		if v == "" || slices.Contains(moved, v) || slices.ContainsFunc(left, func(r Reading) bool { return r.Version == v || r.PkgVersion == v }) {
-			continue
+	return s.lifecycle.LineSplit(ctx, tx, lifecycle.LineSplit{Device: assetID, From: from, Into: into, Moved: moved, Left: left})
+}
+
+// lineBuild is reading r of installation install as a LineSplit names it.
+func lineBuild(r Reading, install string) lifecycle.LineBuild {
+	return lifecycle.LineBuild{Source: sourceClass(r.Source), Version: r.Version, Pkg: r.PkgVersion, Distro: install == installDistro}
+}
+
+// buildsOn is every reading of a line as a LineSplit names it.
+func buildsOn(ctx context.Context, tx *sql.Tx, lineID string) ([]lifecycle.LineBuild, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT r.source, ifnull(r.version, ''), ifnull(r.pkg_version, ''), r.packaged, ifnull(r.pkg_meta, '') FROM inv_software_reading r
+		WHERE r.software_id = ? ORDER BY r.source, r.instance, r.addr_id`, lineID)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read software readings: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []lifecycle.LineBuild
+	for rows.Next() {
+		var r Reading
+		var meta string
+		if err := rows.Scan(&r.Source, &r.Version, &r.PkgVersion, &r.Packaged, &meta); err != nil {
+			return nil, fmt.Errorf("inventory: read software readings: %w", err)
 		}
-		moved = append(moved, v)
+		out = append(out, lineBuild(r, installOf(r.Source, r.Packaged, meta)))
 	}
-	if len(moved) == 0 {
-		return nil
+	return out, rows.Err()
+}
+
+// splitBefore tells apart the installations stored on the lines that hold readings of source at addr and may hold two (no installation
+// yet, or more than one reading), before a list of source lands (splitInstalls): what the stored readings and their pkg_meta say
+// decides, not the list. It returns the lines whose readings changed.
+func (s *Service) splitBefore(ctx context.Context, tx *sql.Tx, assetID, source, addr string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT s.id FROM inv_software s JOIN inv_software_reading r ON r.software_id = s.id
+		WHERE s.asset_id = ? AND r.source = ? AND r.addr_id = ? AND (s.install = '' OR (SELECT count(*) FROM inv_software_reading g WHERE g.software_id = s.id) > 1)
+		ORDER BY s.id`, assetID, source, addr)
+	if err != nil {
+		return nil, fmt.Errorf("inventory: read software lines: %w", err)
 	}
-	slices.Sort(moved)
-	return s.lifecycle.LineSplit(ctx, tx, lifecycle.LineSplit{Device: assetID, From: from, Into: into, Versions: moved})
+	ids := []string{} // never nil: nil is every line of the device
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+			return nil, fmt.Errorf("inventory: read software lines: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("inventory: read software lines: %w", err)
+	}
+	return s.splitInstalls(ctx, tx, assetID, ids)
 }
 
 // restoreInstances gives each reading of a line that keeps its source's instance (item_instance) and holds another one (the

@@ -168,10 +168,10 @@ func (s *Service) resumePersonsPass(ctx context.Context) {
 	if s.sweepWait(withManualUntil(ctx, until)).Status == run.Waiting {
 		return // the settings no longer allow it: it waits for them
 	}
-	if other, _, err := s.laneBusy(ctx, sw.ID); err != nil {
-		return
-	} else if other != "" {
-		s.setYielded(sw.ID, true)
+	// Marked before the lane is read: the work in the lane may end between the read and the mark, and its end resumes only a pass that
+	// is already marked (resumeYielded). Marked first, either this read sees the lane free or that end sees the mark.
+	s.setYielded(sw.ID, true)
+	if other, _, err := s.laneBusy(ctx, sw.ID); err != nil || other != "" {
 		return
 	}
 	s.setYielded(sw.ID, false)

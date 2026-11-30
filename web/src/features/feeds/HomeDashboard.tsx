@@ -90,10 +90,10 @@ function Tiles({ o, noClaim }: { o: Overview; noClaim: boolean }) {
           sub={o.alerts.failed ? <span className="font-medium text-danger">{t('dash.alertsFailed', { count: o.alerts.failed })}</span> : <span>{t('dash.alertsNoneFailed')}</span>} />
       ) : null}
       {o.incidents ? (
-        <KpiTile className="col-span-2 lg:col-span-1" to="/incidents?tab=open" value={o.incidents.open} tone={o.incidents.urgent ? 'danger' : undefined}
+        <KpiTile className="col-span-2 lg:col-span-1" to="/incidents?tab=open&kind=every" value={o.incidents.open} tone={o.incidents.urgent ? 'danger' : undefined}
           label={t('dash.incidents', { count: o.incidents.open })}
           sub={o.incidents.urgent
-            ? <Link to="/incidents?tab=open&severity=urgent" className="font-medium text-danger underline-offset-4 hover:underline">{t('dash.urgent', { count: o.incidents.urgent })}</Link>
+            ? <Link to="/incidents?tab=open&severity=urgent&kind=every" className="font-medium text-danger underline-offset-4 hover:underline">{t('dash.urgent', { count: o.incidents.urgent })}</Link>
             : <span>{t('dash.urgentNone')}</span>} />
       ) : null}
     </KpiGrid>

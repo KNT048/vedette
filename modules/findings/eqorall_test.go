@@ -13,7 +13,8 @@ import (
 // match pass read every finding and every question once per device, several times.
 func TestNoFilterReadsTheWholeTableForOneValue(t *testing.T) {
 	t.Parallel()
-	all := regexp.MustCompile(`\(\?(\d+) = '' OR [a-z_.]+ = \?(\d+)\)`)
+	// "(?n = '' OR col = ?n)", unnumbered, the other way round, or with IS NULL: every form reads the whole table
+	all := regexp.MustCompile(`(?i)\(\s*(\?\d*\s*(=\s*''|IS NULL)\s+OR\s+[a-z_.]+\s*=\s*\?\d*|[a-z_.]+\s*=\s*\?\d*\s+OR\s+\?\d*\s*(=\s*''|IS NULL))\s*\)`)
 	src := os.DirFS(".")
 	files, err := fs.Glob(src, "*.go")
 	if err != nil {
@@ -27,10 +28,8 @@ func TestNoFilterReadsTheWholeTableForOneValue(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, m := range all.FindAllStringSubmatch(string(b), -1) {
-			if m[1] == m[2] {
-				t.Errorf("%s: %s reads the whole table for one value: use eqOrAll", name, m[0])
-			}
+		for _, m := range all.FindAllString(string(b), -1) {
+			t.Errorf("%s: %s reads the whole table for one value: use eqOrAll", name, m)
 		}
 	}
 }

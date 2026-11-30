@@ -754,7 +754,7 @@ type ViewFilter struct {
 // View.Device.Ignored).
 func (s *Service) Views(ctx context.Context, f ViewFilter) ([]View, error) {
 	q := s.cfg.DB.Reader()
-	where := `(?1 = '' OR asset_id = ?1) AND (?2 = '' OR cve = ?2)`
+	where := eqOrAll("asset_id", "?1", f.AssetID) + " AND " + eqOrAll("cve", "?2", f.CVE)
 	if f.OpenOnly {
 		where += ` AND state = 'open'`
 	}

@@ -518,7 +518,7 @@ func (s *Service) openQuestions(ctx context.Context, device string) ([]Question,
 	}
 	ig, _ := json.Marshal(nonNilStrings(ignored))
 	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT `+questionColumns+` FROM fnd_question
-		WHERE answer IS NULL AND asset_id NOT IN (SELECT value FROM json_each(?)) AND (?2 = '' OR asset_id = ?2)
+		WHERE answer IS NULL AND asset_id NOT IN (SELECT value FROM json_each(?)) AND `+eqOrAll("asset_id", "?2", device)+`
 		ORDER BY cves DESC, asked_at, id`, string(ig), device)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading questions: %w", err)

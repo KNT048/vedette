@@ -61,7 +61,7 @@ func (s *Service) closeOutside(ctx context.Context, assetID string, outside map[
 	closed := 0
 	err = s.write(ctx, func(tx *sql.Tx, now time.Time, emit func(string, any)) error {
 		closed = 0
-		fs, err := queryFindings(ctx, tx, `(?1 = '' OR asset_id = ?1) AND detected = 1 AND cve IN (SELECT value FROM json_each(?2))`, assetID, string(cves))
+		fs, err := queryFindings(ctx, tx, eqOrAll("asset_id", "?1", assetID)+` AND detected = 1 AND cve IN (SELECT value FROM json_each(?2))`, assetID, string(cves))
 		if err != nil {
 			return err
 		}

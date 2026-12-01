@@ -120,10 +120,18 @@ func TestEveryReading_ProvedOnlyByAStatedProof(t *testing.T) {
 	app := "cpe:2.3:a:acme:widget_server:*:*:*:*:*:"
 	onWindows := Asset{ID: "pc", Name: "pc-01", OS: "Microsoft Windows 11 Pro", AgentOS: "Microsoft Windows 11 Pro",
 		Software: []Software{{ID: "s-1", Display: "Acme Widget Server", Vendor: "Acme", Product: "Widget Server", Version: "7.1.9", Source: "agent"}}}
+	// (a list that does not state every unlisted version unaffected: what it leaves out is unknown, so the gate reads no system from it)
 	vendor := partial(Affected{CPE: app + "android:*:*", Range: VersionRange{EndExcl: "7.2.1"}, VendorCNA: true})
-	out, d = gateOf(t, onWindows, vendor)
-	if out != outNotAffected || d.State != GateNotAffected || d.By == nil || d.By.Kind != ProofOtherPlatform || d.By.Src.Format != FormatCVE5 {
-		t.Errorf("the vendor's record names another system: matcher %v, gate %s (%s), by %+v", out, d.State, d.Cause, d.By)
+	if out, d = gateOf(t, onWindows, vendor); out != outNotAffected || d.State == GateNotAffected {
+		t.Errorf("the vendor's partial record names another system: matcher %v, gate %s by %+v, want the gate unproved", out, d.State, d.By)
+	}
+	// the same row of the vendor's complete record (defaultStatus "unaffected"), read beside NVD's rows of another product: every row
+	// naming the line is for another system
+	whole := Affected{CPE: app + "android:*:*", Range: VersionRange{EndExcl: "7.2.1"}, VendorCNA: true, VendorList: true, DefaultUnaffected: true}
+	sdk := Affected{CPE: "cpe:2.3:a:acme:widget_sdk:*:*:*:*:*:android:*:*", Range: VersionRange{EndExcl: "7.2.1"}}
+	out, d = gateOf(t, onWindows, Vuln{CVE: "CVE-2099-0506", NVDAnswered: true, Published: uncNew, Affected: []Affected{sdk, whole}})
+	if out != outNotAffected || d.State != GateNotAffected || d.By == nil || d.By.Kind != ProofOtherPlatform {
+		t.Errorf("the vendor's complete record names another system: matcher %v, gate %s (%s), by %+v", out, d.State, d.Cause, d.By)
 	}
 	// a third party's record beside NVD's agreeing rows: the gate reads NVD's rows, every one for Android, and the device's agent states
 	// Windows; on an exploited list they prove nothing

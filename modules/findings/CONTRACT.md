@@ -897,7 +897,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows up to 157.0.0). `TestSameLineFix_*`.
   A pair every reading of the record decides not affected (`everyReading`) is read by the gate only from the statement its readings
   rest on (`agreement.proof`): the vendor's own record's fix on the version's own release train (`fixed_at`, `cve5`, from the fix to
-  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, scoped to every system but those,
+  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, only from the vendor's complete list and never for an exploited CVE: INV-14w; scoped to every system but those,
   against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
   the gate reads (NVD's own rows, every one for another system, do: INV-14v). `TestEveryReading_ProvedOnlyByAStatedProof`.
 - **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
@@ -953,11 +953,34 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the line's (the same family, an iOS build on a Mac), an attribute the line's own CPE states, or a platform the agent does not report
   keeps the proof out. It is a reading of what NVD left out: `kindFormats` allows `other_platform` from `nvd_cpe` only in that shape
   (Except) and `allowedProof` refuses it for an exploited CVE (cause `exploited_kind`), whose pair stays undecided. A CVE record's own
-  platforms (`cve5`) are unchanged. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
+  platforms (`cve5`): INV-14w. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
-- **INV-14w** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
+- **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A record
+  every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
+  complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every
+  affected version: each row is an affected statement and every other version of the product is stated unaffected (`stated_unaffected`,
+  `cve5`, every version but the listed ones), below the first row, between two or past the last, in the generic comparison's order; a
+  row the comparison cannot order leaves the version unknown. Below the first affected release the flaw had not come in yet: for an
+  exploited CVE that is an inference only a person closes (`belowIntroduced`, `exploited_kind`). A row the reader lost (any entry of the
+  product it could not keep) makes the list incomplete, and a pre-release channel's build is never placed by versions (INV-14t).
+  An entry limited to operating systems (CVE JSON 5 `platforms`, a row per system as `target_sw`) names the flaw on those systems:
+  when every record row that names the line is such a row of the vendor's own CNA's complete list from an entry whose `defaultStatus`
+  is "unaffected" (`recordSpeaksApart`: `Affected.VendorCNA`, `VendorList`, `DefaultUnaffected`; with no `defaultStatus`, or
+  "unknown", what the entry does not list is unknown, and "affected" says nothing of another system), none was lost and none is a
+  system the device's own agent reports the line may be on (`platformApart`, the strictness of INV-14v), the gate reads a
+  `ProofOtherPlatform` of the record's format, scoped to every system but those. A record that names a product per system ("Quillstack
+  for Windows", "Zoom Workplace App for Windows") speaks for the line in those entries too: every row of the same vendor whose product
+  name extends one of the line's names or of its rows' products, or that one of them extends, or that names the line's product under
+  another vendor (as `othersNamed` reads names), must be ruled out the same way, else nothing is proved (`nearRowsApart`). It is a
+  reading of what the record leaves out, so `allowedProof` refuses it for an exploited CVE (`exploited_kind`), as it does NVD's. The
+  systems `systemReadings` reads (every reading of a list that is not complete, or a record read beside NVD's rows) give the gate the
+  same proof under the same rules only: a partial record's systems decide the matcher's answer, never the gate's. A row for every
+  system or for the device's own keeps it out (a complete list may still prove the version outside that row). The matcher's outcome is
+  unchanged. `TestGateShadow_TheVendorsCompleteRecordProvesVersionsOutsideItsRanges`,
+  `TestGateShadow_TheVendorsRecordLimitedToOtherSystems`, `TestEveryReading_ProvedOnlyByAStatedProof`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA`, feeds `TestAffectedRow_DefaultUnaffected`.
+- **INV-14x** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
   (closing gate: `shadowScheme`, `shadowLine`, `shadowSibling`; the matcher's own outcome is unchanged).
   The vendor's rows read in the product's version scheme (`schemeJudge`) are stated in that notation (`SchemeVendor`, compared by
   `core/versionscheme`'s release order: never across variants or with text the notation does not read back as the same release,

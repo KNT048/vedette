@@ -473,14 +473,15 @@ func kevRecordRow(r Range, vendor, product string) AffectedRow {
 	}
 	if r.StartIncl != "" && r.StartIncl == r.EndIncl && r.StartExcl == "" && r.EndExcl == "" {
 		return AffectedRow{CPE: cpe(cpeEscape(r.StartIncl)), AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(),
-			VendorCNA: r.VendorCNA, LineFix: r.LineFix()}
+			VendorCNA: r.VendorCNA, LineFix: r.LineFix(), DefaultUnaffected: r.defaultUnaffected()}
 	}
 	start := r.StartIncl
 	if recordEvery(r) {
 		start = "0" // every version (recordEvery)
 	}
 	return AffectedRow{CPE: cpe("*"), StartIncl: start, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl,
-		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix()}
+		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix(),
+		DefaultUnaffected: r.defaultUnaffected()}
 }
 
 // ---- counts ----

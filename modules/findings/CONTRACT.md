@@ -344,10 +344,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   identification helper or product id names by a CPE of this product's catalogue names (NVD's, or its own), at a version the
   installation compares with, pinning no platform, edition or update (a purl, a name alone, another product: nothing, fail closed); the
   vendor's own build; for a stated build, nothing. `fixed`/`first_fixed` state the versions they name fixed (each one, never the releases
-  after a first fix), `known_not_affected`/`not_affected` the versions not affected (never "every version"); they settle "not affected"
-  only on the vendor's own document (a reference tagged vendor-advisory or a page on the vendor's host) and only when the gate proves it
-  beside the document's affected statuses (`known_affected`, `first_affected`, `last_affected`, `affected`), which open from any page
-  (`TestReadAdvisory_CSAFStatus`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
+  after a first fix), `known_not_affected`/`not_affected` the versions not affected (never "every version"), read strictly from a `vers`
+  range (`strictVers`: exact versions and ranges with an included start and an end, in order, in `generic` or `semver` for a product of
+  plain dotted versions; any other constraint refuses the whole range). They settle "not affected" only from the product vendor's own
+  document (`ownDocument`: the CSAF publisher's namespace, of category vendor, or the OpenVEX document's `@id`, and the page, both on a
+  host of the product's catalogue vendor or of the vendor of the CPE that names it; a vendor-advisory tag is not enough, and another
+  vendor's statement about the copy it bundles never closes) and only when the gate proves it beside the document's affected statuses
+  (`known_affected`, `first_affected`, `last_affected`, `affected`), which open from any page. A relationship's product (installed on a
+  platform, a component of another) speaks for the products it refers to: its affected status is theirs, and one that is affected or
+  has no status keeps their not-affected status from closing; an affected status of a product the document names as this one without a
+  CPE (or an OpenVEX id that names it) blocks every not-affected verdict of the document; a product id defined twice identifies nothing;
+  a CSAF document's affected versions under a product name are read first and win (`TestReadAdvisory_CSAFStatus`,
+  `TestReadAdvisory_OnlyTheProductVendorsDocumentCloses`, `TestReadAdvisory_StrictVersForProofs`,
+  `TestReadAdvisory_CSAFRelationshipsAndNamedProducts`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
   known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
   (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`). A decision there is the box's own
   (`decided_by advisory`, quoted) and the next match applies it like range data (affected: a finding, range origin `advisory`, its basis

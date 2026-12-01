@@ -100,15 +100,18 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string) (v advisoryVerdic
 		if p.Status != "ok" || p.Text == "" {
 			continue
 		}
-		if p.JSON { // a CSAF or OpenVEX document's stated statuses, through the closing gate
-			if v, ok := documentVerdict(p, id, cve); ok {
-				return v, true, nil
-			}
-		}
 		var rs []textRange
 		names := cveMentions(p.Text, cve)
 		if p.JSON {
+			// a CSAF document's affected versions under a product name come first: affected wins, so the vendor's page and a third
+			// party's copy of it give the same answer; then its stated statuses, through the closing gate
 			rs = csafRanges(p.Text, id, cve)
+			if verdict, quote, decided := judgeTextRanges(rs, id.Version, id.Build, scheme); decided && verdict == VerdictAffected {
+				return advisoryVerdict{verdict: verdict, quote: quote, url: p.URL}, true, nil
+			}
+			if v, ok := documentVerdict(p, id, cve); ok {
+				return v, true, nil
+			}
 		} else if names && mentionsProduct(p.Text, id) { // plain text decides only on a page about this CVE
 			rs = textRanges(p.Text)
 		}

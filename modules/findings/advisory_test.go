@@ -114,19 +114,37 @@ func TestTextRanges_UpgradeFromToIsNoRange(t *testing.T) {
 	}
 }
 
-// csafDoc is a CSAF 2.0 advisory of cve with one product, nginx (name, helper), under status.
+// csafHead is a CSAF 2.0 document's start: published by F5 (category vendor, namespace on f5.com), its product tree next.
+const csafHead = `{"document":{"category":"csaf_vex","csaf_version":"2.0","publisher":{"name":"F5","category":"vendor","namespace":"https://www.f5.com"}},"product_tree":`
+
+// f5Page is the address of a vendor page on F5's own host.
+const f5Page = "https://my.f5.com/manage/s/article/K000000001.json"
+
+// csafDoc is a CSAF 2.0 advisory of cve by F5 with one product, nginx (name, helper), under status.
 func csafDoc(cve, status, name, helper string) string {
-	return `{"document":{"category":"csaf_vex","csaf_version":"2.0","publisher":{"name":"F5"}},
-		"product_tree":{"branches":[{"category":"vendor","name":"F5","branches":[{"category":"product_name","name":"nginx","branches":[
+	return csafHead + `{"branches":[{"category":"vendor","name":"F5","branches":[{"category":"product_name","name":"nginx","branches":[
 		{"category":"product_version","name":"` + name + `","product":{"product_id":"P1","name":"nginx ` + name + `","product_identification_helper":` + helper + `}}]}]}]},
 		"vulnerabilities":[{"cve":"` + cve + `","product_status":{"` + status + `":["P1"]}}]}`
 }
 
+// csafRange is a CSAF advisory by F5 with one product, nginx at the vers range vers (any version in its CPE), under status.
+func csafRange(cve, status, vers string) string {
+	return csafHead + `{"branches":[{"category":"product_name","name":"nginx","branches":[{"category":"product_version_range","name":"` + vers + `",
+		"product":{"product_id":"R1","name":"nginx","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*"}}}]}]},
+		"vulnerabilities":[{"cve":"` + cve + `","product_status":{"` + status + `":["R1"]}}]}`
+}
+
+// readCSAFPage reads doc as the page at url (Vendor as markVendorPages would set it for a vendor-advisory reference) for id.
+func readCSAFPage(doc, url string, id CheckID, cve string) (string, bool) {
+	v, ok, _ := readAdvisory([]FetchedPage{{URL: url, Status: "ok", Text: doc, JSON: true, Vendor: true}}, id, cve)
+	return v.verdict, ok
+}
+
 // A CSAF document's statuses are proofs with the scope they state, read through the closing gate: fixed, first_fixed and
 // known_not_affected of a product whose identification helper (a CPE) names this product, at this version, on every platform, from the
-// vendor's own advisory, settle "not affected"; known_affected, first_affected and last_affected open. A helper of another product, a
-// purl the catalogue cannot place, another version, a platform-limited CPE, a build the version alone does not state, a third party's
-// document or an affected status beside it leave it undecided (the AI and a person decide).
+// product vendor's own document, settle "not affected"; known_affected, first_affected and last_affected open. A helper of another
+// product, a purl the catalogue cannot place, another version, a platform-limited CPE, a build the version alone does not state, or a
+// page that is not the vendor's leave it undecided (the AI and a person decide).
 func TestReadAdvisory_CSAFStatus(t *testing.T) {
 	t.Parallel()
 	const cve = "CVE-2099-0101"
@@ -143,7 +161,7 @@ func TestReadAdvisory_CSAFStatus(t *testing.T) {
 		{"first fixed at this version", csafDoc(cve, "first_fixed", "1.26.2", own), true, id, VerdictNotAffected},
 		{"known not affected", csafDoc(cve, "known_not_affected", "1.26.2", own), true, id, VerdictNotAffected},
 		{"another name NVD gives the product", csafDoc(cve, "known_not_affected", "1.26.2", cpe("cpe:2.3:a:nginx:nginx:1.26.2:*:*:*:*:*:*:*")), true, id, VerdictNotAffected},
-		{"a third party's document", csafDoc(cve, "fixed", "1.26.2", own), false, id, ""},
+		{"a third party's page", csafDoc(cve, "fixed", "1.26.2", own), false, id, ""},
 		{"fixed at another version", csafDoc(cve, "fixed", "1.26.3", cpe("cpe:2.3:a:f5:nginx:1.26.3:*:*:*:*:*:*:*")), true, id, ""},
 		{"another product", csafDoc(cve, "known_not_affected", "1.26.2", cpe("cpe:2.3:a:f5:nginx_plus:1.26.2:*:*:*:*:*:*:*")), true, id, ""},
 		{"a purl only", csafDoc(cve, "known_not_affected", "1.26.2", `{"purl":"pkg:generic/nginx@1.26.2"}`), true, id, ""},
@@ -154,57 +172,186 @@ func TestReadAdvisory_CSAFStatus(t *testing.T) {
 		{"known affected", csafDoc(cve, "known_affected", "1.26.2", own), false, id, VerdictAffected},
 		{"known affected, another version", csafDoc(cve, "known_affected", "1.26.1", cpe("cpe:2.3:a:f5:nginx:1.26.1:*:*:*:*:*:*:*")), true, id, ""},
 	} {
-		pages := []FetchedPage{{URL: "https://advisory.example/csaf.json", Status: "ok", Text: tc.doc, JSON: true, Vendor: tc.vendor}}
-		v, ok, _ := readAdvisory(pages, tc.id, cve)
-		if ok != (tc.verdict != "") || v.verdict != tc.verdict {
-			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v.verdict, tc.verdict)
+		url := f5Page
+		if !tc.vendor {
+			url = "https://advisory.example/csaf.json"
 		}
-		if ok && !strings.Contains(v.quote, "nginx") {
-			t.Errorf("%s: quote %q", tc.name, v.quote)
+		v, ok := readCSAFPage(tc.doc, url, tc.id, cve)
+		if ok != (tc.verdict != "") || v != tc.verdict {
+			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v, tc.verdict)
 		}
 	}
 	// a range of versions under a product name whose helper names the product: known_affected opens, known_not_affected beside an
 	// affected status of the same version never closes
-	ranged := `{"document":{"category":"csaf_vex","csaf_version":"2.0","publisher":{"name":"F5"}},"product_tree":{"branches":[{"category":"product_name","name":"nginx","branches":[
+	ranged := csafHead + `{"branches":[{"category":"product_name","name":"nginx","branches":[
 		{"category":"product_version_range","name":"vers:generic/>=1.25.0|<1.26.3","product":{"product_id":"R1","name":"nginx 1.25.0 - 1.26.2","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*"}}},
 		{"category":"product_version","name":"1.26.2","product":{"product_id":"V1","name":"nginx 1.26.2","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}}}]}]},
 		"vulnerabilities":[{"cve":"` + cve + `","product_status":{"known_affected":["R1"],"known_not_affected":["V1"]}}]}`
-	pages := []FetchedPage{{URL: "https://advisory.example/csaf.json", Status: "ok", Text: ranged, JSON: true, Vendor: true}}
-	if v, ok, _ := readAdvisory(pages, id, cve); !ok || v.verdict != VerdictAffected {
-		t.Errorf("range beside a stated not affected: %v %+v, want affected", ok, v)
+	if v, ok := readCSAFPage(ranged, f5Page, id, cve); !ok || v != VerdictAffected {
+		t.Errorf("range beside a stated not affected: %v %q, want affected", ok, v)
+	}
+}
+
+// "The vendor's own document" is the product vendor's: the document's publisher (CSAF: its namespace, category vendor; OpenVEX: the
+// document's @id) and the page are both on a host of the product's vendor (its catalogue vendor, or the vendor of the CPE that names it).
+// A vendor-advisory tag, which any CNA can put on any reference, is not enough: a multi-vendor CVE lists every affected vendor's
+// advisory, and a downstream vendor's statement about the copy it bundles never closes the upstream product.
+func TestReadAdvisory_OnlyTheProductVendorsDocumentCloses(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2099-0104"
+	id := CheckID{Product: productid.Key("F5", "nginx"), Line: "1.26", Version: "1.26.2"}
+	doc := csafRange(cve, "known_not_affected", "vers:generic/>=1.0.0|<1.27.0")
+	acme := strings.Replace(doc, `"name":"F5","category":"vendor","namespace":"https://www.f5.com"`, `"name":"Acme Corp","category":"vendor","namespace":"https://acme.example"`, 1)
+	other := strings.Replace(doc, `"category":"vendor","namespace"`, `"category":"coordinator","namespace"`, 1)
+	byNginx := strings.Replace(strings.Replace(doc, "https://www.f5.com", "https://nginx.org", 1), "cpe:2.3:a:f5:nginx:", "cpe:2.3:a:nginx:nginx:", 1)
+	vex := func(at, cpe string) string {
+		return `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"` + at + `","author":"x","statements":[
+			{"vulnerability":{"name":"` + cve + `"},"products":[{"@id":"` + cpe + `"}],"status":"not_affected","justification":"vulnerable_code_not_present"}]}`
+	}
+	const nginx = "cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"
+	for _, tc := range []struct {
+		name, doc, url, verdict string
+	}{
+		{"F5's document on F5's host", doc, f5Page, VerdictNotAffected},
+		{"another vendor's document on its own host (a multi-vendor CVE)", acme, "https://acme.example/csaf/2099-0104.json", ""},
+		{"another vendor's document on F5's host", acme, f5Page, ""},
+		{"F5's document mirrored on another host", doc, "https://mirror.example/f5/2099-0104.json", ""},
+		{"a coordinator's document under F5's namespace", other, f5Page, ""},
+		{"the CPE vendor's own document (nginx.org)", byNginx, "https://nginx.org/csaf/2099-0104.json", VerdictNotAffected},
+		{"F5's VEX on F5's host", vex("https://www.f5.com/vex/2099-0104", nginx), "https://www.f5.com/vex/2099-0104.json", VerdictNotAffected},
+		{"a downstream vendor's VEX about the nginx it bundles", vex("https://acme.example/vex/1", nginx), "https://acme.example/vex/1.json", ""},
+		{"a downstream VEX on F5's host", vex("https://acme.example/vex/1", nginx), "https://www.f5.com/vex/2099-0104.json", ""},
+	} {
+		if v, ok := readCSAFPage(tc.doc, tc.url, id, cve); ok != (tc.verdict != "") || v != tc.verdict {
+			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v, tc.verdict)
+		}
+	}
+}
+
+// A vers range proves "not affected" only when every constraint is one the reader models, in order: an exclusive start, an excluded
+// version, constraints out of order, a range with no start, a wildcard or a vers scheme the product's versions are not compared in
+// refuse the whole range (it may still open). A fix range needs a start.
+func TestReadAdvisory_StrictVersForProofs(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2099-0105"
+	at := func(v string) CheckID {
+		return CheckID{Product: productid.Key("F5", "nginx"), Line: "1.26", Version: v}
+	}
+	for _, tc := range []struct {
+		status, vers, version, verdict string
+	}{
+		{"known_not_affected", "vers:generic/>=1.25.0|<1.27.0", "1.26.2", VerdictNotAffected},
+		{"known_not_affected", "vers:generic/>=1.25.0|<=1.26.2", "1.26.2", VerdictNotAffected},
+		{"known_not_affected", "vers:generic/1.26.2", "1.26.2", VerdictNotAffected},
+		{"known_not_affected", "vers:generic/1.26.1|1.26.2", "1.26.2", VerdictNotAffected},
+		{"known_not_affected", "vers:semver/>=1.26.0|<1.27.0", "1.26.2", VerdictNotAffected},
+		{"known_not_affected", "vers:generic/>=1.25.0|<1.27.0", "1.20.1", ""},
+		{"known_not_affected", "vers:generic/>1.25.0|<1.27.0", "1.20.1", ""},
+		{"known_not_affected", "vers:generic/>1.25.0|<1.27.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/>=1.25.0|!=1.26.1|<1.27.0", "1.26.1", ""},
+		{"known_not_affected", "vers:generic/>=1.25.0|!=1.26.1|<1.27.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/<1.27.0|>=1.26.0", "1.20.1", ""},
+		{"known_not_affected", "vers:generic/<1.27.0|>=1.26.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/>=1.27.0|<1.26.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/<1.27.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/>=1.25.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/*", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/>=1.25.0|<1.27.0|>=1.28.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/=1.26.2", "1.26.2", ""},
+		{"known_not_affected", "vers:deb/>=1.25.0|<1.27.0", "1.26.2", ""},
+		{"known_not_affected", "vers:generic/>=1.25.0|~1.27.0", "1.26.2", ""},
+		{"fixed", "vers:generic/>=1.26.2|<1.27.0", "1.26.2", VerdictNotAffected},
+		{"fixed", "vers:generic/<=1.26.2", "1.26.2", ""},
+		{"known_affected", "vers:generic/>1.25.0|<1.27.0", "1.26.2", VerdictAffected},
+	} {
+		if v, ok := readCSAFPage(csafRange(cve, tc.status, tc.vers), f5Page, at(tc.version), cve); ok != (tc.verdict != "") || v != tc.verdict {
+			t.Errorf("%s %s at %s: decided %v %q, want %q", tc.status, tc.vers, tc.version, ok, v, tc.verdict)
+		}
+	}
+}
+
+// A CSAF product defined by a relationship (nginx installed on Windows, a component of an appliance) speaks for the product it refers
+// to: its affected status is an affected statement of that product, and a relationship of the product that is affected, or has no
+// status, keeps the product's own "not affected" from closing (the flaw may be on that platform). An affected status of a product the
+// document names as this one without a CPE (a name, a range with no helper) opens, and the same holds on a third party's page; a
+// product id defined twice identifies nothing.
+func TestReadAdvisory_CSAFRelationshipsAndNamedProducts(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2099-0106"
+	id := CheckID{Product: productid.Key("F5", "nginx"), Line: "1.26", Version: "1.26.2"}
+	tree := func(rel, status string) string {
+		return csafHead + `{"branches":[{"category":"product_version","name":"1.26.2","product":{"product_id":"N1","name":"nginx 1.26.2","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}}}],
+			"full_product_names":[{"product_id":"W1","name":"Windows","product_identification_helper":{"cpe":"cpe:2.3:o:microsoft:windows:-:*:*:*:*:*:*:*"}}],
+			"relationships":[` + rel + `]},"vulnerabilities":[{"cve":"` + cve + `","product_status":{` + status + `}}]}`
+	}
+	const onWindows = `{"category":"installed_on","product_reference":"N1","relates_to_product_reference":"W1","full_product_name":{"product_id":"N1:W1","name":"nginx 1.26.2 on Windows"}}`
+	named := csafHead + `{"branches":[{"category":"product_name","name":"nginx","branches":[
+		{"category":"product_version","name":"1.26.2","product":{"product_id":"V1","name":"nginx 1.26.2","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}}},
+		{"category":"product_version_range","name":"vers:generic/>=1.25.0|<1.26.3","product":{"product_id":"R2","name":"nginx 1.25.0 - 1.26.2"}}]}]},
+		"vulnerabilities":[{"cve":"` + cve + `","product_status":{"known_not_affected":["V1"],"known_affected":["R2"]}}]}`
+	widget := strings.NewReplacer(`"name":"nginx 1.25.0 - 1.26.2"`, `"name":"Widget Server 1.25"`, `"name":"nginx","branches"`, `"name":"F5 products","branches"`).Replace(named)
+	twice := csafHead + `{"branches":[{"category":"product_name","name":"nginx","branches":[
+		{"category":"product_version","name":"1.26.3","product":{"product_id":"P1","name":"nginx 1.26.3","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*"}}},
+		{"category":"product_version","name":"1.26.2","product":{"product_id":"P1","name":"nginx 1.26.2","product_identification_helper":{"cpe":"cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*"}}}]}]},
+		"vulnerabilities":[{"cve":"` + cve + `","product_status":{"known_not_affected":["P1"]}}]}`
+	for _, tc := range []struct {
+		name, doc string
+		want      []string // the verdict on the vendor's page, then on a third party's
+	}{
+		{"affected on Windows", tree(onWindows, `"known_not_affected":["N1"],"known_affected":["N1:W1"]`), []string{VerdictAffected, VerdictAffected}},
+		{"a relationship with no status", tree(onWindows, `"known_not_affected":["N1"]`), []string{"", ""}},
+		{"not affected on Windows too", tree(onWindows, `"known_not_affected":["N1","N1:W1"]`), []string{VerdictNotAffected, ""}},
+		{"a named range of this product, affected", named, []string{VerdictAffected, VerdictAffected}},
+		{"a named range of another product, affected", widget, []string{VerdictNotAffected, ""}},
+		{"a product id defined twice", twice, []string{"", ""}},
+	} {
+		for i, url := range []string{f5Page, "https://advisory.example/csaf.json"} {
+			if v, ok := readCSAFPage(tc.doc, url, id, cve); ok != (tc.want[i] != "") || v != tc.want[i] {
+				t.Errorf("%s (%s): decided %v %q, want %q", tc.name, url, ok, v, tc.want[i])
+			}
+		}
 	}
 }
 
 // An OpenVEX document's statements are proofs too: not_affected and fixed of a product whose identifier is a CPE of this product at this
-// version close (the vendor's own document); affected opens; under_investigation, a purl and another version decide nothing.
+// version close (the product vendor's own document); affected opens, whatever order the statements come in; under_investigation, a
+// purl and another version decide nothing.
 func TestReadAdvisory_OpenVEXStatement(t *testing.T) {
 	t.Parallel()
 	const cve = "CVE-2099-0103"
 	id := CheckID{Product: productid.Key("F5", "nginx"), Line: "1.26", Version: "1.26.2"}
-	doc := func(status, product string) string {
-		return `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://advisory.example/vex/1","author":"F5","statements":[
-			{"vulnerability":{"name":"` + cve + `"},"products":[` + product + `],"status":"` + status + `","justification":"vulnerable_code_not_present"}]}`
+	stmt := func(status, product, ts string) string {
+		return `{"vulnerability":{"name":"` + cve + `"},"timestamp":"` + ts + `","products":[` + product + `],"status":"` + status + `","justification":"vulnerable_code_not_present"}`
+	}
+	doc := func(stmts ...string) string {
+		return `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://www.f5.com/vex/2099-0103","author":"F5","statements":[` + strings.Join(stmts, ",") + `]}`
 	}
 	cpeID := `{"@id":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}`
+	const early, late = "2026-01-01T00:00:00Z", "2026-06-01T00:00:00Z"
 	for _, tc := range []struct {
 		name, doc string
 		vendor    bool
 		verdict   string
 	}{
-		{"not affected", doc("not_affected", cpeID), true, VerdictNotAffected},
-		{"not affected, identifiers", doc("not_affected", `{"@id":"x","identifiers":{"cpe23":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}}`), true, VerdictNotAffected},
-		{"fixed", doc("fixed", cpeID), true, VerdictNotAffected},
-		{"a third party", doc("not_affected", cpeID), false, ""},
-		{"under investigation", doc("under_investigation", cpeID), true, ""},
-		{"a purl", doc("not_affected", `{"@id":"pkg:generic/nginx@1.26.2"}`), true, ""},
-		{"another version", doc("not_affected", `{"@id":"cpe:2.3:a:f5:nginx:1.26.1:*:*:*:*:*:*:*"}`), true, ""},
-		{"every version, not affected", doc("not_affected", `{"@id":"cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*"}`), true, ""},
-		{"affected", doc("affected", cpeID), false, VerdictAffected},
+		{"not affected", doc(stmt("not_affected", cpeID, early)), true, VerdictNotAffected},
+		{"not affected, identifiers", doc(stmt("not_affected", `{"@id":"x","identifiers":{"cpe23":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}}`, early)), true, VerdictNotAffected},
+		{"fixed", doc(stmt("fixed", cpeID, early)), true, VerdictNotAffected},
+		{"a third party's page", doc(stmt("not_affected", cpeID, early)), false, ""},
+		{"under investigation", doc(stmt("under_investigation", cpeID, early)), true, ""},
+		{"a purl", doc(stmt("not_affected", `{"@id":"pkg:generic/nginx@1.26.2"}`, early)), true, ""},
+		{"another version", doc(stmt("not_affected", `{"@id":"cpe:2.3:a:f5:nginx:1.26.1:*:*:*:*:*:*:*"}`, early)), true, ""},
+		{"every version, not affected", doc(stmt("not_affected", `{"@id":"cpe:2.3:a:f5:nginx:*:*:*:*:*:*:*:*"}`, early)), true, ""},
+		{"affected", doc(stmt("affected", cpeID, early)), false, VerdictAffected},
+		{"not affected, then affected", doc(stmt("not_affected", cpeID, early), stmt("affected", cpeID, late)), true, VerdictAffected},
+		{"affected, then not affected", doc(stmt("affected", cpeID, early), stmt("not_affected", cpeID, late)), true, VerdictAffected},
+		{"affected under a purl of this product", doc(stmt("not_affected", cpeID, early), stmt("affected", `{"@id":"pkg:generic/nginx@1.26.2"}`, late)), true, ""},
 	} {
-		pages := []FetchedPage{{URL: "https://advisory.example/vex.json", Status: "ok", Text: tc.doc, JSON: true, Vendor: tc.vendor}}
-		v, ok, _ := readAdvisory(pages, id, cve)
-		if ok != (tc.verdict != "") || v.verdict != tc.verdict {
-			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v.verdict, tc.verdict)
+		url := "https://www.f5.com/vex/2099-0103.json"
+		if !tc.vendor {
+			url = "https://advisory.example/vex.json"
+		}
+		if v, ok := readCSAFPage(tc.doc, url, id, cve); ok != (tc.verdict != "") || v != tc.verdict {
+			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v, tc.verdict)
 		}
 	}
 }

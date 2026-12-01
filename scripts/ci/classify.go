@@ -151,25 +151,26 @@ func Decide(event string, changed []string, diffOK bool) Outputs {
 // changed. Repo-relative, slash separated. TestEveryCrossPackageReaderIsAGuard finds such tests by scanning and fails when one
 // is missing here; it also keeps the list free of names that no longer exist.
 var guardPackages = []string{
-	"cmd/vedette",             // free-text and schedule-owner guards walk every module
-	"cmd/vedette-sensor",      // replay and import tests read the sensor modules
-	"core/api/apijson",        // no handler writes JSON outside the apijson helpers
-	"core/conn",               // connector contract walks every module's source
-	"core/conn/read",          // read-only connector contract
-	"core/conn/write",         // write connector contract
-	"core/modreg",             // every module's manifest loads
-	"core/orgtime",            // a time shown to people goes through orgtime
-	"core/pki",                // certificate handling stays inside core/pki
-	"core/productid",          // product-identity helpers are used, not re-implemented
-	"core/server",             // route ownership: every operation maps to a module with a manifest
-	"deploy/containers",       // builds and checks the container images from the whole tree
-	"deploy/deb",              // package contents are read from the tree
-	"modules/ai",              // untrusted text never becomes an instruction, in any module or cmd
-	"modules/core",            // every audit action any module writes has a label
-	"modules/host",            // root-safety and the host contract read host/ and cmd/vedette-host
-	"modules/inventory",       // one-line guards and the identify rules read other packages
-	"modules/mitigation",      // the GUI's mitigation list against the repository
-	"modules/scan/nucleiargv", // leaf-package checks read the packages they must not import from
+	"cmd/vedette",                  // free-text and schedule-owner guards walk every module
+	"cmd/vedette-sensor",           // replay and import tests read the sensor modules
+	"core/api/apijson",             // no handler writes JSON outside the apijson helpers
+	"core/conn",                    // connector contract walks every module's source
+	"core/conn/read",               // read-only connector contract
+	"core/conn/write",              // write connector contract
+	"core/modreg",                  // every module's manifest loads
+	"core/orgtime",                 // a time shown to people goes through orgtime
+	"core/pki",                     // certificate handling stays inside core/pki
+	"core/productid",               // product-identity helpers are used, not re-implemented
+	"core/server",                  // route ownership: every operation maps to a module with a manifest
+	"deploy/containers",            // builds and checks the container images from the whole tree
+	"deploy/deb",                   // package contents are read from the tree
+	"modules/ai",                   // untrusted text never becomes an instruction, in any module or cmd
+	"modules/core",                 // every audit action any module writes has a label
+	"modules/findings/closinggate", // only the closing gate decides "not affected": reads findings and every module that imports it
+	"modules/host",                 // root-safety and the host contract read host/ and cmd/vedette-host
+	"modules/inventory",            // one-line guards and the identify rules read other packages
+	"modules/mitigation",           // the GUI's mitigation list against the repository
+	"modules/scan/nucleiargv",      // leaf-package checks read the packages they must not import from
 	"modules/scan/nucleiout",
 	"modules/scan/pack",
 	"scripts/ci", // the classifier's own guards

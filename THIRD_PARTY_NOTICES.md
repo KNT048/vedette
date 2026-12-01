@@ -165,13 +165,13 @@ Lab VMs (`scripts/dev/lab-vm.sh`, developer's machine only, never shipped or lin
 
 Release builder (maintainer's machine only, never shipped): `scripts/release` is Vedette's own Go code and adds no dependency (it uses `golang.org/x/crypto` and `golang.org/x/mod`, already listed above, through `internal/release`). It runs the **minisign** command line tool (jedisct1/minisign, ISC) as a separate process to sign `index.json` and `release-manifest.json`: release 0.12, the official static binary, pinned by the SHA-256 of the tarball and of the binary for each architecture in `deploy/tools.env` and fetched by `scripts/release/minisign.sh` into `~/.cache/vedette-minisign` (nothing of Vedette's leaves the machine; the download is the maintainer's own, from `github.com/jedisct1/minisign/releases`). `make release-interop` also runs it to check that its signatures and the box's verifier agree. It prints the `cosign sign` commands for the maintainer to run; it does not run cosign. **cosign** (sigstore/cosign, Apache-2.0) release v2.6.5, the official binary for each OS and architecture, is pinned by SHA-256 in `deploy/tools.env` and fetched by `scripts/release/cosign.sh` into `~/.cache/vedette-cosign` (the download is the maintainer's own, from `github.com/sigstore/cosign/releases`); `scripts/release/keygen.sh` runs it and minisign to make the release keys. Nothing of Vedette's leaves the machine.
 
-## Libraries planned for embedding (backend)
+## Libraries embedded (backend)
 
 | Component | License |
 |---|---|
 | recog / recog-go | BSD-2 |
 
-httpx, naabu, subfinder and dnsx (MIT), planned here before, are not used: the external-surface scan (`modules/scan/surface`) is written with the Go standard library.
+httpx, naabu, subfinder and dnsx (MIT) are not used: the external-surface scan (`modules/scan/surface`) is written with the Go standard library.
 
 ## Data redistributed by the project's feed builder
 

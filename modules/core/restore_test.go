@@ -336,14 +336,40 @@ func TestRestoreIsRecordedInTheRestoredDatabaseAtStart(t *testing.T) {
 	if d := e.auditDetails("data.restore_done"); len(d) != 1 || d[0] != want {
 		t.Errorf("data.restore_done detail = %q, want %q", d, want)
 	}
-	c := e.freshAdmin()
-	eventuallyOS(t, "the restore run done", func() bool { return c.get("/core/data/restore/run").str("status") == "done" })
-	got := c.get("/core/data/restore/run")
+	// once the end is in the audit log the run reads done at once: a run list read before the end does not show it running
+	got := e.freshAdmin().get("/core/data/restore/run")
 	if got.str("id") != "rn_restore1" || got.str("status") != "done" || got.str("backup_created_at") != "2026-11-08T09:00:00Z" {
 		t.Fatalf("run = %s", got.Raw)
 	}
-	if _, err := os.Stat(filepath.Join(e.m.CoreData, "restore-pending.json")); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the pending-restore marker stayed after the run was recorded: %v", err)
+	// the marker is removed right after that commit
+	eventuallyOS(t, "the pending-restore marker removed once the run is recorded", func() bool {
+		_, err := os.Stat(filepath.Join(e.m.CoreData, "restore-pending.json"))
+		return errors.Is(err, fs.ErrNotExist)
+	})
+}
+
+// A read that took the host's run list while the run was still going shares it for a few seconds, and the end drops the
+// shared list only after it is recorded: a read in between gets that older list. The run this database already settled is
+// shown as it ended, never as running again.
+func TestRestoreSettledIsNotShownRunningByAnOlderRunList(t *testing.T) {
+	t.Parallel()
+	e, f := newRestoreEnv(t)
+	wantOK(t, e.admin.post("/core/data/restore", map[string]any{"backup_id": "bbbb0000bbbb0000bbbb0000bbbb0000", "confirm_data_loss": true, "password": authtest.Password}), 202)
+	e.swapIn()
+	h := e.newHandlers(t, newFollowHost(t, f), 0) // core is back on the restored data; the run is not over yet
+	f.mu.Lock()
+	older := slices.Clone(f.runs) // the list as the host gave it while it checked the restored data
+	f.mu.Unlock()
+	f.finish(api.StatusSucceeded, api.BackupRestoreResult{RestoredBackupID: "bbbb0000bbbb0000bbbb0000bbbb0000", PreRestoreBackupID: "dddd0000dddd0000dddd0000dddd0000"}, "")
+	eventuallyOS(t, "the restore recorded and the shared run list dropped", func() bool {
+		return e.count("data.restore_done") == 1 && !core.RestoreRunsSharedForTest(h)
+	})
+	core.ShareRestoreRunsForTest(h, older) // a read between the end's commit and the drop of the list
+	if got := e.freshAdmin().get("/core/data/restore/run"); got.str("id") != "rn_restore1" || got.str("status") != "done" {
+		t.Fatalf("run = %s", got.Raw)
+	}
+	if n := e.count("data.restore_done"); n != 1 {
+		t.Errorf("data.restore_done rows = %d, want 1", n)
 	}
 }
 

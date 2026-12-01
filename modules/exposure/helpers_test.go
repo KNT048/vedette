@@ -310,7 +310,7 @@ func str(p *string) string {
 // none. The testing terms are accepted by default, so what a scan may do is left to the target's deep-scan settings: disruptive true
 // turns every group on (the rules of these tests, not the default settings, which leave the denial-of-service checks off), false
 // leaves the deep scan with no disruptive group.
-func (e *env) acceptTerms(id string, disruptive bool) TargetView {
+func (e *env) acceptTerms(id string, disruptive bool) {
 	e.t.Helper()
 	if t, err := loadTarget(e.ctx(), e.db.Reader(), id); err != nil {
 		e.t.Fatal(err)
@@ -324,7 +324,6 @@ func (e *env) acceptTerms(id string, disruptive bool) TargetView {
 	} else {
 		e.deepRow(id, false, false, true, false, true, SpeedNormal, "[]", "[]")
 	}
-	return e.target(id)
 }
 
 // commit records the commitment the way an administrator's first Scan now does, without a scan.

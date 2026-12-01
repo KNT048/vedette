@@ -185,7 +185,7 @@ func TestContract_INV23_CarriedPortIsNotProbedAgain(t *testing.T) {
 	e, f := tplEnv(t)
 	f.results = []TemplateResult{{Port: 80, Template: "CVE-2021-41773", CVE: "CVE-2021-41773", Outcome: OutcomeMatched}}
 	first := e.scanIP(Content{Ports: []PortRow{{IP: ipA, Port: 80}}})
-	id := e.detectedID(ipA)
+	id := e.detectedID()
 	// the next scan's nmap answers nothing for port 80 (a miss)
 	e.svc.cfg.Services = &fakeServices{scan: ServiceScan{Ports: 98}}
 	e.svc.SetRunner(&fakeRunner{content: Content{Ports: []PortRow{{IP: ipA, Port: 443}}}})
@@ -291,18 +291,6 @@ func TestContract_INV23_MatchSurvivesTheCapAndSkippedJobsAreSaid(t *testing.T) {
 	if len(jobs) != maxTemplateJobs || skipped != 5 {
 		t.Fatalf("jobs = %d, skipped = %d", len(jobs), skipped)
 	}
-}
-
-// fakeServicesThen is a ServiceScanner whose scan ends by changing the world, as an admin or a full check can while the scan runs.
-type fakeServicesThen struct {
-	ServiceScanner
-	after func()
-}
-
-func (f fakeServicesThen) ScanServices(ctx context.Context, t ScanTarget, ip netip.Addr) (ServiceScan, error) {
-	r, err := f.ServiceScanner.ScanServices(ctx, t, ip)
-	f.after()
-	return r, err
 }
 
 // The scanner's own "Not checked" sentences (a CVE whose template is not a read-only request, a run that did not finish) are

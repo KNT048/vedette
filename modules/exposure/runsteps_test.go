@@ -140,7 +140,7 @@ func TestRunSteps_AFailedStepAndTheStepsNotReached(t *testing.T) {
 	e.scanIP(gbOpen())
 	e.advance(ScanEvery)
 	e.svc.SetRunner(&fakeRunner{err: errors.New("the probe socket closed")})
-	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID(ipA)); err == nil {
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID()); err == nil {
 		t.Fatal("the scan did not fail")
 	}
 	d := e.newestScanRun()

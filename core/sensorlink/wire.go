@@ -443,16 +443,16 @@ type NucleiTarget struct {
 }
 
 type nmapWire struct {
-	ID       string       `json:"id"`
-	Kind     string       `json:"kind,omitempty"`
-	Shape    string       `json:"shape"`
-	Rate     int          `json:"rate"`
-	Targets  []string     `json:"targets"`
-	TimeoutS int          `json:"timeout_s"`
-	Scope    string       `json:"scope,omitempty"`
-	Ports    []int        `json:"ports,omitempty"`
-	HostS    int          `json:"host_timeout_s,omitempty"`
-	Narrow   *NmapNarrow  `json:"narrow,omitempty"`
+	ID       string      `json:"id"`
+	Kind     string      `json:"kind,omitempty"`
+	Shape    string      `json:"shape"`
+	Rate     int         `json:"rate"`
+	Targets  []string    `json:"targets"`
+	TimeoutS int         `json:"timeout_s"`
+	Scope    string      `json:"scope,omitempty"`
+	Ports    []int       `json:"ports,omitempty"`
+	HostS    int         `json:"host_timeout_s,omitempty"`
+	Narrow   *NmapNarrow `json:"narrow,omitempty"`
 }
 
 type nucleiWire struct {

@@ -106,7 +106,6 @@ const (
 
 var (
 	zapHostRE  = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`) // a domain name, as exposure's domainRE
-	zapTokenRE = regexp.MustCompile(`^[0-9a-f]{16,64}$`)
 	errZapArgv = errors.New("not one of the fixed zap command lines")
 )
 

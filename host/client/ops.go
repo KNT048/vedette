@@ -313,10 +313,9 @@ func (c *Client) DownloadZapReport(ctx context.Context, reportID string) (io.Rea
 type pace struct{ first, most time.Duration }
 
 var (
-	paceMemory = pace{50 * time.Millisecond, time.Second}      // answered from the host's memory
-	paceQuick  = pace{100 * time.Millisecond, 2 * time.Second} // a few files or a DNS lookup
-	paceShort  = pace{500 * time.Millisecond, 5 * time.Second} // seconds: a container stopped, a download started
-	paceLong   = pace{2 * time.Second, 10 * time.Second}       // minutes: a ZAP scan, OpenVAS starting or its feed
+	paceQuick = pace{100 * time.Millisecond, 2 * time.Second} // a few files or a DNS lookup
+	paceShort = pace{500 * time.Millisecond, 5 * time.Second} // seconds: a container stopped, a download started
+	paceLong  = pace{2 * time.Second, 10 * time.Second}       // minutes: a ZAP scan, OpenVAS starting or its feed
 )
 
 // follow reads the run again until it ends, waiting longer between reads as it goes on (a long run costs the host's

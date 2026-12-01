@@ -78,8 +78,6 @@ func (f *fakeDNS) LookupCNAME(_ context.Context, name string) (string, error) {
 	return name + ".", nil
 }
 
-func (f *fakeDNS) count() int { f.mu.Lock(); defer f.mu.Unlock(); return f.n }
-
 // tok1 is a domain token of the grammar (16 hex digits).
 const tok1 = "0123456789abcdef"
 

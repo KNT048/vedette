@@ -309,4 +309,3 @@ func TestNucleiHomeFlagIsRefusedWhenDangerous(t *testing.T) {
 		t.Errorf("the default is refused: %v", err)
 	}
 }
-

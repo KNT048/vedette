@@ -306,14 +306,6 @@ func putConsent(ctx context.Context, tx *sql.Tx, id, kind string, c consentRow) 
 	return nil
 }
 
-// dropConsent removes what a person accepted for a target (a withdrawal).
-func dropConsent(ctx context.Context, tx *sql.Tx, id, kind string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM exp_consent WHERE target_id = ? AND kind = ?`, id, kind); err != nil {
-		return fmt.Errorf("withdrawing the %s of %s: %w", kind, id, err)
-	}
-	return nil
-}
-
 // nz makes a nil slice encode as [] and not as null.
 func nz[T any](s []T) []T {
 	if s == nil {

@@ -281,7 +281,6 @@ func (s *Service) verifyTyped(ctx context.Context, user string, t Target, limite
 		return VerifyResult{}, fmt.Errorf("exposure: verifying: reading the targets: %w", err)
 	}
 	pr := s.proveIP(ctx, t, all)
-	s.rememberLive(t.ID, pr)
 	err = s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		cur, err := loadTarget(ctx, tx, t.ID) // the target may have been deleted, or seen as the box's own, meanwhile
 		if err != nil {
@@ -327,94 +326,6 @@ func orDefault(v, d string) string {
 		return d
 	}
 	return v
-}
-
-// liveFor is how long a live result of a typed IP's proof is reused (never past the proof's own expiry); a failure only lives liveFailFor,
-// so a person who fixed the file is not refused for minutes.
-const (
-	liveFor     = 5 * time.Minute
-	liveFailFor = DomainCheckEvery
-)
-
-type liveEntry struct {
-	at time.Time
-	pr ipProof
-}
-
-func (s *Service) rememberLive(id string, pr ipProof) {
-	s.liveMu.Lock()
-	defer s.liveMu.Unlock()
-	s.live[id] = liveEntry{at: s.clock(), pr: pr}
-}
-
-// liveResult is the live result of the last liveFor (liveFailFor for a failure) for a target, or false.
-func (s *Service) liveResult(t Target) (ipProof, bool) {
-	now := s.clock()
-	s.liveMu.Lock()
-	e, ok := s.live[t.ID]
-	s.liveMu.Unlock()
-	if !ok || e.at.After(now) {
-		return ipProof{}, false
-	}
-	window := liveFor
-	if !e.pr.ok {
-		window = liveFailFor
-	}
-	if exp := t.expiresAt(now); exp.IsZero() || !now.Before(exp) {
-		return ipProof{}, false
-	}
-	return e.pr, now.Sub(e.at) < window
-}
-
-// liveProof is the live proof of a typed IP that is not older than liveFor: what the steps of a scan hand the executors, which check the
-// same proof again.
-func (s *Service) liveProof(t Target) (ipProof, bool) {
-	pr, ok := s.liveResult(t)
-	return pr, ok && pr.ok
-}
-
-// liveTypedProof is the proof of a typed IP right before something is sent to it (a scan, a step of it, OpenVAS):
-// one live result per target is looked for and reused for liveFor, so the gate, ScannableIP, every step and the terms of one scan ask the
-// third party once. A look that is not cached takes the per-target pause and the box-wide bound of a person's check; when they are used up
-// the last check stands. A pass renews the ValidDays; a proof not found is recorded as a warning (INV-4). The target is read again afterwards.
-func (s *Service) liveTypedProof(ctx context.Context, actor string, t Target) (Target, error) {
-	reload := func() (Target, error) { return loadTarget(ctx, s.cfg.DB.Reader(), t.ID) }
-	if _, ok := s.liveResult(t); ok {
-		return reload()
-	}
-	if err := s.domainCheckAllowed(t.ID, true); err != nil {
-		return reload() // the last check stands
-	}
-	all, err := listTargets(ctx, s.cfg.DB.Reader())
-	if err != nil {
-		return Target{}, fmt.Errorf("reading the targets: %w", err)
-	}
-	pr := s.proveIP(ctx, t, all)
-	s.rememberLive(t.ID, pr)
-	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
-		cur, err := loadTarget(ctx, tx, t.ID)
-		if err != nil || !cur.Typed {
-			return err
-		}
-		now := s.clock()
-		c, action, method := Check{At: store.FormatTS(now), OK: pr.ok, Message: pr.message + s.stillValid(cur, now)}, "exposure.verify_fail", ""
-		var verifiedAt time.Time
-		if pr.ok {
-			c.Message = fmt.Sprintf("%s Verified until %s.", pr.message, s.dayText(now.Add(ValidDays*24*time.Hour)))
-			action, method, verifiedAt = "exposure.verify_ok", pr.method, now
-		}
-		if err := recordIPProof(ctx, tx, cur.ID, c, verifiedAt, method); err != nil {
-			return err
-		}
-		if cur.LastCheck != nil && cur.LastCheck.OK == pr.ok { // nothing changed: the check is not a row of its own
-			return nil
-		}
-		return s.audit(ctx, tx, actor, action, cur.Value, orDefault(method, "ip proof")+", right before use")
-	})
-	if err != nil {
-		return Target{}, fmt.Errorf("recording the proof check: %w", err)
-	}
-	return reload()
 }
 
 // RunProofRecheck is the body of the ip-proof job (INV-4, INV-35): every proof the box can check by itself that is within IPRecheckLeft of

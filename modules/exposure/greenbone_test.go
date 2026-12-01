@@ -1266,23 +1266,6 @@ func TestGreenboneProbePortsAreClipped(t *testing.T) {
 	}
 }
 
-// ipTarget is the id of the target of ipA (scanIP's).
-func (e *env) ipTarget() string {
-	e.t.Helper()
-	ip := ipA
-	all, err := e.svc.Targets(e.ctx())
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	for _, v := range all {
-		if v.Value == ip {
-			return v.ID
-		}
-	}
-	e.t.Fatalf("no target %s", ip)
-	return ""
-}
-
 // ---- more Greenbone cases ----
 
 // The brute-force and default-account checkboxes must be read back "yes", a config of another GMP user is not taken, and a
@@ -1909,7 +1892,7 @@ func TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow(t *tes
 	e, h := gbEnv(t)
 	e.enable()
 	e.twoLines(ipA, ipB) // the box now goes out through its other line B; A is still inside its days and the lines overlapped
-	id := e.detectedID(ipA)
+	id := e.detectedID()
 	e.acceptTerms(id, false)
 	e.advance(ScanEvery)
 	e.svc.SetRunner(&fakeRunner{content: gbOpen()})

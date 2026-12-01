@@ -11,8 +11,6 @@ import (
 // Ownership is checked once, when a scan starts, and only against what is stored: the target is switched on, its proof passed within
 // ValidDays and a commitment is recorded. The testing terms are accepted by default.
 
-var termsAdmin = Actor{ID: "u-admin", Email: "admin@acme.example", Admin: true}
-
 // auditDetails are the details of the audit rows with this action.
 func (e *env) auditDetails(action string) []string {
 	e.t.Helper()
@@ -43,8 +41,9 @@ func (e *env) fullAs(ips ...string) {
 	}
 }
 
-// detectedID returns the id of the IP target with this value.
-func (e *env) detectedID(ip string) string {
+// detectedID returns the id of the IP target ipA.
+func (e *env) detectedID() string {
+	ip := ipA
 	e.t.Helper()
 	all, err := e.svc.Targets(e.ctx())
 	if err != nil {

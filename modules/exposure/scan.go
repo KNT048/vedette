@@ -48,11 +48,6 @@ func (s *Service) stillValid(t Target, now time.Time) string {
 // checks is what every node of one read shares about time: now, read once.
 type checks struct{ now time.Time }
 
-func (s *Service) loadChecks(context.Context, querier) (checks, error) {
-	return checks{now: s.clock()}, nil
-}
-
-
 // CheckScannable is what the scan module calls right before it scans an external target (PRE-3, INV-1,
 // INV-12). id is the target id, with or without the "ext:" prefix. An unknown target is an error
 // wrapping ErrNotFound; otherwise ok says whether it may be scanned, and reason why not.

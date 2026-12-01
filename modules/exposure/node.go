@@ -129,10 +129,7 @@ func (s *Service) readNodes(ctx context.Context, q querier) (nodeRead, error) {
 	if err != nil {
 		return nodeRead{}, err
 	}
-	c, err := s.loadChecks(ctx, q)
-	if err != nil {
-		return nodeRead{}, err
-	}
+	c := checks{now: s.clock()}
 	last, err := lastScans(ctx, q)
 	if err != nil {
 		return nodeRead{}, err

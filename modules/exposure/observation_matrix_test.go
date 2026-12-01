@@ -708,12 +708,6 @@ var omRows = []omRow{
 	},
 }
 
-// omFence is the Vedette host's fence for a typed IP: it gives the target's own token.
-type omFence string
-
-func (f omFence) Token(context.Context, string) (string, error) { return string(f), nil }
-func (f omFence) Forget(context.Context, string) error          { return nil }
-
 // omEnv is one row's box: a target ready for the deep scan (commitment and testing terms without the disruptive checks).
 type omEnv struct {
 	*env

@@ -84,20 +84,17 @@ type Service struct {
 	mu     sync.RWMutex
 	runner Runner
 
-	runMu      sync.Mutex             // guards execs, off, closed, feedSync, feedSyncAt and syncDone
-	feedSync   bool                   // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
-	feedSyncAt time.Time              // when that feed update started
-	syncDone   chan struct{}          // closed when the feed update that runs ends
-	off        bool                   // the module is switched off (ModuleSwitched): no scan is queued
-	closed     bool                   // the box is shutting down (Close)
-	execs      map[string]*scanExec   // the scans this process executes now (and the ones ScanNow waits for), by run id
+	runMu      sync.Mutex           // guards execs, off, closed, feedSync, feedSyncAt and syncDone
+	feedSync   bool                 // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
+	feedSyncAt time.Time            // when that feed update started
+	syncDone   chan struct{}        // closed when the feed update that runs ends
+	off        bool                 // the module is switched off (ModuleSwitched): no scan is queued
+	closed     bool                 // the box is shutting down (Close)
+	execs      map[string]*scanExec // the scans this process executes now (and the ones ScanNow waits for), by run id
 
 	checkMu    sync.Mutex           // guards lastCheck
 	lastCheck  map[string]time.Time // when each domain target's ownership was last checked by a person (DomainCheckEvery; in memory, a restart forgets it)
 	bucketFull time.Time            // the box-wide bound of those checks: when the bucket would be full again (zero: it is), guarded by checkMu
-
-	liveMu sync.Mutex
-	live   map[string]liveEntry // the last live result of each typed IP's proof (liveFor), guarded by liveMu
 
 	gbOnce sync.Once
 	gbs    *gbState // Greenbone's state in memory (INV-25); made by gb()
@@ -119,7 +116,7 @@ func NewService(cfg Config) (*Service, error) {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	s := &Service{cfg: cfg, now: now, runner: cfg.Runner, execs: map[string]*scanExec{}, lastCheck: map[string]time.Time{}, live: map[string]liveEntry{}, bg: context.Background()}
+	s := &Service{cfg: cfg, now: now, runner: cfg.Runner, execs: map[string]*scanExec{}, lastCheck: map[string]time.Time{}, bg: context.Background()}
 	if err := s.registerRuns(); err != nil {
 		return nil, fmt.Errorf("exposure: registering the scan runs: %w", err)
 	}

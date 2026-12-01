@@ -38,13 +38,13 @@ const (
 	gpWin = "Microsoft Windows 11 Pro 10.0.26100.4652"
 	gpMac = "macOS 15.4"
 	// a synthetic product in no catalogue: NVD rows pinned by target_sw (%s) or target_hw
-	gpAndroid = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:android:*:*"
-	gpIOS     = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:iphone_os:*:*"
-	gpWindows = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:windows:*:*"
-	gpNoOS    = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:-:*:*"
-	gpAny     = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:*:*:*"
-	gpX86     = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:*:x86:*"
-	gpX64     = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:*:x64:*"
+	gpAndroid   = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:android:*:*"
+	gpIOS       = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:iphone_os:*:*"
+	cpeWinBuild = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:windows:*:*"
+	gpNoOS      = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:-:*:*"
+	gpAny       = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:*:*:*"
+	gpX86       = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:*:x86:*"
+	gpX64       = "cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:*:x64:*"
 )
 
 func gpRow(cpe, from, to string) Affected {
@@ -63,8 +63,9 @@ func gpVuln(exploited bool, aff ...Affected) Vuln {
 	return v
 }
 
-// gpDevice is a device whose agent reports system os (and, when arch32, a 32-bit Windows release row) with line display at version ver.
-func gpDevice(os, display, ver string, arch32 bool) Asset {
+// gpDevice is a device whose agent reports system os (and, when arch32, a 32-bit Windows release row) with line display at version 5.2.0.
+func gpDevice(os, display string, arch32 bool) Asset {
+	const ver = "5.2.0"
 	a := Asset{ID: "a-1", Name: "pc01", OS: os, AgentOS: os, Software: []Software{
 		{ID: "s-1", Display: display, Vendor: "Larkspur", Product: "Pocketnote", Version: ver, Source: "agent"},
 	}}
@@ -81,7 +82,7 @@ func gpDevice(os, display, ver string, arch32 bool) Asset {
 // product's release practice gives, or an exploited CVE leaves the pair undecided. The matcher's outcome is the same in every case.
 func TestGateShadow_NVDRowsPinnedToOtherPlatforms(t *testing.T) {
 	t.Parallel()
-	person := gpDevice("", "Larkspur Pocketnote", "5.2.0", false)
+	person := gpDevice("", "Larkspur Pocketnote", false)
 	person.OS, person.ManualOS = gpWin, gpWin // the system a person set: the matcher reads it, the gate does not
 	for _, c := range []struct {
 		name      string
@@ -92,31 +93,31 @@ func TestGateShadow_NVDRowsPinnedToOtherPlatforms(t *testing.T) {
 		would     string
 		cause     GateCause
 	}{
-		{"Android and iOS builds only, a Windows PC", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", false), false,
+		{"Android and iOS builds only, a Windows PC", gpDevice(gpWin, "Larkspur Pocketnote", false), false,
 			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpRow(gpIOS, "", "6.0.0")}, true, "not_affected", ""},
-		{"Android build only, a Mac", gpDevice(gpMac, "Larkspur Pocketnote", "5.2.0", false), false,
+		{"Android build only, a Mac", gpDevice(gpMac, "Larkspur Pocketnote", false), false,
 			[]Affected{gpRow(gpAndroid, "", "6.0.0")}, true, "not_affected", ""},
-		{"Android and iOS builds only, exploited", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", false), true,
+		{"Android and iOS builds only, exploited", gpDevice(gpWin, "Larkspur Pocketnote", false), true,
 			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpRow(gpIOS, "", "6.0.0")}, true, "undecided", CauseExploitedKind},
-		{"beside a row for Windows the version is past", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", false), false,
-			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpLast(gpWindows, "4.0.0")}, true, "undecided", CauseKindNotAllowed},
-		{"beside a row for no named platform (-), past it", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", false), false,
+		{"beside a row for Windows the version is past", gpDevice(gpWin, "Larkspur Pocketnote", false), false,
+			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpLast(cpeWinBuild, "4.0.0")}, true, "undecided", CauseKindNotAllowed},
+		{"beside a row for no named platform (-), past it", gpDevice(gpWin, "Larkspur Pocketnote", false), false,
 			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpLast(gpNoOS, "4.0.0")}, true, "undecided", CauseKindNotAllowed},
-		{"beside a row for every platform (*), past it", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", false), false,
+		{"beside a row for every platform (*), past it", gpDevice(gpWin, "Larkspur Pocketnote", false), false,
 			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpLast(gpAny, "4.0.0")}, true, "undecided", CauseKindNotAllowed},
 		{"the system only a person set", person, false,
 			[]Affected{gpRow(gpAndroid, "", "6.0.0"), gpRow(gpIOS, "", "6.0.0")}, true, "undecided", CauseNoProof},
-		{"an iOS build on a Mac may run there", gpDevice(gpMac, "Larkspur Pocketnote", "5.2.0", false), false,
+		{"an iOS build on a Mac may run there", gpDevice(gpMac, "Larkspur Pocketnote", false), false,
 			[]Affected{gpRow(gpIOS, "", "6.0.0")}, false, "", ""},
-		{"x86 builds only, the line's name says 64-bit", gpDevice(gpWin, "Larkspur Pocketnote (64-bit)", "5.2.0", false), false,
+		{"x86 builds only, the line's name says 64-bit", gpDevice(gpWin, "Larkspur Pocketnote (64-bit)", false), false,
 			[]Affected{gpRow(gpX86, "", "6.0.0")}, true, "not_affected", ""},
-		{"x86 builds only, 64-bit, exploited", gpDevice(gpWin, "Larkspur Pocketnote (64-bit)", "5.2.0", false), true,
+		{"x86 builds only, 64-bit, exploited", gpDevice(gpWin, "Larkspur Pocketnote (64-bit)", false), true,
 			[]Affected{gpRow(gpX86, "", "6.0.0")}, true, "undecided", CauseExploitedKind},
-		{"x64 builds only, a 32-bit system", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", true), false,
+		{"x64 builds only, a 32-bit system", gpDevice(gpWin, "Larkspur Pocketnote", true), false,
 			[]Affected{gpRow(gpX64, "", "6.0.0")}, true, "not_affected", ""},
-		{"x86 builds only, no architecture stated", gpDevice(gpWin, "Larkspur Pocketnote", "5.2.0", false), false,
+		{"x86 builds only, no architecture stated", gpDevice(gpWin, "Larkspur Pocketnote", false), false,
 			[]Affected{gpRow(gpX86, "", "6.0.0")}, false, "", ""},
-		{"an x86 row for Windows and an Android row, 64-bit", gpDevice(gpWin, "Larkspur Pocketnote (64-bit)", "5.2.0", false), false,
+		{"an x86 row for Windows and an Android row, 64-bit", gpDevice(gpWin, "Larkspur Pocketnote (64-bit)", false), false,
 			[]Affected{gpRow("cpe:2.3:a:larkspur:pocketnote:*:*:*:*:*:windows:x86:*", "", "6.0.0"), gpRow(gpAndroid, "", "6.0.0")}, true, "not_affected", ""},
 	} {
 		na, would, cause, platform := gateOfLine(t, c.a, "s-1", gpVuln(c.exploited, c.rows...))

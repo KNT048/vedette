@@ -97,9 +97,11 @@ func summaryMarkdown(r *report) string {
 		{"CVE records that could not be read", strconv.Itoa(len(r.recordsFailed))},
 		{"Valid questions", strconv.Itoa(r.questions.asked)},
 		{"Questions rejected", strconv.Itoa(rejectedQuestions(r.subs.rejected))},
-		{"Open questions (feed/questions.json)", strconv.Itoa(openCount(r.questions))},
+		{"Unresolved CVE questions (unresolved/, feed/questions.json)", strconv.Itoa(openCount(r.questions))},
 		{"Questions the feed answers", strconv.Itoa(r.questions.answered)},
 		{"Questions whose CVE record changed since", strconv.Itoa(r.questions.changed)},
+		{"Community items and files (community/)", strconv.Itoa(len(r.community))},
+		{"Community items accepted this run", strconv.Itoa(communityAccepted(r.community))},
 	}
 	for _, row := range rows {
 		w("| %s | %s |\n", row[0], row[1])
@@ -111,6 +113,25 @@ func summaryMarkdown(r *report) string {
 	}
 	if r.questions.cut > 0 {
 		w("%d open questions past the first %d are not listed.\n\n", r.questions.cut, maxOpenQuestions)
+	}
+
+	w("## Community answers\n\n")
+	if len(r.community) == 0 {
+		w("None.\n\n")
+	} else {
+		w("Files under community/ on main, proposed by anyone with a pull request: checked like a box's submission (the page read again, the quote checked, the same rules to enter the feed), never taken on the maintainer's word. Each counts as one contributor.\n\n")
+		table("| File | Item | CVE | Product | Verdict | Applies to | Page | Result |\n|---|---|---|---|---|---|---|---|\n", len(r.community), func(i int) string {
+			c := r.community[i]
+			item, cve, product, verdict, applies, page := "the whole file", "", "", "", "", ""
+			if c.index >= 0 {
+				item = strconv.Itoa(c.index)
+			}
+			if c.item != nil {
+				cve, product, verdict, applies, page = c.item.CVE, productName(c.item.Product), c.item.Verdict, appliesTo(*c.item), pageRef(c.item.URL)
+			}
+			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s | %s |\n", md(c.file, 120), item, md(cve, 20), md(product, 120), md(verdict, 20),
+				md(applies, 120), page, md(c.result, 200))
+		})
 	}
 
 	w("## Held back: conflicts\n\n")
@@ -327,6 +348,16 @@ func heldByWithdrawals(ws []*withdrawal) int {
 	return n
 }
 
+func communityAccepted(rs []communityResult) int {
+	n := 0
+	for _, r := range rs {
+		if strings.HasPrefix(r.result, "accepted: ") {
+			n++
+		}
+	}
+	return n
+}
+
 func openCount(q questionsReport) int {
 	if q.file == nil {
 		return 0
@@ -341,7 +372,7 @@ func orNone(s string) string {
 	return s
 }
 
-func first(s []string, n int) []string {
+func first[T any](s []T, n int) []T {
 	if len(s) > n {
 		return s[:n]
 	}

@@ -24,8 +24,9 @@ const QuestionsSchema = "vedette.research.questions.v1"
 // maxOpenQuestions is the questions the file lists, the most asked first; the others wait until these are answered.
 const maxOpenQuestions = 10_000
 
-// QuestionsFile is feed/questions.json: the (CVE, product, release line) boxes could not settle from public evidence, most needed
-// first, for the feed's maintainer to research. It is rewritten on every run from every submission; a question the feed already
+// QuestionsFile is the machine-readable list of unresolved CVEs (unresolved/unresolved.json, and feed/questions.json): the (CVE,
+// product, release line) boxes could not settle from public evidence, most needed first, for the feed's maintainer and anyone else
+// to research. It is rewritten on every run from every submission; a question the feed already
 // answers, or whose CVE record changed after the boxes read it (they research it again), is not listed.
 type QuestionsFile struct {
 	Schema string `json:"schema"`
@@ -59,6 +60,8 @@ type questionsReport struct {
 	changed   int // grouped questions whose CVE record changed since
 	cut       int // grouped questions past maxOpenQuestions
 	kevFailed string
+	// boxes is, per CVE with open questions, how many distinct boxes asked any of them (the most distinct ids within one month)
+	boxes map[string]int
 }
 
 func questionKey(q communityfeed.Question) string {
@@ -66,13 +69,20 @@ func questionKey(q communityfeed.Question) string {
 }
 
 // answers is the feed's (CVE, product, line, line rule) keys, and its (CVE, product) keys under "" for a question without a line.
-func answers(items []communityfeed.FeedItem) map[string]bool {
-	out := map[string]bool{}
+// everyLine is the (CVE, product) keys of the items that answer every line of the product: an affected or fixed item that applies by
+// its ranges (a box compares its own version with them, whatever its line: the answer an unresolved CVE's page asks for). A not
+// affected item speaks only for its own line, whatever its ranges (a box never reads them).
+func answers(items []communityfeed.FeedItem) (keys, everyLine map[string]bool) {
+	keys, everyLine = map[string]bool{}, map[string]bool{}
 	for _, it := range items {
-		out[questionKey(communityfeed.Question{CVE: it.CVE, Product: it.Product, Line: it.Line, LineRule: it.LineRule})] = true
-		out[questionKey(communityfeed.Question{CVE: it.CVE, Product: it.Product})] = true
+		keys[questionKey(communityfeed.Question{CVE: it.CVE, Product: it.Product, Line: it.Line, LineRule: it.LineRule})] = true
+		lineless := questionKey(communityfeed.Question{CVE: it.CVE, Product: it.Product})
+		keys[lineless] = true
+		if it.AppliesTo == communityfeed.AppliesRanges && it.Verdict != communityfeed.VerdictNotAffected {
+			everyLine[lineless] = true
+		}
 	}
-	return out
+	return keys, everyLine
 }
 
 // openQuestions groups the asked questions, drops the ones the feed answers, reads the CVE records of the rest (within the run's
@@ -106,7 +116,7 @@ func (a *aggregator) openQuestions(ctx context.Context, qs []asked, feed []commu
 		}
 		g.ids[q.month][q.contributor] = true
 	}
-	answered := answers(feed)
+	answered, everyLine := answers(feed)
 	need := map[string]int{}
 	var open []*acc
 	for _, k := range slices.Sorted(maps.Keys(groups)) {
@@ -115,7 +125,7 @@ func (a *aggregator) openQuestions(ctx context.Context, qs []asked, feed []commu
 			g.q.Contributors = max(g.q.Contributors, len(ids))
 		}
 		lineless := questionKey(communityfeed.Question{CVE: g.q.CVE, Product: g.q.Product})
-		if answered[k] || g.q.Line == "" && answered[lineless] {
+		if answered[k] || g.q.Line == "" && answered[lineless] || everyLine[lineless] {
 			out.answered++
 			continue
 		}
@@ -133,6 +143,7 @@ func (a *aggregator) openQuestions(ctx context.Context, qs []asked, feed []commu
 		}
 	}
 	out.file.KEVVersion = version
+	byCVE := map[string]map[string]map[string]bool{} // CVE -> month -> contributor ids
 	for _, g := range open {
 		if rec := records[g.q.CVE]; rec != nil {
 			if upd, ok := rec.Updated(); ok {
@@ -144,6 +155,21 @@ func (a *aggregator) openQuestions(ctx context.Context, qs []asked, feed []commu
 		}
 		g.q.Exploited = kev[g.q.CVE]
 		out.file.Questions = append(out.file.Questions, g.q)
+		if byCVE[g.q.CVE] == nil {
+			byCVE[g.q.CVE] = map[string]map[string]bool{}
+		}
+		for month, ids := range g.ids {
+			if byCVE[g.q.CVE][month] == nil {
+				byCVE[g.q.CVE][month] = map[string]bool{}
+			}
+			maps.Copy(byCVE[g.q.CVE][month], ids)
+		}
+	}
+	out.boxes = map[string]int{}
+	for cve, months := range byCVE {
+		for _, ids := range months {
+			out.boxes[cve] = max(out.boxes[cve], len(ids))
+		}
 	}
 	slices.SortFunc(out.file.Questions, func(x, y OpenQuestion) int {
 		return cmp.Or(

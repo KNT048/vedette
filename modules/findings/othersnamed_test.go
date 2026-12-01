@@ -13,14 +13,16 @@ import (
 func TestOthersNamed_HeldWithTheProductsTheRowsName(t *testing.T) {
 	t.Parallel()
 	const (
-		cve       = "CVE-2026-1101"
-		gadget    = "cpe:2.3:a:acme:gadget:*:*:*:*:*:*:*:*"
-		stated    = "cpe:2.3:a:acme:widget_server:3.2.5:*:*:*:*:*:*:*"
+		cve    = "CVE-2026-1101"
+		gadget = "cpe:2.3:a:acme:gadget:*:*:*:*:*:*:*:*"
+		stated = "cpe:2.3:a:acme:widget_server:3.2.5:*:*:*:*:*:*:*"
 	)
 	multi := func(rows ...Affected) Vuln {
 		return Vuln{CVE: cve, Vendor: "Acme", Product: "Multiple Products", Source: "cisa-kev", NVDAnswered: true, Affected: rows}
 	}
-	inside := func(cpe string) Affected { return Affected{CPE: cpe, Range: VersionRange{StartIncl: "3.0", EndExcl: "3.3"}} }
+	inside := func(cpe string) Affected {
+		return Affected{CPE: cpe, Range: VersionRange{StartIncl: "3.0", EndExcl: "3.3"}}
+	}
 	onlyGadget := []Affected{{CPE: gadget, Range: VersionRange{StartIncl: "1.0", EndExcl: "1.4.2"}}}
 	// world opens a finding of the pair: a row names the line (row) and its version is inside, then the rows change to rows.
 	world := func(t *testing.T, cpe string, row Affected, rows []Affected) (*env, *Asset, Finding) {

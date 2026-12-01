@@ -250,7 +250,7 @@ var contractRoutes = map[string][]string{
 		"GET /findings/input",
 		"GET /findings/answered",
 		"GET /findings/possible", "GET /findings/possible/audit", "GET /findings/coverage", "GET /findings/possible/check", "POST /findings/possible/check",
-		"POST /findings/possible/{id}/confirm", "POST /findings/possible/confirm", "POST /findings/possible/checks/{key}/reject", "POST /findings/{id}/identity/reject",
+		"POST /findings/possible/{id}/confirm", "POST /findings/possible/confirm", "POST /findings/possible/checks/{key}/reject", "POST /findings/{id}/identity/reject", "POST /findings/{id}/identity/confirm", "POST /findings/{id}/identity/unconfirm",
 		"GET /findings/review", "POST /findings/review/confirm",
 		"GET /findings/handled",
 		"GET /findings/overview",

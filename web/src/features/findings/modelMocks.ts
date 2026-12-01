@@ -361,7 +361,7 @@ export const modelHandlers = [
       { cause: 'unproved', count: 105, details: [{ detail: 'line_not_stated', count: 61 }, { detail: 'no_proof', count: 44 }] },
       { cause: 'other_distro_silent', count: 31, details: [] },
     ],
-    identity: [{ method: 'stated', lines: 1795 }, { method: 'catalogue', lines: 61 }, { method: 'record', lines: 23 }, { method: 'metadata', lines: 6 }, { method: 'ai', lines: 49 }, { method: 'ai_family', lines: 5 }, { method: 'none', lines: 207 }],
+    identity: [{ method: 'stated', lines: 1795 }, { method: 'catalogue', lines: 61 }, { method: 'record', lines: 23 }, { method: 'confirmed', lines: 2 }, { method: 'metadata', lines: 4 }, { method: 'ai', lines: 49 }, { method: 'ai_family', lines: 5 }, { method: 'none', lines: 207 }],
     no_fix: [],
     unjudged: { installations: 2207, causes: [{ cause: 'identity_none', installations: 188, exploited: 3 }, { cause: 'version_missing', installations: 14, exploited: 0 }, { cause: 'origin_unknown', installations: 5, exploited: 0 }],
       named: [{ software: 'GrafanaOSS', exploited: 'Grafana Labs Grafana', installations: 2 }, { software: 'PHP 8.4 - Non-thread safe', exploited: 'PHP Group PHP', installations: 1 }] },
@@ -415,6 +415,27 @@ export const modelHandlers = [
     patch(ids, (x) => ({ ...x, state: 'handled', resolution: 'not_relevant', via: 'data_corrected', resolved_by: user, resolved_at: at,
       events: [...x.events, event(user, 'handled', { note: `A person said this software is not ${r.identity!.title}.` })] }))
     if (ids.length) audit('findings.ai_identity_rejected', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" is not ${r.identity.title} (${r.identity.vendor}:${r.identity.product}), as the AI chose; applies to every device with it`)
+    return HttpResponse.json({ ok: true })
+  }),
+  // Confirm product: a person says the finding's software line is the product its package metadata names (this line only)
+  http.post(`${API}/findings/:id/identity/confirm`, ({ params }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const r = one(String(params.id))
+    if (r?.identity?.method !== 'metadata') return fail(404, 'not_found', 'This finding does not rest on the product its package metadata names.')
+    if (r.identity.confirmed) return HttpResponse.json({ ok: true })
+    const user = who(), at = nowIso(), id = r.identity
+    patch([r.id], (x) => ({ ...x, identity: { ...id, confirmed: { by: user, at } } }))
+    audit('findings.metadata_identity_confirmed', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" on this device is ${id.title} (${id.vendor}:${id.product}), as its package metadata pointed at; applies to this software line while its package metadata stays the same`)
+    return HttpResponse.json({ ok: true })
+  }),
+  http.post(`${API}/findings/:id/identity/unconfirm`, ({ params }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const r = one(String(params.id))
+    if (r?.identity?.method !== 'metadata') return fail(404, 'not_found', 'This finding does not rest on the product its package metadata names.')
+    if (!r.identity.confirmed) return HttpResponse.json({ ok: true })
+    const id = r.identity
+    patch([r.id], (x) => ({ ...x, identity: { ...id, confirmed: null } }))
+    audit('findings.metadata_identity_unconfirmed', r.id, `${r.cve}: the software "${r.software?.name ?? ''}" on this device is no longer confirmed as ${id.title} (${id.vendor}:${id.product}); its package metadata alone identifies it again`)
     return HttpResponse.json({ ok: true })
   }),
   http.post(`${API}/findings/:id/reopen`, async ({ params, request }) => {

@@ -2709,7 +2709,33 @@ func encodeFindingsPostFindingsIDAppliedResponse(response *FindingsPostFindingsI
 	return nil
 }
 
+func encodeFindingsPostFindingsIDIdentityConfirmResponse(response *FindingsPostFindingsIDIdentityConfirmOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeFindingsPostFindingsIDIdentityRejectResponse(response *FindingsPostFindingsIDIdentityRejectOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeFindingsPostFindingsIDIdentityUnconfirmResponse(response *FindingsPostFindingsIDIdentityUnconfirmOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

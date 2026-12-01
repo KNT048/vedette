@@ -12,7 +12,7 @@
   "loading": "Loading",
   "preparing": {
     "title": "Preparing findings…",
-    "body": "Vedette is building the findings lists for the first time since it started. This page fills in by itself when they are ready; the rest of the app works meanwhile.",
+    "body": "Vedette is building the findings lists after its start. This page fills in by itself; the rest of the app works meanwhile.",
     "progress": "{{done}} of {{total}} lists ready"
   },
   "copy": "Copy",

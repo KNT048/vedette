@@ -24,7 +24,7 @@ import (
 //   - Every list state asked for in the last keptRecent (and the Findings page's own first lists, keptDefaults) keeps its last answer,
 //     in memory and in fnd_reads_kept (across a restart), and is computed again in the background after every change of the
 //     findings (Service.changed: a match pass, a person's action) once the writes are quiet, and after every pull that moved the
-//     feeds (FeedsMoved), whether or not anyone looks. Each new answer replaces the kept one when it is done: a reader never finds
+//     feeds (FeedsMoved) or a device the lists show (DevicesChanged), whether or not anyone looks. Each new answer replaces the kept one when it is done: a reader never finds
 //     the list missing or reads it cold.
 //   - A request whose answer the findings or the feeds changed under waits up to keptFreshWait for its new answer (a person's own
 //     action shows at once), then gets the kept one with stale set; the page asks again until it is there.
@@ -135,21 +135,21 @@ var keptDefaults = []keptDefault{
 
 // keptEntry is one list state's kept answer.
 type keptEntry struct {
-	op    *keptOp
-	args  []byte
-	body  []byte // nil: never computed
-	gen   uint64 // Service.gen and keptReads.feeds when it was computed; staleGen: read back from fnd_reads_kept
-	feeds uint64
-	at    time.Time // when it was computed
-	asked time.Time // the last request for it; zero: a default nobody asked for yet
-	def   bool      // one of keptDefaults: kept without being asked
+	op      *keptOp
+	args    []byte
+	body    []byte // nil: never computed
+	gen     uint64 // Service.gen and keptReads.outside when it was computed; staleGen: read back from fnd_reads_kept
+	outside uint64
+	at      time.Time // when it was computed
+	asked   time.Time // the last request for it; zero: a default nobody asked for yet
+	def     bool      // one of keptDefaults: kept without being asked
 	// what fnd_reads_kept holds of it: its body is the one written (saved), and the request time written
 	saved      bool
 	savedAsked time.Time
 }
 
-func (e *keptEntry) current(gen, feeds uint64) bool {
-	return e.body != nil && e.gen == gen && e.feeds == feeds
+func (e *keptEntry) current(gen, outside uint64) bool {
+	return e.body != nil && e.gen == gen && e.outside == outside
 }
 
 // keptReads holds the kept answers and their background computation.
@@ -158,7 +158,7 @@ type keptReads struct {
 
 	mu          sync.Mutex
 	m           map[string]*keptEntry
-	feeds       uint64        // FeedsMoved calls
+	outside     uint64        // changes of what the lists read outside the findings: FeedsMoved and DevicesChanged calls
 	ready       bool          // a background pass ended: a list state never computed is computed on the request
 	done, total int           // the first pass's progress
 	added       uint64        // list states added since the start: a pass running when one is added goes again
@@ -226,7 +226,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	}
 	e.asked = now
 	switch {
-	case e.current(k.svc.gen.Load(), k.feeds):
+	case e.current(k.svc.gen.Load(), k.outside):
 		body, old := e.body, now.Sub(e.at) >= keptTTL || now.Before(e.at)
 		k.mu.Unlock()
 		if old {
@@ -251,7 +251,7 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 		return nil, false, ErrPreparing{Done: done, Total: total}
 	}
 	k.mu.Unlock()
-	gen, feeds := k.genNow()
+	gen, outside := k.genNow()
 	v, err := op.compute(ctx, k.svc, raw)
 	if err != nil {
 		k.mu.Lock()
@@ -264,19 +264,19 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 	if body, err = json.Marshal(v); err != nil {
 		return nil, false, err
 	}
-	k.put(key, e, body, gen, feeds, now)
+	k.put(key, e, body, gen, outside, now)
 	return body, false, nil
 }
 
-// genNow reads Service.gen and the feed moves before a computation: a change during it leaves the answer stale.
+// genNow reads Service.gen and the outside changes before a computation: a change during it leaves the answer stale.
 func (k *keptReads) genNow() (uint64, uint64) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.svc.gen.Load(), k.feeds
+	return k.svc.gen.Load(), k.outside
 }
 
 // put keeps an answer of e, unless e left the kept set meanwhile.
-func (k *keptReads) put(key string, e *keptEntry, body []byte, gen, feeds uint64, at time.Time) {
+func (k *keptReads) put(key string, e *keptEntry, body []byte, gen, outside uint64, at time.Time) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.m[key] != e {
@@ -285,7 +285,7 @@ func (k *keptReads) put(key string, e *keptEntry, body []byte, gen, feeds uint64
 	if !bytes.Equal(e.body, body) {
 		e.saved = false
 	}
-	e.body, e.gen, e.feeds, e.at = body, gen, feeds, at
+	e.body, e.gen, e.outside, e.at = body, gen, outside, at
 	close(k.landed)
 	k.landed = make(chan struct{})
 }
@@ -313,7 +313,7 @@ func (k *keptReads) waitFresh(ctx context.Context, key string) ([]byte, bool) {
 	for {
 		k.mu.Lock()
 		e, ch := k.m[key], k.landed
-		if e != nil && e.current(k.svc.gen.Load(), k.feeds) {
+		if e != nil && e.current(k.svc.gen.Load(), k.outside) {
 			b := e.body
 			k.mu.Unlock()
 			return b, true
@@ -338,14 +338,15 @@ func (k *keptReads) changed(ctx context.Context) {
 	k.wake(ctx, false)
 }
 
-// feedsMoved counts a pull that moved the feeds: every kept answer is computed again.
-func (k *keptReads) feedsMoved(ctx context.Context) {
+// outsideChanged counts a change of what the lists read outside the findings (a pull, a device's name or state): every kept answer is
+// computed again; urgent: at once, else once such changes are quiet (a scan changes device after device).
+func (k *keptReads) outsideChanged(ctx context.Context, urgent bool) {
 	k.start(ctx)
 	k.mu.Lock()
-	k.feeds++
+	k.outside++
 	k.mu.Unlock()
 	k.asks.Add(1)
-	k.wake(ctx, true)
+	k.wake(ctx, urgent)
 }
 
 // wake makes sure a refresher runs; urgent: a request waits, so no quiet wait. The refresher outlives the request or write that
@@ -414,7 +415,7 @@ func (k *keptReads) pass(ctx context.Context) {
 			delete(k.m, key)
 			continue
 		}
-		if !e.current(gen, k.feeds) || now.Sub(e.at) >= keptTTL || now.Before(e.at) {
+		if !e.current(gen, k.outside) || now.Sub(e.at) >= keptTTL || now.Before(e.at) {
 			todo = append(todo, job{key, e})
 		}
 	}
@@ -424,7 +425,7 @@ func (k *keptReads) pass(ctx context.Context) {
 	}
 	k.mu.Unlock()
 	for _, j := range todo {
-		gen, feeds := k.genNow()
+		gen, outside := k.genNow()
 		at := k.svc.now()
 		cctx, cancel := context.WithTimeout(ctx, keptTimeout)
 		v, err := j.e.op.compute(cctx, k.svc, j.e.args)
@@ -435,7 +436,7 @@ func (k *keptReads) pass(ctx context.Context) {
 		}
 		switch {
 		case err == nil:
-			k.put(j.key, j.e, body, gen, feeds, at)
+			k.put(j.key, j.e, body, gen, outside, at)
 		case refused(err): // the finding of a view is gone, or the filter is refused: the next request says so
 			k.mu.Lock()
 			if k.m[j.key] == j.e {
@@ -582,7 +583,14 @@ func keptRead[T any, P interface {
 
 // FeedsMoved says a pull moved the feeds the lists read (cmd/vedette's warm-reads job, once the feeds' stamps stood still): every
 // kept answer is computed again in the background.
-func (h *FindingHandlers) FeedsMoved(ctx context.Context) { h.kept.feedsMoved(ctx) }
+func (h *FindingHandlers) FeedsMoved(ctx context.Context) { h.kept.outsideChanged(ctx, true) }
+
+// DevicesChanged says a device the lists show changed outside the findings (inventory's events: added, approved, ignored, edited,
+// deleted): every kept answer is computed again once such changes are quiet.
+func (h *FindingHandlers) DevicesChanged(ctx context.Context) {
+	h.watchWrites()
+	h.kept.outsideChanged(ctx, false)
+}
 
 // StartKept reads what a previous run kept and computes the kept answers in the background (at the start, before anyone asks).
 func (h *FindingHandlers) StartKept(ctx context.Context) {

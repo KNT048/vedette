@@ -1524,6 +1524,15 @@ func subscribe(d deps) {
 			return err
 		}))
 	}
+	// The findings lists show devices (their names, whether they are added, ignored): a change of a device has the kept lists computed
+	// again, once such changes are quiet, though no finding changed.
+	for _, name := range []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated, inventory.EventAssetDeleted, inventory.EventAssetApproved,
+		inventory.EventAssetIgnored, inventory.EventAssetUnignored, inventory.EventSoftwareChanged} {
+		d.Bus.Subscribe(name, on("findings", func(ctx context.Context, _ any) error {
+			d.FindingHandlers.DevicesChanged(ctx)
+			return nil
+		}))
+	}
 	// #910, #920: a software change that keeps the exploited-list keys (an agent's version upgrade, a removed row)
 	// sends no match.changed, so the device's "add the version" items and "could not be checked" rows would name the old row until
 	// the hourly reconcile: match it again now.

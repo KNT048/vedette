@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useModuleEnabled, useModules, type ModuleId } from '@/lib/modules'
 import { notOffered } from '@/lib/v1'
-import { ApiError } from '@/lib/api'
+import { ApiError, isPreparing } from '@/lib/api'
 import { InfoTip } from './InfoTip'
 import { PageHeader } from './PageHeader'
 import { Illustration, type IllustrationName } from './Illustration'
@@ -70,10 +70,6 @@ export function Loading({ label }: { label?: string }) {
     </div>
   )
 }
-
-/** The box answers 503 findings_preparing while it computes the findings lists for the first time after a start (S-MIT-1): not an
- *  error, a short wait it says how far along it is. */
-export const isPreparing = (error: unknown): error is ApiError => error instanceof ApiError && error.code === 'findings_preparing'
 
 /** The findings are being prepared: the content area says so with how many lists are ready (its query asks again by itself, the
  *  findings hooks' keptPoll). Only this area waits; the rest of the app works meanwhile. */

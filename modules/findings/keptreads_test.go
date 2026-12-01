@@ -106,9 +106,9 @@ func TestKeptLists_AChangeShowsAtTheNextRequest(t *testing.T) {
 	})
 }
 
-// A pull that moved the feeds (FeedsMoved) has every kept list computed again in the background, with no request: the next request
-// finds the new answer current.
-func TestKeptLists_APullComputesThemAgainUnasked(t *testing.T) {
+// A pull that moved the feeds (FeedsMoved), or a change of a device the lists show (DevicesChanged), has every kept list computed
+// again in the background, with no request: the next request finds the new answer current.
+func TestKeptLists_APullOrADeviceChangeComputesThemAgainUnasked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
 		fh.StartKept(t.Context())
@@ -119,13 +119,36 @@ func TestKeptLists_APullComputesThemAgainUnasked(t *testing.T) {
 		raw, _ := json.Marshal(listArgs{P: Page{Limit: PageDefault}})
 		fh.kept.mu.Lock()
 		kept := fh.kept.m[keptKey(keptDevices, raw)]
-		current := kept != nil && kept.current(e.svc.gen.Load(), fh.kept.feeds)
+		current := kept != nil && kept.current(e.svc.gen.Load(), fh.kept.outside)
 		fh.kept.mu.Unlock()
 		if !current {
 			t.Fatal("after a pull the kept By device answer was not computed again")
 		}
 		if n, stale := mustByDevice(t, fh); n != 0 || stale {
 			t.Fatalf("after a pull: open %d stale %v, want the new 0", n, stale)
+		}
+
+		e.inv.mu.Lock()
+		e.inv.ignored = nil // a person stops ignoring the device: inventory's event, no write of the findings
+		e.inv.mu.Unlock()
+		fh.DevicesChanged(t.Context())
+		synctest.Wait()
+		fh.kept.mu.Lock()
+		current = kept.current(e.svc.gen.Load(), fh.kept.outside)
+		fh.kept.mu.Unlock()
+		if current {
+			t.Fatal("a device's change computed the lists before the changes were quiet")
+		}
+		<-time.After(overviewQuiet) // no other change came: the pass runs
+		synctest.Wait()
+		fh.kept.mu.Lock()
+		current = kept.current(e.svc.gen.Load(), fh.kept.outside)
+		fh.kept.mu.Unlock()
+		if !current {
+			t.Fatal("after a device's change the kept By device answer was not computed again")
+		}
+		if n, stale := mustByDevice(t, fh); n != 1 || stale {
+			t.Fatalf("after a device's change: open %d stale %v, want the new 1", n, stale)
 		}
 	})
 }

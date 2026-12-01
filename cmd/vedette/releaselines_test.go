@@ -86,3 +86,69 @@ func TestMatchSet_CarriesReleaseLinesAndFixBounds(t *testing.T) {
 		t.Errorf("an entry naming no dated product: %+v %+v", v.Releases, v.FixBounds)
 	}
 }
+
+// With NVD's change history read, the match set's fix bound is the day NVD first stated the fixes, not its last modification of the
+// record: the closing gate can then prove a release line first released between the two. A CVE whose history the box has not read
+// keeps the last modification.
+func TestMatchSet_FixBoundFromNVDHistory(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	pub := time.Now().AddDate(0, -1, 0)
+	const widget = "cpe:2.3:a:acme:widget_server:*:*:*:*:*:*:*:*"
+	err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		for _, c := range []string{"CVE-2021-100758", "CVE-2021-100759"} {
+			if err := seedNVD(ctx, tx, c, pub, 5); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET modified = '2026-08-06T05:16:35.427Z' WHERE cve = ?`, c); err != nil {
+				return err
+			}
+			if err := seedRange(ctx, tx, c, widget, "13.10.0", "", "", "13.10.3"); err != nil {
+				return err
+			}
+		}
+		for _, q := range []string{
+			`INSERT INTO feeds_release_line (vendor, product, line, source_id, released) VALUES ('acme', 'widget_server', '14.0', 'endoflife-date', '2021-06-22')`,
+			`INSERT INTO feeds_fix_history (cve, vendor, product, fix, stated_at) VALUES ('CVE-2021-100758', 'acme', 'widget_server', '13.10.3', '2021-04-30T19:37:16.103Z')`,
+			`INSERT INTO feeds_fix_history_read (cve, read_at, fixes, covers) VALUES ('CVE-2021-100758', '2026-11-01T00:00:00.000Z', 'acme|widget_server|13.10.3', '2026-08-06T05:16:35.427Z')`,
+		} {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := findings.Asset{ID: "dev", Name: "app01", Software: []findings.Software{
+		{ID: "w", Display: "Acme Widget Server", Vendor: "Acme", Product: "Widget Server", Version: "14.0.5", Source: "agent"},
+	}}
+	set, err := findingsFeeds{st: fs.Store()}.MatchSet(ctx, findings.NewMatchScope([]findings.Asset{host}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]time.Time{
+		"CVE-2021-100758": time.Date(2021, 4, 30, 19, 37, 16, 103_000_000, time.UTC),
+		"CVE-2021-100759": time.Date(2026, 8, 6, 5, 16, 35, 427_000_000, time.UTC),
+	}
+	seen := 0
+	for _, v := range set {
+		w, ok := want[v.CVE]
+		if !ok {
+			continue
+		}
+		seen++
+		if len(v.FixBounds) != 1 || !v.FixBounds[0].At.Equal(w) || v.FixBounds[0].Origin != findings.RangeNVD {
+			t.Errorf("%s: fix bounds %+v, want %s", v.CVE, v.FixBounds, w)
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("%d of the CVEs in the match set", seen)
+	}
+}

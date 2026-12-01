@@ -314,7 +314,8 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 		basis = communityfeed.BasisInferred
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
-		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record), 300), Steps: []ResearchStep{}, Reader: researchReader}}
+		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record), 300), Steps: []ResearchStep{}, Reader: researchReader,
+		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && st.VendorPage}}}
 	st.Key = st.identity()
 	return st, true
 }

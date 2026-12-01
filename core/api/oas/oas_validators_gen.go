@@ -55139,6 +55139,24 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) Valid
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -55213,6 +55231,39 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) Valid
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}
@@ -57185,6 +57236,27 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.CommunityFound)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community_found",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Findings == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -58598,6 +58670,27 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "cause",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.CommunityFound)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community_found",
 			Error: err,
 		})
 	}
@@ -63362,6 +63455,24 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) Validate() err
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -63436,6 +63547,39 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) Validate() err
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}
@@ -68355,6 +68499,27 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.CommunityFound)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community_found",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Findings == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -71609,6 +71774,24 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) Valid
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -71683,6 +71866,39 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) Valid
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}
@@ -73323,6 +73539,24 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) Validat
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -73397,6 +73631,39 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) Validat
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}
@@ -80820,6 +81087,24 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) Validate() 
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -80894,6 +81179,39 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) Validate() 
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}
@@ -82932,6 +83250,24 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) Validate(
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -83006,6 +83342,39 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) Validate(
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}
@@ -85009,6 +85378,24 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) Validate() 
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.Community.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "community",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Fetch.Validate(); err != nil {
 			return err
 		}
@@ -85083,6 +85470,39 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) Validate() 
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "steps",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           1,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Contributors)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "contributors",
 			Error: err,
 		})
 	}

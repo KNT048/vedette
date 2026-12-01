@@ -334,7 +334,9 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 		// waits for a person in Review AI answers (P-12)
 		if r, ok := readings[q.CheckKey]; ok && q.Detail.Check != nil && (!c.Settled() || c.Stale) {
 			if by, review := lineOutcome(r, *q.Detail.Check); by != nil {
-				if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAIRead, Evidence{Summary: aiReadNote(q, *by), CheckedAt: now}); ok {
+				// a reading the shared feed gave is marked so (Evidence.Community): the lists say "From the community", never "your AI"
+				ev := Evidence{Summary: aiReadNote(q, *by), CheckedAt: now, Community: by.IsCommunity()}
+				if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAIRead, ev); ok {
 					d.Fix = by.fix(*q.Detail.Check) // the fix the quote names, never one the AI only proposed
 					dets[k] = d
 					if review {

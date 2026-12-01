@@ -10,6 +10,10 @@ export const researchOf = (check: PossibleCheck | null | undefined): Research | 
 export const isInferred = (check: PossibleCheck | null | undefined): boolean => researchOf(check)?.detail.basis === 'inferred'
 /** The reading came from the shared research feed (other Vedette boxes), not from this box's own AI. */
 export const isCommunity = (check: PossibleCheck | null | undefined): boolean => researchOf(check)?.detail.mode === 'community'
+/** Who shared a community reading and where its quote is (null for any other reading, and a community reading stored before it was kept). */
+export const communityOf = (check: PossibleCheck | null | undefined) => (isCommunity(check) ? researchOf(check)?.detail.community ?? null : null)
+/** The research other boxes shared was withdrawn from the feed: the answer cannot be confirmed from it. */
+export const isWithdrawn = (check: PossibleCheck | null | undefined): boolean => !!communityOf(check)?.withdrawn
 
 /** Pages the research read: the pages its layers named, or what the box fetched for it, whichever is more. */
 export function pagesRead(r: Research): number {

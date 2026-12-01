@@ -413,6 +413,11 @@ type Evidence struct {
 	// package metadata), that choice: the finding page says "Identified by AI as <title>" or "Identified from package metadata as
 	// <title>" and offers "Not this product". nil for any other finding.
 	Identity *IdentityNote `json:",omitempty"`
+	// Community is, on a finding a reading opened (range origin ai_read), that the reading came from the shared research feed of other
+	// boxes (research mode community, LineStatement.IsCommunity), not from this box's own research: the lists say "From the community"
+	// instead of "Found by your AI". A copy of the reading's mode, set where the reading opens the finding (checked.go) and written
+	// again with the evidence on every match, so it follows the reading the finding stands on now.
+	Community bool `json:",omitempty"`
 	// Held is, on an open finding the match no longer detects that nothing proves gone, the closing gate's cause (GateCause): the
 	// finding stays open and listed until the data detects it again (cleared then), proves it gone, or a person handles it (TrHeld).
 	Held GateCause `json:",omitempty"`

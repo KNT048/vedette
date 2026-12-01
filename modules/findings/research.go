@@ -195,6 +195,20 @@ type ResearchDetail struct {
 	// ReleasedAfterFix is the box's check of a line the vendor's list leaves out, first released after every fix it states: set only
 	// when the reading's "not affected" rests on it (a proposal a person confirms).
 	ReleasedAfterFix *ReleasedAfterFix `json:"released_after_fix,omitempty"`
+	// Community is set only on a reading of the shared research feed (mode community): who shared it and where its quote is. nil
+	// otherwise, and on a community reading stored before it was kept.
+	Community *CommunityResearch `json:"community,omitempty"`
+}
+
+// CommunityResearch is what a reading of the shared research feed says about its source (ResearchDetail.Community): the finding page and
+// Review AI answers show it under "From the community".
+type CommunityResearch struct {
+	Contributors int `json:"contributors"` // how many other boxes shared the item (the feed's count; display only)
+	// VendorDomain: the quote is on a page this box marks as the vendor's own (FetchedPage.Vendor); false for a quote from the CVE record
+	// or from any other site.
+	VendorDomain bool `json:"vendor_domain"`
+	// Withdrawn is when the item left the shared feed (RFC 3339), nil while the feed still carries it.
+	Withdrawn *string `json:"withdrawn"`
 }
 
 func lineResearchOf(a ResearchAnswer) LineResearch {

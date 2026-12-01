@@ -12,7 +12,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Bot, CircleHelp, ExternalLink, MoreHorizontal, ShieldCheck, type LucideIcon } from 'lucide-react'
+import { Bot, CircleHelp, ExternalLink, MoreHorizontal, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { ExpandToggle, ListRow, RowList } from '@/components/common/ListParts'
 import { InfoTip } from '@/components/common/InfoTip'
@@ -36,7 +36,7 @@ import { PAGE_MAX } from './contract'
 import { errMsg } from './errors'
 import { linkLabels } from './links'
 import { DeviceLine, useDeviceRow } from './parts'
-import { pagesRead, researchOf, tokens } from './research'
+import { communityOf, isCommunity, pagesRead, researchOf, tokens } from './research'
 import type { AiIdentity, AnsweredQuestion, DeviceRef, PossibleCheck, PossibleCheckRun, PossibleCounts, PossibleRow, SoftwareRef } from './types'
 
 /** At most this many evidence identities are checked per click (the server's limit). */
@@ -141,15 +141,36 @@ export function AiCheckedBadge({ check }: { check: PossibleCheck }) {
   )
 }
 
-/** "Read by AI from <host>" on a finding the AI's reading of the vendor's statement opened: the reading behind the info icon. Its Reject
- *  is AiReadReject, among the page's actions. */
+/** "From the community": the one chip of a finding or an answer that rests on research other Vedette boxes shared. */
+export function CommunityChip() {
+  const { t } = useTranslation('findings')
+  return <Chip tone="accent" icon={Users} title={t('foundByAi.communityChipTitle')}>{t('review.community')}</Chip>
+}
+
+/** Under a community chip: how many boxes shared the research and whether its quote is on the vendor's own site (said only for a quote on
+ *  a page; one from the CVE record says neither). Nothing for any other reading. */
+export function CommunityMeta({ check }: { check: PossibleCheck }) {
+  const { t } = useTranslation('findings')
+  const c = communityOf(check)
+  if (!c) return null
+  const parts = [t('review.communityBy', { count: c.contributors })]
+  if (check.reading?.host) parts.push(t(c.vendor_domain ? 'review.communityVendor' : 'review.communityOther'))
+  return <span className="text-meta text-muted" data-testid="community-meta">{parts.join(' · ')}</span>
+}
+
+/** "Read by AI from <host>" on a finding the AI's reading of the vendor's statement opened: the reading behind the info icon. A reading
+ *  other Vedette boxes shared says "From the community" instead, with who shared it and where its quote is. Its Reject is AiReadReject,
+ *  among the page's actions. */
 function AiReadBadge({ check }: { check: PossibleCheck }) {
   const { t } = useTranslation('findings')
   const host = check.reading?.host ?? t('possible.chip.theRecord')
+  const community = isCommunity(check)
   return (
-    <span className="inline-flex items-center gap-1" data-testid="ai-read">
-      <Chip tone="accent" icon={Bot} title={check.model ? t('possible.chip.model', { model: check.model }) : undefined}>{t('possible.aiRead', { host })}</Chip>
-      <InfoTip topic={t('possible.aiReadTopic')}><CheckDetails check={check} /></InfoTip>
+    <span className="inline-flex flex-wrap items-center gap-1" data-testid="ai-read">
+      {community ? <CommunityChip />
+        : <Chip tone="accent" icon={Bot} title={check.model ? t('possible.chip.model', { model: check.model }) : undefined}>{t('possible.aiRead', { host })}</Chip>}
+      <InfoTip topic={t(community ? 'possible.communityTopic' : 'possible.aiReadTopic')}><CheckDetails check={check} /></InfoTip>
+      {community ? <CommunityMeta check={check} /> : null}
       {check.rejected ? <span className="text-meta text-muted">{t('possible.chip.readRejected')}</span> : null}
     </span>
   )
@@ -163,13 +184,14 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
   const reject = useRejectProposal()
   if (!check.reading || check.rejected) return null
   const host = check.reading.host ?? t('possible.chip.theRecord')
+  const community = isCommunity(check)
   return (
-    <Button disabled={!roles.operator} title={roles.needOperator} busy={reject.isPending} busyLabel={t('common:busy.saving')}
-      aria-label={t('possible.aiReadReject', { host })}
+    <Button disabled={!roles.operator} title={roles.needOperator ?? (community ? t('foundByAi.communityNotRightHow') : undefined)} busy={reject.isPending} busyLabel={t('common:busy.saving')}
+      aria-label={t(community ? 'possible.communityReject' : 'possible.aiReadReject', { host })}
       onClick={() => reject.mutate({ key: check.key }, {
         onSuccess: () => toast.success(t('possible.aiReadRejected')),
         onError: (e) => toast.error(errMsg(e)),
-      })}>{t('possible.aiReadRejectShort')}</Button>
+      })}>{t(community ? 'possible.communityRejectShort' : 'possible.aiReadRejectShort')}</Button>
   )
 }
 

@@ -475,6 +475,7 @@ type cveRowJS struct {
 	Verification verificationJS `json:"verification"`
 	Held         *heldJS        `json:"held"`
 	AI           bool           `json:"ai"`
+	Community    bool           `json:"community"`
 }
 
 // foundByAI reports whether a finding rests on the AI's reading of the vendor's statement (range origin ai_read): the finding the lists mark
@@ -482,10 +483,17 @@ type cveRowJS struct {
 // marked here.
 func foundByAI(f Finding) bool { return f.RangeOrigin == RangeAIRead }
 
+// foundByCommunity reports whether a finding foundByAI rests on a reading of the shared research feed (Evidence.Community): the lists mark
+// it "From the community", never "Found by your AI"; every rule of an AI reading still applies to it.
+func foundByCommunity(f Finding) bool {
+	return foundByAI(f) && f.Evidence != nil && f.Evidence.Community
+}
+
 // cveRow is one CVE of a list with the status lines its finding's page shows: the reasons of its urgency and how it is known.
 func cveRow(v View) cveRowJS {
 	return cveRowJS{ID: v.Finding.ID, CVE: v.Finding.CVE, Status: v.Status(), Severity: severityJS(v.Severity), Verified: string(v.Finding.Verified),
-		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), Held: heldOf(v.Finding, v.Events), AI: foundByAI(v.Finding)}
+		Check: v.SafeCheck, Urgency: urgencyOf(v), Verification: verificationOf(v.Finding, v.Events), Held: heldOf(v.Finding, v.Events), AI: foundByAI(v.Finding),
+		Community: foundByCommunity(v.Finding)}
 }
 
 type reasonJS struct {

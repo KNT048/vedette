@@ -111,7 +111,7 @@ function FixCardView({ card, rank, same, loading, covered, onHandle }: { card: F
     <ListRow label={t('byFix.step', { n: rank, fix: title })} rank={rank} title={title}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: title }}
       // empty-guard: a fix card exists only for a fix with open findings (at least one)
-      badges={<><StatusBadge code={card.status} /><FixLink fix={card.fix} cve={card.cause} /><AiFoundCount count={card.ai_found} /></>}
+      badges={<><StatusBadge code={card.status} /><FixLink fix={card.fix} cve={card.cause} /><AiFoundCount count={card.ai_found} community={card.community_found} /></>}
       meta={[
         <>
           <span>{t('byFix.counts', { count: card.findings, devices })}</span>

@@ -1,7 +1,7 @@
 // Command vedette-feed builds the shared research feed from what Vedette boxes submit. It runs in the workflow of the public feed
 // repository (github.com/KNT048/vedette-feed), never on a box:
 //
-//	vedette-feed aggregate --submissions DIR --out feed/research.json --summary summary.md
+//	vedette-feed aggregate --submissions DIR [--maintainer DIR] --out feed/research.json [--questions feed/questions.json] --summary summary.md
 //
 // It reads every submission file under DIR (untrusted: keys matched exactly, unknown fields refused, size caps, every item through
 // communityfeed's Item.Validate), reads each cited page once with the box's own guarded page reader and checks each quote with the
@@ -10,6 +10,10 @@
 // domain), holds back opposite verdicts on one release line, and merges the result into the reviewed feed at --out. The feed file
 // is rewritten only when its items change, sorted and with a newer version. The summary at --summary is Markdown for the person
 // who reviews the change.
+//
+// Files under --maintainer are the feed maintainer's own submissions: the only place an item whose quote a person read on the page
+// is accepted (and every item there is accepted as the maintainer's). The questions boxes could not settle are grouped into
+// --questions, most needed first, for the maintainer to research (QuestionsFile); it is rewritten on every run.
 //
 // Bad files, bad items and pages that cannot be read are listed in the summary and never stop the run; it fails only when the
 // reviewed feed cannot be read whole or a file cannot be written.
@@ -27,7 +31,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/knt048/vedette/modules/ai"
+	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 )
 
 func main() {
@@ -42,11 +46,10 @@ func main() {
 	}
 }
 
-var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR --out FILE --summary FILE")
+var errUsage = errors.New("usage: vedette-feed aggregate --submissions DIR [--maintainer DIR] --out FILE [--questions FILE] --summary FILE")
 
 func newAggregator() *aggregator {
-	reader := ai.NewPageReader(ai.PageNetwork{})
-	return &aggregator{read: reader.Read, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
+	return &aggregator{read: evidence.NewReader(), kev: fetchKEV, now: time.Now, hostGap: time.Second, recordGap: 250 * time.Millisecond, workers: 4}
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggregator) error {
@@ -58,6 +61,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	subs := fs.String("submissions", "", "the directory of submission files (the submissions branch's submissions/)")
 	out := fs.String("out", "", "the feed file to read and update (feed/research.json)")
 	summary := fs.String("summary", "", "where to write the Markdown summary for the reviewer")
+	maintainer := fs.String("maintainer", "", "the directory of the maintainer's own submission files (the submissions branch's maintainer/)")
+	questions := fs.String("questions", "", "where to write the open questions (feed/questions.json); not written when empty")
 	maxTime := fs.Duration("max-time", 40*time.Minute, "time for every fetch of the run; pages not read by then are tried on the next run")
 	if err := fs.Parse(args[1:]); err != nil {
 		return errUsage
@@ -65,7 +70,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	if *subs == "" || *out == "" || *summary == "" || fs.NArg() > 0 || *maxTime <= 0 {
 		return errUsage
 	}
-	a.maxTime = *maxTime
+	a.maxTime, a.maintainer = *maxTime, *maintainer
 	rep, feed, err := a.aggregate(ctx, *subs, *out)
 	if err != nil {
 		return err
@@ -75,12 +80,21 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 			return err
 		}
 	}
+	if *questions != "" {
+		data, err := encodeQuestions(rep.questions.file)
+		if err != nil {
+			return err
+		}
+		if err := writeFile(*questions, data); err != nil {
+			return err
+		}
+	}
 	if err := writeFile(*summary, []byte(summaryMarkdown(rep))); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid items, %d rejected; %d new, %d changed, %d held, %d conflicts; version %s\n",
+	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid items, %d rejected; %d new, %d changed, %d held, %d conflicts; version %s; %d open questions\n",
 		rep.subs.files, len(rep.subs.items), len(rep.subs.rejected), len(rep.added), len(rep.updated), len(rep.held), len(rep.conflicts),
-		orNone(rep.newVersion))
+		orNone(rep.newVersion), len(rep.questions.file.Questions))
 	return nil
 }
 

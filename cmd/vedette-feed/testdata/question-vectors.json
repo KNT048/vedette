@@ -1,0 +1,836 @@
+{
+  "description": "Shared test vectors of one question (schema vedette.research.v1, a CVE and product a box could not settle from public evidence): each question is decoded with unknown fields refused at every level, then validated. expect is the relay's verdict; reason is the validation message (not given for a decoding failure).",
+  "vectors": [
+    {
+      "name": "valid question",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause page_unreadable",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "page_unreadable",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause ai_unsure",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "ai_unsure",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause pending_nvd",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "pending_nvd",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "product by package URL only",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "purl": "pkg:npm/lodash"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "product by CPE and package URL",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:a:lodash:lodash",
+          "purl": "pkg:npm/lodash"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "no line (the scheme reads no lines)",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line missing",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line with a space",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "Windows 11 23H2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line_rule 1000",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1000,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "record time with a fraction of a second",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00.123Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "leap day",
+      "expect": "accept",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2028-02-29"
+      }
+    },
+    {
+      "name": "cve in lower case",
+      "expect": "reject",
+      "reason": "cve",
+      "question": {
+        "cve": "cve-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cve missing",
+      "expect": "reject",
+      "reason": "cve",
+      "question": {
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cve with 8 digits",
+      "expect": "reject",
+      "reason": "cve",
+      "question": {
+        "cve": "CVE-2024-12345678",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "no product id",
+      "expect": "reject",
+      "reason": "product: no standard id",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {},
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "product null",
+      "expect": "reject",
+      "reason": "product: no standard id",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": null,
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "product empty ids",
+      "expect": "reject",
+      "reason": "product: no standard id",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "",
+          "purl": ""
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cpe with a version",
+      "expect": "reject",
+      "reason": "product.cpe",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os:10.2.9"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cpe in upper case",
+      "expect": "reject",
+      "reason": "product.cpe",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:PaloAltoNetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "purl with a version",
+      "expect": "reject",
+      "reason": "product.purl",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "purl": "pkg:npm/lodash@4.17.20"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "purl with qualifiers",
+      "expect": "reject",
+      "reason": "product.purl",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "purl": "pkg:npm/lodash?arch=x86"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line with a slash",
+      "expect": "reject",
+      "reason": "line",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2/x",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line of 65 characters",
+      "expect": "reject",
+      "reason": "line",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10000000000000000000000000000000000000000000000000000000000000000",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line starting with a space",
+      "expect": "reject",
+      "reason": "line",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": " 10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line_rule 0",
+      "expect": "reject",
+      "reason": "line_rule",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 0,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line_rule missing",
+      "expect": "reject",
+      "reason": "line_rule",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line_rule 1001",
+      "expect": "reject",
+      "reason": "line_rule",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1001,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "line_rule a string",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": "1",
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause needs_reading (about the box)",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "needs_reading",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause ai_budget (about the box)",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "ai_budget",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause needs_person (about the box)",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "needs_person",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause version_needed (about the box)",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "version_needed",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause identity_unproven (about the box)",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "identity_unproven",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause distro_silent (about the box)",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "distro_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause empty",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "cause in upper case",
+      "expect": "reject",
+      "reason": "cause",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "VENDOR_SILENT",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "record_modified a day only",
+      "expect": "reject",
+      "reason": "record_modified",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "record_modified with an offset",
+      "expect": "reject",
+      "reason": "record_modified",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00+07:00",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "record_modified missing",
+      "expect": "reject",
+      "reason": "record_modified",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "asked_at with a time",
+      "expect": "reject",
+      "reason": "asked_at",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30T08:00:00Z"
+      }
+    },
+    {
+      "name": "asked_at not a day",
+      "expect": "reject",
+      "reason": "asked_at",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-02-30"
+      }
+    },
+    {
+      "name": "asked_at missing",
+      "expect": "reject",
+      "reason": "asked_at",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "the first failing field is reported",
+      "expect": "reject",
+      "reason": "line_rule",
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 0,
+        "cause": "x",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": ""
+      }
+    },
+    {
+      "name": "extra field installed version",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30",
+        "installed_version": "10.2.9"
+      }
+    },
+    {
+      "name": "extra field hostname",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30",
+        "hostname": "fw01"
+      }
+    },
+    {
+      "name": "extra field in product",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
+          "version": "10.2.9"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "an item's field in a question",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30",
+        "verdict": "affected"
+      }
+    },
+    {
+      "name": "key in another case",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30",
+        "CVE": "CVE-2024-3400"
+      },
+      "go_expect": "accept",
+      "note": "Go matches keys case-insensitively; the relay matches them exactly"
+    },
+    {
+      "name": "cause not a string",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": {
+          "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+        },
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": 1,
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "product not an object",
+      "expect": "reject",
+      "decode": true,
+      "question": {
+        "cve": "CVE-2024-3400",
+        "product": "cpe:2.3:o:paloaltonetworks:pan-os",
+        "line": "10.2",
+        "line_rule": 1,
+        "cause": "vendor_silent",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "asked_at": "2026-11-30"
+      }
+    },
+    {
+      "name": "question is an array",
+      "expect": "reject",
+      "decode": true,
+      "question": [
+        {
+          "cve": "CVE-2024-3400",
+          "product": {
+            "cpe": "cpe:2.3:o:paloaltonetworks:pan-os"
+          },
+          "line": "10.2",
+          "line_rule": 1,
+          "cause": "vendor_silent",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "asked_at": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "name": "question is a string",
+      "expect": "reject",
+      "decode": true,
+      "question": "CVE-2024-3400"
+    },
+    {
+      "name": "question is null",
+      "expect": "reject",
+      "reason": "cve",
+      "question": null
+    }
+  ]
+}

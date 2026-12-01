@@ -78,7 +78,8 @@ func addFields(s *shape, t reflect.Type) {
 
 var (
 	itemShape       = shapeOf(reflect.TypeFor[communityfeed.Item]())
-	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "items": {}}}
+	questionShape   = shapeOf(reflect.TypeFor[communityfeed.Question]())
+	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "items": {}, "questions": {}}}
 )
 
 // checkKeys reads one JSON document and refuses a key its shape does not have, in any letter case other than its own (encoding/json
@@ -177,8 +178,10 @@ func decodeStrict(data []byte, v any) error {
 	return nil
 }
 
-// decodeItem reads one item of a submission: its keys exactly the schema's, then Item.Validate.
-func decodeItem(raw json.RawMessage) (communityfeed.Item, error) {
+// decodeItem reads one item of a submission: its keys exactly the schema's, then Item.Validate. A quote a person checked
+// (communityfeed.QuotePerson) is valid only in the maintainer's own files (maintainer): anywhere else it is refused as the relay
+// refuses it, by the first field that fails with quote_check counted as failing.
+func decodeItem(raw json.RawMessage, maintainer bool) (communityfeed.Item, error) {
 	var it communityfeed.Item
 	if err := checkKeys(raw, itemShape); err != nil {
 		return it, err
@@ -186,40 +189,75 @@ func decodeItem(raw json.RawMessage) (communityfeed.Item, error) {
 	if err := decodeStrict(raw, &it); err != nil {
 		return it, err
 	}
-	if err := it.Validate(); err != nil {
-		return it, errors.New(strings.TrimPrefix(err.Error(), communityfeed.ErrInvalid.Error()+": "))
+	check := it
+	if !maintainer && check.QuoteCheck == communityfeed.QuotePerson {
+		check.QuoteCheck = ""
+	}
+	if err := check.Validate(); err != nil {
+		return it, validationError(err)
 	}
 	return it, nil
+}
+
+// decodeQuestion reads one question of a submission: its keys exactly the schema's, then Question.Validate.
+func decodeQuestion(raw json.RawMessage) (communityfeed.Question, error) {
+	var q communityfeed.Question
+	if err := checkKeys(raw, questionShape); err != nil {
+		return q, err
+	}
+	if err := decodeStrict(raw, &q); err != nil {
+		return q, err
+	}
+	if err := q.Validate(); err != nil {
+		return q, validationError(err)
+	}
+	return q, nil
+}
+
+// validationError is a validation failure as the relay names it: the message without the package's prefix.
+func validationError(err error) error {
+	return errors.New(strings.TrimPrefix(err.Error(), communityfeed.ErrInvalid.Error()+": "))
 }
 
 // submitted is one valid item of a submission, with who sent it and when.
 type submitted struct {
 	communityfeed.Item
 	contributor string
+	maintainer  bool   // from the feed maintainer's own files (maintainer/ on the submissions branch), not from the relay
 	month       string // the month of the relay's day directory ("2026-11"): a contributor id is one box only within one month
 	day         string // the relay's day directory ("2026-11-28"), "unknown" outside that layout
 	file        string // the file's path under the submissions directory
 	index       int    // the item's place in the file
 }
 
-// rejection is one file or item that was not read, and why.
+// rejection is one file, item or question that was not read, and why.
 type rejection struct {
-	file   string
-	index  int // -1: the whole file
-	reason string
+	file     string
+	index    int // -1: the whole file
+	question bool
+	reason   string
+}
+
+// asked is one valid question of a submission, with who sent it.
+type asked struct {
+	communityfeed.Question
+	contributor string
+	month       string
 }
 
 // submissions is everything read from the submissions directory.
 type submissions struct {
-	files    int
-	items    []submitted
-	rejected []rejection
-	badFiles int
+	files     int
+	items     []submitted
+	questions []asked
+	rejected  []rejection
+	badFiles  int
 }
 
 // readSubmissions reads every JSON file under dir, in path order. A file or an item that fails is skipped and listed, never fatal;
-// only a directory that cannot be listed at all is an error.
-func readSubmissions(dir string) (submissions, error) {
+// only a directory that cannot be listed at all is an error. maintainer: dir is the feed maintainer's own directory (its items may
+// carry a quote a person checked; its questions are not read).
+func readSubmissions(dir string, maintainer bool) (submissions, error) {
 	var out submissions
 	var paths []string
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -245,14 +283,15 @@ func readSubmissions(dir string) (submissions, error) {
 	for _, p := range paths {
 		out.files++
 		name := rel(dir, p)
-		items, rejected, err := readSubmissionFile(p, name)
+		f, err := readSubmissionFile(p, name, maintainer)
 		if err != nil {
 			out.badFiles++
 			out.rejected = append(out.rejected, rejection{file: name, index: -1, reason: err.Error()})
 			continue
 		}
-		out.items = append(out.items, items...)
-		out.rejected = append(out.rejected, rejected...)
+		out.items = append(out.items, f.items...)
+		out.questions = append(out.questions, f.questions...)
+		out.rejected = append(out.rejected, f.rejected...)
 	}
 	return out, nil
 }
@@ -264,56 +303,76 @@ func rel(dir, p string) string {
 	return filepath.ToSlash(p)
 }
 
-func readSubmissionFile(path, name string) ([]submitted, []rejection, error) {
+// fileContent is what one submission file gave.
+type fileContent struct {
+	items     []submitted
+	questions []asked
+	rejected  []rejection
+}
+
+func readSubmissionFile(path, name string, maintainer bool) (fileContent, error) {
+	var out fileContent
 	f, err := os.Open(path) //nolint:gosec // G304: the path comes from listing the submissions directory the command was given
 	if err != nil {
-		return nil, nil, errors.New("could not be read")
+		return out, errors.New("could not be read")
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, maxSubmissionFile+1))
 	if err != nil {
-		return nil, nil, errors.New("could not be read")
+		return out, errors.New("could not be read")
 	}
 	if len(data) > maxSubmissionFile {
-		return nil, nil, fmt.Errorf("larger than %d bytes", maxSubmissionFile)
+		return out, fmt.Errorf("larger than %d bytes", maxSubmissionFile)
 	}
 	if err := checkKeys(data, submissionShape); err != nil {
-		return nil, nil, err
+		return out, err
 	}
 	var sub struct {
 		Schema      string            `json:"schema"`
 		Contributor string            `json:"contributor"`
 		BoxVersion  string            `json:"box_version"`
 		Items       []json.RawMessage `json:"items"`
+		Questions   []json.RawMessage `json:"questions"`
 	}
 	if err := decodeStrict(data, &sub); err != nil {
-		return nil, nil, err
+		return out, err
 	}
 	switch {
 	case sub.Schema != communityfeed.Schema:
-		return nil, nil, errors.New("schema")
+		return out, errors.New("schema")
 	case !communityfeed.ValidContributor(sub.Contributor):
-		return nil, nil, errors.New("contributor")
+		return out, errors.New("contributor")
 	case !boxVersionRE.MatchString(sub.BoxVersion):
-		return nil, nil, errors.New("box_version")
-	case len(sub.Items) == 0:
-		return nil, nil, errors.New("items: none")
+		return out, errors.New("box_version")
+	case len(sub.Items) == 0 && len(sub.Questions) == 0:
+		return out, errors.New("items: none")
 	case len(sub.Items) > communityfeed.MaxItems:
-		return nil, nil, fmt.Errorf("items: more than %d", communityfeed.MaxItems)
+		return out, fmt.Errorf("items: more than %d", communityfeed.MaxItems)
+	case len(sub.Questions) > communityfeed.MaxQuestions:
+		return out, fmt.Errorf("questions: more than %d", communityfeed.MaxQuestions)
 	}
 	month, day := "unknown", "unknown"
 	if m := dayPathRE.FindStringSubmatch(name); m != nil {
 		month, day = m[1]+"-"+m[2], m[1]+"-"+m[2]+"-"+m[3]
 	}
-	var items []submitted
-	var rejected []rejection
 	for i, raw := range sub.Items {
-		it, err := decodeItem(raw)
+		it, err := decodeItem(raw, maintainer)
 		if err != nil {
-			rejected = append(rejected, rejection{file: name, index: i, reason: err.Error()})
+			out.rejected = append(out.rejected, rejection{file: name, index: i, reason: err.Error()})
 			continue
 		}
-		items = append(items, submitted{Item: it, contributor: sub.Contributor, month: month, day: day, file: name, index: i})
+		out.items = append(out.items, submitted{Item: it, contributor: sub.Contributor, maintainer: maintainer, month: month, day: day, file: name, index: i})
 	}
-	return items, rejected, nil
+	if maintainer {
+		return out, nil // the maintainer answers questions, never asks them
+	}
+	for i, raw := range sub.Questions {
+		q, err := decodeQuestion(raw)
+		if err != nil {
+			out.rejected = append(out.rejected, rejection{file: name, index: i, question: true, reason: err.Error()})
+			continue
+		}
+		out.questions = append(out.questions, asked{Question: q, contributor: sub.Contributor, month: month})
+	}
+	return out, nil
 }

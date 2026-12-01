@@ -91,8 +91,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   steps (`communityShadow`: the line's reading of the shared feed that applies now, and an older one it holds open) and never closes:
   when only it says the version is not affected the finding is held by `community_only` (a person decides;
   `TestCommunity_AFindingOnlySharedResearchCallsNotAffectedStaysHeld`), and the vendor's own page saying the version is affected, its
-  quote found there by this box, holds a close the data would make (`record_conflict`, `communityClash`;
-  `TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose`). Closes Vedette made as `data_corrected` before this rule
+  quote found there by this box (`detail.community.verified`, never the feed's own check), holds a close the data would make
+  (`record_conflict`, `communityClash`; `TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose`). The line and version the shared reading
+  reads are the installation's only when no step states a proof, so it never changes how a step's proof reads the installation
+  (`TestGateAsk_SharedResearchNeverMovesTheSteps`). Closes Vedette made as `data_corrected` before this rule
   (migration 0009 marks them, `Evidence.Recheck`) are asked of the gate once by the next pass that reads their CVE (`TrRecheck`): held
   open again unless the gate proves them gone or their line is gone; a person's reopen of one before that opens it held. "Mark
   patched" on a held finding needs no "anyway" (the data no longer shows the version). The cause is `View.held` and `CveRow.held`

@@ -1326,8 +1326,9 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 // other step they state nothing, and the gate decides from the other steps. A first step that is an identity rule is no decision about
 // this product: undecided with cause identity_rule (identity true). An undecided decision without a proof takes the cause a step
 // stopped at (gateShadow.stop). shared is what the line's readings of the shared research feed state (communityShadow, nil when none):
-// its proofs go beside the steps' (Gate never closes on them), it gives the line and version only where no step states one, and the
-// vendor's own page saying affected blocks (communityClash).
+// its proofs go beside the steps' (Gate never closes on them), its line and version are the installation's only when no step states a
+// proof (so it never changes how a step's proof reads the installation), and the vendor's own page saying affected, read by this box,
+// blocks (communityClash).
 func gateAsk(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow, shared *gateShadow) (d Decision, identity bool, producer string) {
 	if len(gs) == 0 && shared == nil {
 		return d, false, ""
@@ -1353,14 +1354,21 @@ func gateAsk(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow, shared *g
 	}
 	inst := installationOf(a, s, in, gs)
 	if shared != nil {
-		if inst.ReleaseLine == "" {
-			inst.ReleaseLine = shared.line
+		// the line and version as the shared reading reads them never reach a step's proof: they would place the installation where
+		// the steps' own data does not (a feed moving a close). The vendor contradicting itself is judged on them (it only holds), and
+		// they are the installation only when no step states a proof.
+		read := inst
+		if read.ReleaseLine == "" {
+			read.ReleaseLine = shared.line
 		}
-		if shared.ver != "" && inst.Origin.Kind == OriginUpstream && !slices.ContainsFunc(gs, func(g *gateShadow) bool { return g.ver != "" }) {
-			inst.Version = VersionValue{Scheme: cmp.Or(shared.scheme, SchemeGeneric), Raw: shared.ver}
+		if shared.ver != "" && read.Origin.Kind == OriginUpstream && !slices.ContainsFunc(gs, func(g *gateShadow) bool { return g.ver != "" }) {
+			read.Version = VersionValue{Scheme: cmp.Or(shared.scheme, SchemeGeneric), Raw: shared.ver}
+		}
+		if len(ev) == 0 {
+			inst = read
 		}
 		ev = append(ev, shared.proofs...)
-		bl = append(append(bl, shared.blockers...), communityClash(v.CVE, inst, shared.proofs)...)
+		bl = append(append(bl, shared.blockers...), communityClash(v.CVE, read, shared.proofs)...)
 	}
 	d = Gate(v.CVE, inst, ev, bl, v.exploited())
 	if d.State == GateUndecided && d.Cause == CauseNoProof {

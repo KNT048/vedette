@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -23,7 +24,8 @@ func sharedQuill(version string) (LineStatement, CheckID) {
 		Status: StatementFixed, Basis: BasisStated, Introduced: "115.0", FixedIn: "115.12", Quote: "Quillfeather Mail 115.0 through 115.11 is affected; the 115 line is fixed in Quillfeather Mail 115.12.",
 		URL: quillSA, Host: "quillfeather.example", QuoteFound: true, Profile: communityProfile, AskedAt: quillModified,
 		Research: &LineResearch{QuoteCheck: QuoteLive, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: communityfeed.VerdictFixed,
-			Community: &CommunityResearch{Contributors: 2, VendorDomain: true, Feed: "1", Item: "item-1", CPE: "cpe:2.3:a:quillfeather:mail"}}}}
+			Community: &CommunityResearch{Contributors: 2, VendorDomain: true, Verified: true, Feed: "1", Item: "item-1",
+				CPE: "cpe:2.3:a:quillfeather:mail"}}}}
 	return st, CheckID{Product: "quillfeather|mail", Line: version, Version: version, Record: recordHash("stamp-1")}
 }
 
@@ -182,9 +184,15 @@ func TestGate_CommunityVendorQuoteAffectedBlocks(t *testing.T) {
 		blocks bool
 	}{
 		{"the vendor's site, quote found here", func(*LineStatement, *Installation) {}, true},
-		{"the vendor's site, quote in the record digest", func(st *LineStatement, _ *Installation) { st.Research.QuoteCheck = QuoteDigest }, true},
-		{"the feed's word on the quote", func(st *LineStatement, _ *Installation) { st.Research.QuoteCheck = QuoteTool }, false},
-		{"the feed's maintainer read it", func(st *LineStatement, _ *Installation) { st.Research.QuoteCheck = QuotePerson }, false},
+		{"the feed says it found the quote on the page, this box did not read it", func(st *LineStatement, _ *Installation) {
+			st.Research.Detail.Community.Verified = false
+		}, false},
+		{"the feed's tool found the quote", func(st *LineStatement, _ *Installation) {
+			st.Research.QuoteCheck, st.Research.Detail.Community.Verified = QuoteTool, false
+		}, false},
+		{"the feed's maintainer read it", func(st *LineStatement, _ *Installation) {
+			st.Research.QuoteCheck, st.Research.Detail.Community.Verified = QuotePerson, false
+		}, false},
 		{"another site", func(st *LineStatement, _ *Installation) { st.Research.Detail.Community.VendorDomain = false }, false},
 		{"a distribution's build", func(_ *LineStatement, in *Installation) {
 			in.Origin = Origin{Kind: OriginDistro, Distro: "debian", Release: "12"}
@@ -386,10 +394,19 @@ func TestCommunity_AFindingOnlySharedResearchCallsNotAffectedStaysHeld(t *testin
 // make (record_conflict); the feed's word on that quote alone does not, and the data's fix closes the finding as before.
 func TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose(t *testing.T) {
 	t.Parallel()
-	for name, live := range map[string]bool{"quote found on the vendor's site by this box": true, "the feed's word on the quote": false} {
+	for name, c := range map[string]struct {
+		live  bool   // this box reads the page and finds the quote
+		check string // the feed's own quote check
+	}{
+		"quote found on the vendor's site by this box":         {true, communityfeed.QuoteTool},
+		"the feed's tool found the quote":                      {false, communityfeed.QuoteTool},
+		"the feed says it found the quote live, not read here": {false, communityfeed.QuoteLive},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			live := c.live
 			item := quillFeedItem(t, mustShared(t))
+			item.QuoteCheck = c.check
 			b, fc := quillWorld(t, "115.3.5")
 			rec := fc.records[cveQuill]
 			rec.Stamp, rec.Modified = "stamp-1", quillModified
@@ -411,7 +428,7 @@ func TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose(t *testing.T) {
 			if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT quote_check, json_extract(detail, '$.community.vendor_domain') FROM fnd_line_research`).Scan(&check, &vendor); err != nil {
 				t.Fatal(err)
 			}
-			if live != (check == QuoteLive) || !vendor {
+			if want := map[bool]string{true: QuoteLive, false: c.check}[live]; check != want || !vendor {
 				t.Fatalf("setup: quote check %s, vendor domain %v", check, vendor)
 			}
 			// NVD now states a fix on the 115.3 line the version is past: the data alone proves it gone
@@ -440,4 +457,58 @@ func quillOnly(t *testing.T, e *env) Finding {
 		t.Fatalf("findings %+v %v", fs, err)
 	}
 	return fs[0]
+}
+
+// Beside the matcher's steps, the shared reading never changes how a step's proof reads the installation: a step that states no
+// version or line keeps reading the device's own, so a Java line a generic NVD range closes still closes, and a fix stated for a line
+// the steps never placed the installation on still proves nothing, with or without a shared reading in Java's scheme or naming the
+// line (I7 where the gate is asked: same state, same proof).
+func TestGateAsk_SharedResearchNeverMovesTheSteps(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2026-0101"
+	s := Software{ID: "s-java", Display: "Java SE Development Kit 17.0.9", Vendor: "Oracle", Product: "Java SE", Version: "17.0.9", Source: "agent"}
+	a := Asset{ID: "a-1", Name: "app-01", Software: []Software{s}}
+	in := rowInfo(s, a)
+	own := ownProduct(in)
+	sc := productScheme(productKey(s))
+	if sc == nil || own.zero() {
+		t.Fatalf("setup: scheme %v product %+v", sc, own)
+	}
+	iv, ok := sc.Installed("17.0.9", "")
+	javaText, ok2 := vendorText(sc, iv)
+	if !ok || !ok2 {
+		t.Fatal("setup: Java's scheme does not read 17.0.9")
+	}
+	proof := func(vs VersionSet, f Format, says Says) Proof {
+		return Proof{Kind: ProofFixedAt, CVE: cve, Says: says, Src: ProofSource{Format: f, Ref: "row"}, Producer: prodRanges,
+			Scope: Scope{Product: own, Origin: OriginSet{Upstream: true}, Versions: vs, Platform: PlatformSet{Any: true}}}
+	}
+	steps := map[string][]*gateShadow{
+		"a generic range past its fix": {{producer: prodRanges, proofs: []Proof{proof(VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: "17.0.8"}}}, FormatNVDCPE, SaysNotAffected)}}},
+		"a fix on a line no step names": {{producer: prodRanges, proofs: []Proof{proof(VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: "17.0.8"}},
+			Lines: []string{"17"}}, FormatCVE5, SaysNotAffected)}}},
+	}
+	shared := map[string]*gateShadow{
+		"in Java's scheme, not affected": {producer: prodCommunity, line: "17", ver: javaText, scheme: sc.Name,
+			proofs: []Proof{asShared(proof(VersionSet{Scheme: sc.Name, Ranges: []Span{{From: "17.0.8"}}, Lines: []string{"17"}}, 0, SaysNotAffected))}},
+		"in Java's scheme, affected": {producer: prodCommunity, line: "17", ver: javaText, scheme: sc.Name,
+			proofs: []Proof{asShared(proof(VersionSet{Scheme: sc.Name, Every: true, Lines: []string{"17"}}, 0, SaysAffected))}},
+	}
+	v := Vuln{CVE: cve}
+	for sn, gs := range steps {
+		want, _, _ := gateAsk(a, s, in, v, gs, nil)
+		for hn, sh := range shared {
+			got, _, _ := gateAsk(a, s, in, v, gs, sh)
+			if got.State != want.State || !reflect.DeepEqual(got.By, want.By) {
+				t.Errorf("%s, with a shared reading %s: %s by %+v, want %s by %+v", sn, hn, got.State, got.By, want.State, want.By)
+			}
+		}
+	}
+	if d, _, _ := gateAsk(a, s, in, v, steps["a generic range past its fix"], nil); d.State != GateNotAffected {
+		t.Fatalf("setup: the generic range does not close (%s, %s)", d.State, d.Cause)
+	}
+	// alone, the shared reading reads the installation in its own scheme and names its cause
+	if d, _, _ := gateAsk(a, s, in, v, nil, shared["in Java's scheme, not affected"]); d.State != GateUndecided || d.Cause != CauseCommunityOnly {
+		t.Errorf("shared reading alone: %s (%s), want undecided by %s", d.State, d.Cause, CauseCommunityOnly)
+	}
 }

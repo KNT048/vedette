@@ -215,6 +215,9 @@ type CommunityResearch struct {
 	// the item's product id (its vendor and product name the closing gate's scope: communityProofs); Withdrawn is when a later feed no
 	// longer carried that item, or the feed was switched off (zero while it stands). Kept in fnd_line_research.detail only
 	// (storedCommunity): the API never shows them, and a withdrawn reading is never shown at all.
+	// Verified: this box found the quote itself, in the CVE record or on the page it read (QuoteDigest, QuoteLive of its own reading);
+	// false when the item's own quote check stands, whatever it claims.
+	Verified  bool      `json:"-"`
 	Feed      string    `json:"-"`
 	Item      string    `json:"-"`
 	CPE       string    `json:"-"`
@@ -225,6 +228,7 @@ type CommunityResearch struct {
 type storedCommunity struct {
 	Contributors int       `json:"contributors"`
 	VendorDomain bool      `json:"vendor_domain"`
+	Verified     bool      `json:"verified,omitempty"`
 	Feed         string    `json:"feed,omitempty"`
 	Item         string    `json:"item,omitempty"`
 	CPE          string    `json:"cpe,omitempty"`

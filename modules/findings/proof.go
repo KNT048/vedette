@@ -99,7 +99,10 @@ type CommunityRef struct {
 	// VendorDomain: the quote is on a page of a registrable domain the product vendor's own CNA gives (VendorDomains), as this box
 	// computed it when it read the item, never the feed's word; false for a quote from the CVE record.
 	VendorDomain bool
-	QuoteCheck   string // who found the quote: QuoteTool, QuoteDigest or QuoteLive (this box), or QuotePerson (the feed's maintainer)
+	QuoteCheck   string // who found the quote as the reading keeps it: QuoteDigest or QuoteLive, QuoteTool, or QuotePerson (the feed's maintainer)
+	// Verified: this box found the quote itself (in the CVE record or on the page it read); false when only the feed's check stands,
+	// even one that says live or digest
+	Verified bool
 }
 
 // The version schemes a VersionSet and an installation's version are read in.

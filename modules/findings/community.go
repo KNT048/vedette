@@ -633,7 +633,8 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
 		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record, check), 300), Steps: []ResearchStep{}, Reader: researchReader,
-		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && ownDomain(st.Host, domains(id.Product))}}}
+		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && ownDomain(st.Host, domains(id.Product)),
+			Verified: reachable}}}
 	st.Key = st.identity()
 	return st, true
 }
@@ -832,18 +833,20 @@ func communityRef(st LineStatement) *CommunityRef {
 	if c == nil {
 		c = &CommunityResearch{}
 	}
-	return &CommunityRef{Feed: c.Feed, Item: c.Item, Contributors: c.Contributors, VendorDomain: c.VendorDomain, QuoteCheck: st.Research.QuoteCheck}
+	return &CommunityRef{Feed: c.Feed, Item: c.Item, Contributors: c.Contributors, VendorDomain: c.VendorDomain, QuoteCheck: st.Research.QuoteCheck,
+		Verified: c.Verified}
 }
 
 // communityClash is the one case where research other boxes shared holds a pair: an affected statement of format community whose
-// quote this box found itself (QuoteLive, QuoteDigest) on the vendor's own registrable domain (CommunityRef.VendorDomain, computed
-// here), and whose scope contains installation in. The vendor then says this version is affected on its own site, which a "not
-// affected" from other data contradicts: a record conflict (Blocker), which holds and never closes. The feed's word alone (a quote it
-// checked, a site the box did not read) or a page on another site never blocks.
+// quote this box found itself (CommunityRef.Verified: on the page it read, never the feed's own check, whatever it says) on the
+// vendor's own registrable domain (CommunityRef.VendorDomain, computed here), and whose scope contains installation in. The vendor then
+// says this version is affected on its own site, which a "not affected" from other data contradicts: a record conflict (Blocker),
+// which holds and never closes. The feed's word alone (a quote it checked, a page the box did not read) or a page on another site
+// never blocks.
 func communityClash(cve string, in Installation, ps []Proof) []Blocker {
 	for _, p := range ps {
 		c := p.Src.Community
-		if p.Src.Format != FormatCommunity || p.Says != SaysAffected || c == nil || !c.VendorDomain || c.QuoteCheck != QuoteLive && c.QuoteCheck != QuoteDigest {
+		if p.Src.Format != FormatCommunity || p.Says != SaysAffected || c == nil || !c.VendorDomain || !c.Verified {
 			continue
 		}
 		if t, _ := p.Scope.Contains(in); t == Yes {

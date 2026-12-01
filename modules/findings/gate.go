@@ -158,7 +158,7 @@ func belowIntroduced(cve string, in Installation, ev []Proof) bool {
 // never closes: an NVD CPE configuration never states "unaffected" (vulnerable=false is the environment), a range start proves an
 // introduction only where the standard says so (OSV's introduced), and only a person's answer is a person's proof.
 var kindFormats = map[ProofKind][]Format{
-	ProofFixedAt:           {FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource},
+	ProofFixedAt:           {FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource, FormatNVDText},
 	ProofStatedUnaffected:  {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofBeforeIntroduced:  {FormatOSV, FormatCVE5},
 	ProofOtherPlatform:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},

@@ -475,7 +475,8 @@ func TestGate_NoModelFormat(t *testing.T) {
 			continue
 		}
 		switch f.String() {
-		case "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person":
+		case "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person",
+			"nvd_description": // NVD's published description, read by fixed patterns (described.go), never a model's reading
 		default:
 			t.Errorf("format %d (%s) is not one of the published standards or a person", f, f)
 		}

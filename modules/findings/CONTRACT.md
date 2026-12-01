@@ -193,6 +193,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   list past its rows, `eol_line_unlisted` for an older line). A release past every exact release is no candidate only on the vendor's
   complete record (`newerThanListed`). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
   `TestCVE5Status_StoredBeforeTheReRead`.
+- **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
+  by NVD's Oracle rows in the Java scheme; another product by its exact rows of the same major.minor, every one a release the generic
+  order reads), the CVE's NVD description is read with fixed patterns (`DescribedStatements`, from `Vuln.Described`): "<product>
+  <release> and earlier" (also "and prior", "or earlier", "or prior"), the release bound to the product named right before it or before
+  the list of such items it continues, and Oracle's "Supported versions that are affected are <product>: <releases>". The product must
+  be the line's as a catalogue name ("<vendor> <product>", or a product name that starts with its vendor's), and name the line's build
+  when its product has several (`Distribution`: "Oracle Java SE" is not Temurin). A statement of the train at or past the last listed
+  release says a version up to it is affected (a finding, also past the list: CVE-2013-2423's "7 Update 17 and earlier" beside CPEs up to
+  update 15) and a later one is not (a release shipped after the fix contains it): the closing gate reads a fix stated by NVD's
+  description (`FormatNVDText`, `ProofFixedAt` from after that release, in the product's scheme). An affected list names only its own
+  releases. No statement, another product's, two that disagree, one below the list, one whose release does not read, a range or a
+  whole-train row of the train, or a distribution's build: undecided as before. `TestDescribedJudge_Matrix`, `TestDescribedJudge_GateProof`,
+  `TestDescribedStatements_Read`, `TestMatchSet_CarriesDescribedStatements` (cmd/vedette).
 - **M-11 One read model.** `View` is a finding as every place shows it (row, device, line, CVSS; `Service.View` adds history and
   urgency reasons). `StatusOf` is the one status; `DeviceStatusOf` the one device badge. A list row (By device, the device's Findings
   tab, Home's Fix first) carries the same urgency reasons and verification as the finding's own view (`listViews`), so every screen

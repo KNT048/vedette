@@ -697,7 +697,7 @@ func (r lineReading) due(id CheckID, now time.Time) bool {
 	if id.Record != "" && last.RecordHash != id.Record && last.Line == id.Line {
 		return true
 	}
-	if last.Line == id.Line && last.toResearch() {
+	if last.Line == id.Line && (last.toResearch() || last.webBeforeOldRule()) {
 		return true
 	}
 	if last.RejectedBy == "" && last.Status == StatementUnsure && last.Research == nil && now.Sub(last.AskedAt) >= statementRecheck {
@@ -878,6 +878,13 @@ func lineOutcome(r lineReading, id CheckID) (by *LineStatement, review bool) {
 	return nil, false
 }
 
+// webBeforeOldRule says the reading stands on a research of version 4 that went to the web: under version 5 its line is looked at
+// once more, and researched again from the box's own data when its CVE is old and the AI setting keeps old CVEs off the web (checkCVE),
+// else its research version moves on with no call.
+func (st LineStatement) webBeforeOldRule() bool {
+	return st.RejectedBy == "" && st.Research != nil && st.Research.Detail.Reader == 4 && st.Research.Detail.Fallback
+}
+
 // toResearch says the reading is one the previous reader made from the record's first references (no research behind it) that decides
 // nothing: unsure, or its quote was not found. The research engine researches such a line once, by itself (P-12); a previous reading
 // that decides is kept, and a line with a research reading is researched again only when the record or a cited page changes (an unsure
@@ -888,8 +895,9 @@ func (st LineStatement) toResearch() bool {
 	}
 	if st.Research != nil { // a research by an older version is researched once again (researchReader)
 		r := st.Research.Detail.Reader
-		// version 4 adds the later line's release date: of a version-3 research only an answer that opens nothing is asked again
-		return r < 3 || r < researchReader && (st.Status == StatementUnsure || st.Status == StatementNotAffected || !st.QuoteFound)
+		// version 4 adds the later line's release date: of a version-3 research only an answer that opens nothing is asked again;
+		// version 5 redoes only an old CVE's web research, which checkCVE decides (it knows the CVE's age and the setting)
+		return r < 3 || r < 4 && (st.Status == StatementUnsure || st.Status == StatementNotAffected || !st.QuoteFound)
 	}
 	return st.Status == StatementUnsure || !st.QuoteFound
 }

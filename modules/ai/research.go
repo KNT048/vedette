@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -32,7 +33,7 @@ import (
 //     quote up in the text the tools returned, then in the digest, then on a live fetch of the cited page;
 //   - escalation (balanced mode): the strong layer answers again when the quick answer is unsure, of low confidence, "not affected"
 //     without a checked quote and high confidence, or "affected" without a checked quote. Economy mode is the quick layer only,
-//     thorough mode the strong layer only. "Research deeper" is a person asking the strong layer now.
+//     thorough mode the strong layer only.
 //
 // Nothing here decides anything: findings applies the answer (affected with a checked quote opens a finding, not affected waits for a
 // person, unsure stays possible). No device name, address or other customer data is sent: the product, its versions and line, and
@@ -69,17 +70,21 @@ const (
 func QuoteChecked(c string) bool { return c == QuoteTool || c == QuoteDigest || c == QuoteLive }
 
 // The caps of one layer: provider-side searches and page fetches (or the box's page fetches for a profile without web tools), and the
-// text of one fetched page.
+// text of one fetched page. The provider reads the whole conversation again at every step of its own tool loop, so a layer's input
+// tokens grow with the square of its tool uses: a search's results (about 15,000 tokens, which no setting caps) and every page stay in
+// the conversation for each later step. One search finds the vendor's page and one or two fetches read it and its release notes; on
+// a test box a quick layer with 3 searches and 4 pages of 6,000 tokens took up to 451,000 input tokens, these caps keep it near
+// 117,000 at the largest prompt (TestResearch_AWebLayerStaysWithinItsTokenEnvelope).
 type researchCaps struct{ searches, fetches, pageTokens int }
 
 func capsFor(mode, layer string) researchCaps {
 	switch {
 	case layer == LayerStrong:
-		return researchCaps{searches: 5, fetches: 6, pageTokens: 6000}
+		return researchCaps{searches: 2, fetches: 3, pageTokens: 6000}
 	case mode == ResearchEconomy:
-		return researchCaps{searches: 2, fetches: 3, pageTokens: 4000}
+		return researchCaps{searches: 1, fetches: 1, pageTokens: 3000}
 	}
-	return researchCaps{searches: 3, fetches: 4, pageTokens: 6000}
+	return researchCaps{searches: 1, fetches: 2, pageTokens: 4000}
 }
 
 const (
@@ -111,8 +116,15 @@ type ResearchRequest struct {
 	// VendorRows: the record has rows its writer, the vendor, states (a vendor CNA); VendorPage: a page on the vendor's host or tagged
 	// its advisory was read. Without them the research may go to the web (needsWeb).
 	VendorRows, VendorPage bool
-	// Deeper is a person's "Research deeper": the strong layer now, whatever the mode.
-	Deeper bool
+	// Published is the day the CVE was published (zero when unknown): a CVE published before ResearchBoxOnlyBefore is researched from
+	// the digest and the excerpts only.
+	Published time.Time
+	// boxOnly is set by Research for such a CVE: no web tools, no call with them (needsWeb).
+	boxOnly bool
+	// Researched: another release line's research of this CVE went to the web already, and the pages it read are among Pages (findings
+	// shares them): this research does not search and fetch the same sources again, unless its answer rests on the line's own first
+	// release date (needsWeb).
+	Researched bool
 }
 
 // RefExcerpt is one passage findings cut from a page the box read (pagetext.Cut): Source is the page's number in Pages (1-based).
@@ -180,7 +192,8 @@ type ResearchStep struct {
 	ActivityID string `json:"activity_id"`
 	Error      string `json:"error,omitempty"`
 	// Refused are the addresses the model asked fetch_page for that the job's data did not hold (researchRun.allows): not opened.
-	Refused []string `json:"refused,omitempty"`
+	Refused []string  `json:"refused,omitempty"`
+	read    []RefPage // the pages the layer's tools read, with their text (ResearchAnswer.Read)
 }
 
 // ResearchAnswer is the final answer of a research: the verdict of the layer that stands, where its quote was found and the text it was
@@ -198,6 +211,9 @@ type ResearchAnswer struct {
 	// Fallback: a call with web tools ran (the excerpts named nothing and the record has no vendor rows, or the answer was unsure and no
 	// vendor page was read).
 	Fallback bool
+	// Read are the pages the research's tools read, each with its text as the model read it (the provider's web_fetch, or the box's
+	// fetch_page after the customer's hooks): findings hands them to the research of the CVE's other release lines (Researched).
+	Read []RefPage
 }
 
 // needsWeb says a research goes to the web after an answer from the excerpts (v; zero before any; releaseCheck where the box found its
@@ -205,10 +221,13 @@ type ResearchAnswer struct {
 // vendor was read, or the answer says the installed line came after every stated fix and the data holds no dated sentence of the line's
 // first release (the vendor's list is read; the line's release history is only on the web).
 func needsWeb(req ResearchRequest, v ResearchVerdict, releaseCheck string) bool {
+	if req.boxOnly { // an old CVE while the setting holds: the box's own data only, an answer it cannot support stays unsure
+		return false
+	}
 	if v.Ground == GroundReleasedAfterFix && v.Verdict != "affected" && !QuoteChecked(releaseCheck) {
 		return true
 	}
-	if req.VendorRows { // the record holds the vendor's own word: the web adds a third party's, at many times the tokens
+	if req.VendorRows || req.Researched { // the vendor's own word, or the web already read for this CVE: more web is many times the tokens
 		return false
 	}
 	return len(req.Excerpts) == 0 || v.Verdict == "unsure" && !req.VendorPage
@@ -333,21 +352,27 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	if !cveRE.MatchString(req.CVE) || strings.TrimSpace(req.Product) == "" {
 		return ResearchAnswer{}, errors.New("ai: research: invalid request")
 	}
+	if actor == "system" { // the automatic research's share of the hour, checked once: a research that starts runs whole
+		if err := s.researchHourAllowed(ctx); err != nil {
+			return ResearchAnswer{}, err
+		}
+	}
 	// one research of a CVE is one run for the run limit (guards.go): its layers share one meter, so a research that escalates cannot
-	// spend the limit once per layer; a person's "Research deeper" too
+	// spend the limit once per layer
 	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit)
 	mode := s.ResearchMode()
-	if req.Deeper {
-		mode = "deeper"
-	}
 	ans := ResearchAnswer{Mode: mode}
+	if before, at := s.ResearchBoxOnlyBefore(), publishedOrIDYear(req.CVE, req.Published); !before.IsZero() && !at.IsZero() && at.Before(before) {
+		req.boxOnly = true
+		ans.Note = "The CVE was published more than 24 months ago, so it was researched from the box's own data only, with no web search or fetch (Settings, AI assistant)."
+	}
 	_, hasStrong := s.router.SlotProfile(JobResearchCVEs, true)
 	first := LayerQuick
-	if mode == ResearchThorough || mode == "deeper" {
+	if mode == ResearchThorough {
 		first = LayerStrong
 		if !hasStrong {
 			first = LayerQuick
-			ans.Note = "The strong layer needs a second AI profile in Job routing (Research CVEs); the first profile answered."
+			ans.Note = strings.TrimSpace(ans.Note + " " + "The strong layer needs a second AI profile in Job routing (Research CVEs); the first profile answered.")
 		}
 	}
 	v, step, text, err := s.researchLayers(ctx, actor, req, mode, first, &ans)
@@ -357,7 +382,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	ans.take(v, step, text)
 	if mode == ResearchBalanced && needsStrong(v, step.QuoteCheck, step.ReleaseCheck) {
 		if !hasStrong {
-			ans.Note = "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI profile in Job routing (Research CVEs)."
+			ans.Note = strings.TrimSpace(ans.Note + " " + "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI profile in Job routing (Research CVEs).")
 			return ans, nil
 		}
 		v2, step2, text2, err := s.researchLayers(ctx, actor, req, mode, LayerStrong, &ans)
@@ -409,6 +434,12 @@ func stopsResearch(err error) bool {
 }
 
 func (a *ResearchAnswer) add(st ResearchStep) {
+	for _, p := range st.read {
+		if !slices.ContainsFunc(a.Read, func(q RefPage) bool { return q.URL == p.URL }) {
+			a.Read = append(a.Read, p)
+		}
+	}
+	st.read = nil
 	a.Steps = append(a.Steps, st)
 	a.TokensIn += st.TokensIn
 	a.TokensOut += st.TokensOut
@@ -438,6 +469,9 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	}
 	caps := capsFor(mode, layer)
 	web := tools && p.APIStyle == provider.StyleAnthropic
+	if tools && !web { // the box's fetch tool has no search: the layer's searches are pages it may read instead
+		caps.fetches, caps.searches = caps.fetches+caps.searches, 0
+	}
 	var task Instruction = researchTaskExcerpts + researchTraps
 	switch {
 	case !tools:
@@ -476,7 +510,7 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	})
 	step.Model, step.Profile = cmpStr(run.model, p.Model), cmpStr(run.profile, p.Name)
 	step.TokensIn, step.TokensOut, step.Searches, step.Pages = run.usage.InputTokens, run.usage.OutputTokens, run.searches, run.pages
-	step.Refused = run.refused
+	step.Refused, step.read = run.refused, run.read
 	if err != nil {
 		step.Error = researchError(err)
 		return v, step, "", err
@@ -698,6 +732,7 @@ type researchRun struct {
 	// excerpts); hop the links on a page read from one of them. fetch_page opens nothing else (refused, listed in the step).
 	given, hop map[string]bool
 	refused    []string
+	read       []RefPage // the pages the tools read, with their text
 }
 
 // converse runs the layer's conversation through the router's slot of the layer. With provider-side web tools: one request, sent again
@@ -763,6 +798,9 @@ func (r *researchRun) converse(parent context.Context, hooks *HookRunner, prompt
 			fetches -= len(res.Response.Web.Fetched)
 			r.pages = appendPages(r.pages, res.Response.Web.Fetched...)
 			r.texts = append(r.texts, res.Response.Web.Texts...)
+			for _, d := range res.Response.Web.Docs {
+				r.read = append(r.read, RefPage{URL: d.URL, Title: d.Title, Status: "ok", Text: d.Text})
+			}
 			if res.Response.Stop != provider.StopPause {
 				last.Response.Text = answerJSON(res.Response.Text)
 				return merged(), nil
@@ -847,6 +885,7 @@ func (r *researchRun) fetch(ctx context.Context, hooks *HookRunner, prompt Promp
 		r.byURL = map[string]string{}
 	}
 	r.byURL[pg.URL] = sent
+	r.read = append(r.read, RefPage{URL: pg.URL, Title: pg.Title, Status: "ok", Text: sent})
 	return wrapped, false
 }
 
@@ -984,8 +1023,8 @@ func quoteIn(q quoteFolds, texts []string, byLine bool) (string, bool) {
 	return "", false
 }
 
-// The research share of the monthly budget: the automatic research stops once its tokens this month reach it (a person's "Research
-// deeper" is held only by the budget itself).
+// The research share of the monthly budget: the automatic research stops once its tokens this month reach it (a person's Check with
+// AI is held only by the budget itself).
 const (
 	DefaultResearchShare = 50
 	maxResearchShare     = 100
@@ -1040,6 +1079,103 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	}
 	return nil
 }
+
+// researchOldMonths is the age past which a CVE is researched from the box's own data only (Settings.ResearchOldWeb off). On a test box
+// the lines of such CVEs took 5.50M of 7.95M research tokens, 5.22M of it through the web (old advisory pages of 200,000 to 450,000
+// tokens a call), for one decision the box's data could not give.
+const researchOldMonths = 24
+
+// publishedOrIDYear is the day a CVE was published, or, when it is not known, the end of the year its id names (CVE-2015-2590: the end
+// of 2015), so an id whose year ended before the old-CVE day counts as old; zero when neither is known.
+func publishedOrIDYear(cve string, published time.Time) time.Time {
+	if !published.IsZero() {
+		return published
+	}
+	var y int
+	if _, err := fmt.Sscanf(cve, "CVE-%d-", &y); err != nil || y < 1999 {
+		return time.Time{}
+	}
+	return time.Date(y+1, 1, 1, 0, 0, 0, 0, time.UTC)
+}
+
+// ResearchBoxOnlyBefore is the publication day before which a CVE is researched from the box's own digest and excerpts only, with no
+// web tools; zero when the setting lets every CVE use them.
+func (s *Service) ResearchBoxOnlyBefore() time.Time {
+	if s.snap.Load().cfg.ResearchOldWeb {
+		return time.Time{}
+	}
+	return s.cfg.Clock().AddDate(0, -researchOldMonths, 0)
+}
+
+// researchHourShare is the percent of the hourly limit (Settings.HourlyLimit) the automatic research may use in any hour. After a
+// restart its whole queue is due at once: without a share of its own it would spend the hour's limit within minutes and pause every
+// background job (checkHourly). The rest of the hour stays for questions and the other jobs; a person's research is not held by it.
+const researchHourShare = 40
+
+// researchHourAllowed holds the automatic research once the research job's tokens of the last hour reach its share of the hourly limit:
+// 429 rate_limited with retry_after, the seconds until the oldest of them leave the hour and what stays is below the share. The research
+// that starts below the share runs whole, so one hour may pass the share by the researches already running when it is reached (the
+// research worker runs two CVEs at once: at most two researches). No hourly limit: no share.
+func (s *Service) researchHourAllowed(ctx context.Context) error {
+	limit := s.snap.Load().cfg.HourlyLimit
+	if limit <= 0 {
+		return nil
+	}
+	share := max(limit/100*researchHourShare+limit%100*researchHourShare/100, 1)
+	now := s.cfg.Clock()
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT ts, tokens_in + tokens_out FROM ai_activity WHERE job = ? AND ts >= ? ORDER BY ts`,
+		string(JobResearchCVEs), store.FormatTS(now.Add(-time.Hour)))
+	if err != nil {
+		return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	type spent struct {
+		at     time.Time
+		tokens int
+	}
+	var (
+		window []spent
+		used   int
+	)
+	for rows.Next() {
+		var ts string
+		var n int
+		if err := rows.Scan(&ts, &n); err != nil {
+			return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
+		}
+		at, err := time.Parse("2006-01-02T15:04:05.000Z", ts)
+		if err != nil {
+			at = now // a time that cannot be read leaves the hour last
+		}
+		window = append(window, spent{at, n})
+		used = satAdd(used, max(n, 0))
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
+	}
+	if used < share {
+		return nil
+	}
+	free := now.Add(time.Hour)
+	for _, w := range window {
+		if used -= max(w.tokens, 0); used < share {
+			free = w.at.Add(time.Hour)
+			break
+		}
+	}
+	wait := max(int(math.Ceil(free.Sub(now).Seconds())), 1)
+	return researchHourError{apierr.New(http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("The automatic research of CVEs used its share of the hourly AI limit (%d %% of %s tokens), so it waits about %d minutes and leaves the rest of the hour to questions and the other AI jobs. The CVEs waiting for research stay queued.",
+		researchHourShare, number(limit), max(wait/60, 1))).With("retry_after", wait)}
+}
+
+// ErrResearchHour marks the refusal of an automatic research whose share of the hour is used (researchHourAllowed): a 429 rate_limited
+// whose retry_after is the time the research can go on, which the research worker waits instead of its usual rest.
+var ErrResearchHour = errors.New("ai: the automatic research used its share of the hour")
+
+type researchHourError struct{ api *apierr.Error }
+
+func (e researchHourError) Error() string   { return e.api.Error() }
+func (e researchHourError) Unwrap() []error { return []error{e.api, ErrResearchHour} }
 
 // ResearchEstimate is the tokens one research takes in a mode: measured on this box from its last researches when there are enough,
 // else the figure of a trial on real office software.

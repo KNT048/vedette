@@ -31,7 +31,7 @@ import (
 // the new record text or on the cited page: its record identity moves on, no tokens are spent.
 
 // ResearchRequest is one research: one CVE for one release line (Item), with the public record, the pages the box read and the digest
-// findings built from them. Deeper is a person's "Research deeper": the strong layer now.
+// findings built from them.
 type ResearchRequest struct {
 	CVE, Description string
 	Rows             []string
@@ -39,11 +39,15 @@ type ResearchRequest struct {
 	Pages            []FetchedPage
 	Digest           string
 	Platforms        []string // the kinds of devices the line runs on ("workstation, Microsoft Windows 11 Pro"), no names or addresses
-	Deeper           bool
 	// Excerpts are what the AI reads of the pages (researchExcerpts); Pages stay whole for the quote check. VendorRows: the record has
 	// rows its writer, the vendor, states; VendorPage: a page of the vendor was read.
 	Excerpts               []Excerpt
 	VendorRows, VendorPage bool
+	// Published is the day the CVE was published (zero when unknown): the research of an old CVE may keep to the box's own data.
+	Published time.Time
+	// Researched: an earlier line's research of this CVE (a product of the same vendor) went to the web, and the pages it read are among
+	// Pages: this one does not search and fetch the same sources again (checkCVE).
+	Researched bool
 }
 
 // Excerpt is one passage cut from a page the box read: Source is the page's number in ResearchRequest.Pages (1-based).
@@ -133,6 +137,8 @@ type ResearchAnswer struct {
 	FixQuote, FixURL, FixCheck string
 	// Fetch is what the box read for the research (set by findings): the pages, their bytes, and the excerpts' characters.
 	Fetch ResearchFetch
+	// Read are the pages the research's tools read with their text (Status ok): handed to the research of the CVE's next line.
+	Read []FetchedPage
 }
 
 // ResearchFetch is what the box read for one research: the reference pages read, their bytes as received, and the excerpts cut.
@@ -147,7 +153,10 @@ type ResearchFetch struct {
 // 3: http references read as https, no web for a vendor-written record, the shown name with the version.
 // 4: a line first released after every stated fix may be proposed not affected (releasedAfterFix); a reading of 3 that opened nothing
 // is researched once more (toResearch), one that opened a finding stays.
-const researchReader = 4
+// 5: a CVE published more than 24 months ago is researched from the box's own data only (the AI setting, ReadBudget.OldBefore); a line
+// of such a CVE whose earlier research went to the web and still stands as a possible CVE is researched once more under that rule
+// (checkCVE); no other line is researched again for this version.
+const researchReader = 5
 
 // The quote checks of a research (fnd_line_research.quote_check).
 const (
@@ -623,41 +632,6 @@ func (s *Service) openAIFinding(ctx context.Context, q Question, cve string) (st
 		return "", nil
 	}
 	return id, err
-}
-
-// ErrNotResearchable is "Research deeper" on a possible CVE the box cannot research (no check identity, or not possible any more).
-var ErrNotResearchable = &APIError{"not_found", 404, "This possible CVE cannot be researched: it was decided, or Vedette lacks the version it needs."}
-
-// StartResearchDeeper queues the release line of one possible CVE (question id) in front of the research worker's queue, to be
-// researched again with the strong layer now (CheckStatus follows it; a line already queued or being researched is not asked twice).
-// The answer replaces the line's reading like any research.
-func (s *Service) StartResearchDeeper(ctx context.Context, questionID, actor string) (CheckRun, error) {
-	if err := ValidUser(actor); err != nil {
-		return CheckRun{}, err
-	}
-	if _, err := s.CheckStatus(ctx); err != nil {
-		return CheckRun{}, err
-	}
-	unit, err := s.deeperUnit(ctx, questionID)
-	if err != nil {
-		return CheckRun{}, err
-	}
-	s.push([]checkUnit{*unit}, actor)
-	return s.queuedRun(1, actor), nil
-}
-
-// deeperUnit is the unit "Research deeper" researches for the possible CVE of question id: its evidence identity, marked deeper.
-func (s *Service) deeperUnit(ctx context.Context, questionID string) (*checkUnit, error) {
-	items, err := s.possibleItems(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	for _, it := range items {
-		if it.Question.ID == questionID && it.Question.CVE == it.CVE && it.Question.CheckKey != "" && it.Question.Detail.Check != nil && checkable(it.Question) {
-			return &checkUnit{key: it.Question.CheckKey, cve: it.CVE, id: *it.Question.Detail.Check, q: it.Question, devs: []string{it.Question.AssetID}, deeper: true}, nil
-		}
-	}
-	return nil, ErrNotResearchable
 }
 
 // shownNames is the names the devices show the installed software by (QuestionDetail.Software), for the research: only a name that

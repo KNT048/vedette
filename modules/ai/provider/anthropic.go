@@ -216,6 +216,11 @@ func decodeAnthropic(data []byte) (Response, error) {
 					}
 				}
 				collectToolText(c, &res.Web.Texts)
+				if b.Type == "web_fetch_tool_result" && len(res.Web.Docs) < maxToolDocs {
+					if d, ok := fetchedDoc(b.Content); ok {
+						res.Web.Docs = append(res.Web.Docs, d)
+					}
+				}
 			}
 		case "tool_use":
 			in, ok := object(b.Input)
@@ -266,5 +271,32 @@ func collectToolText(x any, out *[]string) {
 	}
 }
 
-// maxToolTexts bounds the texts kept from one response.
-const maxToolTexts = 200
+// maxToolTexts bounds the texts kept from one response; maxToolDocs the fetched documents, maxDocBytes the text of one.
+const (
+	maxToolTexts = 200
+	maxToolDocs  = 20
+	maxDocBytes  = 256 << 10
+)
+
+// fetchedDoc reads the page of a web_fetch result: its address, title and text, when the tool read a text document.
+func fetchedDoc(raw json.RawMessage) (WebDoc, bool) {
+	var r struct {
+		Type    string `json:"type"`
+		URL     string `json:"url"`
+		Content struct {
+			Title  string `json:"title"`
+			Source struct {
+				Type string `json:"type"`
+				Data string `json:"data"`
+			} `json:"source"`
+		} `json:"content"`
+	}
+	if json.Unmarshal(raw, &r) != nil || r.Type != "web_fetch_result" || r.URL == "" || r.Content.Source.Type != "text" || strings.TrimSpace(r.Content.Source.Data) == "" {
+		return WebDoc{}, false
+	}
+	text := r.Content.Source.Data
+	if len(text) > maxDocBytes {
+		text = strings.ToValidUTF8(text[:maxDocBytes], "")
+	}
+	return WebDoc{URL: r.URL, Title: r.Content.Title, Text: text}, true
+}

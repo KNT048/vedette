@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"slices"
@@ -188,25 +189,30 @@ func TestResearchWorker_ShutdownKeepsTheQueue(t *testing.T) {
 	})
 }
 
-// One line is never asked twice at once: a person's "Research deeper" of a line being researched is not queued again, two requests in a
-// row make one call, and no two calls of one CVE run together, whatever is due beside them.
+// One line is never asked twice at once: a person's check of a line being researched is not queued again, two requests in a row make
+// one call, and no two calls of one CVE run together, whatever is due beside them.
 func TestResearchWorker_OneCallPerLineUnderConcurrency(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fc, cves := manyQuill(t, 4)
-		release, releaseDeeper := make(chan struct{}), make(chan struct{})
+		release, releaseSecond := make(chan struct{}), make(chan struct{})
 		var mu sync.Mutex
-		running, most, perCVE, mostPerCVE := 0, 0, map[string]int{}, 0
+		running, most, perCVE, mostPerCVE, firstCalls := 0, 0, map[string]int{}, 0, 0
 		fc.tick = func(_ context.Context, req ResearchRequest) error {
 			mu.Lock()
 			running++
 			perCVE[req.CVE]++
 			most, mostPerCVE = max(most, running), max(mostPerCVE, perCVE[req.CVE])
+			n := 0
+			if req.CVE == cves[0] {
+				firstCalls++
+				n = firstCalls
+			}
 			mu.Unlock()
-			switch {
-			case req.CVE == cves[0] && !req.Deeper:
+			switch n {
+			case 1:
 				<-release
-			case req.CVE == cves[0]:
-				<-releaseDeeper // the deeper research runs while the second request arrives: queued or in flight, never done yet
+			case 2:
+				<-releaseSecond // the second research runs while the second request arrives: queued or in flight, never done yet
 			}
 			mu.Lock()
 			running--
@@ -216,12 +222,25 @@ func TestResearchWorker_OneCallPerLineUnderConcurrency(t *testing.T) {
 		}
 		stop := startWorker(t, e)
 		defer stop()
-		synctest.Wait() // cves[0] is being researched; the others went on beside it
-		q := possibleOf(t, e, cves[0]).Question.ID
-		for range 2 {
-			if _, err := e.svc.StartResearchDeeper(t.Context(), q, "ana@example.com"); err != nil {
+		synctest.Wait()                // cves[0] is being researched; the others went on beside it
+		unitOf := func() []checkUnit { // the line of cves[0] as a person's check queues it
+			items, err := e.svc.possibleItems(t.Context(), "")
+			if err != nil {
 				t.Fatal(err)
 			}
+			var out []checkUnit
+			for _, u := range e.svc.unitsToCheck(t.Context(), items) {
+				if u.cve == cves[0] {
+					out = append(out, u)
+				}
+			}
+			if len(out) == 0 {
+				t.Fatal("no unit of the line")
+			}
+			return out
+		}
+		for range 2 {
+			e.svc.push(unitOf(), "ana@example.com")
 		}
 		synctest.Wait()
 		close(release)
@@ -237,13 +256,18 @@ func TestResearchWorker_OneCallPerLineUnderConcurrency(t *testing.T) {
 		if n := count(); n != 1 {
 			t.Errorf("%d calls for %s while it was being researched, want 1", n, cves[0])
 		}
-		for range 2 { // not in flight now: two requests in a row are one call
-			if _, err := e.svc.StartResearchDeeper(t.Context(), q, "ana@example.com"); err != nil {
-				t.Fatal(err)
-			}
+		// not in flight now: two requests in a row are one call (the line's reading made one of an older version, so it is due again)
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(t.Context(), `UPDATE fnd_line_research SET detail = json_set(detail, '$.reader', 2)`)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			e.svc.push(unitOf(), "ana@example.com")
 		}
 		synctest.Wait()
-		close(releaseDeeper)
+		close(releaseSecond)
 		synctest.Wait()
 		if n := count(); n != 2 {
 			t.Errorf("%d calls for %s after two requests in a row, want 2", n, cves[0])
@@ -369,6 +393,76 @@ func TestResearchWorker_APersonsQueueStopsAtTheBudget(t *testing.T) {
 		}
 		if e.svc.hasPushed() {
 			t.Error("the person's queue is still waiting after the stop")
+		}
+	})
+}
+
+// A stop that names when the AI can be asked again (the automatic research's share of the hour used up) rests the worker only that
+// long, not the whole researchPause: no line is dropped, the queue goes on once the time comes.
+func TestResearchWorker_AStopWithARetryTimeRestsOnlyThatLong(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fc, cves := manyQuill(t, 5)
+		fc.stop = &CheckStop{Reason: "The automatic research used its share of the hourly AI limit.", RetryAfter: 10 * time.Minute}
+		stop := startWorker(t, e)
+		defer stop()
+		synctest.Wait()
+		calls := len(researchedCVEs(fc))
+		if calls == 0 || calls > researchParallel {
+			t.Fatalf("%d calls, want at most the %d in flight", calls, researchParallel)
+		}
+		fc.mu.Lock()
+		fc.stop = nil
+		fc.mu.Unlock()
+		*e.clock = e.clock.Add(9 * time.Minute)
+		e.svc.wakeResearch()
+		synctest.Wait()
+		if n := len(researchedCVEs(fc)); n != calls {
+			t.Fatalf("%d calls before the retry time, want %d", n, calls)
+		}
+		*e.clock = e.clock.Add(2 * time.Minute)
+		e.svc.wakeResearch()
+		synctest.Wait()
+		got := researchedCVEs(fc)
+		for _, c := range cves {
+			if !slices.Contains(got, c) {
+				t.Errorf("%s was not researched after the retry time: %v", c, got)
+			}
+		}
+	})
+}
+
+// The automatic research's share of the hour holds the automatic research only: a person's request queued while it stops (Check with
+// AI pressed while both slots were busy) is kept and runs at once, while the automatic research rests.
+func TestResearchWorker_TheHoursShareKeepsAPersonsQueue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fc, cves := manyQuill(t, 5)
+		items, err := e.svc.possibleItems(t.Context(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mine []checkUnit
+		for _, u := range e.svc.unitsToCheck(t.Context(), items) {
+			if u.cve == cves[4] {
+				mine = append(mine, u)
+			}
+		}
+		if len(mine) == 0 {
+			t.Fatal("no unit of the last CVE")
+		}
+		var once sync.Once
+		fc.tick = func(context.Context, ResearchRequest) error { // a person asks while the automatic calls are in flight
+			once.Do(func() { e.svc.push(mine, "ana@example.com") })
+			return nil
+		}
+		fc.stopAuto = &CheckStop{Reason: "The automatic research used its share of the hourly AI limit.", RetryAfter: 30 * time.Minute}
+		stop := startWorker(t, e)
+		defer stop()
+		synctest.Wait()
+		if got := researchedCVEs(fc); !slices.Contains(got, cves[4]) {
+			t.Errorf("the person's request was dropped at the hour's stop: researched %v", got)
+		}
+		if n := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cves[4] + `'`); n != 1 {
+			t.Errorf("%d readings of the person's line, want 1", n)
 		}
 	})
 }

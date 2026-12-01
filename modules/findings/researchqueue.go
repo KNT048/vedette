@@ -10,8 +10,8 @@ import (
 
 // The research queue (P-12): one background worker (ResearchWorker, the module's "research" job) works through the possible CVEs
 // that are due, as soon as they are, with researchParallel CVEs at once, instead of a run after each hourly match. Its queue is the
-// database's state (what is due is read again after each pass), so nothing is lost on a restart; a person's check or "Research
-// deeper" goes in front (pushed), and a match that leaves new work wakes it.
+// database's state (what is due is read again after each pass), so nothing is lost on a restart; a person's check goes in front
+// (pushed), and a match that leaves new work wakes it.
 const (
 	researchParallel = 2 // CVEs researched at once (each its own lines in turn); a constant, not a setting
 	// researchSettle is how long the worker leaves a check key it has just taken, whatever the result: a key whose state a pass does

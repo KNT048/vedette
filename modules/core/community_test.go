@@ -179,6 +179,7 @@ func TestCommunity_NoRelayNothingIsSent(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{"", `{"community_share":true}`, `{"community_share":false,"community_relay":"https://example.com"}`} {
 		e := newCommunityEnv(t, p)
+		e.m.ExportSetBuiltInRelay("") // a release with no relay built in
 		if err := e.m.Share(t.Context()); err != nil {
 			t.Fatal(err)
 		}

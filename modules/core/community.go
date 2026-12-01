@@ -44,7 +44,7 @@ const DefaultFeedBase = "https://github.com/KNT048/vedette-feed/releases/latest/
 
 // DefaultRelayURL is the relay built into this version (PRIVACY.md flow 17): where a box whose sharing switch is on sends while no
 // administrator has set another address. "" ships none, and then nothing is sent. It must be RelayURL's canonical form (a test checks).
-const DefaultRelayURL = ""
+const DefaultRelayURL = "https://vedette-feed-relay.vedette-feed.workers.dev"
 
 // keyCommunity is the core_setting key of the feed's state: the contributor id, what was sent, the last submission and the last feed.
 const keyCommunity = "core_community"

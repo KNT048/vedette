@@ -232,10 +232,11 @@ type submitted struct {
 
 // rejection is one file, item or question that was not read, and why.
 type rejection struct {
-	file     string
-	index    int // -1: the whole file
-	question bool
-	reason   string
+	file       string
+	index      int // -1: the whole file
+	question   bool
+	withdrawal bool
+	reason     string
 }
 
 // asked is one valid question of a submission, with who sent it.
@@ -247,16 +248,17 @@ type asked struct {
 
 // submissions is everything read from the submissions directory.
 type submissions struct {
-	files     int
-	items     []submitted
-	questions []asked
-	rejected  []rejection
-	badFiles  int
+	files       int
+	items       []submitted
+	questions   []asked
+	withdrawals []*withdrawal // from the maintainer's directory only
+	rejected    []rejection
+	badFiles    int
 }
 
 // readSubmissions reads every JSON file under dir, in path order. A file or an item that fails is skipped and listed, never fatal;
 // only a directory that cannot be listed at all is an error. maintainer: dir is the feed maintainer's own directory (its items may
-// carry a quote a person checked; its questions are not read).
+// carry a quote a person checked; its questions are not read; only there a file may be a withdrawal file, WithdrawalSchema).
 func readSubmissions(dir string, maintainer bool) (submissions, error) {
 	var out submissions
 	var paths []string
@@ -291,6 +293,7 @@ func readSubmissions(dir string, maintainer bool) (submissions, error) {
 		}
 		out.items = append(out.items, f.items...)
 		out.questions = append(out.questions, f.questions...)
+		out.withdrawals = append(out.withdrawals, f.withdrawals...)
 		out.rejected = append(out.rejected, f.rejected...)
 	}
 	return out, nil
@@ -305,9 +308,10 @@ func rel(dir, p string) string {
 
 // fileContent is what one submission file gave.
 type fileContent struct {
-	items     []submitted
-	questions []asked
-	rejected  []rejection
+	items       []submitted
+	questions   []asked
+	withdrawals []*withdrawal
+	rejected    []rejection
 }
 
 func readSubmissionFile(path, name string, maintainer bool) (fileContent, error) {
@@ -323,6 +327,15 @@ func readSubmissionFile(path, name string, maintainer bool) (fileContent, error)
 	}
 	if len(data) > maxSubmissionFile {
 		return out, fmt.Errorf("larger than %d bytes", maxSubmissionFile)
+	}
+	var head struct {
+		Schema string `json:"schema"`
+	}
+	if json.Unmarshal(data, &head) == nil && head.Schema == WithdrawalSchema { // the keys are checked exactly next
+		if !maintainer {
+			return out, errors.New("a withdrawal is read only from the maintainer's own files")
+		}
+		return readWithdrawalFile(data, name)
 	}
 	if err := checkKeys(data, submissionShape); err != nil {
 		return out, err

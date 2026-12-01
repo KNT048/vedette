@@ -12,7 +12,8 @@
 // who reviews the change.
 //
 // Files under --maintainer are the feed maintainer's own submissions: the only place an item whose quote a person read on the page
-// is accepted (and every item there is accepted as the maintainer's). The questions boxes could not settle are grouped into
+// is accepted (and every item there is accepted as the maintainer's), and the only place a published item is withdrawn (a file of
+// WithdrawalSchema: the item leaves the feed and boxes that send it again are held back). The questions boxes could not settle are grouped into
 // --questions, most needed first, for the maintainer to research (QuestionsFile); it is rewritten on every run.
 //
 // Bad files, bad items and pages that cannot be read are listed in the summary and never stop the run; it fails only when the
@@ -92,8 +93,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 	if err := writeFile(*summary, []byte(summaryMarkdown(rep))); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid items, %d rejected; %d new, %d changed, %d held, %d conflicts; version %s; %d open questions\n",
-		rep.subs.files, len(rep.subs.items), len(rep.subs.rejected), len(rep.added), len(rep.updated), len(rep.held), len(rep.conflicts),
+	_, _ = fmt.Fprintf(stdout, "vedette-feed: %d files, %d valid items, %d rejected; %d new, %d changed, %d withdrawn, %d held, %d conflicts; version %s; %d open questions\n",
+		rep.subs.files, len(rep.subs.items), len(rep.subs.rejected), len(rep.added), len(rep.updated), len(rep.withdrawn), len(rep.held), len(rep.conflicts),
 		orNone(rep.newVersion), len(rep.questions.file.Questions))
 	return nil
 }

@@ -80,10 +80,15 @@ func statementKey(cve, product, line, record, page string) string {
 // identity is the key a reading is stored under: its line, the CVE record and the cited page (statementKey), and what it states (its
 // status, bounds and basis, and whether the box found its quote). Two different answers read from the same record and page are two readings, so a newer answer never
 // overwrites the older one that opened a finding (lineStore decides which older ones stay); the same answer again is the same reading,
-// which keeps a person's rejection.
+// which keeps a person's rejection. A reading of the shared feed is never the box's own reading of the same page: it has its own key,
+// so it never overwrites the box's own reading (and its withdrawal never takes that reading with it).
 func (st LineStatement) identity() string {
-	return hashHex("ls2\x1f" + statementKey(st.CVE, st.Product, st.Line, st.RecordHash, st.PageHash) + "\x1f" + st.Status + "\x1f" + st.Introduced + "\x1f" +
+	id := hashHex("ls2\x1f" + statementKey(st.CVE, st.Product, st.Line, st.RecordHash, st.PageHash) + "\x1f" + st.Status + "\x1f" + st.Introduced + "\x1f" +
 		st.FixedIn + "\x1f" + st.Last + "\x1f" + cmpNonEmpty(st.Basis, BasisStated) + "\x1f" + strconv.FormatBool(st.QuoteFound))
+	if st.IsCommunity() {
+		return hashHex("ls2c\x1f" + id)
+	}
+	return id
 }
 
 // recordHash is the identity of a CVE record's stamp (Vuln.Stamp) as a reading is keyed by it, and of what the reading reads of the
@@ -864,12 +869,13 @@ func statementsWhere(ctx context.Context, q querier, where string, args ...any) 
 // before st is written. A newer reading keeps the older ones that called the line affected with a found quote (the finding they opened
 // stays until a person confirms the newer answer: lineReading.held), also behind a newer "affected" whose bounds may leave a version
 // out; only a newer one stating the same status and bounds with a quote the box found replaces them. A reading the shared feed
-// withdrew holds nothing open and goes. Rejected readings stay: a person's
+// withdrew holds nothing open and goes; a reading of the shared feed never drops one the box made itself. Rejected readings stay: a person's
 // rejection covers the readings that say the same (coveredBy).
 func lineStore(line []LineStatement, st LineStatement) (drop []string) {
 	for _, o := range line {
-		keep := o.RejectedBy != "" || o.Key == st.Key || statusSide(o.Status) == StatementAffected && o.QuoteFound && !o.withdrawn() &&
-			(!st.QuoteFound || o.Status != st.Status || o.FixedIn != st.FixedIn || o.Last != st.Last || o.Introduced != st.Introduced)
+		keep := o.RejectedBy != "" || o.Key == st.Key || st.IsCommunity() && !o.IsCommunity() ||
+			statusSide(o.Status) == StatementAffected && o.QuoteFound && !o.withdrawn() &&
+				(!st.QuoteFound || o.Status != st.Status || o.FixedIn != st.FixedIn || o.Last != st.Last || o.Introduced != st.Introduced)
 		if !keep {
 			drop = append(drop, o.Key)
 		}

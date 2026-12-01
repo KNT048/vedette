@@ -145,7 +145,9 @@ func (s *Service) ApplyCommunity(ctx context.Context) (int, error) {
 //  1. the stored shared readings whose item idx no longer carries are found (to withdraw), and those whose item is back;
 //  2. the due lines are read from idx: the possible CVEs, and the lines whose finding stands on a reading to withdraw (noteShared),
 //     each read as if that reading were gone, so a corrected item that still speaks for the line is its new reading;
-//  3. the new readings are stored, then the withdrawals marked in one write (by item, so a new reading is never marked);
+//  3. the new readings are stored, then the withdrawals marked in one write (by item, so a new reading is never marked); a CVE whose
+//     record could not be read or whose readings could not be stored keeps its readings this pass while the feed still has an item
+//     of it (the next pass reads the correction first);
 //  4. every device of a CVE that changed is matched once: a finding only a withdrawn reading opened ends as shared_research_withdrawn
 //     (goneVia), and a line no longer read from the feed is due for research here.
 func (s *Service) applyCommunity(ctx context.Context, idx *communityIndex) (int, error) {
@@ -166,19 +168,20 @@ func (s *Service) applyCommunity(ctx context.Context, idx *communityIndex) (int,
 	devices := map[string]bool{}
 	read := 0
 	var readErr error
+	var held map[string]bool
 	switch {
 	case len(idx.byCVE) == 0:
 	case s.cfg.Checker == nil:
 		readErr = errNoChecker // nothing can be read from the feed here: the withdrawals still apply
 	default:
-		if read, readErr = s.readCommunity(ctx, idx, gone, goneCVEs, devices); readErr != nil {
+		if read, held, readErr = s.readCommunity(ctx, idx, gone, goneCVEs, devices); readErr != nil {
 			return read, readErr // the next pass withdraws, once a corrected item can be read first
 		}
 	}
 	if ctx.Err() != nil {
 		return read, ctx.Err()
 	}
-	changed, err := s.markShared(ctx, idx)
+	changed, err := s.markShared(ctx, idx, held)
 	if err != nil {
 		return read, err
 	}
@@ -201,11 +204,14 @@ func (s *Service) applyCommunity(ctx context.Context, idx *communityIndex) (int,
 }
 
 // readCommunity makes and stores the readings idx gives the due lines (applyCommunity step 2 and 3), the stored readings of gone
-// left out, and adds the devices to match again; it returns how many lines it read.
-func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone map[string]bool, goneCVEs []string, devices map[string]bool) (int, error) {
+// left out, and adds the devices to match again; it returns how many lines it read and the CVEs whose record could not be read or
+// whose readings could not be stored (held: none of their readings is withdrawn this pass).
+func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone map[string]bool, goneCVEs []string, devices map[string]bool) (int,
+	map[string]bool, error) {
+	held := map[string]bool{}
 	items, err := s.possibleItems(ctx, "")
 	if err != nil {
-		return 0, err
+		return 0, held, err
 	}
 	items = slices.DeleteFunc(items, func(it PossibleItem) bool { return len(idx.byCVE[it.CVE]) == 0 })
 	units := checkUnits(items, nil)
@@ -230,11 +236,12 @@ func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone m
 	read := 0
 	for _, cve := range cves {
 		if ctx.Err() != nil {
-			return read, ctx.Err()
+			return read, held, ctx.Err()
 		}
-		readings, devs, err := s.communityCVE(ctx, cve, byCVE[cve], gone)
+		readings, devs, err := s.communityCVE(ctx, idx, cve, byCVE[cve], gone)
 		if err != nil {
 			s.cfg.Log.WarnContext(ctx, "findings: reading the shared research of a CVE failed", "cve", cve, "error", err)
+			held[cve] = true
 			continue
 		}
 		if len(readings) == 0 {
@@ -243,6 +250,7 @@ func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone m
 		if err := s.storeChecks(ctx, nil, readings, nil, nil, nil); err != nil {
 			// one CVE's readings that cannot be stored never hold back the others: the next pass tries it again
 			s.cfg.Log.WarnContext(ctx, "findings: storing the shared research of a CVE failed", "cve", cve, "error", err)
+			held[cve] = true
 			continue
 		}
 		read += len(readings)
@@ -257,7 +265,7 @@ func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone m
 			devices[d] = true
 		}
 	}
-	return read, nil
+	return read, held, nil
 }
 
 // standingUnits is the lines of the CVEs whose finding stands on a reading of the shared feed, as the devices' last match noted them
@@ -325,15 +333,28 @@ func sharedFindingDevices(ctx context.Context, q querier, cves []string) ([]stri
 	return out, rows.Err()
 }
 
-// sharedReading is one stored reading of the shared feed as the withdrawal reads it: its key, CVE and community part.
-type sharedReading struct {
-	key, cve string
-	mark     CommunityResearch
+// carries says a reading may be stored under the feed idx: the box's own reading always; a reading of the shared feed only while idx
+// carries the item it was read from (a reading made from a feed that was replaced meanwhile would stand on withdrawn research).
+func (idx *communityIndex) carries(st LineStatement) bool {
+	if !st.IsCommunity() {
+		return true
+	}
+	return idx != nil && st.Research.Detail.Community != nil && idx.keys[st.Research.Detail.Community.Item]
 }
 
-// out says the feed idx no longer carries the item the reading was read from (a reading that kept no item is never shown to stand).
+// sharedReading is one stored reading of the shared feed as the withdrawal reads it: its key, CVE and community part.
+type sharedReading struct {
+	key, cve, product string
+	mark              CommunityResearch
+}
+
+// out says the feed idx no longer carries the item the reading was read from. A reading stored before readings kept their item
+// stands while idx has an item of the same CVE and product (it cannot tell which), and goes with the last of them.
 func (r sharedReading) out(idx *communityIndex) bool {
-	return r.mark.Item == "" || !idx.keys[r.mark.Item]
+	if r.mark.Item != "" {
+		return !idx.keys[r.mark.Item]
+	}
+	return !slices.ContainsFunc(idx.byCVE[r.cve], func(it communityfeed.FeedItem) bool { return cpeNames(it.Product.CPE, r.product) })
 }
 
 // sharedStored is every stored reading of the shared feed.
@@ -342,7 +363,7 @@ func (s *Service) sharedStored(ctx context.Context) ([]sharedReading, error) {
 }
 
 func sharedReadingsOf(ctx context.Context, q querier) ([]sharedReading, error) {
-	rows, err := q.QueryContext(ctx, `SELECT s.statement_key, s.cve, ifnull(json_extract(r.detail, '$.community'), '{}') FROM fnd_line_research r
+	rows, err := q.QueryContext(ctx, `SELECT s.statement_key, s.cve, s.product_key, ifnull(json_extract(r.detail, '$.community'), '{}') FROM fnd_line_research r
 		JOIN fnd_line_statement s ON s.statement_key = r.statement_key WHERE json_extract(r.detail, '$.mode') = ? ORDER BY s.statement_key`, ModeCommunity)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the shared readings: %w", err)
@@ -352,7 +373,7 @@ func sharedReadingsOf(ctx context.Context, q querier) ([]sharedReading, error) {
 	for rows.Next() {
 		var r sharedReading
 		var mark string
-		if err := rows.Scan(&r.key, &r.cve, &mark); err != nil {
+		if err := rows.Scan(&r.key, &r.cve, &r.product, &mark); err != nil {
 			return nil, fmt.Errorf("findings: reading the shared readings: %w", err)
 		}
 		if err := json.Unmarshal([]byte(mark), &r.mark); err != nil {
@@ -366,7 +387,7 @@ func sharedReadingsOf(ctx context.Context, q querier) ([]sharedReading, error) {
 // markShared writes, in one write, which stored readings of the shared feed stand under the feed idx: a reading whose item idx no
 // longer carries is marked withdrawn (once: the first time stays), one whose item is back loses the mark. It returns the CVEs whose
 // readings changed.
-func (s *Service) markShared(ctx context.Context, idx *communityIndex) ([]string, error) {
+func (s *Service) markShared(ctx context.Context, idx *communityIndex, held map[string]bool) ([]string, error) {
 	var changed []string
 	now := s.now()
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
@@ -377,8 +398,8 @@ func (s *Service) markShared(ctx context.Context, idx *communityIndex) ([]string
 		}
 		for _, r := range stored {
 			out, was := r.out(idx), !r.mark.Withdrawn.IsZero()
-			if out == was {
-				continue
+			if out == was || out && held[r.cve] && len(idx.byCVE[r.cve]) > 0 {
+				continue // unchanged, or its CVE could not be read from the feed this pass: withdrawn once a correction can be read first
 			}
 			m := r.mark
 			m.Withdrawn = time.Time{}
@@ -404,7 +425,7 @@ func (s *Service) markShared(ctx context.Context, idx *communityIndex) ([]string
 
 // communityCVE makes the community readings of one CVE's due lines: those with no reading that still stands for the record as it is
 // now, the stored readings of gone (to be withdrawn) left out.
-func (s *Service) communityCVE(ctx context.Context, cve string, units []checkUnit, gone map[string]bool) ([]LineStatement, map[string]bool, error) {
+func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve string, units []checkUnit, gone map[string]bool) ([]LineStatement, map[string]bool, error) {
 	rec, err := s.cfg.Checker.Record(ctx, cve)
 	if err != nil {
 		return nil, nil, err
@@ -433,7 +454,7 @@ func (s *Service) communityCVE(ctx context.Context, cve string, units []checkUni
 		if st := l.last; st != nil && (st.RejectedBy != "" || !st.toResearch() && st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))) {
 			continue // a reading of the record as it is now stands, or a person rejected the line's reading: never replaced from the feed
 		}
-		st, ok := s.communityReading(cve, id, l.units, rec, nil, recText, fetch, now)
+		st, ok := communityReading(idx, cve, id, l.units, rec, nil, recText, fetch, now)
 		if !ok {
 			continue
 		}
@@ -447,12 +468,11 @@ func (s *Service) communityCVE(ctx context.Context, cve string, units []checkUni
 	return out, devices, nil
 }
 
-// communityReading is the reading the feed gives one release line (id, with the record as it is now), ok false when no item of the
+// communityReading is the reading the feed idx (the one the pass reads; nil: none) gives one release line (id, with the record as it is now), ok false when no item of the
 // feed speaks for it. pages are the reference pages the box read now (nil: none), recText the record's text, fetch the box's own
 // guarded fetch of a page.
-func (s *Service) communityReading(cve string, id CheckID, units []checkUnit, rec CVERecordText, pages []FetchedPage, recText string,
+func communityReading(idx *communityIndex, cve string, id CheckID, units []checkUnit, rec CVERecordText, pages []FetchedPage, recText string,
 	fetch func(string) (string, bool), now time.Time) (LineStatement, bool) {
-	idx := s.community.idx.Load()
 	if idx == nil {
 		return LineStatement{}, false
 	}

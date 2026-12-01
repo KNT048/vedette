@@ -1107,6 +1107,7 @@ type lineAsk struct {
 func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string, streak *atomic.Int64) (res cveCheck) {
 	cve := group[0].cve
 	now := s.now()
+	feed := s.community.idx.Load() // one feed for the whole check of the CVE
 	rec, err := s.cfg.Checker.Record(ctx, cve)
 	if err != nil {
 		res.failed = len(group)
@@ -1257,7 +1258,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
 		// research's does
-		if st, ok := s.communityReading(cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
+		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
 			res.readings = append(res.readings, st)
 			continue
 		}
@@ -1827,7 +1828,11 @@ func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineSt
 				return err
 			}
 		}
+		idx := s.community.idx.Load() // the feed as it is when the write begins: a newer one was swapped in before it withdrew anything
 		for _, st := range readings {
+			if !idx.carries(st) {
+				continue // read from a feed since replaced that no longer carries its item: the line stays due, read from the current one
+			}
 			st.Key = st.identity() // what the reading states, as every check of it last left it
 			if err := storeStatement(ctx, tx, st); err != nil {
 				return err

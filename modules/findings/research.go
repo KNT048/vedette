@@ -228,7 +228,7 @@ type storedCommunity struct {
 }
 
 func (c CommunityResearch) stored() storedCommunity {
-	return storedCommunity{Contributors: c.Contributors, VendorDomain: c.VendorDomain, Feed: c.Feed, Item: c.Item, Withdrawn: c.Withdrawn}
+	return storedCommunity(c)
 }
 
 // UnmarshalJSON reads the stored form (storedCommunity): the marks come back with the reading.
@@ -237,7 +237,7 @@ func (c *CommunityResearch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return err
 	}
-	*c = CommunityResearch{Contributors: s.Contributors, VendorDomain: s.VendorDomain, Feed: s.Feed, Item: s.Item, Withdrawn: s.Withdrawn}
+	*c = CommunityResearch(s)
 	return nil
 }
 

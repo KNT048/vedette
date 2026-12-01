@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -349,5 +350,113 @@ func TestCommunity_APersonsConfirmationHoldsAgainstWithdrawal(t *testing.T) {
 	if n := b.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND state = 'open'`); n != 1 {
 		state, via, _, _ := quillHandled(t, b)
 		t.Fatalf("finding %s via %s: a person's confirmation holds", state, via)
+	}
+}
+
+// A CVE whose record cannot be read in the pass keeps its shared readings while the feed still has an item of it: the finding a
+// corrected item still opens never closes for a read that failed; the next pass reads the correction first, then withdraws.
+func TestCommunity_AFailedReadHoldsTheWithdrawalOfItsCVE(t *testing.T) {
+	t.Parallel()
+	b, fc := communityFinding(t)
+	item := quillFeedItem(t, mustShared(t))
+	corrected := item
+	corrected.Ranges = []communityfeed.Range{{Introduced: "115.1", Fixed: "115.12"}}
+	fc.mu.Lock()
+	fc.recordErr = map[string]error{cveQuill: errors.New("record store busy")}
+	fc.mu.Unlock()
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{corrected})
+	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if quillFindings(t, b) != 1 || withdrawnReadings(b) != 0 {
+		t.Fatalf("%d open findings, %d withdrawn readings after a failed read: want nothing changed", quillFindings(t, b), withdrawnReadings(b))
+	}
+	fc.mu.Lock()
+	fc.recordErr = nil
+	fc.mu.Unlock()
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
+		t.Fatalf("applied %d (%v): want the correction read", n, err)
+	}
+	if quillFindings(t, b) != 1 || withdrawnReadings(b) != 1 {
+		t.Errorf("%d open findings, %d withdrawn readings: want the finding on the correction, the old reading withdrawn", quillFindings(t, b), withdrawnReadings(b))
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_finding_event WHERE kind IN ('handled', 'reopened', 'no_longer_detected')`); n != 0 {
+		t.Errorf("%d close or reopen events: the finding must not flap", n)
+	}
+}
+
+// A reading made from a feed that was replaced before it is stored is not stored when the new feed no longer carries its item: it would
+// stand on withdrawn research. The line stays due and is read from the current feed.
+func TestCommunity_AReadingOfAReplacedFeedIsNotStored(t *testing.T) {
+	t.Parallel()
+	item := quillFeedItem(t, mustShared(t))
+	b, fc := quillWorld(t, "115.3.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-1", quillModified
+	fc.records[cveQuill] = rec
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	old := b.svc.community.idx.Load()
+	units := checkUnits([]PossibleItem{quillItem(t, b)}, nil)
+	readings, _, err := b.svc.communityCVE(t.Context(), old, cveQuill, units, nil)
+	if err != nil || len(readings) != 1 {
+		t.Fatalf("%d readings from the old feed: %v", len(readings), err)
+	}
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{otherItem(item)}) // swapped before the write
+	if err := b.svc.storeChecks(t.Context(), nil, readings, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cveQuill + `'`); n != 0 {
+		t.Fatalf("%d readings stored from a feed that no longer carries the item", n)
+	}
+	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedItem{item}) // the item is carried again: the same reading is stored
+	if err := b.svc.storeChecks(t.Context(), nil, readings, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cveQuill + `'`); n != 1 {
+		t.Errorf("%d readings stored under a feed that carries the item, want 1", n)
+	}
+}
+
+// A reading stored before readings kept their item stands while the feed has an item of the same CVE and product, and goes with the last.
+func TestCommunity_AKeylessReadingStandsWhileItsProductHasAnItem(t *testing.T) {
+	t.Parallel()
+	b, _ := communityFinding(t)
+	item := quillFeedItem(t, mustShared(t))
+	b.exec(`UPDATE fnd_line_research SET detail = json_remove(detail, '$.community.item', '$.community.feed')`)
+	corrected := item
+	corrected.Ranges = []communityfeed.Range{{Introduced: "115.1", Fixed: "115.12"}}
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{corrected})
+	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if withdrawnReadings(b) != 0 || quillFindings(t, b) != 1 {
+		t.Fatalf("%d withdrawn readings, %d open findings: a keyless reading stands while its product has an item", withdrawnReadings(b), quillFindings(t, b))
+	}
+	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedItem{otherItem(item)})
+	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.community.item') IS NULL AND json_extract(detail, '$.community.withdrawn') IS NOT NULL`); n != 1 {
+		t.Errorf("%d keyless readings withdrawn once the feed has no item of the product, want 1", n)
+	}
+}
+
+// A reading of the shared feed never overwrites or drops a reading the box made itself, whatever the two state: so its withdrawal never
+// takes the box's own reading, or a finding the box's AI opened, with it.
+func TestCommunity_ASharedReadingNeverReplacesTheBoxsOwn(t *testing.T) {
+	t.Parallel()
+	for _, status := range []string{StatementFixed, StatementUnsure, StatementNotAffected} {
+		own := LineStatement{CVE: cveQuill, Product: "quillfeather|mail", Line: "115", RecordHash: "r", PageHash: "p", Status: status, FixedIn: "115.12",
+			QuoteFound: true, Research: &LineResearch{Detail: ResearchDetail{Mode: "balanced"}}}
+		own.Key = own.identity()
+		shared := own
+		shared.Research = &LineResearch{Detail: ResearchDetail{Mode: ModeCommunity, Community: &CommunityResearch{Item: "i"}}}
+		shared.Key = shared.identity()
+		if shared.Key == own.Key {
+			t.Fatalf("%s: a shared reading has the key of the box's own", status)
+		}
+		if drop := lineStore([]LineStatement{own}, shared); len(drop) != 0 {
+			t.Errorf("%s: storing the shared reading drops %v", status, drop)
+		}
 	}
 }

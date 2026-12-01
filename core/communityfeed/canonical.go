@@ -54,7 +54,8 @@ func KnownScheme(scheme string) bool {
 //
 // Anything else (an epoch, a milestone such as "9.0.0.M1", a word the box does not order, text around the version) is not
 // canonical in dotted/1. A named scheme writes the vendor's notation as core/versionscheme reads it: "vmware-esxi/1"
-// "ESXi80U3d-24585383", "ESXi-9.0.2.0100-25595025" or a line "8.0"; "synology-dsm/1" "7.2.1-69057-5" or "7.2.1"; "citrix-netscaler/1"
+// "ESXi80U3d-24585383", "ESXi-9.0.2.100-25595025" (VMware's "9.0.2.0100" without its leading zero) or a line "8.0";
+// "synology-dsm/1" "7.2.1-69057-5", "7.2.1" or "7.2-64570" (Synology's "7.2.0" is the line "7.2"); "citrix-netscaler/1"
 // "14.1-73.37" or "14.1" (the FIPS and NDcPP line has no spelling without a space: not canonical); "juniper-junos/1" "21.4R3-S5.4",
 // "15.1X49-D200", "22.4R3-S2-EVO" or a line "21.4"; "java/1" "1.8.0_491" (with "-b33"), "17.0.10" or a line "8"; "linux-kernel/1"
 // "6.1.149", "6.17".
@@ -168,15 +169,26 @@ func canonicalNamed(s *versionscheme.Scheme, v string) (string, bool) {
 			return "", false
 		}
 	}
+	ver = oneSpelling(s.Name, ver)
 	out, ok := writeNamed(s.Name, ver)
 	if !ok {
 		return "", false
 	}
 	back, ok := s.Parse(out)
+	back = oneSpelling(s.Name, back)
 	if !ok || !sameRelease(back, ver) {
 		return "", false
 	}
 	return out, true
+}
+
+// oneSpelling is a release of a scheme the vendor writes two ways reduced to one: DSM's line "7.2.0" is the line "7.2" (Synology's own
+// name; "7.2.0-64570" is "7.2-64570").
+func oneSpelling(name string, v versionscheme.Version) versionscheme.Version {
+	if name == "synology-dsm" && len(v.Line) == 3 && v.Line[2] == 0 {
+		v.Line = slices.Clone(v.Line[:2])
+	}
+	return v
 }
 
 func sameRelease(a, b versionscheme.Version) bool {
@@ -198,8 +210,9 @@ func writeNamed(name string, v versionscheme.Version) (string, bool) {
 		switch {
 		case v.LineStart:
 			return line, true
-		case len(v.Line) == 2 && v.Line[0] >= 9: // 9.0 on: the release's version as VMware writes it, then the build
-			return "ESXi-" + v.Label + "-" + strconv.Itoa(build(0)), true
+		case len(v.Line) == 2 && v.Line[0] >= 9: // 9.0 on: the release's version, its numbers without leading zeros ("9.0.2.0100" and
+			// "9.0.2.100" are one release), then the build
+			return "ESXi-" + numbers(v.Label, ".") + "-" + strconv.Itoa(build(0)), true
 		case len(v.Line) == 2:
 			out := "ESXi" + joinInts(v.Line, "")
 			if v.Rank > 0 {

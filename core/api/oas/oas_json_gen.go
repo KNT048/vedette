@@ -189149,6 +189149,8 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck) D
 		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNotFound
 	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck(v)
 	}
@@ -210553,6 +210555,8 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck) Decode(d *
 		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNotFound
 	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck(v)
 	}
@@ -230079,6 +230083,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck) D
 		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNotFound
 	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck(v)
 	}
@@ -234707,6 +234713,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck) Dec
 		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNotFound
 	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck(v)
 	}
@@ -258951,6 +258959,8 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck) Decode(
 		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNotFound
 	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck(v)
 	}
@@ -265000,6 +265010,8 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck) Decod
 		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNotFound
 	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck(v)
 	}
@@ -270953,6 +270965,8 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck) Decode(
 		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNotFound
 	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson
 	default:
 		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck(v)
 	}

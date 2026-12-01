@@ -3,6 +3,7 @@ package findings
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -39,7 +40,7 @@ func quillShared(t *testing.T) (*env, *fakeChecker) {
 
 func quillFeedItem(t *testing.T, e *env) communityfeed.FeedItem {
 	t.Helper()
-	items, _, _, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
+	items, _, _, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("shared %d items: %v", len(items), err)
 	}
@@ -51,11 +52,11 @@ func quillFeedItem(t *testing.T, e *env) communityfeed.FeedItem {
 func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 	t.Parallel()
 	e, _ := quillShared(t)
-	items, _, newest, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
+	items, _, newest, err := e.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 1 || newest.IsZero() {
+	if len(items) != 1 || newest.At.IsZero() {
 		t.Fatalf("%d items shared, want 1", len(items))
 	}
 	c, _ := communityfeed.NewContributor(rand.Reader)
@@ -126,7 +127,7 @@ func TestCommunity_AnAffectedItemOpensAFindingWithNoAICall(t *testing.T) {
 		t.Errorf("%d AI calls after the feed's reading was stored", len(fc.research))
 	}
 	// and a reading another box shared is never shared again
-	if items, _, _, err := b.svc.SharedReadings(t.Context(), time.Time{}, 500); err != nil || len(items) != 0 {
+	if items, _, _, err := b.svc.SharedReadings(t.Context(), communityfeed.Mark{}, 500); err != nil || len(items) != 0 {
 		t.Errorf("a community reading was shared again: %d %v", len(items), err)
 	}
 }
@@ -261,12 +262,12 @@ func questionWorld(t *testing.T) (*env, *fakeChecker) {
 func TestCommunity_QuestionsCarryTheEvidenceCauseAndNothingOfTheBox(t *testing.T) {
 	t.Parallel()
 	e, _ := possibleWorld(t)
-	if qs, _, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500); err != nil || len(qs) != 0 {
+	if qs, _, _, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500); err != nil || len(qs) != 0 {
 		t.Fatalf("before any reading (the AI's reading still to come, about the box): %d questions %v", len(qs), err)
 	}
 	e, _ = questionWorld(t)
-	qs, _, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
-	if err != nil || newest.IsZero() {
+	qs, _, newest, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
+	if err != nil || newest.At.IsZero() {
 		t.Fatalf("%v (newest %v)", err, newest)
 	}
 	// the class: every possible CVE with an evidence cause is asked once; no other is
@@ -292,7 +293,7 @@ func TestCommunity_QuestionsCarryTheEvidenceCauseAndNothingOfTheBox(t *testing.T
 		if !want[q.CVE] {
 			t.Errorf("%s asked with cause %s, which is not about the evidence", q.CVE, q.Cause)
 		}
-		if q.Validate() != nil || q.RecordModified != "2026-11-20T08:59:00Z" || q.AskedAt != communityfeed.Day(newest) {
+		if q.Validate() != nil || q.RecordModified != "2026-11-20T08:59:00Z" || q.AskedAt != communityfeed.Day(newest.At) {
 			t.Errorf("question %+v", q)
 		}
 	}
@@ -346,17 +347,17 @@ func TestCommunity_AQuestionNeedsTheRecordAsItIsNow(t *testing.T) {
 	t.Parallel()
 	e, fc := questionWorld(t)
 	fc.records["CVE-2026-82003"] = CVERecordText{Description: "A flaw."}
-	qs, _, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	qs, _, _, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
 	if err != nil || slices.ContainsFunc(qs, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
 		t.Errorf("a record whose dateUpdated is unknown was asked about: %v", err)
 	}
 	e, fc = questionWorld(t)
-	before, _, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	before, _, _, _ := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
 	for c, r := range fc.records { // a new record: each reading the box made is of an older one
 		r.Stamp = "stamp-2"
 		fc.records[c] = r
 	}
-	after, _, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	after, _, _, _ := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
 	if len(before) < 3 || len(after) != 0 {
 		t.Errorf("asked %d questions on the record as it was and %d after it changed, want none until the box reads it again", len(before), len(after))
 	}
@@ -366,7 +367,7 @@ func TestCommunity_AQuestionNeedsTheRecordAsItIsNow(t *testing.T) {
 func TestCommunity_QuestionsOverTheLimitGoTheNextTime(t *testing.T) {
 	t.Parallel()
 	e, _ := questionWorld(t)
-	all, _, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	all, _, _, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
 	if err != nil || len(all) < 3 {
 		t.Fatalf("%d questions %v", len(all), err)
 	}
@@ -374,7 +375,7 @@ func TestCommunity_QuestionsOverTheLimitGoTheNextTime(t *testing.T) {
 	later := store.FormatTS(e.clock.Add(time.Hour))
 	e.exec(`UPDATE fnd_possible_check SET checked_at = '` + later + `' WHERE cve = 'CVE-2026-82003'`)
 	e.exec(`UPDATE fnd_line_statement SET asked_at = '` + later + `' WHERE cve = 'CVE-2026-82003'`)
-	first, _, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, len(all)-1)
+	first, _, newest, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, len(all)-1)
 	if err != nil || len(first) != len(all)-1 || slices.ContainsFunc(first, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
 		t.Fatalf("first call: %+v %v", first, err)
 	}
@@ -400,8 +401,6 @@ func TestCommunity_TheQuestionBuilder(t *testing.T) {
 	}{
 		{"a scheme's line", dsm, "7.2.1", rec, nil, true, "7.2.1"},
 		{"a line that is an installed version", dsm, "7.2.1", rec, map[string]bool{"7.2.1": true}, true, ""},
-		{"no scheme: the line is the version", productid.Key("Quillfeather", "Mail"), "115.9.0",
-			CVERecordText{Modified: quillModified, Rows: []RecordRow{{Vendor: "quillfeather", Product: "mail"}}}, nil, true, ""},
 		{"no standard id", productid.Key("Acme", "Thing"), "1.0", rec, nil, false, ""},
 		{"record date unknown", dsm, "7.2.1", CVERecordText{}, nil, false, ""},
 		{"no product", "", "", rec, nil, false, ""},
@@ -410,6 +409,34 @@ func TestCommunity_TheQuestionBuilder(t *testing.T) {
 		if ok != c.ok || ok && (q.Line != c.wantLine || q.Validate() != nil || q.AskedAt != "2026-11-28" || q.Cause != communityfeed.CauseVendorSilent) {
 			t.Errorf("%s: %+v %v", c.name, q, ok)
 		}
+	}
+}
+
+// A line is sent only when the product's scheme read it from the installed version (its line start): never the version itself, which
+// is the line of a product with no scheme or of a version the scheme does not read.
+func TestCommunity_ALineIsSentOnlyAsTheSchemeReadsIt(t *testing.T) {
+	t.Parallel()
+	dsm, esxi := productid.Key("Synology", "DiskStation Manager"), productid.Key("VMware", "ESXi")
+	for _, c := range []struct {
+		name, product, line, version, build, want string
+	}{
+		{"the scheme's line of the version", dsm, "7.2.1", "7.2.1-69057-5", "", "7.2.1"},
+		{"a version the scheme does not read: its line is the version", dsm, "7.2.1-beta", "7.2.1-beta", "", ""},
+		{"ESXi with its build", esxi, releaseLine(esxi, "8.0.3", "24022510"), "8.0.3", "24022510", releaseLine(esxi, "8.0.3", "24022510")},
+		{"ESXi without a build: not placed", esxi, "8.0.3", "8.0.3", "", ""},
+		{"no scheme", productid.Key("Quillfeather", "Mail"), "115.9.0", "115.9.0", "", ""},
+	} {
+		if got := schemeLine(c.product, c.line, c.version, c.build); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	for line, want := range map[string]string{"7.2.1": "7.2.1", "7.2.1-69057-5": "", "": ""} {
+		if got := readingLine(dsm, line); got != want {
+			t.Errorf("reading line %q: %q, want %q", line, got, want)
+		}
+	}
+	if got := readingLine(productid.Key("Quillfeather", "Mail"), "115.9.0"); got != "" {
+		t.Errorf("a product with no scheme: %q", got)
 	}
 }
 
@@ -443,23 +470,105 @@ func TestCommunity_BoundsAreWrittenInTheProductsSchemeOrNotAtAll(t *testing.T) {
 	}
 }
 
-// A call takes whole times: when the limit falls inside a time, that time comes whole the next call.
-func TestCommunity_ACallTakesWholeTimes(t *testing.T) {
+// Questions tried at one time are ordered by their key: a limit that falls inside that time leaves the rest for the next call, which
+// starts right after the last one returned, so none is passed over.
+func TestCommunity_QuestionsOfOneTimeOverTheLimitAreNotPassedOver(t *testing.T) {
 	t.Parallel()
-	at := func(mins ...int) func(int) time.Time {
-		return func(i int) time.Time { return quillModified.Add(time.Duration(mins[i]) * time.Minute) }
+	e, _ := questionWorld(t)
+	all, _, _, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
+	if err != nil || len(all) < 3 {
+		t.Fatalf("%d questions %v", len(all), err)
 	}
-	for _, c := range []struct {
-		mins     []int
-		limit, n int
-	}{
-		{[]int{1, 2, 3}, 5, 3},
-		{[]int{1, 2, 3, 4}, 3, 3},
-		{[]int{1, 2, 2, 2}, 2, 1},
-		{[]int{1, 1, 1, 1}, 2, 2}, // one time holds more than the limit
-	} {
-		if got := wholeTimes(len(c.mins), c.limit, at(c.mins...)); got != c.n {
-			t.Errorf("%v limit %d: %d, want %d", c.mins, c.limit, got, c.n)
+	var got []communityfeed.Question
+	since := communityfeed.Mark{}
+	for range len(all) + 1 {
+		qs, marks, last, err := e.svc.SharedQuestions(t.Context(), since, 1)
+		if err != nil || len(qs) > 1 || len(qs) != len(marks) {
+			t.Fatalf("%d questions %v", len(qs), err)
 		}
+		got, since = append(got, qs...), last
+	}
+	if len(got) != len(all) {
+		t.Errorf("one at a time: %d questions, want %d", len(got), len(all))
+	}
+}
+
+// A question whose CVE record cannot be read now is asked the next time: the call holds back every question tried at or after it.
+func TestCommunity_AQuestionWhoseRecordFailsIsAskedLater(t *testing.T) {
+	t.Parallel()
+	e, fc := questionWorld(t)
+	fc.recordErr = map[string]error{"CVE-2026-82003": errors.New("the store is busy")}
+	qs, _, last, err := e.svc.SharedQuestions(t.Context(), communityfeed.Mark{}, 500)
+	if err != nil || len(qs) != 0 || !last.At.IsZero() {
+		t.Fatalf("a record that cannot be read now: %d questions (every one tried at its time is held back), start %v, %v", len(qs), last, err)
+	}
+	fc.recordErr = nil
+	qs, _, _, err = e.svc.SharedQuestions(t.Context(), last, 500)
+	if err != nil || !slices.ContainsFunc(qs, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
+		t.Errorf("the held question was not asked once its record was read: %+v %v", qs, err)
+	}
+}
+
+// The receiver decides only for a version its own comparison reads as the device states it.
+func TestCommunity_TheFeedDecidesOnlyAVersionTheBoxReads(t *testing.T) {
+	t.Parallel()
+	dsm, quill := productid.Key("Synology", "DiskStation Manager"), productid.Key("Quillfeather", "Mail")
+	for _, c := range []struct {
+		id   CheckID
+		want bool
+	}{
+		{CheckID{Product: quill, Version: "115.3.0"}, true},
+		{CheckID{Product: quill, Version: "the latest build"}, false},
+		{CheckID{Product: dsm, Version: "7.2.1-69057-5"}, true},
+		{CheckID{Product: dsm, Version: "seven"}, false},
+	} {
+		if got := readsVersion(c.id); got != c.want {
+			t.Errorf("%+v: %v, want %v", c.id, got, c.want)
+		}
+	}
+}
+
+// A shared item whose quote the feed's maintainer read on the page by eye (quote_check person, a page no program can read) is stored
+// and used like any other: an affected item opens a finding, its research marked person; and one CVE whose readings cannot be stored
+// never holds back the others.
+func TestCommunity_AnItemAPersonCheckedIsAppliedAndAStoreErrorHoldsNothingBack(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a)
+	item.QuoteCheck = communityfeed.QuotePerson
+	if err := item.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	const other = "CVE-2026-991077"
+	b, fc := quillWorld(t, "115.3.0")
+	b.feeds.vulns = append(b.feeds.vulns, Vuln{CVE: other, NVDAnswered: true, Origin: RangeNVD, Affected: b.feeds.vulns[0].Affected})
+	b.feeds.unlisted[other] = true
+	if _, err := b.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, cve := range []string{cveQuill, other} {
+		rec := fc.records[cveQuill]
+		rec.Stamp, rec.Modified = "stamp-1", quillModified
+		fc.records[cve] = rec
+	}
+	second := item
+	second.CVE = other
+	// the store refuses the readings of the first CVE (as a check it does not know refused them before)
+	b.exec(`CREATE TRIGGER refuse_quill BEFORE INSERT ON fnd_line_statement WHEN NEW.cve = '` + cveQuill + `' BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item, second})
+	n, err := b.svc.ApplyCommunity(t.Context())
+	if err != nil || n != 1 {
+		t.Fatalf("applied %d (%v), want the second CVE read though the first could not be stored", n, err)
+	}
+	b.exec(`DROP TRIGGER refuse_quill`)
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
+		t.Fatalf("the next pass: applied %d (%v), want the first CVE read", n, err)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_line_research r JOIN fnd_line_statement s USING (statement_key) WHERE s.cve = '` + cveQuill +
+		`' AND r.quote_check = 'person'`); n != 1 {
+		t.Errorf("%d readings stored with the maintainer's check", n)
+	}
+	if quillFindings(t, b) != 1 {
+		t.Error("the affected item a person checked opened no finding")
 	}
 }

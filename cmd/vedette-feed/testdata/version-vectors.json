@@ -272,10 +272,16 @@
       "canonical": "ESXi80b-21203435"
     },
     {
-      "name": "9.0 notation",
+      "name": "9.0 notation, VMware's leading zero dropped",
       "scheme": "vmware-esxi/1",
       "in": "ESXi-9.0.2.0100-25595025",
-      "canonical": "ESXi-9.0.2.0100-25595025"
+      "canonical": "ESXi-9.0.2.100-25595025"
+    },
+    {
+      "name": "9.0 notation without the leading zero: the same release",
+      "scheme": "vmware-esxi/1",
+      "in": "ESXi-9.0.2.100-25595025",
+      "canonical": "ESXi-9.0.2.100-25595025"
     },
     {
       "name": "a line",
@@ -330,6 +336,30 @@
       "scheme": "synology-dsm/1",
       "in": "7.2.1",
       "canonical": "7.2.1"
+    },
+    {
+      "name": "the line 7.2 written with a zero",
+      "scheme": "synology-dsm/1",
+      "in": "7.2.0",
+      "canonical": "7.2"
+    },
+    {
+      "name": "the line 7.2",
+      "scheme": "synology-dsm/1",
+      "in": "7.2",
+      "canonical": "7.2"
+    },
+    {
+      "name": "a release of 7.2 written with a zero",
+      "scheme": "synology-dsm/1",
+      "in": "7.2.0-64570",
+      "canonical": "7.2-64570"
+    },
+    {
+      "name": "a release of 7.2",
+      "scheme": "synology-dsm/1",
+      "in": "7.2-64570-4",
+      "canonical": "7.2-64570-4"
     },
     {
       "name": "Citrix notation",

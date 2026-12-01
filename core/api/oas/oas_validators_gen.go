@@ -55609,6 +55609,8 @@ func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck) Va
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -63831,6 +63833,8 @@ func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck) Validate() 
 	case "not_found":
 		return nil
 	case "none":
+		return nil
+	case "person":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -72079,6 +72083,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck) Va
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -73792,6 +73798,8 @@ func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck) Vali
 	case "not_found":
 		return nil
 	case "none":
+		return nil
+	case "person":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -81290,6 +81298,8 @@ func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck) Validate
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -83402,6 +83412,8 @@ func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck) Valida
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -85478,6 +85490,8 @@ func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck) Validate
 	case "not_found":
 		return nil
 	case "none":
+		return nil
+	case "person":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

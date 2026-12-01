@@ -19,16 +19,17 @@ type fakeChecker struct {
 	verdicts map[string]ProposeVerdict // by CVE + "|" + version: what the AI answers
 	stop     *CheckStop
 	// stopAuto, when set, is what the automatic research's calls (SystemUser) answer: a stop that holds the automatic research only
-	stopAuto *CheckStop
-	refuse   map[string]error // by CVE: what Propose answers for that CVE's call instead (a refused or failed call)
-	sent     []ProposeRequest
-	tags     map[string][]string // a reference's tags by its address; unset: vendor-advisory (the catalogue's words)
-	budget   ReadBudget
-	records  map[string]CVERecordText                             // by CVE: the record's text and rows (unset: a one-sentence description)
-	answers  map[string]ResearchAnswer                            // by CVE + "|" + version: a research answer as given (overrides verdicts)
-	research []ResearchRequest                                    // every research request as sent
-	recorded []string                                             // the CVE of every Record call, in order
-	tick     func(ctx context.Context, req ResearchRequest) error // run by each research call, outside the lock, before it answers
+	stopAuto  *CheckStop
+	refuse    map[string]error // by CVE: what Propose answers for that CVE's call instead (a refused or failed call)
+	sent      []ProposeRequest
+	tags      map[string][]string // a reference's tags by its address; unset: vendor-advisory (the catalogue's words)
+	budget    ReadBudget
+	records   map[string]CVERecordText                             // by CVE: the record's text and rows (unset: a one-sentence description)
+	recordErr map[string]error                                     // by CVE: Record fails with it
+	answers   map[string]ResearchAnswer                            // by CVE + "|" + version: a research answer as given (overrides verdicts)
+	research  []ResearchRequest                                    // every research request as sent
+	recorded  []string                                             // the CVE of every Record call, in order
+	tick      func(ctx context.Context, req ResearchRequest) error // run by each research call, outside the lock, before it answers
 }
 
 func (f *fakeChecker) Ready(context.Context) error { return f.ready }
@@ -50,6 +51,9 @@ func (f *fakeChecker) Record(_ context.Context, cve string) (CVERecordText, erro
 			tags = []string{"vendor-advisory"}
 		}
 		refs = append(refs, RefLink{URL: p.URL, Tags: tags})
+	}
+	if err := f.recordErr[cve]; err != nil {
+		return CVERecordText{}, err
 	}
 	if r, ok := f.records[cve]; ok {
 		r.Refs = append(refs, r.Refs...)

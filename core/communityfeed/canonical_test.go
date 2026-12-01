@@ -34,7 +34,7 @@ func TestValidate_CanonicalBoundsOfEachScheme(t *testing.T) {
 	}{
 		{"dotted/1", []Range{{Introduced: "102", Fixed: "102.0.5"}, {Introduced: "0", Fixed: "4.3p30"}}},
 		{"dotted/1", []Range{{Introduced: "1.1.1", Fixed: "1.1.1n"}, {Introduced: "2.4.0-rc1", LastAffected: "2.4.0"}}},
-		{"vmware-esxi/1", []Range{{Introduced: "8.0", Fixed: "ESXi80U3d-24585383"}, {Introduced: "0", Fixed: "ESXi-9.0.2.0100-25595025"}}},
+		{"vmware-esxi/1", []Range{{Introduced: "8.0", Fixed: "ESXi80U3d-24585383"}, {Introduced: "0", Fixed: "ESXi-9.0.2.100-25595025"}}},
 		{"synology-dsm/1", []Range{{Introduced: "7.2.1", Fixed: "7.2.1-69057-5"}}},
 		{"citrix-netscaler/1", []Range{{Introduced: "14.1", Fixed: "14.1-73.37"}}},
 		{"juniper-junos/1", []Range{{Introduced: "21.4", Fixed: "21.4R3-S5.4"}, {Introduced: "15.1X49", Fixed: "15.1X49-D200"}}},
@@ -58,7 +58,24 @@ func TestCanonicalVersion_OneSpellingPerRelease(t *testing.T) {
 		"juniper-junos/1":    {"21.4R3-S5.4", "21.4r3-s5.4", "21.4R3.2-S5.4"},
 		"java/1":             {"1.8.0_491", "8u491"},
 		"synology-dsm/1":     {"7.2.1-69057-5", "DSM 7.2.1-69057 Update 5", "7.2.1-69057update5"},
+		"vmware-esxi/1":      {"ESXi-9.0.2.100-25595025", "ESXi-9.0.2.0100-25595025"},
 		"citrix-netscaler/1": {"14.1-73.37", "14.1.73.37", "NS14.1: Build 73.37.nc"},
+	}
+	dsm := map[string][]string{"7.2-64570-4": {"7.2.0-64570-4", "DSM 7.2-64570 Update 4"}, "7.2": {"7.2.0", "7.2"}}
+	for want, spellings := range dsm {
+		for _, s := range spellings {
+			if got, ok := CanonicalVersion("synology-dsm/1", s); !ok || got != want {
+				t.Errorf("synology-dsm/1 %q = %q, %v; want %q", s, got, ok, want)
+			}
+		}
+	}
+	// a bound in the other spelling is refused: one release, one form on the wire
+	for scheme, bound := range map[string]string{"vmware-esxi/1": "ESXi-9.0.2.0100-25595025", "synology-dsm/1": "7.2.0-64570"} {
+		it := validItem()
+		it.Scheme, it.Ranges, it.Scope.FixedIn = scheme, []Range{{Introduced: "0", Fixed: bound}}, bound
+		if it.Validate() == nil {
+			t.Errorf("%s: the non-canonical %q was valid", scheme, bound)
+		}
 	}
 	for scheme, spellings := range same {
 		want, ok := CanonicalVersion(scheme, spellings[0])

@@ -14,6 +14,7 @@ the product reads findings from.
 | `GET /findings/devices`, `/findings/fixes`, `/findings/input`, `/findings/answered`, `/findings/handled`, `/findings/overview`, `/findings/{id}/view` | viewer |
 | `GET /findings?asset=` (one device), `GET /findings/{id}` (the finding page's evidence and "What to do", filled by mitigation) | viewer |
 | `POST /findings/{id}/identity/reject` (Not this product, P-9) | operator |
+| `POST /findings/{id}/identity/confirm`, `POST /findings/{id}/identity/unconfirm` (Confirm product and its Undo, P-9m) | operator |
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
 | `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers) | operator |
 | `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
@@ -526,8 +527,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   says "Identified from package metadata as <title>"), it never proves, closes or asks, the coverage counts a pair it alone reached and
   that did not open as undecided `identity_unproven`, and the closing gate never reads it as the line's product (`identity.weak`). "Not
   this product" holds per package name and CNA on every device (a `rejected` row of publisher `cna:<short name>`; audit
-  `findings.metadata_identity_rejected`). A finding it opened is no anchor of the deferred group. A person's confirmation that would let
-  such an identity close (Product proved) is not offered yet. `TestMetadataIdentity_*` (synthetic vendor Acme),
+  `findings.metadata_identity_rejected`). A finding it opened is no anchor of the deferred group. **Confirm product**
+  (`confirmidentity.go`; `POST /findings/{id}/identity/confirm`, operator, audit `findings.metadata_identity_confirmed`; Undo `POST
+  /findings/{id}/identity/unconfirm`, audit `findings.metadata_identity_unconfirmed`): a person says the finding's software line is the
+  product its metadata names. Stored per line (`fnd_identity_confirmed`, migration 0012, a new table so a rollback ignores it), pinned
+  to `metaHash` (package, source package, maintainer domain, homepage and repository hosts, label, CNA, vendor and product): it applies
+  only while the line's metadata gives the same hash and the same product, otherwise the identity is weak again (fail closed). While
+  it applies (`AIProduct.Confirmed`) the product's names are the line's own (`identity.weak` false, no `aiGuard`), so the vendor's data
+  decides the line's CVEs both ways and the closing gate reads it as the line's product; the coverage counts the line `confirmed`, the
+  finding's evidence carries who and when (`Evidence.Identity.ConfirmedBy/At`, `View.identity.confirmed`), and its findings are
+  anchors of the deferred group. It confirms the product, never a CVE: an exploited CVE below the first affected release stays
+  undecided (`Gate`'s `belowIntroduced`). Only a metadata identity is confirmed (the AI's choice is 404 `not_found`); a product the
+  line no longer gives is 409 `identity_changed`; a second click changes nothing. "Not this product" deletes every confirmation of the
+  package name and product and wins. `TestConfirmIdentity_*`. `TestMetadataIdentity_*` (synthetic vendor Acme),
   `TestMetadataIdentity_AVendorRepositoryDatabaseServerIsMatched` (cmd/vedette: a vendor repository's database server package and its
   exploited CVE, end to end).
 - **P-10 Reported only for an older build.** A possible CVE whose rows are only the exact builds a third party tested

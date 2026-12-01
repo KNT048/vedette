@@ -287,7 +287,7 @@ func detectionOf(x Match, lines map[string]line) Detection {
 	if d.Verified == "" {
 		d.Verified = VerifiedNo
 		switch {
-		case ev.Identity != nil: // a chosen product (the AI's or the package metadata's, aiGuard): the device states its version, not that the CVE is about it
+		case ev.Identity != nil && ev.Identity.ConfirmedBy == "": // a chosen product (the AI's or the package metadata's, aiGuard): the device states its version, not that the CVE is about it
 		case ev.deviceStated():
 			d.Verified = VerifiedDevice
 		case x.Basis == BasisVersion && d.entryConfirms(): // the version a person entered is inside the range: their word

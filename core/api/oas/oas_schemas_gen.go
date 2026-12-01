@@ -100071,11 +100071,12 @@ func (s *FindingsGetFindingsCoverageOKDistroMissedPackagesItem) SetRelease(val s
 type FindingsGetFindingsCoverageOKIdentityItem struct {
 	Lines int `json:"lines"`
 	// Stated: the source states the product (a CPE, a distribution package); catalogue: the product
-	// catalogue names it; record: its own name reaches a CVE record or NVD row; metadata: its package
-	// metadata points at one vendor whose own product its package name spells (a vendor repository's
-	// package; only opens findings); ai: the customer's AI chose its product among the catalogue's;
-	// ai_family: the AI said it is only a part of a catalogue product's family (an agent, a client), which
-	// opens no finding; none: nothing in the catalogue is matched to it.
+	// catalogue names it; record: its own name reaches a CVE record or NVD row; confirmed: a person
+	// confirmed the product its package metadata names for this line, and the metadata still reads as it
+	// did then; metadata: its package metadata points at one vendor whose own product its package name
+	// spells (a vendor repository's package; only opens findings); ai: the customer's AI chose its product
+	// among the catalogue's; ai_family: the AI said it is only a part of a catalogue product's family (an
+	// agent, a client), which opens no finding; none: nothing in the catalogue is matched to it.
 	Method FindingsGetFindingsCoverageOKIdentityItemMethod `json:"method"`
 }
 
@@ -100100,17 +100101,19 @@ func (s *FindingsGetFindingsCoverageOKIdentityItem) SetMethod(val FindingsGetFin
 }
 
 // Stated: the source states the product (a CPE, a distribution package); catalogue: the product
-// catalogue names it; record: its own name reaches a CVE record or NVD row; metadata: its package
-// metadata points at one vendor whose own product its package name spells (a vendor repository's
-// package; only opens findings); ai: the customer's AI chose its product among the catalogue's;
-// ai_family: the AI said it is only a part of a catalogue product's family (an agent, a client), which
-// opens no finding; none: nothing in the catalogue is matched to it.
+// catalogue names it; record: its own name reaches a CVE record or NVD row; confirmed: a person
+// confirmed the product its package metadata names for this line, and the metadata still reads as it
+// did then; metadata: its package metadata points at one vendor whose own product its package name
+// spells (a vendor repository's package; only opens findings); ai: the customer's AI chose its product
+// among the catalogue's; ai_family: the AI said it is only a part of a catalogue product's family (an
+// agent, a client), which opens no finding; none: nothing in the catalogue is matched to it.
 type FindingsGetFindingsCoverageOKIdentityItemMethod string
 
 const (
 	FindingsGetFindingsCoverageOKIdentityItemMethodStated    FindingsGetFindingsCoverageOKIdentityItemMethod = "stated"
 	FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue FindingsGetFindingsCoverageOKIdentityItemMethod = "catalogue"
 	FindingsGetFindingsCoverageOKIdentityItemMethodRecord    FindingsGetFindingsCoverageOKIdentityItemMethod = "record"
+	FindingsGetFindingsCoverageOKIdentityItemMethodConfirmed FindingsGetFindingsCoverageOKIdentityItemMethod = "confirmed"
 	FindingsGetFindingsCoverageOKIdentityItemMethodMetadata  FindingsGetFindingsCoverageOKIdentityItemMethod = "metadata"
 	FindingsGetFindingsCoverageOKIdentityItemMethodAi        FindingsGetFindingsCoverageOKIdentityItemMethod = "ai"
 	FindingsGetFindingsCoverageOKIdentityItemMethodAiFamily  FindingsGetFindingsCoverageOKIdentityItemMethod = "ai_family"
@@ -100123,6 +100126,7 @@ func (FindingsGetFindingsCoverageOKIdentityItemMethod) AllValues() []FindingsGet
 		FindingsGetFindingsCoverageOKIdentityItemMethodStated,
 		FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue,
 		FindingsGetFindingsCoverageOKIdentityItemMethodRecord,
+		FindingsGetFindingsCoverageOKIdentityItemMethodConfirmed,
 		FindingsGetFindingsCoverageOKIdentityItemMethodMetadata,
 		FindingsGetFindingsCoverageOKIdentityItemMethodAi,
 		FindingsGetFindingsCoverageOKIdentityItemMethodAiFamily,
@@ -100138,6 +100142,8 @@ func (s FindingsGetFindingsCoverageOKIdentityItemMethod) MarshalText() ([]byte, 
 	case FindingsGetFindingsCoverageOKIdentityItemMethodCatalogue:
 		return []byte(s), nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodRecord:
+		return []byte(s), nil
+	case FindingsGetFindingsCoverageOKIdentityItemMethodConfirmed:
 		return []byte(s), nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodMetadata:
 		return []byte(s), nil
@@ -100163,6 +100169,9 @@ func (s *FindingsGetFindingsCoverageOKIdentityItemMethod) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodRecord:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodRecord
+		return nil
+	case FindingsGetFindingsCoverageOKIdentityItemMethodConfirmed:
+		*s = FindingsGetFindingsCoverageOKIdentityItemMethodConfirmed
 		return nil
 	case FindingsGetFindingsCoverageOKIdentityItemMethodMetadata:
 		*s = FindingsGetFindingsCoverageOKIdentityItemMethodMetadata
@@ -114758,8 +114767,13 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error 
 // The software of the finding is named by no standard data; its product was chosen for it (by the
 // customer's AI among candidates the box generated, or from the package's own metadata), and the
 // version is inside that product's affected range. Such a choice only opens findings, never decides
-// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// "not affected", unless a person confirms a metadata identity for the line (confirmed). A person can
+// say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsGetFindingsIDViewOKIdentity struct {
+	// Metadata only: a person confirmed the product for this software line (POST
+	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
+	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
+	Confirmed NilFindingsGetFindingsIDViewOKIdentityConfirmed `json:"confirmed"`
 	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
 	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
 	// numbering authorities, and the package name spells one of that vendor's products.
@@ -114776,6 +114790,11 @@ type FindingsGetFindingsIDViewOKIdentity struct {
 	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *FindingsGetFindingsIDViewOKIdentity) GetConfirmed() NilFindingsGetFindingsIDViewOKIdentityConfirmed {
+	return s.Confirmed
 }
 
 // GetMethod returns the value of Method.
@@ -114808,6 +114827,11 @@ func (s *FindingsGetFindingsIDViewOKIdentity) GetVendor() string {
 	return s.Vendor
 }
 
+// SetConfirmed sets the value of Confirmed.
+func (s *FindingsGetFindingsIDViewOKIdentity) SetConfirmed(val NilFindingsGetFindingsIDViewOKIdentityConfirmed) {
+	s.Confirmed = val
+}
+
 // SetMethod sets the value of Method.
 func (s *FindingsGetFindingsIDViewOKIdentity) SetMethod(val FindingsGetFindingsIDViewOKIdentityMethod) {
 	s.Method = val
@@ -114836,6 +114860,31 @@ func (s *FindingsGetFindingsIDViewOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsGetFindingsIDViewOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+type FindingsGetFindingsIDViewOKIdentityConfirmed struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsGetFindingsIDViewOKIdentityConfirmed) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *FindingsGetFindingsIDViewOKIdentityConfirmed) GetBy() string {
+	return s.By
+}
+
+// SetAt sets the value of At.
+func (s *FindingsGetFindingsIDViewOKIdentityConfirmed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *FindingsGetFindingsIDViewOKIdentityConfirmed) SetBy(val string) {
+	s.By = val
 }
 
 // Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
@@ -144495,6 +144544,20 @@ func (s *FindingsPostFindingsIDAppliedReqItem) UnmarshalText(data []byte) error 
 	}
 }
 
+type FindingsPostFindingsIDIdentityConfirmOK struct {
+	Ok bool `json:"ok"`
+}
+
+// GetOk returns the value of Ok.
+func (s *FindingsPostFindingsIDIdentityConfirmOK) GetOk() bool {
+	return s.Ok
+}
+
+// SetOk sets the value of Ok.
+func (s *FindingsPostFindingsIDIdentityConfirmOK) SetOk(val bool) {
+	s.Ok = val
+}
+
 type FindingsPostFindingsIDIdentityRejectOK struct {
 	Ok bool `json:"ok"`
 }
@@ -144506,6 +144569,20 @@ func (s *FindingsPostFindingsIDIdentityRejectOK) GetOk() bool {
 
 // SetOk sets the value of Ok.
 func (s *FindingsPostFindingsIDIdentityRejectOK) SetOk(val bool) {
+	s.Ok = val
+}
+
+type FindingsPostFindingsIDIdentityUnconfirmOK struct {
+	Ok bool `json:"ok"`
+}
+
+// GetOk returns the value of Ok.
+func (s *FindingsPostFindingsIDIdentityUnconfirmOK) GetOk() bool {
+	return s.Ok
+}
+
+// SetOk sets the value of Ok.
+func (s *FindingsPostFindingsIDIdentityUnconfirmOK) SetOk(val bool) {
 	s.Ok = val
 }
 
@@ -147983,8 +148060,13 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) err
 // The software of the finding is named by no standard data; its product was chosen for it (by the
 // customer's AI among candidates the box generated, or from the package's own metadata), and the
 // version is inside that product's affected range. Such a choice only opens findings, never decides
-// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// "not affected", unless a person confirms a metadata identity for the line (confirmed). A person can
+// say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsPostFindingsIDReopenOKIdentity struct {
+	// Metadata only: a person confirmed the product for this software line (POST
+	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
+	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
+	Confirmed NilFindingsPostFindingsIDReopenOKIdentityConfirmed `json:"confirmed"`
 	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
 	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
 	// numbering authorities, and the package name spells one of that vendor's products.
@@ -148001,6 +148083,11 @@ type FindingsPostFindingsIDReopenOKIdentity struct {
 	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *FindingsPostFindingsIDReopenOKIdentity) GetConfirmed() NilFindingsPostFindingsIDReopenOKIdentityConfirmed {
+	return s.Confirmed
 }
 
 // GetMethod returns the value of Method.
@@ -148033,6 +148120,11 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) GetVendor() string {
 	return s.Vendor
 }
 
+// SetConfirmed sets the value of Confirmed.
+func (s *FindingsPostFindingsIDReopenOKIdentity) SetConfirmed(val NilFindingsPostFindingsIDReopenOKIdentityConfirmed) {
+	s.Confirmed = val
+}
+
 // SetMethod sets the value of Method.
 func (s *FindingsPostFindingsIDReopenOKIdentity) SetMethod(val FindingsPostFindingsIDReopenOKIdentityMethod) {
 	s.Method = val
@@ -148061,6 +148153,31 @@ func (s *FindingsPostFindingsIDReopenOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsPostFindingsIDReopenOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+type FindingsPostFindingsIDReopenOKIdentityConfirmed struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDReopenOKIdentityConfirmed) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *FindingsPostFindingsIDReopenOKIdentityConfirmed) GetBy() string {
+	return s.By
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDReopenOKIdentityConfirmed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *FindingsPostFindingsIDReopenOKIdentityConfirmed) SetBy(val string) {
+	s.By = val
 }
 
 // Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
@@ -152521,8 +152638,13 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) e
 // The software of the finding is named by no standard data; its product was chosen for it (by the
 // customer's AI among candidates the box generated, or from the package's own metadata), and the
 // version is inside that product's affected range. Such a choice only opens findings, never decides
-// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// "not affected", unless a person confirms a metadata identity for the line (confirmed). A person can
+// say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsPostFindingsIDUnverifyOKIdentity struct {
+	// Metadata only: a person confirmed the product for this software line (POST
+	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
+	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
+	Confirmed NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed `json:"confirmed"`
 	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
 	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
 	// numbering authorities, and the package name spells one of that vendor's products.
@@ -152539,6 +152661,11 @@ type FindingsPostFindingsIDUnverifyOKIdentity struct {
 	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *FindingsPostFindingsIDUnverifyOKIdentity) GetConfirmed() NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed {
+	return s.Confirmed
 }
 
 // GetMethod returns the value of Method.
@@ -152571,6 +152698,11 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) GetVendor() string {
 	return s.Vendor
 }
 
+// SetConfirmed sets the value of Confirmed.
+func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetConfirmed(val NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) {
+	s.Confirmed = val
+}
+
 // SetMethod sets the value of Method.
 func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetMethod(val FindingsPostFindingsIDUnverifyOKIdentityMethod) {
 	s.Method = val
@@ -152599,6 +152731,31 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsPostFindingsIDUnverifyOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+type FindingsPostFindingsIDUnverifyOKIdentityConfirmed struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityConfirmed) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityConfirmed) GetBy() string {
+	return s.By
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityConfirmed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *FindingsPostFindingsIDUnverifyOKIdentityConfirmed) SetBy(val string) {
+	s.By = val
 }
 
 // Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
@@ -157045,8 +157202,13 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) err
 // The software of the finding is named by no standard data; its product was chosen for it (by the
 // customer's AI among candidates the box generated, or from the package's own metadata), and the
 // version is inside that product's affected range. Such a choice only opens findings, never decides
-// "not affected". A person can say "Not this product" (POST /findings/{id}/identity/reject).
+// "not affected", unless a person confirms a metadata identity for the line (confirmed). A person can
+// say "Not this product" (POST /findings/{id}/identity/reject).
 type FindingsPostFindingsIDVerifyOKIdentity struct {
+	// Metadata only: a person confirmed the product for this software line (POST
+	// /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product
+	// is then the line's own and the vendor's data decides its CVEs both ways. null otherwise.
+	Confirmed NilFindingsPostFindingsIDVerifyOKIdentityConfirmed `json:"confirmed"`
 	// Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
 	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
 	// numbering authorities, and the package name spells one of that vendor's products.
@@ -157063,6 +157225,11 @@ type FindingsPostFindingsIDVerifyOKIdentity struct {
 	// as ").
 	Title  string `json:"title"`
 	Vendor string `json:"vendor"`
+}
+
+// GetConfirmed returns the value of Confirmed.
+func (s *FindingsPostFindingsIDVerifyOKIdentity) GetConfirmed() NilFindingsPostFindingsIDVerifyOKIdentityConfirmed {
+	return s.Confirmed
 }
 
 // GetMethod returns the value of Method.
@@ -157095,6 +157262,11 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) GetVendor() string {
 	return s.Vendor
 }
 
+// SetConfirmed sets the value of Confirmed.
+func (s *FindingsPostFindingsIDVerifyOKIdentity) SetConfirmed(val NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) {
+	s.Confirmed = val
+}
+
 // SetMethod sets the value of Method.
 func (s *FindingsPostFindingsIDVerifyOKIdentity) SetMethod(val FindingsPostFindingsIDVerifyOKIdentityMethod) {
 	s.Method = val
@@ -157123,6 +157295,31 @@ func (s *FindingsPostFindingsIDVerifyOKIdentity) SetTitle(val string) {
 // SetVendor sets the value of Vendor.
 func (s *FindingsPostFindingsIDVerifyOKIdentity) SetVendor(val string) {
 	s.Vendor = val
+}
+
+type FindingsPostFindingsIDVerifyOKIdentityConfirmed struct {
+	At time.Time `json:"at"`
+	By string    `json:"by"`
+}
+
+// GetAt returns the value of At.
+func (s *FindingsPostFindingsIDVerifyOKIdentityConfirmed) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *FindingsPostFindingsIDVerifyOKIdentityConfirmed) GetBy() string {
+	return s.By
+}
+
+// SetAt sets the value of At.
+func (s *FindingsPostFindingsIDVerifyOKIdentityConfirmed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *FindingsPostFindingsIDVerifyOKIdentityConfirmed) SetBy(val string) {
+	s.By = val
 }
 
 // Ai: the customer's AI chose the product among candidates; metadata: the package's own metadata (its
@@ -215132,6 +215329,51 @@ func (o NilFindingsGetFindingsIDViewOKIdentity) Or(d FindingsGetFindingsIDViewOK
 	return d
 }
 
+// NewNilFindingsGetFindingsIDViewOKIdentityConfirmed returns new NilFindingsGetFindingsIDViewOKIdentityConfirmed with value set to v.
+func NewNilFindingsGetFindingsIDViewOKIdentityConfirmed(v FindingsGetFindingsIDViewOKIdentityConfirmed) NilFindingsGetFindingsIDViewOKIdentityConfirmed {
+	return NilFindingsGetFindingsIDViewOKIdentityConfirmed{
+		Value: v,
+	}
+}
+
+// NilFindingsGetFindingsIDViewOKIdentityConfirmed is nullable FindingsGetFindingsIDViewOKIdentityConfirmed.
+type NilFindingsGetFindingsIDViewOKIdentityConfirmed struct {
+	Value FindingsGetFindingsIDViewOKIdentityConfirmed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsGetFindingsIDViewOKIdentityConfirmed) SetTo(v FindingsGetFindingsIDViewOKIdentityConfirmed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsGetFindingsIDViewOKIdentityConfirmed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsGetFindingsIDViewOKIdentityConfirmed) SetToNull() {
+	o.Null = true
+	var v FindingsGetFindingsIDViewOKIdentityConfirmed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsGetFindingsIDViewOKIdentityConfirmed) Get() (v FindingsGetFindingsIDViewOKIdentityConfirmed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsGetFindingsIDViewOKIdentityConfirmed) Or(d FindingsGetFindingsIDViewOKIdentityConfirmed) FindingsGetFindingsIDViewOKIdentityConfirmed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsGetFindingsIDViewOKReopened returns new NilFindingsGetFindingsIDViewOKReopened with value set to v.
 func NewNilFindingsGetFindingsIDViewOKReopened(v FindingsGetFindingsIDViewOKReopened) NilFindingsGetFindingsIDViewOKReopened {
 	return NilFindingsGetFindingsIDViewOKReopened{
@@ -218464,6 +218706,51 @@ func (o NilFindingsPostFindingsIDReopenOKIdentity) Or(d FindingsPostFindingsIDRe
 	return d
 }
 
+// NewNilFindingsPostFindingsIDReopenOKIdentityConfirmed returns new NilFindingsPostFindingsIDReopenOKIdentityConfirmed with value set to v.
+func NewNilFindingsPostFindingsIDReopenOKIdentityConfirmed(v FindingsPostFindingsIDReopenOKIdentityConfirmed) NilFindingsPostFindingsIDReopenOKIdentityConfirmed {
+	return NilFindingsPostFindingsIDReopenOKIdentityConfirmed{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDReopenOKIdentityConfirmed is nullable FindingsPostFindingsIDReopenOKIdentityConfirmed.
+type NilFindingsPostFindingsIDReopenOKIdentityConfirmed struct {
+	Value FindingsPostFindingsIDReopenOKIdentityConfirmed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDReopenOKIdentityConfirmed) SetTo(v FindingsPostFindingsIDReopenOKIdentityConfirmed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDReopenOKIdentityConfirmed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDReopenOKIdentityConfirmed) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDReopenOKIdentityConfirmed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDReopenOKIdentityConfirmed) Get() (v FindingsPostFindingsIDReopenOKIdentityConfirmed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDReopenOKIdentityConfirmed) Or(d FindingsPostFindingsIDReopenOKIdentityConfirmed) FindingsPostFindingsIDReopenOKIdentityConfirmed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDReopenOKReopened returns new NilFindingsPostFindingsIDReopenOKReopened with value set to v.
 func NewNilFindingsPostFindingsIDReopenOKReopened(v FindingsPostFindingsIDReopenOKReopened) NilFindingsPostFindingsIDReopenOKReopened {
 	return NilFindingsPostFindingsIDReopenOKReopened{
@@ -219049,6 +219336,51 @@ func (o NilFindingsPostFindingsIDUnverifyOKIdentity) Or(d FindingsPostFindingsID
 	return d
 }
 
+// NewNilFindingsPostFindingsIDUnverifyOKIdentityConfirmed returns new NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed with value set to v.
+func NewNilFindingsPostFindingsIDUnverifyOKIdentityConfirmed(v FindingsPostFindingsIDUnverifyOKIdentityConfirmed) NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed {
+	return NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed is nullable FindingsPostFindingsIDUnverifyOKIdentityConfirmed.
+type NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed struct {
+	Value FindingsPostFindingsIDUnverifyOKIdentityConfirmed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) SetTo(v FindingsPostFindingsIDUnverifyOKIdentityConfirmed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDUnverifyOKIdentityConfirmed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) Get() (v FindingsPostFindingsIDUnverifyOKIdentityConfirmed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDUnverifyOKIdentityConfirmed) Or(d FindingsPostFindingsIDUnverifyOKIdentityConfirmed) FindingsPostFindingsIDUnverifyOKIdentityConfirmed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFindingsPostFindingsIDUnverifyOKReopened returns new NilFindingsPostFindingsIDUnverifyOKReopened with value set to v.
 func NewNilFindingsPostFindingsIDUnverifyOKReopened(v FindingsPostFindingsIDUnverifyOKReopened) NilFindingsPostFindingsIDUnverifyOKReopened {
 	return NilFindingsPostFindingsIDUnverifyOKReopened{
@@ -219628,6 +219960,51 @@ func (o NilFindingsPostFindingsIDVerifyOKIdentity) Get() (v FindingsPostFindings
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFindingsPostFindingsIDVerifyOKIdentity) Or(d FindingsPostFindingsIDVerifyOKIdentity) FindingsPostFindingsIDVerifyOKIdentity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFindingsPostFindingsIDVerifyOKIdentityConfirmed returns new NilFindingsPostFindingsIDVerifyOKIdentityConfirmed with value set to v.
+func NewNilFindingsPostFindingsIDVerifyOKIdentityConfirmed(v FindingsPostFindingsIDVerifyOKIdentityConfirmed) NilFindingsPostFindingsIDVerifyOKIdentityConfirmed {
+	return NilFindingsPostFindingsIDVerifyOKIdentityConfirmed{
+		Value: v,
+	}
+}
+
+// NilFindingsPostFindingsIDVerifyOKIdentityConfirmed is nullable FindingsPostFindingsIDVerifyOKIdentityConfirmed.
+type NilFindingsPostFindingsIDVerifyOKIdentityConfirmed struct {
+	Value FindingsPostFindingsIDVerifyOKIdentityConfirmed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) SetTo(v FindingsPostFindingsIDVerifyOKIdentityConfirmed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) SetToNull() {
+	o.Null = true
+	var v FindingsPostFindingsIDVerifyOKIdentityConfirmed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) Get() (v FindingsPostFindingsIDVerifyOKIdentityConfirmed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFindingsPostFindingsIDVerifyOKIdentityConfirmed) Or(d FindingsPostFindingsIDVerifyOKIdentityConfirmed) FindingsPostFindingsIDVerifyOKIdentityConfirmed {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -35,7 +35,9 @@ import (
 // The identity is weak: package metadata is self-declared (any package may name any maintainer or homepage). It may open a finding
 // (a version inside the product's affected range), labelled with what it rests on; it never makes a pair "not affected" and asks
 // nothing: whatever else the product's rows say decides nothing (devMatch.aiGuard, the same guard as the AI's choice), and the
-// coverage counts such a pair undecided with the cause identity_unproven. The closing gate never reads it as the line's product.
+// coverage counts such a pair undecided with the cause identity_unproven. The closing gate never reads it as the line's product,
+// until a person confirms it for one line ("Confirm product", confirmidentity.go): for that line, while its package reads as it did
+// then, the product is the line's own.
 
 // IdentityMetadata is the identity method of a line whose product its package metadata gave (Software.AIProduct with this Method).
 const IdentityMetadata = "metadata"
@@ -310,6 +312,9 @@ func (s *Service) withMetaProducts(ctx context.Context, sws []Software, osName s
 			break
 		}
 		p, tie := metaChoice(qs[k], answers[k], ids.rejected)
+		if p != nil {
+			p.meta = metaHash(qs[k], p)
+		}
 		if p != nil || tie != nil {
 			sws[i].AIProduct, sws[i].metaTie, changed = p, tie, true
 		}

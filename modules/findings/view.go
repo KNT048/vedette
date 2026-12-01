@@ -741,13 +741,25 @@ type identityJS struct {
 	Product string `json:"product"`
 	Reason  string `json:"reason"`
 	Model   string `json:"model"`
+	// Confirmed: a person confirmed the product for the finding's line (Evidence.Identity.ConfirmedBy), null otherwise.
+	Confirmed *confirmedJS `json:"confirmed"`
+}
+
+// confirmedJS is contract.ts AiIdentity.confirmed.
+type confirmedJS struct {
+	By string `json:"by"`
+	At string `json:"at"`
 }
 
 func identityOfView(v *IdentityView) *identityJS {
 	if v == nil {
 		return nil
 	}
-	return &identityJS{Method: v.Method, Title: cmpNonEmpty(v.Title, v.Product), Vendor: v.Vendor, Product: v.Product, Reason: v.Reason, Model: v.Model}
+	out := &identityJS{Method: v.Method, Title: cmpNonEmpty(v.Title, v.Product), Vendor: v.Vendor, Product: v.Product, Reason: v.Reason, Model: v.Model}
+	if v.ConfirmedBy != "" {
+		out.Confirmed = &confirmedJS{By: v.ConfirmedBy, At: store.FormatTS(v.ConfirmedAt)}
+	}
+	return out
 }
 
 // JSON is the view as the API sends it.

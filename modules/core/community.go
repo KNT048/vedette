@@ -269,7 +269,7 @@ func (m *Community) Share(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	body, sent, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items)
+	body, sent, _, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items, nil)
 	if err != nil {
 		return err
 	}

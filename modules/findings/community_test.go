@@ -56,7 +56,7 @@ func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 		t.Fatalf("%d items shared, want 1", len(items))
 	}
 	c, _ := communityfeed.NewContributor(rand.Reader)
-	body, sent, dropped, err := communityfeed.Encode(c, "0.1.12", items)
+	body, sent, _, dropped, err := communityfeed.Encode(c, "0.1.12", items, nil)
 	if err != nil || len(sent) != 1 || dropped != 0 {
 		t.Fatalf("encode: %v (%d sent, %d dropped)", err, len(sent), dropped)
 	}

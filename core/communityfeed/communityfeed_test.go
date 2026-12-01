@@ -16,7 +16,7 @@ func validItem() Item {
 		Scope: Scope{FixedIn: "4.3.30", Note: "the stated fix and the releases after it are not affected"}, Basis: BasisStated,
 		URL: "https://bugzilla.example.org/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
 		QuoteCheck: QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", Ranges: []Range{{Introduced: "0", Fixed: "4.3.30"}},
-		AppliesTo: AppliesRanges, Reason: ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28", LineRule: LineRule,
+		AppliesTo: AppliesRanges, Reason: ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28", LineRule: LineRule, Scheme: SchemeDotted,
 	}
 }
 
@@ -120,7 +120,7 @@ func TestEncode_DropsInvalidCapsItemsAndBytes(t *testing.T) {
 		it.Quote = strings.Repeat("q", 300)
 		items = append(items, it)
 	}
-	body, sent, dropped, err := Encode(c, "0.1.12", items)
+	body, sent, _, dropped, err := Encode(c, "0.1.12", items, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestEncode_DropsInvalidCapsItemsAndBytes(t *testing.T) {
 	if err := json.Unmarshal(body, &sub); err != nil || sub.Schema != Schema || sub.Contributor != c || len(sub.Items) != len(sent) {
 		t.Fatalf("body does not read back: %v", err)
 	}
-	if _, _, _, err := Encode("box-01", "0.1", items); err == nil {
+	if _, _, _, _, err := Encode("box-01", "0.1", items, nil); err == nil {
 		t.Fatal("a contributor id that is not random was accepted")
 	}
 }

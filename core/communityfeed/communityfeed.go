@@ -39,6 +39,7 @@ const LineRule = 1
 // Limits of the wire format.
 const (
 	MaxItems      = 500       // items in one submission
+	MaxQuestions  = 500       // questions in one submission
 	MaxBody       = 256 << 10 // bytes of one submission
 	MaxFeedBytes  = 16 << 20  // bytes of the feed file
 	MaxFeedItems  = 100_000   // items in the feed
@@ -63,15 +64,27 @@ const (
 	QuoteTool   = "tool"   // in text the research's tools returned (a public page)
 	QuoteDigest = "digest" // in the box's digest of the public CVE record
 	QuoteLive   = "live"   // on the box's own fetch of the cited page
+	// QuotePerson: the feed's maintainer read the quote on the page by eye (a page no program can read). Never sent by a box: the
+	// relay refuses it, and the aggregator accepts it only from the maintainer's own submissions.
+	QuotePerson = "person"
+
+	// SchemeDotted is the generic scheme: bounds as dotted numbers in their canonical form.
+	SchemeDotted = "dotted/1"
 
 	AppliesRanges = "ranges" // the verdict follows from Ranges for any version: a receiver compares its own version
 	AppliesLine   = "line"   // the verdict holds for the whole release line Line
 
-	ReasonStatedRange       = "stated_range"
-	ReasonStatedUnaffected  = "stated_unaffected"
-	ReasonReleasedAfterFix  = "released_after_fix"
-	ReasonVendorListOmits   = "vendor_list_omits_later_line"
-	ReasonOther             = "other"
+	ReasonStatedRange      = "stated_range"
+	ReasonStatedUnaffected = "stated_unaffected"
+	ReasonReleasedAfterFix = "released_after_fix"
+	ReasonVendorListOmits  = "vendor_list_omits_later_line"
+	ReasonOther            = "other"
+	// The causes a box shares with a question: why it could not settle a (CVE, product, line). Each is a fact about the product's public
+	// evidence, never about the box (its budget, its AI set-up, a person's choice or a version only the device states are never sent).
+	CauseVendorSilent       = "vendor_silent"   // no vendor page states more than the CVE record
+	CausePageUnreadable     = "page_unreadable" // the vendor's page cannot be read by a program (a script-rendered portal, a refusal)
+	CauseAIUnsure           = "ai_unsure"       // the research read the pages and could not tell
+	CausePendingNVD         = "pending_nvd"     // NVD has not listed the affected versions yet
 	recordModifiedLayout    = "2006-01-02T15:04:05Z"
 	dayLayout               = "2006-01-02"
 	contributorPrefix       = "c-"
@@ -121,14 +134,32 @@ type Item struct {
 	RecordModified string  `json:"record_modified"`
 	PageFetched    string  `json:"page_fetched"`
 	LineRule       int     `json:"line_rule"`
+	// Scheme names how the version bounds (scope and ranges) are written, "<name>/<rule>": "dotted/1" for the generic dotted form,
+	// or the name of the product's version scheme ("esxi/1"). Bounds are written in that scheme's canonical form, so two boxes that
+	// read the same page write the same bounds and a receiver compares them with its own version; a receiver skips an item whose
+	// scheme it does not read the same way.
+	Scheme string `json:"scheme"`
+}
+
+// Question is one (CVE, product, release line) a box could not settle from public evidence, and why: the feed's maintainer
+// researches the questions many boxes share. Like an item, it says nothing about the box: no installed version, no device, no name.
+type Question struct {
+	CVE            string  `json:"cve"`
+	Product        Product `json:"product"`
+	Line           string  `json:"line"` // the release line by LineRule; "" when the product's scheme reads no lines
+	LineRule       int     `json:"line_rule"`
+	Cause          string  `json:"cause"`
+	RecordModified string  `json:"record_modified"` // the CVE record's dateUpdated the box read
+	AskedAt        string  `json:"asked_at"`        // the day the box last tried to settle it
 }
 
 // Submission is the body of POST <relay>/v1/submit.
 type Submission struct {
-	Schema      string `json:"schema"`
-	Contributor string `json:"contributor"`
-	BoxVersion  string `json:"box_version"`
-	Items       []Item `json:"items"`
+	Schema      string     `json:"schema"`
+	Contributor string     `json:"contributor"`
+	BoxVersion  string     `json:"box_version"`
+	Items       []Item     `json:"items"`
+	Questions   []Question `json:"questions"`
 }
 
 // FeedItem is one accepted item of the feed: the item and how many distinct contributors sent it.
@@ -146,6 +177,7 @@ type Feed struct {
 }
 
 var (
+	schemeRE      = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,23}/[0-9]{1,4}$`)
 	cveRE         = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,7}$`)
 	cpeRE         = regexp.MustCompile(`^cpe:2\.3:[aoh]:[a-z0-9][a-z0-9._~-]{0,99}:[a-z0-9][a-z0-9._~-]{0,99}$`)
 	purlRE        = regexp.MustCompile(`^pkg:[a-z][a-z0-9.+-]{0,31}/[a-z0-9][a-z0-9._~%/-]{0,199}$`)
@@ -207,7 +239,7 @@ func (it Item) Validate() error {
 		return invalid("quote")
 	}
 	switch it.QuoteCheck {
-	case QuoteTool, QuoteDigest, QuoteLive:
+	case QuoteTool, QuoteDigest, QuoteLive, QuotePerson:
 	default:
 		return invalid("quote_check")
 	}
@@ -248,6 +280,43 @@ func (it Item) Validate() error {
 	}
 	if it.LineRule < 1 || it.LineRule > 1000 {
 		return invalid("line_rule")
+	}
+	if !schemeRE.MatchString(it.Scheme) {
+		return invalid("scheme")
+	}
+	return nil
+}
+
+// Validate checks every field of a question against the schema and its caps, as Item.Validate does.
+func (q Question) Validate() error {
+	if !cveRE.MatchString(q.CVE) {
+		return invalid("cve")
+	}
+	if q.Product.CPE == "" && q.Product.Purl == "" {
+		return invalid("product: no standard id")
+	}
+	if q.Product.CPE != "" && !cpeRE.MatchString(q.Product.CPE) {
+		return invalid("product.cpe")
+	}
+	if q.Product.Purl != "" && !purlRE.MatchString(q.Product.Purl) {
+		return invalid("product.purl")
+	}
+	if q.Line != "" && !lineRE.MatchString(q.Line) {
+		return invalid("line")
+	}
+	if q.LineRule < 1 || q.LineRule > 1000 {
+		return invalid("line_rule")
+	}
+	switch q.Cause {
+	case CauseVendorSilent, CausePageUnreadable, CauseAIUnsure, CausePendingNVD:
+	default:
+		return invalid("cause")
+	}
+	if _, err := time.Parse(recordModifiedLayout, q.RecordModified); err != nil {
+		return invalid("record_modified")
+	}
+	if !isDay(q.AskedAt) {
+		return invalid("asked_at")
 	}
 	return nil
 }
@@ -446,19 +515,20 @@ func Month(t time.Time) string { return t.UTC().Format("2006-01") }
 
 // ---- submission ----
 
-// Encode builds the body of one submission: the items that pass Validate (the others are dropped and counted), at most MaxItems, and
-// fewer while the body is over MaxBody (the newest kept: items come newest first). It returns the body, the items in it and the
-// number dropped as invalid. No item: no body.
-func Encode(contributor, boxVersion string, items []Item) (body []byte, sent []Item, dropped int, err error) {
+// Encode builds the body of one submission: the items and questions that pass Validate (the others are dropped and counted; an item a
+// person checked is never sent by a box), at most MaxItems and MaxQuestions, and fewer while the body is over MaxBody (items keep their
+// room first; both come newest first, so the newest are kept). It returns the body, the items and questions in it and the number
+// dropped as invalid. Nothing to send: no body.
+func Encode(contributor, boxVersion string, items []Item, questions []Question) (body []byte, sent []Item, asked []Question, dropped int, err error) {
 	if !ValidContributor(contributor) {
-		return nil, nil, 0, invalid("contributor")
+		return nil, nil, nil, 0, invalid("contributor")
 	}
 	if !boxVersionRE.MatchString(boxVersion) {
 		boxVersion = "dev"
 	}
 	ok := make([]Item, 0, min(len(items), MaxItems))
 	for _, it := range items {
-		if it.Validate() != nil {
+		if it.Validate() != nil || it.QuoteCheck == QuotePerson {
 			dropped++
 			continue
 		}
@@ -466,18 +536,32 @@ func Encode(contributor, boxVersion string, items []Item) (body []byte, sent []I
 			ok = append(ok, it)
 		}
 	}
-	for len(ok) > 0 {
-		b, err := json.Marshal(Submission{Schema: Schema, Contributor: contributor, BoxVersion: boxVersion, Items: ok})
+	qs := make([]Question, 0, min(len(questions), MaxQuestions))
+	for _, q := range questions {
+		if q.Validate() != nil {
+			dropped++
+			continue
+		}
+		if len(qs) < MaxQuestions {
+			qs = append(qs, q)
+		}
+	}
+	for len(ok) > 0 || len(qs) > 0 {
+		b, err := json.Marshal(Submission{Schema: Schema, Contributor: contributor, BoxVersion: boxVersion, Items: ok, Questions: qs})
 		if err != nil {
-			return nil, nil, dropped, err
+			return nil, nil, nil, dropped, err
 		}
 		if len(b) <= MaxBody {
-			return b, ok, dropped, nil
+			return b, ok, qs, dropped, nil
 		}
-		n := len(ok) * MaxBody / len(b) * 9 / 10 // shrink in proportion, with a margin
-		ok = ok[:min(n, len(ok)-1)]
+		// shrink in proportion, with a margin: the questions first, then the items
+		if len(qs) > 0 {
+			qs = qs[:min(len(qs)*MaxBody/len(b)*9/10, len(qs)-1)]
+			continue
+		}
+		ok = ok[:min(len(ok)*MaxBody/len(b)*9/10, len(ok)-1)]
 	}
-	return nil, nil, dropped, nil
+	return nil, nil, nil, dropped, nil
 }
 
 // Response is the relay's answer to a submission (202).

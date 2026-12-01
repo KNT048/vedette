@@ -507,7 +507,7 @@ func shareItem(st LineStatement, rec CVERecordText, installed map[string]bool) (
 	it := communityfeed.Item{CVE: st.CVE, Product: communityfeed.Product{CPE: cpe}, Verdict: st.Status, URL: u, Quote: communityfeed.ClipQuote(st.Quote),
 		QuoteCheck: st.Research.QuoteCheck, Model: communityfeed.ModelFamily(st.Model), ResearchedAt: communityfeed.Day(st.AskedAt),
 		PageFetched: communityfeed.Day(st.SeenAt), RecordModified: communityfeed.RecordTime(rec.Modified), LineRule: communityfeed.LineRule,
-		Basis: communityfeed.BasisStated, Ranges: []communityfeed.Range{}}
+		Scheme: communityfeed.SchemeDotted, Basis: communityfeed.BasisStated, Ranges: []communityfeed.Range{}}
 	// stated on the wire is the cited page's own statement about this product (this box's stated or unpaired: whether every release
 	// the quote names follows the product's name, a receiver decides again by its own rules); inferred is from another product's line
 	if st.Basis == BasisInferred {

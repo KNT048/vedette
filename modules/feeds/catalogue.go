@@ -346,11 +346,17 @@ type Range struct {
 // AffectedRow is the range as the matcher's CPE entry.
 func (r Range) AffectedRow() AffectedRow {
 	row := AffectedRow{CPE: r.CPE, StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl,
-		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix()}
+		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix(),
+		DefaultUnaffected: r.defaultUnaffected()}
 	if r.Origin == OriginNVD && len(r.Platforms) > 0 { // a record row's platforms are the record's systems or models, not NVD's environment
 		row.Platforms = r.Platforms
 	}
 	return row
+}
+
+// defaultUnaffected says the row is a CVE record row of an entry whose defaultStatus is "unaffected" as read (AffectedRow).
+func (r Range) defaultUnaffected() bool {
+	return r.Origin != OriginNVD && r.DefaultStatus == DefaultUnaffected && !r.Lost()
 }
 
 // LineFix is the fixed release a CVE record states above the row's end (a lone unaffected version above every affected row of the
@@ -1360,6 +1366,38 @@ func (s *Store) kevPublished(ctx context.Context, only ...string) (map[string]ti
 		}
 	}
 	return out, rows.Err()
+}
+
+// DescribedTexts is the description of each of cves whose text states releases in a form findings reads against NVD's lists of exact
+// releases (findings.DescribedStatements): "<release> and earlier", "and prior", "or earlier", "or prior", or Oracle's "Supported
+// versions that are affected are". A CVE whose description has none of these words is left out, so the match set carries no text it
+// never reads.
+func (s *Store) DescribedTexts(ctx context.Context, cves []string) (map[string]string, error) {
+	out := map[string]string{}
+	for chunk := range slices.Chunk(cves, publishedChunk) {
+		part, err := json.Marshal(chunk)
+		if err != nil {
+			return nil, fmt.Errorf("feeds: read descriptions: %w", err)
+		}
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT c.cve, c.description FROM json_each(?) j JOIN feeds_cve c ON c.cve = j.value
+WHERE instr(lower(c.description), ' and earlier') > 0 OR instr(lower(c.description), ' and prior') > 0 OR instr(lower(c.description), ' or earlier') > 0
+OR instr(lower(c.description), ' or prior') > 0 OR instr(lower(c.description), 'versions that are affected are') > 0`, string(part))
+		if err != nil {
+			return nil, fmt.Errorf("feeds: read descriptions: %w", err)
+		}
+		for rows.Next() {
+			var c, d string
+			if err := rows.Scan(&c, &d); err != nil {
+				_ = rows.Close()
+				return nil, fmt.Errorf("feeds: read descriptions: %w", err)
+			}
+			out[c] = d
+		}
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return nil, fmt.Errorf("feeds: read descriptions: %w", err)
+		}
+	}
+	return out, nil
 }
 
 // publishedChunk is the most CVEs of one PublishedOf query.

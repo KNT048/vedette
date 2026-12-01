@@ -211,7 +211,8 @@ func TestRowOfAnotherRelease(t *testing.T) {
 	}
 }
 
-// NVD's configurations state another platform only as "every platform but the ones the rows pin", and never for an exploited CVE.
+// NVD's configurations state another platform only as "every platform but the ones the rows pin", and never for an exploited CVE; a
+// CVE record's platforms neither.
 func TestGate_NVDStatesAnotherPlatformOnlyByExclusion(t *testing.T) {
 	t.Parallel()
 	in := Installation{Product: []ProductRef{{Vendor: "larkspur", Product: "pocketnote"}}, Origin: Origin{Kind: OriginUpstream},
@@ -232,7 +233,8 @@ func TestGate_NVDStatesAnotherPlatformOnlyByExclusion(t *testing.T) {
 		{"the same, exploited", proof(FormatNVDCPE, except), true, GateUndecided, CauseExploitedKind},
 		{"a list of platforms", proof(FormatNVDCPE, PlatformSet{OS: []string{"windows"}}), false, GateUndecided, CauseKindNotAllowed},
 		{"the device's own platform pinned", proof(FormatNVDCPE, PlatformSet{OS: []string{"windows"}, Except: true}), false, GateUndecided, CausePlatformUnknown},
-		{"a CVE record's platforms, exploited", proof(FormatCVE5, except), true, GateNotAffected, ""},
+		{"a CVE record's platforms", proof(FormatCVE5, except), false, GateNotAffected, ""},
+		{"a CVE record's platforms, exploited", proof(FormatCVE5, except), true, GateUndecided, CauseExploitedKind},
 	} {
 		d := Gate("", in, []Proof{c.p}, nil, c.exploited)
 		if d.State != c.want || d.Cause != c.cause {

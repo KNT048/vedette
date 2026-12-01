@@ -176,6 +176,9 @@ type Affected struct {
 	// VendorCNA: the CVE record's assigner is the row's vendor (feeds Range.VendorCNA): a list of exact releases it gives is the vendor's
 	// enumeration, where a third party's names the build it tested (newerThanListed).
 	VendorCNA bool
+	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (feeds
+	// AffectedRow.DefaultUnaffected: a third party's is read as unknown): the entry states every version it does not list unaffected.
+	DefaultUnaffected bool
 	// LineFix: a release a partial CVE record states fixed above this row's end, for the release line the row ends on (a lone
 	// "unaffected" version above every affected row: OSV's fixed); read only by pastRecordFix.
 	LineFix string
@@ -221,6 +224,9 @@ type Vuln struct {
 	// the product they name: the matcher decides a line by them before the generic comparison when they reach its release line
 	// (schemeJudge), and FixOf names the vendor's fixed release of the device's train from them.
 	Schemed []SchemedRange
+	// Described are the statements of NVD's description of the CVE about releases of a product ("Oracle Java SE 7 Update 17 and
+	// earlier"; DescribedStatements): describedJudge reads them for a line past the last release its train's exact rows list.
+	Described []Described
 	// Lines are what vendor line sources state about the CVE per release line (feeds_line_status), LineCovers the products they speak
 	// about it for, LineSupport the support of those products' lines: lineJudge reads them first (M-13).
 	Lines       []LineRow
@@ -313,9 +319,15 @@ type SchemedRange struct {
 	// row that is one release, what lets a release the list does not name be closed (trainCleared).
 	Platforms []string
 	Complete  bool
+	// VendorCNA: the row is the CVE record of the product's own vendor (its CNA assigned it), not a third party's (an ADP's, another
+	// CNA's): only such a record, or NVD's rows, states a fix or an unaffected release the closing gate reads.
+	VendorCNA bool
 	// Unread is a vendor's affected row of the product that does not read in its scheme (Juniper's "22.2" lessThan "22.2*"): no
 	// span, never judged; it only says the rows that read are not the vendor's whole word (olderThanEveryStart does not apply).
 	Unread bool
+	// UnreadLine is the release line an unread row is about, when every bound it states reads in the scheme and all name one line
+	// (VMware's "7.0" through "7.0": the whole line 7.0); nil when not known (a bound that does not read, a row that states no version).
+	UnreadLine *versionscheme.Version
 }
 
 // rangeOrigin is the origin of the ranges the matcher compares for v (fnd_finding.range_origin).
@@ -460,7 +472,7 @@ type Match struct {
 	Confidence      float64
 	Severity        Severity
 	Evidence        Evidence
-	why             string // The platform sentence of a match ruled out by the platform (MatchResult.OtherPlatform)
+	why             string // The sentence of a match the distribution's fix proves on a platform-limited CVE (MatchResult.OtherPlatform)
 	// upstream: a match on NVD's upstream ranges of a package the distribution built that its data has no word on (awaitingDistro, or
 	// upstreamJudges for data of fixed releases only): the version compared is the upstream one, never the package release
 	upstream bool
@@ -486,6 +498,12 @@ type Match struct {
 	ask askKind
 	// answer: with ask, the package release a person gave that is no release of the distribution (the question says so).
 	answer string
+	// otherProduct: no outcome, because the entry is about another product than the row (edgeLegacyOnly: an identity, not a proof that
+	// the row is not affected): the pair is not related, and the closing gate holds an open finding of it with that cause (identity_rule).
+	otherProduct bool
+	// platformSaid: with ask, what the row's evidence names when it names only platforms the platform list says the CVE does not affect
+	// (platformState.other); "" otherwise.
+	platformSaid string
 	// pkgFixed: a proof from the distribution's fixed package release, not from another platform.
 	pkgFixed bool
 	// each: on the proof NotAffected carries for a CVE, the proof of every software line of the product, this one included (a device
@@ -548,11 +566,6 @@ type MatchResult struct {
 	//: no finding, and no proof either (NVD's list can lag the vendor's advisory), so the finding stays open for a
 	// person. Evidence.Summary is the sentence of its no_longer_matches history row.
 	Unlisted []Match
-	// Retired lists the Unlisted CVEs that are settled: NVD names none of the device's software of that vendor and
-	// CISA added the entry at least SettledKEV ago, so NVD's list has had a year to follow the advisory. Informational only:
-	// nothing closes a finding on it (only the closing gate closes on data, and it holds such a finding: others_named or
-	// no_proof). Each one is also in Unlisted.
-	Retired []Match
 	// OtherPlatform lists, whatever the device already has, the CVEs ruled out only because the evidence names another platform
 	// than the one the CVE affects (CVE-2026-123158 on an OpenSSH that says it is Ubuntu's build). Evidence.Summary is
 	// the reason ("… affects only …; the software reports 9.6p1 Ubuntu 3ubuntu13.20."), for a page that lists none of them, such as
@@ -794,14 +807,15 @@ type entryRead struct {
 	bestRow                                        int
 	otherVer                                       string      // other's version
 	unproved                                       bool        // a software of this product with a No that proves nothing, or one that needs a version
-	othersOnly                                     bool        // every software keyed to the entry is one NVD's list leaves out
 	needs                                          bool        // a row needs a version to tell
-	unnamed                                        []string    // the rows NVD's list leaves out, for the retired-entry sentence
 	unchecked                                      []Unchecked // #910: rows of the product that could not be checked
 	matched                                        []Match     // every row the entry matches: each software line is its own finding (Match.Lines)
 	provedEach                                     []Match     // the proof of every row proved not affected, in row order
 	needRows                                       []int       // the rows that need a version, in row order
 	outs                                           []rowOut    // every row the entry reached and how (coverage.go), in row order
+	// apart are the rows the entry reached that an identity rule says are another product than the entry's (Match.otherProduct), in row
+	// order.
+	apart []int
 	// weak are the rows whose chosen product (Software.AIProduct: the AI's or the package metadata's) reached the entry while the
 	// row's own names did not, and that the guard left with nothing (aiGuard: a "not affected" or a match without a version of the
 	// chosen product decides nothing): the coverage counts such a pair undecided, identity_unproven. In row order.
@@ -867,7 +881,7 @@ func (d *devMatch) read(vi int) *entryRead {
 	}
 	a, sws, infos, named, now := d.a, d.sws, d.infos, d.named, d.now
 	v := d.vulns[vi]
-	e := &entryRead{othersOnly: true, bestRow: -1}
+	e := &entryRead{bestRow: -1}
 	ek := keyOf(v)
 	var key []identity // keyIDs(v), read once for the rows CISA's key reaches
 	haveKey := false
@@ -899,6 +913,10 @@ func (d *devMatch) read(vi int) *entryRead {
 		if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
 			// the distribution's "affected, no fix yet" on its package: no other installation's proof closes the line (unspoken)
 			e.unproved = true
+		}
+		if m.otherProduct { // the entry is about another product than the row: nothing to ask, nothing to count
+			e.apart = append(e.apart, i)
+			continue
 		}
 		if m.lineUnlisted { // no outcome: asked about only on a line no other reading decides (unspoken), as a row askRow lists
 			if r, ok := uncheckedRow(a, s, info, v, nm, m, out); ok {
@@ -937,9 +955,6 @@ func (d *devMatch) read(vi int) *entryRead {
 				asks = append(asks, u)
 			}
 		}
-		if out != outNone && (out != outRuledOut || m.Evidence.Summary == "") {
-			e.othersOnly = false
-		}
 		switch out {
 		case outNotAffected:
 			if e.proved == nil {
@@ -951,13 +966,8 @@ func (d *devMatch) read(vi int) *entryRead {
 			}
 		case outRuledOut:
 			e.unproved = true
-			if m.Evidence.Summary != "" {
-				if e.unlisted == nil {
-					e.unlisted = keep(m)
-				}
-				if !slices.Contains(e.unnamed, m.SoftwareDisplay) {
-					e.unnamed = append(e.unnamed, m.SoftwareDisplay)
-				}
+			if m.Evidence.Summary != "" && e.unlisted == nil {
+				e.unlisted = keep(m)
 			}
 		case outMatch:
 			e.matched = append(e.matched, m)
@@ -1168,13 +1178,9 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 				p.each = slices.Clip(e.provedEach)
 				res.NotAffected = append(res.NotAffected, p)
 			case unlisted != nil:
+				// however long ago CISA added it, NVD's list naming other products proves nothing about this one: the closing gate holds a
+				// finding of it (others_named)
 				res.Unlisted = append(res.Unlisted, *unlisted)
-				if e.othersOnly && isMultiProduct(v.Product) && settled(v, now) { // the retire rule is about "Multiple Products" only (not a series)
-					r := *unlisted
-					r.Evidence.Summary = fmt.Sprintf("Closed by Vedette: %s lists %s for several %s products; NVD names %s, not %s (settled: %s added it over a year ago). Vedette checks it again whenever NVD's data for it changes.",
-						v.listName(), v.CVE, clean(v.Vendor), nvdProducts(v.Vendor, v.Affected), orList(e.unnamed), v.listName())
-					res.Retired = append(res.Retired, r)
-				}
 			}
 			continue
 		}
@@ -1503,7 +1509,8 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 		return Match{}, outNone
 	}
 	m, out := judge(a, s, in, v, nil, now)
-	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() {
+	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
+		!describedJudge(s, in, v).decides() {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
@@ -1525,6 +1532,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return true
 	}
 	if schemeNames(a, s, in, v) {
+		return true
+	}
+	if describedJudge(s, in, v).decides() { // NVD's description states the train's last affected release, or names the release affected
 		return true
 	}
 	if _, ok := distroVerdict(in, v); ok { // the distribution's word on its own package, before or without NVD naming the product
@@ -1838,19 +1848,13 @@ func triagedAffected(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Mat
 
 // judgeRanges is judge after the distribution's word: the platform list, the vendor's own rows, Windows' releases and NVD's ranges.
 func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now time.Time) (Match, outcome) {
-	if why, out := platformRuledOut(in, v.CVE); out { // The platform it runs on is not one the CVE affects; after the distribution's own word, which may contradict the hand list
-		note := "Not affected: " + why + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: why, gate: shadowStop(in, prodPlatformList)}, outNotAffected
-	}
 	ps := platformCheck(a, s, in, v.CVE, v.Distro, v.DistroLoading) // what a platform-limited CVE still needs on this row
 	if ps.fixed {
 		note := "Not affected: " + ps.note + " Vedette closed this by itself and reopens it if a later match says the device is affected."
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, why: ps.note, pkgFixed: true, provedOn: strings.TrimSpace(s.PkgVersion), gate: shadowPlatformFixed(v, in, ps)}, outNotAffected
 	}
-	if why, out := edgeLegacyOnly(s, in, v); out { // An Edge Legacy (EdgeHTML) CVE on the Chromium-based Edge
-		note := "Not affected: " + why + " Vedette closed this by itself and reopens it if a later match says the device is affected."
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now},
-			gate: shadowIdentity(in, prodEdgeLegacy)}, outNotAffected
+	if edgeLegacyOnly(in, v) { // An Edge Legacy (EdgeHTML) CVE on the Chromium-based Edge: another product, no decision about this one
+		return Match{otherProduct: true}, outNone
 	}
 	multi := isMultiProduct(v.Product)
 	w, isWin := windowsDecide(in, v, in.winNamed, now) // A Windows release row by its monthly update
@@ -1893,14 +1897,27 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			}
 		}
 	}
+	// past the last release the exact rows of the train list: NVD's description may state the train's last affected release
+	var described describedRead
+	if (tri == Unknown || tri == No && proof == proofNone) && !schemed && !isWin && in.given && ps.ask == askNone && !ps.below {
+		if d := describedJudge(s, in, v); d.decides() {
+			described, tri, proof = d, d.verdict, proofNone
+			if tri == Yes {
+				within = VersionRange{EndIncl: d.release} // the last affected release the description states
+			}
+		}
+	}
 	if tri == No && lostRow(in, v, key) { // the record reader dropped a statement about the product: nothing proves it is not affected
-		tri, proof, agreed, schemed = Unknown, proofNone, "", false
+		tri, proof, agreed, schemed, described = Unknown, proofNone, "", false, describedRead{}
 	}
 	unlisted := false // a record that lists only later release lines says nothing about the version's own (unlistedLine)
 	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
 	switch {
+	case tri == No && described.decides():
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: describedNotAffectedNote(a, s, v, described), CheckedAt: now},
+			provedOn: strings.TrimSpace(in.ver), gate: shadowDescribed(v, in, described)}, outNotAffected
 	case tri == No && schemed:
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: vendorNote, CheckedAt: now},
 			provedOn: strings.TrimSpace(in.ver), gate: shadowSchemed(v, in, lined, schemeRd)}, outNotAffected
@@ -1983,10 +2000,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 				m.Evidence.Summary = lineAffectedNote(a, s, v, lined)
 			}
 		}
+		if described.decides() {
+			m.Evidence.Summary = describedAffectedNote(a, s, v, described)
+		}
 		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) {
 			snmpStated = true
 		}
-		if pinned == "" && !schemed && !isWin {
+		if pinned == "" && !schemed && !isWin && !described.decides() {
 			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
 		}
 	case every && (!in.given || !versionKnown(in.ver)): // the version does not matter (#939: also one Vedette cannot read)
@@ -2011,8 +2031,9 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	case ps.ask != askNone: // Only a person's answer decides; the CVE goes to "Could not be checked" with the question
 		l, fix := platformLimits[v.CVE], distroFixes(v.CVE, v.Distro)
 		note := fmt.Sprintf("%s Vedette cannot check %s on %s yet: it affects only %s, and %s. It is under \"Could not be checked\" with the question; Vedette reopens this if your answer says the device is affected.",
-			AskedNote, v.CVE, name, l.Affects, askGap(ps.ask, v.CVE, fix))
-		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, ask: ps.ask, answer: ps.bad, bounded: m.bounded, fix: fix}, outQuestion
+			AskedNote, v.CVE, name, l.Affects, askGap(ps.ask, v.CVE, ps.other, fix))
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, ask: ps.ask, answer: ps.bad,
+			platformSaid: ps.other, bounded: m.bounded, fix: fix}, outQuestion
 	case ps.below: // Below the distribution's fix for the device's branch (or older than every fix): a version finding
 		m.Basis, m.Confidence, m.Severity, m.bounded, m.backed = BasisVersion, ConfVersion, SeverityHigh, true, true
 		if v.Ransomware || v.EPSS >= 0.5 {

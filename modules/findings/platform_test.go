@@ -2,7 +2,6 @@ package findings
 
 import (
 	"maps"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -93,33 +92,46 @@ func sshRow(version, banner, source string) Software {
 		CPE: "cpe:2.3:a:openbsd:openssh:*:*:*:*:*:*:*:*", KevKeys: []string{"openbsd|openssh"}}
 }
 
-// The GitLab server's "OpenSSH 9.6p1 Ubuntu 3ubuntu13.20" on the public IP is Ubuntu's glibc+PAM build: not listed,
-// and the reason is there for the exposure page. Nothing about "run a scan".
-func TestPlatform_UbuntuBannerRulesOutAlpineOnlyCVE(t *testing.T) {
+// The GitLab server's "OpenSSH 9.6p1 Ubuntu 3ubuntu13.20" on the public IP names Ubuntu's build. The platform list, a list kept by hand
+// rather than a statement a source publishes, says the CVE affects only Alpine's: that rules nothing out. The CVE is asked (Could not be
+// checked, platform unknown), and the note says what the software states and that only a person's answer settles it.
+func TestPlatform_AnotherSystemNamedIsAsked(t *testing.T) {
 	t.Parallel()
 	a := Asset{ID: "ext:203.0.113.4", Name: "203.0.113.4", Software: []Software{sshRow("9.6p1 Ubuntu 3ubuntu13.20", "Ubuntu Linux; protocol 2.0", "")}}
 	res := MatchAsset(a, []Vuln{sshhole()}, nil, t0)
-	if len(res.New) != 0 || len(res.OtherPlatform) != 1 {
-		t.Fatalf("new %+v, other platform %+v; want none listed, one ruled out", res.New, res.OtherPlatform)
+	if len(res.New)+len(res.NotAffected)+len(res.OtherPlatform) != 0 || len(res.Asked) != 1 || len(res.Unchecked) != 1 || res.Unchecked[0].Reason != UncheckedPlatformUnknown {
+		t.Fatalf("new %+v, not affected %+v, other platform %+v, asked %+v; want one question, nothing ruled out", res.New, res.NotAffected, res.OtherPlatform, res.Asked)
 	}
-	why := res.OtherPlatform[0].Evidence.Summary
-	if !strings.Contains(why, "affects only OpenSSH built with musl libc and without PAM") || !strings.Contains(why, "9.6p1 Ubuntu 3ubuntu13.20") || strings.Contains(why, "scan") {
-		t.Errorf("reason = %q", why)
+	why := res.Asked[0].AskedWhy()
+	for _, w := range []string{"affects only OpenSSH built with musl libc and without PAM", "9.6p1 Ubuntu 3ubuntu13.20", "only a person's answer settles it"} {
+		if !strings.Contains(why, w) {
+			t.Errorf("reason %q lacks %q", why, w)
+		}
+	}
+	if strings.Contains(why, "scan") || !strings.Contains(res.Asked[0].Evidence.Summary, "9.6p1 Ubuntu 3ubuntu13.20") {
+		t.Errorf("reason %q, note %q", why, res.Asked[0].Evidence.Summary)
 	}
 }
 
-// A device whose OS (osquery) is Ubuntu: its open finding of the Alpine-only CVE closes by itself (auto-resolve) with the reason.
-func TestPlatform_DeviceOSClosesTheFinding(t *testing.T) {
+// A device whose OS (osquery) is Ubuntu, with no word from Ubuntu on the CVE: the platform list alone never closes its open finding of
+// the Alpine-only CVE. It is asked instead, and the closing gate holds a finding that no longer matches (no step proves it).
+func TestPlatform_DeviceOSNeverClosesTheFinding(t *testing.T) {
 	t.Parallel()
 	sw := sshRow("9.6p1", "", "agent")
 	sw.Packaged, sw.PkgVersion, sw.PkgSource = true, "1:9.6p1-3ubuntu13.20", "openssh"
 	a := Asset{ID: "a", Name: "boxanna", OS: "Ubuntu 24.04.3 LTS", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{sw}}
 	res := MatchAsset(a, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
-	if len(res.Existing) != 0 || len(res.NotAffected) != 1 {
-		t.Fatalf("existing %+v, not affected %+v", res.Existing, res.NotAffected)
+	if len(res.Existing)+len(res.NotAffected)+len(res.OtherPlatform) != 0 || len(res.Asked) != 1 {
+		t.Fatalf("existing %+v, not affected %+v, other %+v, asked %+v", res.Existing, res.NotAffected, res.OtherPlatform, res.Asked)
 	}
-	if n := res.NotAffected[0].Evidence.Summary; !strings.HasPrefix(n, "Not affected: CVE-2026-123158 affects only") || !strings.Contains(n, "this device runs Ubuntu 24.04.3 LTS") {
+	if n := res.Asked[0].Evidence.Summary; !strings.HasPrefix(n, AskedNote) || !strings.Contains(n, "this device runs Ubuntu 24.04.3 LTS") {
 		t.Errorf("note = %q", n)
+	}
+	if gs := gateStepsOf(a, sshhole(), nil, sw.ID, t0); len(gs) != 0 {
+		t.Errorf("steps %+v, want none: nothing proves the pair", gs)
+	}
+	if PlatformRuledOut(a, "CVE-2026-123158", "OpenBSD", "OpenSSH", alpineSSH(), t0) {
+		t.Error("the CVE page calls the device not affected on the platform list's word")
 	}
 }
 
@@ -172,7 +184,6 @@ func TestPlatform_PackageReleaseDecides(t *testing.T) {
 		affected
 		askedPlatform
 		askedPackage
-		other
 	)
 	for _, tc := range []struct {
 		name  string
@@ -207,8 +218,9 @@ func TestPlatform_PackageReleaseDecides(t *testing.T) {
 		{"agent's apk release on 3.21, fixed", Asset{AgentOS: "Alpine Linux v3.21", Software: []Software{agentAPK("9.9_p2-r1")}}, fixed, "the release the device's agent reports"},
 		{"agent's apk release on 3.21, before the fix", Asset{AgentOS: "Alpine Linux v3.21", Software: []Software{agentAPK("9.9_p1-r5")}}, affected, "Update openssh-server to 9.9_p2-r1"},
 		{"Docker host: the person's Ubuntu never rules out a forwarded port", Asset{ManualOS: "Ubuntu 24.04", Software: []Software{scanned("10.2")}}, askedPlatform, "platform_unknown"},
-		{"Another system: the person's OS and the row's release rule it out", Asset{ManualOS: "Ubuntu 24.04", Software: []Software{mine("1:9.6p1-3ubuntu13.14")}}, other, "this device runs Ubuntu 24.04"},
-		{"a Debian release a person gave on a device that states Ubuntu", Asset{SNMPOS: "Ubuntu 24.04", Software: []Software{mine("1:9.6p1-3ubuntu13.14")}}, other, ""},
+		// the person's OS and the row's release name another system: the platform list alone rules nothing out, the question stays
+		{"Another system: the person's OS and the row's release", Asset{ManualOS: "Ubuntu 24.04", Software: []Software{mine("1:9.6p1-3ubuntu13.14")}}, askedPlatform, "platform_unknown"},
+		{"a Debian release a person gave on a device that states Ubuntu", Asset{SNMPOS: "Ubuntu 24.04", Software: []Software{mine("1:9.6p1-3ubuntu13.14")}}, askedPlatform, "platform_unknown"},
 	} {
 		tc.a.ID, tc.a.Name = "a", "gw-alpine"
 		res := MatchAsset(tc.a, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
@@ -224,8 +236,6 @@ func TestPlatform_PackageReleaseDecides(t *testing.T) {
 			if res.Unchecked[0].Reason == UncheckedPackageUnknown {
 				got = askedPackage
 			}
-		case len(res.NotAffected) == 1 && len(res.OtherPlatform) == 1:
-			got, text = other, res.NotAffected[0].Evidence.Summary
 		}
 		if got != tc.want || !strings.Contains(text, tc.words) {
 			t.Errorf("%s: got %d (%q), want %d with %q; %+v", tc.name, got, text, tc.want, tc.words, res)
@@ -233,15 +243,19 @@ func TestPlatform_PackageReleaseDecides(t *testing.T) {
 	}
 }
 
-// Review r1 H1 and r2 M-2 of #961: an answer always moves the question on. Every one-click answer of the platform question (an Alpine
-// branch), applied as the device's OS, gives the package question, and the release for that branch then decides. "Another system"
-// (the device's OS and the row's package release, both typed) decides at once, also for an OS Vedette does not know.
-func TestPlatform_EveryAnswerSettles(t *testing.T) {
+// Every one-click answer of the platform question (an Alpine branch), applied as the device's OS, gives the package question, and the
+// release for that branch then decides on Alpine's own data. No answer about another system settles it: the platform list says the CVE
+// affects only Alpine, which is no published statement, so the device's OS and its package release typed by a person leave the question,
+// and the question offers no such answer; it says that a "Not affected" answer settles it.
+func TestPlatform_EveryAnswerMovesOn(t *testing.T) {
 	t.Parallel()
 	f := distroFixes("CVE-2026-123158", alpineSSH())
 	q := platformQuestion("CVE-2026-123158", "gw-alpine", UncheckedPlatformUnknown, "", alpineSSH())
 	if q.Command == nil || *q.Command != "cat /etc/alpine-release" {
 		t.Fatalf("platform question command %v", q.Command)
+	}
+	if !strings.Contains(q.Text, "answer Not affected") || strings.Contains(q.Text, "Another system") {
+		t.Errorf("question text %q", q.Text)
 	}
 	answered := func(os, ver, pkg string) MatchResult {
 		row := sshRow(ver, "", "manual") // inventory's correction of the scanned row
@@ -251,9 +265,7 @@ func TestPlatform_EveryAnswerSettles(t *testing.T) {
 	}
 	for _, ans := range q.Answers {
 		if ans.OS == nil {
-			if !slices.Equal(ans.Ask, []string{"os", "pkg_version"}) {
-				t.Errorf("answer %+v asks nothing that settles it", ans)
-			}
+			t.Errorf("answer %+v: only the systems the CVE affects are offered", ans)
 			continue
 		}
 		a := Asset{ID: "a", Name: "gw-alpine", ManualOS: *ans.OS, Software: []Software{sshRow("9.0p1", "", "nmap")}}
@@ -269,7 +281,7 @@ func TestPlatform_EveryAnswerSettles(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		os, ver, pkg, words string
-		out                 bool // ruled out (else: a finding the release decides)
+		asked               bool // the question stays (else: a finding the release decides)
 	}{
 		{"Ubuntu 24.04", "9.6p1", "1:9.6p1-3ubuntu13.14", "this device runs Ubuntu 24.04", true},
 		{"Proxmox VE 8.2", "9.2p1", "1:9.2p1-2+deb12u3", "a person gave the package release 1:9.2p1-2+deb12u3 on Proxmox VE 8.2, which is not an Alpine apk release", true},
@@ -278,10 +290,10 @@ func TestPlatform_EveryAnswerSettles(t *testing.T) {
 	} {
 		res := answered(tc.os, tc.ver, tc.pkg)
 		switch {
-		case tc.out && (len(res.NotAffected) != 1 || len(res.OtherPlatform) != 1 || !strings.Contains(res.NotAffected[0].Evidence.Summary, tc.words)):
-			t.Errorf("Another system %s + %s: %+v, want ruled out with %q", tc.os, tc.pkg, res, tc.words)
-		case !tc.out && (len(res.Existing) != 1 || !strings.Contains(res.Existing[0].Evidence.Summary, tc.words)):
-			t.Errorf("Another system %s + %s: %+v, want a finding with %q", tc.os, tc.pkg, res, tc.words)
+		case tc.asked && (len(res.NotAffected)+len(res.OtherPlatform) != 0 || len(res.Asked) != 1 || !strings.Contains(res.Asked[0].Evidence.Summary, tc.words)):
+			t.Errorf("%s + %s: %+v, want still asked with %q", tc.os, tc.pkg, res, tc.words)
+		case !tc.asked && (len(res.Existing) != 1 || !strings.Contains(res.Existing[0].Evidence.Summary, tc.words)):
+			t.Errorf("%s + %s: %+v, want a finding with %q", tc.os, tc.pkg, res, tc.words)
 		}
 	}
 }
@@ -298,7 +310,8 @@ func TestPlatform_OtherCVEsUnchanged(t *testing.T) {
 }
 
 // Review r1 #1, #2, #11 (b, c): the device's OS is evidence only for its own inventory's rows: an agent row takes the OS, an SNMP
-// row only the OS the device states itself; a row a person typed, a scan row and a row of unknown source never take it.
+// row only the OS the device states itself; a row a person typed, a scan row and a row of unknown source never take it. Whichever it
+// is, the CVE is asked, never ruled out: the evidence only changes what the question's note says the software states.
 func TestPlatform_OSIsEvidenceOnlyForTheDevicesOwnRows(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -322,22 +335,26 @@ func TestPlatform_OSIsEvidenceOnlyForTheDevicesOwnRows(t *testing.T) {
 	} {
 		a := Asset{ID: "d", Name: "docker1", OS: tc.os, StatedOS: tc.stated, AgentOS: tc.agent, SNMPOS: tc.snmp, Software: []Software{sshRow("10.2", "", tc.source)}}
 		res := MatchAsset(a, []Vuln{sshhole()}, nil, t0)
-		if got := len(res.OtherPlatform) == 1 && len(res.New) == 0; got != tc.out {
-			t.Errorf("%s: ruled out %v, want %v (new %+v)", tc.name, got, tc.out, res.New)
+		if len(res.New)+len(res.OtherPlatform) != 0 || len(res.Asked) != 1 {
+			t.Errorf("%s: new %+v, other %+v, asked %+v; want asked only", tc.name, res.New, res.OtherPlatform, res.Asked)
+			continue
+		}
+		if got := strings.Contains(res.Asked[0].AskedWhy(), "only a person's answer settles it"); got != tc.out {
+			t.Errorf("%s: names another system %v, want %v (%q)", tc.name, got, tc.out, res.Asked[0].AskedWhy())
 		}
 	}
 }
 
-// An agent-read Ubuntu OpenSSH (ruled out) beside a scan-seen OpenSSH with no platform (an Alpine container's
-// port): not proved, not a finding either: the scanned row's platform is asked.
+// An agent-read Ubuntu OpenSSH beside a scan-seen OpenSSH with no platform (an Alpine container's port): not proved, not a finding
+// either: both rows are asked about.
 func TestPlatform_ContainerPortIsAsked(t *testing.T) {
 	t.Parallel()
 	host := sshRow("9.6p1", "", "agent")
 	host.ID, host.Packaged, host.PkgVersion, host.PkgSource = "pkg", true, "1:9.6p1-3ubuntu13.20", "openssh"
 	a := Asset{ID: "d", Name: "docker1", OS: "Ubuntu 24.04.3 LTS", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{host, sshRow("10.2", "", "nmap")}}
 	res := MatchAsset(a, []Vuln{sshhole()}, map[string]bool{"CVE-2026-123158": true}, t0)
-	if len(res.Existing) != 0 || len(res.NotAffected) != 0 || len(res.OtherPlatform) != 0 || len(res.Asked) != 1 || res.Asked[0].SoftwareID != "ssh" {
-		t.Fatalf("existing %+v, not affected %+v, other %+v, asked %+v", res.Existing, res.NotAffected, res.OtherPlatform, res.Asked)
+	if len(res.Existing) != 0 || len(res.NotAffected) != 0 || len(res.OtherPlatform) != 0 || len(res.Asked) != 1 || len(res.Unchecked) != 2 {
+		t.Fatalf("existing %+v, not affected %+v, other %+v, asked %+v, unchecked %+v", res.Existing, res.NotAffected, res.OtherPlatform, res.Asked, res.Unchecked)
 	}
 }
 

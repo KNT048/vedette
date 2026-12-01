@@ -149,9 +149,10 @@ func TestExposureMatcher_NmapServicesAgainstKEV(t *testing.T) {
 	}
 }
 
-// A public IP's port 10022 sends "OpenSSH 9.6p1 Ubuntu 3ubuntu13.20": the Alpine-only CVE-2026-123158 is
-// not listed and comes back as ruled out with its reason. The office firewall's "OpenSSH 10.2" (no platform) is not listed
-// either: no Yes while the platform condition is open; it is ruled out with what is not known.
+// A public IP's port 10022 sends "OpenSSH 9.6p1 Ubuntu 3ubuntu13.20": the Alpine-only CVE-2026-123158 is not listed, and comes back
+// as not listed with why: the banner names Ubuntu, and only the platform list kept by hand says that is another build, so a person's
+// answer decides. The firewall's "OpenSSH 10.2" (no platform) is not listed either: no Yes while the platform condition is open; it
+// comes back with what is not known.
 func TestExposureMatcher_PlatformLimitedCVE(t *testing.T) {
 	t.Parallel()
 	vulns := exposureGolden(t)
@@ -174,7 +175,7 @@ func TestExposureMatcher_PlatformLimitedCVE(t *testing.T) {
 			reasons[r.Port] = r.Reason
 		}
 	}
-	if len(reasons) != 2 || !strings.Contains(reasons[10022], "Ubuntu") || !strings.Contains(reasons[22222], "affects only OpenSSH built with musl libc and without PAM") ||
+	if len(reasons) != 2 || !strings.Contains(reasons[10022], "Ubuntu") || !strings.Contains(reasons[10022], "only a person's answer settles it") || !strings.Contains(reasons[22222], "affects only OpenSSH built with musl libc and without PAM") ||
 		!strings.Contains(reasons[22222], "nothing Vedette reads says which system or build") {
 		t.Fatalf("ruled out = %+v", got.RuledOut)
 	}
@@ -192,8 +193,8 @@ func TestExposureMatcher_PlatformLimitedCVE(t *testing.T) {
 			ports = append(ports, v.Port)
 		}
 	}
-	// The port with no platform is asked, not listed; one ruled-out row per CVE and address, on that port
-	if len(ports) != 0 || len(got.RuledOut) != 1 || got.RuledOut[0].Port != 2222 {
+	// Both ports are asked, not listed; one row per CVE and address, on the first port read
+	if len(ports) != 0 || len(got.RuledOut) != 1 || got.RuledOut[0].Port != 10022 {
 		t.Fatalf("one IP, two ports: CVE on %v, ruled out %+v", ports, got.RuledOut)
 	}
 }

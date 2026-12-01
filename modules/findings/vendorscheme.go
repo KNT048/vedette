@@ -33,6 +33,12 @@ type schemeRead struct {
 	// elsewhere is set when the vendor's own record lists the product as affected only on other hardware than the device's model
 	// (otherHardware): the hardware it names. nil otherwise.
 	elsewhere []string
+	// For the closing gate (shadowScheme), on a "not affected": the scheme the rows were read in, the affected spans with the rows they
+	// came from, and the vendor's statements of the product.
+	scheme   *versionscheme.Scheme
+	spans    []versionscheme.Span
+	spanRows []SchemedRange
+	st       statements
 }
 
 // buildRE reads the build a device states beside its version ("VMware ESXi 8.0 Update 3 (build 24022510)").
@@ -76,21 +82,36 @@ type statements struct {
 	// listedOnly: the spans are NVD's exact releases of a train read as "every release of the train up to it" (oracleTrains): they say
 	// a release up to it is affected, never that a later one is not (the list does not say which of the two readings it means).
 	listedOnly bool
+	// The rows behind unaffected and models, in their order (their origin and record, for the closing gate).
+	unaffectedRows, modelRows []SchemedRange
+	// elsewhereRows are the model-limited rows of other hardware behind elsewhere.
+	elsewhereRows []SchemedRange
+	// dropped: an affected row of the product was left out (fipsWithoutTheWord): the rows read are not the record's whole list.
+	dropped bool
+	// unreadLines are the release lines the unread rows name (SchemedRange.UnreadLine), nil for a row whose line is not known.
+	unreadLines []*versionscheme.Version
 }
 
 // vendorRows is schemedSpans with the vendor's statements of the same product (statements).
 func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, []versionscheme.Span, string, productid.Product, statements) {
+	scheme, spans, _, origin, p, st := vendorRowsOf(a, s, in, v)
+	return scheme, spans, origin, p, st
+}
+
+// vendorRowsOf is vendorRows with the row each span was read from (an NVD exact release read as its train: a row of v's origin).
+func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, []versionscheme.Span, []SchemedRange, string, productid.Product, statements) {
 	if len(v.Schemed) == 0 && len(v.Affected) == 0 || in.pkgBuilt() || distroBuilt(in) && linuxDistro(cmpOr(a.OS, in.osName)) != "" {
-		return nil, nil, "", productid.Product{}, statements{}
+		return nil, nil, nil, "", productid.Product{}, statements{}
 	}
 	if len(v.Schemed) == 0 && !oracleNamed(v) { // the common case: nothing a scheme reads, no product lookup
-		return nil, nil, "", productid.Product{}, statements{}
+		return nil, nil, nil, "", productid.Product{}, statements{}
 	}
 	p, ok := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
 	if !ok || p.Scheme == "" {
-		return nil, nil, "", productid.Product{}, statements{}
+		return nil, nil, nil, "", productid.Product{}, statements{}
 	}
 	var spans []versionscheme.Span
+	var rows []SchemedRange
 	var scheme *versionscheme.Scheme
 	st := statements{modelsTold: true}
 	origin := ""
@@ -99,14 +120,16 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 			continue
 		}
 		if r.Unread {
-			st.unread = true
+			st.unread, st.unreadLines = true, append(st.unreadLines, r.UnreadLine)
 			continue
 		}
 		if fipsWithoutTheWord(r) {
+			st.dropped = true
 			continue
 		}
 		if r.ModelOnly && r.Complete && deviceFirmware(p) && otherHardware(a.Model, r.Platforms) {
 			st.scheme = r.Scheme
+			st.elsewhereRows = append(st.elsewhereRows, r)
 			for _, h := range r.Platforms {
 				if !slices.Contains(st.elsewhere, h) {
 					st.elsewhere = append(st.elsewhere, h)
@@ -119,9 +142,9 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 		}
 		if r.Unaffected || r.ModelOnly {
 			if r.Unaffected {
-				st.unaffected = append(st.unaffected, r.Span)
+				st.unaffected, st.unaffectedRows = append(st.unaffected, r.Span), append(st.unaffectedRows, r)
 			} else {
-				st.models, st.modelTold = append(st.models, r.Span), append(st.modelTold, r.Complete)
+				st.models, st.modelTold, st.modelRows = append(st.models, r.Span), append(st.modelTold, r.Complete), append(st.modelRows, r)
 				st.modelsTold = st.modelsTold && r.Complete
 			}
 			if st.scheme = r.Scheme; st.origin == "" || r.Origin == RangeCNA {
@@ -129,7 +152,7 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 			}
 			continue
 		}
-		spans, scheme, st.spansTold = append(spans, r.Span), r.Scheme, append(st.spansTold, r.Complete)
+		spans, scheme, st.spansTold, rows = append(spans, r.Span), r.Scheme, append(st.spansTold, r.Complete), append(rows, r)
 		if origin == "" || r.Origin == RangeCNA {
 			origin = r.Origin
 		}
@@ -138,9 +161,13 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 		if tr := oracleTrains(v); len(tr) > 0 && scheme == nil {
 			spans, scheme, origin = tr, versionscheme.Java, v.rangeOrigin()
 			st.spansTold, st.listedOnly = make([]bool, len(tr)), true
+			rows = make([]SchemedRange, len(tr))
+			for i := range rows {
+				rows[i] = SchemedRange{Product: p.Key, Scheme: versionscheme.Java, Span: tr[i], Origin: origin}
+			}
 		}
 	}
-	return scheme, spans, origin, p, st
+	return scheme, spans, rows, origin, p, st
 }
 
 // oracleNamed says an NVD row of v names Oracle's Java SE (cpe:2.3:a:oracle:jdk or jre), read without parsing the whole name.
@@ -210,7 +237,7 @@ func cmpOr(a, b string) string {
 // comparable". The verdict is then the vendor's: affected (with the fixed release of the device's train, when the vendor states one)
 // or not affected.
 func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
-	scheme, spans, origin, p, st := vendorRows(a, s, in, v)
+	scheme, spans, rows, origin, p, st := vendorRowsOf(a, s, in, v)
 	read := scheme
 	if read == nil {
 		read = st.scheme
@@ -222,7 +249,8 @@ func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
 	if !ok {
 		return schemeRead{}, false
 	}
-	out := schemeRead{installed: installed, origin: origin, vendor: p.Vendor, product: cmpOr(p.Display, s.Display)}
+	out := schemeRead{installed: installed, origin: origin, vendor: p.Vendor, product: cmpOr(p.Display, s.Display), scheme: read, spans: spans,
+		spanRows: rows, st: st}
 	if scheme != nil && namesLine(spans, installed) {
 		verdict := versionscheme.Judge(installed, spans)
 		switch {

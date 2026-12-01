@@ -53,6 +53,9 @@ type AffectedRow struct {
 	Lost bool
 	// VendorCNA: the CVE record's assigner is the row's vendor (Range.VendorCNA); false while the assigner is not known.
 	VendorCNA bool
+	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (Range.DefaultStatus after
+	// trustRow: a third party's is unknown), not lost; false for NVD's rows.
+	DefaultUnaffected bool
 	// LineFix is the release a CVE record states fixed above the row's end, for the release line the row ends on (Range.LineFix); ""
 	// for NVD's rows.
 	LineFix string

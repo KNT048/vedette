@@ -179,6 +179,7 @@ func systemReadings(in swInfo, v Vuln, key []identity, name string) (agreement, 
 	var systems, families []string
 	var product ProductRef
 	third := false // a row of the line is a third party's
+	whole := true  // every record row of the line is the vendor's whole word on its systems (recordSpeaksApart)
 	nvdRows := 0   // NVD's rows of the line's own product (each limited to a system the device does not run)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
@@ -201,6 +202,7 @@ func systemReadings(in swInfo, v Vuln, key []identity, name string) (agreement, 
 			continue
 		}
 		third = third || !af.VendorCNA
+		whole = whole && recordSpeaksApart(af)
 		if !slices.Contains(systems, n) {
 			systems = append(systems, n)
 		}
@@ -219,7 +221,12 @@ func systemReadings(in swInfo, v Vuln, key []identity, name string) (agreement, 
 	var p *Proof
 	if third {
 		who = "the CVE record and NVD list" // a third party's system with NVD's rows: no statement the gate reads (NVD states no system)
-	} else { // the vendor's own record names the systems the product is affected on
+	} else if near, ok := nearRowsApart(in, v, key, []ProductRef{product}); whole && ok {
+		// the vendor's own record that states every unlisted version unaffected names the systems the product is affected on (with
+		// no such defaultStatus what it does not list is unknown), and no entry of a near name ("… for Windows") speaks for the line
+		families = append(families, near...)
+		slices.Sort(families)
+		families = slices.Compact(families)
 		p = &Proof{Kind: ProofOtherPlatform, Src: ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), OwnCNA: true},
 			Scope: Scope{Product: product, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true},
 				Platform: PlatformSet{OS: families, Except: true}},

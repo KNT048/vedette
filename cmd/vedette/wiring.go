@@ -419,7 +419,7 @@ type vulnCache struct {
 func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
-	v.Releases, v.FixBounds, v.VendorLists = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists)
+	v.Releases, v.FixBounds, v.VendorLists, v.Described = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists), slices.Clip(v.Described)
 	return v
 }
 
@@ -696,7 +696,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
-			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, LineFix: r.LineFix,
+			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
 				Platforms: r.Platforms, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
@@ -896,6 +896,9 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 	if err := a.withSchemed(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := a.withDescribed(ctx, out); err != nil {
+		return nil, err
+	}
 	if err := a.withLines(ctx, out); err != nil {
 		return nil, err
 	}
@@ -903,6 +906,27 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 		return nil, err
 	}
 	return out, nil
+}
+
+// withDescribed adds to each entry of vulns the statements its NVD description makes about releases of a product
+// (findings.DescribedStatements: "Oracle Java SE 7 Update 17 and earlier"), which findings reads for a line past the last release its
+// train's exact rows list. Only descriptions with such words are read (feeds DescribedTexts); an entry with none gets nothing.
+func (a findingsFeeds) withDescribed(ctx context.Context, vulns []findings.Vuln) error {
+	cves := make([]string, len(vulns))
+	for i := range vulns {
+		cves[i] = vulns[i].CVE
+		vulns[i].Described = nil // a copy of a cached entry shares its slice
+	}
+	texts, err := a.st.DescribedTexts(ctx, cves)
+	if err != nil {
+		return err
+	}
+	for i := range vulns {
+		if d, ok := texts[vulns[i].CVE]; ok {
+			vulns[i].Described = findings.DescribedStatements(d)
+		}
+	}
+	return nil
 }
 
 // withReleases adds to each entry of vulns what findings' closing gate reads for a release line first released after the fix
@@ -1152,7 +1176,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 				complete = complete && stated
 			}
 			if row, ok := r.MatchRow(); ok {
-				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA,
+				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
 					LineFix: row.LineFix, Platforms: row.Platforms, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
 			}
 		}
@@ -1177,6 +1201,32 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 		}
 	}
 	return out, nil
+}
+
+// unreadLine is the release line a vendor's row that does not read as a range names: it has a start and an end, every bound it states
+// reads in the scheme, and all name one line and variant (VMware's "7.0" through "7.0", a whole line). nil when a side is open (CVE JSON
+// 5's "0" lessThan "8.0" is every release before 8.0, not line 8.0), a bound does not read, the bounds name two lines, or the row states
+// none (feeds.UnreadNotation): such a row may cover any version.
+func unreadLine(s *versionscheme.Scheme, r feeds.Range) *versionscheme.Version {
+	open := func(b string) bool { // a start Span reads as none: the row reaches every earlier line
+		w := strings.ToLower(strings.TrimSpace(b))
+		return w == "" || w == "0" || w == "*" || w == "n/a"
+	}
+	if open(r.StartIncl) && open(r.StartExcl) || r.EndIncl == "" && r.EndExcl == "" {
+		return nil // a side left open reaches past the line its other bound names
+	}
+	var line *versionscheme.Version
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b == "" {
+			continue
+		}
+		v, ok := s.Parse(b)
+		if !ok || line != nil && (line.Variant != v.Variant || !slices.Equal(line.Line, v.Line)) {
+			return nil
+		}
+		line = &v
+	}
+	return line
 }
 
 // withSchemed adds to each entry of vulns the ranges its vendor states in its own notation, read in the version scheme of the
@@ -1208,7 +1258,8 @@ func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) e
 				if p, found := productid.ByRangeName(r.Part, r.Vendor, r.Product); found && p.Scheme != "" && r.Origin != feeds.OriginNVD && !r.Unaffected() {
 					if ps, found := versionscheme.Lookup(p.Scheme); found {
 						i := at[r.CVE]
-						vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true})
+						vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true,
+							UnreadLine: unreadLine(ps, r)})
 					}
 				}
 				continue
@@ -1224,7 +1275,7 @@ func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) e
 		// defaultStatus whoever assigned it (feeds trustRow), so the assigner is checked here (VendorCNA); NVD's and an ADP's rows
 		// never say what an unlisted version is
 		sr := findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin, Unaffected: unaffected, ModelOnly: modelOnly,
-			Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected}
+			Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected, VendorCNA: r.Origin == feeds.OriginCNA && r.VendorCNA}
 		if modelOnly { // the hardware it holds on
 			sr.Platforms = r.Platforms
 		}
@@ -2051,7 +2102,7 @@ func vendorLists(rows []feeds.AffectedRow) []findings.Affected {
 	}
 	out := make([]findings.Affected, len(rows))
 	for i, r := range rows {
-		out[i] = findings.Affected{CPE: r.CPE, VendorList: true, VendorCNA: true, Platforms: r.Platforms,
+		out[i] = findings.Affected{CPE: r.CPE, VendorList: true, VendorCNA: true, DefaultUnaffected: true, Platforms: r.Platforms,
 			Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}}
 	}
 	return out

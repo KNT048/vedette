@@ -146,7 +146,8 @@ var oShape = [7][7]bool{
 // ranges and their fixed ends; MS release data only fixes; OSV fixes and introductions; a CVE record also states unaffected versions,
 // platforms and hardware; CSAF and OpenVEX states and products; a distribution tracker fixes, not-affected packages and architectures; a
 // line source fixes, unaffected lines, platforms and hardware; a person only their own answer. NVD CPE states another platform only as
-// "every platform but the ones its rows pin" (oNVDPlatform), never for an exploited CVE. A release published after a fix: a
+// "every platform but the ones its rows pin" (oNVDPlatform), and neither it nor a CVE record (the platforms of its affected entries)
+// states another platform for an exploited CVE. A release published after a fix: a
 // distribution tracker (every release it tracks the CVE for, each with its word), and NVD's configurations and a CVE record (the fixes
 // they state, which a release line first released after them contains).
 var oFormatKind = map[Format][7]bool{
@@ -350,7 +351,7 @@ func TestGateMatrix_LayerA(t *testing.T) {
 						case k == mkBefore && f == FormatCVE5:
 							shape = shape && def
 						}
-						allowed := shape && oFormatKind[f][k] && (!exploited || k != mkBefore && k != mkHardware && (k != mkPlatform || f != FormatNVDCPE))
+						allowed := shape && oFormatKind[f][k] && (!exploited || k != mkBefore && k != mkHardware && (k != mkPlatform || f != FormatNVDCPE && f != FormatCVE5))
 						r.check(mCase{name: func() string {
 							return fmt.Sprintf("format %s k%d vs%d sh%d exploited=%v default=%v", f, k, vs, sh, exploited, def)
 						}, in: mInstall(0, sh),
@@ -485,7 +486,8 @@ func TestGate_NoModelFormat(t *testing.T) {
 			continue
 		}
 		switch f.String() {
-		case "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person":
+		case "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person",
+			"nvd_description": // NVD's published description, read by fixed patterns (described.go), never a model's reading
 		default:
 			t.Errorf("format %d (%s) is not one of the published standards or a person", f, f)
 		}

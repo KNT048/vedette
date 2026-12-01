@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
+	"github.com/knt048/vedette/core/winrel"
 )
 
 // What the closing gate reads from the matcher. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or
@@ -26,8 +29,7 @@ const (
 	prodDistroNot        = "distro_not_affected"       // the distribution's word that its package is not affected
 	prodDistroAfterFix   = "distro_released_after_fix" // the release was published after every fix the distribution's data lists
 	prodPlatformFixed    = "platform_distro_fixed"     // the platform list's step that reads the distribution's fix
-	prodPlatformList     = "platform_list"             // the platform list (hand data)
-	prodEdgeLegacy       = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule)
+	prodEdgeLegacy       = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule: held, never a proof)
 	prodLineFixed        = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
 	prodLineUnaffected   = "line_unaffected"           // a vendor's line statement: the line is not affected
 	prodLineConvention   = "line_convention"           // a line source's convention for lines it does not list
@@ -46,6 +48,7 @@ const (
 	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
 	prodSameLineFix      = "same_line_fix"             // past a fix the rows state on the version's own release line, as the release-line data names it
 	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
+	prodDescribed        = "nvd_description"           // past the last affected release NVD's description states for the train
 	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
 	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
 	gateWouldHeld        = "held"                      // a finding the gate would keep: still listed, with its cause
@@ -66,6 +69,12 @@ type gateShadow struct {
 	products []ProductRef
 	line     string
 	ver      string
+	// scheme is the scheme ver is written in, "" for the generic one (a vendor's notation: a core/versionscheme name).
+	scheme string
+	// stop is the cause the gate names when nothing the step states proves the pair (a step whose data states no proof of this
+	// installation: a sibling release's rows, a convention for lines a source does not list, hardware read from a model's name); "" for
+	// no_proof.
+	stop GateCause
 }
 
 // ShadowGate switches the closing gate's report on or off for the next passes: with it on, the pass keeps the gate's answers in memory
@@ -91,7 +100,7 @@ func (d *devMatch) shadowGate() {
 // The shadows of the steps that state nothing are the same for every pair.
 var stopShadows = func() map[string]*gateShadow {
 	m := map[string]*gateShadow{}
-	for _, p := range []string{prodOtherSeries, prodPlatformList, prodOthersOnly, prodRuledOutNoProof, prodWindowsSibling, prodEveryReading} {
+	for _, p := range []string{prodOtherSeries, prodOthersOnly, prodRuledOutNoProof, prodEveryReading} {
 		m[p] = &gateShadow{producer: p}
 	}
 	m[prodEdgeLegacy] = &gateShadow{producer: prodEdgeLegacy, identity: true}
@@ -101,14 +110,6 @@ var stopShadows = func() map[string]*gateShadow {
 // shadowStop is a step the gate takes no proof from: whatever it decides, the gate leaves the pair undecided (no_proof). nil when the
 // row records no shadow.
 func shadowStop(in swInfo, producer string) *gateShadow {
-	if !in.shadow {
-		return nil
-	}
-	return stopShadows[producer]
-}
-
-// shadowIdentity is a step that is an identity rule (not a decision about this product); nil when the row records no shadow.
-func shadowIdentity(in swInfo, producer string) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
@@ -277,14 +278,6 @@ func asRead(producer string, k ProofKind, f Format, v Vuln, in swInfo, ver strin
 		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Versions: vs, Platform: PlatformSet{Any: true}}}
 }
 
-// rowsFormat is the format of v's rows: NVD's CPE configurations, or the CNA's CVE record.
-func rowsFormat(origin string) Format {
-	if origin == RangeNVD || origin == "" {
-		return FormatNVDCPE
-	}
-	return FormatCVE5
-}
-
 // shadowPlatformFixed is the platform list's distribution step: the distribution's fix of its branch that proved it (ps), as the
 // distribution's data states it: its package (the platform list names which one the product is: an identity step, recorded as a name
 // of the line), that branch's own build, from the fixed release on.
@@ -308,18 +301,7 @@ func shadowSchemed(v Vuln, in swInfo, lr lineRead, sr schemeRead) *gateShadow {
 	if lr.decides() {
 		return shadowLine(v, in, lr)
 	}
-	f := rowsFormat(sr.origin)
-	switch {
-	case sr.before != nil:
-		return &gateShadow{producer: prodSchemeBefore, proofs: []Proof{asRead(prodSchemeBefore, ProofBeforeIntroduced, f, v, in, in.ver)}}
-	case len(sr.elsewhere) > 0:
-		p := asRead(prodSchemeElsewhere, ProofOtherHardware, f, v, in, in.ver)
-		p.Scope.Platform = PlatformSet{Hardware: sr.elsewhere, Except: true}
-		return &gateShadow{producer: prodSchemeElsewhere, proofs: []Proof{p}}
-	case sr.stated:
-		return &gateShadow{producer: prodSchemeStated, proofs: []Proof{asRead(prodSchemeStated, ProofStatedUnaffected, f, v, in, in.ver)}}
-	}
-	return &gateShadow{producer: prodSchemeFixed, proofs: []Proof{asRead(prodSchemeFixed, ProofFixedAt, f, v, in, in.ver)}}
+	return shadowScheme(v, in, sr)
 }
 
 // shadowLine is a vendor's release-line statement as a proof about the line it names: a fix, a last affected release or an
@@ -332,8 +314,8 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	base := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatLineSource, Ref: lr.cover.Ref},
 		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
 	switch {
-	case lr.convention:
-		g.producer = prodLineConvention
+	case lr.convention: // the source's rule for lines it does not list: no document states it about this line
+		g.producer, g.stop = prodLineConvention, CauseLineNotStated
 		return g
 	case lr.verdict == lineUnaffected:
 		g.producer = prodLineUnaffected
@@ -341,6 +323,9 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	default:
 		g.producer = prodLineFixed
 		vs := VersionSet{Scheme: SchemeGeneric, Lines: []string{lr.line}}
+		if lineInScheme(lr) { // the version and the row's bound both read in the product's scheme, as lineContains compared them
+			vs.Scheme, g.scheme = lr.product.Scheme, lr.product.Scheme
+		}
 		switch {
 		case lr.row.Introduced != "" && (VersionRange{EndExcl: lr.row.Introduced}).Contains(lr.ver) == Yes:
 			base.Kind, vs.Ranges = ProofBeforeIntroduced, []Span{{To: lr.row.Introduced}}
@@ -356,6 +341,21 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	return g
 }
 
+// lineInScheme says the version and every bound of the deciding row read in the product's version scheme (the matcher compared them
+// there, lineContains): the gate then states and compares them in that notation.
+func lineInScheme(lr lineRead) bool {
+	sc, ok := versionscheme.Lookup(lr.product.Scheme)
+	if !ok || lr.product.Scheme == "" {
+		return false
+	}
+	for _, x := range []string{lr.ver, lr.row.Fixed, lr.row.LastAffected, lr.row.Introduced} {
+		if _, ok := sc.Parse(x); x != "" && !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data or a sibling release's,
 // every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
 func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agreed bool, agreedBy *Proof) *gateShadow {
@@ -367,7 +367,7 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 	case proof == proofRelease:
 		return &gateShadow{producer: prodWindowsRelease, proofs: []Proof{asRead(prodWindowsRelease, ProofFixedAt, FormatMSRelease, v, in, in.ver)}}
 	case via:
-		return shadowStop(in, prodWindowsSibling)
+		return shadowSibling(in, v)
 	case v.RangesFrom == RangesCVEOrgPartial:
 		g := &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
 		after, products := lineAfterFix(in, v, key)
@@ -375,6 +375,89 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 		return g
 	}
 	return rangeProofs(in, v, key)
+}
+
+// shadowSibling is a "not affected" the rows of a sibling Windows release decided (windowsDecide's via: one code base, NVD lists the
+// sibling and not the device's release). NVD states the fix of the sibling's build only, so the gate reads it for the device's release
+// only where Microsoft's release information names one update for both builds: the same KB at the same revision, at or past the
+// sibling's fix. That update is the device's release's own cumulative update and carries what it carries on the sibling's build, so the
+// proof is a fix of the device's release from that revision on (on the row's target when the row pins one). Every sibling row the match
+// read for the device must have such an update; else nothing is proved and the pair stays undecided with line_not_stated (the rows
+// name another release).
+func shadowSibling(in swInfo, v Vuln) *gateShadow {
+	if !in.shadow {
+		return nil
+	}
+	g := &gateShadow{producer: prodWindowsSibling, stop: CauseLineNotStated}
+	d, ok := winDevice(in)
+	if !ok || d.rel.Server {
+		return g
+	}
+	var proofs []Proof
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		l, isWin := winListedOf(c)
+		if !isWin || l.server || l.build == 0 || l.build == d.rel.Build || !d.sameLine(l.build) {
+			continue // not a sibling's row
+		}
+		plat := PlatformSet{Any: true}
+		if tgt, lit := c.TargetHW.Literal(); c.TargetHW.Kind == Value && lit {
+			if d.target != "" && tgt != d.target {
+				continue // another target's row: the match did not read it for this device
+			}
+			plat = PlatformSet{Arch: []string{tgt}}
+		}
+		p, ok := sharedUpdateFix(c, af.Range, d, v.CVE)
+		if !ok {
+			return g
+		}
+		p.Scope.Platform = plat
+		proofs = append(proofs, p)
+	}
+	g.proofs = proofs
+	return g
+}
+
+// sharedUpdateFix is the fix NVD states in a sibling's row (c, r: an excluded end at a build of the device's line, nothing else pinned)
+// as a fix of the device's release: from the first update Microsoft's release information lists for both builds at the same revision
+// with the same KB, at or past the row's fixed revision. false when the row states no such fix or no such update is listed.
+func sharedUpdateFix(c CPE, r VersionRange, d winDev, cve string) (Proof, bool) {
+	if c.Version.Kind != Any || !winUnpinned(c, d) || r.EndIncl != "" {
+		return Proof{}, false
+	}
+	m := winBoundRE.FindStringSubmatch(r.EndExcl)
+	if m == nil {
+		return Proof{}, false
+	}
+	build, _ := strconv.Atoi(m[1])
+	fix, _ := strconv.Atoi(m[2])
+	if build == d.rel.Build || !d.sameLine(build) || fix <= 0 {
+		return Proof{}, false
+	}
+	for _, s := range []string{r.StartIncl, r.StartExcl} {
+		if sm := winBoundRE.FindStringSubmatch(s); s != "" && (sm == nil || sm[1] != m[1]) {
+			return Proof{}, false
+		}
+	}
+	sib := map[int]string{}
+	for _, u := range winrel.Updates(build, false) {
+		sib[u.Rev] = u.KB
+	}
+	for _, u := range winrel.Updates(d.rel.Build, false) { // oldest first
+		if u.Rev < fix || u.KB == "" || sib[u.Rev] != u.KB {
+			continue
+		}
+		from := fmt.Sprintf("10.0.%d.%d", d.rel.Build, u.Rev)
+		return Proof{Kind: ProofFixedAt, CVE: cve, Says: SaysNotAffected, Producer: prodWindowsSibling,
+			Src: ProofSource{Format: FormatMSRelease, Publisher: "Microsoft", Ref: u.KB},
+			Scope: Scope{Product: ProductRef{Vendor: "microsoft", Product: d.rel.Product}, Origin: OriginSet{Upstream: true},
+				Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: from}}}},
+			Note: fmt.Sprintf("NVD states the fix in %s; Microsoft lists %s as 10.0.%d.%d and %s", r.EndExcl, u.KB, build, u.Rev, from)}, true
+	}
+	return Proof{}, false
 }
 
 // shadowReadings is a "not affected" every reading of the record gave (everyReading): the gate reads the statement the readings rest on
@@ -431,6 +514,12 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // those platforms: a ProofOtherPlatform of NVD's format, scoped to every platform but the ones the rows pin. A row with no platform
 // ("*" or "-"), a host application's word, a platform the device may be on, or one only a person or a product's practice names keeps
 // it out. The gate refuses it for an exploited CVE (allowedProof).
+//
+// A CVE record's rows (a complete list: RangesFrom) state their platforms in the record itself: an entry limited to operating systems
+// gives a row per system, kept as target_sw. When every row of the record that names the line is such a row, written by the product's
+// own CNA (Affected.VendorCNA: a third party names the system it tested on), none was lost, and none is for the system the device's
+// agent reports, the record names the flaw on those systems alone: a ProofOtherPlatform of the CVE record's format, under the same
+// rules as NVD's and refused for an exploited CVE as well.
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
@@ -445,7 +534,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	var rows []row
 	var apart []ProductRef              // the products of the rows platformApart rules out, when every row is one
 	var apartOS, apartArch []string     // the platforms those rows pin
-	everyApart := f == FormatNVDCPE     // NVD's rows only; a CVE record states its platforms itself
+	everyApart := true                  // every row naming the line is one platformApart rules out
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
@@ -467,7 +556,10 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if rowOfAnotherRelease(c, af.Range, in.ver) {
 			continue // a row of another release of the product: a statement about that release
 		}
-		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost {
+		// a CVE record's system is the vendor's word on its builds only in its own CNA's record that states every unlisted version
+		// unaffected (recordSpeaksApart): a third party's names the system it tested on, and an entry without that defaultStatus says
+		// nothing of what it does not list
+		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost && (f == FormatNVDCPE || recordSpeaksApart(af)) {
 			if ref := cpeProduct(c); !slices.ContainsFunc(apart, ref.same) {
 				apart = append(apart, ref)
 			}
@@ -585,18 +677,82 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	}
 	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
 	g.proofs = append(g.proofs, after...)
+	if everyApart && len(apart) > 0 && f == FormatCVE5 {
+		// an entry of the record naming the product with more words ("Quillstack for Windows") or fewer speaks for the line too
+		os, ok := nearRowsApart(in, v, key, apart)
+		everyApart, apartOS = ok, append(apartOS, os...)
+	}
 	if everyApart && len(apart) > 0 {
 		slices.Sort(apartOS)
 		slices.Sort(apartArch)
 		pl := PlatformSet{OS: slices.Compact(apartOS), Arch: slices.Compact(apartArch), Except: true}
+		src, note := ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
+			"Every NVD row for the product names another platform than the one the device's agent reports."
+		if f == FormatCVE5 {
+			src, note = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), OwnCNA: true},
+				"Every entry of the vendor's own CVE record for the product names another system than the one the device's agent reports."
+		}
 		for _, ref := range apart {
-			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges,
-				Src:   ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
-				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl},
-				Note:  "Every NVD row for the product names another platform than the one the device's agent reports."})
+			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges, Src: src,
+				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl}, Note: note})
 		}
 	}
 	return g
+}
+
+// recordSpeaksApart says CVE record row af states the systems its product is affected on as the vendor's whole word: the product's own
+// CNA wrote it (VendorCNA), in a list complete for the product (VendorList), from an entry whose defaultStatus is "unaffected"
+// (DefaultUnaffected). With no defaultStatus, or "unknown", what the entry does not list is unknown; "affected" says every version
+// of the listed systems is affected and nothing of another one.
+func recordSpeaksApart(af Affected) bool {
+	return af.VendorCNA && af.VendorList && af.DefaultUnaffected && !af.Lost
+}
+
+// nearRowsApart reads the rows of v that do not name the line but name a product near one of products (the products of the rows that
+// do) or of the line's own names: the same vendor and a product name that extends the other or that the other extends ("Quillstack
+// for Windows", "Quillstack Desktop" beside "Quillstack"; productid.Norm), or the same product name under another vendor, as
+// othersNamed reads a name the line's extends. A vendor's record that names a product per system ("… for Windows") speaks for the line
+// in such an entry. ok is true only when each such row is ruled out the same way (another system the device's agent does not report,
+// the vendor's own complete statement, not lost); os are the systems they pin. A row whose names cannot be read is near.
+func nearRowsApart(in swInfo, v Vuln, key []identity, products []ProductRef) (os []string, ok bool) {
+	names := make([]identity, 0, len(products)+len(in.ids)+1)
+	for _, p := range products {
+		names = append(names, identity{vendor: productid.Norm(p.Vendor), product: productid.Norm(p.Product)})
+	}
+	names = append(names, in.ids...)
+	if in.hasCPE {
+		if cv, okV := in.cpe.Vendor.Literal(); okV {
+			if cp, okP := in.cpe.Product.Literal(); okP {
+				names = append(names, identity{vendor: productid.Norm(cv), product: productid.Norm(cp)})
+			}
+		}
+	}
+	for _, af := range slices.Concat(v.Affected, v.VendorLists) {
+		c, err := af.cpe()
+		if err != nil {
+			return nil, false
+		}
+		if own, byKey, _ := entryFor(c, in, key); own || byKey {
+			continue // read with the line's own rows
+		}
+		cv, okV := c.Vendor.Literal()
+		cp, okP := c.Product.Literal()
+		if !okV || !okP {
+			return nil, false
+		}
+		cv, cp = productid.Norm(cv), productid.Norm(cp)
+		if !slices.ContainsFunc(names, func(i identity) bool {
+			return i.ok() && (i.vendor == cv && (strings.HasPrefix(i.product, cp) || strings.HasPrefix(cp, i.product)) || i.vendor != cv && i.product == cp)
+		}) {
+			continue // another product
+		}
+		pinned, _, apart := in.install.platformApart(c, in.cpe, in.hasCPE)
+		if !apart || !recordSpeaksApart(af) {
+			return nil, false
+		}
+		os = append(os, pinned...)
+	}
+	return os, true
 }
 
 // rowOfAnotherRelease says the matcher's release rules (releaseRule) read NVD row c with range r as about another release of its
@@ -1115,6 +1271,8 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	}
 	if in.install.archReported { // the architecture the device's agent reports for the line (its name, a 32-bit system)
 		out.Platform.Arch = in.install.arch
+	} else if d, ok := winDevice(in); ok && d.target != "" { // a Windows release row: the target its agent's CPE states
+		out.Platform.Arch = d.target
 	}
 	for _, g := range gs {
 		out.Product = append(out.Product, g.products...)
@@ -1122,7 +1280,7 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 			out.ReleaseLine = g.line
 		}
 		if g.ver != "" {
-			out.Version = VersionValue{Scheme: SchemeGeneric, Raw: g.ver}
+			out.Version = VersionValue{Scheme: cmp.Or(g.scheme, SchemeGeneric), Raw: g.ver}
 		}
 	}
 	return out
@@ -1149,6 +1307,14 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 		bl = append(bl, g.blockers...)
 	}
 	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.exploited())
+	if d.State == GateUndecided && d.Cause == CauseNoProof {
+		for _, g := range gs {
+			if g.stop != "" {
+				d.Cause = g.stop
+				break
+			}
+		}
+	}
 	return d.State.String(), d.Cause, gs[0].producer
 }
 
@@ -1260,7 +1426,8 @@ func aiOpened(f Finding) bool {
 // alone, so it is the pass's own decision). Read from the entry's proof of each row, so a line the CVE left is judged also while another
 // line of the device still has it (the match's NotAffected then says nothing). The steps that name other products (othersNamed) come
 // after them, only when every row of the line the entry reached is proved not affected or such a step: a row of the line ruled out
-// with nothing, matched or asked about keeps them out. None when nothing proves the line not affected.
+// with nothing, matched or asked about keeps them out. A line the entry reached only on a row an identity rule says is another product
+// (Match.otherProduct) has that rule's step alone. None when nothing proves the line not affected.
 func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []*gateShadow {
 	if a.winList == nil {
 		a.winList = winList
@@ -1283,6 +1450,9 @@ func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []
 		default:
 			return gs
 		}
+	}
+	if len(gs)+len(exits) == 0 && slices.ContainsFunc(e.apart, func(i int) bool { return storedLine(dm.sws[i].ID) == line }) {
+		return []*gateShadow{stopShadows[prodEdgeLegacy]} // the entry is about another product: an identity rule, held with its cause
 	}
 	return append(gs, exits...)
 }

@@ -214,7 +214,8 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 		{"git commits only", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, []vspan{}},
 		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, []vspan{}},
 		{"quotes and semicolons", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0') DROP TABLE x;--","status":"affected"},{"version":"3.x","status":"affected"}]}`,
-			[]vspan{{span{si: "3.x", ei: "3.x", def: k}, "vendor:text"}}},
+			// the first version is left out: the row kept is not the whole list, the unread row says so
+			[]vspan{{span{si: "3.x", ei: "3.x", def: k}, "vendor:text"}, {span{def: k}, UnreadNotation}}},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
 		if err != nil || !slices.Equal(vendorSpans(got.Ranges), c.want) || len(genericRows(got.Ranges)) != 0 {

@@ -193,6 +193,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   list past its rows, `eol_line_unlisted` for an older line). A release past every exact release is no candidate only on the vendor's
   complete record (`newerThanListed`). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
   `TestCVE5Status_StoredBeforeTheReRead`.
+- **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
+  by NVD's Oracle rows in the Java scheme; another product by its exact rows of the same major.minor, every one a release the generic
+  order reads), the CVE's NVD description is read with fixed patterns (`DescribedStatements`, from `Vuln.Described`): "<product>
+  <release> and earlier" (also "and prior", "or earlier", "or prior"), the release bound to the product named right before it or before
+  the list of such items it continues, and Oracle's "Supported versions that are affected are <product>: <releases>". The product must
+  be the line's as a catalogue name ("<vendor> <product>", or a product name that starts with its vendor's), and name the line's build
+  when its product has several (`Distribution`: "Oracle Java SE" is not Temurin). A statement of the train at or past the last listed
+  release says a version up to it is affected (a finding, also past the list: CVE-2013-2423's "7 Update 17 and earlier" beside CPEs up to
+  update 15). "N and earlier" is the last affected release, not a fix (as NVD's included end is not): a later version is not affected only
+  for Oracle's Java SE, whose advisory states the fix (the next release of the train: the Critical Patch Update ships it, the next
+  update's release notes carry its security baseline), and only on a record Oracle assigned (`VendorCNA` of its rows: a description
+  MITRE or VulnCheck wrote states no fix); the closing gate reads a fix Oracle states, carried by NVD's description
+  (`FormatNVDText`, publisher Oracle, `ProofFixedAt` from after that release in the Java scheme). For every other product a version past
+  N stays undecided, exploited or not. "N and prior to M" and "or earlier than" are ranges, never read; a release of two numbers
+  ("3.0 and earlier", "9.16 or earlier") may be the whole train and is never read (Java's "11.0" neither). An affected list names only
+  its own releases. No statement, another product's, one limited to a
+  platform ("and earlier on Linux"), two that disagree, one below the list, one whose release does not read, a range or a whole-train row
+  of the train, or a distribution's build: undecided as before. `TestDescribedJudge_Matrix`, `TestDescribedJudge_GateProof`,
+  `TestDescribedStatements_Read`, `TestMatchSet_CarriesDescribedStatements` (cmd/vedette).
 - **M-11 One read model.** `View` is a finding as every place shows it (row, device, line, CVSS; `Service.View` adds history and
   urgency reasons). `StatusOf` is the one status; `DeviceStatusOf` the one device badge. A list row (By device, the device's Findings
   tab, Home's Fix first) carries the same urgency reasons and verification as the finding's own view (`listViews`), so every screen
@@ -237,7 +256,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **M-14 Decision coverage.** Each match pass counts, for every (software line, CVE) the catalogue relates on the devices it matched
   (a row of the line reached by the entry's key or rows, as the matcher reads the rows that name a line: `rowEntries`, so an entry about
   another line of the product, such as Edge Legacy's on a Chromium Edge, relates nothing; or a finding or question of the pair), what decided it: the source (the
-  `range_origin` vocabulary, `platform_list` for the hand list of platform limits, `person` for an answered question, `advisory` for a
+  `range_origin` vocabulary (`platform_list`, the hand list of platform limits, only in rows stored before it stopped deciding,
+  INV-16), `person` for an answered question, `advisory` for a
   check the box settled, `ai_read` for a finding the AI's reading opened; an AI "not affected" decides only once a person confirms it,
   `person`) as affected or not affected; else why it is undecided: its
   cause (`PossibleCause`, as the lists show it) with the matcher's own reason under it (`CoverageCause.details`: the question's
@@ -909,7 +929,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows up to 157.0.0). `TestSameLineFix_*`.
   A pair every reading of the record decides not affected (`everyReading`) is read by the gate only from the statement its readings
   rest on (`agreement.proof`): the vendor's own record's fix on the version's own release train (`fixed_at`, `cve5`, from the fix to
-  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, scoped to every system but those,
+  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, only from the vendor's complete list and never for an exploited CVE: INV-14w; scoped to every system but those,
   against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
   the gate reads (NVD's own rows, every one for another system, do: INV-14v). `TestEveryReading_ProvedOnlyByAStatedProof`.
 - **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
@@ -965,10 +985,58 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the line's (the same family, an iOS build on a Mac), an attribute the line's own CPE states, or a platform the agent does not report
   keeps the proof out. It is a reading of what NVD left out: `kindFormats` allows `other_platform` from `nvd_cpe` only in that shape
   (Except) and `allowedProof` refuses it for an exploited CVE (cause `exploited_kind`), whose pair stays undecided. A CVE record's own
-  platforms (`cve5`) are unchanged. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
+  platforms (`cve5`): INV-14w. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
+- **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A record
+  every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
+  complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every
+  affected version: each row is an affected statement and every other version of the product is stated unaffected (`stated_unaffected`,
+  `cve5`, every version but the listed ones), below the first row, between two or past the last, in the generic comparison's order; a
+  row the comparison cannot order leaves the version unknown. Below the first affected release the flaw had not come in yet: for an
+  exploited CVE that is an inference only a person closes (`belowIntroduced`, `exploited_kind`). A row the reader lost (any entry of the
+  product it could not keep) makes the list incomplete, and a pre-release channel's build is never placed by versions (INV-14t).
+  An entry limited to operating systems (CVE JSON 5 `platforms`, a row per system as `target_sw`) names the flaw on those systems:
+  when every record row that names the line is such a row of the vendor's own CNA's complete list from an entry whose `defaultStatus`
+  is "unaffected" (`recordSpeaksApart`: `Affected.VendorCNA`, `VendorList`, `DefaultUnaffected`; with no `defaultStatus`, or
+  "unknown", what the entry does not list is unknown, and "affected" says nothing of another system), none was lost and none is a
+  system the device's own agent reports the line may be on (`platformApart`, the strictness of INV-14v), the gate reads a
+  `ProofOtherPlatform` of the record's format, scoped to every system but those. A record that names a product per system ("Quillstack
+  for Windows", "Zoom Workplace App for Windows") speaks for the line in those entries too: every row of the same vendor whose product
+  name extends one of the line's names or of its rows' products, or that one of them extends, or that names the line's product under
+  another vendor (as `othersNamed` reads names), must be ruled out the same way, else nothing is proved (`nearRowsApart`). It is a
+  reading of what the record leaves out, so `allowedProof` refuses it for an exploited CVE (`exploited_kind`), as it does NVD's. The
+  systems `systemReadings` reads (every reading of a list that is not complete, or a record read beside NVD's rows) give the gate the
+  same proof under the same rules only: a partial record's systems decide the matcher's answer, never the gate's. A row for every
+  system or for the device's own keeps it out (a complete list may still prove the version outside that row). The matcher's outcome is
+  unchanged. `TestGateShadow_TheVendorsCompleteRecordProvesVersionsOutsideItsRanges`,
+  `TestGateShadow_TheVendorsRecordLimitedToOtherSystems`, `TestEveryReading_ProvedOnlyByAStatedProof`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA`, feeds `TestAffectedRow_DefaultUnaffected`.
+- **INV-14x** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
+  (closing gate: `shadowScheme`, `shadowLine`, `shadowSibling`; the matcher's own outcome is unchanged).
+  The vendor's rows read in the product's version scheme (`schemeJudge`) are stated in that notation (its `core/versionscheme` name as the scheme, compared by
+  `core/versionscheme`'s release order: never across variants or with text the notation does not read back as the same release,
+  `vendorText`), on the release train the scheme places the version in: each span the verdict weighed is an affected statement (the
+  spans ending in the version's own train, else every span, as `versionscheme.Judge` reads them; each model-limited span alone); a span
+  of the version's train ending at or before it is a `fixed_at` of that train, up to the next start in the train; a whole record of the
+  vendor's own CNA with every unlisted version unaffected (`SchemedRange.Complete`) states the rest unaffected (and so the releases
+  older than every start: `before_introduced` only then, never for an exploited CVE); a range the vendor's own record states unaffected
+  states those releases. A fix or an unaffected range is read from NVD's rows and the vendor's own CNA only (`SchemedRange.VendorCNA`):
+  a third party's record states none. "Affected only on other hardware" rests on the shape of a model's name, which no source states
+  about the device: no proof, cause `platform_unknown`. A release-line statement is compared in the product's scheme where the version
+  and the row's bounds read in it (`lineInScheme`: Oracle's Java releases), and a source's convention for lines it does not list
+  states nothing about the line (`line_not_stated`). A sibling Windows release's rows (`windowsDecide` `via`) state the sibling's fix
+  build: the gate reads it for the device's release only where Microsoft's release information lists one update for both builds (the
+  same KB at the same revision) at or past that fix (`sharedUpdateFix`), as a `fixed_at` of `ms_release` from that revision, on the
+  row's target (the device's target is its agent's CPE); a row without one holds the pair with `line_not_stated`.
+  A row of the vendor's the reader could not keep (`SchemedRange.Unread`: a bound the scheme does not read, or an affected entry feeds
+  left out of the record, `feeds.UnreadNotation`) blocks the scheme's proofs: the rows read are not the vendor's whole word and the
+  left-out row may cover the version (`row_unread`, `TestGateScheme_ARowLeftOutHoldsThePair`), unless every unread row is about another
+  release line than the version's (`SchemedRange.UnreadLine`: the row has a start and an end, every bound reads in the scheme and
+  names that one line, VMware's "7.0" through "7.0"; a side left open, "0" lessThan "8.0", reaches every earlier line and is never
+  narrowed; `unreadLine` in cmd/vedette).
+  `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
+  `TestGateSibling_*`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an
@@ -978,13 +1046,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   series shipped as a source of its own (Debian 11's linux-6.1, signed by linux-signed-6.1-amd64) is judged by that source's rows.
   `TestDistroKernelOnceOnTheRunningKernel`, `TestCount_DistributionKernelFindings`, `TestMatchAsset_DebianKernelComparesOnlyInsideItsSeries`.
 - **INV-15** A Windows release line is judged by its build revision against Microsoft's fixed builds (`windows.go`).
-- **INV-16** CVEs in `content/catalog/platform-limits.json` affect only the platforms listed; platform evidence comes only from the
-  device's own reading (agent OS, its SNMP answer). No platform evidence is a `platform` question (INV-16c); the fixed versions per
-  release are built from the distribution's data, never copied by hand (INV-16d). A person's correction follows the corrected
-  source's rules and earns no credit (INV-16a).
+- **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
+  so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
+  device's own reading: agent OS, its SNMP answer; the software's version or banner; its package database), is a `platform` question
+  (INV-16c, reason `platform_unknown`), never "not affected", never ruled out on the exposure page or the CVE page; its note says what
+  the evidence names, and only a person's answer settles it (a "not affected" answer, or the device's OS when it is one the CVE
+  affects). The question offers no "another system" answer. Once the platform is one the list names, the fixed versions per release
+  come from the distribution's data, never copied by hand (INV-16d), and only they prove a release fixed (`shadowPlatformFixed`, a
+  `fixed_at` of the distribution's tracker). A person's correction follows the corrected source's rules and earns no credit
+  (INV-16a). `TestPlatform_AnotherSystemNamedIsAsked`, `TestPlatform_DeviceOSNeverClosesTheFinding`, `TestPlatform_EveryAnswerMovesOn`,
+  `TestPlatformRuledOut`.
 - **INV-17** A version match on an agent line says, in its evidence, what the agent reported.
 - **INV-19** An exploited-list CVE published and added more than 365 days ago no longer matches by product name only.
-- **INV-21** Edge Legacy CVEs do not affect Chromium-based Edge.
+- **INV-21** An Edge Legacy CVE (every Microsoft Edge row of NVD's list is EdgeHTML's, published before Chromium Edge) is about another
+  product than a Chromium-based Edge row on a device where Edge Legacy cannot be left beside it (`edgeLegacyOnly`): an identity, not a
+  proof. The entry does not reach the row (no finding, question or proof, and the coverage relates no pair), and the closing gate holds
+  an open finding of it with `identity_rule`. `TestMatchAsset_EdgeLegacy`, `TestMatchAsset_EdgeLegacyBesideAnOldWindows10`.
+- **INV-21a** A vendor-wide entry whose NVD list names only other products of the vendor never closes the product it leaves out,
+  however long ago CISA added it (no retired list): the pair is unlisted and the closing gate holds a finding of it (`others_named`,
+  INV-4i). `TestMultipleProducts_AnOldEntryNeverClosesAProductItLeavesOut`, `TestGolden_VMwareToolsMultipleProducts`.
 - **INV-28** One software on one device is one line everywhere: inventory decides the effective reading (`MatchInput`), findings
   matches the readings it gives.
 

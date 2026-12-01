@@ -34,9 +34,6 @@ func TestMatchAsset_WinLab01(t *testing.T) {
 	var closed []string
 	for _, m := range res.NotAffected {
 		closed = append(closed, m.CVE)
-		if strings.HasPrefix(m.CVE, "CVE-2016-720") { // the Edge Legacy rule, TestMatchAsset_EdgeLegacy
-			continue
-		}
 		for _, s := range []string{"build 26100.1742 of Windows Server 2025", "monthly update of September 2024", "Windows updates are cumulative"} {
 			if !strings.Contains(m.Evidence.Summary, s) {
 				t.Errorf("%s: %q does not say %q", m.CVE, m.Evidence.Summary, s)
@@ -44,7 +41,8 @@ func TestMatchAsset_WinLab01(t *testing.T) {
 		}
 	}
 	slices.Sort(closed)
-	want := []string{"CVE-2016-7200", "CVE-2016-7201", "CVE-2017-0143", "CVE-2017-0146", "CVE-2020-0601", "CVE-2021-40449", "CVE-2024-38014", "CVE-2024-38106", "CVE-2024-38107",
+	// the Edge Legacy entries are about another product than the device's Chromium Edge: none (TestMatchAsset_EdgeLegacy)
+	want := []string{"CVE-2017-0143", "CVE-2017-0146", "CVE-2020-0601", "CVE-2021-40449", "CVE-2024-38014", "CVE-2024-38106", "CVE-2024-38107",
 		"CVE-2024-38178", "CVE-2024-38193", "CVE-2024-38217", "CVE-2024-43461"}
 	if !slices.Equal(closed, want) {
 		t.Fatalf("closed %d %v, want %d %v", len(closed), closed, len(want), want)

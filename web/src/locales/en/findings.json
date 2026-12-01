@@ -702,7 +702,7 @@
     },
     "reason": {
       "no_version": "Vedette does not know the version of {{software}}.",
-      "platform_unknown": "It affects {{software}} only on some systems, and nothing says which system this device runs.",
+      "platform_unknown": "It affects {{software}} only on some systems, and no source Vedette reads states whether this device's system is one of them.",
       "package_unknown": "The distribution's package release of {{software}} decides it.",
       "attribute_unknown": "It depends on the edition or build of {{software}} (for example ESR or the normal release, 64-bit or 32-bit).",
       "version_scheme_mismatch": "The version {{version}} is not written the way the CVE's affected versions are.",

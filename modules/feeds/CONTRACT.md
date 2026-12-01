@@ -336,17 +336,24 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `nvdPage`, no key) for one CVE per request by its ID (`cveId`, `resultsPerPage`, `startIndex` only), at most 60 CVEs a pull, every
   hour, exploited ones first; only a CVE a public list or signal names or one published inside the window (`historyDue`: never one
   only the box's devices, findings or custom feeds make interesting), whose NVD rows state an excluded end for a product with release
-  lines, and only when the history could let findings prove a release line today's bound does not (`historyHelps`). A CVE is asked
-  again only when the fixes NVD's rows state changed since its read, or a week after a read that failed. From the history it keeps,
+  lines, and only when the history could let findings prove a release line today's bound does not (`historyHelps`; a CVE it finds
+  nothing for is not counted again while its record times and the release lines stay the same, in memory). A CVE is asked again only
+  when the fixes NVD's rows state changed since its read, a week after a read that failed, or a day after NVD did not answer for it
+  (busy or failing after every try, a timeout, an error status): it is set aside (`retry_at`) and the pull stops, so one CVE never
+  holds the others back; a refusal (403, or 429 after every try) stops the pull and sets nothing aside. From the history it keeps,
   per fix NVD's configurations state as an excluded end of a vulnerable match (vendor, product, fix), the time of the NVD change that
   introduced that value and that no later change took away (`fixIntroductions`; changes of one time read as one; a value a CNA's
   change introduced, an included end and a platform match date nothing) in `feeds_fix_history`, each CVE's rows replaced by its read.
   `FixBounds` dates a fix by that time only when it is earlier than its row's own source time, whichever trusted row states the same
   value, and only while the feed is on; every other rule of the bound stands (every row of the product read, the latest time over
   its fixes, no bound for an open, included-end, unread or third-party row). A history that is not the API's format, names another CVE,
-  has a change without a time or a configuration that is not text is refused whole: the bound stays the record's time. Public data the
-  box pulls again: never exported. `TestFixHistory_BoundIsTheDayNVDFirstStatedTheFix`, `TestFixHistory_UnreadHistoryKeepsTheRecordTime`,
-  `TestFixIntroductions`, `TestMatchSet_FixBoundFromNVDHistory` (cmd/vedette).
+  has a change without a time or a configuration that is not text, or whose pages end before its `totalResults` or change that total,
+  is refused whole: the bound stays the record's time. Data risk: the rule trusts NVD's stated fix as before, with less slack. A wrong
+  end NVD states and never corrects (a placeholder such as `< 3.11` for a fix in 3.11.4) is now dated by its first statement, not by
+  NVD's latest modification, so the lines first released in between can be proved on it; a value NVD corrects is a new value dated at
+  the correction. Public data the box pulls again: never exported. `TestFixHistory_BoundIsTheDayNVDFirstStatedTheFix`, `TestFixHistory_UnreadHistoryKeepsTheRecordTime`,
+  `TestFixHistory_ACVENVDDoesNotAnswerIsSetAside`, `TestFixHistory_RefusalKeepsTheReadsSoFar`, `TestFixHistory_Pages`,
+  `TestFixHistory_RequestsAreNVDPauseApart`, `TestFixIntroductions`, `TestMatchSet_FixBoundFromNVDHistory` (cmd/vedette).
 - **INV-28** A CVSS score is stored per assessor and version and chosen only by `PickCVSS`, banded only by `Severity`.
 - **BRIEF-1** `Store.Brief` is the one read model of a CVE (the CVE page, the finding page, the AI context, MCP). Its product name is
   the exploited list's, else the catalogue product most of its counted rows and the rows a product's version scheme reads from the

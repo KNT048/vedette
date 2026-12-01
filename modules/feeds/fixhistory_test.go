@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -215,5 +217,230 @@ func TestFixIntroductions(t *testing.T) {
 	}
 	if since, _ := fixIntroductions(remap); !since[fixKey{"acme", "widget_server", "1.5"}].Equal(at("2021-04-30")) {
 		t.Errorf("remap: %v", since)
+	}
+}
+
+// addGitlabCVE adds an exploited CVE with the same GitLab rows as CVE-2021-22205 (so the history could help it the same way),
+// published on published, NVD last modified on 6 Aug 2026.
+func addGitlabCVE(t *testing.T, e *env, cve, published string) {
+	t.Helper()
+	const gitlab = "cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:*"
+	write(t, e.db, func(tx *sql.Tx) error {
+		for _, q := range []string{
+			`INSERT INTO feeds_cve (cve, published, modified, assigner, updated_at) VALUES ('` + cve + `', '` + published + `', '2026-08-06T05:16:35.427Z', 'gitlab', '2026-11-01T00:00:00.000Z')`,
+			`INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, updated_at) VALUES ('` + cve + `', 'kev', 'cisa-kev', 'GitLab', 'GitLab', 'x', '2021-11-03', '2026-11-01T00:00:00.000Z')`,
+			rangeSQL(cve, "nvd", "gitlab", "gitlab", gitlab, "11.9.0", "13.8.8"),
+			rangeSQL(cve, "nvd", "gitlab", "gitlab", gitlab, "13.9.0", "13.9.6"),
+			rangeSQL(cve, "nvd", "gitlab", "gitlab", gitlab, "13.10.0", "13.10.3"),
+		} {
+			if _, err := tx.ExecContext(t.Context(), q); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// recordedFor is, for each of cves, the recorded history of CVE-2021-22205 as its answer (the same changes); the handler writes only
+// these fixed answers, never what the request carries.
+func recordedFor(t *testing.T, cves ...string) map[string][]byte {
+	t.Helper()
+	out := map[string][]byte{}
+	for _, cve := range cves {
+		out[cve] = []byte(strings.ReplaceAll(testFile(t, "nvdhistory/CVE-2021-22205.json"), `"CVE-2021-22205"`, `"`+cve+`"`))
+	}
+	return out
+}
+
+// boundAt is the time of GitLab's fix bound of cve (zero when it has none).
+func boundAt(t *testing.T, e *env, cve string) time.Time {
+	t.Helper()
+	got, err := NewStore(e.db).FixBounds(t.Context(), []string{cve})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range got[cve] {
+		if b.Vendor == "gitlab" && b.Product == "gitlab" {
+			return b.At
+		}
+	}
+	return time.Time{}
+}
+
+// historyCalls counts the requests of each CVE.
+func historyCalls(o *origin) map[string]int {
+	out := map[string]int{}
+	for _, h := range o.all() {
+		for p := range strings.SplitSeq(h.query, "&") {
+			if v, ok := strings.CutPrefix(p, "cveId="); ok {
+				out[v]++
+			}
+		}
+	}
+	return out
+}
+
+var (
+	gitlabStated   = time.Date(2021, 4, 30, 19, 37, 16, 103_000_000, time.UTC)
+	gitlabModified = time.Date(2026, 8, 6, 5, 16, 35, 427_000_000, time.UTC)
+)
+
+// Review r1 M1: a CVE NVD never answers for (503 after every try) is set aside for a day: the next pull goes on with the next CVE
+// instead of asking it first again, and it is asked again the day after. A refusal (403) stops the pull, keeps what was read, and sets
+// nothing aside: the refused CVE is asked first again.
+func TestFixHistory_ACVENVDDoesNotAnswerIsSetAside(t *testing.T) {
+	t.Parallel()
+	for _, refused := range []bool{false, true} {
+		e, o := historyEnv(t)
+		addGitlabCVE(t, e, "CVE-2021-10001", "2021-01-05T00:00:00.000Z") // older: asked first
+		code := http.StatusServiceUnavailable
+		if refused {
+			code = http.StatusForbidden
+		}
+		answers := recordedFor(t, "CVE-2021-22205")
+		o.serve("/rest/json/cvehistory/2.0", func(w http.ResponseWriter, r *http.Request) {
+			if a, ok := answers[r.URL.Query().Get("cveId")]; ok {
+				_, _ = w.Write(a)
+				return
+			}
+			w.WriteHeader(code)
+		})
+		_ = e.svc.Fetch(t.Context(), fixHistoryFeedID)
+		e.setNow(e.clock().Add(2 * time.Hour))
+		_ = e.svc.Fetch(t.Context(), fixHistoryFeedID)
+		calls := historyCalls(o)
+		if refused {
+			if calls["CVE-2021-22205"] != 0 || calls["CVE-2021-10001"] != 2 {
+				t.Errorf("refused: requests %v, want the refused CVE asked first at each pull, the other never", calls)
+			}
+			continue
+		}
+		if calls["CVE-2021-10001"] != 1+len(nvdRetryWaits) || calls["CVE-2021-22205"] != 1 {
+			t.Fatalf("requests %v: want the failing CVE tried once (with its retries), then the next CVE read", calls)
+		}
+		if got := boundAt(t, e, "CVE-2021-22205"); !got.Equal(gitlabStated) {
+			t.Errorf("the next CVE's bound %s, want %s", got, gitlabStated)
+		}
+		if got := boundAt(t, e, "CVE-2021-10001"); !got.Equal(gitlabModified) {
+			t.Errorf("the CVE NVD did not answer for: bound %s, want the record's time", got)
+		}
+		e.setNow(e.clock().Add(23 * time.Hour)) // a day after it was set aside
+		_ = e.svc.Fetch(t.Context(), fixHistoryFeedID)
+		if n := historyCalls(o)["CVE-2021-10001"]; n != 2*(1+len(nvdRetryWaits)) {
+			t.Errorf("a day later: %d requests of the CVE set aside, want it asked again", n)
+		}
+	}
+}
+
+// Review r1 M1 and L2: a refusal after a good read keeps that read; the pull stops there.
+func TestFixHistory_RefusalKeepsTheReadsSoFar(t *testing.T) {
+	t.Parallel()
+	e, o := historyEnv(t)
+	addGitlabCVE(t, e, "CVE-2021-90001", "2021-05-01T00:00:00.000Z") // newer: asked second
+	addGitlabCVE(t, e, "CVE-2021-90002", "2021-05-02T00:00:00.000Z") // third, never asked
+	answers := recordedFor(t, "CVE-2021-22205")
+	o.serve("/rest/json/cvehistory/2.0", func(w http.ResponseWriter, r *http.Request) {
+		if a, ok := answers[r.URL.Query().Get("cveId")]; ok {
+			_, _ = w.Write(a)
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	})
+	if err := e.svc.Fetch(t.Context(), fixHistoryFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if calls := historyCalls(o); calls["CVE-2021-22205"] != 1 || calls["CVE-2021-90001"] != 1 || calls["CVE-2021-90002"] != 0 {
+		t.Errorf("requests %v, want the pull stopped at the refusal", calls)
+	}
+	if got := boundAt(t, e, "CVE-2021-22205"); !got.Equal(gitlabStated) {
+		t.Errorf("the read before the refusal: bound %s, want %s", got, gitlabStated)
+	}
+	if f := e.feed(fixHistoryFeedID); f.Status != "ok" {
+		t.Errorf("%+v", f)
+	}
+}
+
+// Review r1 L2 and r2 Low 1: a history of several pages is read from each next startIndex; one that ends before totalResults (an
+// empty page), changes its total between pages, or needs more than historyMaxPages pages is unreadable: the bound stays the record's.
+func TestFixHistory_Pages(t *testing.T) {
+	t.Parallel()
+	page := func(total int, changes ...string) string {
+		return `{"resultsPerPage":1,"startIndex":0,"totalResults":` + strconv.Itoa(total) + `,"format":"NVD_CVEHistory","version":"2.0","cveChanges":[` + strings.Join(changes, ",") + `]}`
+	}
+	change := func(at, fix string) string {
+		return `{"change":{"cveId":"CVE-2021-22205","sourceIdentifier":"nvd@nist.gov","created":"` + at + `","details":[{"type":"CPE Configuration","newValue":"OR\n     *cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:* versions up to (excluding) ` + fix + `"}]}}`
+	}
+	all := []string{change("2021-04-30T19:37:16.103", "13.8.8"), change("2021-05-02T10:00:00.000", "13.9.6"), change("2021-05-03T10:00:00.000", "13.10.3")}
+	// every fix in the first change: a history cut after it would date them all
+	first := `{"change":{"cveId":"CVE-2021-22205","sourceIdentifier":"nvd@nist.gov","created":"2021-04-30T19:37:16.103","details":[{"type":"CPE Configuration","newValue":"OR\n     *cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:* versions up to (excluding) 13.8.8\n     *cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:* versions up to (excluding) 13.9.6\n     *cpe:2.3:a:gitlab:gitlab:*:*:*:*:community:*:*:* versions up to (excluding) 13.10.3"}]}}`
+	cases := []struct {
+		name  string
+		pages func(start int) string
+		want  time.Time
+		asked int
+	}{
+		{"three pages", func(start int) string { return page(3, all[start]) }, time.Date(2021, 5, 3, 10, 0, 0, 0, time.UTC), 3},
+		{"an empty page before the total", func(start int) string {
+			if start == 0 {
+				return page(3, first)
+			}
+			return page(3)
+		}, gitlabModified, 2},
+		{"the total changes", func(start int) string {
+			if start == 0 {
+				return page(2, first)
+			}
+			return page(3, all[2])
+		}, gitlabModified, 2},
+		{"more pages than the cap", func(start int) string { return page(100, all[min(start, 2)]) }, gitlabModified, historyMaxPages},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, o := historyEnv(t)
+			var starts []string
+			var mu sync.Mutex
+			o.serve("/rest/json/cvehistory/2.0", func(w http.ResponseWriter, r *http.Request) {
+				start, _ := strconv.Atoi(r.URL.Query().Get("startIndex"))
+				mu.Lock()
+				starts = append(starts, r.URL.Query().Get("startIndex"))
+				mu.Unlock()
+				_, _ = w.Write([]byte(c.pages(start)))
+			})
+			if err := e.svc.Fetch(t.Context(), fixHistoryFeedID); err != nil {
+				t.Fatal(err)
+			}
+			if len(starts) != c.asked || starts[0] != "0" || len(starts) > 1 && starts[1] != "1" {
+				t.Errorf("startIndex asked %v, want %d pages from 0, 1, ...", starts, c.asked)
+			}
+			if got := boundAt(t, e, "CVE-2021-22205"); !got.Equal(c.want) {
+				t.Errorf("bound %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+// Review r1 L2: the requests of one pull, one CVE after another, are nvdPause apart (the slot every NVD request of the box shares).
+// Not parallel: it sets nvdPause (0 in the other tests).
+func TestFixHistory_RequestsAreNVDPauseApart(t *testing.T) {
+	pause := nvdPause
+	t.Cleanup(func() { nvdPause = pause })
+	nvdPause = 6 * time.Second
+	e, o := historyEnv(t)
+	addGitlabCVE(t, e, "CVE-2021-90001", "2021-05-01T00:00:00.000Z")
+	addGitlabCVE(t, e, "CVE-2021-90002", "2021-05-02T00:00:00.000Z")
+	answers := recordedFor(t, "CVE-2021-22205", "CVE-2021-90001", "CVE-2021-90002")
+	o.serve("/rest/json/cvehistory/2.0", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(answers[r.URL.Query().Get("cveId")])
+	})
+	if err := e.svc.Fetch(t.Context(), fixHistoryFeedID); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(o.all()); n != 3 {
+		t.Fatalf("%d requests, want 3", n)
+	}
+	// the test clock stands still while a wait is faked: the slots are booked at +0 s, +6 s and +12 s, one nvdPause apart
+	if got := e.waited(); !slices.Equal(got, []time.Duration{6 * time.Second, 12 * time.Second}) {
+		t.Errorf("waits %v, want the requests booked nvdPause apart", got)
 	}
 }

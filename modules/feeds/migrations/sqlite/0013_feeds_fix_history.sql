@@ -5,8 +5,9 @@
 -- Findings' closing gate reads it through FixBounds: a fix NVD first stated on that day existed by then. Replaced per CVE by each read.
 -- feeds_fix_history_read: when the box last read a CVE's history (read_at), the fixes NVD's rows of the CVE stated on the box then
 -- (fixes: "vendor|product|fix" sorted, ";" between; once they differ the history is asked again), the newest change the history held
--- (covers), and whether the read failed (failed: no row counts, asked again after a week). Public data the box pulls again: never
--- exported. Add-only.
+-- (covers), whether the read failed (failed: no row counts), and when a CVE set aside is asked again (retry_at: a week after a failed
+-- read, a day after NVD did not answer for it; NULL after a good read, asked again once NVD's fixes differ). Public data the box pulls
+-- again: never exported. Add-only.
 CREATE TABLE feeds_fix_history (
     cve       TEXT NOT NULL REFERENCES feeds_cve (cve) ON DELETE CASCADE,
     vendor    TEXT NOT NULL CHECK (length(vendor) BETWEEN 1 AND 200),
@@ -21,5 +22,6 @@ CREATE TABLE feeds_fix_history_read (
     read_at  TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     fixes    TEXT NOT NULL DEFAULT '',
     covers   TEXT CHECK (covers IS NULL OR covers GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    failed   INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1))
+    failed   INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1)),
+    retry_at TEXT CHECK (retry_at IS NULL OR retry_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 ) WITHOUT ROWID;

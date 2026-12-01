@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
@@ -42,6 +43,9 @@ const (
 	historyMaxAnswer = 32_000_000
 	// historyFailedAgain is how long a CVE whose history could not be read waits before it is asked again.
 	historyFailedAgain = 7 * 24 * time.Hour
+	// historyBusyAgain is how long a CVE NVD did not answer for (still busy or failing after every try, a timeout, an error status
+	// other than a refusal) waits before it is asked again: the next pulls go on with the other CVEs instead of asking it first again.
+	historyBusyAgain = 24 * time.Hour
 	// historyDayLead is findings' releaseDayLead: a release day's earliest instant anywhere is 14 hours before its midnight in UTC.
 	historyDayLead = 14 * time.Hour
 	// historySource is the sourceIdentifier of NVD's own changes; another source's change (a CNA's) introduces no dated fix.
@@ -228,11 +232,13 @@ type historyRead struct {
 }
 
 // historyAsk is a CVE whose history is due: the fixes NVD's rows of it state on the box (nvdFixesSQL), whether an exploited list
-// names it, and how many release lines the history could let findings prove (historyHelps).
+// names it, and how many release lines the history could let findings prove (historyHelps). sig is what that count depends on of
+// the CVE itself (NVD's last modification and the record's time: any change of its rows moves one of them).
 type historyAsk struct {
 	CVE, Fixes string
 	Exploited  bool
 	published  string
+	sig        string
 	lines      int
 }
 
@@ -246,8 +252,10 @@ WHERE cve = c.cve AND origin = 'nvd' AND end_excl <> '' ORDER BY x)), '')`
 // buildFixHistory asks NVD for the change history of the CVEs whose fix bound it may move past a release line (historyDue), at most
 // historyPerPull a pull, exploited ones first, each a request (or a few pages) through nvdPage: nvdPause apart with every other NVD
 // request of the box, tried again while NVD is busy (its Retry-After when longer). NVD refusing (403: the limit of requests without a
-// key), still busy after every try, or the pull's budget ending stops the pull: what was read is kept and the rest goes on at the next
-// pull. A history Vedette cannot read marks its CVE failed: today's bound stays and it is asked again after historyFailedAgain.
+// key; 429 after every try), still busy after every try, a timeout, or the pull's budget ending stops the pull: what was read is kept
+// and the rest goes on at the next pull. A CVE NVD did not answer for (anything but a refusal or a cancel) is set aside for
+// historyBusyAgain first (historyTried), so a CVE whose history always fails never holds the others back. A history Vedette cannot
+// read marks its CVE failed: today's bound stays and it is asked again after historyFailedAgain.
 func (s *Service) buildFixHistory(ctx context.Context, src sourceRow, p pullPlan) (pullPlan, error) {
 	if err := nvdBase(src.URL); err != nil {
 		return p, err
@@ -266,6 +274,11 @@ func (s *Service) buildFixHistory(ctx context.Context, src sourceRow, p pullPlan
 		r, n, err := s.readHistory(ctx, run, src.URL, a)
 		bytes += n
 		if err != nil {
+			if historyTransient(ctx, err) {
+				if werr := s.st.historyTried(ctx, a.CVE, s.now().Add(historyBusyAgain)); werr != nil {
+					return p, werr
+				}
+			}
 			stop = err
 			break
 		}
@@ -285,12 +298,37 @@ func (s *Service) buildFixHistory(ctx context.Context, src sourceRow, p pullPlan
 	return p, nil
 }
 
+// historyTransient says err is NVD not answering for one CVE (busy or failing after every try, a timeout, another error status),
+// not NVD refusing this box (403, or 429 after every try: the box's own rate) nor the pull being cancelled: the CVE is set aside.
+func historyTransient(ctx context.Context, err error) bool {
+	if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var se *StatusError
+	return !errors.As(err, &se) || se.Code != http.StatusForbidden && se.Code != http.StatusTooManyRequests
+}
+
+// historyTried sets cve aside until retry: NVD did not answer for it. A CVE never read gets a failed read with no rows; one read
+// before keeps its read and rows (they date only values NVD stated then), and is asked again after retry if its fixes still differ.
+func (s *Store) historyTried(ctx context.Context, cve string, retry time.Time) error {
+	at := store.FormatTS(retry)
+	return writeDB(ctx, s.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_fix_history_read (cve, read_at, fixes, failed, retry_at)
+SELECT cve, ?, '', 1, ? FROM feeds_cve WHERE cve = ?
+ON CONFLICT (cve) DO UPDATE SET retry_at = excluded.retry_at`, at, at, cve)
+		if err != nil {
+			return fmt.Errorf("feeds: set aside a fix history: %w", err)
+		}
+		return nil
+	})
+}
+
 // readHistory reads the change history of one CVE, page by page. err is set only when the pull should stop (NVD busy or refusing, the
 // budget, a cancel); a history Vedette refuses is a read with Failed set.
 func (s *Service) readHistory(ctx context.Context, run *nvdRun, base string, a historyAsk) (historyRead, int, error) {
 	r := historyRead{CVE: a.CVE, Fixes: a.Fixes, ReadAt: s.now()}
 	var changes []historyChange
-	bytes := 0
+	bytes, total := 0, 0
 	for start, page := 0, 0; ; page++ {
 		if page >= historyMaxPages {
 			r.Failed = true
@@ -316,9 +354,14 @@ func (s *Service) readHistory(ctx context.Context, run *nvdRun, base string, a h
 			r.Failed = true
 			return r, bytes, nil
 		}
+		if page > 0 && pg.Total != total || len(pg.Changes) == 0 && start < pg.Total {
+			r.Failed = true // the history changed while it was read, or a page is missing: a partial history could miss a withdrawal
+			return r, bytes, nil
+		}
+		total = pg.Total
 		changes = append(changes, pg.Changes...)
 		start += len(pg.Changes)
-		if len(pg.Changes) == 0 || start >= pg.Total {
+		if start >= pg.Total {
 			break
 		}
 	}
@@ -376,9 +419,14 @@ func applyFixHistory(ctx context.Context, tx *sql.Tx, reads []historyRead) (chan
 				covers = store.FormatTS(r.Covers)
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_fix_history_read (cve, read_at, fixes, covers, failed) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (cve) DO UPDATE SET read_at = excluded.read_at, fixes = excluded.fixes, covers = excluded.covers, failed = excluded.failed`,
-			r.CVE, store.FormatTS(r.ReadAt), r.Fixes, covers, boolInt(r.Failed)); err != nil {
+		var retry any // a failed read is asked again after historyFailedAgain; a good one when NVD's fixes change
+		if r.Failed {
+			retry = store.FormatTS(r.ReadAt.Add(historyFailedAgain))
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_fix_history_read (cve, read_at, fixes, covers, failed, retry_at) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT (cve) DO UPDATE SET read_at = excluded.read_at, fixes = excluded.fixes, covers = excluded.covers, failed = excluded.failed,
+retry_at = excluded.retry_at`,
+			r.CVE, store.FormatTS(r.ReadAt), r.Fixes, covers, boolInt(r.Failed), retry); err != nil {
 			return false, fmt.Errorf("feeds: write fix history: %w", err)
 		}
 		after, err := sig(r.CVE)
@@ -412,35 +460,64 @@ func historyHeldTx(ctx context.Context, tx *sql.Tx) (int, error) {
 	return n, nil
 }
 
+// historyMemo keeps, per CVE, the sig (historyAsk.sig) under which historyHelps found nothing to gain, valid while the release lines
+// and the feed's switch (lines) stay as they were: such a CVE is not counted again at every pull (about 2 s for 10,000 candidates).
+// Kept in memory only: a restart counts every candidate once more. A CVE it skips wrongly is only asked later; it proves nothing.
+type historyMemo struct {
+	mu    sync.Mutex
+	lines string
+	none  map[string]string
+}
+
+// historyLinesSQL is the memo's key of the release lines: the pull time and switch of each source the lines come from, and the
+// switch of this feed (it decides whether today's bound reads the history).
+const historyLinesSQL = `SELECT ifnull((SELECT group_concat(id || '=' || ifnull(last_fetch, '') || '/' || rev, ',') FROM (SELECT id, last_fetch, rev
+FROM feeds_source WHERE id IN (SELECT DISTINCT source_id FROM feeds_release_line) ORDER BY id)), '') || ';' ||
+ifnull((SELECT enabled || '/' || rev FROM feeds_source WHERE id = '` + fixHistoryFeedID + `'), '')`
+
 // historyDue is the CVEs whose change history is worth asking for now: a CVE a public source names (an exploited list, a public signal,
 // or published inside the reporting window: Window.publicListedSQL, never a CVE only this box's devices, findings, alerts or custom
-// feeds make interesting) whose NVD rows state an excluded end for a product with release lines, never read, read while NVD's rows
-// stated other fixes (nvdFixesSQL), or whose read failed more than historyFailedAgain ago; and, of those, only the ones the history
-// could help (historyHelps). Exploited ones first, then those with the most release lines to gain, then the oldest.
+// feeds make interesting) whose NVD rows state an excluded end for a product with release lines, not set aside (retry_at: a failed
+// read for historyFailedAgain, a CVE NVD did not answer for historyBusyAgain), and never read, read while NVD's rows stated other
+// fixes (nvdFixesSQL), or whose read failed; and, of those, only the ones the history could help (historyHelps). Exploited ones
+// first, then those with the most release lines to gain, then the oldest.
 func (s *Store) historyDue(ctx context.Context, now time.Time) ([]historyAsk, error) {
 	w, err := s.Window(ctx, now)
 	if err != nil {
 		return nil, err
 	}
-	q, err := s.db.Reader().QueryContext(ctx, `SELECT c.cve, `+nvdFixesSQL+`, ifnull(c.published, ''), c.cve IN (`+missingKEVSQL+`) FROM feeds_cve c
+	var lineKey string
+	if err := s.db.Reader().QueryRowContext(ctx, historyLinesSQL).Scan(&lineKey); err != nil {
+		return nil, fmt.Errorf("feeds: fix history due: %w", err)
+	}
+	q, err := s.db.Reader().QueryContext(ctx, `SELECT c.cve, ifnull(c.modified, '') || '|' || ifnull(c.record_at, ''), ifnull(c.published, ''),
+c.cve IN (`+missingKEVSQL+`) FROM feeds_cve c
 LEFT JOIN feeds_fix_history_read h ON h.cve = c.cve
 WHERE c.modified IS NOT NULL
   AND (c.cve IN (`+w.publicListedSQL()+`) OR c.published >= ?)
-  AND (h.cve IS NULL OR h.failed = 0 AND h.fixes <> `+nvdFixesSQL+` OR h.failed = 1 AND h.read_at < ?)
+  AND (h.retry_at IS NULL OR h.retry_at <= ?)
+  AND (h.cve IS NULL OR h.failed = 1 OR h.fixes <> `+nvdFixesSQL+`)
   AND EXISTS (SELECT 1 FROM feeds_cve_range r JOIN feeds_release_line l ON l.vendor = r.vendor AND l.product = r.product
     JOIN feeds_source s ON s.id = l.source_id AND s.enabled = 1 WHERE r.cve = c.cve AND r.origin = 'nvd' AND r.end_excl <> '')`,
-		store.FormatTS(w.Cutoff), store.FormatTS(now.Add(-historyFailedAgain)))
+		store.FormatTS(w.Cutoff), store.FormatTS(now))
 	if err != nil {
 		return nil, fmt.Errorf("feeds: fix history due: %w", err)
+	}
+	s.history.mu.Lock()
+	defer s.history.mu.Unlock()
+	if s.history.lines != lineKey || s.history.none == nil {
+		s.history.lines, s.history.none = lineKey, map[string]string{}
 	}
 	var cands []historyAsk
 	for q.Next() {
 		var a historyAsk
-		if err := q.Scan(&a.CVE, &a.Fixes, &a.published, &a.Exploited); err != nil {
+		if err := q.Scan(&a.CVE, &a.sig, &a.published, &a.Exploited); err != nil {
 			_ = q.Close()
 			return nil, fmt.Errorf("feeds: fix history due: %w", err)
 		}
-		cands = append(cands, a)
+		if s.history.none[a.CVE] != a.sig {
+			cands = append(cands, a)
+		}
 	}
 	_ = q.Close()
 	if err := q.Err(); err != nil {
@@ -448,38 +525,11 @@ WHERE c.modified IS NOT NULL
 	}
 	var out []historyAsk
 	for chunk := range slices.Chunk(cands, 400) {
-		ids := make([]string, len(chunk))
-		pub := make(map[string]string, len(chunk))
-		for i, a := range chunk {
-			ids[i], pub[a.CVE] = a.CVE, a.published
-		}
-		cur, err := s.fixBounds(ctx, ids, nil)
+		helped, err := s.historyHelped(ctx, chunk)
 		if err != nil {
 			return nil, err
 		}
-		best, err := s.fixBounds(ctx, ids, pub)
-		if err != nil {
-			return nil, err
-		}
-		var keys []ProductKey
-		for _, bs := range best {
-			for _, b := range bs {
-				keys = append(keys, ProductKey{Vendor: b.Vendor, Product: b.Product})
-			}
-		}
-		lines, err := s.ReleaseLines(ctx, keys)
-		if err != nil {
-			return nil, err
-		}
-		byKey := make(map[string][]ReleaseLine, len(lines))
-		for k, ls := range lines {
-			byKey[productid.NormKey(k.Vendor, k.Product)] = ls
-		}
-		for _, a := range chunk {
-			if a.lines = historyHelps(cur[a.CVE], best[a.CVE], byKey); a.lines > 0 {
-				out = append(out, a)
-			}
-		}
+		out = append(out, helped...)
 	}
 	slices.SortStableFunc(out, func(a, b historyAsk) int {
 		if a.Exploited != b.Exploited {
@@ -491,6 +541,85 @@ WHERE c.modified IS NOT NULL
 		return cmp.Or(b.lines-a.lines, strings.Compare(a.published, b.published), strings.Compare(a.CVE, b.CVE))
 	})
 	return out, nil
+}
+
+// historyHelped is the asks of chunk the history could help (historyHelps), with the fixes NVD's rows of each state now; the others
+// go into the memo. The caller holds s.history.mu.
+func (s *Store) historyHelped(ctx context.Context, chunk []historyAsk) ([]historyAsk, error) {
+	ids := make([]string, len(chunk))
+	pub := make(map[string]string, len(chunk))
+	for i, a := range chunk {
+		ids[i], pub[a.CVE] = a.CVE, a.published
+	}
+	cur, err := s.fixBounds(ctx, ids, nil)
+	if err != nil {
+		return nil, err
+	}
+	best, err := s.fixBounds(ctx, ids, pub)
+	if err != nil {
+		return nil, err
+	}
+	var keys []ProductKey
+	for _, bs := range best {
+		for _, b := range bs {
+			keys = append(keys, ProductKey{Vendor: b.Vendor, Product: b.Product})
+		}
+	}
+	lines, err := s.ReleaseLines(ctx, keys)
+	if err != nil {
+		return nil, err
+	}
+	byKey := make(map[string][]ReleaseLine, len(lines))
+	for k, ls := range lines {
+		byKey[productid.NormKey(k.Vendor, k.Product)] = ls
+	}
+	var out []historyAsk
+	for _, a := range chunk {
+		if a.lines = historyHelps(cur[a.CVE], best[a.CVE], byKey); a.lines > 0 {
+			out = append(out, a)
+		} else {
+			s.history.none[a.CVE] = a.sig
+		}
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	list, err := json.Marshal(slices.Collect(func(yield func(string) bool) {
+		for _, a := range out {
+			if !yield(a.CVE) {
+				return
+			}
+		}
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: fix history due: %w", err)
+	}
+	fixes, err := stringPairs(ctx, s.db.Reader(), `SELECT c.cve, `+nvdFixesSQL+` FROM feeds_cve c WHERE c.cve IN (SELECT value FROM json_each(?))`, string(list))
+	if err != nil {
+		return nil, fmt.Errorf("feeds: fix history due: %w", err)
+	}
+	for i := range out {
+		out[i].Fixes = fixes[out[i].CVE]
+	}
+	return out, nil
+}
+
+// stringPairs is a query of two text columns as a map from the first to the second.
+func stringPairs(ctx context.Context, q queryer, query string, args ...any) (map[string]string, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		out[k] = v
+	}
+	return out, rows.Err()
 }
 
 // historyHelps is how many release lines of the CVE's products, past every fix the product's rows state, dating every fix NVD states

@@ -696,7 +696,8 @@ CREATE TABLE feeds_fix_history_read (
     read_at  TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     fixes    TEXT NOT NULL DEFAULT '',
     covers   TEXT CHECK (covers IS NULL OR covers GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    failed   INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1))
+    failed   INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1)),
+    retry_at TEXT CHECK (retry_at IS NULL OR retry_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 ) WITHOUT ROWID;
 
 -- module inventory

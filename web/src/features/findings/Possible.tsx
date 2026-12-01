@@ -183,7 +183,10 @@ export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
     const c = identity.confirmed
     return (
       <span className="inline-flex items-center gap-1" data-testid="confirmed-identity">
-        <Chip tone="ok" icon={ShieldCheck}>{t('identity.byConfirmed', { title: identity.title, by: c.by })}</Chip>
+        {/* the Chip's look, but its words wrap: a long address must not widen the header on a phone */}
+        <span className="inline-flex min-h-6 items-center gap-1 rounded-sm border border-ok/40 bg-ok-soft px-2 py-1 text-caption font-medium leading-tight text-ok [overflow-wrap:anywhere]">
+          <ShieldCheck aria-hidden className="size-3.5 shrink-0" />{t('identity.byConfirmed', { title: identity.title, by: c.by })}
+        </span>
         <InfoTip topic={t('identity.topicMetadata')}>
           <p>{t('identity.infoConfirmed', { title: identity.title, product: `${identity.vendor}:${identity.product}`, reason: identity.reason, by: c.by, date: fmtDate(c.at) })}</p>
         </InfoTip>

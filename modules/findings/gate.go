@@ -157,11 +157,16 @@ func belowIntroduced(cve string, in Installation, ev []Proof) bool {
 // kindFormats is which formats can state each kind of not-affected proof (the allowed-kind table). A kind a format is not listed for
 // never closes: an NVD CPE configuration never states "unaffected" (vulnerable=false is the environment), a range start proves an
 // introduction only where the standard says so (OSV's introduced), and only a person's answer is a person's proof.
+//
+// NVD's configurations state another platform only by what their rows pin: when every row of the product pins a target_sw or target_hw
+// (an Android or iOS build, an x86 build) and none is the platform the device's agent reports, NVD names the flaw on those platforms
+// alone (rangeProofs). That is a reading of what NVD left out, so it is scoped to every platform but the pinned ones (Except) and
+// never closes an exploited CVE (allowedProof).
 var kindFormats = map[ProofKind][]Format{
 	ProofFixedAt:           {FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource},
 	ProofStatedUnaffected:  {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofBeforeIntroduced:  {FormatOSV, FormatCVE5},
-	ProofOtherPlatform:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
+	ProofOtherPlatform:     {FormatCVE5, FormatNVDCPE, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofOtherHardware:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatLineSource},
 	ProofPersonNotAffected: {FormatPerson},
 	// a distribution's tracker lists every release it tracks a CVE for, with each release's word; NVD's configurations and a CVE
@@ -209,15 +214,15 @@ func allowedProof(p Proof, exploited bool) (bool, GateCause) {
 			}
 		}
 	case ProofOtherPlatform:
-		if pl := p.Scope.Platform; pl.Any || len(pl.OS)+len(pl.Arch) == 0 {
-			return false, CauseKindNotAllowed
+		if pl := p.Scope.Platform; pl.Any || len(pl.OS)+len(pl.Arch) == 0 || f == FormatNVDCPE && !pl.Except {
+			return false, CauseKindNotAllowed // NVD's rows name the platforms affected, never a platform that is not
 		}
 	case ProofOtherHardware:
 		if pl := p.Scope.Platform; pl.Any || len(pl.Hardware) == 0 {
 			return false, CauseKindNotAllowed
 		}
 	}
-	if exploited && (p.Kind == ProofBeforeIntroduced || p.Kind == ProofOtherHardware) {
+	if exploited && (p.Kind == ProofBeforeIntroduced || p.Kind == ProofOtherHardware || p.Kind == ProofOtherPlatform && f == FormatNVDCPE) {
 		return false, CauseExploitedKind
 	}
 	return true, ""

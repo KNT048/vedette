@@ -56,9 +56,6 @@ const (
 func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanExec, user string, t Target, c Content, deep []deepAddr) {
 	rs := runStepsOf(ctx)
 	mode := ex.mode
-	if !mode.Full {
-		return
-	}
 	lt := liveTarget(t, user)
 	if s.skipIfGone(ctx, lt, c, stepKeyDisruptive) {
 		return

@@ -37,7 +37,6 @@ const (
 
 	// NotSetUpTemplates is the line of every scan of an IP while no TemplateScanner is wired.
 	NotSetUpTemplates = "Not checked: safe exploited-vulnerability templates are not set up on this box yet."
-	notTemplatesDom   = "Safe templates for exploited vulnerabilities: they run on the box's own verified public IP only, for the services identified there."
 	notTemplatesNoSvc = "Safe templates for exploited vulnerabilities did not run: no services were identified."
 	// notTemplatesNoIdent replaces notTemplatesNoSvc when identification itself did not complete: no claim about services.
 	notTemplatesNoIdent = "Safe templates for exploited vulnerabilities did not run: service identification did not run or did not finish."

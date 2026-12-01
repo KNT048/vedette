@@ -43,7 +43,6 @@ const (
 	NotWordlistChosen = "Common names (a list of about 150, such as vpn, mail and remote): not tried, because this target scans only the names you chose; a name only that list finds is not listed. Scan it once with the scope \"every name found\" to list them."
 	notIPv6           = "IPv6 addresses (%d listed): IPv6 is not scanned yet."
 	notResolved       = "Names whose address lookup got no answer this time (%s): shown as the last scan found them."
-	notByNameOnly     = "Names on public addresses that are not this box's (%s): checked by name on ports 80 and 443 only; accept this domain's testing terms (Ownership tab) for the deep scan of each address."
 )
 
 // sanitizeHost limits one host row (INV-10): text bounded, a source and kinds from their lists, addresses that parse (the family is
@@ -93,33 +92,19 @@ func unresolvedLine(c Content) Content {
 	return c
 }
 
-// surfaceNotChecked is what a domain's surface did not scan: names on public IPv4 addresses that are not the box's (by name only, when
-// the testing terms are not accepted: with them, deepDomain says what each address got), and IPv6 addresses. It reads the rows before
+// surfaceNotChecked is what a domain's surface did not scan: IPv6 addresses (what each public IPv4 address got is said by deepDomain). It reads the rows before
 // they are limited (identify runs first), so the family comes from the address.
-func surfaceNotChecked(hosts []HostRow, deep bool) []NotCheckedRow {
-	v6, byName := 0, 0
+func surfaceNotChecked(hosts []HostRow) []NotCheckedRow {
+	v6 := 0
 	for _, h := range hosts {
-		public := false
 		for _, a := range h.IPs {
-			ip, err := netip.ParseAddr(a.IP)
-			switch {
-			case err != nil:
-			case ip.Unmap().Is6():
+			if ip, err := netip.ParseAddr(a.IP); err == nil && ip.Unmap().Is6() {
 				v6++
-			case a.Class == ClassPublic:
-				public = true
 			}
 		}
-		if public {
-			byName++
-		}
 	}
-	var out []NotCheckedRow
-	if byName > 0 && !deep {
-		out = append(out, NotCheckedRow{Kind: "by_name", Text: fmt.Sprintf(notByNameOnly, plural(byName, "name"))})
+	if v6 == 0 {
+		return nil
 	}
-	if v6 > 0 {
-		out = append(out, NotCheckedRow{Kind: "address_family", Text: fmt.Sprintf(notIPv6, v6)})
-	}
-	return out
+	return []NotCheckedRow{{Kind: "address_family", Text: fmt.Sprintf(notIPv6, v6)}}
 }

@@ -70,7 +70,7 @@ func blockedAt(c Content, ip string, port int) bool {
 
 // wafLine is the one "Not checked" line (kind web) of the pages a firewall answered with its block or challenge page: which, which
 // firewall, and what to allow; "" when there is none.
-func wafLine(blocked []BlockedPage, boxIP string, deep bool) string {
+func wafLine(blocked []BlockedPage, boxIP string) string {
 	if len(blocked) == 0 {
 		return ""
 	}
@@ -91,22 +91,19 @@ func wafLine(blocked []BlockedPage, boxIP string, deep bool) string {
 	if boxIP != "" {
 		ip += " " + boxIP
 	}
-	when := "during scans"
-	if deep {
-		when = "during deep scans"
-	}
+	when := "during deep scans"
 	return fmt.Sprintf("Web checks: %s answered this box with a block or challenge page of %s (HTTP %d), not the site, so the web checks did not test %s. Allow %s in %s %s.",
 		joinAnd(urls, 2), joinAnd(wafs, 2), blocked[0].Status, them, ip, joinAnd(wafs, 2), when)
 }
 
 // noteBlocked says once, right after the runner, which pages a firewall answered with its block page (Content.wafWhy): the web steps
 // and the templates read it.
-func (s *Service) noteBlocked(ctx context.Context, st ScanTarget, c Content) Content {
+func (s *Service) noteBlocked(ctx context.Context, c Content) Content {
 	c.Blocked = sanitizeBlocked(c.Blocked)
 	if len(c.Blocked) == 0 {
 		return c
 	}
-	c.wafWhy = clipText(wafLine(c.Blocked, s.boxPublicIP(ctx), st.Mode.Full), maxLineText)
+	c.wafWhy = clipText(wafLine(c.Blocked, s.boxPublicIP(ctx)), maxLineText)
 	c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: c.wafWhy})
 	return c
 }

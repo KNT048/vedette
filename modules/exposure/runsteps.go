@@ -46,9 +46,7 @@ const (
 	stepNameSurfaceIP   = "Common ports, web pages and certificates"
 	stepNameSurfaceDom  = "Find names and check their web pages"
 	stepNamePortsDeep   = "Find open ports (every TCP port)"
-	stepNamePorts       = "Find open ports (nmap's 1,000 most common)"
 	stepNameServiceDeep = "Identify services and run nmap's safe scripts"
-	stepNameServices    = "Identify services (nmap -sV)"
 	stepNameSave        = "Compare with exploited CVEs and save the results"
 	stepNameWaiting     = "Addresses left for the next scans"
 	stepNameDisruptive  = "nmap's disruptive scripts (password guessing, crash checks)"
@@ -73,24 +71,14 @@ type stepDef struct{ key, name string }
 // its safe scripts (the later steps need the ports and the services), the templates, ZAP's passive then active scan, the results
 // written, OpenVAS, and nmap's disruptive scripts last, so a ban or an overloaded firewall in front of the target costs only the
 // last steps. Before each engine step the scan checks that the ports seen open earlier still answer (probes.go).
-func scanPlan(k Kind, m ScanMode) (head, tail []stepDef) {
+func scanPlan(k Kind) (head, tail []stepDef) {
 	if k == KindDomain {
 		head = []stepDef{{stepKeySurface, stepNameSurfaceDom}}
 	} else {
-		ports, services := stepNamePorts, stepNameServices
-		if m.Full {
-			ports, services = stepNamePortsDeep, stepNameServiceDeep
-		}
-		head = []stepDef{{stepKeySurface, stepNameSurfaceIP}, {stepKeyPorts, ports}, {stepKeyServices, services}}
+		head = []stepDef{{stepKeySurface, stepNameSurfaceIP}, {stepKeyPorts, stepNamePortsDeep}, {stepKeyServices, stepNameServiceDeep}}
 	}
-	tail = []stepDef{{stepKeyNuclei, stepNameNuclei}, {stepKeyZAP, stepNameZAP}}
-	if m.Full {
-		tail = append(tail, stepDef{stepKeyZAPActive, stepNameZAPAct})
-	}
-	tail = append(tail, stepDef{stepKeySave, stepNameSave}, stepDef{stepKeyOpenVAS, stepNameOpenVAS})
-	if m.Full {
-		tail = append(tail, stepDef{stepKeyDisruptive, stepNameDisruptive})
-	}
+	tail = []stepDef{{stepKeyNuclei, stepNameNuclei}, {stepKeyZAP, stepNameZAP}, {stepKeyZAPActive, stepNameZAPAct},
+		{stepKeySave, stepNameSave}, {stepKeyOpenVAS, stepNameOpenVAS}, {stepKeyDisruptive, stepNameDisruptive}}
 	return head, tail
 }
 
@@ -831,12 +819,10 @@ func leftText(d time.Duration) string {
 // public address of a proven target, a domain's included.
 func modeNote(m ScanMode) string {
 	switch {
-	case m.Full && m.Disruptive:
+	case m.Disruptive:
 		return "Deep scan with the disruptive checks: the testing terms are accepted."
-	case m.Full:
-		return "Deep scan: the testing terms are accepted."
 	}
-	return "Standard scan: the testing terms are not accepted, so the deep steps do not run."
+	return "Deep scan: the testing terms are accepted."
 }
 
 // nouns is n with the noun of its number, for a noun plural cannot make ("1 address", "2 addresses").

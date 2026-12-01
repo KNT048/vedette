@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/knt048/vedette/content/nucleipack"
-	"github.com/knt048/vedette/core/progress"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/scan"
@@ -54,11 +53,6 @@ const (
 	templatesNoLog   = "the probe log could not be written, and nothing is sent without it."
 	templatesFailed  = "they failed. The box log has the error."
 
-	// notReadOnly is the line of the CVEs of a port whose template may not run on a public IP.
-	notReadOnly = "Safe templates for exploited vulnerabilities: %s on port %d: not run on a public IP: this check is not a read-only request."
-	// runSlow and runFailed are the lines of the runs that were not reported after earlier ones were kept (review M2, L2).
-	runSlow   = "Safe templates for exploited vulnerabilities did not finish within 5 minutes, so the ones that had not finished are not reported (%s)."
-	runFailed = "Safe templates for exploited vulnerabilities on port %d did not run: %s"
 	// notRunKEV and notRunFull are the lines of templates a finished run printed nothing for (review r1 M1): nuclei did not run them;
 	// their probe-log rows have the result not_run (kf-scan item 5).
 	notRunKEV  = "Safe templates for exploited vulnerabilities on port %d: nuclei printed no result for %d of %d, so they did not run (%s)."
@@ -71,7 +65,6 @@ type templateRun struct {
 	port       int
 	target     nucleiargv.Target
 	tmpls      []pack.Template
-	full       bool
 	disruptive bool
 	gentle     bool // a full run at the gentle speed of the target's settings (nucleiargv.GentleFullRate)
 }
@@ -87,61 +80,7 @@ func (a exposureTemplateScan) ScanTemplates(ctx context.Context, t exposure.Scan
 	if err != nil {
 		return exposure.TemplateScan{}, err
 	}
-	if t.Mode.Full { // The deep scan of a target whose testing terms were accepted
-		return a.scanFull(ctx, t, ip, ix, jobs)
-	}
-	return a.scanBaseline(ctx, t, ip, ix, jobs)
-}
-
-// scanBaseline runs the read-only KEV templates of the jobs, the scan of a target without accepted testing terms.
-func (a exposureTemplateScan) scanBaseline(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, jobs []exposure.TemplateJob) (exposure.TemplateScan, error) {
-	runs, notes := templateRuns(ix, ip, jobs, t)
-	out := exposure.TemplateScan{NotChecked: notes}
-	var checks int64
-	for _, r := range runs {
-		checks += int64(len(r.tmpls))
-	}
-	series := progress.NewSeries(ctx, progress.PhaseVulns, checks) // #830 FAIL 2: one count over the runs, not each run's own
-	for i, r := range runs {
-		jctx, end := series.Job(ctx)
-		res, silent, err := a.runOne(jctx, ip, ix, r)
-		end(int64(len(r.tmpls)))
-		if err == nil {
-			out.Results = append(out.Results, res...)
-			for _, tp := range r.tmpls { // handed to nuclei and logged; the ones it did not run are counted below
-				out.Sent = append(out.Sent, tp.ID)
-			}
-			if len(silent) > 0 {
-				out.NotChecked = append(out.NotChecked, fmt.Sprintf(notRunKEV, r.port, len(silent), len(r.tmpls), namesOf(silent)))
-			}
-			continue
-		}
-		var un *exposure.Unavailable
-		switch {
-		case i == 0 || errors.Is(ctx.Err(), context.Canceled): // nothing kept yet, or the scan was stopped: exposure says why
-			return exposure.TemplateScan{}, err
-		case ctx.Err() != nil: // exposure's 5 minutes ran out: keep what earlier runs found, as the probe log does (review M2)
-			out.NotChecked = append(out.NotChecked, fmt.Sprintf(runSlow, cveList(runs[i:])))
-		case errors.As(err, &un):
-			out.NotChecked = append(out.NotChecked, fmt.Sprintf(runFailed, r.port, un.Reason))
-		default:
-			a.log.ErrorContext(ctx, "exposure: a run of the safe templates failed, the ones before it are kept", "ip", ip.String(), "port", r.port, "error", err)
-			out.NotChecked = append(out.NotChecked, fmt.Sprintf(runFailed, r.port, templatesFailed))
-		}
-		return out, nil // the runs after it are not sent (review L2: the page says so)
-	}
-	return out, nil
-}
-
-// cveList names the CVEs of runs, at most six and a count of the rest.
-func cveList(runs []templateRun) string {
-	var ids []string
-	for _, r := range runs {
-		for _, tp := range r.tmpls {
-			ids = append(ids, tp.CVE)
-		}
-	}
-	return namesOf(ids)
+	return a.scanFull(ctx, t, ip, ix, jobs)
 }
 
 func namesOf(ids []string) string {
@@ -151,71 +90,19 @@ func namesOf(ids []string) string {
 	return strings.Join(ids, ", ")
 }
 
-// templateRuns turns exposure's jobs into nuclei runs: for each job of ip (scope own_ip), the pack's templates of its CVEs that the
-// pack marks own_ip, at most nucleiargv.MaxTemplates a run. A CVE the pack has no template for is left out (no result, not an
-// error); a CVE whose templates are all unmarked gets a notReadOnly line; a job for another address or scope is left out (exposure
-// never makes one).
-func templateRuns(ix *pack.Index, ip netip.Addr, jobs []exposure.TemplateJob, t exposure.ScanTarget) (runs []templateRun, notes []string) {
-	for _, j := range jobs {
-		if j.Scope != exposure.ScopeOwnIP || j.Host != ip.String() || j.Depth != "" || t.Skips(j.Port) { // a full job is scanFull's, in a Full scan only
-			continue
-		}
-		var tmpls []pack.Template
-		var refused []string
-		left := map[string]tplPathVerdict{}
-		for _, cve := range j.CVEs {
-			all := ix.ForCVE(cve)
-			ok := 0
-			for _, tp := range all {
-				pv := templatePathOf(tp, t.SkipPaths)
-				if tp.OwnIP && pv != tplPathRuns { // a request under a web path the target skips, or one that could be: left out, not refused
-					left[tp.ID], ok = pv, ok+1
-					continue
-				}
-				if tp.OwnIP && !slices.ContainsFunc(tmpls, func(x pack.Template) bool { return x.ID == tp.ID }) {
-					tmpls, ok = append(tmpls, tp), ok+1
-				}
-			}
-			if len(all) > 0 && ok == 0 {
-				refused = append(refused, cve)
-			}
-		}
-		if len(refused) > 0 {
-			notes = append(notes, fmt.Sprintf(notReadOnly, namesOf(refused), j.Port))
-		}
-		if l := pathsLine(left, j.Port, t.SkipPaths); l != "" {
-			notes = append(notes, l)
-		}
-		target := nucleiargv.Target{Host: ip.String(), Port: j.Port, Scheme: j.Scheme}
-		for c := range slices.Chunk(tmpls, nucleiargv.MaxTemplates) {
-			runs = append(runs, templateRun{port: j.Port, target: target, tmpls: c})
-		}
-	}
-	return runs, notes
-}
-
-// runOne is one run, in this order: the probe rows with the real template ids (obligation 2, LEGAL §3),
-// the job, the results with their CVE (obligation 3), the probe rows completed.
-func (a exposureTemplateScan) runOne(ctx context.Context, ip netip.Addr, ix *pack.Index, r templateRun) ([]exposure.TemplateResult, []string, error) {
-	res, _, silent, err := a.send(ctx, ip, ix, r)
-	return res, silent, err
-}
-
-// send is runOne with the parsed lines of the run too (a full run reads the matcher names of the technologies templates).
+// send is one run, in this order: the probe rows with the real template ids (obligation 2, LEGAL §3), the job, the results with their
+// CVE (obligation 3), the probe rows completed, with the parsed lines of the run too (the matcher names of the technologies templates).
 // silent are the templates nuclei printed nothing for (not run, review r1 M1).
 func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.Index, r templateRun) (res []exposure.TemplateResult, got nucleiout.Outcome, silent []string, err error) {
 	if ctx.Err() != nil {
 		return nil, nucleiout.Outcome{}, nil, ctx.Err()
 	}
-	rate, depth, what := nucleiargv.OwnIPRate, "", "own IP"
-	if r.full { // FULL-4
-		rate, depth, what = nucleiargv.FullRate, nucleiargv.DepthFull, "own IP, deep scan, testing terms accepted"
-		if r.gentle {
-			rate = nucleiargv.GentleFullRate
-		}
-		if r.disruptive {
-			what += ", disruptive checks"
-		}
+	rate, depth, what := nucleiargv.FullRate, nucleiargv.DepthFull, "own IP, deep scan, testing terms accepted"
+	if r.gentle {
+		rate = nucleiargv.GentleFullRate
+	}
+	if r.disruptive {
+		what += ", disruptive checks"
 	}
 	request := func(tp pack.Template) string {
 		return fmt.Sprintf("nuclei %s to %s (%s, at most %d requests a second): %s", tp.ID, r.target.Input(), what, rate, tp.Request)
@@ -236,7 +123,7 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 	}
 	got, err = a.run(ctx, sensoractive.NucleiRequest{PackVersion: ix.Version, PackSHA256: ix.SHA256, Templates: ids,
 		Targets: []nucleiargv.Target{r.target}, Rate: rate, MaxHostErrors: nucleiargv.HostErrors(depth, rate), Scope: nucleiargv.ScopeOwnIP,
-		Depth: depth, Disruptive: r.full && r.disruptive})
+		Depth: depth, Disruptive: r.disruptive})
 	if err != nil && ctx.Err() == nil && refusedBeforeSending(err) { // kf-scan item 5: nothing was sent; the rows say refused
 		for i := range rows {
 			rows[i].Result = scan.ProbeRefused
@@ -283,7 +170,7 @@ func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.
 		}
 	}
 	if len(silent) > 0 {
-		a.log.WarnContext(ctx, "exposure: nuclei printed nothing for templates of a finished run, so they did not run", "ip", ip.String(), "port", r.port, "not_run", len(silent), "of", len(rows), "full", r.full)
+		a.log.WarnContext(ctx, "exposure: nuclei printed nothing for templates of a finished run, so they did not run", "ip", ip.String(), "port", r.port, "not_run", len(silent), "of", len(rows))
 	}
 	if err := a.probes(context.WithoutCancel(ctx), rows); err != nil { // the rows stay "sent, no answer": the results still count
 		a.log.WarnContext(ctx, "exposure: completing the probe log of the safe templates failed", "ip", ip.String(), "error", err)
@@ -330,9 +217,7 @@ func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 			continue
 		}
 		res := exposure.TemplateResult{Port: r.port, Template: tp.ID, CVE: tp.CVE, Outcome: outcome, Elsewhere: elsewhere}
-		if r.full { // A deep result shows the template's name and severity, from the pack index
-			res.Name, res.Severity = tp.Name, tp.Severity
-		}
+		res.Name, res.Severity = tp.Name, tp.Severity // a result shows the template's name and severity, from the pack index
 		out = append(out, res)
 	}
 	return out

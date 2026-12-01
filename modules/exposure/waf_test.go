@@ -8,10 +8,10 @@ import (
 	corerun "github.com/knt048/vedette/core/run"
 )
 
-// INV-48: the line names the pages, the firewall and the status, and asks to allow the box's public IP during the scans that hit it.
+// INV-48: the line names the pages, the firewall and the status, and asks to allow the box's public IP during the deep scans that hit it.
 func TestWAF_TheLineSaysWhichFirewallAndWhatToAllow(t *testing.T) {
 	t.Parallel()
-	one := wafLine([]BlockedPage{{URL: "https://www.acme.example", Host: "www.acme.example", IP: ipB, Port: 443, Status: 403, WAF: "Cloudflare"}}, ipA, true)
+	one := wafLine([]BlockedPage{{URL: "https://www.acme.example", Host: "www.acme.example", IP: ipB, Port: 443, Status: 403, WAF: "Cloudflare"}}, ipA)
 	if one != "Web checks: https://www.acme.example answered this box with a block or challenge page of Cloudflare (HTTP 403), not the site, so the web checks did not test it. Allow this box's public IP "+ipA+" in Cloudflare during deep scans." {
 		t.Fatalf("one page: %q", one)
 	}
@@ -19,11 +19,11 @@ func TestWAF_TheLineSaysWhichFirewallAndWhatToAllow(t *testing.T) {
 	for _, h := range []string{"a", "b", "c"} {
 		many = append(many, BlockedPage{URL: "https://" + h + ".acme.example", Host: h + ".acme.example", IP: ipB, Port: 443, Status: 403, WAF: "Akamai"})
 	}
-	if got := wafLine(many, "", false); !strings.Contains(got, "https://a.acme.example, https://b.acme.example and 1 more answered") ||
-		!strings.HasSuffix(got, "did not test them. Allow this box's public IP in Akamai during scans.") || len(got) > maxLineText {
+	if got := wafLine(many, ""); !strings.Contains(got, "https://a.acme.example, https://b.acme.example and 1 more answered") ||
+		!strings.HasSuffix(got, "did not test them. Allow this box's public IP in Akamai during deep scans.") || len(got) > maxLineText {
 		t.Fatalf("three pages: %q", got)
 	}
-	if wafLine(nil, ipA, true) != "" {
+	if wafLine(nil, ipA) != "" {
 		t.Fatal("a line with no blocked page")
 	}
 	if got := sanitizeBlocked([]BlockedPage{{URL: "https://x.acme.example", Host: "x.acme.example", IP: "not an ip", Port: 443, WAF: "Cloudflare"},

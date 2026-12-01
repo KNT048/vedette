@@ -179,7 +179,6 @@ const (
 	// gbDefaultStarting is the page's line while OpenVAS, on by default, starts by itself.
 	gbDefaultStarting = "OpenVAS starts now, on by default because a target is proven: " + gbFirstDownload + "."
 	notGBSettings     = "OpenVAS: " + NotBySettings
-	notGBDomain       = "OpenVAS runs on the box's own verified public IP only, never on the names of a domain."
 	// notGBNoDeep: a domain with accepted terms whose deep scan reached no address this run.
 	notGBNoDeep      = "OpenVAS did not scan: no address of this domain's names got the deep scan this run."
 	notGBStarting    = "OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan."
@@ -834,9 +833,6 @@ func (s *Service) gbProbe(ctx context.Context, upAt time.Time) (string, string) 
 // target's testing terms accepted): only for an IP target that passed this run's gate, only when Greenbone is wired, enabled and answers ready now (asked again, not from the cache). When it
 // does not run, line says why, for "Not checked".
 func (s *Service) greenbonePlan(ctx context.Context, st ScanTarget) (run bool, line string, err error) {
-	if st.Kind != KindIP && !st.Mode.Full { // A domain with accepted terms gets it on the addresses its deep scan reached
-		return false, notGBDomain, nil
-	}
 	if s.cfg.Greenbone == nil {
 		return false, NotAvailableGreenbone, nil
 	}

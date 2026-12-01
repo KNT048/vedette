@@ -18,11 +18,16 @@ import (
 //
 // Read conservatively (describedJudge), for a line whose version is past the last release its train's exact rows list:
 //   - an "<product> <release> and earlier" statement (also "and prior", "or earlier", "or prior") of the line's product and train whose
-//     release N is at or past that last listed one: a version up to N is affected; one past N is not (a release shipped after the fix
-//     contains it: the fix is the next release), which the closing gate reads as a fix past N stated by NVD's description;
+//     release N is at or past that last listed one: a version up to N is affected. "N and earlier" is the last affected release, not a
+//     fix: a version past N is not affected only where the vendor's own advisory states the fix, which for Oracle's Java SE is the
+//     next release of the train (Oracle's Critical Patch Update ships the fixed release of every train, and the next update's release
+//     notes carry its security baseline). The closing gate reads that as a fix past N, stated by Oracle and carried by NVD's description.
+//     For any other product a version past N stays undecided: a description written at disclosure may name the newest release while
+//     the fix came later, or never;
 //   - a "Supported versions that are affected are <product>: <releases>" list: the version it names is affected; it says nothing of
 //     another release;
-//   - nothing else: no statement, one of another product, statements of the train that disagree, a release that does not read, a
+//   - nothing else: no statement, one of another product, one limited to a platform ("3.0.14 and earlier on Linux": the line's
+//     platform is not read here), statements of the train that disagree, a release that does not read, a
 //     release below the last listed one (the description and the list disagree), or a product of several builds whose statement does
 //     not name the line's build ("Oracle Java SE" is not Temurin): undecided, as before.
 // The product is matched by its catalogue names as whole words ("<vendor> <product>", or the product name that starts with the vendor's),
@@ -34,7 +39,9 @@ import (
 type Described struct {
 	Product, Release string
 	Earlier          bool
-	lower            string // Product in lower case
+	// Platform: the statement is limited to a platform ("3.0.14 and earlier on Linux"); it is never read.
+	Platform bool
+	lower    string // Product in lower case
 }
 
 // describedLead is how much of the text before a release is kept to name its product.
@@ -46,6 +53,7 @@ var (
 	describedItem  = regexp.MustCompile(`(?:^|[\s(])(?:[Vv]ersions?\s+)?` + describedRelRE + `\s+(?:and|or)\s+(?:earlier|prior)\b`)
 	// an item that continues a list of "and earlier" items: only a separator before it
 	describedNext      = regexp.MustCompile(`^(?:\s*,\s*(?:and\s+)?|\s+and\s+)$`)
+	describedOn        = regexp.MustCompile(`^(?:\s+versions?)?\s+(?:on|for|running on|when running on)\s`)
 	describedAffected  = regexp.MustCompile(`(?i)supported versions that are affected are\s+(.{1,400}?)(?:\.\s|\.$|$)`)
 	describedListSplit = regexp.MustCompile(`\s*,\s*(?:and\s+)?|\s+and\s+`)
 	describedClean     = regexp.MustCompile(`^` + describedRelRE + `$`)
@@ -68,7 +76,8 @@ func DescribedStatements(desc string) []Described {
 		if prevEnd < 0 || !describedNext.MatchString(desc[prevEnd:start]) {
 			lead = desc[max(0, start-describedLead):start] // a new statement: the words right before it name the product
 		}
-		out = append(out, Described{Product: strings.TrimSpace(lead), Release: desc[m[2]:m[3]], Earlier: true, lower: strings.ToLower(strings.TrimSpace(lead))})
+		out = append(out, Described{Product: strings.TrimSpace(lead), Release: desc[m[2]:m[3]], Earlier: true, lower: strings.ToLower(strings.TrimSpace(lead)),
+			Platform: describedOn.MatchString(desc[m[1]:])})
 		prevEnd = m[1]
 	}
 	for _, m := range describedAffected.FindAllStringSubmatch(desc, -1) {
@@ -273,6 +282,9 @@ func describedGeneric(s Software, in swInfo, v Vuln, stmts []Described) describe
 	lastCmp := func(rel string) (int, bool) { return compareBound(rel, last) }
 	eq := func(a, b string) bool { c, ok := compareBound(a, b); return ok && c == 0 }
 	out := describedDecide(stmts, reads, sameTrain, cmpTo, lastCmp, eq)
+	if out.verdict == No {
+		return describedRead{} // the last affected release is no fix: only a vendor's own advisory states one (Oracle's, above)
+	}
 	if out.decides() {
 		out.last, out.release, out.scheme, out.ver = last, out.stmt.Release, SchemeGeneric, in.ver
 	}
@@ -286,6 +298,9 @@ func describedDecide(stmts []Described, reads, sameTrain func(string) bool, cmpT
 	var earlier, hit *Described
 	for i := range stmts {
 		st := &stmts[i]
+		if st.Platform {
+			return describedRead{} // limited to a platform the line's is not compared with
+		}
 		if !reads(st.Release) {
 			if st.Earlier {
 				return describedRead{} // a statement of the product whose train cannot be told
@@ -392,14 +407,14 @@ func describedAffectedNote(a Asset, s Software, v Vuln, d describedRead) string 
 		clean(a.Name), clean(s.Display), clean(d.ver), clean(d.last), v.CVE, clean(describedQuote(d.stmt)))
 }
 
-// shadowDescribed is the closing gate's reading of a "not affected" from NVD's description: a fix stated by NVD's description, from the
-// release after the last affected one it names, in the scheme the version was compared in.
+// shadowDescribed is the closing gate's reading of a "not affected" from NVD's description (Oracle's Java SE only): the fix Oracle states,
+// from the release after the last affected one its words in the description name, in the Java scheme.
 func shadowDescribed(v Vuln, in swInfo, d describedRead) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
 	p := Proof{Kind: ProofFixedAt, CVE: v.CVE, Says: SaysNotAffected, Producer: prodDescribed, Quote: describedQuote(d.stmt),
-		Src: ProofSource{Format: FormatNVDText, Publisher: "NVD", Ref: v.CVE},
+		Src: ProofSource{Format: FormatNVDText, Publisher: "Oracle", Ref: v.CVE},
 		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
 			Versions: VersionSet{Scheme: d.scheme, Ranges: []Span{{From: d.release, FromExcl: true}}}}}
 	return &gateShadow{producer: prodDescribed, proofs: []Proof{p}, ver: d.ver, scheme: d.scheme}

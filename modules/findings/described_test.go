@@ -107,6 +107,9 @@ func TestDescribedJudge_Matrix(t *testing.T) {
 		other := widget("CVE-2099-0005", "Acme Gadget 3.0.14 and earlier, as used with Acme Widget 3.0.12, allows file reads.", exploited, "3.0.10", "3.0.12")
 		below := widget("CVE-2099-0006", "Acme Widget 3.0.11 and earlier allows file reads.", exploited, "3.0.10", "3.0.12")
 		none := widget("CVE-2099-0007", "A flaw in Acme Widget allows file reads.", exploited, "3.0.10", "3.0.12")
+		onPlatforms := widget("CVE-2099-0008", "Acme Widget 3.0.14 and earlier on Linux, and 3.0.20 and earlier on Windows allow file reads.", exploited, "3.0.10", "3.0.12")
+		onLinux := widget("CVE-2099-0009", "Acme Widget 3.0.14 and earlier on Linux allows file reads.", exploited, "3.0.10", "3.0.12")
+		javaOn := vuln("CVE-2099-0010", "Unspecified vulnerability in Oracle Java SE 7 Update 17 and earlier on Windows allows remote attackers to execute code.", exploited, jre7(upTo15...))
 		for _, tc := range []struct {
 			name string
 			row  Software
@@ -132,13 +135,20 @@ func TestDescribedJudge_Matrix(t *testing.T) {
 			// another vendor, the generic order
 			{"widget 3.0.13, stated past the list", acme("3.0.13"), lags, finding},
 			{"widget 3.0.14", acme("3.0.14"), lags, finding},
-			{"widget 3.0.15, past", acme("3.0.15"), lags, notAffected},
+			// "N and earlier" is the last affected release, no fix: past it nothing closes but Oracle's Java (its advisory states the fix)
+			{"widget 3.0.15, past", acme("3.0.15"), lags, undecided},
 			{"widget 3.1.0, another train", acme("3.1.0"), lags, undecided},
-			{"widget equal, 3.0.13 past", acme("3.0.13"), same, notAffected},
+			{"widget equal, 3.0.13 past", acme("3.0.13"), same, undecided},
 			{"widget, two statements that disagree", acme("3.0.15"), twice, undecided},
 			{"widget, another product's statement", acme("3.0.15"), other, undecided},
 			{"widget, the description below the list", acme("3.0.15"), below, undecided},
 			{"widget, no statement", acme("3.0.15"), none, undecided},
+			// a statement limited to a platform is not read: the line's platform is not compared here
+			{"widget, two platforms, 3.0.16", acme("3.0.16"), onPlatforms, undecided},
+			{"widget, two platforms, 3.0.13", acme("3.0.13"), onPlatforms, undecided},
+			{"widget, Linux only, 3.0.16", acme("3.0.16"), onLinux, undecided},
+			{"Java, a platform-limited statement, 7u21", oracle("7.0.210"), javaOn, undecided},
+			{"Java, a platform-limited statement, 7u16", oracle("7.0.160"), javaOn, undecided},
 		} {
 			got := newerListedOutcome(t, tc.row, []Vuln{tc.v})[tc.v.CVE]
 			switch {
@@ -180,8 +190,25 @@ func TestDescribedJudge_GateProof(t *testing.T) {
 	if dec := Gate(v.CVE, inst, g.proofs, nil, true); dec.State == GateNotAffected {
 		t.Errorf("7u17 b32 closed: %+v", dec)
 	}
+	if dec.By.Src.Publisher != "Oracle" {
+		t.Errorf("publisher %q, want Oracle (its advisory states the fix)", dec.By.Src.Publisher)
+	}
 	note := describedNotAffectedNote(a, row, v, d)
 	if !strings.Contains(note, "7 Update 17 and earlier") || !strings.Contains(note, "1.7.0_21") || !strings.Contains(note, "1.7.0_15") {
 		t.Errorf("%q", note)
+	}
+	// another vendor's exploited CVE: "3.0.14 and earlier" is its last affected release, not a fix; 3.0.16 gets no verdict and no proof
+	widget := Software{ID: "w", Display: "Acme Widget", Vendor: "Acme", Product: "Widget", Version: "3.0.16", Source: "agent", KevKeys: []string{"acme|widget"}}
+	w := Vuln{CVE: "CVE-2099-0002", Vendor: "Acme", Product: "Widget", Published: uncNew, DateAdded: uncNew, NVDAnswered: true,
+		Described: DescribedStatements("Acme Widget 3.0.14 and earlier allows remote code execution, as exploited in the wild."),
+		Affected:  []Affected{{CPE: "cpe:2.3:a:acme:widget:3.0.10:*:*:*:*:*:*:*"}, {CPE: "cpe:2.3:a:acme:widget:3.0.12:*:*:*:*:*:*:*"}}}
+	wa := Asset{ID: "b", Name: "pc2", Software: []Software{widget}}
+	win := swInfoOn(widget, wa)
+	win.shadow = true
+	if d := describedJudge(widget, win, w); d.decides() {
+		t.Errorf("generic past the stated release decided: %+v", d)
+	}
+	if got := newerListedOutcome(t, widget, []Vuln{w})[w.CVE]; !strings.HasPrefix(got, "unchecked") {
+		t.Errorf("generic exploited past the stated release: %q, want it asked", got)
 	}
 }

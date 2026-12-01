@@ -58,9 +58,10 @@ const (
 	FormatMSRelease                       // Microsoft's release and monthly update data
 	FormatLineSource                      // a vendor's release-line statement (feeds' line sources)
 	FormatPerson                          // a person's answer on the box
+	FormatNVDText                         // a statement of NVD's description of the CVE ("7 Update 17 and earlier": described.go)
 )
 
-var formatNames = [...]string{"", "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person"}
+var formatNames = [...]string{"", "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person", "nvd_description"}
 
 func (f Format) String() string {
 	if int(f) < len(formatNames) && f != 0 {
@@ -70,7 +71,7 @@ func (f Format) String() string {
 }
 
 // known says f is one of the declared formats.
-func (f Format) known() bool { return f >= FormatCVE5 && f <= FormatPerson }
+func (f Format) known() bool { return f >= FormatCVE5 && f <= FormatNVDText }
 
 // ProofSource is who stated a proof and where.
 type ProofSource struct {
@@ -89,21 +90,7 @@ const (
 	SchemeGeneric = "generic" // the matcher's own ordering of vendor versions (CompareVersions)
 	SchemeDeb     = "deb"     // dpkg's order (Debian, Ubuntu packages)
 	SchemeAPK     = "apk"     // apk's order (Alpine packages)
-	// SchemeVendor prefixes the name of a vendor's notation (core/versionscheme, the product catalogue's "scheme"): "vendor:juniper-junos".
-	// Its versions are the vendor's releases as versionscheme writes them back (Version.Label or Display: "21.4R3-S5", "8.0 U3d (build
-	// 24585383)", "8u491"), a line's start as its name ("21.4"), and compare in the vendor's release order (line, train, place in the
-	// train; a patch build only where the bound states one). Two variants, or a text the notation does not read, never compare.
-	SchemeVendor = "vendor:"
 )
-
-// vendorScheme is the scheme of a vendor's notation (SchemeVendor + name); false for any other scheme.
-func vendorScheme(scheme string) (*versionscheme.Scheme, bool) {
-	name, ok := strings.CutPrefix(scheme, SchemeVendor)
-	if !ok {
-		return nil, false
-	}
-	return versionscheme.Lookup(name)
-}
 
 // vendorRelease reads text in a vendor's notation: a bound or release as the vendor writes it (a line's start included), else a release
 // as versionscheme writes it back with its build.
@@ -457,9 +444,19 @@ func (r Span) contains(scheme, v string) Tri {
 }
 
 // compareIn orders a and b in scheme; false when either cannot be read in it. The generic scheme reads build and revision tails too
-// (compareBound): two builds of one release are not equal, and a tail it cannot order is unknown. A vendor's notation (SchemeVendor)
-// reads b as the bound: its patch build counts only where b states one (versionscheme.ComparePatch).
+// (compareBound): two builds of one release are not equal, and a tail it cannot order is unknown. A vendor's notation (a
+// core/versionscheme name: its versions as the vendor writes them, or as versionscheme writes them back with a build, Version.Label or
+// Display) reads b as the bound: a line's start only there, a patch build only where b states one (versionscheme.ComparePatch); two
+// variants never compare.
 func compareIn(scheme, a, b string) (int, bool) {
+	if sc, ok := versionscheme.Lookup(scheme); ok { // a vendor's notation (core/versionscheme): "java", "juniper-junos"
+		va, okA := vendorRelease(sc, a)
+		vb, okB := vendorRelease(sc, b)
+		if !okA || !okB || va.LineStart { // a line's start is a bound, never a version compared with one
+			return 0, false
+		}
+		return versionscheme.ComparePatch(va, vb)
+	}
 	switch scheme {
 	case SchemeGeneric:
 		return compareBound(a, b)
@@ -476,17 +473,6 @@ func compareIn(scheme, a, b string) (int, bool) {
 			return 0, false
 		}
 		return compareAPK(va, vb), true
-	}
-	if sc, ok := vendorScheme(scheme); ok {
-		va, ok := vendorRelease(sc, a)
-		if !ok {
-			return 0, false
-		}
-		vb, ok := vendorRelease(sc, b)
-		if !ok {
-			return 0, false
-		}
-		return versionscheme.ComparePatch(va, vb)
 	}
 	return 0, false
 }

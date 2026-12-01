@@ -224,6 +224,9 @@ type Vuln struct {
 	// the product they name: the matcher decides a line by them before the generic comparison when they reach its release line
 	// (schemeJudge), and FixOf names the vendor's fixed release of the device's train from them.
 	Schemed []SchemedRange
+	// Described are the statements of NVD's description of the CVE about releases of a product ("Oracle Java SE 7 Update 17 and
+	// earlier"; DescribedStatements): describedJudge reads them for a line past the last release its train's exact rows list.
+	Described []Described
 	// Lines are what vendor line sources state about the CVE per release line (feeds_line_status), LineCovers the products they speak
 	// about it for, LineSupport the support of those products' lines: lineJudge reads them first (M-13).
 	Lines       []LineRow
@@ -1509,7 +1512,8 @@ func viaNVD(a Asset, s Software, in swInfo, v Vuln, now time.Time) (Match, outco
 		return Match{}, outNone
 	}
 	m, out := judge(a, s, in, v, nil, now)
-	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() {
+	if (out == outNotAffected || out == outRuledOut && m.lineUnlisted) && m.agreed == "" && !nvdNames(in, v, false) && !schemeNames(a, s, in, v) && !lineJudge(a, s, in, v).decides() &&
+		!describedJudge(s, in, v).decides() {
 		if _, ok := distroVerdict(in, v); !ok {
 			return Match{}, outNone // reached only by a record row that says "affected" alone: its "outside" proves nothing
 		}
@@ -1531,6 +1535,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 		return true
 	}
 	if schemeNames(a, s, in, v) {
+		return true
+	}
+	if describedJudge(s, in, v).decides() { // NVD's description states the train's last affected release, or names the release affected
 		return true
 	}
 	if _, ok := distroVerdict(in, v); ok { // the distribution's word on its own package, before or without NVD naming the product
@@ -1899,14 +1906,27 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			}
 		}
 	}
+	// past the last release the exact rows of the train list: NVD's description may state the train's last affected release
+	var described describedRead
+	if (tri == Unknown || tri == No && proof == proofNone) && !schemed && !isWin && in.given && ps.ask == askNone && !ps.below {
+		if d := describedJudge(s, in, v); d.decides() {
+			described, tri, proof = d, d.verdict, proofNone
+			if tri == Yes {
+				within = VersionRange{EndIncl: d.release} // the last affected release the description states
+			}
+		}
+	}
 	if tri == No && lostRow(in, v, key) { // the record reader dropped a statement about the product: nothing proves it is not affected
-		tri, proof, agreed, schemed = Unknown, proofNone, "", false
+		tri, proof, agreed, schemed, described = Unknown, proofNone, "", false, describedRead{}
 	}
 	unlisted := false // a record that lists only later release lines says nothing about the version's own (unlistedLine)
 	if tri == No && proof == proofRange && !schemed && !isWin && agreed == "" && unlistedLine(in, v, key) {
 		proof, unlisted = proofNone, true
 	}
 	switch {
+	case tri == No && described.decides():
+		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: describedNotAffectedNote(a, s, v, described), CheckedAt: now},
+			provedOn: strings.TrimSpace(in.ver), gate: shadowDescribed(v, in, described)}, outNotAffected
 	case tri == No && schemed:
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: vendorNote, CheckedAt: now},
 			provedOn: strings.TrimSpace(in.ver), gate: shadowSchemed(v, in, lined, schemeRd)}, outNotAffected
@@ -1989,10 +2009,13 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 				m.Evidence.Summary = lineAffectedNote(a, s, v, lined)
 			}
 		}
+		if described.decides() {
+			m.Evidence.Summary = describedAffectedNote(a, s, v, described)
+		}
 		if s.Source == SourceSNMP && pinned == "" && w.via == "" && endBound(within) {
 			snmpStated = true
 		}
-		if pinned == "" && !schemed && !isWin {
+		if pinned == "" && !schemed && !isWin && !described.decides() {
 			m.Evidence.Summary = withInstall(m.Evidence.Summary, in.installClause(v, key, &within))
 		}
 	case every && (!in.given || !versionKnown(in.ver)): // the version does not matter (#939: also one Vedette cannot read)

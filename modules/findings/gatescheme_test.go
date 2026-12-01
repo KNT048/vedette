@@ -191,8 +191,9 @@ func TestVendorText_RoundTrip(t *testing.T) {
 			t.Errorf("%s: %q is not written back", c.scheme, c.text)
 			continue
 		}
-		if c, ok := compareIn(SchemeVendor+c.scheme, got, c.text); !ok || c != 0 {
-			t.Errorf("%s: %q written back as %q does not compare equal", sc.Name, v.Label, got)
+		back, ok := vendorRelease(sc, got)
+		if d, okC := versionscheme.Compare(back, v); !ok || !okC || d != 0 || back.LineStart != v.LineStart {
+			t.Errorf("%s: %q written back as %q is not the same place", sc.Name, v.Label, got)
 		}
 	}
 }
@@ -201,8 +202,8 @@ func TestVendorText_RoundTrip(t *testing.T) {
 // scheme, another variant (NetScaler FIPS beside the plain line) or text the notation does not read.
 func TestScope_VendorNotation(t *testing.T) {
 	t.Parallel()
-	junos := SchemeVendor + "juniper-junos"
-	ns := SchemeVendor + "citrix-netscaler"
+	junos := "juniper-junos"
+	ns := "citrix-netscaler"
 	fix := VersionSet{Scheme: junos, Lines: []string{"21.4R3"}, Ranges: []Span{{From: "21.4R3-S5"}}}
 	for _, c := range []struct {
 		name  string
@@ -219,7 +220,7 @@ func TestScope_VendorNotation(t *testing.T) {
 		{"the generic scheme", fix, VersionValue{SchemeGeneric, "21.4R3-S6"}, "21.4R3", Unknown, CauseSchemeMismatch},
 		{"text the notation does not read", fix, VersionValue{junos, "banana"}, "21.4R3", Unknown, CauseVersionUnreadable},
 		{"another variant", VersionSet{Scheme: ns, Ranges: []Span{{From: "14.1-43.56"}}}, VersionValue{ns, "14.1-43.60 FIPS"}, "", Unknown, CauseVersionUnreadable},
-		{"an unknown notation", VersionSet{Scheme: SchemeVendor + "nope", Ranges: []Span{{From: "1"}}}, VersionValue{SchemeVendor + "nope", "2"}, "", Unknown, CauseVersionUnreadable},
+		{"an unknown notation", VersionSet{Scheme: "nope", Ranges: []Span{{From: "1"}}}, VersionValue{"nope", "2"}, "", Unknown, CauseVersionUnreadable},
 	} {
 		if got, cause := c.vs.contains(c.ver, c.line); got != c.want || cause != c.cause {
 			t.Errorf("%s: %v (%s), want %v (%s)", c.name, got, cause, c.want, c.cause)

@@ -49,6 +49,7 @@ const (
 	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
 	prodSameLineFix      = "same_line_fix"             // past a fix the rows state on the version's own release line, as the release-line data names it
 	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
+	prodDescribed        = "nvd_description"           // past the last affected release NVD's description states for the train
 	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
 	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
 	gateWouldHeld        = "held"                      // a finding the gate would keep: still listed, with its cause
@@ -69,7 +70,7 @@ type gateShadow struct {
 	products []ProductRef
 	line     string
 	ver      string
-	// scheme is the scheme ver is written in, "" for the generic one (a vendor's notation: SchemeVendor).
+	// scheme is the scheme ver is written in, "" for the generic one (a vendor's notation: a core/versionscheme name).
 	scheme string
 	// stop is the cause the gate names when nothing the step states proves the pair (a step whose data states no proof of this
 	// installation: a sibling release's rows, a convention for lines a source does not list, hardware read from a model's name); "" for
@@ -332,7 +333,7 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 		g.producer = prodLineFixed
 		vs := VersionSet{Scheme: SchemeGeneric, Lines: []string{lr.line}}
 		if lineInScheme(lr) { // the version and the row's bound both read in the product's scheme, as lineContains compared them
-			vs.Scheme, g.scheme = SchemeVendor+lr.product.Scheme, SchemeVendor+lr.product.Scheme
+			vs.Scheme, g.scheme = lr.product.Scheme, lr.product.Scheme
 		}
 		switch {
 		case lr.row.Introduced != "" && (VersionRange{EndExcl: lr.row.Introduced}).Contains(lr.ver) == Yes:

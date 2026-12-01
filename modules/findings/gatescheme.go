@@ -7,7 +7,7 @@ import (
 )
 
 // shadowScheme is a "not affected" of the vendor's rows read in the product's version scheme (schemeJudge, sr) as the closing gate
-// reads it: in the vendor's notation (SchemeVendor), with the version on the release train the scheme places it in.
+// reads it: in the vendor's notation (its core/versionscheme name), with the version on the release train the scheme places it in.
 //   - Each affected span the verdict weighed is an affected statement: the spans that end in the version's own train, else every span
 //     (versionscheme.Judge), and each model-limited span alone.
 //   - A span of the version's train that ends at or before it states the train's fix (an excluded end; an included end is the last
@@ -45,7 +45,7 @@ func shadowScheme(v Vuln, in swInfo, sr schemeRead) *gateShadow {
 		g.stop = CauseVersionUnreadable
 		return g
 	}
-	g.ver, g.scheme, g.line = ver, SchemeVendor+sc.Name, installed.Train
+	g.ver, g.scheme, g.line = ver, sc.Name, installed.Train
 	proofs, ok := schemeProofs(v, sr, product, sc, g.producer)
 	if !ok {
 		g.stop = CauseVersionUnreadable
@@ -59,7 +59,7 @@ func shadowScheme(v Vuln, in swInfo, sr schemeRead) *gateShadow {
 // in the notation.
 func schemeProofs(v Vuln, sr schemeRead, product ProductRef, sc *versionscheme.Scheme, producer string) ([]Proof, bool) {
 	installed, st := sr.installed, sr.st
-	scheme := SchemeVendor + sc.Name
+	scheme := sc.Name
 	unreadable := false
 	text := func(x *versionscheme.Version) string {
 		if x == nil {

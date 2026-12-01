@@ -715,8 +715,6 @@ type checkUnit struct {
 	id   CheckID
 	q    Question // one of its questions (for the software's name and the undecided reason the match gave)
 	devs []string
-	// deeper is a person's "Research deeper" of the unit's line: the strong layer now, whatever was read before
-	deeper bool
 	// answered: the unit's line has an AI's reading that stands (byLineAge), counted in CheckRun.LinesDone from the start
 	answered bool
 }
@@ -1154,7 +1152,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 	}
 	// a line whose newest reading still stands is not asked again: the same record, or a new one whose text, or whose cited page, still
 	// has the reading's quote (a record re-read keeps the reading, its record identity moves on), and a page that reads the same now (an
-	// unsure reading is asked again after statementRecheck; a rejected one never for the same page; a person's "Research deeper" always)
+	// unsure reading is asked again after statementRecheck; a rejected one never for the same page)
 	fetchOne := func(u string) (string, bool) {
 		for _, p := range s.cfg.Checker.Fetch(ctx, []string{u}) {
 			if p.URL == u && p.Status == "ok" {
@@ -1165,8 +1163,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 	}
 	// The research of the CVE is shared by its lines of one vendor's products: the pages an earlier line's research read on the web are
 	// handed to the next line's as pages the box holds (excerpts cut from them, the quote checked against them), and once one line's
-	// research went to the web the next one does not search and fetch the same sources again (Researched; a person's "Research deeper"
-	// still may).
+	// research went to the web the next one does not search and fetch the same sources again (Researched).
 	shared := map[string][]FetchedPage{} // by vendor: the pages the research read for an earlier line
 	webRead := map[string]bool{}         // by vendor: an earlier line's research went to the web
 	// an old CVE researched from the box's own data only: a line an earlier research version read on the web is researched once again
@@ -1189,7 +1186,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		if st != nil && st.webBeforeOldRule() && !redoOld {
 			res.promote = append(res.promote, st.Key)
 		}
-		if st != nil && !unsureAgain && !l.units[0].deeper && !st.toResearch() && !redoOld {
+		if st != nil && !unsureAgain && !st.toResearch() && !redoOld {
 			sameRecord := st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))
 			switch {
 			case sameRecord && st.Research != nil && !onPages(st, okPages):
@@ -1238,12 +1235,10 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			qs = append(qs, u.q)
 		}
 		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
-		// research's does; a person's "Research deeper" always asks this box's AI
-		if !l.units[0].deeper {
-			if st, ok := s.communityReading(cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
-				res.readings = append(res.readings, st)
-				continue
-			}
+		// research's does
+		if st, ok := s.communityReading(cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
+			res.readings = append(res.readings, st)
+			continue
 		}
 		linePages := okPages
 		if more := shared[vendor]; len(more) > 0 {
@@ -1253,9 +1248,9 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		item := ProposeItem{Vendor: vendor, Product: catalogueName(id.Product, product), Version: strings.Join(versions, ", "), Line: id.Line, Edition: edition(l.units[0].q),
 			Shown: shownNames(qs, id.Product, views)}
 		req := ResearchRequest{CVE: cve, Description: recordText(CVERecordText{Description: rec.Description, Solution: rec.Solution}, nil), Rows: rows, Item: item,
-			Pages: linePages, Digest: researchDigest(cve, rec, rows), Platforms: platformsOf(views), Deeper: l.units[0].deeper,
+			Pages: linePages, Digest: researchDigest(cve, rec, rows), Platforms: platformsOf(views),
 			Excerpts: researchExcerpts(cve, rec, linePages, id.Product), VendorRows: slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return r.VendorCNA }),
-			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor] && !l.units[0].deeper,
+			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor],
 			Published: rec.Published}
 		ans, err := s.cfg.Checker.Research(ctx, actor, req)
 		if err != nil {

@@ -33,7 +33,7 @@ import (
 //     quote up in the text the tools returned, then in the digest, then on a live fetch of the cited page;
 //   - escalation (balanced mode): the strong layer answers again when the quick answer is unsure, of low confidence, "not affected"
 //     without a checked quote and high confidence, or "affected" without a checked quote. Economy mode is the quick layer only,
-//     thorough mode the strong layer only. "Research deeper" is a person asking the strong layer now.
+//     thorough mode the strong layer only.
 //
 // Nothing here decides anything: findings applies the answer (affected with a checked quote opens a finding, not affected waits for a
 // person, unsure stays possible). No device name, address or other customer data is sent: the product, its versions and line, and
@@ -116,8 +116,6 @@ type ResearchRequest struct {
 	// VendorRows: the record has rows its writer, the vendor, states (a vendor CNA); VendorPage: a page on the vendor's host or tagged
 	// its advisory was read. Without them the research may go to the web (needsWeb).
 	VendorRows, VendorPage bool
-	// Deeper is a person's "Research deeper": the strong layer now, whatever the mode.
-	Deeper bool
 	// Published is the day the CVE was published (zero when unknown): a CVE published before ResearchBoxOnlyBefore is researched from
 	// the digest and the excerpts only.
 	Published time.Time
@@ -360,12 +358,9 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 		}
 	}
 	// one research of a CVE is one run for the run limit (guards.go): its layers share one meter, so a research that escalates cannot
-	// spend the limit once per layer; a person's "Research deeper" too
+	// spend the limit once per layer
 	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit)
 	mode := s.ResearchMode()
-	if req.Deeper {
-		mode = "deeper"
-	}
 	ans := ResearchAnswer{Mode: mode}
 	if before, at := s.ResearchBoxOnlyBefore(), publishedOrIDYear(req.CVE, req.Published); !before.IsZero() && !at.IsZero() && at.Before(before) {
 		req.boxOnly = true
@@ -373,7 +368,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	}
 	_, hasStrong := s.router.SlotProfile(JobResearchCVEs, true)
 	first := LayerQuick
-	if mode == ResearchThorough || mode == "deeper" {
+	if mode == ResearchThorough {
 		first = LayerStrong
 		if !hasStrong {
 			first = LayerQuick
@@ -1028,8 +1023,8 @@ func quoteIn(q quoteFolds, texts []string, byLine bool) (string, bool) {
 	return "", false
 }
 
-// The research share of the monthly budget: the automatic research stops once its tokens this month reach it (a person's "Research
-// deeper" is held only by the budget itself).
+// The research share of the monthly budget: the automatic research stops once its tokens this month reach it (a person's Check with
+// AI is held only by the budget itself).
 const (
 	DefaultResearchShare = 50
 	maxResearchShare     = 100
@@ -1119,7 +1114,8 @@ const researchHourShare = 40
 
 // researchHourAllowed holds the automatic research once the research job's tokens of the last hour reach its share of the hourly limit:
 // 429 rate_limited with retry_after, the seconds until the oldest of them leave the hour and what stays is below the share. The research
-// that starts below the share runs whole, so one hour may pass the share by at most one research. No hourly limit: no share.
+// that starts below the share runs whole, so one hour may pass the share by the researches already running when it is reached (the
+// research worker runs two CVEs at once: at most two researches). No hourly limit: no share.
 func (s *Service) researchHourAllowed(ctx context.Context) error {
 	limit := s.snap.Load().cfg.HourlyLimit
 	if limit <= 0 {

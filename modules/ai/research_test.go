@@ -350,7 +350,7 @@ func TestResearch_PublicTextOnlyAndTheCustomersHooks(t *testing.T) {
 	}
 }
 
-// The automatic research is paced below the job's runaway fuse, so a person's "Research deeper" in the same minute is never refused,
+// The automatic research is paced below the job's runaway fuse, so a person's research in the same minute is never refused,
 // and it has the daily number of automatic calls.
 func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 	a := researchSetup(t, ai.ResearchEconomy, false)
@@ -364,9 +364,7 @@ func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 		}
 		at = append(at, a.clock.Now())
 		if i%3 == 2 {
-			deeper := researchReq
-			deeper.Deeper = true
-			if _, err := a.svc.Research(a.ctx(), "it@acme.example", deeper); err != nil {
+			if _, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq); err != nil {
 				t.Fatalf("a person's call after %d automatic calls was refused: %v", i+1, err)
 			}
 		}
@@ -917,6 +915,37 @@ func TestResearch_AnUnknownPublicationDayFallsBackToTheIDsYear(t *testing.T) {
 		}
 		if got := slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }); got != c.web || ans.Fallback != c.web {
 			t.Errorf("%s with no publication day: web %v, want %v", c.cve, got, c.web)
+		}
+	}
+}
+
+// The 24 months are counted to the day: a CVE published 24 months and a day ago is old (the box's own data only), one published a day
+// short of 24 months is not.
+func TestResearch_TheOldCVEBoundaryIsTwentyFourMonthsToTheDay(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+	}
+	cutoff := a.clock.Now().AddDate(0, -24, 0)
+	for _, c := range []struct {
+		name      string
+		published time.Time
+		web       bool
+	}{
+		{"24 months and a day ago", cutoff.AddDate(0, 0, -1), false},
+		{"a day short of 24 months", cutoff.AddDate(0, 0, 1), true},
+	} {
+		reqs = nil
+		req := researchReq
+		req.Published = c.published
+		ans, err := a.svc.Research(a.ctx(), "it@acme.example", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }); got != c.web || ans.Fallback != c.web {
+			t.Errorf("published %s: web %v, want %v", c.name, got, c.web)
 		}
 	}
 }

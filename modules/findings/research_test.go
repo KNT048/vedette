@@ -3,7 +3,6 @@ package findings
 import (
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -64,12 +63,7 @@ func TestResearch_NotAffectedNeverClosesARow(t *testing.T) {
 	aff := quillResearch(StatementAffected, QuoteTool, "Quillfeather Mail 115.12.0 is affected", quillSAText+" Quillfeather Mail 115.12.0 is affected.")
 	aff.Verdict.FixedIn, aff.Verdict.Introduced = "", ""
 	fc.answers[cveQuill+"|115.12.0"] = aff
-	u, err := e.svc.deeperUnit(t.Context(), it.Question.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.svc.check.run = &CheckRun{Running: true}
-	e.svc.runPossibleCheck(t.Context(), []checkUnit{*u}, "ana@example.com")
+	researchAgain(t, e)
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND range_origin = 'ai_read' AND state = 'open'`); n != 1 {
 		t.Errorf("a newer affected answer opened %d findings, want 1", n)
 	}
@@ -239,33 +233,6 @@ func TestReview_BulkConfirmOfANotExploitedAnswer(t *testing.T) {
 	}
 }
 
-// "Research deeper" researches the line again now, whatever was read before, and marks the request so the strong layer answers.
-func TestResearch_DeeperResearchesTheLineAgain(t *testing.T) {
-	t.Parallel()
-	e, fc := quillWorld(t, "115.9.0")
-	runCheck(t, e) // unsure: researched once
-	if len(fc.research) != 1 {
-		t.Fatalf("%d researches", len(fc.research))
-	}
-	it := quillItem(t, e)
-	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.9.0": quillResearch(StatementAffected, QuoteTool, quillAffected, quillSAText)}
-	u, err := e.svc.deeperUnit(t.Context(), it.Question.ID) // what StartResearchDeeper runs in the background, run here to its end
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.svc.check.run = &CheckRun{Running: true}
-	e.svc.runPossibleCheck(t.Context(), []checkUnit{*u}, "ana@example.com")
-	if len(fc.research) != 2 || !fc.research[1].Deeper {
-		t.Fatalf("researches %d, deeper %v", len(fc.research), len(fc.research) == 2 && fc.research[1].Deeper)
-	}
-	if quillFindings(t, e) != 1 {
-		t.Error("the deeper answer was not applied")
-	}
-	if _, err := e.svc.StartResearchDeeper(t.Context(), "q-none", "ana@example.com"); !errors.Is(err, ErrNotResearchable) {
-		t.Errorf("an unknown row: %v", err)
-	}
-}
-
 // The AI never closes anything, its own findings included: a newer research that says "not affected" for a line whose older reading
 // opened a finding leaves the finding open and waits in Review AI answers; only a person's confirmation closes it, as their close. The
 // other way, a newer "affected" with a checked quote opens at once.
@@ -384,9 +351,6 @@ func TestResearch_DistroPendingQuestionsAreNeverResearched(t *testing.T) {
 			if len(fc.research) != 0 {
 				t.Errorf("%d researches of a %s question", len(fc.research), reason)
 			}
-			if _, err := e.svc.deeperUnit(t.Context(), it.Question.ID); !errors.Is(err, ErrNotResearchable) {
-				t.Errorf("Research deeper of a %s question: %v", reason, err)
-			}
 		})
 	}
 }
@@ -489,7 +453,7 @@ func TestResearch_ADigestQuoteIsTheRecordsNotTheCitedPage(t *testing.T) {
 }
 
 // A person rejects an AI reading once: the rejection covers the line's older readings that say the same for the version (one of them
-// would hold the finding open), and a new research saying the same from the same record and cited page is covered too.
+// would hold the finding open); a research of a changed record is a new statement, which the rejection does not cover.
 func TestResearch_OneRejectCoversTheSameVerdict(t *testing.T) {
 	t.Parallel()
 	e, fc := quillWorld(t, "115.9.0")
@@ -518,44 +482,24 @@ func TestResearch_OneRejectCoversTheSameVerdict(t *testing.T) {
 	if quillFindings(t, e) != 0 {
 		t.Fatal("one rejection left the finding open on an older reading of the same verdict")
 	}
-	// researched again now (same record, same cited page) with the same verdict: already rejected, nothing opens
-	fc.answers[cveQuill+"|115.9.0"] = quillResearch(StatementAffected, QuoteTool, quillAffected, quillSAText)
-	it := quillItem(t, e)
-	u, err := e.svc.deeperUnit(t.Context(), it.Question.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.svc.check.run = &CheckRun{Running: true}
-	e.svc.runPossibleCheck(t.Context(), []checkUnit{*u}, "ana@example.com")
-	if len(fc.research) != 3 {
-		t.Fatalf("%d researches", len(fc.research))
-	}
-	if quillFindings(t, e) != 0 {
-		t.Error("the same rejected verdict from the same record and page opened the finding again")
-	}
 	// a changed record is a new statement: no longer covered
+	fc.answers[cveQuill+"|115.9.0"] = quillResearch(StatementAffected, QuoteTool, quillAffected, quillSAText)
 	e.feeds.vulns[0].Stamp = "revised again"
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	u, err = e.svc.deeperUnit(t.Context(), it.Question.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.svc.check.run = &CheckRun{Running: true}
-	e.svc.runPossibleCheck(t.Context(), []checkUnit{*u}, "ana@example.com")
+	runCheck(t, e)
 	if quillFindings(t, e) != 1 {
 		t.Error("an answer on a changed record was held by an older rejection")
 	}
 }
 
-// Rejecting the AI's "not affected" (a line fixed in a release the installed version has) never holds back a later "affected": not one
-// from another text of the same cited page, and not one from the very same record and page.
+// Rejecting the AI's "not affected" (a line fixed in a release the installed version has) never holds back a later "affected" from
+// another text of the same cited page, researched when the box finds the page changed (after statementRecheck).
 func TestResearch_RejectingANotAffectedNeverHidesALaterAffected(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, first, later string }{
 		{"another text of the cited page", quillSAText, "QSA-2026-17 (CVE-2026-991001), revised: Quillfeather Mail 115.12.0 is affected."},
-		{"the same record and page", quillSAText + " Quillfeather Mail 115.12.0 is affected.", quillSAText + " Quillfeather Mail 115.12.0 is affected."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -573,12 +517,9 @@ func TestResearch_RejectingANotAffectedNeverHidesALaterAffected(t *testing.T) {
 			aff := quillResearch(StatementAffected, QuoteTool, "Quillfeather Mail 115.12.0 is affected", tc.later)
 			aff.Verdict.FixedIn, aff.Verdict.Introduced = "", ""
 			fc.answers[cveQuill+"|115.12.0"] = aff
-			u, err := e.svc.deeperUnit(t.Context(), it.Question.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			e.svc.check.run = &CheckRun{Running: true}
-			e.svc.runPossibleCheck(t.Context(), []checkUnit{*u}, "ana@example.com")
+			fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: tc.later}} // the cited page as the box reads it now
+			*e.clock = e.clock.Add(statementRecheck + time.Hour)
+			runCheck(t, e)
 			if len(fc.research) != 2 {
 				t.Fatalf("%d researches", len(fc.research))
 			}

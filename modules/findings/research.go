@@ -31,7 +31,7 @@ import (
 // the new record text or on the cited page: its record identity moves on, no tokens are spent.
 
 // ResearchRequest is one research: one CVE for one release line (Item), with the public record, the pages the box read and the digest
-// findings built from them. Deeper is a person's "Research deeper": the strong layer now.
+// findings built from them.
 type ResearchRequest struct {
 	CVE, Description string
 	Rows             []string
@@ -39,7 +39,6 @@ type ResearchRequest struct {
 	Pages            []FetchedPage
 	Digest           string
 	Platforms        []string // the kinds of devices the line runs on ("workstation, Microsoft Windows 11 Pro"), no names or addresses
-	Deeper           bool
 	// Excerpts are what the AI reads of the pages (researchExcerpts); Pages stay whole for the quote check. VendorRows: the record has
 	// rows its writer, the vendor, states; VendorPage: a page of the vendor was read.
 	Excerpts               []Excerpt
@@ -633,41 +632,6 @@ func (s *Service) openAIFinding(ctx context.Context, q Question, cve string) (st
 		return "", nil
 	}
 	return id, err
-}
-
-// ErrNotResearchable is "Research deeper" on a possible CVE the box cannot research (no check identity, or not possible any more).
-var ErrNotResearchable = &APIError{"not_found", 404, "This possible CVE cannot be researched: it was decided, or Vedette lacks the version it needs."}
-
-// StartResearchDeeper queues the release line of one possible CVE (question id) in front of the research worker's queue, to be
-// researched again with the strong layer now (CheckStatus follows it; a line already queued or being researched is not asked twice).
-// The answer replaces the line's reading like any research.
-func (s *Service) StartResearchDeeper(ctx context.Context, questionID, actor string) (CheckRun, error) {
-	if err := ValidUser(actor); err != nil {
-		return CheckRun{}, err
-	}
-	if _, err := s.CheckStatus(ctx); err != nil {
-		return CheckRun{}, err
-	}
-	unit, err := s.deeperUnit(ctx, questionID)
-	if err != nil {
-		return CheckRun{}, err
-	}
-	s.push([]checkUnit{*unit}, actor)
-	return s.queuedRun(1, actor), nil
-}
-
-// deeperUnit is the unit "Research deeper" researches for the possible CVE of question id: its evidence identity, marked deeper.
-func (s *Service) deeperUnit(ctx context.Context, questionID string) (*checkUnit, error) {
-	items, err := s.possibleItems(ctx, "")
-	if err != nil {
-		return nil, err
-	}
-	for _, it := range items {
-		if it.Question.ID == questionID && it.Question.CVE == it.CVE && it.Question.CheckKey != "" && it.Question.Detail.Check != nil && checkable(it.Question) {
-			return &checkUnit{key: it.Question.CheckKey, cve: it.CVE, id: *it.Question.Detail.Check, q: it.Question, devs: []string{it.Question.AssetID}, deeper: true}, nil
-		}
-	}
-	return nil, ErrNotResearchable
 }
 
 // shownNames is the names the devices show the installed software by (QuestionDetail.Software), for the research: only a name that

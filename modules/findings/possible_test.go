@@ -762,3 +762,16 @@ func TestChooseRefs_ReadsHTTPReferencesOverHTTPS(t *testing.T) {
 		t.Errorf("vendor pages %v %v, want the https form of the vendor-advisory reference only", pages[0].Vendor, pages[1].Vendor)
 	}
 }
+
+// researchAgain makes every stored research one of an older research version, so the next check researches its line again (a test's
+// way to ask for a new answer of a line whose reading stands), and runs that check.
+func researchAgain(t *testing.T, e *env) {
+	t.Helper()
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE fnd_line_research SET detail = json_set(detail, '$.reader', 2)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	runCheck(t, e)
+}

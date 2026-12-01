@@ -525,7 +525,7 @@ func schemeDecision(a Asset, v Vuln, r schemeRead) (Tri, VersionRange, string) {
 				lister, clean(r.product), v.CVE, clean(releaseName(*r.before)), clean(a.Name), clean(r.product), clean(release), first, clean(releaseName(*r.before)))
 		}
 		if r.lastAffected != nil {
-			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as the newest release of release train %s that has %s, and %s runs %s %s, a later release of %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as the newest release of release train %s that has %s, and %s runs %s %s, a later release from %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
 				who, clean(releaseName(*r.lastAffected)), clean(r.installed.Train), v.CVE, clean(a.Name), clean(r.product), clean(release), who)
 		}
 		if len(r.elsewhere) > 0 {

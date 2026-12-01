@@ -397,7 +397,7 @@ func TestCommunity_AReadingOfAReplacedFeedIsNotStored(t *testing.T) {
 	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
 	old := b.svc.community.idx.Load()
 	units := checkUnits([]PossibleItem{quillItem(t, b)}, nil)
-	readings, _, err := b.svc.communityCVE(t.Context(), old, cveQuill, units, nil)
+	readings, _, _, err := b.svc.communityCVE(t.Context(), old, cveQuill, units, nil)
 	if err != nil || len(readings) != 1 {
 		t.Fatalf("%d readings from the old feed: %v", len(readings), err)
 	}

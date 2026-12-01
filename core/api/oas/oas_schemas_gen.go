@@ -52255,8 +52255,7 @@ type ExposureGetExposureScansRunIDReportOKNotCheckedItem struct {
 	// by name only), address_family (IPv6 not scanned), lookup (names whose address lookup got no answer:
 	// left as the last scan found them); names (only the chosen names were looked up: more than one scan
 	// lists); ct (the certificate-transparency search did not answer: the names earlier scans listed were
-	// scanned instead); deep (the deep scan of the names' addresses: the cap, needs the domain fence,
-	// private addresses, a refused re-check).
+	// scanned instead); deep (the deep scan of the names' addresses: the cap, private addresses).
 	Kind string `json:"kind"`
 	Text string `json:"text"`
 }
@@ -55442,9 +55441,8 @@ type ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRun struct {
 	// line of kind greenbone says why; also a task that stayed queued for 90 minutes); failed: it failed
 	// or its answer could not be read; stopped: a Stop, the module or a restart of the box ended it (a
 	// domain keeps the rows of the addresses that finished); ended: it scanned and ended before it
-	// finished without a stop from Vedette (OpenVAS reports it stopped or interrupted, or the domain fence
-	// stopped it), with the rows it had found if any; a task OpenVAS ended before it was seen scanning is
-	// not_run.
+	// finished without a stop from Vedette (OpenVAS reports it stopped or interrupted), with the rows it
+	// had found if any; a task OpenVAS ended before it was seen scanning is not_run.
 	State ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunState `json:"state"`
 	// Why a stopped step was stopped; missing in any other state and on a scan stored before it was kept.
 	Stop OptNilExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunStop `json:"stop"`
@@ -55616,9 +55614,8 @@ func (s *ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunAddressesItemSta
 // line of kind greenbone says why; also a task that stayed queued for 90 minutes); failed: it failed
 // or its answer could not be read; stopped: a Stop, the module or a restart of the box ended it (a
 // domain keeps the rows of the addresses that finished); ended: it scanned and ended before it
-// finished without a stop from Vedette (OpenVAS reports it stopped or interrupted, or the domain fence
-// stopped it), with the rows it had found if any; a task OpenVAS ended before it was seen scanning is
-// not_run.
+// finished without a stop from Vedette (OpenVAS reports it stopped or interrupted), with the rows it
+// had found if any; a task OpenVAS ended before it was seen scanning is not_run.
 type ExposureGetExposureTargetsIDSnapshotsDateOKGreenboneRunState string
 
 const (
@@ -56186,8 +56183,7 @@ type ExposureGetExposureTargetsIDSnapshotsDateOKNotCheckedItem struct {
 	// by name only), address_family (IPv6 not scanned), lookup (names whose address lookup got no answer:
 	// left as the last scan found them); names (only the chosen names were looked up: more than one scan
 	// lists); ct (the certificate-transparency search did not answer: the names earlier scans listed were
-	// scanned instead); deep (the deep scan of the names' addresses: the cap, needs the domain fence,
-	// private addresses, a refused re-check).
+	// scanned instead); deep (the deep scan of the names' addresses: the cap, private addresses).
 	Kind string `json:"kind"`
 	Text string `json:"text"`
 }

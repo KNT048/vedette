@@ -1221,23 +1221,21 @@ type Handler interface {
 	// again once: it counts as missing (operators get 400 commitment_required "the confirmation text
 	// changed"), a request without notice_version gets 409 notice_changed, and the administrator's press
 	// replaces it. After those checks the scan module's runner does the scan (it follows this module's
-	// switch, so the Vulnerability scans module may be off): ports and pages are scanned on the box's own
-	// verified public IPs and on a typed public IP while its proof is found (looked for again right
-	// before, one live result reused for 5 minutes); a domain's names from certificate transparency, its
-	// MX and NS records and a list of common names (looked up through the box's DNS resolver) are listed
-	// with the kind of each address (INV-27) and get one GET of / by name on ports 80 and 443; the deep
-	// steps beyond that go to the box's own address, and to a typed IP or an address of a domain through
-	// the executors' own fence. 409 module_off while the External exposure module is off. While another
-	// scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status queued and
-	// the queue, the checks above run again right before it starts, and GET /exposure/scan lists it until
-	// then (409 busy only for the target whose scan runs now). 429 rate_limited within 10 minutes of the
-	// target's last scan. Failures that come while the scan runs (400 too_many when the domain has more
-	// than 300 names in the logs; 502 unreachable when the certificate-transparency search (crt.sh) does
-	// not answer, the scan does not finish within 5 minutes, or nothing of the target answered while the
-	// box could not reach the public IP services either (the box's own network failed: the run is
-	// incomplete and the target keeps the results of its last complete scan); module_off when the module
-	// is switched off meanwhile) end the run as status failed with that code and text, and nothing is
-	// saved. Every attempt is audited.
+	// switch, so the Vulnerability scans module may be off): an IP target's ports and pages are scanned; a
+	// domain's names from certificate transparency, its MX and NS records and a list of common names
+	// (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get
+	// one GET of / by name on ports 80 and 443; the deep steps run on every public address of the target,
+	// with no further ownership check. 409 module_off while the External exposure module is off. While
+	// another scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status
+	// queued and the queue, the checks above run again right before it starts, and GET /exposure/scan
+	// lists it until then (409 busy only for the target whose scan runs now). 429 rate_limited within 10
+	// minutes of the target's last scan. Failures that come while the scan runs (400 too_many when the
+	// domain has more than 300 names in the logs; 502 unreachable when the certificate-transparency search
+	// (crt.sh) does not answer, the scan does not finish within 5 minutes, or nothing of the target
+	// answered while the box could not reach the public IP services either (the box's own network failed:
+	// the run is incomplete and the target keeps the results of its last complete scan); module_off when
+	// the module is switched off meanwhile) end the run as status failed with that code and text, and
+	// nothing is saved. Every attempt is audited.
 	//
 	// POST /exposure/targets/{id}/scan
 	ExposurePostExposureTargetsIDScan(ctx context.Context, req OptExposurePostExposureTargetsIDScanReq, params ExposurePostExposureTargetsIDScanParams) (*ExposurePostExposureTargetsIDScanAccepted, error)
@@ -1271,10 +1269,11 @@ type Handler interface {
 	// ExposurePostExposureTreeIDScan implements exposure_post_exposure_tree_id_scan operation.
 	//
 	// Scan now: queues a run for this node (202 with the scan, status queued or running). Refused when
-	// blocked: 409 disabled, 409 not_verified (the proof is re-checked right before), 400
-	// commitment_required for an operator; an administrator's first Scan now records the confirmation and
-	// needs two-step sign-in (403 twofa_required) and notice_version (409 notice_changed when not
-	// current). 409 busy when a run of this node is queued or running. Stop it through the shared run.
+	// blocked: 409 disabled, 409 not_verified or expired (the stored proof must have passed within 90
+	// days; nothing is looked up again), 400 commitment_required for an operator; an administrator's first
+	// Scan now records the confirmation and needs two-step sign-in (403 twofa_required) and notice_version
+	// (409 notice_changed when not current). 409 busy when a run of this node is queued or running. Stop
+	// it through the shared run.
 	//
 	// POST /exposure/tree/{id}/scan
 	ExposurePostExposureTreeIDScan(ctx context.Context, req OptExposurePostExposureTreeIDScanReq, params ExposurePostExposureTreeIDScanParams) (*ExposurePostExposureTreeIDScanAccepted, error)

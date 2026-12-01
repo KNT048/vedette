@@ -703,7 +703,7 @@ func (s *Service) webPassive(ctx context.Context, st ScanTarget, c Content, act 
 		dropped := len(pages) + len(skipped) - len(all)
 		if dropped > 0 {
 			shortOn(ctx, stepKeyZAP, c.wafWhy)
-			if act.Mode.Full && act.Mode.WebActive && act.User != SystemUser { // the active pass would have attacked them
+			if act.Mode.WebActive && act.User != SystemUser { // the active pass would have attacked them
 				shortOn(ctx, stepKeyZAPActive, c.wafWhy)
 			}
 		}

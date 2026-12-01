@@ -123,7 +123,7 @@ type ServiceScan struct {
 	DiscoveryCut bool
 	// AnswersEverywhere: the address answers on almost every port (a router or SYN proxy); Services holds only the ports of the fixed
 	// list and the reviewed admin ports where -sV named a real service. The other ports of those lists stay in Probed, but exposure
-	// does not count them as checked (answeredPorts).
+	// does not count them as checked.
 	AnswersEverywhere bool
 	// Unfinished are the ports whose -sV batch timed out, printed nothing usable or was not started this run: not in Probed (this
 	// run never calls them closed), and the scanner reads them first next time.
@@ -219,27 +219,13 @@ var (
 const (
 	notUDP          = "UDP ports: the scan connects over TCP only."
 	notOtherPortsIP = "TCP ports outside the fixed list of commonly exposed ports."
-	// notOtherPortsProbed replaces notOtherPortsIP once service identification said which ports it probed (%s: "1052 ports");
-	// notOtherPortsCut when its search of nmap's most common ports did not finish ("2 minutes": nmapargv.ExternalDiscoveryTimeout).
-	notOtherPortsProbed = "TCP ports other than the %s this scan probed: nmap's 1000 most common ports and the fixed list of commonly exposed ports."
-	notOtherPortsCut    = "TCP ports outside the fixed list of commonly exposed ports: nmap's search of its 1000 most common ports did not finish this time."
-	// notAnswersEverywhereKept is the line of a default scan of an address that answers on almost every port: service
-	// identification still read the fixed list and the reviewed admin ports, and only the ports where a service named itself were kept ("40":
-	// commonports.MaxBelievableOpen).
-	// notServicesUnfinished is the line of a default scan some of whose -sV batches did not finish (%s: "25 ports").
-	notServicesUnfinished    = "Service identification of %s did not finish this time (nmap's time limit for each batch of ports, or too little time left); the next scan reads them first."
-	notAnswersEverywhereKept = "More than 40 ports answered, more than a normal box exposes: a router or firewall that answers for every port looks like this. Only the ports of the fixed list and of the admin ports list where a service named itself were kept; the other ports may be the firewall answering."
-	notOtherPortsDom         = "Other ports of the names under this domain: names get web checks by name only; ports are scanned only on the box's own verified public IP."
-	notNonExploited          = "Vulnerabilities that are not known to be exploited: only the CISA list of exploited vulnerabilities (KEV) is compared."
-	notServicesDom           = "Service identification (nmap -sV): it runs on the box's own verified public IP only, not on the names of a domain."
+	notNonExploited = "Vulnerabilities that are not known to be exploited: only the CISA list of exploited vulnerabilities (KEV) is compared."
 	// NotSetUpServices is the line of every scan while no ServiceScanner is wired (the scan container's nmap -sV is not set up).
 	NotSetUpServices = "Service identification (nmap -sV) is not set up on this box yet."
 	notServicesFail  = "Service identification (nmap -sV) failed, so no service versions were read. The box log has the error."
-	notServicesSlow  = "Service identification (nmap -sV) did not finish within 8 minutes, so no service versions were read."
 	// The lines of ErrServicesTimedOut and ErrAnswersEverywhere. "2 minutes" and "up to 2" are nmapargv's host timeouts of the
 	// external shape's runs (ExternalDiscoveryTimeout, BatchMaxTimeout; cmd/vedette holds them in a test); "40" is
 	// commonports.MaxBelievableOpen: change them together. The second line serves the surface scan's count and nmap's alike.
-	notServicesGaveUp    = "Service identification (nmap) did not finish within nmap's limit for one address (2 minutes to find the open ports, up to 2 for each batch of ports it identifies), so no service versions were read. Services may still be open there; scan again later."
 	notAnswersEverywhere = "More than 40 of the ports checked answered, more than a normal box exposes: a router or firewall that answers for every port looks like this, so service identification and the template checks were skipped. If real services run here, forward only the ports you use."
 	notMatcher           = "Comparison with exploited vulnerabilities is not set up on this box yet."
 	notMatchFail         = "The list of exploited vulnerabilities could not be read, so the identified services were not compared. Try again later."
@@ -318,18 +304,9 @@ func (s *Service) identify(ctx context.Context, st ScanTarget, c Content) (Conte
 	}
 	c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "udp", Text: notUDP})
 	if st.Kind != KindIP {
-		if !st.Mode.Full { // With the testing terms each address gets the deep scan (deepDomain), whose lines replace these
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ports", Text: notOtherPortsDom}, NotCheckedRow{Kind: "services", Text: notServicesDom})
-		}
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "non_exploited", Text: notNonExploited})
-		if !st.Mode.Full {
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: notTemplatesDom})
-		}
-		c.NotChecked = append(c.NotChecked, surfaceNotChecked(c.Hosts, st.Mode.Full)...) // INV-27
+		c.NotChecked = append(c.NotChecked, surfaceNotChecked(c.Hosts)...) // INV-27
 		return c, nil
-	}
-	if !st.Mode.Full { // a deep scan probes every TCP port; its "ports" line is said by identifyIP
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ports", Text: notOtherPortsIP})
 	}
 	c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "non_exploited", Text: notNonExploited})
 	ip, err := netip.ParseAddr(st.Value)
@@ -414,12 +391,8 @@ func addServicePorts(ports []PortRow, services []ServiceRow, scripts []ScriptRow
 func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, c Content) (Content, error) {
 	// A deep scan probes every TCP port, so its "ports" line is said only when that run did not
 	// finish (notDeep); the bound of its step and the numbers of its lines are its own.
-	limit, slow, gaveUp, everywhere := ServicesTimeout, notServicesSlow, notServicesGaveUp, notAnswersEverywhere
-	notDeep := func() {}
-	if st.Mode.Full {
-		limit, slow, gaveUp, everywhere = FullServicesTimeout, fmt.Sprintf(notDeepSlow, int(FullServicesTimeout/time.Minute)), fmt.Sprintf(notDeepGaveUp, int(FullHostLimit/time.Minute)), notAnswersEverywhereDeep
-		notDeep = func() { c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ports", Text: notOtherPortsDeep}) }
-	}
+	limit, slow, gaveUp, everywhere := FullServicesTimeout, fmt.Sprintf(notDeepSlow, int(FullServicesTimeout/time.Minute)), fmt.Sprintf(notDeepGaveUp, int(FullHostLimit/time.Minute)), notAnswersEverywhereDeep
+	notDeep := func() { c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ports", Text: notOtherPortsDeep}) }
 	rs := runStepsOf(ctx) // nil inside the step of one of a domain's addresses, which covers all of this
 	if s.cfg.Services == nil {
 		notDeep()
@@ -431,7 +404,7 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 	// The surface scan already saw the address answer on almost every port. A deep scan is not sent (-sV on every port of a SYN
 	// proxy would only run into its hour); the default scan still reads the fixed list and keeps the ports that named a service.
 	surfaceEverywhere := answersEverywhere(c.Ports, ip)
-	if surfaceEverywhere && st.Mode.Full {
+	if surfaceEverywhere {
 		notDeep()
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "services", Text: notAnswersEverywhere})
 		rs.skip(ctx, stepKeyPorts, notAnswersEverywhere)
@@ -459,9 +432,6 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 			res, got = s.dropPathServices(ctx, ip.String(), res, got) // INV-44: a port the box's own network answers is not the target's
 		}
 		c.Services = append(c.Services, got...)
-		if !st.Mode.Full && (res.AnswersEverywhere || surfaceEverywhere) {
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ports", Text: notAnswersEverywhereKept})
-		}
 		// INV-22: the ports this scan checked on ip. A port whose -sV batch did not finish is never among them, whatever the scanner
 		// said: it got no service identification, so this scan cannot have missed a service there.
 		unfinished := sanitizeProbed(res.Unfinished)
@@ -472,51 +442,26 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 			})
 			unfinished = sanitizeProbed(append(unfinished, gone...))
 		}
-		probed := slices.DeleteFunc(sanitizeProbed(res.Probed), func(p int) bool { _, in := slices.BinarySearch(unfinished, p); return in || st.Skips(p) })
-		if !st.Mode.Full && len(probed) > 0 {
-			if covered := answeredPorts(probed, got, res.AnswersEverywhere || surfaceEverywhere); len(covered) > 0 {
-				if c.Probed == nil {
-					c.Probed = map[string][]int{}
-				}
-				c.Probed[ip.String()] = covered
-			}
-			line := fmt.Sprintf(notOtherPortsProbed, plural(len(probed), "port"))
-			if res.DiscoveryCut {
-				line = notOtherPortsCut
-			}
-			for i, n := range c.NotChecked {
-				if n.Kind == "ports" && n.Text == notOtherPortsIP {
-					c.NotChecked[i].Text = line
-				}
-			}
-		}
 		ob := s.observerOf(ctx) // the sweep is a probe source of the run's verdicts (observe.go)
 		cut := ""
-		if st.Mode.Full { // INV-22: one miss of a trusted sweep is enough; an untrusted one checks only the fixed list
-			swept := got
-			if res.Split { // the sweep is the port scan: what it found open, whatever the service run then read
-				swept = listedRows(ip.String(), res.Listed)
-			}
-			var trusted bool
-			trusted, cut = sweepVerdict(c.Ports, swept, ip.String(), res.Refused, unfinished)
-			if len(gone) > 0 {
-				cut = fmt.Sprintf(notServicesGone, plural(len(gone), "TCP port"), itThem(len(gone), "it", "them"))
-			}
-			ob.noteSweep(ip.String(), sweepFacts{ran: cut == "", trusted: trusted && len(unfinished) == 0, cut: cut, unfin: unfinished})
+		swept := got
+		if res.Split { // the sweep is the port scan: what it found open, whatever the service run then read
+			swept = listedRows(ip.String(), res.Listed)
 		}
+		var trusted bool
+		trusted, cut = sweepVerdict(c.Ports, swept, ip.String(), res.Refused, unfinished)
+		if len(gone) > 0 {
+			cut = fmt.Sprintf(notServicesGone, plural(len(gone), "TCP port"), itThem(len(gone), "it", "them"))
+		}
+		ob.noteSweep(ip.String(), sweepFacts{ran: cut == "", trusted: trusted && len(unfinished) == 0, cut: cut, unfin: unfinished})
 		if res.Refused { // a closed port answered: the address was reachable in this scan
 			ob.noteResets(ip.String())
-		}
-		if n := len(unfinished); n > 0 && !st.Mode.Full {
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "ports", Text: fmt.Sprintf(notServicesUnfinished, plural(n, "port"))})
 		}
 		// Only what a probe named counts as identified; the guesses and the unknown ones are said apart
 		read := servicesRead(got)
 		text := fmt.Sprintf("Service identification (nmap -sV): %s.", read)
 		noOpen := res.Split && len(res.Listed) == 0 // the deep scan's port scan found nothing open: the service run did not start
 		switch {
-		case !st.Mode.Full && len(probed) > 0: // the default scan: -sV read only the open ones of the ports it probed
-			text = fmt.Sprintf("Port scan (nmap) of %s, then service identification (nmap -sV) of the open ones: %s.", plural(len(probed), "TCP port"), read)
 		case noOpen:
 			text = "Port scan (nmap) of every TCP port: no open port, so service identification (nmap -sV) and nmap's scripts had nothing to read."
 		case res.Split:
@@ -524,29 +469,27 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 		case res.Ports > 0:
 			text = fmt.Sprintf("Service identification (nmap -sV) on %s: %s.", plural(res.Ports, "TCP port"), read)
 		}
-		if st.Mode.Full { // the script results of the deep scan, kept apart from the services
-			// With no open port the scripts had nothing to run on: an earlier script result of the address is not seen any more, as
-			// when the one run on every port found nothing.
-			c.ScriptsRan = append(c.ScriptsRan, ip.String())
-			vuln := 0
-			for _, r := range sanitizeScripts(res.Scripts) {
-				if r.IP == ip.String() && !st.Skips(r.Port) {
-					c.Scripts = append(c.Scripts, r)
-					if r.vulnerable() {
-						vuln++
-					}
+		// With no open port the scripts had nothing to run on: an earlier script result of the address is not seen any more, as
+		// when the one run on every port found nothing.
+		c.ScriptsRan = append(c.ScriptsRan, ip.String())
+		vuln := 0
+		for _, r := range sanitizeScripts(res.Scripts) {
+			if r.IP == ip.String() && !st.Skips(r.Port) {
+				c.Scripts = append(c.Scripts, r)
+				if r.vulnerable() {
+					vuln++
 				}
 			}
-			if !noOpen {
-				text += fmt.Sprintf(" nmap's scripts: %s, %d saying VULNERABLE.", plural(len(c.Scripts), "result"), vuln)
-			}
+		}
+		if !noOpen {
+			text += fmt.Sprintf(" nmap's scripts: %s, %d saying VULNERABLE.", plural(len(c.Scripts), "result"), vuln)
 		}
 		c.Checks = append(c.Checks, CheckRow{Kind: "services", Text: text, At: store.FormatTS(s.clock())})
 		if cut != "" { // the sweep did not see everything it probed: its step and the run say so
-			rs.end(ctx, stepKeyPorts, corerun.Partial, portsNote(st.Mode.Full, len(got), len(probed))+" "+cut)
+			rs.end(ctx, stepKeyPorts, corerun.Partial, portsNote(len(got))+" "+cut)
 			rs.problem(cut)
 		} else {
-			rs.end(ctx, stepKeyPorts, corerun.Done, portsNote(st.Mode.Full, len(got), len(probed)))
+			rs.end(ctx, stepKeyPorts, corerun.Done, portsNote(len(got)))
 		}
 		switch {
 		case noOpen:
@@ -597,7 +540,7 @@ func (s *Service) identifyIP(ctx context.Context, st ScanTarget, ip netip.Addr, 
 // (whatever came of the second); a scanner that runs the deep scan in one run gets ScanServices, as a scan that is not deep does.
 func (s *Service) scanServices(ctx context.Context, st ScanTarget, ip netip.Addr, runner []PortRow) (ServiceScan, bool, error) {
 	pf, ok := s.cfg.Services.(PortsFirstScanner)
-	if !st.Mode.Full || !ok {
+	if !ok {
 		res, err := s.cfg.Services.ScanServices(ctx, st, ip)
 		return res, false, err
 	}
@@ -620,9 +563,9 @@ func (s *Service) scanServices(ctx context.Context, st ScanTarget, ip netip.Addr
 	}
 	rs := runStepsOf(ctx)
 	if _, cut := sweepVerdict(runner, listedRows(ip.String(), open), ip.String(), found.Refused, nil); cut != "" {
-		rs.end(ctx, stepKeyPorts, corerun.Partial, portsNote(true, len(open), 0)+" "+cut)
+		rs.end(ctx, stepKeyPorts, corerun.Partial, portsNote(len(open))+" "+cut)
 	} else {
-		rs.end(ctx, stepKeyPorts, corerun.Done, portsNote(true, len(open), 0))
+		rs.end(ctx, stepKeyPorts, corerun.Done, portsNote(len(open)))
 	}
 	rs.start(ctx, stepKeyServices)
 	got, err := pf.ScanOpenServices(ctx, st, ip, open)
@@ -663,25 +606,8 @@ func (s *Service) identificationCut(ctx context.Context, ip netip.Addr, why stri
 	runStepsOf(ctx).problem(why)
 }
 
-// portsNote is what the port discovery found: open the open ports -sV read, of the probed ports the default scan probed.
-func portsNote(full bool, open, probed int) string {
-	if full || probed == 0 {
-		return plural(open, "open TCP port") + " found."
-	}
-	return fmt.Sprintf("%s found among the %s probed.", plural(open, "open TCP port"), plural(probed, "port"))
-}
-
-// answeredPorts is what of probed counts as checked for INV-22. Normally all of it. When the address answers on almost every port, the
-// scanner drops each port where -sV named no service (it may be the firewall answering), so such a port says nothing about a real
-// service there: only the fixed list (the runner TCP-connects it and reports what is open) and the ports whose service was kept count.
-func answeredPorts(probed []int, kept []ServiceRow, everywhere bool) []int {
-	if !everywhere {
-		return probed
-	}
-	return slices.DeleteFunc(slices.Clone(probed), func(p int) bool {
-		return !slices.Contains(commonports.Numbers(), p) && !slices.ContainsFunc(kept, func(r ServiceRow) bool { return r.Port == p })
-	})
-}
+// portsNote is what the port discovery found: the open ports -sV read.
+func portsNote(open int) string { return plural(open, "open TCP port") + " found." }
 
 // sanitizeProbed keeps the ports of a scanner's Probed that are TCP ports, ascending and distinct; nil when there is none.
 func sanitizeProbed(ports []int) []int {

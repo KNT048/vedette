@@ -149,10 +149,8 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 	if ctx.Err() != nil {
 		return activeCall{}, ctx.Err() // the run's end stops its step
 	}
-	if err != nil || !mode.Full {
-		if err != nil {
-			s.cfg.Log.ErrorContext(ctx, "exposure: reading the target before the active web scan failed", "target", st.Value, "error", err)
-		}
+	if err != nil {
+		s.cfg.Log.ErrorContext(ctx, "exposure: reading the target before the active web scan failed", "target", st.Value, "error", err)
 		return activeCall{line: notActiveTerms, stop: notActiveTerms}, nil
 	}
 	if !mode.WebActive { // the settings turned the active web scan off while the run ran
@@ -200,13 +198,10 @@ func (s *Service) webActive(ctx context.Context, st ScanTarget, c Content) (Cont
 			ahead[p.URL] = run
 		}
 	}
-	if st.Mode.Full && len(ahead) == 0 && s.skipIfGone(ctx, st, c, stepKeyZAPActive) { // the target stopped answering earlier in the run
+	if len(ahead) == 0 && s.skipIfGone(ctx, st, c, stepKeyZAPActive) { // the target stopped answering earlier in the run
 		return c, nil
 	}
 	switch {
-	case !st.Mode.Full: // a surface scan has no active pass (a typed IP without its live proof runs at that depth)
-		rs.skip(ctx, stepKeyZAPActive, "The active web scan runs only in a deep scan.")
-		return c, nil
 	case !st.Mode.WebActive: // the target's settings turned the active web scan off
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "web", Text: notActiveOff})
 		rs.skip(ctx, stepKeyZAPActive, notSettings)
@@ -466,7 +461,7 @@ func (s *Service) aheadCall(ctx context.Context, st, passive ScanTarget, page We
 	_, active := s.cfg.Web.(ActiveWebScanner)
 	_, logs := s.cfg.Probes.(WebProbeLog)
 	switch {
-	case !combined || !active || !logs, !st.Mode.Full, !st.Mode.WebActive, !s.webKeepsPaths(st), st.User == SystemUser, st.Skips(page.Port),
+	case !combined || !active || !logs, !st.Mode.WebActive, !s.webKeepsPaths(st), st.User == SystemUser, st.Skips(page.Port),
 		!at.IsZero() && s.clock().Sub(at)+CombinedScanTimeout > ActiveRunLimit: // the whole run, its passive part included, must fit
 		return activeCall{}, false, nil
 	}

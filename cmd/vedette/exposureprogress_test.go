@@ -91,27 +91,6 @@ func TestExposureFullCountsAllItsRunsAsOne(t *testing.T) {
 	}
 }
 
-func TestExposureBaselineCountsAllItsRunsAsOne(t *testing.T) {
-	t.Parallel()
-	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
-	a := f.scanner()
-	a.run = reportingRun(f)
-	w := &watchTracker{t: t, tr: progress.NewTracker(nil)}
-	second := ownJob("CVE-2019-19781")
-	second.Port = 18444
-	got, err := a.ScanTemplates(progress.WithSink(t.Context(), w), exposure.ScanTarget{ID: "t-1", User: "u-admin"}, ownPublicIP,
-		[]exposure.TemplateJob{ownJob("CVE-2018-13379"), second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(f.reqs) != 2 {
-		t.Fatalf("%d runs, want one a port", len(f.reqs))
-	}
-	if v := w.tr.View(); *v.Done != int64(len(got.Sent)) || *v.Total != int64(len(got.Sent)) || w.passes != 1 {
-		t.Fatalf("end of the step: %d of %d in %d passes, want %d, one pass", *v.Done, *v.Total, w.passes, len(got.Sent))
-	}
-}
-
 // Review r1 #2: a web port's starting total is the plan it can reach, not the cap: every template its technologies templates could
 // bring in (all of them matching), never less than what a real outcome chooses, and below exposure.FullTemplatesPerPort with the
 // committed pack (it was the cap: 4000 for a port that sends about 2200).

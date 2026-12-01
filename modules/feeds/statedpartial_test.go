@@ -3,6 +3,8 @@ package feeds
 import (
 	"strings"
 	"testing"
+
+	"github.com/knt048/vedette/core/productid"
 )
 
 // junosRecord is a CVE record of Juniper's own CNA with one Junos OS entry stating every unlisted version unaffected: a readable range,
@@ -141,4 +143,43 @@ func TestParseCVERecord_AnUntoldEntryMarksItsOwnContainer(t *testing.T) {
 			t.Errorf("%s: the CNA's rows state the rest unaffected %v, an unread row %v; want %v, %v (%+v)", c.name, told, unread, !c.marked, c.marked, vendorSpans(got.Ranges))
 		}
 	}
+}
+
+// A record may write one product under two identities (Juniper's entry in words, "Junos OS", beside one named by its CPE,
+// o:juniper:junos): an entry of either the reader leaves out marks the product, under that entry's own identity, even when the entry
+// keeps no row at all. Otherwise the other identity's rows would still read as the vendor's whole list.
+func TestParseCVERecord_ALeftOutEntryUnderAnotherIdentityMarksTheProduct(t *testing.T) {
+	t.Parallel()
+	base := `{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"unaffected","versions":[{"version":"22.4","lessThan":"22.4R3","status":"affected","versionType":"custom"}]}`
+	cpe := `"cpes":["cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*"],`
+	for _, c := range []struct {
+		name, entry string
+		marked      bool
+	}{
+		{"every entry kept", ``, false},
+		{"a CPE-named entry of an affected version that names none", `,{"vendor":"Juniper Networks","product":"Junos OS",` + cpe + `"defaultStatus":"unaffected","versions":[{"version":"unspecified","status":"affected"}]}`, true},
+		{"a CPE-named entry of unknown status", `,{"vendor":"Juniper Networks","product":"Junos OS",` + cpe + `"defaultStatus":"unaffected","versions":[{"version":"23.2","lessThan":"23.2R2","status":"unknown","versionType":"custom"}]}`, true},
+		{"a CPE-named entry whose every version is left out", `,{"vendor":"Juniper Networks","product":"Junos OS",` + cpe + `"defaultStatus":"unaffected","versions":[{"version":"23.2","lessThan":"23.2R2","lessThanOrEqual":"23.2R1","status":"affected","versionType":"custom"}]}`, true},
+		{"a CPE-named entry of more models than kept", `,{"vendor":"Juniper Networks","product":"Junos OS",` + cpe + `"defaultStatus":"affected","platforms":["` + strings.Repeat("X", 300) + `"],"versions":[{"version":"23.2R2","status":"unaffected","versionType":"custom"}]}`, true},
+	} {
+		got, err := ParseCVERecord(junosRecordWith(base+c.entry), "CVE-2026-1000")
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		unread := false
+		for _, r := range got.Ranges {
+			if p, ok := productid.ByRangeName(r.Part, r.Vendor, r.Product); ok && p.Key == productid.Key("Juniper", "Junos OS") && r.Unread() {
+				unread = true
+			}
+		}
+		if unread != c.marked {
+			t.Errorf("%s: an unread row of Junos OS %v, want %v (%+v)", c.name, unread, c.marked, got.Ranges)
+		}
+	}
+}
+
+// junosRecordWith is a CVE record of Juniper's own CNA with the CNA's affected entries given.
+func junosRecordWith(entries string) []byte {
+	return []byte(`{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"CVE-2026-1000","state":"PUBLISHED","assignerShortName":"juniper",` +
+		`"datePublished":"2026-11-01T10:00:00.000Z","dateUpdated":"2026-11-01T12:00:00.000Z"},"containers":{"cna":{"affected":[` + entries + `]}}}`)
 }

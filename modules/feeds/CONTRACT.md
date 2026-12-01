@@ -207,7 +207,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   counted), or whose record has an entry or container naming a product the reader cannot tell in the same container (every product of that
   container then, `markUnread`, as `markLost` does for generic rows; a third party's entry, such as an ADP's written with a CPE 2.2
   name, never marks the CNA's rows, whose list a complete reading rests on), keeps its other rows without a `defaultStatus` "unaffected", beside one row that states no
-  version (`UnreadNotation`, `Range.Unread`; not shown in the brief). A record's `versionType` never names one of the reader's marks
+  version (`UnreadNotation`, `Range.Unread`; not shown in the brief). For a product with a version scheme the unread row is written
+  under the identity of the entry left out (its words or its CPE name), also when that entry keeps no row or is a generic entry
+  whose versions were dropped, so a record that names the product twice (Juniper's "Junos OS" and o:juniper:junos) never leaves the
+  other identity's rows read as the vendor's whole list. A record's `versionType` never names one of the reader's marks
   ("unaffected", "unread", "record-text" read as "text": `markWords`): the match reads it as an unread row of the product's scheme
   (findings `SchemedRange.Unread`), so neither the matcher nor the closing gate takes the rest as the vendor's whole word, and the gate
   holds the pair (`row_unread`). `TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete`,

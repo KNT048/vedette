@@ -153,7 +153,8 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			}
 		}
 		for _, g := range groups {
-			if g.unusable || g.noRowPart || slices.ContainsFunc(g.entries, dropsVersion) {
+			dropped := g.noRowPart || slices.ContainsFunc(g.entries, dropsVersion) // an affected statement of the entry was left out
+			if g.unusable || dropped {
 				lost[lostKey(g.key[1], g.key[2])] = true
 			}
 			schemed := SchemeProduct(Range{Part: g.key[0], Vendor: g.key[1], Product: g.key[2]})
@@ -183,21 +184,28 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 					statedDropped++
 				}
 			}
+			// a product with a version scheme whose group left out an affected statement: one unread row under the group's own identity,
+			// also when the group keeps no row, so that the product's rows under another identity (a CPE-named entry beside one in words)
+			// are not read as the vendor's whole list either
+			unread := func() Range { return Range{VersionType: UnreadNotation, DefaultStatus: DefaultUnknown} }
 			switch {
 			case g.unusable:
 				skipped++
 				got, partial, ok := statedRows(g.entries, min(recordMaxStatedProduct, recordMaxStated-stated), schemed)
 				if !ok { // more rows than a product or the record may keep: none of the product's, counted
 					statedDropped++
+					if schemed {
+						own([]Range{unread()})
+					}
 					continue
 				}
-				if partial && len(got) > 0 { // an affected version left out: the rows kept are not the vendor's whole list
+				if partial && (len(got) > 0 || schemed) { // an affected version left out: the rows kept are not the vendor's whole list
 					for i := range got {
 						if got[i].DefaultStatus == DefaultUnaffected {
 							got[i].DefaultStatus = DefaultUnknown
 						}
 					}
-					got = append(got, Range{VersionType: UnreadNotation, DefaultStatus: DefaultUnknown})
+					got = append(got, unread())
 				}
 				stated += len(got)
 				unaffected()
@@ -205,9 +213,15 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 				continue
 			case len(g.rows) == 0:
 				unaffected()
+				if dropped && schemed {
+					own([]Range{unread()})
+				}
 				continue
 			}
 			unaffected()
+			if dropped && schemed {
+				own([]Range{unread()})
+			}
 			if !g.complete && g.noRowPart {
 				for i := range g.rows {
 					g.rows[i].DefaultStatus = DefaultUnknown

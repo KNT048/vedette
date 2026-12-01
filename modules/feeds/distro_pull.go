@@ -347,11 +347,11 @@ func (s *Service) buildDistro(ctx context.Context, src sourceRow, p pullPlan, de
 // distroFeeds are the feeds whose rows DistroFixes reads.
 var distroFeeds = map[string]bool{ubuntuOSVFeedID: true, ubuntuVEXFeedID: true, debianTrackerFeedID: true, alpineOSVFeedID: true}
 
-// distroCVEs lists the CVEs of the CISA list a distribution feed has rows for, sorted: the findings it may change (its tier rows
-// decide no finding).
+// distroCVEs lists the CVEs of the exploited lists (exploitedCVEsSQL) a distribution feed has rows for, sorted: the entries whose
+// pairs turning the feed on or off changes now (the catalogue's are read again by the whole pass, RangesUpdatedEvent.Catalogue).
 func distroCVEs(ctx context.Context, tx *sql.Tx, sourceID string) ([]string, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT cve FROM feeds_distro_fix WHERE source_id = ?1 UNION SELECT cve FROM feeds_distro_triage WHERE source_id = ?1
-INTERSECT SELECT cve FROM feeds_kev WHERE list = 'cisa' ORDER BY cve`, sourceID)
+INTERSECT `+exploitedCVEsSQL+` ORDER BY cve`, sourceID)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: distro: %w", err)
 	}
@@ -444,9 +444,14 @@ UNION ALL SELECT distro, release, package, cve, '`+DistroTriage+`', '', 0, '' FR
 	return changed, len(old) == 0 && len(rows) > 0, nil
 }
 
-// DistroFixes returns what the distributions say about the CVEs of the CISA list, by CVE, from the distribution feeds
-// that are on: a feed an admin turned off is not used, its rows stay until it is on again. The tier rows are
-// not read here: the KEV matcher sees exactly the rows it saw before them.
+// exploitedCVEsSQL is the CVEs of the exploited lists the match pass reads one entry for (KevVulns: the CISA list and VulnCheck KEV,
+// kevSources), the same set the entries' ranges are read for (KevAffected). Every reader of the distributions' word on those entries
+// reads this set: an entry without the distribution's rows leaves the distribution's own package of the CVE with no pair at all.
+const exploitedCVEsSQL = `SELECT k.cve FROM feeds_kev k WHERE ` + kevSources
+
+// DistroFixes returns what the distributions say about the CVEs of the exploited lists (exploitedCVEsSQL), by CVE, from the
+// distribution feeds that are on: a feed an admin turned off is not used, its rows stay until it is on again. A CVE on no exploited
+// list is read through DistroFixesFor: the entries of the lists carry only their own CVEs' rows.
 func (s *Store) DistroFixes(ctx context.Context) (map[string][]DistroFix, error) {
 	return s.distroFixes(ctx, "")
 }
@@ -649,7 +654,7 @@ UNION ALL SELECT source_id, distro, release, package, cve, '` + DistroTriage + `
 func (s *Store) distroFixes(ctx context.Context, cve string, only ...string) (map[string][]DistroFix, error) {
 	filter, args := onlyCVEs("d.cve", only)
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT d.distro, d.release, d.package, d.cve, d.status, d.fixed, d.pro, d.reason
-FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (SELECT cve FROM feeds_kev WHERE list = 'cisa')
+FROM (`+distroRowsSQL+`) d JOIN feeds_source s ON s.id = d.source_id WHERE s.enabled = 1 AND d.cve IN (`+exploitedCVEsSQL+`)
 AND (? = '' OR d.cve = ?)`+filter+` ORDER BY d.cve, d.distro, d.release, d.package, d.source_id`, append([]any{cve, cve}, args...)...)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: read distro: %w", err)

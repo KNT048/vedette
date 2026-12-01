@@ -92,6 +92,37 @@ const (
 	SchemeAPK     = "apk"     // apk's order (Alpine packages)
 )
 
+// vendorRelease reads text in a vendor's notation: a bound or release as the vendor writes it (a line's start included), else a release
+// as versionscheme writes it back with its build.
+func vendorRelease(sc *versionscheme.Scheme, text string) (versionscheme.Version, bool) {
+	if v, ok := sc.Parse(text); ok {
+		return v, true
+	}
+	return sc.Release(text)
+}
+
+// vendorText is v as a VersionSet of sc states it, when the notation reads it back as the same place (the same release, train, line start
+// and variant); false otherwise, and such a version is never stated in a proof.
+func vendorText(sc *versionscheme.Scheme, v versionscheme.Version) (string, bool) {
+	text := v.Label
+	if v.LineStart {
+		text = v.Train
+	}
+	for _, t := range []string{text, v.Display} {
+		if t == "" {
+			continue
+		}
+		back, ok := vendorRelease(sc, t)
+		if !ok || back.LineStart != v.LineStart || back.Train != v.Train || back.Patch != v.Patch {
+			continue
+		}
+		if c, ok := versionscheme.Compare(back, v); ok && c == 0 {
+			return t, true
+		}
+	}
+	return "", false
+}
+
 // Span is a version interval in a scheme: From included (excluded with FromExcl), To excluded (included with ToIncl); an empty bound is
 // open on that side.
 type Span struct {
@@ -413,15 +444,18 @@ func (r Span) contains(scheme, v string) Tri {
 }
 
 // compareIn orders a and b in scheme; false when either cannot be read in it. The generic scheme reads build and revision tails too
-// (compareBound): two builds of one release are not equal, and a tail it cannot order is unknown.
+// (compareBound): two builds of one release are not equal, and a tail it cannot order is unknown. A vendor's notation (a
+// core/versionscheme name: its versions as the vendor writes them, or as versionscheme writes them back with a build, Version.Label or
+// Display) reads b as the bound: a line's start only there, a patch build only where b states one (versionscheme.ComparePatch); two
+// variants never compare.
 func compareIn(scheme, a, b string) (int, bool) {
-	if sc, ok := versionscheme.Lookup(scheme); ok { // a vendor's notation (core/versionscheme): "java"
-		va, okA := sc.Parse(a)
-		vb, okB := sc.Parse(b)
-		if !okA || !okB || va.LineStart || vb.LineStart {
+	if sc, ok := versionscheme.Lookup(scheme); ok { // a vendor's notation (core/versionscheme): "java", "juniper-junos"
+		va, okA := vendorRelease(sc, a)
+		vb, okB := vendorRelease(sc, b)
+		if !okA || !okB || va.LineStart { // a line's start is a bound, never a version compared with one
 			return 0, false
 		}
-		return versionscheme.Compare(va, vb)
+		return versionscheme.ComparePatch(va, vb)
 	}
 	switch scheme {
 	case SchemeGeneric:

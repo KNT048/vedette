@@ -16,21 +16,26 @@ func vmwareToolsPC() Asset {
 
 var vmwareMultiCVEs = []string{"CVE-2020-3950", "CVE-2020-4006", "CVE-2022-22960"}
 
-// Only when NVD names none of the device's software of the vendor. A device that also has Fusion, which NVD names
-// for CVE-2020-3950 and whose version is outside its range, keeps the earlier behaviour: Tools is unlisted, nothing retires.
-func TestMultipleProducts_RetiresOnlyWhenNoSoftwareIsNamed(t *testing.T) {
+// A vendor-wide entry CISA added years ago whose NVD list names other products of the vendor: the time NVD's list had to follow the
+// advisory proves nothing about the products it leaves out. VMware Tools stays unlisted (no finding, no proof), whether or not the device
+// also has a product the list names, and the closing gate holds a finding of it with the products named (others_named).
+func TestMultipleProducts_AnOldEntryNeverClosesAProductItLeavesOut(t *testing.T) {
 	t.Parallel()
-	dev := vmwareToolsPC()
-	dev.Software = append(dev.Software, Software{ID: "s-fusion", Display: "VMware Fusion", Vendor: "VMware", Product: "Fusion", Version: "12.0.0", KevKeys: []string{"vmware|fusion"}})
 	multi := Vuln{CVE: "CVE-2020-3950", Vendor: "VMware", Product: "Multiple Products", DateAdded: t0.AddDate(-5, 0, 0), Affected: []Affected{
 		{CPE: "cpe:2.3:a:vmware:fusion:*:*:*:*:*:*:*:*", Range: VersionRange{StartIncl: "11.0.0", EndExcl: "11.5.2"}}}}
-	r := MatchAsset(dev, []Vuln{multi}, map[string]bool{multi.CVE: true}, t0)
-	if len(r.Unlisted) != 1 || len(r.Retired)+len(r.NotAffected)+len(r.Existing) != 0 {
-		t.Fatalf("%+v", r)
+	withFusion := vmwareToolsPC()
+	withFusion.Software = append(withFusion.Software, Software{ID: "s-fusion", Display: "VMware Fusion", Vendor: "VMware", Product: "Fusion", Version: "12.0.0", KevKeys: []string{"vmware|fusion"}})
+	for _, dev := range []Asset{vmwareToolsPC(), withFusion} {
+		r := MatchAsset(dev, []Vuln{multi}, map[string]bool{multi.CVE: true}, t0)
+		if len(r.Unlisted) != 1 || len(r.NotAffected)+len(r.Existing) != 0 {
+			t.Fatalf("%d rows: %+v", len(dev.Software), r)
+		}
 	}
-	multi.DateAdded = time.Time{} // a date Vedette could not read is never settled
-	if r := MatchAsset(vmwareToolsPC(), []Vuln{multi}, map[string]bool{multi.CVE: true}, t0); len(r.Unlisted) != 1 || len(r.Retired) != 0 {
-		t.Fatalf("no date: %+v", r)
+	dev := vmwareToolsPC()
+	s := dev.Software[0]
+	gs := gateStepsOf(dev, multi, nil, storedLine(s.ID), t0)
+	if would, cause, _ := gateWould(dev, s, rowInfo(s, dev), multi, gs); would != GateUndecided.String() || cause != CauseOthersNamed {
+		t.Errorf("gate %s (%s), want undecided (%s)", would, cause, CauseOthersNamed)
 	}
 }
 
@@ -73,14 +78,13 @@ func TestGolden_BoxOSRulesOutOverlayFS(t *testing.T) {
 
 // VMware Tools 13.0.10 gets nothing from the three "VMware Multiple Products" entries, whose real NVD
 // lists name Fusion, Horizon Client, Remote Console, Identity Manager, Workspace ONE Access, Cloud Foundation… but not
-// Tools. The entries are years old in KEV, so NVD's list is settled: the old open product findings the retired
-// vendor-wide rule made close by themselves at the first reconcile pass. A "Multiple Products" entry added 100 days ago
-// keeps its finding (open, medium, the note); a version finding and one a person reopened are never closed.
+// Tools. An open finding of any of them, whatever its age in KEV (one CISA added 100 days ago, years ago), its basis or a person's
+// reopening, is unlisted: no finding is made and none is proved not affected.
 func TestGolden_VMwareToolsMultipleProducts(t *testing.T) {
 	t.Parallel()
 	vulns := goldenVulns(t)
 	dev := vmwareToolsPC()
-	if r := MatchAsset(dev, vulns, nil, t0); len(r.New) != 0 || len(r.NeedVersion)+len(r.Unlisted)+len(r.Retired) != 0 {
+	if r := MatchAsset(dev, vulns, nil, t0); len(r.New) != 0 || len(r.NeedVersion)+len(r.Unlisted) != 0 {
 		t.Fatalf("VMware Tools 13.0.10: %+v", r)
 	}
 	// Three more entries with the real NVD list of CVE-2020-3950 (ids made up): one CISA added 100 days ago, one whose
@@ -101,17 +105,11 @@ func TestGolden_VMwareToolsMultipleProducts(t *testing.T) {
 		have[c] = true
 	}
 	r := MatchAsset(dev, vulns, have, t0)
-	var unlisted, retired []string
+	var unlisted []string
 	for _, m := range r.Unlisted {
 		unlisted = append(unlisted, m.CVE)
 	}
-	for _, m := range r.Retired {
-		retired = append(retired, m.CVE)
+	if len(unlisted) != len(all) || len(r.Existing)+len(r.NotAffected) != 0 {
+		t.Fatalf("unlisted %v, kept %+v, proved %+v", unlisted, r.Existing, r.NotAffected)
 	}
-	slices.Sort(unlisted)
-	if slices.Sort(retired); len(unlisted) != len(all) || !slices.Equal(retired, []string{"CVE-2020-3950", "CVE-2020-4006", version, reopened, "CVE-2022-22960"}) ||
-		len(r.Existing)+len(r.NotAffected) != 0 {
-		t.Fatalf("unlisted %v, retired %v, kept %+v, proved %+v", unlisted, retired, r.Existing, r.NotAffected)
-	}
-
 }

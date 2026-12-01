@@ -78,6 +78,67 @@ func TestDistroFixReachesFindings(t *testing.T) {
 	}
 }
 
+// End to end: an exploited CVE only VulnCheck KEV lists reaches a distribution's own package by the distribution's word, as one of the
+// CISA list does. Its list names another product than the line (another vendor) and its upstream range another release line than the
+// installed one; Debian's fixed build for the release above the installed build is a finding naming that fix, and Debian's
+// "affected, no fix yet" (unimportant) of another such CVE is a finding with no fix.
+func TestDistroWordReachesFindingsOfEveryExploitedList(t *testing.T) {
+	t.Parallel()
+	s := newStack(t)
+	ctx := t.Context()
+	const fixed, noFix = "CVE-2026-93201", "CVE-2026-93202"
+	now := store.FormatTS(time.Now().UTC())
+	err := s.d.DB.Write(ctx, func(tx *sql.Tx) error {
+		for _, cve := range []string{fixed, noFix} {
+			for _, q := range []struct {
+				sql  string
+				args []any
+			}{
+				{`INSERT INTO feeds_cve (cve, nvd_at, nvd_status, updated_at) VALUES (?1, ?2, 'Analyzed', ?2)`, []any{cve, now}},
+				{`INSERT INTO feeds_kev (cve, list, source_id, vendor, product, name, date_added, ransomware, updated_at) VALUES (?, 'vulncheck', 'vulncheck-kev', 'Globex', 'Widget Proxy', 'Globex Widget Proxy flaw', ?, 0, ?)`,
+					[]any{cve, time.Now().AddDate(0, 0, -2).Format(time.DateOnly), now}},
+				{`INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl) VALUES (?, 'nvd', 'a', 'globex', 'widget_proxy', 'cpe:2.3:a:globex:widget_proxy:*:*:*:*:*:*:*:*', '7.0', '', '', '7.2')`, []any{cve}},
+			} {
+				if _, err := tx.ExecContext(ctx, q.sql, q.args...); err != nil {
+					return err
+				}
+			}
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO feeds_distro_fix (source_id, distro, release, package, cve, status, fixed_version, reason) VALUES
+('debian-tracker', 'debian', '13', 'acme-widget', ?, 'fixed', '6.13-2+deb13u1', ''), ('debian-tracker', 'debian', '13', 'acme-widget', ?, 'open', NULL, 'unimportant')`, fixed, noFix)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.d.Inventory.EnsureBox(ctx, inventory.BoxInfo{Hostname: "proxy-01", OS: "Debian GNU/Linux 13 (trixie)"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := inventory.SoftwareItem{Display: "Widget", Vendor: "Acme", Product: "Widget", Version: "6.13", Confidence: 0.95, Packaged: true, PkgVersion: "6.13-2",
+		PkgSource: "acme-widget"}
+	if err := s.d.Inventory.UpsertSoftware(ctx, id, []inventory.SoftwareItem{it}, "osquery"); err != nil {
+		t.Fatal(err)
+	}
+	if err := findingsJobs(*s.d)[0].Run(ctx); err != nil {
+		t.Fatal(err)
+	}
+	recs, err := s.d.Findings.List(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]findings.Record{}
+	for _, r := range recs {
+		got[r.CVE] = r
+	}
+	if f, ok := got[fixed]; !ok || f.Status != findings.StatusConfirmed || f.Row.Fix.Version != "6.13-2+deb13u1" {
+		t.Errorf("Debian's fix of the VulnCheck CVE: %+v (found %v)", f, ok)
+	}
+	if f, ok := got[noFix]; !ok || f.Status != findings.StatusConfirmed || f.Row.Fix.Version != "" {
+		t.Errorf("Debian's no fix of the VulnCheck CVE: %+v (found %v)", f, ok)
+	}
+}
+
 // The dev box's kernel: Ubuntu lists its kernel CVEs under source package linux (the images come from linux-signed,
 // same version). With 7.0.0-30 running, the CVE fixed in 7.0.0-31.31 is a finding that names the fix and the one fixed in
 // 7.0.0-22.22 is not; once 7.0.0-43 is installed but before the reboot it stays (review H1 of #732); after the reboot to

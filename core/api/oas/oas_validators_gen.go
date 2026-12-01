@@ -56420,6 +56420,8 @@ func (s FindingsGetFindingsCoverageOKIdentityItemMethod) Validate() error {
 		return nil
 	case "record":
 		return nil
+	case "confirmed":
+		return nil
 	case "metadata":
 		return nil
 	case "ai":

@@ -87,11 +87,18 @@ type AIProduct struct {
 	CPE string `json:",omitempty"`
 	// Basis says which of the package's fields pointed at the vendor (an identity from metadata), "" otherwise.
 	Basis string `json:",omitempty"`
+	// Confirmed: a person confirmed the product for this line (an identity from metadata whose package reads as when they did,
+	// confirmidentity.go); its names are then the line's own, not weak. nil otherwise.
+	Confirmed *IdentityConfirmation `json:",omitempty"`
+	// meta is the hash of what an identity from metadata rests on (metaHash), "" for the AI's.
+	meta string
 }
 
-// method is the identity method of the choice: IdentityMetadata, IdentityAIFamily or IdentityAI.
+// method is the identity method of the choice: IdentityConfirmed, IdentityMetadata, IdentityAIFamily or IdentityAI.
 func (p *AIProduct) method() string {
 	switch {
+	case p.Confirmed != nil:
+		return IdentityConfirmed
 	case p.Method == IdentityMetadata:
 		return IdentityMetadata
 	case p.Family:
@@ -100,8 +107,8 @@ func (p *AIProduct) method() string {
 	return IdentityAI
 }
 
-// ids are the identities the matcher reads the chosen product by (marked weak): its names as a CPE's (unless it is a record key) and
-// as a CVE record's product key, and the names of its CPE when it has one.
+// ids are the identities the matcher reads the chosen product by (marked weak, unless a person confirmed it for the line): its names
+// as a CPE's (unless it is a record key) and as a CVE record's product key, and the names of its CPE when it has one.
 func (p *AIProduct) ids() []identity {
 	if p == nil || p.Family {
 		return nil
@@ -110,12 +117,13 @@ func (p *AIProduct) ids() []identity {
 	if v == "" || pr == "" {
 		return nil
 	}
-	out := []identity{{vendor: v, product: pr, record: true, weak: true}}
+	weak := p.Confirmed == nil
+	out := []identity{{vendor: v, product: pr, record: true, weak: weak}}
 	if !p.Record {
-		out = append(out, identity{vendor: v, product: pr, weak: true})
+		out = append(out, identity{vendor: v, product: pr, weak: weak})
 	}
 	if cv, cp, ok := cpeVendorProduct(p.CPE); ok {
-		if id := (identity{vendor: productid.Norm(cv), product: productid.Norm(cp), weak: true}); id.ok() && !slices.Contains(out, id) {
+		if id := (identity{vendor: productid.Norm(cv), product: productid.Norm(cp), weak: weak}); id.ok() && !slices.Contains(out, id) {
 			out = append(out, id)
 		}
 	}
@@ -124,8 +132,12 @@ func (p *AIProduct) ids() []identity {
 
 // note is the identity a finding opened through the product rests on (Evidence.Identity).
 func (p *AIProduct) note() *IdentityNote {
-	return &IdentityNote{Method: cmpNonEmpty(p.Method, IdentityAI), Vendor: p.Vendor, Product: p.Product, Title: p.Title, Publisher: p.Publisher,
+	n := &IdentityNote{Method: cmpNonEmpty(p.Method, IdentityAI), Vendor: p.Vendor, Product: p.Product, Title: p.Title, Publisher: p.Publisher,
 		Name: p.Name, Basis: p.Basis}
+	if c := p.Confirmed; c != nil {
+		n.ConfirmedBy, n.ConfirmedAt = c.By, c.At
+	}
+	return n
 }
 
 // Identifier is what the identification needs from outside findings (the binary's adapter over feeds and the ai module). nil: no
@@ -197,6 +209,7 @@ type identities struct {
 	ai         map[nameKey]identityRow
 	rejected   map[nameKey]map[string]bool   // CatalogueProduct.key
 	rejectedBy map[nameKey]map[string]string // CatalogueProduct.key -> the person who rejected it
+	confirmed  map[string]confirmedRow       // a person's confirmation of a line's metadata identity, by line (confirmidentity.go)
 }
 
 // identityCache keeps fnd_identity in memory between its writes (every write goes through this service and drops it).
@@ -248,6 +261,9 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("findings: reading identities: %w", err)
 	}
+	if out.confirmed, err = readConfirmed(ctx, s.cfg.DB.Reader()); err != nil {
+		return nil, err
+	}
 	s.idCache.have = out
 	return out, nil
 }
@@ -295,7 +311,10 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 		return err
 	}
 	for i := range sws {
-		if sws[i].AIProduct != nil {
+		if p := sws[i].AIProduct; p != nil {
+			if c, ok := ids.confirmed[sws[i].ID]; ok && p.meta != "" && c.meta == p.meta { // confirmed, and the package reads as then
+				p.Confirmed = &IdentityConfirmation{By: c.by, At: c.at}
+			}
 			continue // its metadata names its product: the AI is not asked about it
 		}
 		if p := ids.aiProductOf(sws[i], a.OS); p != nil {
@@ -704,6 +723,10 @@ func (s *Service) RejectIdentity(ctx context.Context, findingID, user string) er
 			clipRunes(cmpNonEmpty(r.Title, n.Title), 200), user, store.FormatTS(now))
 		if err != nil {
 			return fmt.Errorf("findings: storing a rejected identity: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM fnd_identity_confirmed WHERE publisher = ? AND name = ? AND vendor = ? AND product = ?`,
+			n.Publisher, n.Name, n.Vendor, n.Product); err != nil { // the person's latest word wins over a confirmation
+			return fmt.Errorf("findings: dropping a confirmed identity: %w", err)
 		}
 		if added, _ := res.RowsAffected(); added == 0 {
 			return nil // rejected before: nothing changes

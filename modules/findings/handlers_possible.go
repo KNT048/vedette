@@ -135,6 +135,31 @@ func (h *FindingHandlers) FindingsPostFindingsIDIdentityReject(ctx context.Conte
 	return &oas.FindingsPostFindingsIDIdentityRejectOK{Ok: true}, nil
 }
 
+// FindingsPostFindingsIDIdentityConfirm implements findings_post_findings_id_identity_confirm: a person's "Confirm product" on a
+// finding its package metadata opened.
+func (h *FindingHandlers) FindingsPostFindingsIDIdentityConfirm(ctx context.Context, params oas.FindingsPostFindingsIDIdentityConfirmParams) (*oas.FindingsPostFindingsIDIdentityConfirmOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if err := h.svc.ConfirmIdentity(ctx, params.ID, p.Email); err != nil {
+		return nil, ToAPIError(err)
+	}
+	return &oas.FindingsPostFindingsIDIdentityConfirmOK{Ok: true}, nil
+}
+
+// FindingsPostFindingsIDIdentityUnconfirm implements findings_post_findings_id_identity_unconfirm: Undo of Confirm product.
+func (h *FindingHandlers) FindingsPostFindingsIDIdentityUnconfirm(ctx context.Context, params oas.FindingsPostFindingsIDIdentityUnconfirmParams) (*oas.FindingsPostFindingsIDIdentityUnconfirmOK, error) {
+	p, ok := server.PrincipalFrom(ctx)
+	if !ok {
+		return nil, apierr.Unauthenticated()
+	}
+	if err := h.svc.UnconfirmIdentity(ctx, params.ID, p.Email); err != nil {
+		return nil, ToAPIError(err)
+	}
+	return &oas.FindingsPostFindingsIDIdentityUnconfirmOK{Ok: true}, nil
+}
+
 // FindingsGetFindingsReview implements findings_get_findings_review: the AI's "not affected" answers waiting for a person.
 func (h *FindingHandlers) FindingsGetFindingsReview(ctx context.Context, p oas.FindingsGetFindingsReviewParams) (*oas.FindingsGetFindingsReviewOK, error) {
 	f := ReviewFilter{Device: p.Device.Or(""), Software: p.Software.Or(""), Q: p.Q.Or("")}

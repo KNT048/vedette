@@ -69,7 +69,8 @@ type anchor struct {
 func (s *Service) anchorsOf(ctx context.Context, device string) (map[[2]string]anchor, error) {
 	rows, err := s.rd(ctx).QueryContext(ctx, `SELECT id, asset_id, software_id, cve, fix_kind, ifnull(fix_version, ''), ifnull(fix_ref, ''),
 		fix_channel, fix_key, urgency FROM fnd_finding WHERE state = 'open' AND software_id IS NOT NULL AND `+eqOrAll("asset_id", "?1", device)+`
-		AND range_origin <> ?2 AND ifnull(json_extract(evidence, '$.identity.method'), '') NOT IN (?3, ?4)`, device, RangeAIRead, IdentityAI, IdentityMetadata)
+		AND range_origin <> ?2 AND (ifnull(json_extract(evidence, '$.identity.method'), '') NOT IN (?3, ?4) OR json_extract(evidence, '$.identity.confirmed_by') IS NOT NULL)`,
+		device, RangeAIRead, IdentityAI, IdentityMetadata)
 	if err != nil {
 		return nil, fmt.Errorf("findings: reading the anchors of deferred CVEs: %w", err)
 	}

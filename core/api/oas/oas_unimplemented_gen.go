@@ -2267,6 +2267,22 @@ func (UnimplementedHandler) FindingsPostFindingsIDApplied(ctx context.Context, r
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsPostFindingsIDIdentityConfirm implements findings_post_findings_id_identity_confirm operation.
+//
+// Confirm product: the software line of a finding its package metadata opened is the product the
+// metadata names. Stored for that one line, pinned to what its package metadata says now (any later
+// change of it and the confirmation no longer applies); the product is then the line's own, so the
+// vendor's data decides its CVEs both ways (an exploited CVE whose affected releases start above the
+// version still closes only on a person's answer). The device is matched again at once. A second click
+// changes nothing. 404 not_found when the finding does not rest on a metadata identity (the AI's
+// choice is never confirmed); 409 identity_changed when the line no longer gives that product. Audit
+// findings.metadata_identity_confirmed.
+//
+// POST /findings/{id}/identity/confirm
+func (UnimplementedHandler) FindingsPostFindingsIDIdentityConfirm(ctx context.Context, params FindingsPostFindingsIDIdentityConfirmParams) (r *FindingsPostFindingsIDIdentityConfirmOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FindingsPostFindingsIDIdentityReject implements findings_post_findings_id_identity_reject operation.
 //
 // Not this product: the software of a finding opened through a chosen product (the AI's
@@ -2278,6 +2294,18 @@ func (UnimplementedHandler) FindingsPostFindingsIDApplied(ctx context.Context, r
 //
 // POST /findings/{id}/identity/reject
 func (UnimplementedHandler) FindingsPostFindingsIDIdentityReject(ctx context.Context, params FindingsPostFindingsIDIdentityRejectParams) (r *FindingsPostFindingsIDIdentityRejectOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// FindingsPostFindingsIDIdentityUnconfirm implements findings_post_findings_id_identity_unconfirm operation.
+//
+// Undo Confirm product: the confirmation of the finding's software line is removed and the device is
+// matched again at once; the metadata identity is weak again. A line with no confirmation changes
+// nothing. 404 not_found when the finding does not rest on a metadata identity. Audit
+// findings.metadata_identity_unconfirmed.
+//
+// POST /findings/{id}/identity/unconfirm
+func (UnimplementedHandler) FindingsPostFindingsIDIdentityUnconfirm(ctx context.Context, params FindingsPostFindingsIDIdentityUnconfirmParams) (r *FindingsPostFindingsIDIdentityUnconfirmOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

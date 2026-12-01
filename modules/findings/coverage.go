@@ -36,11 +36,12 @@ const (
 	IdentityRecord    = "record"    // its own vendor and product name the product of a CVE record or NVD row it is matched to
 	IdentityNone      = "none"      // nothing in the catalogue is matched to it
 	// IdentityMetadata (metaidentity.go): its package metadata points at one vendor whose own product its package name spells.
+	// IdentityConfirmed (confirmidentity.go): a person confirmed that product for the line, and its package reads as it did then.
 	// IdentityAI (aiidentity.go): the customer's AI chose its product among the catalogue's.
 )
 
 // IdentityMethods lists the identity methods, in the order the coverage shows them.
-var IdentityMethods = []string{IdentityStated, IdentityCatalogue, IdentityRecord, IdentityMetadata, IdentityAI, IdentityAIFamily, IdentityNone}
+var IdentityMethods = []string{IdentityStated, IdentityCatalogue, IdentityRecord, IdentityConfirmed, IdentityMetadata, IdentityAI, IdentityAIFamily, IdentityNone}
 
 // CoveragePlatformList was the source of a "not affected" the platform list decided (content/catalog/platform-limits.json, hand data).
 // The list no longer decides any pair (it asks); the name stays only for coverage rows stored before.
@@ -482,7 +483,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 		d.lines++
 		m := identityOf(s, dm.infos[i], linked[storedLine(s.ID)])
 		d.identity[m]++
-		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily || m == IdentityMetadata) {
+		if p := s.AIProduct; p != nil && (m == IdentityAI || m == IdentityAIFamily || m == IdentityMetadata || m == IdentityConfirmed) {
 			if d.byAI == nil {
 				d.byAI = map[nameKey]bool{}
 			}

@@ -121,7 +121,7 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		Decided: []CoverageSource{{By: RangeCNA, Affected: 1, NotAffected: 1}, {By: RangeNVD, Affected: 1, NotAffected: 1}},
 		Possible: []CoverageCause{{Cause: CauseNeedsReading, Count: 2, Details: []CoverageDetail{{Detail: UndecidedNoRanges, Count: 1},
 			{Detail: UndecidedThirdPartyBuild, Count: 1}}}, unproved},
-		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 7}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 1}}, NoFix: []CoverageNoFix{},
+		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 7}, {IdentityConfirmed, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 1}}, NoFix: []CoverageNoFix{},
 		Unjudged:     &CoverageUnjudged{Installations: len(cases), Causes: []CoverageUnjudgedCause{{Cause: UnjudgedIdentityNone, Installations: 1}}, Named: []CoverageNamed{}},
 		DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}}
 	checkCoverage(t, e.svc, want)
@@ -161,7 +161,7 @@ func TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue(t *te
 		t.Fatal(err)
 	}
 	checkCoverage(t, e.svc, Coverage{Decided: []CoverageSource{}, Possible: []CoverageCause{},
-		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 0}}, NoFix: []CoverageNoFix{},
+		Identity: []CoverageMethod{{IdentityStated, 0}, {IdentityCatalogue, 0}, {IdentityRecord, 0}, {IdentityConfirmed, 0}, {IdentityMetadata, 0}, {IdentityAI, 0}, {IdentityAIFamily, 0}, {IdentityNone, 0}}, NoFix: []CoverageNoFix{},
 		Unjudged: &CoverageUnjudged{Causes: []CoverageUnjudgedCause{}, Named: []CoverageNamed{}}, DistroMissed: &CoverageDistroMissed{Packages: []CoverageMissedPackage{}}})
 }
 

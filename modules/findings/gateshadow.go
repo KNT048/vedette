@@ -12,6 +12,8 @@ import (
 
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
+	"github.com/knt048/vedette/core/winrel"
 )
 
 // What the closing gate reads from the matcher. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or
@@ -68,7 +70,12 @@ type gateShadow struct {
 	products []ProductRef
 	line     string
 	ver      string
-	scheme   string // the scheme ver is read in; "" for SchemeGeneric
+	// scheme is the scheme ver is written in, "" for the generic one (a vendor's notation: a core/versionscheme name).
+	scheme string
+	// stop is the cause the gate names when nothing the step states proves the pair (a step whose data states no proof of this
+	// installation: a sibling release's rows, a convention for lines a source does not list, hardware read from a model's name); "" for
+	// no_proof.
+	stop GateCause
 }
 
 // ShadowGate switches the closing gate's report on or off for the next passes: with it on, the pass keeps the gate's answers in memory
@@ -94,7 +101,7 @@ func (d *devMatch) shadowGate() {
 // The shadows of the steps that state nothing are the same for every pair.
 var stopShadows = func() map[string]*gateShadow {
 	m := map[string]*gateShadow{}
-	for _, p := range []string{prodOtherSeries, prodPlatformList, prodOthersOnly, prodRuledOutNoProof, prodWindowsSibling, prodEveryReading} {
+	for _, p := range []string{prodOtherSeries, prodPlatformList, prodOthersOnly, prodRuledOutNoProof, prodEveryReading} {
 		m[p] = &gateShadow{producer: p}
 	}
 	m[prodEdgeLegacy] = &gateShadow{producer: prodEdgeLegacy, identity: true}
@@ -280,14 +287,6 @@ func asRead(producer string, k ProofKind, f Format, v Vuln, in swInfo, ver strin
 		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Versions: vs, Platform: PlatformSet{Any: true}}}
 }
 
-// rowsFormat is the format of v's rows: NVD's CPE configurations, or the CNA's CVE record.
-func rowsFormat(origin string) Format {
-	if origin == RangeNVD || origin == "" {
-		return FormatNVDCPE
-	}
-	return FormatCVE5
-}
-
 // shadowPlatformFixed is the platform list's distribution step: the distribution's fix of its branch that proved it (ps), as the
 // distribution's data states it: its package (the platform list names which one the product is: an identity step, recorded as a name
 // of the line), that branch's own build, from the fixed release on.
@@ -311,18 +310,7 @@ func shadowSchemed(v Vuln, in swInfo, lr lineRead, sr schemeRead) *gateShadow {
 	if lr.decides() {
 		return shadowLine(v, in, lr)
 	}
-	f := rowsFormat(sr.origin)
-	switch {
-	case sr.before != nil:
-		return &gateShadow{producer: prodSchemeBefore, proofs: []Proof{asRead(prodSchemeBefore, ProofBeforeIntroduced, f, v, in, in.ver)}}
-	case len(sr.elsewhere) > 0:
-		p := asRead(prodSchemeElsewhere, ProofOtherHardware, f, v, in, in.ver)
-		p.Scope.Platform = PlatformSet{Hardware: sr.elsewhere, Except: true}
-		return &gateShadow{producer: prodSchemeElsewhere, proofs: []Proof{p}}
-	case sr.stated:
-		return &gateShadow{producer: prodSchemeStated, proofs: []Proof{asRead(prodSchemeStated, ProofStatedUnaffected, f, v, in, in.ver)}}
-	}
-	return &gateShadow{producer: prodSchemeFixed, proofs: []Proof{asRead(prodSchemeFixed, ProofFixedAt, f, v, in, in.ver)}}
+	return shadowScheme(v, in, sr)
 }
 
 // shadowLine is a vendor's release-line statement as a proof about the line it names: a fix, a last affected release or an
@@ -335,8 +323,8 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	base := Proof{CVE: v.CVE, Says: SaysNotAffected, Src: ProofSource{Format: FormatLineSource, Ref: lr.cover.Ref},
 		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}}}
 	switch {
-	case lr.convention:
-		g.producer = prodLineConvention
+	case lr.convention: // the source's rule for lines it does not list: no document states it about this line
+		g.producer, g.stop = prodLineConvention, CauseLineNotStated
 		return g
 	case lr.verdict == lineUnaffected:
 		g.producer = prodLineUnaffected
@@ -344,6 +332,9 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	default:
 		g.producer = prodLineFixed
 		vs := VersionSet{Scheme: SchemeGeneric, Lines: []string{lr.line}}
+		if lineInScheme(lr) { // the version and the row's bound both read in the product's scheme, as lineContains compared them
+			vs.Scheme, g.scheme = lr.product.Scheme, lr.product.Scheme
+		}
 		switch {
 		case lr.row.Introduced != "" && (VersionRange{EndExcl: lr.row.Introduced}).Contains(lr.ver) == Yes:
 			base.Kind, vs.Ranges = ProofBeforeIntroduced, []Span{{To: lr.row.Introduced}}
@@ -359,6 +350,21 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	return g
 }
 
+// lineInScheme says the version and every bound of the deciding row read in the product's version scheme (the matcher compared them
+// there, lineContains): the gate then states and compares them in that notation.
+func lineInScheme(lr lineRead) bool {
+	sc, ok := versionscheme.Lookup(lr.product.Scheme)
+	if !ok || lr.product.Scheme == "" {
+		return false
+	}
+	for _, x := range []string{lr.ver, lr.row.Fixed, lr.row.LastAffected, lr.row.Introduced} {
+		if _, ok := sc.Parse(x); x != "" && !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data or a sibling release's,
 // every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
 func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agreed bool, agreedBy *Proof) *gateShadow {
@@ -370,7 +376,7 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 	case proof == proofRelease:
 		return &gateShadow{producer: prodWindowsRelease, proofs: []Proof{asRead(prodWindowsRelease, ProofFixedAt, FormatMSRelease, v, in, in.ver)}}
 	case via:
-		return shadowStop(in, prodWindowsSibling)
+		return shadowSibling(in, v)
 	case v.RangesFrom == RangesCVEOrgPartial:
 		g := &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
 		after, products := lineAfterFix(in, v, key)
@@ -378,6 +384,89 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 		return g
 	}
 	return rangeProofs(in, v, key)
+}
+
+// shadowSibling is a "not affected" the rows of a sibling Windows release decided (windowsDecide's via: one code base, NVD lists the
+// sibling and not the device's release). NVD states the fix of the sibling's build only, so the gate reads it for the device's release
+// only where Microsoft's release information names one update for both builds: the same KB at the same revision, at or past the
+// sibling's fix. That update is the device's release's own cumulative update and carries what it carries on the sibling's build, so the
+// proof is a fix of the device's release from that revision on (on the row's target when the row pins one). Every sibling row the match
+// read for the device must have such an update; else nothing is proved and the pair stays undecided with line_not_stated (the rows
+// name another release).
+func shadowSibling(in swInfo, v Vuln) *gateShadow {
+	if !in.shadow {
+		return nil
+	}
+	g := &gateShadow{producer: prodWindowsSibling, stop: CauseLineNotStated}
+	d, ok := winDevice(in)
+	if !ok || d.rel.Server {
+		return g
+	}
+	var proofs []Proof
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil || c.Part.Kind == NA {
+			continue
+		}
+		l, isWin := winListedOf(c)
+		if !isWin || l.server || l.build == 0 || l.build == d.rel.Build || !d.sameLine(l.build) {
+			continue // not a sibling's row
+		}
+		plat := PlatformSet{Any: true}
+		if tgt, lit := c.TargetHW.Literal(); c.TargetHW.Kind == Value && lit {
+			if d.target != "" && tgt != d.target {
+				continue // another target's row: the match did not read it for this device
+			}
+			plat = PlatformSet{Arch: []string{tgt}}
+		}
+		p, ok := sharedUpdateFix(c, af.Range, d, v.CVE)
+		if !ok {
+			return g
+		}
+		p.Scope.Platform = plat
+		proofs = append(proofs, p)
+	}
+	g.proofs = proofs
+	return g
+}
+
+// sharedUpdateFix is the fix NVD states in a sibling's row (c, r: an excluded end at a build of the device's line, nothing else pinned)
+// as a fix of the device's release: from the first update Microsoft's release information lists for both builds at the same revision
+// with the same KB, at or past the row's fixed revision. false when the row states no such fix or no such update is listed.
+func sharedUpdateFix(c CPE, r VersionRange, d winDev, cve string) (Proof, bool) {
+	if c.Version.Kind != Any || !winUnpinned(c, d) || r.EndIncl != "" {
+		return Proof{}, false
+	}
+	m := winBoundRE.FindStringSubmatch(r.EndExcl)
+	if m == nil {
+		return Proof{}, false
+	}
+	build, _ := strconv.Atoi(m[1])
+	fix, _ := strconv.Atoi(m[2])
+	if build == d.rel.Build || !d.sameLine(build) || fix <= 0 {
+		return Proof{}, false
+	}
+	for _, s := range []string{r.StartIncl, r.StartExcl} {
+		if sm := winBoundRE.FindStringSubmatch(s); s != "" && (sm == nil || sm[1] != m[1]) {
+			return Proof{}, false
+		}
+	}
+	sib := map[int]string{}
+	for _, u := range winrel.Updates(build, false) {
+		sib[u.Rev] = u.KB
+	}
+	for _, u := range winrel.Updates(d.rel.Build, false) { // oldest first
+		if u.Rev < fix || u.KB == "" || sib[u.Rev] != u.KB {
+			continue
+		}
+		from := fmt.Sprintf("10.0.%d.%d", d.rel.Build, u.Rev)
+		return Proof{Kind: ProofFixedAt, CVE: cve, Says: SaysNotAffected, Producer: prodWindowsSibling,
+			Src: ProofSource{Format: FormatMSRelease, Publisher: "Microsoft", Ref: u.KB},
+			Scope: Scope{Product: ProductRef{Vendor: "microsoft", Product: d.rel.Product}, Origin: OriginSet{Upstream: true},
+				Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: from}}}},
+			Note: fmt.Sprintf("NVD states the fix in %s; Microsoft lists %s as 10.0.%d.%d and %s", r.EndExcl, u.KB, build, u.Rev, from)}, true
+	}
+	return Proof{}, false
 }
 
 // shadowReadings is a "not affected" every reading of the record gave (everyReading): the gate reads the statement the readings rest on
@@ -1191,6 +1280,8 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	}
 	if in.install.archReported { // the architecture the device's agent reports for the line (its name, a 32-bit system)
 		out.Platform.Arch = in.install.arch
+	} else if d, ok := winDevice(in); ok && d.target != "" { // a Windows release row: the target its agent's CPE states
+		out.Platform.Arch = d.target
 	}
 	for _, g := range gs {
 		out.Product = append(out.Product, g.products...)
@@ -1225,6 +1316,14 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 		bl = append(bl, g.blockers...)
 	}
 	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.exploited())
+	if d.State == GateUndecided && d.Cause == CauseNoProof {
+		for _, g := range gs {
+			if g.stop != "" {
+				d.Cause = g.stop
+				break
+			}
+		}
+	}
 	return d.State.String(), d.Cause, gs[0].producer
 }
 

@@ -1,7 +1,6 @@
 package findings
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,7 +14,9 @@ import (
 // 15 January 2020 (version 79 and later, NVD product microsoft:edge_chromium). CISA's "Microsoft | Edge" entries from before that day
 // (CVE-2016-7200, CVE-2016-7201: Chakra, Edge Legacy's script engine) are about the first; NVD lists them as microsoft:edge with no
 // version ("-"). An agent reports the browser installed today as "Microsoft Edge 157.0.4341.46", a Chromium version, and the matcher
-// could only say it cannot compare. Such an entry is proved not to apply to a Chromium Edge row when all of this holds:
+// could only say it cannot compare. Such an entry is about another product than a Chromium Edge row (an identity rule, not a proof
+// that the row is not affected: the entry does not reach the row, and the closing gate holds an open finding of it with cause
+// identity_rule) when all of this holds:
 //   - the row's version is a Chromium Edge build: four numbers, the first 79 or more (EdgeHTML's app versions are 20 to 44);
 //   - NVD lists the CVE for microsoft:edge, and every Microsoft Edge entry of the list is Edge Legacy: no version, or a version or
 //     range end before 79 (an edge_chromium entry, a "*" with no range, or a bound Vedette cannot read keeps the finding);
@@ -67,27 +68,27 @@ func edgeMajor(v string) (int, bool) {
 	return n, err == nil && n >= 0
 }
 
-// edgeLegacyOnly says whether the CVE is about Edge Legacy only and the row is a Chromium Edge build. why names the proof for
-// the page.
-func edgeLegacyOnly(s Software, in swInfo, v Vuln) (why string, out bool) {
+// edgeLegacyOnly says whether the CVE is about Edge Legacy only and the row is a Chromium Edge build on a device where Edge Legacy cannot
+// be left beside it.
+func edgeLegacyOnly(in swInfo, v Vuln) bool {
 	if productid.Key(v.Vendor, v.Product) != "microsoft|edge" {
-		return "", false
+		return false
 	}
 	m := chromiumVersion.FindStringSubmatch(strings.TrimSpace(in.ver))
 	if m == nil {
-		return "", false
+		return false
 	}
 	if major, _ := strconv.Atoi(m[1]); major < chromiumEdgeFirst {
-		return "", false
+		return false
 	}
 	if !v.Published.IsZero() && !v.Published.Before(chromiumEdgeGA) || v.Published.IsZero() && (cveYear(v.CVE) == 0 || cveYear(v.CVE) > 2018) {
-		return "", false
+		return false
 	}
 	legacy := 0
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil {
-			return "", false // an entry Vedette cannot read might be the Chromium one
+			return false // an entry Vedette cannot read might be the Chromium one
 		}
 		vendor, _ := c.Vendor.Literal()
 		product, _ := c.Product.Literal()
@@ -95,31 +96,26 @@ func edgeLegacyOnly(s Software, in swInfo, v Vuln) (why string, out bool) {
 			continue // another product of the list (Windows, ChakraCore): not a Microsoft Edge entry
 		}
 		if productid.Norm(product) != "edge" || !edgeLegacyEntry(c, af.Range) {
-			return "", false
+			return false
 		}
 		legacy++
 	}
 	if legacy == 0 {
-		return "", false
+		return false
 	}
 	h := in.edgeHost
-	after := ""
-	switch {
-	case len(h.win10) > 0:
+	if len(h.win10) > 0 {
 		if v.Published.IsZero() {
-			return "", false // no month to compare the Windows 10 build with
+			return false // no month to compare the Windows 10 build with
 		}
 		for _, w := range h.win10 {
 			if w.month == 0 || w.month <= monthKeyOf(v.Published) {
-				return "", false
+				return false // Edge Legacy may still be on it, unpatched
 			}
 		}
-		after = fmt.Sprintf(" Its %s build carries Microsoft's monthly update of %s, after the CVE, which fixed Edge Legacy on Windows 10.", h.win10[0].display, h.win10[0].month)
-	case !h.other:
-		return "", false // the device's system is not known: Edge Legacy may still be on it
+		return true // a Windows 10 build that carries Microsoft's monthly update of a month after the CVE, which fixed Edge Legacy
 	}
-	return fmt.Sprintf("NVD lists %s only for Microsoft Edge Legacy, the EdgeHTML browser built into Windows 10 (NVD microsoft:edge, versions before 79), and the CVE was published before Microsoft released the Chromium-based Edge in January 2020; this device's %s %s is the Chromium-based Edge, which does not contain that code.%s",
-		v.CVE, clean(s.Display), clean(in.ver), after), true
+	return h.other // false: the device's system is not known, Edge Legacy may still be on it
 }
 
 // edgeHost is what the device's own system says about Edge Legacy: other when it runs one that never shipped it (a Windows

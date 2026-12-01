@@ -2,6 +2,8 @@ package findings
 
 import (
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -261,12 +263,19 @@ func TestGateShadow_AFixHoldsOnItsOwnLine(t *testing.T) {
 	} {
 		a := Asset{ID: "a-1", Name: "srv01", Software: []Software{{ID: "s-search", Display: "Acme Search Server", Vendor: "Acme", Product: "Search Server",
 			Version: c.version, Source: "agent", CPE: "cpe:2.3:a:acme:search_server:" + c.version + ":*:*:*:*:*:*:*"}}}
-		v := Vuln{CVE: "CVE-2026-1002", NVDAnswered: true, Origin: RangeNVD, Affected: c.rows}
-		in := swInfoOn(a.Software[0], a)
-		g := rangeProofs(in, v, keyIDs(v))
-		would, cause, _ := gateWould(a, a.Software[0], in, v, []*gateShadow{g})
-		if would != c.would || cause != c.cause {
-			t.Errorf("%s (%s): gate %s (%s), want %s (%s)", c.name, c.version, would, cause, c.would, c.cause)
+		// the same rows with the product's release lines named by their major (endoflife.date's "16", "153"), then by their first two
+		// numbers ("11.2"): a line the data names proves no more than the rows hold here (sameLineFix)
+		for _, named := range []struct {
+			by    string
+			lines []ProductReleases
+		}{{"no release-line data", nil}, {"lines named by major", searchLines(c.version, c.rows, 1)}, {"lines named by two numbers", searchLines(c.version, c.rows, 2)}} {
+			v := Vuln{CVE: "CVE-2026-1002", NVDAnswered: true, Origin: RangeNVD, Affected: c.rows, Releases: named.lines}
+			in := swInfoOn(a.Software[0], a)
+			g := rangeProofs(in, v, keyIDs(v))
+			would, cause, by := gateWould(a, a.Software[0], in, v, []*gateShadow{g})
+			if would != c.would || cause != c.cause {
+				t.Errorf("%s (%s), %s: gate %s (%s) by %s, want %s (%s)", c.name, c.version, named.by, would, cause, by, c.would, c.cause)
+			}
 		}
 	}
 	if got := fixEnd("8.19.19", []string{"9.3.0", "next"}, true, false); got != "8.20" {
@@ -427,4 +436,33 @@ func TestGateShadow_PlatformFixIsTheBranchsStatedFix(t *testing.T) {
 	if would, cause, _ := gateWould(a, row, rowInfo(row, a), v, gs); would != GateNotAffected.String() {
 		t.Errorf("gate %s (%s), want not affected", would, cause)
 	}
+}
+
+// searchLines names the release lines of the version and of every row's bounds, each as its first n numbers, for the search server of
+// TestGateShadow_AFixHoldsOnItsOwnLine.
+func searchLines(ver string, rows []Affected, n int) []ProductReleases {
+	pr := ProductReleases{Product: ProductRef{Vendor: "acme", Product: "search_server"}}
+	seen := map[string]bool{}
+	add := func(v string) {
+		nums := leadingNumbers(v, n)
+		if v == "" || v == "0" || len(nums) < n {
+			return
+		}
+		parts := make([]string, len(nums))
+		for i, x := range nums {
+			parts[i] = strconv.FormatUint(x, 10)
+		}
+		if l := strings.Join(parts, "."); !seen[l] {
+			seen[l] = true
+			pr.Lines = append(pr.Lines, ReleaseLine{Line: l, Released: day("2026-01-06")})
+		}
+	}
+	add(ver)
+	for _, r := range rows {
+		add(r.Range.StartIncl)
+		add(r.Range.StartExcl)
+		add(r.Range.EndExcl)
+		add(r.Range.EndIncl)
+	}
+	return []ProductReleases{pr}
 }

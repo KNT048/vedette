@@ -545,15 +545,29 @@ func (a findingsFeeds) Vulns(ctx context.Context) ([]findings.Vuln, error) {
 		n, hook := c.reads, c.testRead
 		c.mu.Unlock()
 		// the others wait for it: the first caller leaving ends nothing, the service stopping does
-		rctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-		if c.base != nil {
-			stop := context.AfterFunc(c.base, cancel) //nolint:contextcheck // the service's life ends the shared read, not the first caller's request
-			defer stop()
-		}
-		defer cancel()
-		return a.readShared(rctx, stamp, n, ch, hook)
+		return a.readShared(sharedReadCtx(ctx, c.base), stamp, n, ch, hook)
 	}
 }
+
+// sharedReadCtx is the context of a read that callers share: the first caller's values, and the service's life (base, nil for none)
+// instead of that caller's. It is done the moment base is (no goroutine passes the stop on), so a read that starts or asks the
+// database after the service stopped is cancelled.
+func sharedReadCtx(ctx, base context.Context) context.Context {
+	if base == nil {
+		return context.WithoutCancel(ctx)
+	}
+	return serviceLife{Context: context.WithoutCancel(ctx), base: base}
+}
+
+// serviceLife has the values of its Context and the deadline, done channel and error of base.
+type serviceLife struct {
+	context.Context
+	base context.Context
+}
+
+func (c serviceLife) Deadline() (time.Time, bool) { return c.base.Deadline() }
+func (c serviceLife) Done() <-chan struct{}       { return c.base.Done() }
+func (c serviceLife) Err() error                  { return c.base.Err() }
 
 // readShared is the read number n of stamp's list that the others wait for on ch.
 func (a findingsFeeds) readShared(ctx context.Context, stamp string, n uint64, ch chan struct{}, hook func()) ([]findings.Vuln, error) {

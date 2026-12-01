@@ -34,6 +34,7 @@ const DEFS: Def[] = [
   { id: 'nodejs-security-wg', name: 'Node.js release lines', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json', license: 'MIT, Node.js security working group (nodejs/security-wg). Facts only: CVE ids and the affected and patched release lines.', records: 186 },
   { id: 'cve-cna-list', name: 'CVE Program CNA list', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/CVEProject/cve-website/main/src/assets/data/CNAsList.json', license: "CVE Program Terms of Use (cve.org). Facts only: each CNA's short name, organization name, whether it may be a vendor and the registrable domains of its addresses; no address is kept.", records: 568 },
   { id: 'endoflife-date', name: 'endoflife.date release support', kind: 'vulnerabilities', format: 'json', url: 'https://endoflife.date/api/v1/products/full', license: 'MIT, endoflife.date. Facts only: release lines, their first release and support dates; never a CVE verdict on its own.', records: 23 },
+  { id: 'nvd-fix-history', name: 'NVD fix dates', kind: 'vulnerabilities', format: 'json', url: 'https://services.nvd.nist.gov/rest/json/cvehistory/2.0', license: 'Public domain. This product uses the NVD API but is not endorsed or certified by the NVD.', records: 1214 },
   { id: 'nuclei-templates', name: 'nuclei-templates', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json', license: 'MIT', records: 3920 },
   // Public-exploit indexes: facts only (CVE id, date, link, star and author counts), never exploit code
   { id: 'metasploit', name: 'Metasploit modules', kind: 'vulnerabilities', format: 'json', url: 'https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json', license: 'BSD-3-Clause, Rapid7 metasploit-framework module metadata. Facts only; no module code is fetched.', records: 3215 },
@@ -81,10 +82,11 @@ const HELD: Record<string, string> = {
   'oracle-cpu-csaf': 'Per release line, 186 catalogue CVEs (1,216 line statements).',
   'nodejs-security-wg': 'Per release line, 160 catalogue CVEs (412 line statements).',
   'endoflife-date': 'Support dates of 23 release lines, to tell which lines a vendor still assesses; first release days of 4,812 release lines named by CPE, one fact of a not-affected proof. Never a CVE verdict on its own.',
+  'nvd-fix-history': 'The day NVD first stated the fixes of 1,214 CVEs, one fact of a not-affected proof. Never a CVE verdict on its own.',
   'windows-releases': "6 Windows releases on Microsoft's release information pages, with 412 monthly updates, the newest of 11 Nov 2026.",
 }
 const seedBuiltin = (clean: boolean): Record<string, BuiltinState> => Object.fromEntries(DEFS.map((d, i) => [d.id, {
-  enabled: d.id !== BYOK && d.id !== DEFAULT_OFF, interval_hours: d.id === DEFAULT_OFF ? 24 : d.kind === 'ioc' || d.id === BYOK ? 6 : d.id === 'cisa-kev' || d.id === 'cve-org' ? 1 : d.id === 'cve-cna-list' ? 168 : 24, url: d.url,
+  enabled: d.id !== BYOK && d.id !== DEFAULT_OFF, interval_hours: d.id === DEFAULT_OFF ? 24 : d.kind === 'ioc' || d.id === BYOK ? 6 : d.id === 'cisa-kev' || d.id === 'cve-org' || d.id === 'nvd-fix-history' ? 1 : d.id === 'cve-cna-list' ? 168 : 24, url: d.url,
   ...(clean || d.id === BYOK || d.id === DEFAULT_OFF
     ? { last_fetch: null, records: null, status: 'never' as const, error: null }
     : { last_fetch: ago(d.id === IDLE ? 9 * 24 : 1 + i * 0.7), records: d.records, status: 'ok' as const, error: d.id === IDLE ? NO_DEBIAN : HELD[d.id] ?? null }),

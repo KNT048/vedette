@@ -682,6 +682,24 @@ CREATE TABLE feeds_release_line (
     PRIMARY KEY (vendor, product, line, source_id)
 ) WITHOUT ROWID;
 
+CREATE TABLE feeds_fix_history (
+    cve       TEXT NOT NULL REFERENCES feeds_cve (cve) ON DELETE CASCADE,
+    vendor    TEXT NOT NULL CHECK (length(vendor) BETWEEN 1 AND 200),
+    product   TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 200),
+    fix       TEXT NOT NULL CHECK (length(fix) BETWEEN 1 AND 100),
+    stated_at TEXT NOT NULL CHECK (stated_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    PRIMARY KEY (cve, vendor, product, fix)
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_fix_history_read (
+    cve      TEXT NOT NULL PRIMARY KEY REFERENCES feeds_cve (cve) ON DELETE CASCADE,
+    read_at  TEXT NOT NULL CHECK (read_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    fixes    TEXT NOT NULL DEFAULT '',
+    covers   TEXT CHECK (covers IS NULL OR covers GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    failed   INTEGER NOT NULL DEFAULT 0 CHECK (failed IN (0, 1)),
+    retry_at TEXT CHECK (retry_at IS NULL OR retry_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+) WITHOUT ROWID;
+
 -- module inventory
 
 CREATE TABLE inv_observation (

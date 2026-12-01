@@ -100542,13 +100542,14 @@ type FindingsGetFindingsCoverageOKPossibleItem struct {
 	// distro_no_data: no data of that distribution; version_needed: the agent gave no package release), or
 	// unproved: the matcher decided the pair not affected (or ruled it out) and the closing gate does not
 	// prove it (details: the gate's cause, such as no_proof, line_not_stated, origin_other_build,
-	// pre_release_channel, kind_not_allowed, product_unproved or identity_rule; affected_stated: the gate
-	// reads a statement that it is affected; vendor_advisory: settled from the vendor's advisory text,
-	// which the gate takes no proof from), or an unnamed class: pairs the matcher reached and neither
-	// decided nor asked about, so nobody is told why (other_distro_silent: a distribution's package its
-	// data has no word on; other_record_unread: the rows name the product and give nothing the matcher
-	// compares; other_dropped: matched on the name alone or an old entry, not listed). A pass counted
-	// before causes were kept names an undecided reason (Undecided.reason), ai_proposal or other here.
+	// pre_release_channel, kind_not_allowed, product_unproved, identity_rule or others_named;
+	// affected_stated: the gate reads a statement that it is affected; vendor_advisory: settled from the
+	// vendor's advisory text, which the gate takes no proof from), or an unnamed class: pairs the matcher
+	// reached and neither decided nor asked about, so nobody is told why (other_distro_silent: a
+	// distribution's package its data has no word on; other_record_unread: the rows name the product and
+	// give nothing the matcher compares; other_dropped: matched on the name alone or an old entry, not
+	// listed). A pass counted before causes were kept names an undecided reason (Undecided.reason),
+	// ai_proposal or other here.
 	Cause string `json:"cause"`
 	Count int    `json:"count"`
 	// The same pairs by the matcher's own reason, the most first; empty for an unnamed class and for a
@@ -101223,7 +101224,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
 }
 
@@ -101259,7 +101262,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetCau
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause string
 
 const (
@@ -101280,6 +101285,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "exploited_kind"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof           FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "no_proof"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "identity_rule"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "others_named"
 )
 
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause values.
@@ -101302,6 +101308,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) AllV
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseExploitedKind,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed,
 	}
 }
 
@@ -101341,6 +101348,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Ma
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -101400,6 +101409,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) U
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -114777,7 +114789,9 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
 }
 
@@ -114813,7 +114827,9 @@ func (s *FindingsGetFindingsIDViewOKHeld) SetCause(val FindingsGetFindingsIDView
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsGetFindingsIDViewOKHeldCause string
 
 const (
@@ -114834,6 +114850,7 @@ const (
 	FindingsGetFindingsIDViewOKHeldCauseExploitedKind     FindingsGetFindingsIDViewOKHeldCause = "exploited_kind"
 	FindingsGetFindingsIDViewOKHeldCauseNoProof           FindingsGetFindingsIDViewOKHeldCause = "no_proof"
 	FindingsGetFindingsIDViewOKHeldCauseIdentityRule      FindingsGetFindingsIDViewOKHeldCause = "identity_rule"
+	FindingsGetFindingsIDViewOKHeldCauseOthersNamed       FindingsGetFindingsIDViewOKHeldCause = "others_named"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKHeldCause values.
@@ -114856,6 +114873,7 @@ func (FindingsGetFindingsIDViewOKHeldCause) AllValues() []FindingsGetFindingsIDV
 		FindingsGetFindingsIDViewOKHeldCauseExploitedKind,
 		FindingsGetFindingsIDViewOKHeldCauseNoProof,
 		FindingsGetFindingsIDViewOKHeldCauseIdentityRule,
+		FindingsGetFindingsIDViewOKHeldCauseOthersNamed,
 	}
 }
 
@@ -114895,6 +114913,8 @@ func (s FindingsGetFindingsIDViewOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHeldCauseNoProof:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -114954,6 +114974,9 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error 
 		return nil
 	case FindingsGetFindingsIDViewOKHeldCauseIdentityRule:
 		*s = FindingsGetFindingsIDViewOKHeldCauseIdentityRule
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseOthersNamed:
+		*s = FindingsGetFindingsIDViewOKHeldCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -123603,7 +123626,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
 }
 
@@ -123639,7 +123664,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetCause(v
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause string
 
 const (
@@ -123660,6 +123687,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "exploited_kind"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof           FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "no_proof"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "identity_rule"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "others_named"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause values.
@@ -123682,6 +123710,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) AllValue
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseExploitedKind,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed,
 	}
 }
 
@@ -123721,6 +123750,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Marsha
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -123780,6 +123811,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Unmar
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -125867,7 +125901,9 @@ type FindingsGetFindingsOverviewOKHeldItem struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsGetFindingsOverviewOKHeldItemCause `json:"cause"`
 	Count int                                        `json:"count"`
 }
@@ -125904,7 +125940,9 @@ func (s *FindingsGetFindingsOverviewOKHeldItem) SetCount(val int) {
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsGetFindingsOverviewOKHeldItemCause string
 
 const (
@@ -125925,6 +125963,7 @@ const (
 	FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind     FindingsGetFindingsOverviewOKHeldItemCause = "exploited_kind"
 	FindingsGetFindingsOverviewOKHeldItemCauseNoProof           FindingsGetFindingsOverviewOKHeldItemCause = "no_proof"
 	FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule      FindingsGetFindingsOverviewOKHeldItemCause = "identity_rule"
+	FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed       FindingsGetFindingsOverviewOKHeldItemCause = "others_named"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKHeldItemCause values.
@@ -125947,6 +125986,7 @@ func (FindingsGetFindingsOverviewOKHeldItemCause) AllValues() []FindingsGetFindi
 		FindingsGetFindingsOverviewOKHeldItemCauseExploitedKind,
 		FindingsGetFindingsOverviewOKHeldItemCauseNoProof,
 		FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule,
+		FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed,
 	}
 }
 
@@ -125986,6 +126026,8 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) MarshalText() ([]byte, error
 	case FindingsGetFindingsOverviewOKHeldItemCauseNoProof:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -126045,6 +126087,9 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -147971,7 +148016,9 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
 }
 
@@ -148007,7 +148054,9 @@ func (s *FindingsPostFindingsIDReopenOKHeld) SetCause(val FindingsPostFindingsID
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsPostFindingsIDReopenOKHeldCause string
 
 const (
@@ -148028,6 +148077,7 @@ const (
 	FindingsPostFindingsIDReopenOKHeldCauseExploitedKind     FindingsPostFindingsIDReopenOKHeldCause = "exploited_kind"
 	FindingsPostFindingsIDReopenOKHeldCauseNoProof           FindingsPostFindingsIDReopenOKHeldCause = "no_proof"
 	FindingsPostFindingsIDReopenOKHeldCauseIdentityRule      FindingsPostFindingsIDReopenOKHeldCause = "identity_rule"
+	FindingsPostFindingsIDReopenOKHeldCauseOthersNamed       FindingsPostFindingsIDReopenOKHeldCause = "others_named"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKHeldCause values.
@@ -148050,6 +148100,7 @@ func (FindingsPostFindingsIDReopenOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDReopenOKHeldCauseExploitedKind,
 		FindingsPostFindingsIDReopenOKHeldCauseNoProof,
 		FindingsPostFindingsIDReopenOKHeldCauseIdentityRule,
+		FindingsPostFindingsIDReopenOKHeldCauseOthersNamed,
 	}
 }
 
@@ -148089,6 +148140,8 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKHeldCauseNoProof:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -148148,6 +148201,9 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDReopenOKHeldCauseIdentityRule:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseIdentityRule
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseOthersNamed:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -152498,7 +152554,9 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
 }
 
@@ -152534,7 +152592,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) SetCause(val FindingsPostFindings
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsPostFindingsIDUnverifyOKHeldCause string
 
 const (
@@ -152555,6 +152615,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind     FindingsPostFindingsIDUnverifyOKHeldCause = "exploited_kind"
 	FindingsPostFindingsIDUnverifyOKHeldCauseNoProof           FindingsPostFindingsIDUnverifyOKHeldCause = "no_proof"
 	FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule      FindingsPostFindingsIDUnverifyOKHeldCause = "identity_rule"
+	FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed       FindingsPostFindingsIDUnverifyOKHeldCause = "others_named"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKHeldCause values.
@@ -152577,6 +152638,7 @@ func (FindingsPostFindingsIDUnverifyOKHeldCause) AllValues() []FindingsPostFindi
 		FindingsPostFindingsIDUnverifyOKHeldCauseExploitedKind,
 		FindingsPostFindingsIDUnverifyOKHeldCauseNoProof,
 		FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule,
+		FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed,
 	}
 }
 
@@ -152616,6 +152678,8 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) MarshalText() ([]byte, error)
 	case FindingsPostFindingsIDUnverifyOKHeldCauseNoProof:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -152675,6 +152739,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) e
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -157011,7 +157078,9 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// limited to platforms the device does not state; version_unreadable = the installed version cannot be
 	// compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-	// naming rule says the CVE is about another product.
+	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+	// exploited-list entry names only other products of the vendor, which does not prove this one
+	// unaffected (the held event names them).
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
 }
 
@@ -157047,7 +157116,9 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) SetCause(val FindingsPostFindingsID
 // limited to platforms the device does not state; version_unreadable = the installed version cannot be
 // compared; kind_not_allowed, exploited_kind = the source cannot state this kind of proof (for an
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
-// naming rule says the CVE is about another product.
+// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
+// exploited-list entry names only other products of the vendor, which does not prove this one
+// unaffected (the held event names them).
 type FindingsPostFindingsIDVerifyOKHeldCause string
 
 const (
@@ -157068,6 +157139,7 @@ const (
 	FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind     FindingsPostFindingsIDVerifyOKHeldCause = "exploited_kind"
 	FindingsPostFindingsIDVerifyOKHeldCauseNoProof           FindingsPostFindingsIDVerifyOKHeldCause = "no_proof"
 	FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule      FindingsPostFindingsIDVerifyOKHeldCause = "identity_rule"
+	FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed       FindingsPostFindingsIDVerifyOKHeldCause = "others_named"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKHeldCause values.
@@ -157090,6 +157162,7 @@ func (FindingsPostFindingsIDVerifyOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDVerifyOKHeldCauseExploitedKind,
 		FindingsPostFindingsIDVerifyOKHeldCauseNoProof,
 		FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule,
+		FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed,
 	}
 }
 
@@ -157129,6 +157202,8 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKHeldCauseNoProof:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -157188,6 +157263,9 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

@@ -253,7 +253,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   out that the gate, asked with what the pass's steps state (every pass's match records them, `shadowGate`; `ShadowGate` only turns the
   in-memory report on), does not prove not affected is undecided under `unproved`, its detail the gate's cause (`no_proof`,
   `line_not_stated`, `origin_other_build`, ..., `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
-  that it is affected, `vendor_advisory` for a check the box settled from an advisory's text); a person's answer stays decided
+  that it is affected, `vendor_advisory` for a check the box settled from an advisory's text, `others_named` when the rows of a
+  vendor-wide entry name only other products, INV-4i); a person's answer stays decided
   (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
   (`coverjudge.go`): `Coverage.unjudged`, the installations (a line's readings `sameInstallation` puts together, judged when any of
   them is) with no source of pairs whose word decides them (neither an Ubuntu or Debian own build, `ownPackage`, with that
@@ -766,6 +767,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   queue shows it as a `device_unchecked` item (add its firmware, SNMP read access, or an agent) and the device badge counts it; it
   cannot be answered "not affected" and leaves once something says what runs there (`TestNothingToCheck_QueueBadgeAndAnswer`). Count
   test: `TestQueue_Count_ResidueByKindAndCause`.
+- **INV-4i** A vendor's "Multiple Products" entry whose rows name only other products than the line is never a proof: NVD's list of
+  products does not state that the ones it leaves out are not affected (a product can ship another's code, and the CVE record's rows
+  are not read for such an entry). The closing gate names the case instead of "no proof": cause `others_named` (`othersNamed`), and
+  a finding of the pair that is no longer detected is held with an event that names the products the rows name, so a person can mark
+  it not relevant in one step; the coverage counts the pair undecided (`unproved`, detail `others_named`). Only when the line's
+  product has a stated identity whose NVD names are known (its own CPE, or the catalogue's CPE names for its vendor and product),
+  there is at least one row, every row is readable and kept, and no row names the line's product by its CPE, names, aliases or chosen
+  product, a later name of it (a product whose name starts with the line's), a shorter name the line's extends, the same product
+  under another vendor (a rename or merger) or the device's own operating system; and only when every row of the line the entry
+  reached is proved not affected or such a step. Anything else is `no_proof` as before. The matcher's outcome and sentence are
+  unchanged. `TestOthersNamed_HeldWithTheProductsTheRowsName`, `TestOthersNamed_TheGateNeverClosesOnOtherProductsRows`.
 - **INV-5** The severity a match reports for a new finding: version evidence is `high` (`critical` with ransomware use or EPSS ≥ 0.5);
   product only is `medium`. The shown severity of a finding is the CVE's CVSS band.
 - **INV-6** Writing a match is idempotent per (device, CVE, line) and goes only through `Transition`.
@@ -860,8 +872,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   endoflife.date by CPE) name the version's line, the longest line name that is the version or a dot-separated prefix of it ("160" of
   160.0.1, "17.5" of 17.5.1), with a release day and a name of dotted numbers, and the version is a plain release (no pre-release tail:
   rc, beta, alpha, preview, dev or any word but a release's own such as "esr"); the product has a fix bound (`Vuln.FixBounds`, feeds
-  `FixBounds`: every row of the product in every source states a fix from NVD or the product's own CNA, with a known time; the latest
-  of those times, by which every fix read was stated; the latest of several bounds) and the line's release day, read in any time zone,
+  `FixBounds`: every row of the product in every source states a fix from NVD or the product's own CNA, with a known time, a fix
+  dated by the day NVD first stated it when NVD's change history gives it (feeds INV-43) and otherwise by its source's last update;
+  the latest of those times, by which every fix read was stated; the latest of several bounds) and the line's release day, read in any time zone,
   is after it; every fix the bound holds and every row of the product the matcher reads states a fix (an excluded end, or a fixed
   release past the row) at or below the line's first release, and none was lost (an open-ended row, an exact version, a last affected
   release alone: no fix covers it). No margin is added to the bound: it is already a time by which the fix was stated. The proof

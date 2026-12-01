@@ -197,8 +197,8 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			// the person's answer on the AI's reading (or rejection of it) ended it, like their "Not this product": theirs, not Vedette's
 			tr.Actor, tr.Corrected = personSaid[k], true
 		}
-		if g.would == gateWouldHeld {
-			tr = Trigger{Kind: TrHeld, At: now, Cause: GateCause(g.cause)}
+		if g.would == gateWouldHeld { // the held event says which products the rows name (others_named)
+			tr = Trigger{Kind: TrHeld, At: now, Cause: GateCause(g.cause), Note: clipBytes(oneLine(g.why, 500), 500)}
 		}
 		_, evs, err := s.step(ctx, tx, f, false, tr, emit)
 		if err != nil {

@@ -192648,6 +192648,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) D
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed
 	default:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause(v)
 	}
@@ -212253,6 +212255,8 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) Decode(d *jx.Decoder) error {
 		*s = FindingsGetFindingsIDViewOKHeldCauseNoProof
 	case FindingsGetFindingsIDViewOKHeldCauseIdentityRule:
 		*s = FindingsGetFindingsIDViewOKHeldCauseIdentityRule
+	case FindingsGetFindingsIDViewOKHeldCauseOthersNamed:
+		*s = FindingsGetFindingsIDViewOKHeldCauseOthersNamed
 	default:
 		*s = FindingsGetFindingsIDViewOKHeldCause(v)
 	}
@@ -222603,6 +222607,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Decod
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed
 	default:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause(v)
 	}
@@ -225138,6 +225144,8 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) Decode(d *jx.Decoder) error
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseNoProof
 	case FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule
+	case FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed
 	default:
 		*s = FindingsGetFindingsOverviewOKHeldItemCause(v)
 	}
@@ -260645,6 +260653,8 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDReopenOKHeldCauseNoProof
 	case FindingsPostFindingsIDReopenOKHeldCauseIdentityRule:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseIdentityRule
+	case FindingsPostFindingsIDReopenOKHeldCauseOthersNamed:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseOthersNamed
 	default:
 		*s = FindingsPostFindingsIDReopenOKHeldCause(v)
 	}
@@ -266692,6 +266702,8 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) Decode(d *jx.Decoder) error 
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseNoProof
 	case FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule
+	case FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed
 	default:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCause(v)
 	}
@@ -272643,6 +272655,8 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseNoProof
 	case FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule
+	case FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed
 	default:
 		*s = FindingsPostFindingsIDVerifyOKHeldCause(v)
 	}

@@ -652,7 +652,7 @@ describe('core: privacy (S-CORE-4)', () => {
     await user.type(within(dialog).getByLabelText('Relay address'), 'https://relay.example.org/')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(within(section).getByTestId('community-relay')).toHaveTextContent('https://relay.example.org'))
-    expect(within(section).getByTestId('community-last')).toHaveTextContent(/Last sent .*12 items, 11 accepted, 1 rejected/)
+    expect(within(section).getByTestId('community-last')).toHaveTextContent(/Last sent .*12 items and 3 questions, 14 accepted, 1 rejected/)
   })
 
   it('the anonymous signal cannot be turned on: 400 telemetry_unavailable, and it reads as off', async () => {

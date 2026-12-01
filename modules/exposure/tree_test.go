@@ -519,12 +519,13 @@ func TestTree_ProofIsInheritedOnlyFromAProvenAncestor(t *testing.T) {
 	if a, _ := loadTarget(e.ctx(), e.db.Reader(), apex.ID); a.Method != methodDNS {
 		t.Fatalf("the apex's own proof: method %q", a.Method)
 	}
-	if run.last.Proof == nil || run.last.Proof.Domain != "acme.example" {
-		t.Fatalf("the child's scan does not carry the apex's proof: %+v", run.last.Proof)
+	if run.last.Value != "git.acme.example" {
+		t.Fatalf("the scan target is %+v", run.last)
 	}
 	calls := run.calls
 	// The apex's record removed: inside the 90 days of its last pass the child's next scan goes on, and its check says so
 	e.dns.put("acme.example")
+	e.recheck(git.ID)
 	e.advance(ScanEvery)
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", git.ID); err != nil || run.calls != calls+1 || e.target(git.ID).LastCheck.OK {
 		t.Fatalf("scan inside the 90 days: %v, runner calls %d", err, run.calls-calls)

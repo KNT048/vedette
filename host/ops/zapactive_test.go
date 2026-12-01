@@ -13,7 +13,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/knt048/vedette/core/domainfence"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
 )
@@ -24,7 +23,7 @@ func zapActivePage(t *testing.T, kind string) zapPage {
 	t.Helper()
 	a := api.ZapActiveArgs{ZapBaselineArgs: api.ZapBaselineArgs{URL: "https://" + zapTestIP + ":8443/", Host: zapTestIP, IP: zapTestIP, Port: 8443, Kind: api.ZapKindIP}}
 	if kind == api.ZapKindDomain {
-		a.ZapBaselineArgs = api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: zapTestTok}
+		a.ZapBaselineArgs = api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"}
 	}
 	p, err := zapActiveArgs(a)
 	if err != nil {
@@ -139,9 +138,8 @@ func TestZapActive_NeverAnotherHost(t *testing.T) {
 }
 
 // The disruptive rules (denial of service, data changing, the hosting provider's metadata) and form posting are in the plan only with
-// Disruptive; SQL Injection runs at strength low without it (no OR 1=1); the rules that are always off never run. The host takes
-// Disruptive only for the box's own IP: a domain page or a typed IP is refused.
-func TestZapActive_DisruptiveRulesOnlyOnAProvenOwnIP(t *testing.T) {
+// Disruptive; SQL Injection runs at strength low without it (no OR 1=1); the rules that are always off never run. Disruptive is honoured for an IP page and a domain page alike.
+func TestZapActive_DisruptiveRulesOnlyWithDisruptive(t *testing.T) {
 	t.Parallel()
 	p := zapActivePage(t, api.ZapKindIP)
 	gentle, rough := zapActivePlan(p, false), zapActivePlan(p, true)
@@ -175,18 +173,9 @@ func TestZapActive_DisruptiveRulesOnlyOnAProvenOwnIP(t *testing.T) {
 	if !strings.Contains(gentle, "postForm: false") || !strings.Contains(rough, "postForm: true") || !strings.Contains(gentle, `defaultThreshold: "off"`) {
 		t.Fatal("forms are posted only with Disruptive, and every rule not named is off")
 	}
-	base := api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: zapTestTok}
-	typed := api.ZapBaselineArgs{URL: "http://" + typedTestIP + "/", Host: typedTestIP, IP: typedTestIP, Port: 80, Kind: api.ZapKindIP, TXTToken: domainfence.Token(zapTestKey, typedTestIP),
-		Typed: &api.ExposureTyped{Method: domainfence.MethodFile}}
-	if _, err := zapActiveArgs(api.ZapActiveArgs{ZapBaselineArgs: typed}); err != nil {
-		t.Fatalf("a typed IP without the disruptive rules: %v", err)
-	}
-	for name, a := range map[string]api.ZapBaselineArgs{"a domain page": base, "a typed IP": typed} {
-		_, err := zapActiveArgs(api.ZapActiveArgs{ZapBaselineArgs: a, Disruptive: true})
-		var ae *server.ArgsError
-		if !errors.As(err, &ae) || ae.Details[0].Field != "args.disruptive" {
-			t.Errorf("%s with the disruptive rules: %v", name, err)
-		}
+	base := api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"}
+	if _, err := zapActiveArgs(api.ZapActiveArgs{ZapBaselineArgs: base, Disruptive: true}); err != nil {
+		t.Errorf("a domain page with the disruptive rules: %v", err)
 	}
 	w := newZapWorld(t, Deps{})
 	w.report = cleanZapReport()

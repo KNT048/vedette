@@ -526,12 +526,8 @@
     "lastScan": "Last scan {{time}}",
     "neverScanned": "Not scanned yet",
     "proof": {
-      "proven": "Ownership proved",
-      "covered": "Covered by {{parent}}",
-      "coveredNoParent": "Covered by its domain",
-      "missing": "No ownership proof",
-      "expired": "Proof expired",
-      "not_current": "Proof not checked lately"
+      "proven": "Proven",
+      "notProven": "Not proven"
     },
     "ports_one": "{{count}} open port",
     "ports_other": "{{count}} open ports",

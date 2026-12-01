@@ -2,7 +2,6 @@ package exposure
 
 import (
 	"context"
-	"net/netip"
 	"strings"
 	"testing"
 	"time"
@@ -28,11 +27,10 @@ func reuseWorld(t *testing.T) (e *env, git, root, www TargetView) {
 	return e, git, root, www
 }
 
-// The gate of a covered name hands the executors the donor's domain and token and the name the record sits on, and the web and deep
-// steps accept exactly that: one rule at every gate.
-func TestReuse_TheGateHandsTheExecutorsTheDonorsProof(t *testing.T) {
+// A name covered by a donor's record is scanned as the target itself: the scan target carries the name asked, not the donor's.
+func TestReuse_ACoveredNameIsScannedAsItself(t *testing.T) {
 	t.Parallel()
-	e, git, root, www := reuseWorld(t)
+	e, _, root, www := reuseWorld(t)
 	run := &fakeRunner{content: Content{}}
 	e.svc.SetRunner(run)
 	for _, v := range []TargetView{root, www} {
@@ -43,8 +41,8 @@ func TestReuse_TheGateHandsTheExecutorsTheDonorsProof(t *testing.T) {
 		if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", v.ID); err != nil {
 			t.Fatalf("%s: %v", v.Value, err)
 		}
-		if p := run.last.Proof; p == nil || p.Domain != "git.example.com" || p.Token != git.Token || p.ProofAt != "example.com" || run.last.Value != v.Value {
-			t.Errorf("%s: scan target %+v proof %+v", v.Value, run.last, run.last.Proof)
+		if run.last.Value != v.Value {
+			t.Errorf("%s: scan target %+v", v.Value, run.last)
 		}
 	}
 }
@@ -71,27 +69,12 @@ func TestReuse_TheDeepStepOfACoveredNameCarriesTheDonor(t *testing.T) {
 	if _, err := d.commit(root.ID); err != nil {
 		t.Fatal(err)
 	}
-	d.acceptTerms(root.ID, false)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	d.dns.point("zone.example", ipB)
-	d.dns.point("www.zone.example", ipB)
-	st := ScanTarget{ID: root.ID, Kind: KindDomain, Value: "zone.example", User: "admin@acme.example", Mode: ScanMode{Full: true}}
-	out, why, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB), []string{"zone.example", "www.zone.example"})
-	if err != nil || why != "" || out.Domain == nil || out.Domain.Domain != "git.zone.example" || out.Domain.ProofAt != "zone.example" || out.Domain.Name != "zone.example" {
-		t.Fatalf("scope %+v %q %v", out.Domain, why, err)
-	}
-	// the donor deleted since the gate: the step is refused, not sent with a token whose record nobody stands behind
-	if err := d.svc.Delete(d.ctx(), "admin@acme.example", git.ID); err != nil {
-		t.Fatal(err)
-	}
-	if out, why, err = d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB), []string{"zone.example"}); err != nil || out.Domain != nil || why == "" {
-		t.Fatalf("after the donor was deleted: %+v %q %v", out.Domain, why, err)
-	}
+
 }
 
-// What a covered name needs at its gate: the record there now (removed: a warning inside the 90 days of its last pass), the donor still
-// on the box (deleted: a person withdrew the proof, refused at once), and nothing about the donor's own last check.
-func TestReuse_TheGateAsksTheRecordNowAndTheDonorNow(t *testing.T) {
+// A covered name rests on the donor's record, checked by a person or by the box's own re-check, never by a scan: a record removed is
+// a warning inside the 90 days of its last pass, and the donor deleted is a person withdrawing the proof, refused at once.
+func TestReuse_ACoveredNameRestsOnTheDonorsStoredProof(t *testing.T) {
 	t.Parallel()
 	e, git, root, www := reuseWorld(t)
 	// the donor's own check fails once (a timeout): the covered names stay covered, the record is what counts
@@ -102,24 +85,27 @@ func TestReuse_TheGateAsksTheRecordNowAndTheDonorNow(t *testing.T) {
 	}
 	e.dns.err = nil
 	for _, v := range []TargetView{root, www} {
-		if ok, why, err := e.svc.CheckScannable(e.ctx(), "scan", v.ID); err != nil || why == BlockedUnverified || !e.target(v.ID).LastCheck.OK {
-			t.Errorf("%s after a failed check of the donor: %v %v %v", v.Value, ok, why, err)
+		e.recheck(v.ID)
+		if _, why := e.scannable(v.ID); why == BlockedUnverified || !e.target(v.ID).LastCheck.OK {
+			t.Errorf("%s after a failed check of the donor: %v", v.Value, why)
 		}
 	}
-	// the record removed: the gate of the covered name records the failed check and lets it through inside its 90 days
+	// the record removed: the check of the covered name records the failure and the name stays scannable inside its 90 days
 	e.dns.put("example.com", "v=spf1 -all")
-	if ok, why, _ := e.svc.CheckScannable(e.ctx(), "scan", www.ID); why == BlockedUnverified || why == BlockedExpired || e.target(www.ID).LastCheck.OK {
-		t.Fatalf("record removed: %v %v", ok, why)
+	e.recheck(www.ID)
+	if _, why := e.scannable(www.ID); why == BlockedUnverified || why == BlockedExpired || e.target(www.ID).LastCheck.OK {
+		t.Fatalf("record removed: %v", why)
 	}
-	// the record back, the donor deleted: refused again, and the message says which donor's record it looked for
+	// the record back, the donor deleted: refused again
 	e.dns.put("example.com", txtRecord(git.Token))
-	if _, why, _ := e.svc.CheckScannable(e.ctx(), "scan", www.ID); why == BlockedUnverified || !e.target(www.ID).LastCheck.OK {
+	e.recheck(www.ID)
+	if _, why := e.scannable(www.ID); why == BlockedUnverified || !e.target(www.ID).LastCheck.OK {
 		t.Fatalf("record back: %v", why)
 	}
 	if err := e.svc.Delete(e.ctx(), "admin@acme.example", git.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, why, _ := e.svc.CheckScannable(e.ctx(), "scan", www.ID); why != BlockedUnverified {
+	if _, why := e.scannable(www.ID); why != BlockedUnverified {
 		t.Fatalf("donor deleted: %v", why)
 	}
 }
@@ -137,8 +123,8 @@ func TestReuse_ANearerRecordOfTheDonorDoesNotDropTheCoverage(t *testing.T) {
 		if r := e.verify(v.ID); !r.Verified || !strings.HasPrefix(r.Message, "Ownership already proven by the TXT record at example.com") {
 			t.Errorf("%s: %+v", v.Value, r)
 		}
-		if _, _, _ = e.svc.CheckScannable(e.ctx(), "scan", v.ID); !e.target(v.ID).LastCheck.OK {
-			t.Errorf("%s: the gate refuses", v.Value)
+		if e.recheck(v.ID); !e.target(v.ID).LastCheck.OK {
+			t.Errorf("%s: the check fails", v.Value)
 		}
 	}
 }
@@ -412,19 +398,5 @@ func TestVerify_TheBoxBoundRefillsExactlyAndNeverSaysZeroSeconds(t *testing.T) {
 		if err := e.svc.domainCheckAllowed("a", false); err != nil {
 			t.Fatalf("after a full refill: %v", err)
 		}
-	}
-}
-
-// A name covered by the record of a donor with an older random token passes its check and the message names the bound value to add.
-func TestReuse_ADonorWithAnOlderTokenNamesTheBoundValue(t *testing.T) {
-	t.Parallel()
-	e, _ := newProofEnv(t)
-	donor := e.add("admin@acme.example", "git.example.com") // random token: no fence at add time
-	root := e.add("admin@acme.example", "example.com")
-	e.svc.cfg.DomainFence = &fakeFence{}
-	e.dns.put("example.com", txtRecord(donor.Token))
-	r := e.verify(root.ID)
-	if !r.Verified || !strings.Contains(r.Message, "The record is git.example.com's, whose token is older") || !strings.Contains(r.Message, "add the TXT record vedette-verify="+deepToken+" on example.com too") {
-		t.Fatalf("%+v", r)
 	}
 }

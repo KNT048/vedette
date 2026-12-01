@@ -8,12 +8,9 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"time"
-	"unicode/utf8"
 
 	"github.com/knt048/vedette/content/nucleipack"
 	"github.com/knt048/vedette/core/progress"
-	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/exposure"
 	"github.com/knt048/vedette/modules/scan"
@@ -24,16 +21,13 @@ import (
 )
 
 // exposureTemplateScan is exposure's TemplateScanner (S-EXP-2, exposure INV-23): the safe nuclei templates of the
-// exploited CVEs matched on a port of the box's own verified public IP, run by the scan container's worker through sensor-active's
+// exploited CVEs matched on a port of the public address of the target, run by the scan container's worker through sensor-active's
 // Dispatcher with scope own_ip. exposureService sets it as cfg.Templates; the commitment sentence of NoticeVersion 2026-11-14 (K-4)
 // names "safe checks for known exploited vulnerabilities", and PRIVACY flow 9 says what is sent.
 //
-// Two fences before a packet leaves, both fail closed: (1) core: right before each run, exposure's gate with the person who
-// pressed Scan now as the actor (OwnIPProof: verified, committed, inside its proof's 90 days; a sighting renews it); (2) the
-// worker: nucleiargv's own_ip grammar (one public IPv4, the job's port, 5 requests a second), the own_ip mark of each template in
-// its own index and its own read of each template file (pack.OwnIPText), and the address as the box's own: the job carries the time
-// of the sighting core's yes rests on, which the worker takes while it holds (90 days), else its own check, with the three public
-// IP services, that the box goes out through that address. No argv goes over the wire.
+// The worker's grammar is the fence: nucleiargv's own_ip grammar (one public IPv4, the job's port, 5 requests a second) and the
+// own_ip mark of each template in its own index and its own read of each template file (pack.OwnIPText). Ownership is checked once,
+// when the scan starts. No argv goes over the wire.
 //
 // Templates come only from the verified pack core plans with (content/nucleipack, the index of the image; the worker refuses a job
 // planned for another pack): the template of each CVE of a job (pack.ForCVE; in the KEV pack its id is the CVE id), none chosen by
@@ -44,11 +38,8 @@ type exposureTemplateScan struct {
 	on     func() bool                 // sensor-active is on: it runs the scan container
 	pack   func() (*pack.Index, error) // the pack core plans with
 	run    func(ctx context.Context, r sensoractive.NucleiRequest) (nucleiout.Outcome, error)
-	gate   ownIPGate
 	probes func(ctx context.Context, ps []scan.ExternalProbe) error // the scan module's probe log
 	log    *slog.Logger
-	// mode is exposure's ModeNow: the scan mode of the target right before each full run leaves core.
-	mode func(ctx context.Context, actor, id string) (exposure.ScanMode, error)
 }
 
 // The reasons exposure shows after "Safe templates for exploited vulnerabilities did not run: ".
@@ -60,8 +51,6 @@ const (
 	templatesRefused = "the scan container refused the job; it may be older than the rest of Vedette. Update the box, then scan again."
 	templatesPack    = "the scan container holds another template pack than this version of Vedette. Update the box, then scan again."
 	templatesBadPack = "the scan container's template pack failed its integrity check, so nothing was sent. Settings, Sensors says why."
-	templatesNoCheck = "the scan container could not reach the public IP services to check that %s is still this box's address, so nothing was sent. Check that the box can reach checkip.amazonaws.com, icanhazip.com and ifconfig.me over HTTPS."
-	templatesNotOwn  = "this box no longer reaches the Internet through %s, so nothing was sent."
 	templatesNoLog   = "the probe log could not be written, and nothing is sent without it."
 	templatesFailed  = "they failed. The box log has the error."
 
@@ -84,8 +73,7 @@ type templateRun struct {
 	tmpls      []pack.Template
 	full       bool
 	disruptive bool
-	gentle     bool                  // a full run at the gentle speed of the target's settings (nucleiargv.GentleFullRate)
-	domain     *exposure.DomainScope // A full run on an address of a verified domain's name (domain_ip); nil otherwise
+	gentle     bool // a full run at the gentle speed of the target's settings (nucleiargv.GentleFullRate)
 }
 
 func (a exposureTemplateScan) ScanTemplates(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, jobs []exposure.TemplateJob) (exposure.TemplateScan, error) {
@@ -95,15 +83,9 @@ func (a exposureTemplateScan) ScanTemplates(ctx context.Context, t exposure.Scan
 	if a.run == nil {
 		return exposure.TemplateScan{}, &exposure.Unavailable{Reason: templatesNoWork}
 	}
-	if t.Typed && t.Domain == nil {
-		return exposure.TemplateScan{}, &exposure.Unavailable{Reason: orText(t.TypedWhy, webTypedNoScope)}
-	}
 	ix, err := a.pack()
 	if err != nil {
 		return exposure.TemplateScan{}, err
-	}
-	if t.Domain != nil && !t.Mode.Full { // An address that is not the box's gets the deep templates only, as a domain_ip job
-		return exposure.TemplateScan{}, errNotFull
 	}
 	if t.Mode.Full { // The deep scan of a target whose testing terms were accepted
 		return a.scanFull(ctx, t, ip, ix, jobs)
@@ -122,7 +104,7 @@ func (a exposureTemplateScan) scanBaseline(ctx context.Context, t exposure.ScanT
 	series := progress.NewSeries(ctx, progress.PhaseVulns, checks) // #830 FAIL 2: one count over the runs, not each run's own
 	for i, r := range runs {
 		jctx, end := series.Job(ctx)
-		res, silent, err := a.runOne(jctx, t.User, ip, ix, r)
+		res, silent, err := a.runOne(jctx, ip, ix, r)
 		end(int64(len(r.tmpls)))
 		if err == nil {
 			out.Results = append(out.Results, res...)
@@ -212,30 +194,18 @@ func templateRuns(ix *pack.Index, ip netip.Addr, jobs []exposure.TemplateJob, t 
 	return runs, notes
 }
 
-// runOne is one run, in this order: the gate (obligation 1), the probe rows with the real template ids (obligation 2, LEGAL §3),
+// runOne is one run, in this order: the probe rows with the real template ids (obligation 2, LEGAL §3),
 // the job, the results with their CVE (obligation 3), the probe rows completed.
-func (a exposureTemplateScan) runOne(ctx context.Context, actor string, ip netip.Addr, ix *pack.Index, r templateRun) ([]exposure.TemplateResult, []string, error) {
-	res, _, silent, err := a.send(ctx, actor, ip, ix, r)
+func (a exposureTemplateScan) runOne(ctx context.Context, ip netip.Addr, ix *pack.Index, r templateRun) ([]exposure.TemplateResult, []string, error) {
+	res, _, silent, err := a.send(ctx, ip, ix, r)
 	return res, silent, err
 }
 
 // send is runOne with the parsed lines of the run too (a full run reads the matcher names of the technologies templates).
 // silent are the templates nuclei printed nothing for (not run, review r1 M1).
-func (a exposureTemplateScan) send(ctx context.Context, actor string, ip netip.Addr, ix *pack.Index, r templateRun) (res []exposure.TemplateResult, got nucleiout.Outcome, silent []string, err error) {
-	ok := true
-	var proven time.Time // the sighting the gate's yes rests on: the worker takes the address as the box's own on it
-	if r.domain == nil { // A domain_ip run is not the box's own IP; exposure's deepGate checked it, and the worker's fence does
-		proven, ok, err = a.gate(ctx, actor, ip)
-	}
-	switch {
-	case ctx.Err() != nil:
+func (a exposureTemplateScan) send(ctx context.Context, ip netip.Addr, ix *pack.Index, r templateRun) (res []exposure.TemplateResult, got nucleiout.Outcome, silent []string, err error) {
+	if ctx.Err() != nil {
 		return nil, nucleiout.Outcome{}, nil, ctx.Err()
-	case err != nil:
-		return nil, nucleiout.Outcome{}, nil, fmt.Errorf("vedette: checking that %s may still be scanned: %w", ip, err)
-	case !ok:
-		return nil, nucleiout.Outcome{}, nil, &exposure.Unavailable{Reason: fmt.Sprintf(templatesNotOwn, ip)}
-	case r.domain != nil && !r.full:
-		return nil, nucleiout.Outcome{}, nil, errNotFull
 	}
 	rate, depth, what := nucleiargv.OwnIPRate, "", "own IP"
 	if r.full { // FULL-4
@@ -243,36 +213,12 @@ func (a exposureTemplateScan) send(ctx context.Context, actor string, ip netip.A
 		if r.gentle {
 			rate = nucleiargv.GentleFullRate
 		}
-		if r.domain != nil {
-			// review r1 L4: short, so the template's own request (the probe itself) is not what scan_probe.request's 300 cut off
-			what = "domain_ip " + r.domain.Domain + " via " + finalName(r.domain) + ", deep scan, testing terms accepted"
-		}
 		if r.disruptive {
 			what += ", disruptive checks"
 		}
 	}
 	request := func(tp pack.Template) string {
 		return fmt.Sprintf("nuclei %s to %s (%s, at most %d requests a second): %s", tp.ID, r.target.Input(), what, rate, tp.Request)
-	}
-	if r.domain != nil { // review r2 L-5: the template's request is kept whole; only the domain part shrinks to fit the row
-		request = func(tp pack.Template) string {
-			line := func(d, f string) string {
-				return fmt.Sprintf("nuclei %s to %s (domain_ip %s via %s%s, at most %d requests a second): %s", tp.ID, r.target.Input(), d, f,
-					strings.TrimPrefix(what, "domain_ip "+r.domain.Domain+" via "+finalName(r.domain)), rate, tp.Request)
-			}
-			d, f := r.domain.Domain, finalName(r.domain)
-			over := utf8.RuneCountInString(line(d, f)) - probeRequestMax
-			if over <= 0 {
-				return line(d, f)
-			}
-			keep := max(len(d)+len(f)-over-2, 2)
-			return line(keepEnd(d, keep/2), keepEnd(f, keep-keep/2))
-		}
-	}
-	scope, dom := nucleiargv.ScopeOwnIP, (*sensorlink.DomainScope)(nil)
-	if r.domain != nil {
-		sc := scopeOf(r.domain)
-		scope, dom = sensorlink.ScopeDomainIP, &sc
 	}
 	rows := make([]scan.ExternalProbe, len(r.tmpls))
 	ids := make([]string, len(r.tmpls))
@@ -289,8 +235,8 @@ func (a exposureTemplateScan) send(ctx context.Context, actor string, ip netip.A
 		return nil, nucleiout.Outcome{}, nil, &exposure.Unavailable{Reason: templatesNoLog}
 	}
 	got, err = a.run(ctx, sensoractive.NucleiRequest{PackVersion: ix.Version, PackSHA256: ix.SHA256, Templates: ids,
-		Targets: []nucleiargv.Target{r.target}, Rate: rate, MaxHostErrors: nucleiargv.HostErrors(depth, rate), Scope: scope,
-		Depth: depth, Disruptive: r.full && r.disruptive, Domain: dom, ProvenAt: proven})
+		Targets: []nucleiargv.Target{r.target}, Rate: rate, MaxHostErrors: nucleiargv.HostErrors(depth, rate), Scope: nucleiargv.ScopeOwnIP,
+		Depth: depth, Disruptive: r.full && r.disruptive})
 	if err != nil && ctx.Err() == nil && refusedBeforeSending(err) { // kf-scan item 5: nothing was sent; the rows say refused
 		for i := range rows {
 			rows[i].Result = scan.ProbeRefused
@@ -299,11 +245,8 @@ func (a exposureTemplateScan) send(ctx context.Context, actor string, ip netip.A
 			a.log.WarnContext(ctx, "exposure: completing the probe log of the safe templates failed", "ip", ip.String(), "error", perr)
 		}
 	}
-	if un, ok := domainErr(err, r.domain, ip.String()); ok && ctx.Err() == nil {
-		return nil, nucleiout.Outcome{}, nil, un
-	}
 	if err != nil {
-		return nil, nucleiout.Outcome{}, nil, templatesErr(ctx, ip, err)
+		return nil, nucleiout.Outcome{}, nil, templatesErr(ctx, err)
 	}
 	res = outcomes(r, got)
 	if sk := got.Skipped; sk.Lines > 0 { // lines that cannot be a result of the job were skipped, the run is kept
@@ -348,15 +291,9 @@ func (a exposureTemplateScan) send(ctx context.Context, actor string, ip netip.A
 	return res, got, silent, nil
 }
 
-// refusedBeforeSending says the job never reached the target: the scan worker refused it (its own-IP fence, the domain fence before
-// nuclei started, an invalid job), or no worker that runs domain_ip jobs was there. A domain fence that stopped nuclei mid-run is
-// not one: requests went out.
+// refusedBeforeSending says the job never reached the target: the scan worker refused it (an invalid job).
 func refusedBeforeSending(err error) bool {
-	var dr *sensoractive.DomainRefusedError
-	if errors.As(err, &dr) {
-		return !dr.MidRun
-	}
-	return errors.Is(err, sensoractive.ErrWorkerRefused) || errors.Is(err, sensoractive.ErrDomainUnsupported)
+	return errors.Is(err, sensoractive.ErrWorkerRefused)
 }
 
 // outcomes reads a run's parsed lines (nucleiout already kept only the job's templates and target, fail closed) into one result per
@@ -403,7 +340,7 @@ func outcomes(r templateRun, o nucleiout.Outcome) []exposure.TemplateResult {
 
 // templatesErr maps what the Dispatcher said to what exposure shows. A stop by ctx (exposure's 5-minute bound included) stays a
 // context error; everything not listed is a failure exposure logs and shows without its text.
-func templatesErr(ctx context.Context, ip netip.Addr, err error) error {
+func templatesErr(ctx context.Context, err error) error {
 	reason := ""
 	switch {
 	case ctx.Err() != nil:
@@ -412,10 +349,6 @@ func templatesErr(ctx context.Context, ip netip.Addr, err error) error {
 		reason = templatesOld
 	case errors.Is(err, sensoractive.ErrNucleiBusy):
 		reason = templatesBusy
-	case errors.Is(err, sensoractive.ErrEgressUnverified): // before ErrWorkerRefused, which wraps it
-		reason = fmt.Sprintf(templatesNoCheck, ip)
-	case errors.Is(err, sensoractive.ErrNotOwnIP):
-		reason = fmt.Sprintf(templatesNotOwn, ip)
 	case errors.Is(err, sensoractive.ErrPackMismatch):
 		reason = templatesPack
 	case errors.Is(err, sensoractive.ErrPackInvalid):
@@ -430,14 +363,14 @@ func templatesErr(ctx context.Context, ip netip.Addr, err error) error {
 	return &exposure.Unavailable{Reason: reason}
 }
 
+// probeRequestMax is what scan_probe.request keeps (modules/scan/external.go clips the request there).
+const probeRequestMax = 300
+
 // exposureTemplatesFor builds the scanner for exposureService.
-func exposureTemplatesFor(d deps, gate ownIPGate,
-	mode func(ctx context.Context, actor, id string) (exposure.ScanMode, error)) exposureTemplateScan {
+func exposureTemplatesFor(d deps) exposureTemplateScan {
 	a := exposureTemplateScan{
 		on:   func() bool { return d.Reg == nil || d.Reg.Enabled("sensor-active") },
 		pack: nucleipack.Index,
-		gate: gate,
-		mode: mode,
 		probes: func(ctx context.Context, ps []scan.ExternalProbe) error {
 			return scanService(d).RecordExternalProbes(ctx, ps)
 		},

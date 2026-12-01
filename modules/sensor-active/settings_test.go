@@ -1,7 +1,6 @@
 package sensoractive_test
 
 import (
-	"context"
 	"errors"
 	"net/netip"
 	"slices"
@@ -17,17 +16,7 @@ import (
 
 // A target's deep-scan settings reach the nmap the worker runs: through the dispatcher, the job on the link and the worker's own
 // build, the full sweep leaves out the scripts of a group that is off and names the ports to skip in --exclude-ports, the gentle
-// speed is the job's rate, and the disruptive scripts are those of the groups allowed, narrowed again right before the job by what
-// the target allows now. Every port to skip stays out of the External discovery and its -sV batches.
-
-// groupFence is a deepFence that also says the disruptive groups the target allows now (sa.GroupGate).
-type groupFence struct {
-	deepFence
-	groups nmapargv.Groups
-	gerr   error
-}
-
-func (f *groupFence) GroupsNow(context.Context) (nmapargv.Groups, error) { return f.groups, f.gerr }
+// speed is the job's rate, and the disruptive scripts are those of the groups allowed. Every port to skip stays out of the External discovery and its -sV batches.
 
 func scriptValue(argv []string) map[string]bool {
 	out := map[string]bool{}
@@ -50,9 +39,8 @@ func TestSettings_TheFullSweepTheWorkerRunsIsNarrowed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := externalEnvWith(t, boxIP, "external_full.xml")
-			own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalFull}
-			if _, err := e.svc.ScanExternalWith(e.ctx(), boxIP, nmapargv.ExternalFull, c.set, own); err != nil {
+			e := externalEnvWith(t, "external_full.xml")
+			if _, err := e.svc.ScanExternalWith(e.ctx(), boxIP, nmapargv.ExternalFull, c.set); err != nil {
 				t.Fatal(err)
 			}
 			want, err := nmapargv.BuildNarrow(nmapargv.ExternalFull, c.rate, nil, nmapargv.Narrow{Groups: c.set.Groups, SkipPorts: c.set.SkipPorts}, []netip.Addr{boxIP})
@@ -77,26 +65,23 @@ func TestSettings_TheFullSweepTheWorkerRunsIsNarrowed(t *testing.T) {
 	}
 }
 
-func TestSettings_TheDisruptiveScriptsAreThoseOfTheGroupsAllowedNow(t *testing.T) {
+func TestSettings_TheDisruptiveScriptsAreThoseOfTheGroupsAllowed(t *testing.T) {
 	t.Parallel()
 	ports := []int{21, 22, 443, 49152} // the open ports of testdata/external_full.xml
 	for name, c := range map[string]struct {
 		set    sa.DeepSettings
-		now    nmapargv.Groups
-		want   nmapargv.Groups
 		refuse bool
 	}{
-		"password guessing alone":            {sa.DeepSettings{Groups: nmapargv.GroupLogins}, nmapargv.AllGroups, nmapargv.GroupLogins, false},
-		"a group turned off since the start": {sa.DeepSettings{Groups: nmapargv.GroupLogins | nmapargv.GroupChange}, nmapargv.GroupChange | nmapargv.GroupDoS, nmapargv.GroupChange, false},
-		"every group turned off since":       {sa.DeepSettings{Groups: nmapargv.GroupLogins}, 0, 0, true},
+		"password guessing alone": {sa.DeepSettings{Groups: nmapargv.GroupLogins}, false},
+		"two groups":              {sa.DeepSettings{Groups: nmapargv.GroupLogins | nmapargv.GroupChange}, false},
+		"no group":                {sa.DeepSettings{}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := externalEnvWith(t, boxIP, "external_full.xml")
-			own := &groupFence{deepFence: deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalDisruptive}, groups: c.now}
-			_, err := e.svc.ScanDisruptiveWith(e.ctx(), boxIP, ports, c.set, own)
+			e := externalEnvWith(t, "external_full.xml")
+			_, err := e.svc.ScanDisruptiveWith(e.ctx(), boxIP, ports, c.set)
 			if c.refuse {
-				if !errors.Is(err, sa.ErrNotDisruptive) || len(e.nm.calls(t)) != 0 {
+				if err == nil || len(e.nm.calls(t)) != 0 {
 					t.Fatalf("err = %v, calls %q", err, e.nm.calls(t))
 				}
 				return
@@ -104,16 +89,15 @@ func TestSettings_TheDisruptiveScriptsAreThoseOfTheGroupsAllowedNow(t *testing.T
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, _ := nmapargv.BuildNarrow(nmapargv.ExternalDisruptive, nmapargv.FullRate, ports, nmapargv.Narrow{Groups: c.want}, []netip.Addr{boxIP})
+			want, _ := nmapargv.BuildNarrow(nmapargv.ExternalDisruptive, nmapargv.FullRate, ports, nmapargv.Narrow{Groups: c.set.Groups}, []netip.Addr{boxIP})
 			if calls := e.nm.calls(t); len(calls) != 1 || !slices.Equal(calls[0], want) {
 				t.Fatalf("nmap argv = %q\nwant %q", calls, want)
 			}
 		})
 	}
 	// a port to skip never goes, whatever the caller handed over (the fake nmap answers for it anyway: that answer is not believed)
-	e := externalEnvWith(t, boxIP, "external_full.xml")
-	own := &groupFence{deepFence: deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalDisruptive}, groups: nmapargv.AllGroups}
-	_, _ = e.svc.ScanDisruptiveWith(e.ctx(), boxIP, ports, sa.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: []int{22}}, own)
+	e := externalEnvWith(t, "external_full.xml")
+	_, _ = e.svc.ScanDisruptiveWith(e.ctx(), boxIP, ports, sa.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: []int{22}})
 	if calls := e.nm.calls(t); len(calls) != 1 || calls[0][slices.Index(calls[0], "-p")+1] != "21,443,49152" {
 		t.Fatalf("nmap argv = %q", calls)
 	}
@@ -121,10 +105,10 @@ func TestSettings_TheDisruptiveScriptsAreThoseOfTheGroupsAllowedNow(t *testing.T
 
 func TestSettings_TheExternalScanNeverNamesASkippedPort(t *testing.T) {
 	t.Parallel()
-	e := externalEnv(t, boxIP)
+	e := externalEnv(t)
 	skip := []int{3389, 8080} // ports of the fixed list that the fixtures do not answer on
 	// the fake nmap prints the same answer for every batch, so some batches are not believed: only what was sent matters here
-	_, _ = e.svc.ScanExternalWith(e.ctx(), boxIP, nmapargv.External, sa.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: skip}, &ownFence{ok: []netip.Addr{boxIP}})
+	_, _ = e.svc.ScanExternalWith(e.ctx(), boxIP, nmapargv.External, sa.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: skip})
 	calls := e.nm.calls(t)
 	if len(calls) < 2 {
 		t.Fatalf("calls %q", calls)
@@ -145,9 +129,8 @@ func TestSettings_TheExternalScanNeverNamesASkippedPort(t *testing.T) {
 // The wide settings are the lines of before, and an older entry point is the wide one.
 func TestSettings_WideIsTheLineOfBefore(t *testing.T) {
 	t.Parallel()
-	e := externalEnvWith(t, boxIP, "external_full.xml")
-	own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalFull}
-	if _, err := e.svc.ScanExternalWith(e.ctx(), boxIP, nmapargv.ExternalFull, sa.WideSettings(), own); err != nil {
+	e := externalEnvWith(t, "external_full.xml")
+	if _, err := e.svc.ScanExternalWith(e.ctx(), boxIP, nmapargv.ExternalFull, sa.WideSettings()); err != nil {
 		t.Fatal(err)
 	}
 	want, _ := nmapargv.Build(nmapargv.ExternalFull, nmapargv.FullRate, []netip.Addr{boxIP})

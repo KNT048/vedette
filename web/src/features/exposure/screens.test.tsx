@@ -4,24 +4,11 @@ import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
-import { sessionStore, usersStore } from '@/mocks/stores'
+import { usersStore } from '@/mocks/stores'
 import { exposureTreeRowsStore, exposureTreeStore, greenboneChoiceStore } from './mocks'
-import { TERMS_VERSION } from './contract'
 
 const tree = () => screen.findByRole('table', { name: 'Targets' })
 const rowOf = async (table: HTMLElement, text: string) => (await within(table).findByRole('link', { name: text })).closest('tr')!
-
-describe('exposure screens: a replaced IP of the box', () => {
-  it('the Ownership tab of an IP the box no longer uses since a new address came says it was replaced, by what and when', async () => {
-    try {
-      localStorage.setItem('vedette-mock-egress', '198.51.100.9')
-      sessionStore.set({ userId: 'u-admin' })
-      await fetch(`${location.origin}/api/v1/exposure/box-ip/verify`, { method: 'POST' })
-      renderApp('/exposure/xt-14?tab=ownership')
-      expect(await screen.findByText(/^Replaced by 198\.51\.100\.9 on .+: no longer scanned unless the box goes out through it again\.$/)).toBeInTheDocument()
-    } finally { localStorage.removeItem('vedette-mock-egress') }
-  })
-})
 
 describe('exposure screens: the target tree', () => {
   it('a name under a domain sits under it and says whose proof covers it; the counts open the target; axe clean', async () => {
@@ -31,10 +18,12 @@ describe('exposure screens: the target tree', () => {
     expect(names).toEqual(['198.51.100.2', '198.51.100.3', 'example.com', 'git.example.com', 'shop.example.net'])
     const git = await rowOf(table, 'git.example.com')
     expect(git).toHaveTextContent('under example.com')
-    expect(git).toHaveTextContent('Covered')
+    expect(git).toHaveTextContent('Proven')
     expect(git).toHaveTextContent('by the proof of example.com')
     expect(within(git).getByRole('link', { name: '2 open issues on git.example.com' })).toHaveAttribute('href', '/exposure/xt-12?tab=issues')
-    expect(await rowOf(table, 'shop.example.net')).toHaveTextContent('Needs ownership proof')
+    expect(await rowOf(table, 'shop.example.net')).toHaveTextContent('Not proven')
+    expect(within(await rowOf(table, 'example.com')).getByText('Proven')).toBeInTheDocument()
+    expect(within(await rowOf(table, '198.51.100.3')).getByText('Not proven')).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
@@ -50,17 +39,24 @@ describe('exposure screens: the target tree', () => {
     expect(await screen.findByRole('heading', { name: 'api.example.com is ready for its first scan' })).toBeInTheDocument()
     expect(screen.getByText('This name only')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'example.com' }).map((a) => a.getAttribute('href'))).toEqual(['/exposure/xt-11', '/exposure/xt-11'])
-    expect(screen.getByText('Covered')).toBeInTheDocument()
+    expect(screen.getAllByText('Proven').length).toBeGreaterThan(0)
   })
 })
 
 describe('exposure screens: a target page', () => {
+  it('the Ownership tab shows the testing terms as accepted by default; Withdraw opens the Delete target dialog', async () => {
+    renderApp('/exposure/xt-12?tab=ownership')
+    expect(await screen.findByText(/^Accepted by default\./)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Withdraw' }))
+    expect(await screen.findByRole('dialog', { name: /Delete/ })).toBeInTheDocument()
+  })
+
   it('a target without proof opens on Ownership with its TXT record; Scan now says why it is locked', async () => {
     renderApp('/exposure/xt-13')
     expect(await screen.findByRole('tab', { name: /Ownership/, selected: true })).toBeInTheDocument()
     expect(screen.getByTestId('proof-host')).toHaveTextContent('@ (that is example.net)')
     expect(screen.getByText('vedette-verify=0f3b6c2d9a8e7145')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Scan now' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Deep scan now' })).toBeDisabled()
     expect(screen.getByText(/Cannot scan yet: shop\.example\.net has no ownership proof/)).toBeInTheDocument()
   })
 
@@ -109,12 +105,13 @@ describe('exposure screens: a target page', () => {
     await userEvent.click(within(dialog).getByRole('switch', { name: 'Scan this target' }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('heading', { name: 'git.example.com is turned off: nothing scans it' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Scan now' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Deep scan now' })).toBeDisabled()
   })
 
   it('Scan now: the Scans tab reads Scanning while the run is live, and the running scan is its first row', async () => {
     renderApp('/exposure/xt-12', { role: 'operator' })
-    await userEvent.click(await screen.findByRole('button', { name: 'Scan now' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Start deep scan' }))
     const tab = await screen.findByRole('tab', { name: 'Scanning' })
     expect(screen.queryByText(/Surface scan started/)).toBeNull() // no "Running … Open the run" block above the tabs
     await userEvent.click(tab)
@@ -127,13 +124,13 @@ describe('exposure screens: a target page', () => {
     renderApp('/exposure/xt-15?tab=ownership')
     // the mock finds the proof file at this check: the page then offers the first scan, which asks before it records the sentence
     await userEvent.click(await screen.findByRole('button', { name: 'Check' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Scan now' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
     const dialog = await screen.findByRole('dialog', { name: 'Confirm and scan 198.51.100.3' })
     expect(dialog).toHaveTextContent('my company owns 198.51.100.3')
-    expect(dialog).toHaveAccessibleDescription(/non-intrusive/)
+    expect(dialog).toHaveAccessibleDescription(/Deep scan: the testing terms of this IP are accepted/)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Scan now' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Deep scan now' }))
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm and scan' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Turn on two-step sign-in for your account before the first scan of 198.51.100.3')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -155,37 +152,11 @@ describe('exposure screens: a target page', () => {
     expect(screen.queryAllByText(/heavy load on the router or firewall/)).toHaveLength(0) // shown at that moment only, not on the page
   })
 
-  it('a deep scan of a domain says which addresses get the disruptive checks: only the box\'s own; a domain on hosting gets no "included" claim', async () => {
-    exposureTreeStore.update((l) => l.map((n) => (n.id === 'xt-11' ? { ...n, terms: { ...n.terms!, version: TERMS_VERSION, disruptive: true } } : n)))
-    const { unmount } = renderApp('/exposure/xt-11', { role: 'operator' })
-    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Deep scan example.com' })
-    await waitFor(() => expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this domain are accepted. Disruptive checks run only on 198.51.100.2 (this box\'s own address); the other addresses get the deep scan without them.'))
-    unmount()
-    // the same domain on a hosting provider: none of its addresses is the box's own
-    exposureTreeRowsStore.update((r) => ({ ...r, addresses: { ...r.addresses, 'xt-11': (r.addresses['xt-11'] ?? []).filter((a) => a.class !== 'box') } }))
-    renderApp('/exposure/xt-11', { role: 'operator' })
-    await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
-    const hosted = await screen.findByRole('dialog', { name: 'Deep scan example.com' })
-    await waitFor(() => expect(hosted).toHaveAccessibleDescription(/Disruptive checks are not included: none of this domain's addresses is this box's own public IP/))
-    expect(hosted).not.toHaveAccessibleDescription(/included\./)
-    expect(screen.queryByText(/Disruptive checks are included/)).toBeNull()
-  })
-
-  it('a domain pointing at a verified typed-in IP: the dialog never calls that address this box\'s own (the disruptive checks never go there)', async () => {
-    exposureTreeStore.update((l) => l.map((n) => {
-      if (n.id === 'xt-11') return { ...n, terms: { ...n.terms!, version: TERMS_VERSION, disruptive: true } }
-      if (n.id === 'xt-15') return { ...n, method: 'ip_file' as const, verified_at: n.created_at } // a VPS the owner added and proved
-      return n
-    }))
-    // the box may port-scan the typed IP, so the domain's scan lists it as kind "box", but it is not the box's own public IP
-    exposureTreeRowsStore.update((r) => ({ ...r, addresses: { ...r.addresses, 'xt-11': (r.addresses['xt-11'] ?? []).map((a) => (a.class === 'box' ? { ...a, ip: '198.51.100.3' } : a)) } }))
+  it('a deep scan of a domain includes the disruptive checks on every address it resolves to', async () => {
     renderApp('/exposure/xt-11', { role: 'operator' })
     await userEvent.click(await screen.findByRole('button', { name: 'Deep scan now' }))
     const dialog = await screen.findByRole('dialog', { name: 'Deep scan example.com' })
-    await waitFor(() => expect(dialog).toHaveAccessibleDescription(/Disruptive checks are not included: none of this domain's addresses is this box's own public IP/))
-    expect(dialog).not.toHaveAccessibleDescription(/this box's own address/)
-    expect(screen.queryByText(/198\.51\.100\.3 \(this box's own address/)).toBeNull()
+    expect(dialog).toHaveAccessibleDescription('Deep scan: the testing terms of this domain are accepted. Disruptive checks are included.')
   })
 })
 
@@ -331,23 +302,13 @@ describe('exposure screens: deep scan settings', () => {
     expect(settingsOf('xt-14')).toBeUndefined()
   })
 
-  it('groups the target cannot run at all are off-limits with the scan bar\'s own reason; OpenVAS says the box switch is off', async () => {
-    exposureTreeStore.update((l) => l.map((n) => (n.id === 'xt-14' ? { ...n, origin: 'person' as const } : n))) // a typed-in IP
+  it('OpenVAS says the box switch is off, and its target switch is locked', async () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: 'admin@acme.example', changed_at: '2026-11-01T00:00:00.000Z' }) // an administrator turned it off
     renderApp('/exposure/xt-14')
     const dialog = await openSettings()
-    for (const name of ['Denial-of-service checks', 'Password guessing and default logins', 'Exploit checks that may change data']) expect(within(dialog).getByRole('switch', { name })).toBeDisabled()
-    expect(within(dialog).getAllByText('Disruptive checks are not included: they run only on this box\'s own public IP, and this address was typed in.')).toHaveLength(3)
-    expect(within(dialog).getByRole('switch', { name: 'Active web attacks' })).toBeEnabled()
+    for (const name of ['Denial-of-service checks', 'Password guessing and default logins', 'Exploit checks that may change data']) expect(within(dialog).getByRole('switch', { name })).toBeEnabled()
     expect(await within(dialog).findByText(/OpenVAS is turned off for the whole box/)).toBeInTheDocument()
     expect(within(dialog).getByRole('switch', { name: 'OpenVAS for this target' })).toBeDisabled()
-  })
-
-  it('a target without accepted testing terms says so, and the disruptive groups are off-limits', async () => {
-    renderApp('/exposure/xt-13')
-    const dialog = await openSettings()
-    expect(within(dialog).getAllByText(/Nothing deep runs until the testing terms of this target are accepted/).length).toBeGreaterThan(0)
-    expect(within(dialog).getByRole('switch', { name: 'Denial-of-service checks' })).toBeDisabled()
   })
 
   it('anyone but an administrator reads the settings and cannot change them', async () => {

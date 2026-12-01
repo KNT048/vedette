@@ -3,7 +3,7 @@
 // with names and addresses replaced by example.com and 198.51.100.0/24.
 import { daysAgo } from '@/mocks/db'
 import { dayOf } from '@/lib/format'
-import { NOTICE_TEMPLATE, NOTICE_VERSION, TERMS_KEPT_VERSIONS, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION } from './contract'
+import { NOTICE_TEMPLATE, NOTICE_VERSION } from './contract'
 import type { Address, Consent, DeepSettings, Host, Issue, NodeOrigin, ProofCheck, Scan, ScopeMode, Service, TargetKind, VerifyMethod } from './types'
 
 /** A node as the mock stores it; proof state, blocked, counts and the newest scan are worked out on read. */
@@ -41,16 +41,11 @@ export const TREE_BOX_IP = '198.51.100.2'
 const ADMIN = 'admin@example.com'
 
 const commitment = (value: string, d: number): Consent => ({ version: NOTICE_VERSION, text: NOTICE_TEMPLATE.replace('{value}', value), by: ADMIN, at: daysAgo(d), disruptive: false })
-// without the disruptive checks: an acceptance of the previous version made without its tick (still valid, the deep scan only)
-const terms = (value: string, kind: TargetKind, d: number, disruptive: boolean): Consent => ({
-  version: disruptive ? TERMS_VERSION : TERMS_KEPT_VERSIONS[0], text: (kind === 'domain' ? TERMS_TEMPLATE_DOMAIN : TERMS_TEMPLATE).replaceAll('{value}', value), by: ADMIN, at: daysAgo(d), disruptive,
-})
-
 export function seedTree(): StoredNode[] {
   return [
     { id: 'xt-11', parent_id: null, kind: 'domain', value: 'example.com', origin: 'person', scope_mode: 'all', enabled: true, created_at: daysAgo(40),
       method: 'dns_txt', token: '5d1c09a7e2b84f36', verified_at: daysAgo(1, 2), last_check: { at: daysAgo(1, 2), ok: true, message: 'The TXT record vedette-verify=5d1c09a7e2b84f36 was found on example.com.' }, checks: 6,
-      commitment: commitment('example.com', 39), terms: terms('example.com', 'domain', 39, false) },
+      commitment: commitment('example.com', 39), terms: null },
     { id: 'xt-12', parent_id: 'xt-11', kind: 'domain', value: 'git.example.com', origin: 'person', scope_mode: 'self', enabled: true, created_at: daysAgo(30),
       method: null, token: 'b7e4a90c13d65f28', verified_at: null, last_check: null, checks: 0,
       commitment: commitment('git.example.com', 30), terms: null },
@@ -59,7 +54,7 @@ export function seedTree(): StoredNode[] {
       commitment: null, terms: null },
     { id: 'xt-14', parent_id: null, kind: 'ip', value: TREE_BOX_IP, origin: 'box', scope_mode: null, enabled: true, created_at: daysAgo(60),
       method: 'box_egress', token: '', verified_at: daysAgo(0, 1), last_check: { at: daysAgo(0, 1), ok: true, message: `The box reaches the Internet via ${TREE_BOX_IP}.` }, checks: 30,
-      commitment: commitment(TREE_BOX_IP, 50), terms: terms(TREE_BOX_IP, 'ip', 50, true) },
+      commitment: commitment(TREE_BOX_IP, 50), terms: null },
     { id: 'xt-15', parent_id: null, kind: 'ip', value: '198.51.100.3', origin: 'person', scope_mode: null, enabled: true, created_at: daysAgo(2),
       method: null, token: 'c94e1b7d02a6f853', verified_at: null, last_check: { at: daysAgo(2), ok: false, message: 'No proof file at http://198.51.100.3/.well-known/vedette-verify.txt or https://198.51.100.3/.well-known/vedette-verify.txt, and no reverse DNS name under a proven domain.' }, checks: 1,
       commitment: null, terms: null },

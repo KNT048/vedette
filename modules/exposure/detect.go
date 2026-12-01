@@ -365,5 +365,8 @@ func (s *Service) detectLocked(ctx context.Context, user string, deep bool) (Det
 		}
 		items = append(items, v)
 	}
+	if len(items) > 0 {
+		s.gbProven(ctx, items[0].Value)
+	}
 	return DetectResult{Items: items, Message: message}, nil
 }

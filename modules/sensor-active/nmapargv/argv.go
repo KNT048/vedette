@@ -1,5 +1,5 @@
 // Package nmapargv builds and checks the only twelve nmap command shapes Vedette ever runs.
-// It is a leaf: standard library only (plus core/localnet and core/egressip for which addresses are local or public,
+// It is a leaf: standard library only (plus core/localnet for which addresses are local or public,
 // and modules/scan/commonports for the external shape's ports, all standard library only), no database and
 // no core/exec, because the sensor binary links it and
 // both sides (core before it hands a job over, the worker before it starts nmap) use the same code (SYS-2).
@@ -14,7 +14,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/knt048/vedette/core/egressip"
 	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/modules/scan/commonports"
 )
@@ -50,7 +49,7 @@ const (
 	// ones (FullScripts), at FullRate. It has two lines: on the open ports the scan's ExternalFullPorts run found (-p, 1..
 	// commonports.MaxBelievableOpen ascending ports, bounded by FullListHostTimeout; the job carries the ports), or, the line of
 	// before for a worker that does not run ExternalFullPorts, on every TCP port (-p-) in one run bounded by FullHostTimeout. Same
-	// target rule and the same two own-IP fences as External.
+	// target rule as External.
 	ExternalFull
 	// ExternalDisruptive is the last step of a deep scan whose run allows the disruptive checks (the terms' extra tick, a person's
 	// scan): the "dos" and "brute" scripts and the login and crash checks (DisruptiveScripts) on the open ports the scan's ExternalFull
@@ -72,7 +71,7 @@ const (
 	PortVersions
 	// ExternalFullPorts is the first run of a deep scan: the port scan of every TCP port (-sS -p-, no -sV, no script, no -O) of the
 	// target ExternalFull then reads on its open ports only, at FullRate (or GentleRate), --max-retries 2, bounded by
-	// FullPortsHostTimeout. It is a full shape: the deep-scan fences, the terms check and the worker's full capability apply to it.
+	// FullPortsHostTimeout. It is a full shape: the worker's full capability applies to it.
 	ExternalFullPorts
 )
 
@@ -182,7 +181,7 @@ const (
 	fullPortsHostTimeout = "36m"
 	// FullListHostTimeout bounds the full line on the open ports (at most commonports.MaxBelievableOpen): a short port scan of the
 	// list, -sV (with --version-all at most about 18 minutes for 40 ports that hold every probe open, see flagVersionAll) and the
-	// scripts in parallel, each capped by fullScriptTimeout. The two runs together (with the waits and fences around each) stay
+	// scripts in parallel, each capped by fullScriptTimeout. The two runs together (with the waits around each) stay
 	// inside exposure's FullServicesTimeout; cmd/vedette holds them together in a test.
 	FullListHostTimeout = 30 * time.Minute
 	fullListHostTimeout = "30m"
@@ -213,8 +212,8 @@ var DisruptiveScripts = func() string {
 	return strings.Join(all, ",")
 }()
 
-// IsExternal reports whether the shape is one of the three whose single target is the box's own public IP (External,
-// ExternalFull, ExternalDisruptive): the own-IP fences apply to all three.
+// IsExternal reports whether the shape is one of the three whose single target is a public IP (External,
+// ExternalFull, ExternalDisruptive).
 func (k Kind) IsExternal() bool { return k == External || k.IsFull() }
 
 // IsFull reports whether the shape is one of the deep scan's runs of an accepted target (ExternalFullPorts, ExternalFull,
@@ -409,9 +408,9 @@ func atoi(s string) (int, bool) {
 // rest of 100/8, multicast, reserved and broadcast are all outside 10/8, 172.16/12, 192.168/16 and 100.64/10).
 func validTarget(a netip.Addr) bool { return a.IsValid() && a.Zone() == "" && localnet.Addr(a) }
 
-// validExternal: the external shape names one public IPv4 address (egressip.IsPublicIPv4: not private, CGNAT, loopback,
+// validExternal: the external shape names one public IPv4 address (localnet.Public: not private, CGNAT, loopback,
 // link-local, documentation, multicast or reserved), written as plain IPv4.
-func validExternal(a netip.Addr) bool { return a.Is4() && a.Zone() == "" && egressip.IsPublicIPv4(a) }
+func validExternal(a netip.Addr) bool { return a.Is4() && a.Zone() == "" && localnet.Public(a) }
 
 // targetRule checks the targets of a kind: one public address for the external shapes, 1..MaxBatch local ones for the others.
 func targetRule(kind Kind, n int) (ok func(netip.Addr) bool, err error) {

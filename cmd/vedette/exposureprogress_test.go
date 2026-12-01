@@ -68,7 +68,7 @@ func (w *watchTracker) Report(u progress.Update) {
 
 func TestExposureFullCountsAllItsRunsAsOne(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 		var o nucleiout.Outcome
 		for _, id := range r.Templates {
 			o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443", Matched: id == "nginx-version", MatcherName: "nginx"})
@@ -77,7 +77,6 @@ func TestExposureFullCountsAllItsRunsAsOne(t *testing.T) {
 	}}
 	a := f.scanner()
 	a.run = reportingRun(f)
-	a.mode = (&modes{list: []exposure.ScanMode{{Full: true}}}).now
 	w := &watchTracker{t: t, tr: progress.NewTracker(nil)}
 	got, err := a.ScanTemplates(progress.WithSink(t.Context(), w), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")})
 	if err != nil {
@@ -94,7 +93,7 @@ func TestExposureFullCountsAllItsRunsAsOne(t *testing.T) {
 
 func TestExposureBaselineCountsAllItsRunsAsOne(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
 	a := f.scanner()
 	a.run = reportingRun(f)
 	w := &watchTracker{t: t, tr: progress.NewTracker(nil)}

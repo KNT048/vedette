@@ -337,33 +337,6 @@ func TestTypedIP_AnExpiredProofIsNotScannedEvenWhenTheFileIsStillThere(t *testin
 	}
 }
 
-func TestTypedIP_TheProofIsLookedForAgainRightBeforeEveryScan(t *testing.T) {
-	t.Parallel()
-	w := newIPWorld(t)
-	run := &fakeRunner{content: Content{}}
-	w.svc.SetRunner(run)
-	v := w.addIP(ipC)
-	w.files.serve(ipC, "http", v.Token)
-	w.verify(v.ID)
-	if _, err := w.commit(v.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := w.scanErr(v.ID); err != nil {
-		t.Fatal(err)
-	}
-	w.files.remove() // the file is taken down after the proof
-	n := w.files.fetched()
-	if code, err := w.scanErr(v.ID); err != nil || run.calls != 2 || w.files.fetched() == n {
-		t.Fatalf("scan code %q, runner calls %d, fetched %d: the proof is looked for, and its absence is a warning inside its 90 days", code, run.calls, w.files.fetched()-n)
-	}
-	if got := w.target(v.ID); got.ScanState != "ready" || got.BlockedReason != nil || got.LastCheck == nil || got.LastCheck.OK {
-		t.Fatalf("%+v", got)
-	}
-	if ok, reason := w.scannable(v.ID); !ok || reason != "" {
-		t.Fatalf("the gate a domain scan asks: %v %q", ok, reason)
-	}
-}
-
 func TestTypedIP_TheBoxChecksTheProofByItselfBeforeItExpires(t *testing.T) {
 	t.Parallel()
 	w := newIPWorld(t)
@@ -529,64 +502,6 @@ func TestTypedIP_AFileBehindARedirectToAnotherPortIsNotFollowed(t *testing.T) {
 
 func ip127() string { return "127.0.0.1" }
 
-func TestTypedIP_OneLiveResultServesTheGateAndEveryStepOfAScan(t *testing.T) {
-	t.Parallel()
-	w := newIPWorld(t)
-	v := w.addIP(ipC)
-	w.files.serve(ipC, "http", v.Token)
-	w.verify(v.ID)
-	if _, err := w.commit(v.ID); err != nil {
-		t.Fatal(err)
-	}
-	n := w.files.fetched()
-	ip := netip.MustParseAddr(ipC)
-	for range 5 { // the gate, ScannableIP of each step, the terms
-		if ok, err := w.svc.ScannableIP(w.ctx(), "operator@acme.example", ip); err != nil || !ok {
-			t.Fatalf("scannable %v %v", ok, err)
-		}
-	}
-	if w.files.fetched() != n {
-		t.Fatalf("%d more requests inside the live window", w.files.fetched()-n)
-	}
-	w.advance(6 * time.Minute)
-	for range 5 {
-		if ok, _ := w.svc.ScannableIP(w.ctx(), "operator@acme.example", ip); !ok {
-			t.Fatal("not scannable")
-		}
-	}
-	if got := w.files.fetched() - n; got != 2 { // one look: the file over http and https
-		t.Fatalf("%d requests for one look, want 2", got)
-	}
-}
-
-func TestTypedIP_AFailureIsReusedOnlyForThePerTargetPause(t *testing.T) {
-	t.Parallel()
-	w := newIPWorld(t)
-	v := w.addIP(ipC)
-	w.files.serve(ipC, "http", v.Token)
-	w.verify(v.ID)
-	if _, err := w.commit(v.ID); err != nil {
-		t.Fatal(err)
-	}
-	ip := netip.MustParseAddr(ipC)
-	failing := func() bool { c := w.target(v.ID).LastCheck; return c == nil || !c.OK }
-	w.files.remove()
-	w.advance(6 * time.Minute)
-	if ok, _ := w.svc.ScannableIP(w.ctx(), "op@acme.example", ip); !ok || !failing() { // inside its 90 days: a warning only
-		t.Fatalf("without the file: scannable %v, check failing %v", ok, failing())
-	}
-	w.files.serve(ipC, "http", v.Token) // the person fixed it
-	w.advance(10 * time.Second)
-	n := w.files.fetched()
-	if _, ok := w.svc.liveProof(w.loadTarget(v.ID)); ok || w.files.fetched() != n {
-		t.Fatal("the failure was not reused inside the pause")
-	}
-	w.advance(DomainCheckEvery)
-	if ok, _ := w.svc.ScannableIP(w.ctx(), "op@acme.example", ip); !ok || failing() || w.files.fetched() == n {
-		t.Fatal("not looked for again after the pause")
-	}
-}
-
 func TestTypedIP_TheSentencesSayOwnOrAuthorisedAndTheSharedAddressWarningShows(t *testing.T) {
 	t.Parallel()
 	w := newIPWorld(t)
@@ -604,35 +519,5 @@ func TestTypedIP_TheSentencesSayOwnOrAuthorisedAndTheSharedAddressWarningShows(t
 	box := w.detect(ipA)
 	if strings.Contains(box[0].CommitmentNotice.Text, "or am authorised") {
 		t.Fatal("the box's own IP got the typed sentence")
-	}
-}
-
-func TestTypedIP_OpenVASLooksForTheProofAgainAndRefusesWhenItIsGone(t *testing.T) {
-	t.Parallel()
-	e, _ := gbEnv(t)
-	files := &fileSite{files: map[string]string{}}
-	e.svc.cfg.IPFetch = files
-	v, err := e.svc.AddTarget(e.ctx(), "admin@acme.example", KindIP, ipC)
-	if err != nil {
-		t.Fatal(err)
-	}
-	files.serve(ipC, "http", v.Token)
-	e.advance(DomainCheckEvery)
-	if r, err := e.svc.Verify(e.ctx(), "operator@acme.example", v.ID); err != nil || !r.Verified {
-		t.Fatalf("%+v %v", r, err)
-	}
-	if _, err := e.commit(v.ID); err != nil {
-		t.Fatal(err)
-	}
-	e.acceptTerms(v.ID, false)
-	e.enable()
-	st := ScanTarget{ID: v.ID, Kind: KindIP, Value: ipC, User: "operator@acme.example", Mode: modeDeepOnly, Typed: true}
-	if run, line, err := e.svc.greenbonePlan(e.ctx(), st); err != nil || !run {
-		t.Fatalf("with the proof: %v %q %v", run, line, err)
-	}
-	files.remove()
-	e.advance(10 * time.Minute)
-	if run, line, err := e.svc.greenbonePlan(e.ctx(), st); err != nil || run || line != notGBProof {
-		t.Fatalf("without it: %v %q %v", run, line, err)
 	}
 }

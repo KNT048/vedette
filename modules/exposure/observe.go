@@ -669,7 +669,7 @@ func (s *Service) boxPublicIP(ctx context.Context) string {
 		s.cfg.Log.WarnContext(ctx, "exposure: reading the box's addresses failed", "error", err)
 		return ""
 	}
-	return egressNowOf(all, s.clock()).by
+	return currentEgress(all, s.clock())
 }
 
 // ---- building the observation of a run ----

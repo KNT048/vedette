@@ -121,13 +121,13 @@ func TestZapCombined_Args(t *testing.T) {
 	if _, err := zapActiveArgs(a); err != nil {
 		t.Fatal(err)
 	}
-	d := api.ZapActiveArgs{ZapBaselineArgs: api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: zapTestTok}, Passive: true}
+	d := api.ZapActiveArgs{ZapBaselineArgs: api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"}, Passive: true}
 	if _, err := zapActiveArgs(d); err != nil {
 		t.Fatal(err)
 	}
 	d.Disruptive = true
-	if _, err := zapActiveArgs(d); err == nil {
-		t.Fatal("disruptive on a domain's page accepted with passive")
+	if _, err := zapActiveArgs(d); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -28,22 +28,22 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(flows['16']!.what).toMatch(/^Vedette's system helper vedette-host has this box's container engine download/) // review r1 M2: who downloads
     expect(flows['16']!.what).toMatch(/then once a week while it stays on \(Vedette's feed update/)
   })
-  it('flow 9: Greenbone is re-checked against the IP like the other steps, and the name check is not Greenbone\'s', () => {
-    expect(plain(rows.get(9)![2]!)).toMatch(/the box checks again right before it that the IP is still this box's own \(seen as the box's address within the last 90 days and after its current address was first seen\)/)
-    expect(flows['9']!.what).toMatch(/one probe-log row for the run written before it starts \(the box checks again right before it that the IP is still its own\)\. For the names of your domain, one web-page check by name on ports 80 and 443\./)
+  it('flow 9: ownership is checked once when the scan starts, and the name check is not Greenbone\'s', () => {
+    expect(plain(rows.get(9)![2]!)).toContain('The scan itself goes only to your own verified targets, checked once when the scan starts (their proof passed within the last 90 days)')
+    expect(flows['9']!.what).toContain('The scan itself goes only to your own verified targets, checked once when the scan starts (proven within the last 90 days)')
+    expect(flows['9']!.what).toMatch(/one probe-log row for the run written before it starts\. For the names of your domain, one web-page check by name on ports 80 and 443\./)
   })
   it('flow 9: the DNS lookups of a domain scan go through the box\'s resolver, the same words in both (exposure INV-27)', () => {
     const sentence = "through this box's own DNS resolver (and from it the domain's DNS provider), the box looks up the A, AAAA and CNAME records"
     expect(plain(rows.get(9)![2]!)).toContain(sentence)
     expect(flows['9']!.what).toContain(sentence)
-    for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain("Without a domain's testing terms, names on addresses that are not this box's get no scan beyond the existing check by name on ports 80 and 443.")
   })
-  it('flow 9: with a domain\'s testing terms the deep scan reaches every address its names resolve to, the same words in both (LEGAL-2)', () => {
+  it('flow 9: a domain\'s deep scan reaches every address its names resolve to, the same words in both (LEGAL-2)', () => {
     for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) {
       expect(text).toContain("whatever serves it: your own server, a hosting provider, a CDN or a proxy, whose machines may also serve other people's systems (you need the provider's permission; Vedette does not check who owns those addresses).")
       expect(text).toContain('Private and IPv6 addresses are never contacted. No new kind of destination.')
     }
-    for (const to of [plain(rows.get(9)![3]!), flows['9']!.to]) expect(to).toContain('with a domain\'s testing terms, every public address its names resolve to, including a hosting provider, CDN or proxy in front of them')
+    for (const to of [plain(rows.get(9)![3]!), flows['9']!.to]) expect(to).toContain('for a domain, every public address its names resolve to, including a hosting provider, CDN or proxy in front of them')
   })
   it('flow 9: the check of the ports the box\'s own network answers reaches no one, the same words in both (exposure INV-44)', () => {
     const sentence = 'to 192.0.2.1, 198.51.100.1 and 203.0.113.1, documentation addresses (RFC 5737) that are never routed on the Internet, so the packets reach no one'
@@ -58,8 +58,8 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     for (const text of [plain(rows.get(9)![2]!), flows['9']!.what]) expect(text).toContain(sentence)
     for (const text of [plain(rows.get(9)![4]!), flows['9']!.control]) expect(text).toContain("Set a target's scheduled scan to Off (on its page)")
   })
-  it('flow 9: the testing terms can be withdrawn per target, the same words in both', () => {
-    const sentence = "Withdraw a target's testing terms (Ownership tab) to keep its scans to the Scan now scope"
+  it('flow 9: withdrawing the testing terms removes the target, the same words in both', () => {
+    const sentence = "Remove a target to stop scanning it (withdrawing its testing terms on the Ownership tab removes it)"
     expect(plain(rows.get(9)![4]!)).toContain(sentence)
     expect(flows['9']!.control).toContain(`${sentence}.`)
   })

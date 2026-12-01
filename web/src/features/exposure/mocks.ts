@@ -1,14 +1,13 @@
 // Mock API of module exposure (S-EXP-1). Tables: exp_targets, exp_snapshots, exp_commitments, exp_attempts, exp_settings.
-// Hard rule (LEGAL §3), enforced in the API and not only on the button: no scan unless ownership is verified (IPs: seen by the box within 30 days),
-// the domain's DNS TXT record is still present (re-checked right before each scan) and the commitment is recorded.
+// Hard rule (LEGAL §3), enforced in the API and not only on the button: no scan unless ownership is proven (it passed within the last 90 days)
+// and the commitment is recorded. That is the only ownership check; nothing re-checks it later.
 // Domain ownership = a DNS TXT record, as other providers do (Google Workspace: host @, up to 72 hours, keep the record).
 // IP ownership = only the public IPs the box itself uses to reach the Internet. No endpoint takes an IP as input.
 // Auto-detect: on by default; the box asks three public "what is my IP" services (checkip.amazonaws.com, icanhazip.com, ifconfig.me/ip),
 // accepts an IP only when at least two agree in a round, over several rounds of new connections, at first start and then
 // every interval_min minutes (default 60, 1 to 1440), and adds or renews (30 days from the sighting) every distinct public IP that passed, except those on the Ignored list. The mock runs
 // the check when GET /exposure/targets finds it due. Removing an IP is DELETE; the person decides whether it goes on the Ignored list (?ignore=true: never added again, never scanned;
-// Restore lets detection add it again); otherwise, while auto-detect is on, an IP the box still uses comes back. Scan-time check (INV-13): an IP is scanned only while the box still goes out through it (the mock reads the same
-// localStorage egress as a fresh full check would see; a check or full check of the last 5 minutes is reused, a "not seen" included); an IP not seen now stays scannable until its 90 days run out, and stays in the list.
+// Restore lets detection add it again); otherwise, while auto-detect is on, an IP the box still uses comes back. An IP the box no longer goes out through stays proven until its 90 days run out.
 // DNS simulation: the first TXT check of a new domain says "not found" (DNS not updated yet), from the second check it is found.
 // Box egress simulation: localStorage key "vedette-mock-egress" holds the public IPs the box currently egresses through, comma separated
 // (default: the two sample IPs, i.e. a load balancer), "offline" when no public IP service answers, or "disagree" when they never agree.
@@ -20,22 +19,15 @@ import { collection, newId, nowIso, type Collection } from '@/mocks/db'
 import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, boxGreenbone, DEFAULT_INTERVAL, EXPIRING_DAYS, makeSnapshot, MAX_INTERVAL, MIN_INTERVAL, randomToken, scanContent, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, withDeep, type Content, type StoredTarget } from './data'
 import { serviceLabel } from './services'
 import { seedTree, seedTreeRows, type StoredNode, type TreeRows } from './treeSeed'
-import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, PORT_NOT_SEEN, TERMS_KEPT_VERSIONS, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION, VERSION_NOT_READ } from './contract'
+import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, PORT_NOT_SEEN, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION, VERSION_NOT_READ } from './contract'
 import { mockDeviceProgress } from '@/lib/progress'
 import { scheduleSubjects } from '@/features/core/schedulesMock'
 import type { DeepSettings, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
-import type { BoxIpSettings, Commitment, Terms, Diff, DiffChange, DiffItem, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
+import type { BoxIpSettings, Commitment, Diff, DiffChange, DiffItem, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
 import { fmtDate } from '@/lib/format'
 
 const targets = collection<StoredTarget[]>('exp_targets', seedTargets, () => [])
 const snapshots = collection<Record<string, Snapshot[]>>('exp_snapshots', seedSnapshots, () => ({}))
-/** The testing terms each target was given; the box's own IP has an acceptance of the previous version made without its
- *  disruptive tick (still valid: the deep scan only, until the terms are accepted again), the rest none. */
-const termsStore = collection<Record<string, Terms>>('exp_terms', () => ({
-  'xt-2': { version: TERMS_KEPT_VERSIONS[0], by: 'admin@acme.example', at: new Date(Date.now() - 20 * 864e5).toISOString(), text: TERMS_TEMPLATE.replaceAll('{value}', BOX_EGRESS_IP), disruptive: false },
-}), () => ({}))
-/** An acceptance of the current terms, or of a version kept valid after an update, counts (full_scan, deep). */
-const termsInForce = (version: string | undefined) => version === TERMS_VERSION || (version !== undefined && TERMS_KEPT_VERSIONS.includes(version))
 const commitments = collection<Record<string, Commitment>>('exp_commitments', () => {
   const at = (d: number) => new Date(Date.now() - d * 864e5).toISOString()
   return {
@@ -59,13 +51,12 @@ const ignored = collection<IgnoredIp[]>('exp_ignored', seedIgnored, () => [])
 /** deep_at: when the last full check ran (INV-13 reuses its answer for 5 minutes, a "not seen" included). full_ok_at: the last one that got an answer (the services agreed): an IP it did not see, and nothing since, shows as paused until a later check sees it. */
 const probe = collection<{ deep_at: string | null; full_ok_at?: string | null }>('exp_probe', () => ({ deep_at: null, full_ok_at: null }), () => ({ deep_at: null, full_ok_at: null }))
 
-/** The optional deep scan with Greenbone, on by default: until an administrator chooses it waits for a target with accepted testing terms. The mock box has 16 GB of memory and 180 GB free; localStorage keys
+/** The optional deep scan with Greenbone, on by default: until an administrator chooses it waits for the first proven target. The mock box has 16 GB of memory and 180 GB free; localStorage keys
  * "vedette-mock-box-memory", "vedette-mock-box-swap" (default 4 GB) and "vedette-mock-box-disk" (bytes) play a smaller box. After Enable it is "starting" for 3 seconds, then "loading"
- * its feed until 15 seconds (1 to 3 hours on a real box), then ready. It scans only a target whose testing terms are accepted. */
+ * its feed until 15 seconds (1 to 3 hours on a real box), then ready. */
 const greenbone = collection<{ enabled: boolean; changed_by: string | null; changed_at: string | null }>('exp_greenbone', () => ({ enabled: false, changed_by: null, changed_at: null }), () => ({ enabled: false, changed_by: null, changed_at: null }))
 const measured = (key: string, fallback: number) => { const v = Number(localStorage.getItem(key)); return Number.isFinite(v) && v > 0 ? v : fallback }
 const gbText = (n: number) => `${(Math.floor(n / 1e8) / 10).toFixed(1)} GB`
-const GREENBONE_NO_TERMS = 'OpenVAS did not scan: accept the testing terms for this target to run OpenVAS (Ownership tab).'
 const WEEK_MS = 7 * 24 * 3600 * 1000
 function greenboneView(): Greenbone {
   const g = greenbone.get()
@@ -74,13 +65,13 @@ function greenboneView(): Greenbone {
   const reason = mem < 6e9 ? `This box has ${gbText(mem)} of memory; OpenVAS needs at least 6.0 GB.`
     : mem < 8e9 && swap < 2e9 ? `This box has ${gbText(mem)} of memory and ${gbText(swap)} of swap; with less than 8.0 GB of memory OpenVAS needs at least 2.0 GB of swap for its first feed load.` : disk < 60e9 ? `This box has ${gbText(disk)} of free disk space; OpenVAS needs at least 60.0 GB free.` : null
   const since = g.changed_at ? Date.now() - Date.parse(g.changed_at) : 0
-  if (g.changed_by === null) { // nobody chose: on by default, started by the first accepted testing terms on a box that passes the preflight
-    const anyTerms = Object.keys(termsStore.get()).length > 0
-    const why = reason !== null ? `OpenVAS is on by default but cannot run on this box: ${reason}` : anyTerms ? null
-      : 'OpenVAS is on by default and starts once an administrator accepts the testing terms of a target. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
-    return { state: reason !== null ? 'off' : anyTerms ? 'ready' : 'waiting', reason: why, changed_by: null, changed_at: null,
+  if (g.changed_by === null) { // nobody chose: on by default, started by the first proven target on a box that passes the preflight
+    const anyProven = targets.get().some((t) => view(t).status === 'verified') || tree.get().some((n) => nodeProof(n, tree.get()).state !== 'missing' && nodeProof(n, tree.get()).state !== 'expired')
+    const why = reason !== null ? `OpenVAS is on by default but cannot run on this box: ${reason}` : anyProven ? null
+      : 'OpenVAS is on by default and starts once the first target is proven. Its first start downloads about 9 GB and loads its feed for 1 to 3 hours.'
+    return { state: reason !== null ? 'off' : anyProven ? 'ready' : 'waiting', reason: why, changed_by: null, changed_at: null,
       preflight: { memory_bytes: mem, disk_free_bytes: disk, ok: reason === null, reason }, feed_sync: { last_at: null, ok: null, note: null, next_at: null },
-      feed: anyTerms && reason === null ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: true }
+      feed: anyProven && reason === null ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: true }
   }
   const state = !g.enabled ? 'off' : since < 3000 ? 'starting' : since < 15000 ? 'loading' : 'ready'
   // The first weekly feed update is due a week after Enable (the mock never runs it)
@@ -91,9 +82,8 @@ function greenboneView(): Greenbone {
     feed: state === 'loading' || state === 'ready' ? { nvt_version: '202611141200', nvt_date: '2026-11-14T12:00:00.000Z', checked_at: new Date().toISOString() } : null, enabled: g.enabled }
 }
 /** What a scan of an IP gets from Greenbone in the mock: its results on the box's own IP when ready, else the line that says why not. */
-function greenboneFor(ip: string, fullScan: boolean): Pick<Content, 'greenbone' | 'greenboneNote'> {
+function greenboneFor(ip: string): Pick<Content, 'greenbone' | 'greenboneNote'> {
   const v = greenboneView()
-  if (v.state !== 'off' && !fullScan) return { greenboneNote: GREENBONE_NO_TERMS }
   if (v.state === 'ready') return { greenbone: ip === BOX_EGRESS_IP ? boxGreenbone() : [] }
   if (v.state === 'off') return {}
   return { greenboneNote: v.state === 'loading' ? 'OpenVAS did not scan: it is loading its feed (the first time takes 1 to 3 hours); it will run in the next scan once it is ready.' : 'OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan.' }
@@ -185,10 +175,8 @@ function settledRun(): ScanRun | null {
 
 /** #850, for the scan module's engine list (Settings › Scanning): the exposure scan that runs now or ran last, and OpenVAS's state and switch. */
 export const exposureMockRun = () => settledRun()
-/** An administrator's choice, for tests that start from OpenVAS turned off (the default is on, waiting for accepted terms). */
+/** An administrator's choice, for tests that start from OpenVAS turned off (the default is on, waiting for the first proven target). */
 export const greenboneChoiceStore = greenbone
-/** The testing terms each target was given, for tests that start from none. */
-export const exposureTermsStore = termsStore
 export const greenboneMock = {
   view: () => greenboneView(),
   /** The same as PUT /exposure/greenbone: null when done, else the refusal's code and text. */
@@ -217,7 +205,6 @@ function proofOf(t: StoredTarget): Target['proof'] {
 
 function view(t: StoredTarget): Target {
   const commitment = commitments.get()[t.id] ?? null
-  const terms = termsStore.get()[t.id] ?? null
   const current = commitment?.version === NOTICE_VERSION // an older sentence counts as not confirmed
   const verified = t.verified_at !== null
   const ip = t.kind === 'ip'
@@ -233,7 +220,7 @@ function view(t: StoredTarget): Target {
     id: t.id, kind: t.kind, value: t.value, status: !verified ? 'unverified' : expired ? 'expired' : 'verified', method: t.method, token: t.token,
     verified_at: t.verified_at, expires_at: t.expires_at, validity, last_check: t.last_check, commitment,
     commitment_notice: current ? null : { version: NOTICE_VERSION, text: NOTICE_TEMPLATE.replace('{value}', t.value) },
-    terms, terms_notice: { version: TERMS_VERSION, text: (t.kind === 'domain' ? TERMS_TEMPLATE_DOMAIN : TERMS_TEMPLATE).replaceAll('{value}', t.value) }, full_scan: termsInForce(terms?.version),
+    terms: null, terms_notice: { version: TERMS_VERSION, text: (t.kind === 'domain' ? TERMS_TEMPLATE_DOMAIN : TERMS_TEMPLATE).replaceAll('{value}', t.value) }, full_scan: true,
     scannable: blocked === null, blocked_reason: blocked, created_at: t.created_at, last_scan_at: t.last_scan_at, last_scan_finished_at: last?.finished_at ?? null, latest: last ? last.counts : null, open_ports: last ? last.ports.slice(0, 20) : null,
     proof: proofOf(t),
     origin: ip && !typed ? 'box' : 'person', open_exposures: last?.counts.ports ?? 0,
@@ -244,9 +231,6 @@ function view(t: StoredTarget): Target {
 }
 
 const find = (id: unknown) => targets.get().find((t) => t.id === id)
-// The box's audit keeps a detail within 2000 characters; a domain's terms with the tick's sentence can pass it (modules/exposure/terms.go auditClip).
-const CLIP_NOTE = ' … (cut here; the whole text is stored with the acceptance and pinned to its version)'
-const auditClip = (d: string) => ([...d].length <= 2000 ? d : [...d].slice(0, 2000 - [...CLIP_NOTE].length).join('') + CLIP_NOTE)
 const notFound = () => fail(404, 'not_found', 'No such target. It may have been deleted.')
 const plus = (iso: string, d: number) => new Date(Date.parse(iso) + d * 864e5).toISOString()
 const fmt = fmtDate
@@ -403,29 +387,6 @@ function upsertBoxNode(ip: string, at: string, message: string, node: StoredNode
   tree.update((l) => [...l, { id: newId('xt'), parent_id: null, kind: 'ip', value: ip, scope_mode: null, enabled: true, created_at: at, token: '', checks: 1, commitment: null, terms: null, ...seen }])
 }
 
-const CURRENT_MS = 5 * 60_000
-/**
- * Scan-time check of an IP (INV-13): may it be scanned now, i.e. does the box go out through it now? Yes when the latest check, or the latest full check, ran in the
- * last 5 minutes and saw it. Otherwise one full check runs now, by the caller, and at most once in 5 minutes: inside that window the answer of the last full check is reused,
- * a "not seen" included. A check that cannot tell (services down, no agreement) means "no": fail closed. The scan module calls this too (the mock's CheckScannable).
- */
-function exposureIpCurrent(id: string): boolean {
-  const seen = sightings(find(id)?.verified_at)
-  if (seen.sawIt) return true
-  if (seen.freshDeep) return false
-  const r = detect('user')
-  return r.kind === 'ok' && r.seen.some((x) => x.id === id)
-}
-
-/** What the checks of the last 5 minutes say about an IP, without probing anything: the state the gate would act on (INV-13). */
-function sightings(verifiedAt: string | null | undefined) {
-  const now = Date.now()
-  const fresh = (iso: string | null | undefined): iso is string => !!iso && Date.parse(iso) <= now + CURRENT_MS && now - Date.parse(iso) <= CURRENT_MS
-  const sawIt = (iso: string | null | undefined) => fresh(iso) && Date.parse(verifiedAt ?? '') >= Date.parse(iso)
-  const lastRun = boxIp.get().last_run?.at, deep = probe.get().deep_at
-  return { sawIt: sawIt(lastRun) || sawIt(deep), freshDeep: fresh(deep) }
-}
-
 /** The check the box runs by itself: due when auto-detect is on and the last check is older than the interval (or there was none: first start). */
 function autoDetectIfDue() {
   const s = boxIp.get()
@@ -461,20 +422,6 @@ function ancestorsOf(n: StoredNode, all: StoredNode[]): StoredNode[] {
   return out
 }
 
-/** The overlap rule of the proof the scan engines get (exposure INV-13): an IP the box found that was last seen before the box's current
- *  egress address was first seen was replaced (the two never overlapped); null while it overlaps, for the current address and for
- *  every other node. */
-function replacedOf(n: StoredNode, all: StoredNode[], state: ProofState): Proof['replaced'] {
-  const box = (x: StoredNode) => x.kind === 'ip' && x.origin === 'box' && x.method === 'box_egress' && !!x.verified_at
-  if (!box(n) || (state !== 'proven' && state !== 'not_current')) return null
-  const lines = all.filter(box)
-  const latest = Math.max(...lines.map((x) => Date.parse(x.verified_at!)))
-  const current = lines.filter((x) => Date.parse(x.verified_at!) === latest)
-  if (current.some((x) => x.id === n.id)) return null
-  const newest = current.reduce((a, b) => (Date.parse(b.created_at) > Date.parse(a.created_at) ? b : a))
-  return Date.parse(n.verified_at!) > Date.parse(newest.created_at) ? null : { by: newest.value, at: newest.created_at }
-}
-
 function nodeProof(n: StoredNode, all: StoredNode[]): Proof {
   const own = ownProof(n)
   const cover = own === 'proven' ? undefined : ancestorsOf(n, all).find((a) => ownProof(a) === 'proven')
@@ -494,7 +441,6 @@ function nodeProof(n: StoredNode, all: StoredNode[]): Proof {
       content: n.token,
       ptr_domains: all.filter((x) => x.kind === 'domain' && ownProof(x) === 'proven').map((x) => x.value),
     } : null,
-    replaced: replacedOf(n, all, state),
   }
 }
 
@@ -542,7 +488,7 @@ function nodeView(n: StoredNode, all = tree.get()): TargetNode {
     commitment_notice: commitmentCurrent ? null : { version: NOTICE_VERSION, text: NOTICE_TEMPLATE.replace('{value}', n.value) },
     terms_notice: { version: TERMS_VERSION, text: (n.kind === 'domain' ? TERMS_TEMPLATE_DOMAIN : TERMS_TEMPLATE).replaceAll('{value}', n.value) },
     terms_warning: null,
-    deep: termsInForce(n.terms?.version),
+    deep: true,
     deep_settings: n.deep_settings ?? DEFAULT_DEEP_SETTINGS,
     blocked: !n.enabled ? 'disabled' : proof.state !== 'proven' && proof.state !== 'covered' ? 'proof' : !commitmentCurrent ? 'no_commitment' : null,
     last_scan: scans[0] ?? null,
@@ -693,28 +639,6 @@ const treeHandlers = [
     return HttpResponse.json({ verified: found, message, node: nodeView(next) })
   }),
 
-  http.put(`${API}/exposure/tree/:id/terms`, async ({ params, request }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const n = nodeOf(params.id)
-    if (!n) return noNode()
-    const me = currentUser()!
-    if (!me.twofa && !me.sso) return fail(403, 'twofa_required', 'Turn on two-step sign-in for your account first (My account), then accept the testing terms.')
-    const b = await body<{ version?: string; disruptive?: boolean }>(request)
-    // an older page sends its tick: false asked for the deep scan without the disruptive checks, so it is asked to read the terms again
-    if (b.version !== TERMS_VERSION || b.disruptive === false) return fail(409, 'notice_changed', 'The testing terms changed since this page loaded. Read them again, then accept them again.')
-    const v = nodeView(n)
-    if (v.proof.state !== 'proven' && v.proof.state !== 'covered' && v.proof.state !== 'not_current') return fail(409, 'not_verified', 'Prove ownership first; only then can the testing terms be accepted.')
-    if (v.terms?.version === TERMS_VERSION && v.terms.disruptive) return HttpResponse.json(v)
-    const at = nowIso()
-    const next = patchNode(n.id, (x) => ({
-      ...x,
-      commitment: x.commitment?.version === NOTICE_VERSION ? x.commitment : { version: NOTICE_VERSION, text: NOTICE_TEMPLATE.replace('{value}', x.value), by: me.email, at, disruptive: false },
-      terms: { version: TERMS_VERSION, text: v.terms_notice.text, by: me.email, at, disruptive: true },
-    }))
-    audit('exposure.terms_accept', n.value, 'disruptive checks: yes')
-    return HttpResponse.json(nodeView(next))
-  }),
-
   http.put(`${API}/exposure/tree/:id/deep-settings`, async ({ params, request }) => {
     const denied = guard('admin'); if (denied) return denied
     const n = nodeOf(params.id)
@@ -736,14 +660,6 @@ const treeHandlers = [
       skip_ports: ports, skip_paths: paths, report_email: !!b.report_email, updated_at: nowIso(), updated_by: me.email, problem: null }
     audit('exposure.deep_settings', n.value, 'settings saved')
     return HttpResponse.json(nodeView(patchNode(n.id, (x) => ({ ...x, deep_settings: after }))))
-  }),
-
-  http.delete(`${API}/exposure/tree/:id/terms`, ({ params }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const n = nodeOf(params.id)
-    if (!n) return noNode()
-    if (n.terms) audit('exposure.terms_revoke', n.value, `withdrawn (terms ${n.terms.version}, accepted by ${n.terms.by} at ${n.terms.at})`)
-    return HttpResponse.json(nodeView(patchNode(n.id, (x) => ({ ...x, terms: null }))))
   }),
 
   http.post(`${API}/exposure/tree/:id/scan`, async ({ params, request }) => {
@@ -1061,45 +977,6 @@ export const handlers = [
     return HttpResponse.json({ verified: ok, message, target: view(next) })
   }),
 
-  // Accept the testing terms of a verified target (admin with two-step), the disruptive checks included. They
-  // include the ownership sentence, so the Scan now commitment is recorded too when missing.
-  http.put(`${API}/exposure/targets/:id/terms`, async ({ params, request }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    const me = currentUser()!
-    if (!me.twofa && !me.sso) return fail(403, 'twofa_required', 'Turn on two-step sign-in for your account first (My account), then run the first scan again. The first scan records your confirmation that your company owns the target and that you are authorized to scan it.')
-    const b = await body<{ version?: string; disruptive?: boolean }>(request)
-    // an older page sends its tick: false asked for the deep scan without the disruptive checks, so it is asked to read the terms again
-    if (b.version !== TERMS_VERSION || b.disruptive === false) return fail(409, 'notice_changed', 'The testing terms changed since this page loaded. Read them again, then accept them again.')
-    const v = view(t)
-    if (v.status === 'unverified') return fail(409, 'not_verified', 'Verify ownership first; only then can the testing terms be accepted.')
-    if (v.status === 'expired') return fail(409, 'expired', `Verification of ${t.value} has expired. Verify it again first.`)
-    if (v.terms?.version === TERMS_VERSION && v.terms.disruptive) return HttpResponse.json(v)
-    if (v.commitment?.version !== NOTICE_VERSION) {
-      const sentence = NOTICE_TEMPLATE.replace('{value}', t.value)
-      commitments.update((m) => ({ ...m, [t.id]: { by: me.email, at: nowIso(), version: NOTICE_VERSION, sentence } }))
-      audit('exposure.commitment', t.value, `confirmed by accepting the testing terms (notice ${NOTICE_VERSION}): ${sentence}`)
-    }
-    const text = v.terms_notice.text
-    termsStore.update((m) => ({ ...m, [t.id]: { version: TERMS_VERSION, by: me.email, at: nowIso(), text, disruptive: true } }))
-    audit('exposure.terms_accept', t.value, auditClip(`${v.terms ? `accepted again (replaces terms ${v.terms.version}, accepted by ${v.terms.by} at ${v.terms.at}, disruptive checks: ${v.terms.disruptive ? 'yes' : 'no'})` : 'accepted'} (disruptive checks: yes, terms ${TERMS_VERSION}): ${text}`))
-    return HttpResponse.json(view(t))
-  }),
-
-  // Withdraw the terms; always possible, the next scan is in the K-4 scope again.
-  http.delete(`${API}/exposure/targets/:id/terms`, ({ params }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return notFound()
-    const was = termsStore.get()[t.id]
-    if (was) {
-      termsStore.update((m) => { const n = { ...m }; delete n[t.id]; return n })
-      audit('exposure.terms_revoke', t.value, `withdrawn (terms ${was.version}, disruptive checks: ${was.disruptive ? 'yes' : 'no'}, accepted by ${was.by} at ${was.at})`)
-    }
-    return HttpResponse.json(view(t))
-  }),
-
   http.post(`${API}/exposure/targets/:id/scan`, async ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied
     const t = find(params.id)
@@ -1125,17 +1002,14 @@ export const handlers = [
       commitments.update((m) => ({ ...m, [t.id]: { by: me.email, at: nowIso(), version: NOTICE_VERSION, sentence } }))
       audit('exposure.commitment', t.value, `${v.commitment ? `re-confirmed under the new sentence (replaces notice ${v.commitment.version ?? 'recorded before versions'}, confirmed by ${v.commitment.by} at ${v.commitment.at})` : 'confirmed by the first Scan now'} (notice ${NOTICE_VERSION}): ${sentence}`)
     }
-    // The box checks whether it still goes out through the IP (a sighting renews it); one it does not go out through now stays scannable
-    // until its days run out (INV-13, INV-4).
-    if (t.kind === 'ip' && !t.typed) exposureIpCurrent(t.id)
     // The scan module's runner does the scan behind this module's own switch: the Vulnerability scans module may be off.
     // Like the box: 202 with the run at once, and the phases move on while the page polls GET /exposure/scan. The mock has no one-at-a-time or 10-minute limit
     // (its tests scan an IP several times in a row). The result is stored when the run is done.
     const at = nowIso()
-    // A domain with accepted terms gets the deep scan of its names' addresses, in turn by when each was last deep-scanned.
+    // A domain gets the deep scan of its names' addresses, in turn by when each was last deep-scanned.
     const lastDeep: Record<string, string> = {}
     for (const sn of snapshots.get()[t.id] ?? []) for (const h of sn.hosts) for (const a of h.ips ?? []) if (a.last_deep && a.last_deep > (lastDeep[a.ip] ?? '')) lastDeep[a.ip] = a.last_deep
-    const content = t.kind === 'ip' ? { ...scanContent(t), ...greenboneFor(t.value, v.full_scan) } : v.full_scan ? withDeep(scanContent(t), at, lastDeep) : scanContent(t)
+    const content = t.kind === 'ip' ? { ...scanContent(t), ...greenboneFor(t.value) } : withDeep(scanContent(t), at, lastDeep)
     const snap = makeSnapshot(newId('sn'), at, content, t.kind === 'ip' ? t.value : undefined)
     const run: ScanRun = { id: newId('sr'), target_id: t.id, target_value: t.value, by: currentUser()?.email ?? '', started_at: at, finished_at: null, status: 'running', phase: 'queued', snapshot_id: null, error: null, progress: null }
     mockRunStore.set({ run, startedMs: Date.now(), snap })
@@ -1177,7 +1051,7 @@ export const handlers = [
     if (settledRun()?.status === 'running') return fail(409, 'busy', 'Another external scan is running on this box. Wait for it to finish, then try again.')
     const last = (snapshots.get()[t.id] ?? []).slice().sort((a, b) => b.date.localeCompare(a.date))[0]
     if (!last || !['stopped', 'failed', 'ended'].includes(last.greenbone_run.state)) return fail(409, 'nothing_to_rerun', 'The newest scan of this target has no OpenVAS step that was stopped or did not finish, so there is nothing to run again. Run a deep scan instead.')
-    const fresh = makeSnapshot(last.id, last.scanned_at, { ...scanContent(t), ...greenboneFor(t.value, view(t).full_scan) }, t.value)
+    const fresh = makeSnapshot(last.id, last.scanned_at, { ...scanContent(t), ...greenboneFor(t.value) }, t.value)
     if (fresh.greenbone_run.state !== 'done') return fail(503, 'scanner_unavailable', `OpenVAS cannot run now. ${fresh.not_checked.find((n) => n.kind === 'greenbone')?.text ?? ''}`.trim())
     const at = nowIso()
     const snap: Snapshot = { ...last, greenbone: fresh.greenbone, vulns: fresh.vulns, finished_at: at,

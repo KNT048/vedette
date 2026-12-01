@@ -50,9 +50,9 @@ func TestOwnIPNucleiNeverGoesToAWorkerWithoutOwnIP(t *testing.T) {
 	awaitN(t, ch)
 }
 
-func TestOwnIPNucleiGoesOutWithItsScopeAndTheFenceComesBack(t *testing.T) {
+func TestOwnIPNucleiGoesOutWithItsScope(t *testing.T) {
 	t.Parallel()
-	for reason, want := range map[string]error{"not_own_ip": sa.ErrNotOwnIP, "egress_unverified": sa.ErrEgressUnverified} {
+	for _, reason := range []string{"invalid_job"} {
 		t.Run(reason, func(t *testing.T) {
 			t.Parallel()
 			d := sa.NewDispatcher(sa.DispatcherOptions{Tick: 10 * time.Millisecond})
@@ -71,7 +71,7 @@ func TestOwnIPNucleiGoesOutWithItsScopeAndTheFenceComesBack(t *testing.T) {
 				t.Fatalf("second job: %v", err)
 			}
 			_ = d.JobResult(t.Context(), rep.Jobs[0].ID, &sensorlink.JobResult{Status: "refused", Reason: reason, ExitCode: -1})
-			if got := awaitN(t, ch); !errors.Is(got.err, want) || !errors.Is(got.err, sa.ErrWorkerRefused) {
+			if got := awaitN(t, ch); !errors.Is(got.err, sa.ErrWorkerRefused) {
 				t.Fatalf("result %+v", got)
 			}
 		})

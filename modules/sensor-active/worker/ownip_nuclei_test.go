@@ -14,9 +14,8 @@ import (
 	"github.com/knt048/vedette/modules/sensor-active/worker"
 )
 
-// A nuclei job of scope own_ip (exposure's safe checks on the box's own public IP) runs only after the worker saw by
-// itself that the box leaves the Internet through the address (the own-IP fence of the external nmap shape). Nothing reaches
-// a network: the nuclei is a shell script and the public-IP services are a fake.
+// A nuclei job of scope own_ip (exposure's safe checks on one public IP) runs once the grammar accepts it. Nothing reaches
+// a network: the nuclei is a shell script.
 
 func (r *nrig) ownIPJob() sensorlink.Job {
 	j := r.job(id1)
@@ -25,13 +24,12 @@ func (r *nrig) ownIPJob() sensorlink.Job {
 	return j
 }
 
-func TestOwnIPNucleiRunsOnlyOnTheBoxsOwnIP(t *testing.T) {
+func TestOwnIPNucleiRunsOnAPublicIP(t *testing.T) {
 	t.Parallel()
-	eg := &fakeEgress{answers: []string{"8.8.8.8"}}
-	r := startNuclei(t, printJSONL, func(c *worker.Config) { c.Egress = eg })
+	r := startNuclei(t, printJSONL, func(*worker.Config) {})
 	r.core.push(r.ownIPJob())
-	if got := r.core.next(t); got.res.Status != "done" || eg.count() != 1 {
-		t.Fatalf("result = %+v after %d rounds", got.res, eg.count())
+	if got := r.core.next(t); got.res.Status != "done" {
+		t.Fatalf("result = %+v", got.res)
 	}
 	args := strings.Split(strings.TrimSpace(r.nu.Argv()), "\n")
 	if err := nucleiargv.Validate(args); err != nil || args[len(args)-1] != "http://8.8.8.8:18443" || !slices.Contains(args, strings.Join(nucleiargv.OwnIPForbiddenTags(), ",")) {
@@ -39,37 +37,7 @@ func TestOwnIPNucleiRunsOnlyOnTheBoxsOwnIP(t *testing.T) {
 	}
 }
 
-// Not the box's own address, or no way to tell: refused with the reason, and nuclei never starts.
-func TestOwnIPNucleiRefusedWhenTheEgressIsNotOwn(t *testing.T) {
-	t.Parallel()
-	for name, c := range map[string]struct {
-		eg   *fakeEgress
-		want string
-	}{
-		"another address": {&fakeEgress{answers: []string{"1.1.1.1"}}, "not_own_ip"},
-		"no answer":       {&fakeEgress{answers: []string{""}}, "egress_unverified"},
-		"no fence":        {nil, "egress_unverified"},
-	} {
-		eg := c.eg
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			r := startNuclei(t, printJSONL, func(c *worker.Config) {
-				if eg != nil {
-					c.Egress = eg
-				}
-			})
-			r.core.push(r.ownIPJob())
-			if got := r.core.next(t); got.res.Status != "refused" || got.res.Reason != c.want || got.res.ExitCode != -1 {
-				t.Fatalf("result = %+v", got.res)
-			}
-			if r.nu.Argv() != "" {
-				t.Fatalf("nuclei ran: %s", r.nu.Argv())
-			}
-		})
-	}
-}
-
-// The grammar of the scope, checked again in the worker before the fence is asked: a private target, two targets, another rate, an
+// The grammar of the scope, checked again in the worker: a private target, two targets, another rate, an
 // unknown scope, a public target without the scope, a template the image's index does not mark own_ip, and a template file that
 // fails the worker's own text check (a POST, a credential) are invalid_job.
 func TestOwnIPNucleiGrammar(t *testing.T) {
@@ -95,13 +63,12 @@ func TestOwnIPNucleiGrammar(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			eg := &fakeEgress{answers: []string{"8.8.8.8"}}
-			r := startNuclei(t, printJSONL, func(c *worker.Config) { c.Egress = eg })
+			r := startNuclei(t, printJSONL, func(*worker.Config) {})
 			j := r.ownIPJob()
 			mut(t, r, j.Nuclei)
 			r.core.push(j)
-			if got := r.core.next(t); got.res.Status != "refused" || got.res.Reason != "invalid_job" || r.nu.Argv() != "" || eg.count() != 0 {
-				t.Fatalf("result = %+v, rounds %d, argv %q", got.res, eg.count(), r.nu.Argv())
+			if got := r.core.next(t); got.res.Status != "refused" || got.res.Reason != "invalid_job" || r.nu.Argv() != "" {
+				t.Fatalf("result = %+v, argv %q", got.res, r.nu.Argv())
 			}
 		})
 	}

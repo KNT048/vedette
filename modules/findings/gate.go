@@ -161,7 +161,8 @@ func belowIntroduced(cve string, in Installation, ev []Proof) bool {
 // NVD's configurations state another platform only by what their rows pin: when every row of the product pins a target_sw or target_hw
 // (an Android or iOS build, an x86 build) and none is the platform the device's agent reports, NVD names the flaw on those platforms
 // alone (rangeProofs). That is a reading of what NVD left out, so it is scoped to every platform but the pinned ones (Except) and
-// never closes an exploited CVE (allowedProof).
+// never closes an exploited CVE (allowedProof). A CVE record's platforms on its affected entries are the same kind of reading (the
+// record names the systems the product is affected on, not the ones it is not): they never close an exploited CVE either.
 var kindFormats = map[ProofKind][]Format{
 	ProofFixedAt:           {FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource, FormatNVDText},
 	ProofStatedUnaffected:  {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
@@ -222,7 +223,7 @@ func allowedProof(p Proof, exploited bool) (bool, GateCause) {
 			return false, CauseKindNotAllowed
 		}
 	}
-	if exploited && (p.Kind == ProofBeforeIntroduced || p.Kind == ProofOtherHardware || p.Kind == ProofOtherPlatform && f == FormatNVDCPE) {
+	if exploited && (p.Kind == ProofBeforeIntroduced || p.Kind == ProofOtherHardware || p.Kind == ProofOtherPlatform && (f == FormatNVDCPE || f == FormatCVE5)) {
 		return false, CauseExploitedKind
 	}
 	return true, ""

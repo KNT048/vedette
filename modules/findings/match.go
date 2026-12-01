@@ -176,6 +176,9 @@ type Affected struct {
 	// VendorCNA: the CVE record's assigner is the row's vendor (feeds Range.VendorCNA): a list of exact releases it gives is the vendor's
 	// enumeration, where a third party's names the build it tested (newerThanListed).
 	VendorCNA bool
+	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (feeds
+	// AffectedRow.DefaultUnaffected: a third party's is read as unknown): the entry states every version it does not list unaffected.
+	DefaultUnaffected bool
 	// LineFix: a release a partial CVE record states fixed above this row's end, for the release line the row ends on (a lone
 	// "unaffected" version above every affected row: OSV's fixed); read only by pastRecordFix.
 	LineFix string

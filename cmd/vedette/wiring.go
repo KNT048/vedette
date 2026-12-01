@@ -696,7 +696,7 @@ func (a findingsFeeds) readVulnsOf(ctx context.Context, only []string) ([]findin
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
-			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, LineFix: r.LineFix,
+			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
 				Platforms: r.Platforms, Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}})
 		}
 		for _, d := range distro[v.CVE] {
@@ -1176,7 +1176,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 				complete = complete && stated
 			}
 			if row, ok := r.MatchRow(); ok {
-				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA,
+				v.Affected = append(v.Affected, findings.Affected{CPE: row.CPE, AffectedOnly: row.AffectedOnly || r.Origin != v.Origin && !stated, VendorList: row.VendorList, Lost: row.Lost, VendorCNA: row.VendorCNA, DefaultUnaffected: row.DefaultUnaffected,
 					LineFix: row.LineFix, Platforms: row.Platforms, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
 			}
 		}
@@ -2075,7 +2075,7 @@ func vendorLists(rows []feeds.AffectedRow) []findings.Affected {
 	}
 	out := make([]findings.Affected, len(rows))
 	for i, r := range rows {
-		out[i] = findings.Affected{CPE: r.CPE, VendorList: true, VendorCNA: true, Platforms: r.Platforms,
+		out[i] = findings.Affected{CPE: r.CPE, VendorList: true, VendorCNA: true, DefaultUnaffected: true, Platforms: r.Platforms,
 			Range: findings.VersionRange{StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl}}
 	}
 	return out

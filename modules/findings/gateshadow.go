@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/debver"
+	"github.com/knt048/vedette/core/productid"
 )
 
 // What the closing gate reads from the matcher. Each step of the matcher that ends a pair as "not affected" (outNotAffected) or
@@ -433,6 +434,12 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // those platforms: a ProofOtherPlatform of NVD's format, scoped to every platform but the ones the rows pin. A row with no platform
 // ("*" or "-"), a host application's word, a platform the device may be on, or one only a person or a product's practice names keeps
 // it out. The gate refuses it for an exploited CVE (allowedProof).
+//
+// A CVE record's rows (a complete list: RangesFrom) state their platforms in the record itself: an entry limited to operating systems
+// gives a row per system, kept as target_sw. When every row of the record that names the line is such a row, written by the product's
+// own CNA (Affected.VendorCNA: a third party names the system it tested on), none was lost, and none is for the system the device's
+// agent reports, the record names the flaw on those systems alone: a ProofOtherPlatform of the CVE record's format, under the same
+// rules as NVD's and refused for an exploited CVE as well.
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
@@ -447,7 +454,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	var rows []row
 	var apart []ProductRef              // the products of the rows platformApart rules out, when every row is one
 	var apartOS, apartArch []string     // the platforms those rows pin
-	everyApart := f == FormatNVDCPE     // NVD's rows only; a CVE record states its platforms itself
+	everyApart := true                  // every row naming the line is one platformApart rules out
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
@@ -469,7 +476,10 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if rowOfAnotherRelease(c, af.Range, in.ver) {
 			continue // a row of another release of the product: a statement about that release
 		}
-		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost {
+		// a CVE record's system is the vendor's word on its builds only in its own CNA's record that states every unlisted version
+		// unaffected (recordSpeaksApart): a third party's names the system it tested on, and an entry without that defaultStatus says
+		// nothing of what it does not list
+		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost && (f == FormatNVDCPE || recordSpeaksApart(af)) {
 			if ref := cpeProduct(c); !slices.ContainsFunc(apart, ref.same) {
 				apart = append(apart, ref)
 			}
@@ -587,18 +597,82 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	}
 	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
 	g.proofs = append(g.proofs, after...)
+	if everyApart && len(apart) > 0 && f == FormatCVE5 {
+		// an entry of the record naming the product with more words ("Quillstack for Windows") or fewer speaks for the line too
+		os, ok := nearRowsApart(in, v, key, apart)
+		everyApart, apartOS = ok, append(apartOS, os...)
+	}
 	if everyApart && len(apart) > 0 {
 		slices.Sort(apartOS)
 		slices.Sort(apartArch)
 		pl := PlatformSet{OS: slices.Compact(apartOS), Arch: slices.Compact(apartArch), Except: true}
+		src, note := ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
+			"Every NVD row for the product names another platform than the one the device's agent reports."
+		if f == FormatCVE5 {
+			src, note = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), OwnCNA: true},
+				"Every entry of the vendor's own CVE record for the product names another system than the one the device's agent reports."
+		}
 		for _, ref := range apart {
-			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges,
-				Src:   ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
-				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl},
-				Note:  "Every NVD row for the product names another platform than the one the device's agent reports."})
+			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges, Src: src,
+				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl}, Note: note})
 		}
 	}
 	return g
+}
+
+// recordSpeaksApart says CVE record row af states the systems its product is affected on as the vendor's whole word: the product's own
+// CNA wrote it (VendorCNA), in a list complete for the product (VendorList), from an entry whose defaultStatus is "unaffected"
+// (DefaultUnaffected). With no defaultStatus, or "unknown", what the entry does not list is unknown; "affected" says every version
+// of the listed systems is affected and nothing of another one.
+func recordSpeaksApart(af Affected) bool {
+	return af.VendorCNA && af.VendorList && af.DefaultUnaffected && !af.Lost
+}
+
+// nearRowsApart reads the rows of v that do not name the line but name a product near one of products (the products of the rows that
+// do) or of the line's own names: the same vendor and a product name that extends the other or that the other extends ("Quillstack
+// for Windows", "Quillstack Desktop" beside "Quillstack"; productid.Norm), or the same product name under another vendor, as
+// othersNamed reads a name the line's extends. A vendor's record that names a product per system ("… for Windows") speaks for the line
+// in such an entry. ok is true only when each such row is ruled out the same way (another system the device's agent does not report,
+// the vendor's own complete statement, not lost); os are the systems they pin. A row whose names cannot be read is near.
+func nearRowsApart(in swInfo, v Vuln, key []identity, products []ProductRef) (os []string, ok bool) {
+	names := make([]identity, 0, len(products)+len(in.ids)+1)
+	for _, p := range products {
+		names = append(names, identity{vendor: productid.Norm(p.Vendor), product: productid.Norm(p.Product)})
+	}
+	names = append(names, in.ids...)
+	if in.hasCPE {
+		if cv, okV := in.cpe.Vendor.Literal(); okV {
+			if cp, okP := in.cpe.Product.Literal(); okP {
+				names = append(names, identity{vendor: productid.Norm(cv), product: productid.Norm(cp)})
+			}
+		}
+	}
+	for _, af := range slices.Concat(v.Affected, v.VendorLists) {
+		c, err := af.cpe()
+		if err != nil {
+			return nil, false
+		}
+		if own, byKey, _ := entryFor(c, in, key); own || byKey {
+			continue // read with the line's own rows
+		}
+		cv, okV := c.Vendor.Literal()
+		cp, okP := c.Product.Literal()
+		if !okV || !okP {
+			return nil, false
+		}
+		cv, cp = productid.Norm(cv), productid.Norm(cp)
+		if !slices.ContainsFunc(names, func(i identity) bool {
+			return i.ok() && (i.vendor == cv && (strings.HasPrefix(i.product, cp) || strings.HasPrefix(cp, i.product)) || i.vendor != cv && i.product == cp)
+		}) {
+			continue // another product
+		}
+		pinned, _, apart := in.install.platformApart(c, in.cpe, in.hasCPE)
+		if !apart || !recordSpeaksApart(af) {
+			return nil, false
+		}
+		os = append(os, pinned...)
+	}
+	return os, true
 }
 
 // rowOfAnotherRelease says the matcher's release rules (releaseRule) read NVD row c with range r as about another release of its

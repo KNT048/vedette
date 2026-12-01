@@ -346,11 +346,17 @@ type Range struct {
 // AffectedRow is the range as the matcher's CPE entry.
 func (r Range) AffectedRow() AffectedRow {
 	row := AffectedRow{CPE: r.CPE, StartIncl: r.StartIncl, StartExcl: r.StartExcl, EndIncl: r.EndIncl, EndExcl: r.EndExcl,
-		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix()}
+		AffectedOnly: r.AffectedOnly || r.Lost(), VendorList: r.VendorList && !r.Lost(), Lost: r.Lost(), VendorCNA: r.VendorCNA, LineFix: r.LineFix(),
+		DefaultUnaffected: r.defaultUnaffected()}
 	if r.Origin == OriginNVD && len(r.Platforms) > 0 { // a record row's platforms are the record's systems or models, not NVD's environment
 		row.Platforms = r.Platforms
 	}
 	return row
+}
+
+// defaultUnaffected says the row is a CVE record row of an entry whose defaultStatus is "unaffected" as read (AffectedRow).
+func (r Range) defaultUnaffected() bool {
+	return r.Origin != OriginNVD && r.DefaultStatus == DefaultUnaffected && !r.Lost()
 }
 
 // LineFix is the fixed release a CVE record states above the row's end (a lone unaffected version above every affected row of the

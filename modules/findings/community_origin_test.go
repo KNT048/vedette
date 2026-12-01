@@ -83,7 +83,7 @@ func TestCommunity_FindingCarriesCommunityEvidence(t *testing.T) {
 	}
 	c := v.AICheck.Reading.Research.Detail.Community
 	if c == nil || c.Contributors != 2 || !c.VendorDomain {
-		t.Errorf("detail.community %+v: want 2 contributors, the vendor's own site (the record references it)", c)
+		t.Errorf("detail.community %+v: want 2 contributors, the vendor's own site (its registrable domain is the vendor's)", c)
 	}
 	if d := apiEvidence(v.Finding.Evidence); d == nil || d.Community {
 		t.Errorf("API evidence %+v: the mark is the row's, not the evidence's", d)

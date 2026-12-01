@@ -52,6 +52,12 @@ type Decision struct {
 // installation (Scope.Contains is Yes), its kind is one its format can state for this CVE (allowedProof) and, for an exploited CVE,
 // the installation is not below where the affected statements about it say the flaw came in (belowIntroduced); (4) anything else is
 // undecided with a named cause. The answer does not depend on the order of ev or bl.
+//
+// Research other boxes shared (FormatCommunity) never decides, alone or beside anything else: its "not affected" is only a cause
+// (community_only when its scope contains the installation), and its "affected" is no statement here at all (not an affected proof,
+// not a conflict, no introduction point), so a feed can neither close a pair nor overrule a vendor's own statement. Opening stays on
+// the reading path (checkedDetections); the vendor contradicting itself on its own site is a Blocker its producer builds
+// (communityClash).
 func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool) Decision {
 	if slices.ContainsFunc(bl, func(b Blocker) bool { return b.CVE != "" && b.CVE != cve }) {
 		bl = slices.DeleteFunc(slices.Clone(bl), func(b Blocker) bool { return b.CVE != "" && b.CVE != cve })
@@ -67,6 +73,16 @@ func Gate(cve string, in Installation, ev []Proof, bl []Blocker, exploited bool)
 			continue
 		}
 		t, c := p.Scope.Contains(in)
+		if p.Src.Format == FormatCommunity {
+			switch {
+			case p.Says != SaysNotAffected:
+			case t == Yes:
+				causes = append(causes, CauseCommunityOnly)
+			default:
+				causes = append(causes, c)
+			}
+			continue
+		}
 		switch p.Says {
 		case SaysAffected:
 			switch t {
@@ -129,11 +145,11 @@ func versionProof(k ProofKind) bool {
 // affected only because the flaw had not come in yet: an inference, which closes no exploited CVE, whatever kind of proof of the data
 // would say it (a list of the affected releases says it of every unlisted one, a fix past the last row of an older line too); only a
 // person's answer still closes it. An affected
-// statement from the first release, or none, states no such point.
+// statement from the first release, or none, states no such point; nor does research other boxes shared (a feed never moves it).
 func belowIntroduced(cve string, in Installation, ev []Proof) bool {
 	lowest := ""
 	for _, p := range ev {
-		if p.Says != SaysAffected || p.CVE != "" && p.CVE != cve || p.Scope.Versions.Scheme != in.Version.Scheme {
+		if p.Says != SaysAffected || p.Src.Format == FormatCommunity || p.CVE != "" && p.CVE != cve || p.Scope.Versions.Scheme != in.Version.Scheme {
 			continue
 		}
 		rest := p.Scope
@@ -271,7 +287,7 @@ func sortedBlockers(bl []Blocker) []Blocker {
 // label in web/src/locales/en/common.json held.cause). heldCause maps any other to no_proof.
 var HeldCauses = []GateCause{CauseOtherInstallation, CauseConflict, CauseLostRow, CauseRowUnread, CauseDistroTriage, CauseRecordClash,
 	CauseProductUnproved, CauseOriginOtherBuild, CausePreReleaseChannel, CauseLineNotStated, CauseSchemeMismatch, CausePlatformUnknown, CauseVersionUnreadable,
-	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed}
+	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed, CauseCommunityOnly}
 
 // heldCause is c as the API names it: one of HeldCauses.
 func heldCause(c GateCause) GateCause {
@@ -314,6 +330,8 @@ func HeldWords(c GateCause) string {
 		why = "only a naming rule says the CVE is about another product"
 	case CauseOthersNamed:
 		why = "the CVE's affected list names only other products of the vendor, which does not prove this one is not affected"
+	case CauseCommunityOnly:
+		why = "only research other Vedette boxes shared says this version is not affected, and shared research never closes a finding by itself"
 	}
 	return "The data no longer confirms this, and nothing proves it gone: " + why + ". It stays open until the data decides or you handle it."
 }
@@ -350,8 +368,10 @@ func (g gateGone) closes() bool {
 // the corrected version means, as for a source's newer reading. A finding the AI's reading opened that went another way (the version
 // moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
 // identity rule is not a proof about this product: held. Rows that name only other products (othersNamed) are held too, why naming
-// them. Only Gate's decision not_affected (gateAsk) closes on data.
-func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, now time.Time) gateGone {
+// them. shared is what the line's readings of the shared research feed state (communityShadow; nil when none): asked beside the
+// steps, it can only name a cause or block (Gate). Only Gate's decision not_affected (gateAsk) closes on data.
+func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, shared *gateShadow,
+	now time.Time) gateGone {
 	v, ok := vulns[f.CVE]
 	if !ok {
 		v = Vuln{CVE: f.CVE}
@@ -368,7 +388,7 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		return g
 	}
 	gs := gateStepsOf(a, v, winList, f.SoftwareID, now)
-	d, _, producer := gateAsk(a, l.sw, rowInfo(l.sw, a), v, gs)
+	d, _, producer := gateAsk(a, l.sw, rowInfo(l.sw, a), v, gs, shared)
 	g.producer, g.cause = producer, string(d.Cause)
 	switch {
 	case d.State == GateNotAffected && via == ViaVersionMoved:
@@ -411,11 +431,12 @@ const sharedWithdrawnNote = "The research other Vedette boxes shared was correct
 // opens again, held by the gate's cause; one the gate proves, or whose line is gone, stays closed (TrRecheck with no cause). The network
 // OS a device states with no software line is the line "" (deviceLines), asked like any other; a finding on no line the device still
 // has (a safe check's hit on a device that states no OS) has nothing left to ask about and stays closed. personSaid: a person's word on
-// the AI's reading the finding rested on ended it (an exit).
-func recheckTrigger(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, personSaid bool, now time.Time) Trigger {
+// the AI's reading the finding rested on ended it (an exit); shared: what the line's readings of the shared feed state (gateGoneOf).
+func recheckTrigger(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, personSaid bool, shared *gateShadow,
+	now time.Time) Trigger {
 	var cause GateCause
 	if _, ok := lines[f.SoftwareID]; ok {
-		if g := gateGoneOf(a, lines, vulns, winList, f, ViaDataCorrected, personSaid, now); !g.closes() {
+		if g := gateGoneOf(a, lines, vulns, winList, f, ViaDataCorrected, personSaid, shared, now); !g.closes() {
 			cause = GateCause(cmp.Or(g.cause, string(CauseNoProof)))
 		}
 	}

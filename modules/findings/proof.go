@@ -59,9 +59,13 @@ const (
 	FormatLineSource                      // a vendor's release-line statement (feeds' line sources)
 	FormatPerson                          // a person's answer on the box
 	FormatNVDText                         // a statement of NVD's description of the CVE ("7 Update 17 and earlier": described.go)
+	// FormatCommunity: a reading of the shared research feed (other boxes' research, community.go communityProofs). Declared so the gate
+	// can name it, never a closer: kindFormats lists it under no kind, and Gate takes its "not affected" only as cause community_only.
+	FormatCommunity
 )
 
-var formatNames = [...]string{"", "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person", "nvd_description"}
+var formatNames = [...]string{"", "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person", "nvd_description",
+	"community"}
 
 func (f Format) String() string {
 	if int(f) < len(formatNames) && f != 0 {
@@ -71,7 +75,7 @@ func (f Format) String() string {
 }
 
 // known says f is one of the declared formats.
-func (f Format) known() bool { return f >= FormatCVE5 && f <= FormatNVDText }
+func (f Format) known() bool { return f >= FormatCVE5 && f <= FormatCommunity }
 
 // ProofSource is who stated a proof and where.
 type ProofSource struct {
@@ -83,6 +87,25 @@ type ProofSource struct {
 	// DefaultUnaffected: the record states that versions it does not list are not affected (CVE JSON 5 defaultStatus "unaffected";
 	// OSV's own semantics). Only then may an exact list or a range start prove anything about another version.
 	DefaultUnaffected bool
+	// Community is the item of the shared research feed a FormatCommunity proof was read from; nil for every other format.
+	Community *CommunityRef
+}
+
+// CommunityRef is the shared feed's item behind a FormatCommunity proof: what the audit and the gate's Considered list say of it.
+type CommunityRef struct {
+	Feed         string // the version of the signed feed the item came in
+	Item         string // the item's key (communityfeed.ItemKey): a hash of its claim
+	Contributors int    // how many other boxes had shared it when this box read it (display only: the gate never reads it)
+	// VendorDomain: the quote is on a page of a registrable domain the product vendor's own CNA gives (VendorDomains), as this box
+	// computed it when it read the item, never the feed's word; false for a quote from the CVE record.
+	VendorDomain bool
+	QuoteCheck   string // who found the quote as the reading keeps it: QuoteDigest or QuoteLive, QuoteTool, or QuotePerson (the feed's maintainer)
+	// Verified: this box found the quote itself (in the CVE record or on the page it read); false when only the feed's check stands,
+	// even one that says live or digest
+	Verified bool
+	// Stated: every version of the quote follows the product's own name (BasisStated, decided here); false for an unpaired reading,
+	// whose bounds this box did not pair with the product
+	Stated bool
 }
 
 // The version schemes a VersionSet and an installation's version are read in.
@@ -265,6 +288,9 @@ const (
 	CauseKindNotAllowed    GateCause = "kind_not_allowed"    // the source's format cannot state this kind of proof
 	CauseExploitedKind     GateCause = "exploited_kind"      // the kind is an inference not allowed for an exploited CVE
 	CauseNoProof           GateCause = "no_proof"            // no statement says not affected
+	// CauseCommunityOnly: only research other boxes shared (FormatCommunity) says the installation is not affected. It never closes: a
+	// person decides. Ranked first among the causes a proof leaves, being the one with something for a person to check.
+	CauseCommunityOnly GateCause = "community_only"
 	// Blocker causes.
 	CauseLostRow      GateCause = "lost_row"        // the record reader dropped a statement about the product
 	CauseRowUnread    GateCause = "row_unread"      // a row about the product cannot be read
@@ -275,9 +301,10 @@ const (
 )
 
 var gateCauseRank = map[GateCause]int{
-	CauseOtherInstallation: 1, CauseConflict: 2, CauseLostRow: 3, CauseRowUnread: 4, CauseDistroTriage: 5, CauseRecordClash: 6,
-	CauseProductUnproved: 7, CauseOriginOtherBuild: 8, CausePreReleaseChannel: 9, CauseLineNotStated: 10, CauseSchemeMismatch: 11,
-	CausePlatformUnknown: 12, CauseVersionUnreadable: 13, CauseKindNotAllowed: 14, CauseExploitedKind: 15, CauseNoProof: 16,
+	CauseCommunityOnly: 1, CauseOtherInstallation: 2, CauseConflict: 3, CauseLostRow: 4, CauseRowUnread: 5, CauseDistroTriage: 6,
+	CauseRecordClash: 7, CauseProductUnproved: 8, CauseOriginOtherBuild: 9, CausePreReleaseChannel: 10, CauseLineNotStated: 11,
+	CauseSchemeMismatch: 12, CausePlatformUnknown: 13, CauseVersionUnreadable: 14, CauseKindNotAllowed: 15, CauseExploitedKind: 16,
+	CauseNoProof: 17,
 }
 
 // firstCause is the cause of cs that gateCauseRank puts first (unknown causes last, then by name): independent of their order.

@@ -1,6 +1,10 @@
 package findings
 
 import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
 	"testing"
 )
 
@@ -296,5 +300,65 @@ func TestOlderBuild_TheDeviceBadgeNeverHidesTheGroup(t *testing.T) {
 	c.CVEs[UrgencyExploited] = 2
 	if got := DeviceStatusOf(c); got == nil || got.Code != LayerCode(UrgencyExploited) || got.Count != 2 {
 		t.Errorf("an open finding's layer wins: %+v", got)
+	}
+}
+
+// batchChecker is a checker that reads many records at once (RecordsReader); fail makes that read fail.
+type batchChecker struct {
+	*fakeChecker
+	fail  bool
+	calls int
+}
+
+func (b *batchChecker) Records(ctx context.Context, cves []string) (map[string]CVERecordText, error) {
+	b.calls++
+	if b.fail {
+		return nil, errors.New("the catalogue cannot be read")
+	}
+	out := map[string]CVERecordText{}
+	for _, cve := range cves {
+		r, err := b.Record(ctx, cve)
+		if err != nil {
+			return nil, err
+		}
+		out[cve] = r
+	}
+	return out, nil
+}
+
+// A checker that reads records together gives the group its candidates' records in one read; when that read fails, each record is
+// read alone, so the group is the same as with a checker that reads one at a time.
+func TestOlderBuild_RecordsReadTogetherOrOneByOne(t *testing.T) {
+	t.Parallel()
+	group := func(t *testing.T, e *env) map[string]bool {
+		t.Helper()
+		list, err := e.svc.Possible(t.Context(), PossibleFilter{}, Page{Limit: PageMax})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]bool{}
+		for _, r := range list.Items {
+			out[r.CVE] = r.OlderBuild != nil
+		}
+		return out
+	}
+	want := group(t, oldBuildWorld(t, true))
+	if !want["CVE-2019-90101"] {
+		t.Fatalf("one at a time: group %v, want CVE-2019-90101 in it", want)
+	}
+	for _, fail := range []bool{false, true} {
+		e := oldBuildWorld(t, true)
+		b := &batchChecker{fakeChecker: e.svc.cfg.Checker.(*fakeChecker), fail: fail}
+		e.svc.SetChecker(b)
+		b.recorded = nil
+		if got := group(t, e); !maps.Equal(got, want) {
+			t.Errorf("read together (failing %v): group %v, want %v", fail, got, want)
+		}
+		if b.calls == 0 {
+			t.Errorf("read together (failing %v): the records were never read together", fail)
+		}
+		if alone := slices.Contains(b.recorded, "CVE-2019-90101"); alone != true {
+			t.Errorf("read together (failing %v): the candidate's record was not read (%v)", fail, b.recorded)
+		}
 	}
 }

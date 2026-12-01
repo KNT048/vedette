@@ -60118,7 +60118,7 @@
     "/findings/devices": {
       "get": {
         "operationId": "findings_get_findings_devices",
-        "summary": "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs",
+        "summary": "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -61004,6 +61004,10 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "Open findings of those devices, every page: equals the sum over By fix and Overview.open.findings for the same filter"
+                    },
+                    "stale": {
+                      "description": "The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -61032,7 +61036,7 @@
     "/findings/fixes": {
       "get": {
         "operationId": "findings_get_findings_fixes",
-        "summary": "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to",
+        "summary": "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -61593,6 +61597,10 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "Open findings of those fixes, every page"
+                    },
+                    "stale": {
+                      "description": "The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -64814,7 +64822,7 @@
     "/findings/possible": {
       "get": {
         "operationId": "findings_get_findings_possible",
-        "summary": "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins",
+        "summary": "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -66089,6 +66097,10 @@
                       ],
                       "additionalProperties": false,
                       "description": "Of the device, or of every device; not narrowed by the search or the state"
+                    },
+                    "stale": {
+                      "description": "The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current",
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -67196,7 +67208,7 @@
     "/findings/review": {
       "get": {
         "operationId": "findings_get_findings_review",
-        "summary": "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each",
+        "summary": "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -68358,6 +68370,10 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "Rows of the filter whose CVE is exploited: a bulk confirmation includes them only when it names their CVE"
+                    },
+                    "stale": {
+                      "description": "The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current",
+                      "type": "boolean"
                     }
                   },
                   "required": [

@@ -153,10 +153,11 @@ func TestWiringTheFirstReaderLeavingEndsNoRead(t *testing.T) {
 	}
 }
 
-// The warm-reads job reads at the start; then only while a signed-in person reads findings (a match pass does not count), once the
-// stamps moved and stood still for one check, and before the kept entries expire (not after), which it reads again and puts in at
-// once; an entry nobody read since the last renewal leaves the kept set.
-func TestWarmReads_ReadsWhileSomeoneLooksAtFindings(t *testing.T) {
+// The warm-reads job reads at the start, and once the stamps moved and stood still for one check (a pull), whether or not anyone
+// looks (the kept lists are computed again after it); before the kept entries expire (not after) only while a signed-in person reads
+// findings (a match pass does not count), reading them again and putting them in at once; an entry nobody read since the last
+// renewal leaves the kept set.
+func TestWarmReads_ReadsAfterAPullAndBeforeExpiryWhileSomeoneLooks(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	seedListed(t, s, "CVE-2026-91001", "CVE-2026-91004")
@@ -165,7 +166,9 @@ func TestWarmReads_ReadsWhileSomeoneLooksAtFindings(t *testing.T) {
 	feed.cache.now = func() time.Time { return now }
 	var reads atomic.Int32
 	feed.cache.testRead = func() { reads.Add(1) }
-	job := warmReadsJob(*s.d)
+	d := *s.d
+	d.FindingHandlers = nil // the reads alone: the kept lists' background computations read too (modules/findings keptreads_test.go)
+	job := warmReadsJob(d)
 	run := func() {
 		t.Helper()
 		if err := job.Run(t.Context()); err != nil {
@@ -186,10 +189,18 @@ func TestWarmReads_ReadsWhileSomeoneLooksAtFindings(t *testing.T) {
 	seedListed(t, s, "CVE-2026-91002") // a pull
 	pin(t.Context(), "CVE-2026-91001") // a match pass's read: no person
 	base := reads.Load()
+	run() // the stamps moved since the last check: a pull may still be writing
+	if reads.Load() != base {
+		t.Fatalf("nobody looking, right after the stamps moved: %d reads, want none yet", reads.Load()-base)
+	}
 	run()
+	if reads.Load() != base+1 {
+		t.Fatalf("nobody looking, once the stamps stood still: %d reads, want 1", reads.Load()-base)
+	}
+	base = reads.Load()
 	run()
 	if reads.Load() != base {
-		t.Fatalf("nobody looking at findings: %d reads, want none", reads.Load()-base)
+		t.Fatalf("nothing moved: %d reads, want none", reads.Load()-base)
 	}
 	pin(person, "CVE-2026-91001", "CVE-2026-91004") // a person opens a list
 	base = reads.Load()

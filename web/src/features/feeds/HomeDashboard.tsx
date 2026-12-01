@@ -111,7 +111,9 @@ function PossibleLine({ o }: { o: Overview }) {
   const coverage = useCoverage(admin)
   const { possible, proposals: waiting, researched: undecidedResearched } = o.possible
   // the Not decided tab's headline: the not-affected answers Review AI answers lists are taken out of its count
-  const unknown = Math.max(0, possible - (useReviewTotal().data ?? 0))
+  // unknown until the review total is there (a box preparing its findings): never the possible count with no answer taken out
+  const review = useReviewTotal().data
+  const unknown = review === undefined ? null : Math.max(0, possible - review)
   const sum = (by: (b: string) => boolean) => (coverage.data?.decided ?? []).filter((d) => by(d.by)).reduce((n, d) => n + d.affected + d.not_affected, 0)
   const decided = coverage.data ? sum((b) => b !== 'person' && b !== 'ai_confirmed') : null
   const researched = undecidedResearched + (coverage.data ? sum((b) => b === 'ai_confirmed') : 0)
@@ -121,7 +123,7 @@ function PossibleLine({ o }: { o: Overview }) {
     <p className="-mt-4 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="home-undecided">
       {decided !== null ? <span>{t('dash.decidedByVedette', { count: decided, formatted: fmtNumber(decided) })}</span> : null}
       <Link to="/findings?tab=review" className={link}>{t('dash.researchedByAi', { count: researched, formatted: fmtNumber(researched), waiting })}</Link>
-      <Link to="/findings?tab=possible" className={link}>{t('dash.stillUnknown', { count: unknown, formatted: fmtNumber(unknown) })}</Link>
+      {unknown !== null ? <Link to="/findings?tab=possible" className={link}>{t('dash.stillUnknown', { count: unknown, formatted: fmtNumber(unknown) })}</Link> : null}
     </p>
   )
 }

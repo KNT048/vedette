@@ -122,7 +122,8 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	// proposal (checkedDetections); the other questions stay questions
 	qs := deviceQuestions(a, qm)
 	keyQuestions(qs, lines, byCVE)
-	dets, qs, personSaid, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
+	dets, qs, said, err := s.checkedDetections(ctx, tx, a, lines, byCVE, qs, existing, now)
+	personSaid := said.person
 	if err != nil {
 		return res, err
 	}
@@ -182,7 +183,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if !f.Detected && !stale {
 			continue
 		}
-		how := goneVia(a, lines, f, proofs) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		how := goneVia(a, lines, f, proofs, said.withdrawn[k]) // a safe check's proof or a person's confirmation holds against data alone (Transition)
 		if !judged[f.CVE] && !stale && (f.held() == "" || how.via != ViaSoftwareRemoved && how.via != ViaNotInstalled) {
 			// a CVE this pass does not read decides nothing; a held finding still ends when its software goes from the device
 			continue
@@ -333,8 +334,12 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //   - the distribution's fixed package release proves it: distro_fixed;
 //   - a person said the software is not the product the AI chose for it ("Not this product"): data_corrected, corrected, by that person,
 //     rejected (the one correction that is about the CVE's product, not the version: gateGoneOf takes it as a person's word);
+//   - a finding only a reading of the shared research feed opened (range origin ai_read, Evidence.Community) whose reading a later
+//     feed withdrew while it still calls the installed version affected (withdrawn: checkedDetections): shared_research_withdrawn, an
+//     exit that only undoes what the item did (the CVE is undecided again on the line). Before a version move: the withdrawal, not the
+//     move, is why it went;
 //   - anything else (range data changed, an answer about the platform): data_corrected.
-func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match) goneHow {
+func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match, withdrawn bool) goneHow {
 	l, ok := lines[f.SoftwareID]
 	if !ok {
 		for _, ni := range a.NotInstalled {
@@ -350,6 +355,9 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match)
 	if by := identityRejectedBy(a, f); by != "" {
 		// a person's correction of the AI's identification: theirs, not Vedette's
 		return goneHow{via: ViaDataCorrected, by: by, corrected: true, rejected: true}
+	}
+	if withdrawn && f.RangeOrigin == RangeAIRead && f.Evidence != nil && f.Evidence.Community {
+		return goneHow{via: ViaSharedWithdrawn}
 	}
 	cur, pkg := l.reading.Version, false
 	// a line with a package release is matched on it (detectionOf, scanLine): whatever the basis, except the device's version read

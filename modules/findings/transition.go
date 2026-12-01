@@ -370,9 +370,11 @@ func (t *transition) gone(tr Trigger) error {
 	if via == ViaVersionMoved && (from == "" || to == "" || from == to) {
 		via = ViaDataCorrected // no version change to credit
 	}
-	if f.proofHolds() && (via == ViaDataCorrected || via == ViaDistroFixed || via == ViaOutsideWindow) && (f.Verified != VerifiedPerson || !tr.Corrected) {
+	if f.proofHolds() && (via == ViaDataCorrected || via == ViaDistroFixed || via == ViaOutsideWindow || via == ViaSharedWithdrawn) &&
+		(f.Verified != VerifiedPerson || !tr.Corrected) {
 		// range data (or a question the match asks instead) does not undo what a safe check proved or a person confirmed, nor does the
-		// reporting window (a flaw proved on this device is reported whatever its age); a newer reading of the device does
+		// reporting window (a flaw proved on this device is reported whatever its age) or the shared feed withdrawing the research
+		// that found it; a newer reading of the device does
 		// (version_moved, removed), and a person's "not installed" or version correction
 		return nil
 	}

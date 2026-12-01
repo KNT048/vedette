@@ -68,10 +68,15 @@ const (
 	// the wild, no public exploit in that time). Nothing changed on the device; it opens again when the CVE is back inside the window
 	// (an administrator reports CVEs of every age, or it is exploited). Never patch credit.
 	ViaOutsideWindow Via = "outside_window"
+	// ViaSharedWithdrawn: a finding only a reading of the shared research feed opened (range origin ai_read, Evidence.Community) went
+	// away because a later feed corrected or removed that item, or the feed was switched off: the CVE is undecided again on the line and
+	// researched here. An exit, never a claim that the version is not affected. Never patch credit.
+	ViaSharedWithdrawn Via = "shared_research_withdrawn"
 )
 
 // Vias lists every way a finding is handled (the stored vocabulary; a test lists every value Transition writes).
-var Vias = []Via{ViaPerson, ViaVersionMoved, ViaSoftwareRemoved, ViaDistroFixed, ViaScanClear, ViaDataCorrected, ViaNotInstalled, ViaOutsideWindow}
+var Vias = []Via{ViaPerson, ViaVersionMoved, ViaSoftwareRemoved, ViaDistroFixed, ViaScanClear, ViaDataCorrected, ViaNotInstalled, ViaOutsideWindow,
+	ViaSharedWithdrawn}
 
 // Valid reports whether v is one of the ways.
 func (v Via) Valid() bool { return validWord(string(v)) && containsVia(v) }

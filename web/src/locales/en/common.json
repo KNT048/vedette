@@ -195,7 +195,8 @@
       "scan_clear": "the safe check came back clear",
       "data_corrected": "the match was corrected",
       "not_installed": "the software is not installed",
-      "outside_window": "the CVE is outside the reporting window (older than 12 months, not exploited in the wild)"
+      "outside_window": "the CVE is outside the reporting window (older than 12 months, not exploited in the wild)",
+      "shared_research_withdrawn": "the shared research that alone found it was corrected or removed"
     }
   },
   "reasons": {

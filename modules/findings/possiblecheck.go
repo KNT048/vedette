@@ -1107,6 +1107,7 @@ type lineAsk struct {
 func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string, streak *atomic.Int64) (res cveCheck) {
 	cve := group[0].cve
 	now := s.now()
+	feed := s.community.idx.Load() // one feed for the whole check of the CVE
 	rec, err := s.cfg.Checker.Record(ctx, cve)
 	if err != nil {
 		res.failed = len(group)
@@ -1166,7 +1167,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		return res
 	}
 	okPages := slices.DeleteFunc(slices.Clone(pages), func(p FetchedPage) bool { return p.Status != "ok" })
-	lines, err := s.linesToAsk(ctx, cve, ask)
+	lines, err := s.linesToAsk(ctx, cve, ask, nil)
 	if err != nil {
 		res.failed = len(ask)
 		return res
@@ -1257,7 +1258,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
 		// research's does
-		if st, ok := s.communityReading(cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
+		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
 			res.readings = append(res.readings, st)
 			continue
 		}
@@ -1536,11 +1537,15 @@ func namedWithThisProduct(quote string, names, editions, vendors []string) bool 
 	return true
 }
 
-// linesToAsk groups the units by release line (product and line), with the newest stored reading of each line.
-func (s *Service) linesToAsk(ctx context.Context, cve string, units []checkUnit) ([]lineAsk, error) {
+// linesToAsk groups the units by release line (product and line), with the newest stored reading of each line; the readings whose key
+// is in gone are left out (shared readings about to be withdrawn: applyCommunity).
+func (s *Service) linesToAsk(ctx context.Context, cve string, units []checkUnit, gone map[string]bool) ([]lineAsk, error) {
 	sts, err := statementsOf(ctx, s.rd(ctx), []string{cve})
 	if err != nil {
 		return nil, err
+	}
+	if len(gone) > 0 {
+		sts = slices.DeleteFunc(sts, func(st LineStatement) bool { return gone[st.Key] })
 	}
 	var out []lineAsk
 	at := map[string]int{}
@@ -1823,7 +1828,11 @@ func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineSt
 				return err
 			}
 		}
+		idx := s.community.idx.Load() // the feed as it is when the write begins: a newer one was swapped in before it withdrew anything
 		for _, st := range readings {
+			if !idx.carries(st) {
+				continue // read from a feed since replaced that no longer carries its item: the line stays due, read from the current one
+			}
 			st.Key = st.identity() // what the reading states, as every check of it last left it
 			if err := storeStatement(ctx, tx, st); err != nil {
 				return err

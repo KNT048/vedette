@@ -327,7 +327,8 @@ const (
 
 // gateGone is the closing gate's answer for a finding the match no longer detects: via is how it went away (goneVia); would is exit
 // (a change on the device or a person's word: removed, not installed, a person's "Not this product", a person's answer or rejection of
-// the AI's reading a finding of the AI's rests on, or a version moved to one the gate proves not affected), not_affected (the gate
+// the AI's reading a finding of the AI's rests on, the shared feed's withdrawal of the only reading that opened it, or a version moved
+// to one the gate proves not affected), not_affected (the gate
 // proves the pair not affected) or held (nothing proves it gone: the finding stays open, with cause).
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
@@ -356,7 +357,8 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		v = Vuln{CVE: f.CVE}
 	}
 	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || personSaid {
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || via == ViaSharedWithdrawn || personSaid {
+		// the shared feed withdrew the only reading that opened it: an exit that undoes the item, no claim about the version
 		g.would = gateWouldExit
 		return g
 	}
@@ -390,12 +392,19 @@ func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Tr
 	if !g.closes() {
 		return Trigger{Kind: TrHeld, At: now, Cause: GateCause(cmp.Or(g.cause, string(CauseNoProof))), Note: clipBytes(oneLine(g.why, 500), 500)}
 	}
+	if how.via == ViaSharedWithdrawn {
+		note = sharedWithdrawnNote
+	}
 	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note}
 	if saidBy != "" && how.via == ViaDataCorrected && how.by == "" {
 		tr.Actor, tr.Corrected = saidBy, true
 	}
 	return tr
 }
+
+// sharedWithdrawnNote is the closing note of a finding that went away as shared_research_withdrawn: the history says why.
+const sharedWithdrawnNote = "The research other Vedette boxes shared was corrected or removed from the shared feed, and nothing else on this box " +
+	"says this version is affected. The CVE is undecided again on this line and is researched here."
 
 // recheckTrigger is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
 // (Evidence.Recheck), in a pass that reads its CVE: a pair still on a line of the device that the gate does not prove not affected

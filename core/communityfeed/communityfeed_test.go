@@ -214,3 +214,60 @@ func FuzzParseFeed(f *testing.F) {
 		}
 	})
 }
+
+func TestItemKey_ChangesWithTheClaimOnly(t *testing.T) {
+	base := ItemKey(validItem())
+	if len(base) != 64 || ItemKey(validItem()) != base {
+		t.Fatalf("the key is not a stable sha256 hex: %q", base)
+	}
+	same := map[string]func(*Item){
+		"researched at": func(i *Item) { i.ResearchedAt = "2026-11-29" },
+		"page fetched":  func(i *Item) { i.PageFetched = "2026-11-29" },
+		"model":         func(i *Item) { i.Model = "gpt-5" },
+		"quote check":   func(i *Item) { i.QuoteCheck = QuotePerson },
+		"scope note":    func(i *Item) { i.Scope.Note = "another note" },
+		"nil and empty ranges": func(i *Item) {
+			i.Ranges = nil
+		},
+	}
+	for name, edit := range same {
+		it := validItem()
+		edit(&it)
+		want := base
+		if name == "nil and empty ranges" {
+			e := validItem()
+			e.Ranges = []Range{}
+			want = ItemKey(e)
+		}
+		if got := ItemKey(it); got != want {
+			t.Errorf("%s changed the key", name)
+		}
+	}
+	changed := map[string]func(*Item){
+		"cve":             func(i *Item) { i.CVE = "CVE-2014-6271" },
+		"cpe":             func(i *Item) { i.Product.CPE = "cpe:2.3:a:gnu:readline" },
+		"purl":            func(i *Item) { i.Product.Purl = "pkg:deb/debian/bash" },
+		"line":            func(i *Item) { i.Line = "5.2" },
+		"line rule":       func(i *Item) { i.LineRule = LineRule + 1 },
+		"verdict":         func(i *Item) { i.Verdict = VerdictAffected },
+		"scheme":          func(i *Item) { i.Scheme = "vmware-esxi/1" },
+		"applies to":      func(i *Item) { i.AppliesTo = AppliesLine },
+		"range fixed":     func(i *Item) { i.Ranges[0].Fixed = "4.3.31" },
+		"range added":     func(i *Item) { i.Ranges = append(i.Ranges, Range{Introduced: "5.0", Fixed: "5.0.1"}) },
+		"scope fixed":     func(i *Item) { i.Scope.FixedIn = "4.3.31" },
+		"scope intro":     func(i *Item) { i.Scope.Introduced = "4.0" },
+		"scope last":      func(i *Item) { i.Scope.LastAffected = "4.3.29" },
+		"basis":           func(i *Item) { i.Basis = BasisInferred },
+		"reason":          func(i *Item) { i.Reason = ReasonOther },
+		"url":             func(i *Item) { i.URL = "https://bugzilla.example.org/show_bug.cgi?id=1" },
+		"quote":           func(i *Item) { i.Quote = "Fixed in 4.3p31." },
+		"record modified": func(i *Item) { i.RecordModified = "2026-11-21T08:59:00Z" },
+	}
+	for name, edit := range changed {
+		it := validItem()
+		edit(&it)
+		if ItemKey(it) == base {
+			t.Errorf("a change of the %s kept the key", name)
+		}
+	}
+}

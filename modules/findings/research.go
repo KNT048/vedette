@@ -210,6 +210,48 @@ type CommunityResearch struct {
 	// VendorDomain: the quote is on a page this box marks as the vendor's own (FetchedPage.Vendor); false for a quote from the CVE record
 	// or from any other site.
 	VendorDomain bool `json:"vendor_domain"`
+	// Feed and Item are the feed version the reading came in and the key of the item it was read from (communityfeed.ItemKey);
+	// Withdrawn is when a later feed no longer carried that item, or the feed was switched off (zero while it stands). Kept in
+	// fnd_line_research.detail only (storedCommunity): the API never shows them, and a withdrawn reading is never shown at all.
+	Feed      string    `json:"-"`
+	Item      string    `json:"-"`
+	Withdrawn time.Time `json:"-"`
+}
+
+// storedCommunity is CommunityResearch as fnd_line_research.detail keeps it, with the marks the API leaves out.
+type storedCommunity struct {
+	Contributors int       `json:"contributors"`
+	VendorDomain bool      `json:"vendor_domain"`
+	Feed         string    `json:"feed,omitempty"`
+	Item         string    `json:"item,omitempty"`
+	Withdrawn    time.Time `json:"withdrawn,omitzero"`
+}
+
+func (c CommunityResearch) stored() storedCommunity {
+	return storedCommunity(c)
+}
+
+// UnmarshalJSON reads the stored form (storedCommunity): the marks come back with the reading.
+func (c *CommunityResearch) UnmarshalJSON(b []byte) error {
+	var s storedCommunity
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	*c = CommunityResearch(s)
+	return nil
+}
+
+// storedDetail is the JSON fnd_line_research.detail keeps: the detail, its community part in the stored form.
+func storedDetail(d ResearchDetail) ([]byte, error) {
+	out := struct {
+		ResearchDetail
+		Community *storedCommunity `json:"community,omitempty"` // shadows ResearchDetail.Community
+	}{ResearchDetail: d}
+	if d.Community != nil {
+		c := d.Community.stored()
+		out.Community = &c
+	}
+	return json.Marshal(out)
 }
 
 func lineResearchOf(a ResearchAnswer) LineResearch {
@@ -236,7 +278,7 @@ func lineResearchOf(a ResearchAnswer) LineResearch {
 }
 
 func storeResearch(ctx context.Context, tx *sql.Tx, key string, r LineResearch) error {
-	b, err := json.Marshal(r.Detail)
+	b, err := storedDetail(r.Detail)
 	if err != nil {
 		return err
 	}

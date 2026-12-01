@@ -60,7 +60,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ubuntu-vex) is on (`DistroOn`: on and loaded, or loading). Debian's open entries it will not fix in a security update (no DSA,
   postponed, ignored, unimportant, end-of-life) are kept with that reason (`feeds_distro_fix.reason`, `DistroReasons`), and so is
   Ubuntu's negligible, its lowest priority, read from the OSV record's own Ubuntu severity for a release's package with no fixed event
-  (`TestParseUbuntuOSV_NegligibleIsTheReasonOfAPackageWithNoFix`).
+  (`TestParseUbuntuOSV_NegligibleIsTheReasonOfAPackageWithNoFix`). The readers of the exploited lists' entries (`DistroFixes`,
+  `KevDistroFixesOf`, `DistroFixesOf`) and the re-match of a distribution feed turned on or off (`distroCVEs`) read the same CVEs as the
+  entries themselves (`KevVulns`, `KevAffected`: the CISA list and VulnCheck KEV, `exploitedCVEsSQL`): an entry without its
+  distribution's rows leaves the distribution's own package with no pair (`TestDistroFixes_ReadForEveryExploitedListTheMatcherReads`).
 - **INV-22b** A distribution pull depends on the catalogue's window and the inventory: a feed whose last good pull kept no tier row
   while both are there now (`distroPartial`: the first pulls of a new box come before the window loads) shows as an error on the Feeds
   page and is pulled again at the next check, not a day later; a device's new package or release pulls it again at the next check

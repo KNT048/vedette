@@ -313,6 +313,9 @@ type SchemedRange struct {
 	// row that is one release, what lets a release the list does not name be closed (trainCleared).
 	Platforms []string
 	Complete  bool
+	// VendorCNA: the row is the CVE record of the product's own vendor (its CNA assigned it), not a third party's (an ADP's, another
+	// CNA's): only such a record, or NVD's rows, states a fix or an unaffected release the closing gate reads.
+	VendorCNA bool
 	// Unread is a vendor's affected row of the product that does not read in its scheme (Juniper's "22.2" lessThan "22.2*"): no
 	// span, never judged; it only says the rows that read are not the vendor's whole word (olderThanEveryStart does not apply).
 	Unread bool

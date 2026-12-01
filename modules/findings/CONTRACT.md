@@ -957,6 +957,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
+- **INV-14w** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
+  (closing gate: `shadowScheme`, `shadowLine`, `shadowSibling`; the matcher's own outcome is unchanged).
+  The vendor's rows read in the product's version scheme (`schemeJudge`) are stated in that notation (`SchemeVendor`, compared by
+  `core/versionscheme`'s release order: never across variants or with text the notation does not read back as the same release,
+  `vendorText`), on the release train the scheme places the version in: each span the verdict weighed is an affected statement (the
+  spans ending in the version's own train, else every span, as `versionscheme.Judge` reads them; each model-limited span alone); a span
+  of the version's train ending at or before it is a `fixed_at` of that train, up to the next start in the train; a whole record of the
+  vendor's own CNA with every unlisted version unaffected (`SchemedRange.Complete`) states the rest unaffected (and so the releases
+  older than every start: `before_introduced` only then, never for an exploited CVE); a range the vendor's own record states unaffected
+  states those releases. A fix or an unaffected range is read from NVD's rows and the vendor's own CNA only (`SchemedRange.VendorCNA`):
+  a third party's record states none. "Affected only on other hardware" rests on the shape of a model's name, which no source states
+  about the device: no proof, cause `platform_unknown`. A release-line statement is compared in the product's scheme where the version
+  and the row's bounds read in it (`lineInScheme`: Oracle's Java releases), and a source's convention for lines it does not list
+  states nothing about the line (`line_not_stated`). A sibling Windows release's rows (`windowsDecide` `via`) state the sibling's fix
+  build: the gate reads it for the device's release only where Microsoft's release information lists one update for both builds (the
+  same KB at the same revision) at or past that fix (`sharedUpdateFix`), as a `fixed_at` of `ms_release` from that revision, on the
+  row's target (the device's target is its agent's CPE); a row without one holds the pair with `line_not_stated`.
+  `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
+  `TestGateSibling_*`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

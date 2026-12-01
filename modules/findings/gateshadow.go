@@ -431,6 +431,12 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // those platforms: a ProofOtherPlatform of NVD's format, scoped to every platform but the ones the rows pin. A row with no platform
 // ("*" or "-"), a host application's word, a platform the device may be on, or one only a person or a product's practice names keeps
 // it out. The gate refuses it for an exploited CVE (allowedProof).
+//
+// A CVE record's rows (a complete list: RangesFrom) state their platforms in the record itself: an entry limited to operating systems
+// gives a row per system, kept as target_sw. When every row of the record that names the line is such a row, written by the product's
+// own CNA (Affected.VendorCNA: a third party names the system it tested on), none was lost, and none is for the system the device's
+// agent reports, the record names the flaw on those systems alone: a ProofOtherPlatform of the CVE record's format, under the same
+// rules as NVD's and refused for an exploited CVE as well.
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
@@ -445,7 +451,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	var rows []row
 	var apart []ProductRef              // the products of the rows platformApart rules out, when every row is one
 	var apartOS, apartArch []string     // the platforms those rows pin
-	everyApart := f == FormatNVDCPE     // NVD's rows only; a CVE record states its platforms itself
+	everyApart := true                  // every row naming the line is one platformApart rules out
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
@@ -467,7 +473,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if rowOfAnotherRelease(c, af.Range, in.ver) {
 			continue // a row of another release of the product: a statement about that release
 		}
-		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost {
+		// a CVE record's system is the vendor's word on its builds only in its own CNA's record: a third party's names the system it
+		// tested on
+		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost && (f == FormatNVDCPE || af.VendorCNA) {
 			if ref := cpeProduct(c); !slices.ContainsFunc(apart, ref.same) {
 				apart = append(apart, ref)
 			}
@@ -589,11 +597,15 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		slices.Sort(apartOS)
 		slices.Sort(apartArch)
 		pl := PlatformSet{OS: slices.Compact(apartOS), Arch: slices.Compact(apartArch), Except: true}
+		src, note := ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
+			"Every NVD row for the product names another platform than the one the device's agent reports."
+		if f == FormatCVE5 {
+			src, note = ProofSource{Format: FormatCVE5, Publisher: cmp.Or(v.rangeOrigin(), RangeCNA), OwnCNA: true},
+				"Every entry of the vendor's own CVE record for the product names another system than the one the device's agent reports."
+		}
 		for _, ref := range apart {
-			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges,
-				Src:   ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
-				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl},
-				Note:  "Every NVD row for the product names another platform than the one the device's agent reports."})
+			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges, Src: src,
+				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl}, Note: note})
 		}
 	}
 	return g

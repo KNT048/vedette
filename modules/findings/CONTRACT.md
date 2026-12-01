@@ -897,7 +897,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rows up to 157.0.0). `TestSameLineFix_*`.
   A pair every reading of the record decides not affected (`everyReading`) is read by the gate only from the statement its readings
   rest on (`agreement.proof`): the vendor's own record's fix on the version's own release train (`fixed_at`, `cve5`, from the fix to
-  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, scoped to every system but those,
+  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, never for an exploited CVE: INV-14w; scoped to every system but those,
   against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
   the gate reads (NVD's own rows, every one for another system, do: INV-14v). `TestEveryReading_ProvedOnlyByAStatedProof`.
 - **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
@@ -953,10 +953,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the line's (the same family, an iOS build on a Mac), an attribute the line's own CPE states, or a platform the agent does not report
   keeps the proof out. It is a reading of what NVD left out: `kindFormats` allows `other_platform` from `nvd_cpe` only in that shape
   (Except) and `allowedProof` refuses it for an exploited CVE (cause `exploited_kind`), whose pair stays undecided. A CVE record's own
-  platforms (`cve5`) are unchanged. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
+  platforms (`cve5`): INV-14w. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
   `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
   `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
   `oNVDPlatform`).
+- **INV-14w** The vendor's own CVE record speaks for the versions and the systems it lists (closing gate, `rangeProofs`). A record
+  every entry of which for the product comes from the product's own CNA with `defaultStatus` "unaffected" (feeds reads it as a
+  complete list: `Affected.VendorList`; a third party's "unaffected" is read as unknown, an ADP's is never read so) lists every
+  affected version: each row is an affected statement and every other version of the product is stated unaffected (`stated_unaffected`,
+  `cve5`, every version but the listed ones), below the first row, between two or past the last, in the generic comparison's order; a
+  row the comparison cannot order leaves the version unknown. Below the first affected release the flaw had not come in yet: for an
+  exploited CVE that is an inference only a person closes (`belowIntroduced`, `exploited_kind`). A row the reader lost (any entry of the
+  product it could not keep) makes the list incomplete, and a pre-release channel's build is never placed by versions (INV-14t).
+  An entry limited to operating systems (CVE JSON 5 `platforms`, a row per system as `target_sw`) names the flaw on those systems:
+  when every record row that names the line is such a row of the vendor's own CNA (`Affected.VendorCNA`), none was lost and none is a
+  system the device's own agent reports the line may be on (`platformApart`, the strictness of INV-14v), the gate reads a
+  `ProofOtherPlatform` of the record's format, scoped to every system but those. It is a reading of what the record leaves out, so
+  `allowedProof` refuses it for an exploited CVE (`exploited_kind`), as it does NVD's, and so for the systems `systemReadings` reads
+  from a record that is not complete. A row for every system or for the device's own keeps it out (a complete list may still prove
+  the version outside that row). The matcher's outcome is unchanged. `TestGateShadow_TheVendorsCompleteRecordProvesVersionsOutsideItsRanges`,
+  `TestGateShadow_TheVendorsRecordLimitedToOtherSystems`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

@@ -1438,6 +1438,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		gate = d.Reg
 	}
 	d.FindingHandlers = findings.NewFindingHandlers(d.Findings, inv, feed, gate)
+	d.FindingHandlers.SetServiceContext(ctx) // the kept lists' background ends with the service
 	// Home's one read (GET /findings/overview; also the shell's nav badges) carries inventory's device counts and notify's sent
 	// messages, open incidents and first-run summary; findings imports neither.
 	home := findings.HomeSources{Alerts: notifySvc.SentSince, Incidents: notifySvc.OpenIncidents, FirstRun: homeFirstRun(notifySvc)}

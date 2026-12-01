@@ -165,8 +165,29 @@ type keptReads struct {
 	running atomic.Bool   // a refresher runs
 	urgent  chan struct{} // a pull or the start: the refresher skips its quiet wait
 
+	base context.Context // the service's life: the background ends with it (nil: it runs to its end)
+
 	inline bool // tests of what the lists say: every read computed on the request, nothing kept
 }
+
+// life is the context of a computation or refresher that ctx starts: ctx's values and the service's life instead of ctx's, so a
+// person leaving the page ends nothing and the service stopping ends it at once.
+func (k *keptReads) life(ctx context.Context) context.Context {
+	if k.base == nil {
+		return context.WithoutCancel(ctx)
+	}
+	return serviceLife{Context: context.WithoutCancel(ctx), base: k.base}
+}
+
+// serviceLife has the values of its Context and the deadline, done channel and error of base.
+type serviceLife struct {
+	context.Context
+	base context.Context
+}
+
+func (c serviceLife) Deadline() (time.Time, bool) { return c.base.Deadline() }
+func (c serviceLife) Done() <-chan struct{}       { return c.base.Done() }
+func (c serviceLife) Err() error                  { return c.base.Err() }
 
 func newKeptReads(s *Service) *keptReads {
 	k := &keptReads{svc: s, m: map[string]*keptEntry{}, urgent: make(chan struct{}, 1)}
@@ -283,7 +304,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 	e.flight = f
 	at := k.svc.now()
 	go func() {
-		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), keptTimeout)
+		cctx, cancel := context.WithTimeout(k.life(ctx), keptTimeout)
 		defer cancel()
 		v, err := e.op.compute(cctx, k.svc, e.args)
 		var body []byte
@@ -309,7 +330,7 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 			e.failures, e.lastErr, e.retryAt = 0, nil, time.Time{}
 		}
 		k.mu.Unlock()
-		if err != nil {
+		if err != nil && (k.base == nil || k.base.Err() == nil) { // the service stopping is no failure to report
 			k.svc.cfg.Log.WarnContext(cctx, "findings: computing a kept list failed", "list", e.key, "error", err)
 		}
 		close(f.done)
@@ -349,7 +370,7 @@ func (k *keptReads) outsideChanged(ctx context.Context, urgent bool) {
 }
 
 // wake makes sure a refresher runs; urgent: without the quiet wait. The refresher outlives the request or write that started it: it
-// keeps ctx's values, not its end.
+// keeps ctx's values and ends with the service (life).
 func (k *keptReads) wake(ctx context.Context, urgent bool) {
 	if urgent {
 		select {
@@ -358,12 +379,13 @@ func (k *keptReads) wake(ctx context.Context, urgent bool) {
 		}
 	}
 	if k.running.CompareAndSwap(false, true) {
-		go k.refresher(context.WithoutCancel(ctx))
+		go k.refresher(k.life(ctx))
 	}
 }
 
 // refresher waits until no write came for overviewQuiet (at most overviewMaxWait: a match pass writes device after device; a pull
-// cuts it short), computes every kept answer that is due, and goes again while writes came meanwhile; then it ends.
+// cuts it short), computes every kept answer that is due, and goes again while writes came meanwhile; then it ends, as it does when the
+// service stops.
 func (k *keptReads) refresher(base context.Context) {
 	for {
 		seen, start := k.asks.Load(), time.Now()
@@ -372,6 +394,9 @@ func (k *keptReads) refresher(base context.Context) {
 			select {
 			case <-k.urgent:
 				break quiet
+			case <-base.Done():
+				k.running.Store(false)
+				return
 			case <-time.After(overviewQuiet):
 			}
 			n := k.asks.Load()
@@ -394,6 +419,9 @@ func (k *keptReads) refresher(base context.Context) {
 // other, except one whose last failure's wait is not over, and writes the new ones to fnd_reads_kept.
 func (k *keptReads) pass(ctx context.Context) {
 	for _, e := range k.order {
+		if ctx.Err() != nil { // the service stopped
+			return
+		}
 		rs := k.svc.ReadState(ctx)
 		now := k.svc.now()
 		k.mu.Lock()
@@ -513,6 +541,10 @@ func (h *FindingHandlers) DevicesChanged(ctx context.Context) {
 	h.watchWrites()
 	h.kept.outsideChanged(ctx, false)
 }
+
+// SetServiceContext gives the kept lists the service's life (the binary does it once while wiring): their background computations and
+// refresher end when it does.
+func (h *FindingHandlers) SetServiceContext(ctx context.Context) { h.kept.base = ctx }
 
 // StartKept reads what a previous run kept and computes the kept answers in the background (at the start, before anyone asks).
 func (h *FindingHandlers) StartKept(ctx context.Context) {

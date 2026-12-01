@@ -314,3 +314,32 @@ func TestKeptLists_AnOlderComputationNeverReplacesANewerAnswer(t *testing.T) {
 		synctest.Wait()
 	})
 }
+
+// The service stopping ends the background: a refresher waiting for the writes to be quiet ends at once, and nothing is computed
+// after it.
+func TestKeptLists_TheServiceStoppingEndsTheBackground(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		service, stop := context.WithCancel(t.Context())
+		fh.SetServiceContext(service)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		ignoreSeeded(e)
+		e.svc.changed(t.Context()) // a refresher waits for the writes to be quiet
+		synctest.Wait()
+		if !fh.kept.running.Load() {
+			t.Fatal("no refresher waits after a write")
+		}
+		stop()
+		synctest.Wait()
+		if fh.kept.running.Load() {
+			t.Fatal("the refresher still runs after the service stopped")
+		}
+		fh.kept.mu.Lock()
+		gen := fh.kept.order[0].state.gen
+		fh.kept.mu.Unlock()
+		if gen == e.svc.gen.Load() {
+			t.Fatal("a list was computed after the service stopped")
+		}
+	})
+}

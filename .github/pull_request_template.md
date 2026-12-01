@@ -19,7 +19,6 @@
 ## Local checks
 
 <!-- Commit SHA checked, then the build and lint commands run and their tail. -->
-- [ ] Work left for later filed as a GitHub issue (or: none).
 - [ ] Build output cleaned (`make clean`); no `bin/`, `web/dist/`, or reports committed.
 - [ ] Nothing new in logs or UI exposes secrets; external input validated at the boundary.
 

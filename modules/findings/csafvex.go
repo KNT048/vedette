@@ -170,7 +170,7 @@ func csafStatuses(doc, cve string) (out []docStatus, format Format, publisher st
 	}
 	products := map[string]csafIdentified{}
 	for _, b := range d.ProductTree.Branches {
-		b.walk("", products)
+		b.collect("", products)
 	}
 	for _, f := range d.ProductTree.FullProductNames {
 		f.add("", products)
@@ -216,7 +216,7 @@ type csafIdentified struct {
 	name, cpe string
 }
 
-func (b csafNode) walk(version string, out map[string]csafIdentified) {
+func (b csafNode) collect(version string, out map[string]csafIdentified) {
 	if b.Category == "product_version" || b.Category == "product_version_range" {
 		version = b.Name
 	}
@@ -224,7 +224,7 @@ func (b csafNode) walk(version string, out map[string]csafIdentified) {
 		b.Product.add(version, out)
 	}
 	for _, c := range b.Branches {
-		c.walk(version, out)
+		c.collect(version, out)
 	}
 }
 

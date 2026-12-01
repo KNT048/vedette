@@ -1203,6 +1203,24 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	return out, nil
 }
 
+// unreadLine is the release line a vendor's row that does not read as a range names: every bound it states reads in the scheme, and all
+// name one line and variant (VMware's "7.0" through "7.0", a whole line). nil when a bound does not read, the bounds name two lines, or
+// the row states none (feeds.UnreadNotation).
+func unreadLine(s *versionscheme.Scheme, r feeds.Range) *versionscheme.Version {
+	var line *versionscheme.Version
+	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
+		if b == "" {
+			continue
+		}
+		v, ok := s.Parse(b)
+		if !ok || line != nil && (line.Variant != v.Variant || !slices.Equal(line.Line, v.Line)) {
+			return nil
+		}
+		line = &v
+	}
+	return line
+}
+
 // withSchemed adds to each entry of vulns the ranges its vendor states in its own notation, read in the version scheme of the
 // product they name (feeds.RangeScheme): what the matcher and findings.FixOf read the vendor's fixed release of a device's train from;
 // and the rows that only support "not affected" (feeds.StatementScheme: ranges the vendor states unaffected, model-limited ranges).
@@ -1232,7 +1250,8 @@ func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) e
 				if p, found := productid.ByRangeName(r.Part, r.Vendor, r.Product); found && p.Scheme != "" && r.Origin != feeds.OriginNVD && !r.Unaffected() {
 					if ps, found := versionscheme.Lookup(p.Scheme); found {
 						i := at[r.CVE]
-						vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true})
+						vulns[i].Schemed = append(vulns[i].Schemed, findings.SchemedRange{Product: p.Key, Scheme: ps, Origin: r.Origin, Unread: true,
+							UnreadLine: unreadLine(ps, r)})
 					}
 				}
 				continue

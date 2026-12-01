@@ -184,7 +184,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges
   reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `Catalogue`'s
-  `RangesComplete`, `RecordStamps`; reader `ranges-16`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
+  `RangesComplete`, `RecordStamps`; reader `ranges-17`). A row read for matching says whether its entry's `defaultStatus` is `unaffected` as so read (`AffectedRow.DefaultUnaffected`; never for NVD's rows or a lost row), so the closing gate reads the systems of the vendor's complete list only (findings INV-14w). The reader also stores the record's own `cveMetadata.dateUpdated` (`feeds_cve.record_updated`, `Brief.RecordUpdated`; NULL while no record was read), the freshness research shared between boxes is compared by: never NVD's `modified`, which moves for NVD-only reasons. The
   rows an older reader stored carry no assigner: migration `0003_feeds_record_trust` stores their generic `unaffected` as `unknown`
   until the whole list is read again with reader `ranges-6`, so no stale third-party list decides "not affected" in between
   (`TestCVE5Status_StoredBeforeTheReRead`). An entry whose
@@ -200,6 +200,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   every line the list names gets no row (a question, never a finding, never "not affected"): a fix the vendor ships on that line for
   another CVE does not say this one leaves it unaffected.
   NVD's rows of a product NVD writes in the vendor's notation (DSM) are read in the scheme too (`SchemeRangesOf`).
+  A product kept in its vendor's notation (`statedRows`) whose record has an affected entry or version the reader leaves out (more
+  models than it keeps, a model name or bound it cannot store, both lessThan and lessThanOrEqual, more versions than it reads; a git
+  commit names no release and is not counted) keeps its other rows without a `defaultStatus` "unaffected", beside one row that states
+  no version (`UnreadNotation`, `Range.Unread`; not shown in the brief): the match reads it as an unread row of the product's scheme
+  (findings `SchemedRange.Unread`), so neither the matcher nor the closing gate takes the rest as the vendor's whole word, and the gate
+  holds the pair (`row_unread`). `TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete`,
+  `TestWithSchemed_ALeftOutEntryIsAnUnreadRow` (cmd/vedette).
   Juniper's fixed release of each maintenance branch after lessThan ("22.3 before 22.3R2-S2, 22.3R3-S1") is one row per branch
   (`branchFixes`: 22.3 to 22.3R2-S2, 22.3R3 to 22.3R3-S1; a plain R fix starts its branch fixed and has none), so the Junos scheme reads
   the vendor's word; a list in another form stays as written and decides nothing. Two such rows of one train are not a conflict

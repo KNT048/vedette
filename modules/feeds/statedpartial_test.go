@@ -1,0 +1,70 @@
+package feeds
+
+import (
+	"strings"
+	"testing"
+)
+
+// junosRecord is a CVE record of Juniper's own CNA with one Junos OS entry stating every unlisted version unaffected: a readable range,
+// and the entries and versions given.
+func junosRecord(entries string) []byte {
+	return []byte(`{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"CVE-2026-1000","state":"PUBLISHED","assignerShortName":"juniper",` +
+		`"datePublished":"2026-11-01T10:00:00.000Z","dateUpdated":"2026-11-01T12:00:00.000Z"},"containers":{"cna":{"affected":[` +
+		`{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"unaffected","versions":[` +
+		`{"version":"21.4","lessThan":"21.4R3-S5","status":"affected","versionType":"semver"}]}` + entries + `]}}}`)
+}
+
+// A product kept in its vendor's notation (statedRows) whose record leaves out an affected entry or version the reader cannot keep
+// (limited to more models than it keeps, or to names it cannot store; a bound with quotes or a semicolon; a version with both
+// lessThan and lessThanOrEqual; more versions than it reads) is not the vendor's whole list: none of its rows states the
+// unlisted versions unaffected, and an unread row says the list is incomplete, so no reader takes the rest of the list as the vendor's
+// whole word. An entry kept whole, an unaffected version left out, or a git commit (it names no release; the record's releases are in
+// the entries that name them) changes nothing.
+func TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete(t *testing.T) {
+	t.Parallel()
+	entry := func(platforms, versions string) string {
+		p := ""
+		if platforms != "" {
+			p = `"platforms":[` + platforms + `],`
+		}
+		return `,{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"unaffected",` + p + `"versions":[` + versions + `]}`
+	}
+	many := make([]string, 65)
+	for i := range many {
+		many[i] = `"QFX` + string(rune('A'+i%26)) + string(rune('A'+i/26)) + `00"`
+	}
+	versions := make([]string, recordMaxVersions+1)
+	for i := range versions {
+		versions[i] = `{"version":"22.` + string(rune('0'+i%10)) + `R1","status":"affected"}`
+	}
+	for _, c := range []struct {
+		name, entries string
+		partial       bool
+	}{
+		{"every entry kept", entry("", `{"version":"22.2","lessThan":"22.2R3-S3","status":"affected","versionType":"semver"}`), false},
+		{"an unaffected git version", entry("", `{"version":"abc123","status":"unaffected","versionType":"git"}`), false},
+		{"more models than kept", entry(strings.Join(many, ","), `{"version":"22.2","lessThan":"22.2R3-S3","status":"affected"}`), true},
+		{"a model name with a quote", entry(`"QFX5100 'rev 2'"`, `{"version":"22.2","lessThan":"22.2R3-S3","status":"affected"}`), true},
+		{"a bound with a semicolon", entry("", `{"version":"22.2","lessThan":"22.2R3-S3;","status":"affected"}`), true},
+		{"both bounds", entry("", `{"version":"22.2","lessThan":"22.2R3-S3","lessThanOrEqual":"22.2R3-S2","status":"affected"}`), true},
+		{"a git commit: commits name no release", entry("", `{"version":"abc123","lessThan":"def456","status":"affected","versionType":"git"}`), false},
+		{"more versions than read", entry("", strings.Join(versions, ",")), true},
+	} {
+		got, err := ParseCVERecord(junosRecord(c.entries), "CVE-2026-1000")
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		told, unread := false, false
+		for _, r := range got.Ranges {
+			if r.Generic() || r.Unaffected() {
+				continue
+			}
+			told = told || r.DefaultStatus == DefaultUnaffected
+			unread = unread || r.Unread()
+		}
+		if told == c.partial || unread != c.partial {
+			t.Errorf("%s: a row states the rest unaffected %v, an unread row %v; want %v, %v (%+v)", c.name, told, unread, !c.partial, c.partial,
+				vendorSpans(got.Ranges))
+		}
+	}
+}

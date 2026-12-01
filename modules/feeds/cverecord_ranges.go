@@ -183,10 +183,18 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			switch {
 			case g.unusable:
 				skipped++
-				got, ok := statedRows(g.entries, min(recordMaxStatedProduct, recordMaxStated-stated), schemed)
+				got, partial, ok := statedRows(g.entries, min(recordMaxStatedProduct, recordMaxStated-stated), schemed)
 				if !ok { // more rows than a product or the record may keep: none of the product's, counted
 					statedDropped++
 					continue
+				}
+				if partial && len(got) > 0 { // an affected version left out: the rows kept are not the vendor's whole list
+					for i := range got {
+						if got[i].DefaultStatus == DefaultUnaffected {
+							got[i].DefaultStatus = DefaultUnknown
+						}
+					}
+					got = append(got, Range{VersionType: UnreadNotation, DefaultStatus: DefaultUnknown})
 				}
 				stated += len(got)
 				unaffected()
@@ -227,6 +235,11 @@ func dropsVersion(a cnaAffected) bool {
 		return strings.EqualFold(strings.TrimSpace(v.Status), "affected") && v.LessThan == nil && v.LessThanOrEqual == nil &&
 			saysNothing[strings.ToLower(strings.TrimSpace(v.Version))]
 	})
+}
+
+// affectedVersion says v states affected versions.
+func affectedVersion(v cnaVersion) bool {
+	return strings.EqualFold(strings.TrimSpace(v.Status), "affected")
 }
 
 // LostNotation is the version_type of a generic CVE record row of a product an entry of which the reader could not keep (markLost).
@@ -362,6 +375,14 @@ func (r Range) StatesUnlisted() bool {
 	return false
 }
 
+// UnreadNotation is the version_type of the row that marks a product's rows kept in its vendor's notation as not the record's whole list:
+// statedRows left out an affected entry or version of it (Range.Unread). The row states no version.
+const UnreadNotation = VendorNotation + "unread"
+
+// Unread says the row marks its product's vendor rows as not the record's whole list (UnreadNotation): an affected version of it was
+// left out, so nothing may read the unlisted versions as unaffected.
+func (r Range) Unread() bool { return r.VersionType == UnreadNotation }
+
 // Unaffected says the row states versions the vendor says are not affected (UnaffectedNotation), not affected ones.
 func (r Range) Unaffected() bool { return r.VersionType == UnaffectedNotation }
 
@@ -385,8 +406,10 @@ func (r Range) Generic() bool { return !strings.HasPrefix(r.VersionType, VendorN
 // version the entry lists (the fixed release of a branch: "6.1.149" of the kernel), from the version it names as affected when it
 // names one. Left out: git commits (no device reports one), an entry limited to some operating systems or models (the row could not
 // say which), a bound that is not printable ASCII, holds quotes, a backslash or a semicolon, or is longer than the column.
-// At most limit rows: ok is false past it (the work stops there too).
-func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok bool) {
+// At most limit rows: ok is false past it (the work stops there too). partial says an affected entry or version that names releases was
+// left out (or a change of a range could not be read): the rows are then not the vendor's whole list. A git commit names no release a
+// device reports, and a record that gives commits gives its releases in another entry (the kernel's semver entry): not partial.
+func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, partial, ok bool) {
 	type key struct{ si, ei, ee, fixed, typ, def, plats string }
 	seen := map[key]bool{}
 	var plats []string // the models the entry being read is limited to (ModelLimited), nil for every device
@@ -400,11 +423,14 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok 
 	}
 	for _, a := range entries {
 		if len(out) > limit {
-			return nil, false
+			return nil, false, false
 		}
 		var limited bool
 		plats, limited = entryModels(a.Platforms)
 		if len(a.Versions) > recordMaxVersions || limited && (!models || plats == nil) {
+			partial = partial || len(a.Versions) > recordMaxVersions || slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
+				return affectedVersion(v) && !strings.EqualFold(strings.TrimSpace(v.VersionType), "git")
+			})
 			continue
 		}
 		def := cnaDefault(a.DefaultStatus)
@@ -416,12 +442,20 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok 
 		}
 		for _, v := range a.Versions {
 			vt := strings.ToLower(strings.TrimSpace(v.VersionType))
-			if !strings.EqualFold(strings.TrimSpace(v.Status), "affected") || vt == "git" || v.LessThan != nil && v.LessThanOrEqual != nil {
+			if !affectedVersion(v) {
+				continue
+			}
+			if vt == "git" { // commits name no release: the record's releases are its entries that name them (the kernel's semver entry)
+				continue
+			}
+			if v.LessThan != nil && v.LessThanOrEqual != nil {
+				partial = true
 				continue
 			}
 			typ := vendorType(vt)
 			start, ok := vendorBound(v.Version)
 			if !ok {
+				partial = true
 				continue
 			}
 			if v.LessThan == nil && v.LessThanOrEqual == nil {
@@ -439,6 +473,7 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok 
 			if v.LessThanOrEqual != nil {
 				end, ok := vendorBound(*v.LessThanOrEqual)
 				if !ok {
+					partial = true
 					continue
 				}
 				if end == "*" {
@@ -449,6 +484,7 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok 
 			}
 			end, ok := vendorBound(*v.LessThan)
 			if !ok {
+				partial = true
 				continue
 			}
 			if end == "*" {
@@ -474,10 +510,11 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok 
 			from, affected := start, true
 			for _, c := range v.Changes {
 				if len(out) > limit {
-					return nil, false
+					return nil, false, false
 				}
 				at, ok := vendorBound(c.At)
 				if !ok || at == "" {
+					partial = true
 					break
 				}
 				switch st := strings.ToLower(strings.TrimSpace(c.Status)); {
@@ -504,9 +541,9 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, ok 
 		}
 	}
 	if len(out) > limit {
-		return nil, false
+		return nil, false, false
 	}
-	return out, true
+	return out, partial, true
 }
 
 // recordMaxModels and recordMaxModel bound the models an entry may be limited to and each model's name (a hostile record cannot make

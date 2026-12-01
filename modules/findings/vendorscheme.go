@@ -88,6 +88,8 @@ type statements struct {
 	elsewhereRows []SchemedRange
 	// dropped: an affected row of the product was left out (fipsWithoutTheWord): the rows read are not the record's whole list.
 	dropped bool
+	// unreadLines are the release lines the unread rows name (SchemedRange.UnreadLine), nil for a row whose line is not known.
+	unreadLines []*versionscheme.Version
 }
 
 // vendorRows is schemedSpans with the vendor's statements of the same product (statements).
@@ -118,7 +120,7 @@ func vendorRowsOf(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme
 			continue
 		}
 		if r.Unread {
-			st.unread = true
+			st.unread, st.unreadLines = true, append(st.unreadLines, r.UnreadLine)
 			continue
 		}
 		if fipsWithoutTheWord(r) {

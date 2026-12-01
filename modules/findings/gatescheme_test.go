@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/knt048/vedette/core/productid"
@@ -224,6 +225,47 @@ func TestScope_VendorNotation(t *testing.T) {
 	} {
 		if got, cause := c.vs.contains(c.ver, c.line); got != c.want || cause != c.cause {
 			t.Errorf("%s: %v (%s), want %v (%s)", c.name, got, cause, c.want, c.cause)
+		}
+	}
+}
+
+// A row of the vendor's that the reader could not keep (SchemedRange.Unread: an affected entry or version feeds left out, or a bound
+// the scheme does not read) means the rows read are not the vendor's whole word: the left-out row may cover the version, so the gate
+// holds the pair with row_unread, past a train's fix too.
+func TestGateScheme_ARowLeftOutHoldsThePair(t *testing.T) {
+	t.Parallel()
+	junosKey := productid.Key("Juniper", "Junos OS")
+	rows := withRows(schemedRows(t, "juniper-junos", junosKey, [3]string{"21.4", "21.4R3-S5", ""}), RangeCNA, true, true)
+	line := func(text string) *versionscheme.Version {
+		v, ok := versionscheme.Junos.Parse(text)
+		if !ok {
+			t.Fatalf("%s does not read", text)
+		}
+		return &v
+	}
+	for _, c := range []struct {
+		name   string
+		unread bool
+		line   *versionscheme.Version
+		would  string
+		cause  GateCause
+	}{
+		{"every row read", false, nil, "not_affected", ""},
+		{"a row left out, its line not known", true, nil, "undecided", CauseRowUnread},
+		{"an unread row of the version's own line", true, line("21.4"), "undecided", CauseRowUnread},
+		{"an unread row of another line", true, line("22.2"), "not_affected", ""},
+	} {
+		schemed := slices.Clone(rows)
+		if c.unread {
+			schemed = append(schemed, SchemedRange{Product: junosKey, Scheme: schemed[0].Scheme, Origin: RangeCNA, VendorCNA: true, Unread: true, UnreadLine: c.line})
+		}
+		v := Vuln{CVE: "CVE-2099-74004", NVDAnswered: true, Origin: RangeCNA, Schemed: schemed}
+		would, cause, _, ok := schemeGate(t, junosDevice("21.4R3-S6"), v)
+		if !ok {
+			t.Fatalf("%s: the train's fix no longer rules 21.4R3-S6 out", c.name)
+		}
+		if would != c.would || cause != c.cause {
+			t.Errorf("%s: gate %s (%s), want %s (%s)", c.name, would, cause, c.would, c.cause)
 		}
 	}
 }

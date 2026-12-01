@@ -325,6 +325,9 @@ type SchemedRange struct {
 	// Unread is a vendor's affected row of the product that does not read in its scheme (Juniper's "22.2" lessThan "22.2*"): no
 	// span, never judged; it only says the rows that read are not the vendor's whole word (olderThanEveryStart does not apply).
 	Unread bool
+	// UnreadLine is the release line an unread row is about, when every bound it states reads in the scheme and all name one line
+	// (VMware's "7.0" through "7.0": the whole line 7.0); nil when not known (a bound that does not read, a row that states no version).
+	UnreadLine *versionscheme.Version
 }
 
 // rangeOrigin is the origin of the ranges the matcher compares for v (fnd_finding.range_origin).

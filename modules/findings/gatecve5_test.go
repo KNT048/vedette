@@ -13,7 +13,18 @@ const (
 // qsRow is a row of the vendor's own complete record (CVE JSON 5 defaultStatus "unaffected" from the product's own CNA: feeds reads
 // such a list as VendorList).
 func qsRow(cpe, from, to string) Affected {
-	return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}, VendorList: true, VendorCNA: true}
+	return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}, VendorList: true, VendorCNA: true, DefaultUnaffected: true}
+}
+
+// qsPartial is a row of the vendor's own record whose entry states no defaultStatus: what it does not list is unknown.
+func qsPartial(cpe, from, to string) Affected {
+	return Affected{CPE: cpe, Range: VersionRange{StartIncl: from, EndExcl: to}, VendorCNA: true}
+}
+
+// qsEvery is the row of an entry of the vendor's own record with defaultStatus "affected" and no version: every version is affected.
+// The list is complete (VendorList), but it states nothing about another system.
+func qsEvery(cpe string) Affected {
+	return Affected{CPE: cpe, Range: VersionRange{StartIncl: "0"}, VendorList: true, VendorCNA: true}
 }
 
 // qsThird is the same row in a third party's record: its "unaffected" for the rest is read as unknown, so the list is not complete.
@@ -92,6 +103,14 @@ func TestGateShadow_TheVendorsRecordLimitedToOtherSystems(t *testing.T) {
 	person := qsDevice("", "Larkspur Quillstack", "5.2.0")
 	person.OS, person.ManualOS = gpWin, gpWin
 	mobile := []Affected{qsRow(qsAndroid, "", "6.0.0"), qsRow(qsIOS, "", "6.0.1")}
+	const (
+		qsForWindows     = "cpe:2.3:*:larkspur:quillstackforwindows:*:*:*:*:*:windows:*:*"
+		qsForIOS         = "cpe:2.3:*:larkspur:quillstackforios:*:*:*:*:*:iphone_os:*:*"
+		qsDesktop        = "cpe:2.3:*:larkspur:quillstackdesktop:*:*:*:*:*:*:*:*"
+		qsDesktopAndroid = "cpe:2.3:*:larkspur:quillstackdesktop:*:*:*:*:*:android:*:*"
+	)
+	qsDesktopDevice := qsDevice(gpWin, "Larkspur Quillstack Desktop", "5.2.0")
+	qsDesktopDevice.Software[0].Product = "Quillstack Desktop"
 	for _, c := range []struct {
 		name      string
 		a         Asset
@@ -116,6 +135,21 @@ func TestGateShadow_TheVendorsRecordLimitedToOtherSystems(t *testing.T) {
 		{"beside a row for every system, inside it", qsDevice(gpWin, "Larkspur Quillstack", "3.2.0"), false,
 			[]Affected{qsRow(qsAndroid, "", "6.0.0"), qsRow(qsRecord, "", "4.0.0")}, "", false},
 		{"an iOS build on a Mac", qsDevice(gpMac, "Larkspur Quillstack", "5.2.0"), false, mobile[1:], "", false},
+		// another entry of the vendor's record names the product with the system in its name: it speaks for the line too
+		{"beside an entry for \"Quillstack for Windows\"", qsDevice(gpWin, "Larkspur Quillstack", "5.2.0"), false,
+			[]Affected{qsRow(qsAndroid, "", "6.0.0"), qsRow(qsForWindows, "", "6.0.0")}, "", false},
+		{"beside an entry for \"Quillstack Desktop\" on every system", qsDevice(gpWin, "Larkspur Quillstack", "5.2.0"), false,
+			[]Affected{qsRow(qsAndroid, "", "6.0.0"), qsRow(qsDesktop, "", "6.0.0")}, "", false},
+		{"beside an entry for \"Quillstack for iOS\" limited to iOS", qsDevice(gpWin, "Larkspur Quillstack", "5.2.0"), false,
+			[]Affected{qsRow(qsAndroid, "", "6.0.0"), qsRow(qsForIOS, "", "6.0.0")}, "not_affected", true},
+		{"the line's longer name, beside an entry for the shorter one", qsDesktopDevice, false,
+			[]Affected{qsRow(qsDesktopAndroid, "", "6.0.0"), qsRow(qsRecord, "", "6.0.0")}, "", false},
+		// the record must state every unlisted version unaffected: no defaultStatus, or defaultStatus "affected", says nothing of
+		// another system
+		{"an entry with no defaultStatus", qsDevice(gpWin, "Larkspur Quillstack", "5.2.0"), false,
+			[]Affected{qsPartial(qsAndroid, "", "6.0.0")}, "", false},
+		{"an entry with defaultStatus affected", qsDevice(gpWin, "Larkspur Quillstack", "5.2.0"), false,
+			[]Affected{qsEvery(qsAndroid)}, "", false},
 		{"the system only a person set", person, false, mobile, "", false},
 	} {
 		_, would, cause, platform := gateOfLine(t, c.a, "s-1", qsVuln(c.exploited, c.rows...))

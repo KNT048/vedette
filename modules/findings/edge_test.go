@@ -2,15 +2,16 @@ package findings
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 )
 
 // WINLAB01's agent reports Microsoft Edge 157.0.4341.46, the Chromium-based Edge. CISA's
 // "Microsoft | Edge" entries CVE-2016-7200 and CVE-2016-7201 (Chakra, Edge Legacy's script engine; NVD's real rows in testdata: only
-// cpe:2.3:a:microsoft:edge:-, published 10 November 2016) sat on that row as "suspected, cannot compare". They close as not affected
-// with the reason; anything that leaves a doubt keeps the finding.
+// cpe:2.3:a:microsoft:edge:-, published 10 November 2016) sat on that row as "suspected, cannot compare". They are about another
+// product than the row (EdgeHTML, not the Chromium-based browser): an identity, not a proof that the row is not affected. The entry no
+// longer reaches the row (no finding, no question, no pair the coverage counts), and an open finding the row still has is held by the
+// closing gate with that cause (identity_rule), never closed by it. Anything that leaves a doubt keeps the finding.
 func TestMatchAsset_EdgeLegacy(t *testing.T) {
 	var e7200, e7201 Vuln
 	for _, v := range loadGolden(t, "testdata/kev-nvd-winlab01-n55.json") {
@@ -29,18 +30,27 @@ func TestMatchAsset_EdgeLegacy(t *testing.T) {
 		a.Software[len(a.Software)-1].Version = ver
 		return a
 	}
-	says := []string{"Not affected: NVD lists CVE-2016-7200 only for Microsoft Edge Legacy", "published before Microsoft released the Chromium-based Edge in January 2020",
-		"this device's Microsoft Edge 157.0.4341.46 is the Chromium-based Edge"}
-	w, m := oneMatch(t, edge("157.0.4341.46"), e7200, true)
-	wantMatch(t, "CVE-2016-7200 open on Chromium Edge", w, m, "notaffected", "", "", says...)
-	if m.SoftwareDisplay != "Microsoft Edge" {
-		t.Errorf("closed on %q", m.SoftwareDisplay)
-	}
-	if w, _ := oneMatch(t, edge("157.0.4341.46"), e7201, true); w != "notaffected" {
-		t.Errorf("CVE-2016-7201: %s", w)
-	}
-	if w, _ := oneMatch(t, edge("157.0.4341.46"), e7200, false); w != "none" {
-		t.Errorf("CVE-2016-7200 on a device without the finding: %s", w)
+	for _, v := range []Vuln{e7200, e7201} {
+		for _, have := range []bool{true, false} {
+			if w, m := oneMatch(t, edge("157.0.4341.46"), v, have); w != "none" {
+				t.Errorf("%s on Chromium Edge (finding %v): %s %q", v.CVE, have, w, m.Evidence.Summary)
+			}
+		}
+		a := edge("157.0.4341.46")
+		res := MatchAsset(a, []Vuln{v}, map[string]bool{v.CVE: true}, winNow)
+		if len(res.Unchecked)+len(res.Asked)+len(res.NotAffected)+len(res.OtherPlatform) != 0 {
+			t.Errorf("%s: %+v, want nothing at all", v.CVE, res)
+		}
+		row := a.Software[len(a.Software)-1]
+		if gs := gateStepsOf(a, v, nil, storedLine(row.ID), winNow); len(gs) != 1 || !gs[0].identity {
+			t.Errorf("%s: steps %+v, want the identity step alone", v.CVE, gs)
+		} else if would, cause, _ := gateWould(a, row, rowInfo(row, a), v, gs); would != gateWouldIdentity || cause != CauseIdentityRule {
+			t.Errorf("%s: gate %s (%s), want identity (%s)", v.CVE, would, cause, CauseIdentityRule)
+		}
+		dm := newDevMatch(a, []Vuln{v}, winNow)
+		if st, _ := pairStates(dm, deviceRows{}, causeInputs{}); len(st) != 0 {
+			t.Errorf("%s: coverage pairs %+v, want none: the entry is about another product", v.CVE, st)
+		}
 	}
 
 	// Kept: what Edge it is, or what the CVE is about, is not certain.
@@ -78,8 +88,8 @@ func TestMatchAsset_EdgeLegacy(t *testing.T) {
 
 // Review r1 #1 of #807: Microsoft removed Edge Legacy only with April 2021's update and only from Windows 10 1803 and later, so an older
 // Windows 10 keeps it, unpatched until its own monthly update, next to Chromium Edge. A Windows 10 client whose build carries no update
-// after the CVE's month (or whose month is not known), or a device whose system is not known, keeps the finding; a Windows 10 build that
-// carries a later month, a Mac, closes.
+// after the CVE's month (or whose month is not known), or a device whose system is not known, keeps the finding; on a Windows 10 build
+// that carries a later month, or a Mac, the entry is about another product than the row (none).
 func TestMatchAsset_EdgeLegacyBesideAnOldWindows10(t *testing.T) {
 	var e7200 Vuln
 	for _, v := range loadGolden(t, "testdata/kev-nvd-winlab01-n55.json") {
@@ -103,10 +113,10 @@ func TestMatchAsset_EdgeLegacyBesideAnOldWindows10(t *testing.T) {
 		want string
 	}{
 		{"Windows 10 1607 before November 2016's update (14393.321)", pc("321"), "nameonly"}, // Kept, but not a finding
-		{"Windows 10 1607 at December 2016's update (14393.576)", pc("576"), "notaffected"},
+		{"Windows 10 1607 at December 2016's update (14393.576)", pc("576"), "none"},
 		{"only the OS name says Windows 10", Asset{ID: "a-pc", Name: "pc-01", OS: "Microsoft Windows 10 Pro", Software: []Software{edge}}, "nameonly"},
 		{"no system known", Asset{ID: "a-pc", Name: "pc-01", Software: []Software{edge}}, "nameonly"},
-		{"a Mac", Asset{ID: "a-mac", Name: "mac-01", OS: "macOS 15.1", Software: []Software{edge}}, "notaffected"},
+		{"a Mac", Asset{ID: "a-mac", Name: "mac-01", OS: "macOS 15.1", Software: []Software{edge}}, "none"},
 	} {
 		res := MatchAsset(c.a, []Vuln{e7200, dec}, map[string]bool{"CVE-2016-7200": true}, winNow)
 		got := "none"
@@ -121,10 +131,6 @@ func TestMatchAsset_EdgeLegacyBesideAnOldWindows10(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
-	}
-	res := MatchAsset(pc("576"), []Vuln{e7200, dec}, map[string]bool{"CVE-2016-7200": true}, winNow)
-	if len(res.NotAffected) != 1 || !strings.Contains(res.NotAffected[0].Evidence.Summary, "Its Windows 10 1607 build carries Microsoft's monthly update of December 2016") {
-		t.Errorf("sentence: %+v", res.NotAffected)
 	}
 }
 

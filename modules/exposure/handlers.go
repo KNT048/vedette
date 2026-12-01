@@ -268,37 +268,6 @@ func (h *ExposureHandlers) ExposureGetExposureTargetsIDDiff(context.Context, oas
 	return nil, ToAPIError(ErrNotImplemented)
 }
 
-// ExposureGetExposureTargetsIDOutside implements exposure_get_exposure_targets_id_outside (viewer): Shodan's last answer about this
-// IP of the box, null when nobody has asked (INV-21). It sends nothing.
-func (h *ExposureHandlers) ExposureGetExposureTargetsIDOutside(ctx context.Context, params oas.ExposureGetExposureTargetsIDOutsideParams) (oas.NilExposureGetExposureTargetsIDOutsideOK, error) {
-	v, err := h.svc.Outside(ctx, params.ID)
-	if err != nil {
-		return oas.NilExposureGetExposureTargetsIDOutsideOK{}, ToAPIError(err)
-	}
-	if v == nil {
-		return oas.NilExposureGetExposureTargetsIDOutsideOK{Null: true}, nil
-	}
-	out, err := into[oas.ExposureGetExposureTargetsIDOutsideOK](*v)
-	if err != nil {
-		return oas.NilExposureGetExposureTargetsIDOutsideOK{}, err
-	}
-	return oas.NewNilExposureGetExposureTargetsIDOutsideOK(*out), nil
-}
-
-// ExposurePostExposureTargetsIDOutside implements exposure_post_exposure_targets_id_outside (admin): an administrator's click sends
-// this IP of the box to Shodan InternetDB (INV-21).
-func (h *ExposureHandlers) ExposurePostExposureTargetsIDOutside(ctx context.Context, params oas.ExposurePostExposureTargetsIDOutsideParams) (*oas.ExposurePostExposureTargetsIDOutsideOK, error) {
-	user, err := actor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	v, err := h.svc.CheckOutside(ctx, user, params.ID)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposurePostExposureTargetsIDOutsideOK](v)
-}
-
 // ExposureGetExposureGreenbone implements exposure_get_exposure_greenbone: the optional deep scan's state and this box's preflight.
 func (h *ExposureHandlers) ExposureGetExposureGreenbone(ctx context.Context) (*oas.ExposureGetExposureGreenboneOK, error) {
 	v, err := h.svc.GreenboneSetting(ctx)

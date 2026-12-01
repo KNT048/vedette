@@ -403,7 +403,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (123 codes)
+#### HTTP 409 (122 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -448,7 +448,6 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `name_in_use` | 409 | The name ${name} is already used by a device or another Trap IP. Pick another name. | `POST /honeypot/trap-ips`; `PUT /honeypot/trap-ips/{id}` |
 | `in_use` | 409 | The rule "${user.name}" uses this action. Change or delete the rule first. / A change made through ${name} is still in force. Roll it back in Response, or wait until it expires, then delete the connection. | `DELETE /response/catalog/{id}`; `DELETE /core/connections/{id}` |
 | `ip_in_use` | 409 | IP ${ip} belongs to device ${assetName(clash)} in the inventory. Pick an unused IP. | 4 endpoint (/honeypot); `PUT /core/network/management` ("… is already used by a device in the inventory or by a decoy. Pick a free address.") |
-| `ip_not_current` | 409 | This box no longer reaches the Internet through ${ip}; it was last seen ${time}. It is not sent to Shodan until the box uses it again. | `POST /exposure/targets/{id}/outside`. The testing terms no longer answer it (they are accepted while the proof holds), nor does a scan: the IP stays scannable for 90 days from its last sighting (`exposure` INV-4, INV-13) |
 | `limit` | 409 | Up to 30 rules. | `POST /response/catalog`; `POST /response/rules`; `POST /response/templates/{id}/clone`; `POST /response/actions/{id}/approve` (a `blocklist_add` item refused when the block list already holds 10 000 entries) |
 | `limit_reached` | 409 | The box can hold 32 Trap IPs. Delete one before adding another. | `POST /honeypot/trap-ips` |
 | `module_off` | 409 | The module for this role is off. / The External exposure module is off, so the box cannot scan. An admin can turn it on in Settings, Modules. | `POST /exposure/targets/{id}/scan` while the exposure module is off or was switched off while the gate or the scan ran (the scan module's runner follows exposure's switch); sensor link 8444 (`core/sensorlink`); `POST /response/me/identities/{channel}/code` on a chat channel while notify is off. `/core/mcp*` no longer uses it: off, they are 404 |
@@ -495,7 +494,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `too_soon` | 409 | The network was swept a moment ago. Start another sweep in ${n} minutes. (at least 10 minutes between two sweeps; `retry_after` in seconds) | `POST /scanning/engines/nmap-discovery/run` |
 | `tool_unavailable` | 409 | The tool of the action is missing, disabled or its connection is off; or the write tool (or undo tool) of the action was changed after the request was made. | `POST /response/proposals/{id}/request`; `POST /response/actions/{id}/approve`; `POST /response/actions/{id}/rollback` |
 | `trap_off` | 409 | No Trap IP that is on has ${LABEL[service]}. Add ${LABEL[service]} to a Trap IP, or turn one on, before testing. | `POST /honeypot/test-hit` |
-| `proof_missing` | 409 | The proof of ${t.value} is not found now, so it cannot be scanned. Put the token file back (or set the reverse DNS name), then check again. Also: the same sentence for a typed IP that is not sent to Shodan | `POST /exposure/targets/{id}/scan`; `POST /exposure/targets/{id}/outside` |
+| `proof_missing` | 409 | The proof of ${t.value} is not found now, so it cannot be scanned. Put the token file back (or set the reverse DNS name), then check again. | `POST /exposure/targets/{id}/scan` |
 | `txt_missing` | 409 | No longer given: a domain whose record is not found right before a scan stays scannable for 90 days from its last pass, with a warning in `last_check` (`exposure` INV-1, INV-4). Kept in `blocked_reason` for older clients. | none |
 | `dpkg_locked` | 409 | Another package manager is running on the box (for example automatic updates). Try again in a minute. Backend [PROPOSED]: host `dpkg_locked`, with `retry_after`. | `POST /core/updates/os/check`; `POST /core/updates/os/install` |
 | `dpkg_inconsistent` | 409 | The package database on the box is in a broken state. Run dpkg --audit on the box and repair it before updating. Backend [PROPOSED]: host `dpkg_inconsistent`. | `POST /core/updates/os/install` |

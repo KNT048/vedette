@@ -586,3 +586,36 @@ func TestIdentityRebuild_RecordsAtMostEverySixHoursTheCNAListAtOnce(t *testing.T
 		t.Errorf("a CNA list change: %d products", n)
 	}
 }
+
+// VendorDomains gives the registrable domains of the vendor's own CNA, found by its short name or its organization name, without a
+// code host's domain; a researcher's CNA naming the vendor in its own name and a vendor the list does not hold give nothing.
+func TestVendorDomains_TheVendorsOwnCNA(t *testing.T) {
+	t.Parallel()
+	s, db := newStore(t)
+	storeCNAList(t, db, cnaListWith(t,
+		cnaEntry{"f5", "F5, Inc.", "Vendor", []string{"f5sirt@f5.com"}, []string{"https://my.f5.com/manage/s/article/K4602"}},
+		cnaEntry{"zz", "Zenith Widgets, Inc.", "Vendor", []string{"psirt@zenith.example"}, []string{"https://github.com/zenith/security"}},
+		cnaEntry{"acmelab", "Acme Lab", "Researcher", []string{"cna@acmelab.example"}, nil},
+	))
+	for _, tc := range []struct {
+		vendors []string
+		want    []string
+	}{
+		{[]string{"f5"}, []string{"f5.com"}},
+		{[]string{"F5"}, []string{"f5.com"}},
+		{[]string{"zenith widgets"}, []string{"zenith.example"}},
+		{[]string{"nobody", "zenith widgets, inc."}, []string{"zenith.example"}},
+		{[]string{"acme lab"}, nil},
+		{[]string{"acme"}, nil},
+		{[]string{""}, nil},
+		{nil, nil},
+	} {
+		got, err := s.VendorDomains(t.Context(), tc.vendors)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%q: %q, want %q", tc.vendors, got, tc.want)
+		}
+	}
+}

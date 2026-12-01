@@ -52,9 +52,16 @@ export function DeliveryBadges({ sends, notSent = null, admin = false, noChannel
   if (last.size === 0) {
     // the page already said once that no channel is set up: the row does not repeat it
     if (noChannelShown && notSent?.reason === 'no_channel') return <span className="text-muted">{t('incidents.notSent')}</span>
-    return notSent
-      ? <span className="grid max-w-[36ch] gap-0.5 text-meta"><span className={notSent.reason === 'queued' || notSent.reason === 'quiet_hours' ? 'text-muted' : undefined}>{notSent.text}</span><NotSentFix notSent={notSent} admin={admin} /></span>
-      : <span className="text-muted">{t('incidents.notSent')}</span>
+    if (!notSent) return <span className="text-muted">{t('incidents.notSent')}</span>
+    // One short line: the box's full sentence of why is on hover, the fix one click away (Settings, Alert channels)
+    const fixable = admin && FIXABLE.includes(notSent.reason)
+    return (
+      <span className="whitespace-nowrap text-meta" title={notSent.text}>
+        <span className={waitingReason(notSent) ? 'text-muted' : undefined}>{t(waitingReason(notSent) ? 'incidents.waiting' : 'incidents.notSent')}</span>
+        {fixable ? <> (<Link to={fixAt(notSent)} onClick={(e) => e.stopPropagation()} className="text-accent underline-offset-4 hover:underline">{t('incidents.settings')}</Link>)</> : null}
+        <span className="sr-only">: {notSent.text}</span>
+      </span>
+    )
   }
   return (
     <span className="flex flex-wrap items-center gap-1">

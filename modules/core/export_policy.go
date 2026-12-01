@@ -83,7 +83,6 @@ var exportPolicy = map[string]tablePolicy{
 	"exp_host":               {export: "id target_id name source selected child_target_id cname first_seen last_seen"},
 	"exp_ignored":            {export: "value ignored_by ignored_at"},
 	"exp_issue":              {export: "id target_id service_id engine key title severity state resolution resolved_by resolved_at note accepted_until first_seen last_seen last_run_id opened_at exploited", json: "cves detail"},
-	"exp_outside":            {export: "target_id ip checked_at checked_by found", json: "answer"},
 	"exp_scan":               {export: "run_id target_id mode", json: "summary"},
 	"exp_service":            {export: "id target_id ip port proto name product version cpe title is_web ident state first_seen last_seen last_run_id opened_at", json: "cert"},
 	"exp_setting":            {export: "id last_run_at last_run_ok last_run_message last_deep_at last_full_ok_at greenbone greenbone_by greenbone_at greenbone_sync_at greenbone_sync_ok greenbone_sync_note"},

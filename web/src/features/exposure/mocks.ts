@@ -8,7 +8,7 @@
 // every interval_min minutes (default 60, 1 to 1440), and adds or renews (30 days from the sighting) every distinct public IP that passed, except those on the Ignored list. The mock runs
 // the check when GET /exposure/targets finds it due. Removing an IP is DELETE; the person decides whether it goes on the Ignored list (?ignore=true: never added again, never scanned;
 // Restore lets detection add it again); otherwise, while auto-detect is on, an IP the box still uses comes back. Scan-time check (INV-13): an IP is scanned only while the box still goes out through it (the mock reads the same
-// localStorage egress as a fresh full check would see; a check or full check of the last 5 minutes is reused, a "not seen" included); else 409 ip_not_current, and the IP stays in the list.
+// localStorage egress as a fresh full check would see; a check or full check of the last 5 minutes is reused, a "not seen" included); an IP not seen now stays scannable until its 90 days run out, and stays in the list.
 // DNS simulation: the first TXT check of a new domain says "not found" (DNS not updated yet), from the second check it is found.
 // Box egress simulation: localStorage key "vedette-mock-egress" holds the public IPs the box currently egresses through, comma separated
 // (default: the two sample IPs, i.e. a load balancer), "offline" when no public IP service answers, or "disagree" when they never agree.
@@ -17,15 +17,15 @@ import { API, audit, body, currentUser, DOMAIN_RE, fail, guard, IPV4_RE } from '
 import { auditStore } from '@/mocks/stores'
 import { canonHash, GENESIS } from '@/lib/chain'
 import { collection, newId, nowIso, type Collection } from '@/mocks/db'
-import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, boxGreenbone, DEFAULT_INTERVAL, outsideAnswer, seedOutside, EXPIRING_DAYS, makeSnapshot, MAX_INTERVAL, MIN_INTERVAL, randomToken, scanContent, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, withDeep, type Content, type StoredTarget } from './data'
+import { BOX_EGRESS_IP, BOX_EGRESS_IP_2, boxGreenbone, DEFAULT_INTERVAL, EXPIRING_DAYS, makeSnapshot, MAX_INTERVAL, MIN_INTERVAL, randomToken, scanContent, seedBoxIp, seedIgnored, seedSnapshots, seedTargets, VERIFY_DAYS, withDeep, type Content, type StoredTarget } from './data'
 import { serviceLabel } from './services'
 import { seedTree, seedTreeRows, type StoredNode, type TreeRows } from './treeSeed'
 import { MAX_ISSUE_IDS, MAX_SELECTED, MAX_SKIP_PATHS, MAX_SKIP_PORTS, SELECTED_LIMIT_WHY, NOTICE_TEMPLATE, Resolution as ResolutionEnum, NOTICE_VERSION, PORT_NOT_SEEN, TERMS_KEPT_VERSIONS, TERMS_TEMPLATE, TERMS_TEMPLATE_DOMAIN, TERMS_VERSION, VERSION_NOT_READ } from './contract'
 import { mockDeviceProgress } from '@/lib/progress'
 import { scheduleSubjects } from '@/features/core/schedulesMock'
 import type { DeepSettings, Proof, ProofState, ReportService, Resolution, RunStatus, Scan, ScanReport, ScopeMode, Severity, TargetKind, TargetNode } from './types'
-import type { BoxIpSettings, Commitment, Terms, Diff, DiffChange, DiffItem, Greenbone, IgnoredIp, OutsideView, ScanRun, Snapshot, Target } from './types'
-import { fmtDate, fmtDateTime } from '@/lib/format'
+import type { BoxIpSettings, Commitment, Terms, Diff, DiffChange, DiffItem, Greenbone, IgnoredIp, ScanRun, Snapshot, Target } from './types'
+import { fmtDate } from '@/lib/format'
 
 const targets = collection<StoredTarget[]>('exp_targets', seedTargets, () => [])
 const snapshots = collection<Record<string, Snapshot[]>>('exp_snapshots', seedSnapshots, () => ({}))
@@ -59,10 +59,6 @@ const ignored = collection<IgnoredIp[]>('exp_ignored', seedIgnored, () => [])
 /** deep_at: when the last full check ran (INV-13 reuses its answer for 5 minutes, a "not seen" included). full_ok_at: the last one that got an answer (the services agreed): an IP it did not see, and nothing since, shows as paused until a later check sees it. */
 const probe = collection<{ deep_at: string | null; full_ok_at?: string | null }>('exp_probe', () => ({ deep_at: null, full_ok_at: null }), () => ({ deep_at: null, full_ok_at: null }))
 
-/** Shodan's last answer per target (without our scan's ports, which are read from the newest snapshot on each GET). */
-const outside = collection<Record<string, Omit<OutsideView, 'scan_ports' | 'scan_at'>>>('exp_outside', seedOutside, () => ({}))
-/** When the box last asked Shodan: at most once a minute on the box (in memory, as on the box). */
-let outsideAskedMs = 0
 /** The optional deep scan with Greenbone, on by default: until an administrator chooses it waits for a target with accepted testing terms. The mock box has 16 GB of memory and 180 GB free; localStorage keys
  * "vedette-mock-box-memory", "vedette-mock-box-swap" (default 4 GB) and "vedette-mock-box-disk" (bytes) play a smaller box. After Enable it is "starting" for 3 seconds, then "loading"
  * its feed until 15 seconds (1 to 3 hours on a real box), then ready. It scans only a target whose testing terms are accepted. */
@@ -101,15 +97,6 @@ function greenboneFor(ip: string, fullScan: boolean): Pick<Content, 'greenbone' 
   if (v.state === 'ready') return { greenbone: ip === BOX_EGRESS_IP ? boxGreenbone() : [] }
   if (v.state === 'off') return {}
   return { greenboneNote: v.state === 'loading' ? 'OpenVAS did not scan: it is loading its feed (the first time takes 1 to 3 hours); it will run in the next scan once it is ready.' : 'OpenVAS did not scan: it is still starting (its images may still be downloading); it will run in the next scan.' }
-}
-
-/** Shodan's answer beside the open ports of our own newest scan of that IP (null when never scanned). */
-function outsideView(id: string): OutsideView | null {
-  const o = outside.get()[id]
-  if (!o) return null
-  const last = (snapshots.get()[id] ?? []).slice().sort((a, b) => b.date.localeCompare(a.date))[0]
-  const scan_ports = last ? [...new Set(last.ports.filter((p) => p.ip === o.ip).map((p) => p.port))].sort((a, b) => a - b) : null
-  return { ...o, scan_ports, scan_at: last ? last.started_at ?? last.scanned_at : null } // a scan is named by its start
 }
 
 const MAX_TARGETS = 20
@@ -439,13 +426,6 @@ function sightings(verifiedAt: string | null | undefined) {
   return { sawIt: sawIt(lastRun) || sawIt(deep), freshDeep: fresh(deep) }
 }
 
-/** The 409 ip_not_current answer when the box is not going out through the IP now (INV-13); null when it is. The Shodan check needs it (INV-21). */
-export function ipPaused(t: { id: string; value: string }) {
-  if (exposureIpCurrent(t.id)) return null
-  const seenAt = find(t.id)?.verified_at
-  return fail(409, 'ip_not_current', `This box no longer reaches the Internet through ${t.value}; it was last seen ${seenAt ? fmtDateTime(seenAt) : 'never'}. Scans of it are paused until the box uses it again.`)
-}
-
 /** The check the box runs by itself: due when auto-detect is on and the last check is older than the interval (or there was none: first start). */
 function autoDetectIfDue() {
   const s = boxIp.get()
@@ -589,28 +569,6 @@ function patchNode(id: string, fn: (n: StoredNode) => StoredNode) {
 function linkChild(parentId: string | null, child: { id: string; value: string } | null, name: string) {
   if (!parentId) return
   treeRows.update((r) => ({ ...r, hosts: { ...r.hosts, [parentId]: (r.hosts[parentId] ?? []).map((h) => (h.name === name ? { ...h, child } : h)) } }))
-}
-
-/** Shodan's answer about a node's IP beside the open services of the node (the target tree). */
-function outsideNodeView(id: string): OutsideView | null {
-  const o = outside.get()[id]
-  if (!o) return null
-  const rows = treeRows.get()
-  const open = (rows.services[id] ?? []).filter((x) => x.state === 'open' && x.ip === o.ip)
-  const last = rows.scans.filter((x) => x.target_id === id && x.started_at).sort((a, b) => b.queued_at.localeCompare(a.queued_at))[0]
-  return { ...o, scan_ports: last ? [...new Set(open.map((x) => x.port))].sort((a, b) => a - b) : null, scan_at: last?.started_at ?? null }
-}
-
-/** An administrator's click sends a node's proven IP to Shodan InternetDB (at most once a minute on the box). */
-function outsideNodeAsk(n: StoredNode) {
-  if (n.kind !== 'ip') return fail(400, 'bad_value', 'Only a public IP of this box can be checked with Shodan, not a domain.')
-  if (nodeProof(n, tree.get()).state !== 'proven') return fail(409, 'not_verified', `${n.value} has no ownership proof now, so it cannot be checked with Shodan.`)
-  if (Date.now() - outsideAskedMs < 60_000) return fail(429, 'rate_limited', 'The box asked Shodan less than a minute ago. Try again in a minute: it asks at most once a minute.')
-  outsideAskedMs = Date.now()
-  const a = outsideAnswer(n.value)
-  outside.update((m) => ({ ...m, [n.id]: { ip: n.value, checked_at: nowIso(), checked_by: currentUser()?.email ?? '', ...a } }))
-  audit('exposure.outside_view', n.value, a.found ? `sent to internetdb.shodan.io; Shodan lists ${a.ports.length} ports and ${a.vulns.length} CVEs` : 'sent to internetdb.shodan.io; Shodan has no record of it')
-  return HttpResponse.json(outsideNodeView(n.id))
 }
 
 // The schedules mock asks here whether a target exists and whether its scan can start now, as the box's owner of exposure.target does.
@@ -1054,7 +1012,6 @@ export const handlers = [
     targets.update((l) => l.filter((x) => x.id !== t.id))
     snapshots.update((m) => { const { [t.id]: _gone, ...rest } = m; void _gone; return rest })
     commitments.update((m) => { const { [t.id]: _gone, ...rest } = m; void _gone; return rest })
-    outside.update((m) => { const { [t.id]: _gone, ...rest } = m; void _gone; return rest })
     audit('exposure.target_delete', t.value)
     if (ignore) {
       ignored.update((l) => [{ value: t.value, ignored_by: currentUser()?.email ?? 'system', ignored_at: nowIso() }, ...l.filter((x) => x.value !== t.value)])
@@ -1234,31 +1191,6 @@ export const handlers = [
     return HttpResponse.json(run, { status: 202 })
   }),
 
-  // What the Internet sees: reading sends nothing.
-  http.get(`${API}/exposure/targets/:id/outside`, ({ params }) => {
-    const denied = guard('viewer'); if (denied) return denied
-    if (!find(params.id)) return nodeOf(params.id) ? HttpResponse.json(outsideNodeView(String(params.id))) : notFound()
-    return HttpResponse.json(outsideView(String(params.id)))
-  }),
-
-  // An administrator's click sends this IP of the box to Shodan InternetDB. Only the box's own verified IP that it still goes out through.
-  http.post(`${API}/exposure/targets/:id/outside`, ({ params }) => {
-    const denied = guard('admin'); if (denied) return denied
-    const t = find(params.id)
-    if (!t) return nodeOf(params.id) ? outsideNodeAsk(nodeOf(params.id)!) : notFound()
-    if (t.kind !== 'ip') return fail(400, 'bad_value', 'Only a public IP of this box can be checked with Shodan, not a domain.')
-    const v = view(t)
-    if (v.status === 'unverified') return fail(409, 'not_verified', `${t.value} has no ownership proof, so it cannot be checked with Shodan. Finish verification first.`)
-    if (v.status === 'expired') return fail(409, 'expired', `Verification of ${t.value} expired on ${fmt(t.expires_at!)}, so it cannot be checked with Shodan. Verify it again first.`)
-    if (ipPaused(t)) return fail(409, 'ip_not_current', `This box no longer reaches the Internet through ${t.value}; it was last seen ${t.verified_at ? fmtDateTime(t.verified_at) : 'never'}. It is not sent to Shodan until the box uses it again.`)
-    if (Date.now() - outsideAskedMs < 60_000) return fail(429, 'rate_limited', 'The box asked Shodan less than a minute ago. Try again in a minute: it asks at most once a minute.')
-    outsideAskedMs = Date.now()
-    const a = outsideAnswer(t.value)
-    outside.update((m) => ({ ...m, [t.id]: { ip: t.value, checked_at: nowIso(), checked_by: currentUser()?.email ?? '', ...a } }))
-    audit('exposure.outside_view', t.value, a.found ? `sent to internetdb.shodan.io; Shodan lists ${a.ports.length} ports and ${a.vulns.length} CVEs` : 'sent to internetdb.shodan.io; Shodan has no record of it')
-    return HttpResponse.json(outsideView(t.id))
-  }),
-
   http.get(`${API}/exposure/greenbone`, () => {
     const denied = guard('viewer'); if (denied) return denied
     return HttpResponse.json(greenboneView())
@@ -1310,5 +1242,3 @@ export const exposureTreeStore: Collection<StoredNode[]> = tree
 export const exposureTreeRowsStore: Collection<TreeRows> = treeRows
 export const exposureTargetsStore: Collection<StoredTarget[]> = { get: () => { autoDetectIfDue(); return targets.get() }, set: (v) => targets.set(v), update: (fn) => targets.update(fn) }
 export { snapshots as exposureSnapshotsStore, commitments as exposureCommitmentsStore }
-// The scan module asks the same question before it scans an external IP (CheckScannable, INV-13).
-export { ipPaused as exposureIpPaused }

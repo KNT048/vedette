@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, OutsideView, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
+import type { Address, BoxIpDetectResult, BoxIpSettings, DeepSettingsBody, Greenbone, Host, Issue, Resolution, Scan, ScanReport, ScopeMode, Service, TargetKind, TargetNode, TargetTree } from './types'
 
 const enc = encodeURIComponent
 
@@ -122,19 +122,6 @@ export function useDetectBoxIp() {
 export function useSaveBoxIpSettings() {
   const inv = useInvalidate()
   return useMutation({ mutationFn: (s: Pick<BoxIpSettings, 'auto' | 'interval_min'>) => api.put<BoxIpSettings>('/exposure/box-ip/settings', s), onSuccess: inv })
-}
-
-/** Shodan's last answer about this IP of the box (null before the first check). Reading sends nothing. */
-export const useOutside = (id: string) => useQuery({ queryKey: ['exposure', 'outside', id], queryFn: () => api.get<OutsideView | null>(`/exposure/targets/${enc(id)}/outside`) })
-/** Sends this IP of the box to Shodan InternetDB (admin). Only called after the person confirmed what is sent. */
-export function useCheckOutside() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => api.post<OutsideView>(`/exposure/targets/${enc(id)}/outside`),
-    onSuccess: (v, id) => { qc.setQueryData(['exposure', 'outside', id], v) },
-    // a refusal may have found the IP not in use now, which the page must then show
-    onError: () => qc.invalidateQueries({ queryKey: ['exposure', 'node'] }),
-  })
 }
 
 /** The optional deep scan with Greenbone. Asks again every 30 s while it starts or loads its feed (1 to 3 hours the first time). */

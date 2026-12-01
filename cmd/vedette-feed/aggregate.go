@@ -72,6 +72,7 @@ type group struct {
 	held         string // why the group was held
 	sent         string // for a group that needs agreement: when its copies arrived and whether they are identical (sentOf)
 	conflict     bool
+	withdrawn    bool // the maintainer withdrew the fact (held, withdrawnHeld)
 }
 
 // entry is one item as the summary lists it.
@@ -122,6 +123,8 @@ type report struct {
 	held           []entry
 	conflicts      []conflict
 	groups         int
+	withdrawals    []*withdrawal // every valid withdrawal of the maintainer's files, with what it did this run
+	withdrawn      []removal     // the reviewed items the withdrawals removed
 }
 
 // aggregate reads the current feed at outPath (none yet: an empty feed) and the submissions under subsDir, and returns the run's
@@ -143,10 +146,14 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		for i := range own.rejected {
 			own.rejected[i].file = "maintainer/" + own.rejected[i].file
 		}
+		for _, w := range own.withdrawals {
+			w.file = "maintainer/" + w.file
+		}
 		subs.files += own.files
 		subs.badFiles += own.badFiles
 		subs.items = append(subs.items, own.items...)
 		subs.rejected = append(subs.rejected, own.rejected...)
+		subs.withdrawals = own.withdrawals
 	}
 	rep := &report{subs: subs, oldVersion: old.Version, feedItems: len(old.Items)}
 	ctx, cancel := context.WithTimeout(ctx, a.maxTime)
@@ -229,11 +236,16 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	for _, g := range groups {
 		decide(g, records)
 	}
-	markConflicts(groups, old.Items, rep)
-	items := merge(old.Items, groups, rep)
+	// the maintainer's withdrawals first: a withdrawn item conflicts with nothing (its correction may state the opposite verdict)
+	active := inForce(subs.withdrawals, groups, a.now().UTC().Format(time.DateOnly), rep)
+	holdWithdrawn(groups, active)
+	reviewed := withdrawFromFeed(old.Items, active, rep)
+	sortWithdrawals(rep.withdrawals)
+	markConflicts(groups, reviewed, rep)
+	items := merge(reviewed, groups, rep)
 	rep.questions = a.openQuestions(ctx, subs.questions, items, records, rep)
 
-	if len(rep.added) == 0 && len(rep.updated) == 0 {
+	if len(rep.added) == 0 && len(rep.updated) == 0 && len(rep.withdrawn) == 0 {
 		rep.newVersion = old.Version
 		return rep, nil, nil
 	}
@@ -621,6 +633,9 @@ func markConflicts(groups []*group, feed []communityfeed.FeedItem, rep *report) 
 		}
 	}
 	for _, g := range groups {
+		if g.withdrawn {
+			continue
+		}
 		for _, m := range g.members {
 			note(m.Item)
 		}
@@ -638,6 +653,9 @@ func markConflicts(groups []*group, feed []communityfeed.FeedItem, rep *report) 
 		c.sides = append(c.sides, e)
 	}
 	for _, g := range groups {
+		if g.withdrawn {
+			continue
+		}
 		seen := map[string]bool{}
 		for _, m := range g.members {
 			k := levelKey(m.Item)
@@ -659,9 +677,10 @@ func markConflicts(groups []*group, feed []communityfeed.FeedItem, rep *report) 
 	}
 }
 
-// merge applies the accepted groups to the reviewed items. Policy: a reviewed item is never removed or replaced by a run; a group
-// with the same fact raises its contributors (never lowers them) and, when it read a newer CVE record, replaces its evidence. A
-// reviewed item no submission repeats stays as it is (a person removes one in review).
+// merge applies the accepted groups to the reviewed items (without those the maintainer withdrew, withdrawFromFeed). Policy: a
+// reviewed item is never removed or replaced by a submission; a group with the same fact raises its contributors (never lowers them)
+// and, when it read a newer CVE record, replaces its evidence. A reviewed item no submission repeats stays as it is: only a
+// withdrawal in the maintainer's own files removes one (WithdrawalSchema). A group whose fact is withdrawn is left out.
 func merge(feed []communityfeed.FeedItem, groups []*group, rep *report) []communityfeed.FeedItem {
 	items := make([]communityfeed.FeedItem, len(feed))
 	byKey := map[string]int{}
@@ -675,7 +694,7 @@ func merge(feed []communityfeed.FeedItem, groups []*group, rep *report) []commun
 		e := entry{item: feedItem(g.rep.Item, g.contributors), why: cmp.Or(g.accepted, g.held), vendor: g.rep.vendor, namesCVE: g.rep.namesCVE,
 			sent: g.sent}
 		switch {
-		case g.conflict:
+		case g.conflict, g.withdrawn:
 			continue
 		case g.accepted == "":
 			if _, inFeed := byKey[g.key]; !inFeed {

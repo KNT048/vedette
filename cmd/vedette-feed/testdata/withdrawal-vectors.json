@@ -1,0 +1,882 @@
+{
+  "description": "Test vectors of one withdrawal (schema vedette.research.withdrawal.v1), read only from the feed maintainer's own directory (maintainer/ on the submissions branch): a file is {\"schema\": \"vedette.research.withdrawal.v1\", \"withdrawals\": [...]} with 1 to 500 withdrawals. Each withdrawal is decoded with unknown fields refused at every level (keys matched in their own letter case); item is the item as the feed publishes it (the contributors field may be copied with it and is ignored) and is validated as the maintainer's own item (quote_check person allowed); reason is plain text of 1 to 300 characters, not blank, with no control or format characters; withdrawn_at is a day (YYYY-MM-DD), not after the day of the run. The item is matched by the fact it states (the CVE, the product, the verdict, the basis, the scheme and the ranges or the line and its scope), not by its evidence. expect is the aggregator's verdict; reason is its message (not given for a decoding failure).",
+  "vectors": [
+    {
+      "name": "valid withdrawal of a feed item as published",
+      "expect": "accept",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "item without contributors",
+      "expect": "accept",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1"
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "item whose quote a person checked",
+      "expect": "accept",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "person",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "affected item by its ranges",
+      "expect": "accept",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "4.3",
+          "verdict": "affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "stated",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "ranges",
+          "reason": "stated_range",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason at the 300 character limit",
+      "expect": "accept",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason over 300 characters",
+      "expect": "reject",
+      "reason": "reason",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason empty",
+      "expect": "reject",
+      "reason": "reason",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason blank",
+      "expect": "reject",
+      "reason": "reason",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "   ",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason with a control character",
+      "expect": "reject",
+      "reason": "reason",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "a\u0007b",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason with a direction mark",
+      "expect": "reject",
+      "reason": "reason",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "a\u202eb",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "reason missing",
+      "expect": "reject",
+      "reason": "reason",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "withdrawn_at missing",
+      "expect": "reject",
+      "reason": "withdrawn_at",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix."
+      }
+    },
+    {
+      "name": "withdrawn_at not a day",
+      "expect": "reject",
+      "reason": "withdrawn_at",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-02-30"
+      }
+    },
+    {
+      "name": "withdrawn_at with a time",
+      "expect": "reject",
+      "reason": "withdrawn_at",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01T00:00:00Z"
+      }
+    },
+    {
+      "name": "withdrawn_at a number",
+      "expect": "reject",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": 20261201
+      }
+    },
+    {
+      "name": "item missing",
+      "expect": "reject",
+      "reason": "item: none",
+      "withdrawal": {
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "item null",
+      "expect": "reject",
+      "reason": "item: none",
+      "withdrawal": {
+        "item": null,
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "item a string",
+      "expect": "reject",
+      "withdrawal": {
+        "item": "CVE-2014-6278",
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "item fails validation",
+      "expect": "reject",
+      "reason": "item: cve",
+      "withdrawal": {
+        "item": {
+          "cve": "cve-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "item with an unknown field",
+      "expect": "reject",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3,
+          "extra": 1
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    },
+    {
+      "name": "unknown field",
+      "expect": "reject",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01",
+        "note": "x"
+      }
+    },
+    {
+      "name": "field in another letter case",
+      "expect": "reject",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": 3
+        },
+        "withdrawn_at": "2026-12-01",
+        "Reason": "The vendor corrected its advisory: 5.3 was never affected by this fix."
+      }
+    },
+    {
+      "name": "contributors a string",
+      "expect": "reject",
+      "withdrawal": {
+        "item": {
+          "cve": "CVE-2014-6278",
+          "product": {
+            "cpe": "cpe:2.3:a:gnu:bash",
+            "purl": "pkg:generic/bash"
+          },
+          "line": "5.3",
+          "verdict": "not_affected",
+          "scope": {
+            "fixed_in": "4.3.30",
+            "introduced": "",
+            "last_affected": "",
+            "note": "later train than every stated fix"
+          },
+          "basis": "inferred",
+          "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+          "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+          "quote_check": "tool",
+          "model": "gpt-4o",
+          "researched_at": "2026-11-28",
+          "ranges": [
+            {
+              "introduced": "0",
+              "fixed": "4.3.30"
+            }
+          ],
+          "applies_to": "line",
+          "reason": "released_after_fix",
+          "record_modified": "2026-11-20T10:15:00Z",
+          "page_fetched": "2026-11-28",
+          "line_rule": 1,
+          "scheme": "dotted/1",
+          "contributors": "3"
+        },
+        "reason": "The vendor corrected its advisory: 5.3 was never affected by this fix.",
+        "withdrawn_at": "2026-12-01"
+      }
+    }
+  ]
+}

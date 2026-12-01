@@ -23,9 +23,9 @@ import (
 // the possible CVEs that have a check identity and no stored check, at most possibleCheckMax of them, one CVE at a time:
 //
 //  1. the box's own data already ran (the match pass made the question because it decided nothing);
-//  2. the box fetches the CVE's reference pages (https, chosen by their tags) and reads them itself (readAdvisory): a CSAF advisory or
-//     a vendor's plain-text ranges that decide the version are the box's own verdict (decided by advisory), applied by the next match
-//     like any range data, with the sentence quoted;
+//  2. the box fetches the CVE's reference pages (https, chosen by their tags) and reads them itself (readAdvisory): a CSAF or OpenVEX
+//     status the closing gate proves for this product and version, or a stated affected range (a vendor's plain text only opens), is the
+//     box's own verdict (decided by advisory), applied by the next match like any range data, with the statement quoted;
 //  3. only what that leaves undecided goes to the AI (PossibleChecker.Propose): its verdict is a proposal a person confirms or rejects,
 //     rated confident (its quote is in the page word for word and names a range of the version's line) or likely (the rest); unsure
 //     decides nothing and keeps the AI's reason.
@@ -1557,7 +1557,7 @@ func emptyPages(pages []FetchedPage, cve string, group []checkUnit) {
 		if p.Status != "ok" {
 			continue
 		}
-		if names, _ := cveMentions(p.Text, cve); names || slices.ContainsFunc(group, func(u checkUnit) bool { return mentionsProduct(p.Text, u.id) }) {
+		if cveMentions(p.Text, cve) || slices.ContainsFunc(group, func(u checkUnit) bool { return mentionsProduct(p.Text, u.id) }) {
 			continue
 		}
 		p.Status, p.Empty, p.Text = "failed", true, ""

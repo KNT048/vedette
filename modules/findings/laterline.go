@@ -187,7 +187,7 @@ func releasedAfterFix(rec CVERecordText, ids []CheckID, st LineStatement, ans Re
 		if fq == "" || !quoteChecked(ans.FixCheck) {
 			return nil, "this CVE is exploited, and no sentence dating the vendor's fix was found word for word on a page the research read"
 		}
-		if names, _ := cveMentions(fq, st.CVE); !namesToken(fq, fix) && !names {
+		if !namesToken(fq, fix) && !cveMentions(fq, st.CVE) {
 			return nil, "the sentence dating the fix names neither " + fix + " nor " + st.CVE
 		}
 		d, ok := lastDay(fq)

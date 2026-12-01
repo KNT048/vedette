@@ -10,13 +10,15 @@ import (
 	"github.com/knt048/vedette/core/versionscheme"
 )
 
-// Reading a vendor's advisory without AI. Before any AI call, the box reads the CVE's reference pages itself and decides when the vendor
-// states its affected versions in a form it knows: a CSAF advisory (JSON: product_tree, the CVE's product_status, a vers range per
-// product version), or the plain-text phrasing vendors such as Juniper write ("23.2 versions from 23.2R2-S1 before 23.2R2-S5", "All
-// versions before 21.4R3-S9"). The ranges are compared with the product's version scheme. "Affected" needs the version inside a stated
-// range; "not affected" needs a range of the version's own release train that ends at or before it (the vendor states the fix of that
-// train), never silence. What decides is quoted. A page that states nothing the box can read leaves the CVE to the AI, and the
-// unparsed text is kept for an audit (Undecided unparsed_vendor_text).
+// Reading a vendor's advisory without AI. Before any AI call, the box reads the CVE's reference pages itself. A CSAF advisory's or an
+// OpenVEX document's statuses of a product its CPE identifies are proofs read through the closing gate (csafvex.go): a stated fix or
+// "not affected" of this product at this version, on the vendor's own document, settles "not affected"; a stated affected version opens.
+// Ranges read from text (the plain-text phrasing vendors such as Juniper write: "23.2 versions from 23.2R2-S1 before 23.2R2-S5", "All
+// versions before 21.4R3-S9"; a CSAF document's known_affected versions under a product name) only open: "affected" needs the version
+// inside a stated range, compared with the product's version scheme. They never say "not affected": a regular expression over prose, or
+// a list of the affected versions, states nothing about a version it leaves out, nor which product, build or platform it speaks for.
+// What decides is quoted. A page that decides nothing leaves the CVE to the AI (whose "not affected" a person confirms), and the
+// unparsed text is kept for an audit (Undecided unparsed_vendor_text, ranges_do_not_decide).
 
 // advisoryVerdict is what one page decided for one version.
 type advisoryVerdict struct {
@@ -90,16 +92,21 @@ func mentionsProduct(text string, id CheckID) bool {
 	return false
 }
 
-// readAdvisory decides, from the pages a check read, whether the version of id is affected, deterministically; ok is false when no page
-// states ranges the box can read for it. unparsed is a part of a page that names the product but gave no readable range (for the audit).
+// readAdvisory decides, from the pages a check read, whether the version of id is affected, deterministically: a document's stated status
+// through the closing gate, or "affected" from ranges read in text; ok is false when no page decides it. unparsed is a part of a page that names the product but gave no readable range (for the audit).
 func readAdvisory(pages []FetchedPage, id CheckID, cve string) (v advisoryVerdict, ok bool, unparsed *Undecided) {
 	scheme := productScheme(id.Product)
 	for _, p := range pages {
 		if p.Status != "ok" || p.Text == "" {
 			continue
 		}
+		if p.JSON { // a CSAF or OpenVEX document's stated statuses, through the closing gate
+			if v, ok := documentVerdict(p, id, cve); ok {
+				return v, true, nil
+			}
+		}
 		var rs []textRange
-		names, others := cveMentions(p.Text, cve)
+		names := cveMentions(p.Text, cve)
 		if p.JSON {
 			rs = csafRanges(p.Text, id, cve)
 		} else if names && mentionsProduct(p.Text, id) { // plain text decides only on a page about this CVE
@@ -111,10 +118,8 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string) (v advisoryVerdic
 			}
 			continue
 		}
-		// "not affected" needs the vendor's own advisory (a third party's page may be wrong or out of date: "affected" from any page fails
-		// safe), and from plain text a page about this CVE alone: on a page that names others, the ranges read may be another CVE's
-		// while this one's are in words the box cannot read (a CSAF document's ranges are the CVE's own)
-		if verdict, quote, decided := judgeTextRanges(rs, id.Version, id.Build, scheme); decided && (verdict == VerdictAffected || p.Vendor && (p.JSON || !others)) {
+		// ranges read from text only open: "affected" from any page fails safe; what they leave out is no statement
+		if verdict, quote, decided := judgeTextRanges(rs, id.Version, id.Build, scheme); decided && verdict == VerdictAffected {
 			return advisoryVerdict{verdict: verdict, quote: quote, url: p.URL}, true, nil
 		}
 		if unparsed == nil {
@@ -132,16 +137,9 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string) (v advisoryVerdic
 
 var reCVEID = regexp.MustCompile(`(?i)\bCVE-[0-9]{4}-[0-9]{4,}\b`)
 
-// cveMentions says whether text names cve, and whether it names any other CVE.
-func cveMentions(text, cve string) (names, others bool) {
-	for _, m := range reCVEID.FindAllString(text, -1) {
-		if strings.EqualFold(m, cve) {
-			names = true
-		} else {
-			others = true
-		}
-	}
-	return names, others
+// cveMentions says whether text names cve.
+func cveMentions(text, cve string) bool {
+	return slices.ContainsFunc(reCVEID.FindAllString(text, -1), func(m string) bool { return strings.EqualFold(m, cve) })
 }
 
 // snippetAround is up to undecidedText bytes of text around the first mention of the product's word.

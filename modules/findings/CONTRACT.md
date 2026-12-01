@@ -338,9 +338,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`.
 - **P-4 The app first.** A check (`POST /findings/possible/check`, operator, one at a time, at most 40 keys, in the background) reads each
   key once (`fnd_possible_check`): the box fetches the CVE's reference pages (https, by the catalogue's tags, never an exploit page;
-  through the ai module's guarded fetcher) and reads a CSAF advisory or a vendor's plain-text ranges itself (`readAdvisory`; "not
-  affected" only from the vendor's own advisory: a reference tagged vendor-advisory or a page on the vendor's host; "affected" from any
-  page, `TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory`); a decision there is the box's own
+  through the ai module's guarded fetcher) and reads it itself (`readAdvisory`). A CSAF advisory's product_status or an OpenVEX
+  document's statement is a proof read through the closing gate (`documentVerdict`, formats `csaf`/`openvex`): only for a product its
+  identification helper or product id names by a CPE of this product's catalogue names (NVD's, or its own), at a version the
+  installation compares with, pinning no platform, edition or update (a purl, a name alone, another product: nothing, fail closed); the
+  vendor's own build; for a stated build, nothing. `fixed`/`first_fixed` state the versions they name fixed (each one, never the releases
+  after a first fix), `known_not_affected`/`not_affected` the versions not affected (never "every version"); they settle "not affected"
+  only on the vendor's own document (a reference tagged vendor-advisory or a page on the vendor's host) and only when the gate proves it
+  beside the document's affected statuses (`known_affected`, `first_affected`, `last_affected`, `affected`), which open from any page
+  (`TestReadAdvisory_CSAFStatus`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
+  known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
+  (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`). A decision there is the box's own
   (`decided_by advisory`, quoted) and the next match applies it like range data (affected: a finding, range origin `advisory`, its basis
   and confirmation from who stated the version; not affected: the question stays, listed as settled). Only the rest goes to the AI
   (P-6: a reading of the release line, researched by the customer's AI, P-12; checks `decided_by ai` stored before P-6 stay proposals, `confident` or `likely`); unsure keeps the

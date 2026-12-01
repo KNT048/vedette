@@ -519,9 +519,10 @@ func TestChooseRefs_ReadsTheCatalogueTagWords(t *testing.T) {
 	}
 }
 
-// "Not affected" is settled only from the vendor's own advisory (a reference tagged vendor-advisory, or a page on the vendor's own
-// host): a third party's page that seems to place the version past the fix leaves the CVE to the AI. "Affected" from any page stands.
-func TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory(t *testing.T) {
+// A page's prose never settles "not affected", not even the vendor's own advisory (a reference tagged vendor-advisory): a page that
+// seems to place the version past the fix leaves the CVE to the AI, whose "not affected" a person confirms. "Affected" from any page
+// stands. (A vendor's CSAF or OpenVEX status of the product settles it: TestReadAdvisory_CSAFStatus.)
+func TestPossibleCheck_TextNeverSettlesNotAffected(t *testing.T) {
 	t.Parallel()
 	const blog = "https://blog.example.org/dsm-flaw"
 	fixed := "CVE-2026-82003 in Synology DiskStation Manager: 7.2.1 versions before 7.2.1-69057-2 are affected."
@@ -531,7 +532,7 @@ func TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory(t *testing.T) {
 		want       string // the stored check's decided_by and verdict
 	}{
 		{"third party, fixed", fixed, []string{"third-party-advisory"}, "ai"},
-		{"vendor-tagged, fixed", fixed, []string{"vendor-advisory"}, "advisory not_affected"},
+		{"vendor-tagged, fixed", fixed, []string{"vendor-advisory"}, "ai"},
 		{"third party, affected", "CVE-2026-82003 in Synology DiskStation Manager: 7.2.1 versions before 7.2.1-69057-9 are affected.",
 			[]string{"third-party-advisory"}, "advisory affected"},
 	} {

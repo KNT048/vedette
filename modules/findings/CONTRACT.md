@@ -193,6 +193,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   list past its rows, `eol_line_unlisted` for an older line). A release past every exact release is no candidate only on the vendor's
   complete record (`newerThanListed`). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
   `TestCVE5Status_StoredBeforeTheReRead`.
+- **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
+  by NVD's Oracle rows in the Java scheme; another product by its exact rows of the same major.minor, every one a release the generic
+  order reads), the CVE's NVD description is read with fixed patterns (`DescribedStatements`, from `Vuln.Described`): "<product>
+  <release> and earlier" (also "and prior", "or earlier", "or prior"), the release bound to the product named right before it or before
+  the list of such items it continues, and Oracle's "Supported versions that are affected are <product>: <releases>". The product must
+  be the line's as a catalogue name ("<vendor> <product>", or a product name that starts with its vendor's), and name the line's build
+  when its product has several (`Distribution`: "Oracle Java SE" is not Temurin). A statement of the train at or past the last listed
+  release says a version up to it is affected (a finding, also past the list: CVE-2013-2423's "7 Update 17 and earlier" beside CPEs up to
+  update 15). "N and earlier" is the last affected release, not a fix (as NVD's included end is not): a later version is not affected only
+  for Oracle's Java SE, whose advisory states the fix (the next release of the train: the Critical Patch Update ships it, the next
+  update's release notes carry its security baseline), and only on a record Oracle assigned (`VendorCNA` of its rows: a description
+  MITRE or VulnCheck wrote states no fix); the closing gate reads a fix Oracle states, carried by NVD's description
+  (`FormatNVDText`, publisher Oracle, `ProofFixedAt` from after that release in the Java scheme). For every other product a version past
+  N stays undecided, exploited or not. "N and prior to M" and "or earlier than" are ranges, never read; a release of two numbers
+  ("3.0 and earlier", "9.16 or earlier") may be the whole train and is never read (Java's "11.0" neither). An affected list names only
+  its own releases. No statement, another product's, one limited to a
+  platform ("and earlier on Linux"), two that disagree, one below the list, one whose release does not read, a range or a whole-train row
+  of the train, or a distribution's build: undecided as before. `TestDescribedJudge_Matrix`, `TestDescribedJudge_GateProof`,
+  `TestDescribedStatements_Read`, `TestMatchSet_CarriesDescribedStatements` (cmd/vedette).
 - **M-11 One read model.** `View` is a finding as every place shows it (row, device, line, CVSS; `Service.View` adds history and
   urgency reasons). `StatusOf` is the one status; `DeviceStatusOf` the one device badge. A list row (By device, the device's Findings
   tab, Home's Fix first) carries the same urgency reasons and verification as the finding's own view (`listViews`), so every screen
@@ -981,6 +1000,25 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   system or for the device's own keeps it out (a complete list may still prove the version outside that row). The matcher's outcome is
   unchanged. `TestGateShadow_TheVendorsCompleteRecordProvesVersionsOutsideItsRanges`,
   `TestGateShadow_TheVendorsRecordLimitedToOtherSystems`, `TestEveryReading_ProvedOnlyByAStatedProof`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA`, feeds `TestAffectedRow_DefaultUnaffected`.
+- **INV-14x** A vendor's own notation, a release line and a sibling Windows release are read by the gate only for what they state
+  (closing gate: `shadowScheme`, `shadowLine`, `shadowSibling`; the matcher's own outcome is unchanged).
+  The vendor's rows read in the product's version scheme (`schemeJudge`) are stated in that notation (its `core/versionscheme` name as the scheme, compared by
+  `core/versionscheme`'s release order: never across variants or with text the notation does not read back as the same release,
+  `vendorText`), on the release train the scheme places the version in: each span the verdict weighed is an affected statement (the
+  spans ending in the version's own train, else every span, as `versionscheme.Judge` reads them; each model-limited span alone); a span
+  of the version's train ending at or before it is a `fixed_at` of that train, up to the next start in the train; a whole record of the
+  vendor's own CNA with every unlisted version unaffected (`SchemedRange.Complete`) states the rest unaffected (and so the releases
+  older than every start: `before_introduced` only then, never for an exploited CVE); a range the vendor's own record states unaffected
+  states those releases. A fix or an unaffected range is read from NVD's rows and the vendor's own CNA only (`SchemedRange.VendorCNA`):
+  a third party's record states none. "Affected only on other hardware" rests on the shape of a model's name, which no source states
+  about the device: no proof, cause `platform_unknown`. A release-line statement is compared in the product's scheme where the version
+  and the row's bounds read in it (`lineInScheme`: Oracle's Java releases), and a source's convention for lines it does not list
+  states nothing about the line (`line_not_stated`). A sibling Windows release's rows (`windowsDecide` `via`) state the sibling's fix
+  build: the gate reads it for the device's release only where Microsoft's release information lists one update for both builds (the
+  same KB at the same revision) at or past that fix (`sharedUpdateFix`), as a `fixed_at` of `ms_release` from that revision, on the
+  row's target (the device's target is its agent's CPE); a row without one holds the pair with `line_not_stated`.
+  `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
+  `TestGateSibling_*`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an

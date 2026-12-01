@@ -419,7 +419,7 @@ type vulnCache struct {
 func clipVuln(v findings.Vuln) findings.Vuln {
 	v.Affected, v.Schemed, v.Lines, v.LineCovers = slices.Clip(v.Affected), slices.Clip(v.Schemed), slices.Clip(v.Lines), slices.Clip(v.LineCovers)
 	v.LineSupport, v.UnlistedUnaffected, v.Distro = slices.Clip(v.LineSupport), slices.Clip(v.UnlistedUnaffected), slices.Clip(v.Distro)
-	v.Releases, v.FixBounds, v.VendorLists = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists)
+	v.Releases, v.FixBounds, v.VendorLists, v.Described = slices.Clip(v.Releases), slices.Clip(v.FixBounds), slices.Clip(v.VendorLists), slices.Clip(v.Described)
 	return v
 }
 
@@ -896,6 +896,9 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 	if err := a.withSchemed(ctx, out); err != nil {
 		return nil, err
 	}
+	if err := a.withDescribed(ctx, out); err != nil {
+		return nil, err
+	}
 	if err := a.withLines(ctx, out); err != nil {
 		return nil, err
 	}
@@ -903,6 +906,27 @@ func (a findingsFeeds) matchSet(ctx context.Context, scope findings.MatchScope) 
 		return nil, err
 	}
 	return out, nil
+}
+
+// withDescribed adds to each entry of vulns the statements its NVD description makes about releases of a product
+// (findings.DescribedStatements: "Oracle Java SE 7 Update 17 and earlier"), which findings reads for a line past the last release its
+// train's exact rows list. Only descriptions with such words are read (feeds DescribedTexts); an entry with none gets nothing.
+func (a findingsFeeds) withDescribed(ctx context.Context, vulns []findings.Vuln) error {
+	cves := make([]string, len(vulns))
+	for i := range vulns {
+		cves[i] = vulns[i].CVE
+		vulns[i].Described = nil // a copy of a cached entry shares its slice
+	}
+	texts, err := a.st.DescribedTexts(ctx, cves)
+	if err != nil {
+		return err
+	}
+	for i := range vulns {
+		if d, ok := texts[vulns[i].CVE]; ok {
+			vulns[i].Described = findings.DescribedStatements(d)
+		}
+	}
+	return nil
 }
 
 // withReleases adds to each entry of vulns what findings' closing gate reads for a release line first released after the fix
@@ -1224,7 +1248,7 @@ func (a findingsFeeds) withSchemed(ctx context.Context, vulns []findings.Vuln) e
 		// defaultStatus whoever assigned it (feeds trustRow), so the assigner is checked here (VendorCNA); NVD's and an ADP's rows
 		// never say what an unlisted version is
 		sr := findings.SchemedRange{Product: p.Key, Scheme: s, Span: sp, Origin: r.Origin, Unaffected: unaffected, ModelOnly: modelOnly,
-			Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected}
+			Complete: r.Origin == feeds.OriginCNA && r.VendorCNA && r.DefaultStatus == feeds.DefaultUnaffected, VendorCNA: r.Origin == feeds.OriginCNA && r.VendorCNA}
 		if modelOnly { // the hardware it holds on
 			sr.Platforms = r.Platforms
 		}

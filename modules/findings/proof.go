@@ -7,6 +7,7 @@ import (
 
 	"github.com/knt048/vedette/core/debver"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/versionscheme"
 )
 
 // The closing gate's evidence (gate.go). A Proof is one statement a published source makes about a CVE, with the scope it speaks for:
@@ -57,9 +58,10 @@ const (
 	FormatMSRelease                       // Microsoft's release and monthly update data
 	FormatLineSource                      // a vendor's release-line statement (feeds' line sources)
 	FormatPerson                          // a person's answer on the box
+	FormatNVDText                         // a statement of NVD's description of the CVE ("7 Update 17 and earlier": described.go)
 )
 
-var formatNames = [...]string{"", "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person"}
+var formatNames = [...]string{"", "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person", "nvd_description"}
 
 func (f Format) String() string {
 	if int(f) < len(formatNames) && f != 0 {
@@ -69,7 +71,7 @@ func (f Format) String() string {
 }
 
 // known says f is one of the declared formats.
-func (f Format) known() bool { return f >= FormatCVE5 && f <= FormatPerson }
+func (f Format) known() bool { return f >= FormatCVE5 && f <= FormatNVDText }
 
 // ProofSource is who stated a proof and where.
 type ProofSource struct {
@@ -89,6 +91,37 @@ const (
 	SchemeDeb     = "deb"     // dpkg's order (Debian, Ubuntu packages)
 	SchemeAPK     = "apk"     // apk's order (Alpine packages)
 )
+
+// vendorRelease reads text in a vendor's notation: a bound or release as the vendor writes it (a line's start included), else a release
+// as versionscheme writes it back with its build.
+func vendorRelease(sc *versionscheme.Scheme, text string) (versionscheme.Version, bool) {
+	if v, ok := sc.Parse(text); ok {
+		return v, true
+	}
+	return sc.Release(text)
+}
+
+// vendorText is v as a VersionSet of sc states it, when the notation reads it back as the same place (the same release, train, line start
+// and variant); false otherwise, and such a version is never stated in a proof.
+func vendorText(sc *versionscheme.Scheme, v versionscheme.Version) (string, bool) {
+	text := v.Label
+	if v.LineStart {
+		text = v.Train
+	}
+	for _, t := range []string{text, v.Display} {
+		if t == "" {
+			continue
+		}
+		back, ok := vendorRelease(sc, t)
+		if !ok || back.LineStart != v.LineStart || back.Train != v.Train || back.Patch != v.Patch {
+			continue
+		}
+		if c, ok := versionscheme.Compare(back, v); ok && c == 0 {
+			return t, true
+		}
+	}
+	return "", false
+}
 
 // Span is a version interval in a scheme: From included (excluded with FromExcl), To excluded (included with ToIncl); an empty bound is
 // open on that side.
@@ -411,8 +444,19 @@ func (r Span) contains(scheme, v string) Tri {
 }
 
 // compareIn orders a and b in scheme; false when either cannot be read in it. The generic scheme reads build and revision tails too
-// (compareBound): two builds of one release are not equal, and a tail it cannot order is unknown.
+// (compareBound): two builds of one release are not equal, and a tail it cannot order is unknown. A vendor's notation (a
+// core/versionscheme name: its versions as the vendor writes them, or as versionscheme writes them back with a build, Version.Label or
+// Display) reads b as the bound: a line's start only there, a patch build only where b states one (versionscheme.ComparePatch); two
+// variants never compare.
 func compareIn(scheme, a, b string) (int, bool) {
+	if sc, ok := versionscheme.Lookup(scheme); ok { // a vendor's notation (core/versionscheme): "java", "juniper-junos"
+		va, okA := vendorRelease(sc, a)
+		vb, okB := vendorRelease(sc, b)
+		if !okA || !okB || va.LineStart { // a line's start is a bound, never a version compared with one
+			return 0, false
+		}
+		return versionscheme.ComparePatch(va, vb)
+	}
 	switch scheme {
 	case SchemeGeneric:
 		return compareBound(a, b)

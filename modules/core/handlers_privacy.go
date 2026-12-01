@@ -95,8 +95,6 @@ func (h *APIHandlers) privacyFlows(ctx context.Context, p privacySetting) []oas.
 		{ID: 13, State: cond(h.reg.Enabled("mcp-server")), Control: rs},
 		// The pull runs only while agent-intake is on and a Wazuh server is saved; disconnect or turn the module off to stop it
 		{ID: 14, State: state(wazuh && h.reg.Enabled("agent-intake")), Control: rs},
-		// Shodan InternetDB is asked only when an administrator clicks in External exposure (no job)
-		{ID: 15, State: cond(h.reg.Enabled("exposure")), Control: rs},
 		// Greenbone's own containers download its images and feed only while an administrator has it enabled in External
 		// exposure, whether the module is on or not; the binary answers through an optional GreenboneEnabled on PrivacyFacts (no answer: off)
 		{ID: 16, State: state(greenboneOn(ctx, h.facts)), Control: rs},

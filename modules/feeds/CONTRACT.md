@@ -118,7 +118,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   never a signal, nor is a label naming a CNA with an address there, nor is a domain of a service many organizations use
   (`sharedDomains`: code hosts, mailing list services). The index proposes only: package metadata is self-declared, so
   an identity from it may open an "affected" pair and never decides "not affected"; nothing in this module matches from it (findings
-  P-9m is its consumer). `IdentityStamp` changes with the index's rows, so a consumer keeps answers for one stamp.
+  P-9m is its consumer). `IdentityStamp` changes with the index's rows, so a consumer keeps answers for one stamp. `VendorDomains`
+  gives the contact domains of the vendors' own CNAs only (a CNA that may be a vendor, by short name or organization name, without
+  `sharedDomains`): they come from the CNA list, never from package metadata, so findings P-4 reads them as where a vendor's own
+  CSAF or OpenVEX document may come from (`TestVendorDomains_TheVendorsOwnCNA`).
   `TestIdentityCandidates_SyntheticVendorRepository`, `TestIdentityCandidates_MongoDBServerFromItsVendorRepository`,
   `TestIdentityCandidates_SharedHostingDomainsPointAtNoOne`,
   `TestIdentityReferences_OnlyADomainTheCNAsOwnRecordsHold`, `TestCNADomains_KeepOrganizationsDomainsNotPlatforms`,

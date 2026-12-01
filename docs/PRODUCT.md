@@ -83,9 +83,9 @@ two-step sign-in, installed either as an appliance (`install.sh`, with the syste
 (`docs/INSTALL-CONTAINER.md`, without the features that need the helper). Every feature comes from **one** codebase with modules
 switched on or off, no separate editions.
 
-Later, for larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,
-`ARCHITECTURE.md` §6), single sign-on (`auth-oidc`), the MCP server for a SIEM, and response actions. Several sites or customers in one
-place (P3) is not planned yet.
+For larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,
+`ARCHITECTURE.md` §6). Single sign-on (`auth-oidc`), the MCP server for a SIEM and response actions exist in the code but are not
+offered in the v1 interface. Several sites or customers in one place (P3) are not supported.
 
 ## 7. Real differences (against the competitor survey)
 

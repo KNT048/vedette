@@ -2070,15 +2070,6 @@ CREATE TABLE exp_ignored (
     ignored_at TEXT NOT NULL CHECK (ignored_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 );
 
-CREATE TABLE exp_outside (
-    target_id  TEXT NOT NULL PRIMARY KEY REFERENCES exp_target (id) ON DELETE CASCADE,
-    ip         TEXT NOT NULL CHECK (length(ip) BETWEEN 7 AND 15 AND ip NOT GLOB '*[^0-9.]*'),
-    checked_at TEXT NOT NULL CHECK (checked_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    checked_by TEXT NOT NULL CHECK (length(checked_by) BETWEEN 1 AND 320),
-    found      INTEGER NOT NULL CHECK (found IN (0, 1)),
-    answer     TEXT NOT NULL CHECK (json_valid(answer) AND json_type(answer) = 'object')
-);
-
 CREATE INDEX exp_attempt_ts_idx ON exp_attempt (ts);
 
 CREATE TABLE exp_deep_setting (

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -97,6 +98,66 @@ func TestRestartPersonsRunsWaitForTheWorkerAndGoOn(t *testing.T) {
 	}
 }
 
+// reportsWhileRefused is a scan worker that has not reported since a restart until it refuses its first job: its first report
+// lands while that refusal is on its way back, and the report's own pass (workerReported) is over before the refused run records
+// its wait. That pass finds the run still running and passes it by; the run's recorded wait must still be woken.
+type reportsWhileRefused struct {
+	reportingWorker
+	ready chan struct{} // closed once svc is the restarted service
+	svc   atomic.Pointer[sa.Service]
+	once  sync.Once
+}
+
+func (w *reportsWhileRefused) Probe(context.Context, []string) (sa.Output, error) {
+	if !w.WorkerAbsent() {
+		return sa.Output{XML: emptyScan}, nil
+	}
+	w.once.Do(func() {
+		<-w.ready
+		w.report(false)
+		sa.WaitBackground(w.svc.Load())
+	})
+	return sa.Output{}, sa.ErrWorkerUnavailable
+}
+
+// After a restart, a person's sweep that gave way to a check goes on from the check's end and meets the absent scan worker. The
+// worker's first report lands in the middle of that batch: the report's pass sees the sweep still running and leaves it. The
+// sweep's wait for the worker, recorded after that pass, is still woken: the check goes, then the sweep ends done.
+func TestRestartAReportWhileThePassIsRefusedStillWakesIt(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
+		e.inv.set(func(s *sa.Settings) { s.LANRanges = []string{"192.168.10.0/25"} })
+	})
+	e.sweptBefore()
+	g := newGate()
+	e.withProber(g)
+	sw, err := e.svc.StartManual(e.ctx(), "ann@example.com", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.wait(t, 1)
+	ck, err := e.svc.StartManual(e.ctx(), "ann@example.com", []string{"a-web"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(g.open)
+	g.wait(t, 2) // the sweep gave way after its first batch; the check is in nmap
+	waitRun(t, e, sw.ID, run.Waiting)
+	w := &reportsWhileRefused{ready: make(chan struct{})}
+	e.withProber(w) // core restarts; the scan worker has not reported yet
+	w.svc.Store(e.svc)
+	close(w.ready)
+	if r := waitRun(t, e, ck.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Done {
+		t.Fatalf("the check once the worker reported: %s (%s) | %s", r.Status, r.Summary, logOf(t, e, ck.ID))
+	}
+	if r := waitRun(t, e, sw.ID, run.Done, run.Failed, run.Partial, run.Stopped); r.Status != run.Done || r.Done != 126 {
+		t.Fatalf("the sweep once the worker reported: %s (%s) | %s", r.Status, r.Summary, logOf(t, e, sw.ID))
+	}
+	if !strings.Contains(logOf(t, e, sw.ID), "Waiting for the scan worker to be available") {
+		t.Fatalf("the sweep never met the absent worker: %s", logOf(t, e, sw.ID))
+	}
+}
+
 // A person's sweep that a restart stopped mid-batch waits for the scan worker after it (outside the window, within the person's hour); a
 // person's Resume while the worker is still away waits again with that reason instead of ending, and the worker's first report lets the
 // pass go on from its cursor to its end.
@@ -158,6 +219,27 @@ func settle(t *testing.T, e *env, id string, d time.Duration) run.Run {
 			return r
 		}
 		<-time.After(20 * time.Millisecond)
+	}
+}
+
+// runWhen waits until run id is as ok says and returns it. A run that never gets there (stuck) is returned as it is when the
+// guard ends, for the caller to count.
+func runWhen(t *testing.T, e *env, id string, ok func(run.Run) bool) run.Run {
+	t.Helper()
+	give := time.After(30 * time.Second)
+	for {
+		r, err := e.svc.Runs().Read(e.ctx(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok(r) {
+			return r
+		}
+		select {
+		case <-give:
+			return r
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
 }
 
@@ -241,6 +323,11 @@ func TestRestartEveryPersonsRunEndsTrue(t *testing.T) {
 			return []string{sw.ID, ck.ID}
 		}},
 	}
+	// Every wait is on the runs' state, never on a span of time: before the report each run of the shape waits for the worker
+	// (none ended, none waits for anything else), so the report finds them all at rest; after it each one ends.
+	waitsForWorker := func(r run.Run) bool {
+		return r.Status == run.Waiting && r.WaitingFor != nil && *r.WaitingFor == "the scan worker to be available"
+	}
 	wrong := 0
 	for _, sh := range shapes {
 		e := newEnv(t, fakeOpts{}, outsideWindow, func(e *env) {
@@ -251,14 +338,14 @@ func TestRestartEveryPersonsRunEndsTrue(t *testing.T) {
 		w := &reportingWorker{}
 		e.withProber(w) // core restarts; the scan worker has not reported yet
 		for _, id := range ids {
-			if r := settle(t, e, id, 300*time.Millisecond); r.Status.Ended() {
+			if r := runWhen(t, e, id, func(r run.Run) bool { return r.Status.Ended() || waitsForWorker(r) }); !waitsForWorker(r) {
 				wrong++
-				t.Logf("%s: before the worker reported, run %s ended %s (%s)", sh.name, id, r.Status, r.Summary)
+				t.Logf("%s: before the worker reported, run %s is %s (%s), want waiting for the scan worker", sh.name, id, r.Status, r.Summary)
 			}
 		}
 		w.report(false)
 		for _, id := range ids {
-			if r := settle(t, e, id, 5*time.Second); r.Status != run.Done {
+			if r := runWhen(t, e, id, func(r run.Run) bool { return r.Status.Ended() }); r.Status != run.Done {
 				wrong++
 				t.Logf("%s: once the worker reported, run %s is %s (%s)", sh.name, id, r.Status, r.Summary)
 			}

@@ -1,44 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Search } from 'lucide-react'
-import { PageHeader, Section } from '@/components/common/PageHeader'
+import { Section } from '@/components/common/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/common/DataTable'
 import { CveList } from '@/components/common/status'
 import { EmptyState, QueryState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
-import { fmtDate, fmtDateTime, fmtPercent, fmtWhen, rawProductLine } from '@/lib/format'
+import { fmtDate, fmtPercent, fmtWhen, rawProductLine } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { useSetup } from '@/app/RequireSession'
 import { ApiError } from '@/lib/api'
 import { useAnswerWeekly, useFeedStatus, useHot, useWeekly } from './api'
 import { YouHaveCell } from './YouHaveCell'
 import { HomeDashboard } from './HomeDashboard'
-import { affectedDevices, exploitedDevices, isFirstRun, useHome } from './homeSummary'
+import { useHome } from './homeSummary'
 import { useModuleEnabled } from '@/lib/modules'
 import { TwoStepPrompt } from '@/features/core/TwoStepPrompt'
 import { AlertChannelPrompt } from '@/features/core/AlertChannelPrompt'
 import { AiBudgetPrompt } from '@/features/ai/Budget'
 import type { HotRow } from './types'
-
-function SearchBox() {
-  const { t } = useTranslation('feeds')
-  const navigate = useNavigate()
-  const [q, setQ] = useState('')
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (q.trim()) navigate(`/lookup?q=${encodeURIComponent(q.trim())}`)
-  }
-  return (
-    <form role="search" onSubmit={submit} className="flex w-full min-w-[min(100%,22rem)] max-w-md flex-wrap gap-2">
-      <Input value={q} maxLength={200} className="min-w-[17rem] flex-1" onChange={(e) => setQ(e.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.placeholder')} />
-      <Button type="submit"><Search />{t('search.submit')}</Button>
-    </form>
-  )
-}
 
 /** The sentence that replaces a count or an empty table while the CISA list is off or has never loaded; null when there is nothing to say. */
 /**
@@ -212,31 +193,16 @@ function Weekly({ linked }: { linked: ReadonlySet<string> }) {
 
 export default function HomePage() {
   const { t } = useTranslation('feeds')
-  const status = useFeedStatus()
-  const setup = useSetup()
-  const hot = useHot('7d')
   const [win, setWin] = useState<HotWindow>('7d')
   const board = useHot(win)
   const linked = new Set((board.data?.rows ?? []).flatMap((r) => r.cves.map((c) => c.cve)))
   const findingsOn = useModuleEnabled('findings')
   const summary = useHome(findingsOn === true)
-  const rows = hot.data?.rows ?? []
-  const cves = rows.reduce((n, r) => n + r.cves.length, 0)
-  const matched = rows.filter((r) => r.you_have === 'yes').length
-  const { never, notice: kevTitle, noClaim } = useKevNotice()
+  const { noClaim } = useKevNotice()
   const s = summary.data
-  // With findings on, the headline answers "is anything I run being exploited?" from the findings overview; the week's new CVEs are the board below.
-  const answer = s ? (isFirstRun(s) ? t('home.titleFirstRun') : exploitedDevices(s) ? t('home.titleOpen', { count: exploitedDevices(s) }) : s.open.findings ? t('home.titleUpdates', { count: affectedDevices(s) }) : t('home.titleClear')) : null
-  const loading = !hot.data || (findingsOn === true && summary.isPending)
-  const title = loading ? t('home.titleLoading') : kevTitle ? kevTitle : never ? t('home.titleNone') : answer ? answer : status.data?.inventory_on === false ? t('home.titleNoInv', { count: cves }) : t('home.title', { count: cves, matched })
   return (
     <>
-      <PageHeader
-        title={title}
-        stories={['S-FEED-1', 'S-FEED-3', 'S-UI-1']}
-        meta={never ? t('home.metaNone') : status.data ? <>{t('home.meta', { time: fmtDateTime(status.data.generated_at), sources: status.data.sources.map((s) => s.name).join(', ') })}{setup.data?.data_mode === 'sample' ? ` ${t('home.sampleInventory')}` : ''}</> : null}
-        actions={<SearchBox />}
-      />
+      <h1 className="sr-only">{t('home.titleLoading')}</h1>
       <AiBudgetPrompt />
       <HomeDashboard kevNotice={noClaim} prompts={<><AlertChannelPrompt /><TwoStepPrompt /></>} />
       <HotBoard noDevices={s ? s.devices.total <= 1 : false} win={win} setWin={setWin} />

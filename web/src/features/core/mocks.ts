@@ -1008,8 +1008,6 @@ function privacyView() {
     { id: 13, state: isOn('mcp-server') ? 'conditional' : 'off', control: 'reason' },
     // the Wazuh connection the inventory mock keeps (Inventory → Agents): on while one is saved and the module is on
     { id: 14, state: isOn('agent-intake') && peek<unknown>('intake_wazuh') ? 'on' : 'off', control: 'reason' },
-    // Shodan InternetDB is asked only on an administrator's click in External exposure
-    { id: 15, state: isOn('exposure') ? 'conditional' : 'off', control: 'reason' },
     // On only while Greenbone is enabled in External exposure (the exposure mock keeps the switch)
     { id: 16, state: peek<{ enabled?: boolean }>('exp_greenbone')?.enabled ? 'on' : 'off', control: 'reason' },
     // Shared research: sending needs a relay address (none ships), receiving its own switch; both only while findings is on

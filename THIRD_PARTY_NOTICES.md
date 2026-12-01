@@ -165,13 +165,13 @@ Lab VMs (`scripts/dev/lab-vm.sh`, developer's machine only, never shipped or lin
 
 Release builder (maintainer's machine only, never shipped): `scripts/release` is Vedette's own Go code and adds no dependency (it uses `golang.org/x/crypto` and `golang.org/x/mod`, already listed above, through `internal/release`). It runs the **minisign** command line tool (jedisct1/minisign, ISC) as a separate process to sign `index.json` and `release-manifest.json`: release 0.12, the official static binary, pinned by the SHA-256 of the tarball and of the binary for each architecture in `deploy/tools.env` and fetched by `scripts/release/minisign.sh` into `~/.cache/vedette-minisign` (nothing of Vedette's leaves the machine; the download is the maintainer's own, from `github.com/jedisct1/minisign/releases`). `make release-interop` also runs it to check that its signatures and the box's verifier agree. It prints the `cosign sign` commands for the maintainer to run; it does not run cosign. **cosign** (sigstore/cosign, Apache-2.0) release v2.6.5, the official binary for each OS and architecture, is pinned by SHA-256 in `deploy/tools.env` and fetched by `scripts/release/cosign.sh` into `~/.cache/vedette-cosign` (the download is the maintainer's own, from `github.com/sigstore/cosign/releases`); `scripts/release/keygen.sh` runs it and minisign to make the release keys. Nothing of Vedette's leaves the machine.
 
-## Libraries planned for embedding (backend)
+## Libraries embedded (backend)
 
 | Component | License |
 |---|---|
 | recog / recog-go | BSD-2 |
 
-httpx, naabu, subfinder and dnsx (MIT), planned here before, are not used: the external-surface scan (`modules/scan/surface`) is written with the Go standard library.
+httpx, naabu, subfinder and dnsx (MIT) are not used: the external-surface scan (`modules/scan/surface`) is written with the Go standard library.
 
 ## Data redistributed by the project's feed builder
 
@@ -279,7 +279,6 @@ Read on the box, never stored or redistributed as they are: the box keeps only t
 | Source | Terms | How it is used |
 |---|---|---|
 | crt.sh (`crt.sh`, certificate-transparency search run by Sectigo) | public service, no key; the certificates it lists are public CT log entries | data: the host names in the unexpired certificates of the verified domain (`?q=%.<domain>&output=json&exclude=expired`), at most 300 (more: nothing is scanned), listed as subdomains and checked by name on ports 80 and 443; never stored apart from the snapshot's host list |
-| Shodan InternetDB (`internetdb.shodan.io`, run by Shodan) | public service, no key, no account; Shodan's own terms for it: "Free for non-commercial use: you can use it at a company, you can't use it to build commercial products that you charge money for" ([blog.shodan.io/introducing-the-internetdb-api](https://blog.shodan.io/introducing-the-internetdb-api/), [internetdb.shodan.io](https://internetdb.shodan.io/): "If you're using the InternetDB API to make money then you need an enterprise license"). Vedette is free and each box asks only about its own IP for its own owner; nothing is resold or redistributed | data: when an administrator clicks and confirms, one GET of `/<ip>` for one of the box's own verified public IPs; the open ports, host names, CPEs, tags and CVE IDs of the answer are checked, limited and kept as the last answer of that IP (shown as Shodan's claim, never as a Vedette finding); the project redistributes nothing |
 
 ## Data each box fetches with the user's own key (never through the project)
 

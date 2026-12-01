@@ -19,7 +19,6 @@ import { IssuesPanel } from './IssuesPanel'
 import { NamesPanel } from './NamesPanel'
 import { boxIp, needsProof } from './node'
 import { ProofChip } from './NodeParts'
-import { OutsidePanel } from './OutsidePanel'
 import { ProofPanel } from './ProofPanel'
 import { ScanBar, ScanButton, useScanFlow } from './ScanBar'
 import { ScansPanel } from './ScansPanel'
@@ -30,7 +29,7 @@ import { TermsPanel } from './TermsPanel'
 import type { TargetNode } from './types'
 
 // Old #anchor → tab (before the tabs these were stacked blocks of one page).
-const ANCHOR_TAB: Record<string, string> = { 'step-verify': 'ownership', 'step-commit': 'ownership', 'step-terms': 'ownership', outside: 'outside' }
+const ANCHOR_TAB: Record<string, string> = { 'step-verify': 'ownership', 'step-commit': 'ownership', 'step-terms': 'ownership' }
 
 // modules.md: the module's API is read only while the module is on.
 export default function TargetPage() {
@@ -131,7 +130,6 @@ function TargetView({ node }: { node: TargetNode }) {
             <TermsPanel node={node} />
           </Section>
         </> },
-        ...(node.kind === 'ip' ? [{ id: 'outside', label: t('tabs.outsideView'), panel: <OutsidePanel node={node} /> }] : []),
       ]} />
       {!operator ? <InfoLine className="mt-4 max-w-3xl text-meta text-muted" topic={t('target.accessTopic')} info={t('target.viewOnlyInfo')}>{t('target.viewOnly')}</InfoLine> : null}
       {flow.settingsOpen ? <DeepSettingsDialog node={node} open onOpenChange={flow.setSettingsOpen} /> : null}

@@ -305,7 +305,7 @@ export default function SetupPage() {
               <label htmlFor="s-share" className="text-sm">{t('setup.share.label')}</label>
               <InfoTip topic={t('setup.share.label')}>{t('setup.share.hint')}</InfoTip>
             </div>
-            {setupModules ? <ShareDestination relay={setupModules.community_relay} /> : null}
+            <ShareDestination relay={setupModules?.community_relay} />
             <CommunityExample example={COMMUNITY_EXAMPLE} />
           </div>
         ) : null}

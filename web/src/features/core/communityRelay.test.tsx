@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { renderApp } from '@/test/render'
+import { server } from '@/test/server'
 import { builtInRelayStore, MOCK_SETUP_CODE } from './mocks'
 
 const BUILT_IN = 'https://relay.example.net'
@@ -14,6 +16,7 @@ async function communitySection() {
 
 describe('the shared research relay address', () => {
   it('with no built-in address and none set, the page says nothing is sent and offers to set one', async () => {
+    builtInRelayStore.set({ url: '' })
     renderApp('/settings/privacy')
     const section = await communitySection()
     expect(within(section).getByTestId('community-relay')).toHaveTextContent('No relay configured yet: nothing is sent.')
@@ -84,5 +87,25 @@ describe('the shared research relay address', () => {
         : 'This version has no relay address built in, so nothing is sent until an administrator sets one under Settings → Privacy.')
       unmount()
     }
+  })
+
+  it('first-run setup still shows the sharing box, with a neutral line, when the modules list cannot be read', async () => {
+    server.use(http.get('*/api/v1/core/setup/modules', () => HttpResponse.json({ error: { code: 'internal', message: 'No.' } }, { status: 500 })))
+    const u = userEvent.setup()
+    renderApp('/setup', { role: null, setupComplete: false })
+    await u.click(await screen.findByRole('checkbox', { name: 'I have read, understood and agree to the terms of use' }))
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.type(await screen.findByLabelText('Organization name'), 'ABC Company')
+    await u.type(screen.getByLabelText('Administrator name'), 'Lan')
+    await u.type(screen.getByLabelText('Sign-in email'), 'lan@abc.vn')
+    await u.type(screen.getByLabelText('Password'), 'mot-cau-mat-khau-dai')
+    await u.type(screen.getByLabelText('Repeat password'), 'mot-cau-mat-khau-dai')
+    await u.type(screen.getByLabelText('Setup code'), MOCK_SETUP_CODE)
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    await u.type(await screen.findByLabelText('Range 1'), '192.168.10.0/24') // the detected range is not offered either
+    await u.click(screen.getByRole('checkbox', { name: /I confirm these ranges belong to my company/ }))
+    await u.click(screen.getByRole('button', { name: 'Continue' }))
+    expect(await screen.findByRole('checkbox', { name: /Share what my AI researches about products/ })).toBeChecked()
+    expect(await screen.findByTestId('setup-share-to')).toHaveTextContent("Sends to the Vedette project's relay. Untick the box and nothing is sent.")
   })
 })

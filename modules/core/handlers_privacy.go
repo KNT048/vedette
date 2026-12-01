@@ -240,6 +240,9 @@ func (h *APIHandlers) CorePatchCorePrivacy(ctx context.Context, req *oas.CorePat
 		if hasR && relay != cur.CommunityRelay {
 			cur.CommunityRelay = relay
 			detail := "relay address cleared"
+			if relay == "" && DefaultRelayURL != "" {
+				detail = "back to the built-in relay address"
+			}
 			if relay != "" {
 				detail = "relay address " + relay
 			}

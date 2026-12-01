@@ -13,7 +13,7 @@ import { collection } from '@/mocks/db'
 import { TERMS_VERSION } from 'virtual:terms'
 import { MOCK_SETUP_CODE } from './mocks'
 import { emailCodes } from './emailCode'
-import { CHECK_FAILURES, checkScenario, mockSign, MOCK_IDP_USER } from './mocks'
+import { builtInRelayStore, CHECK_FAILURES, checkScenario, mockSign, MOCK_IDP_USER } from './mocks'
 import { saveSsoFlow, takeSsoFlow } from './ssoFlow'
 import type { Role } from '@/lib/session'
 import { restartWait } from './BoxRestarting'
@@ -636,6 +636,7 @@ describe('core: privacy (S-CORE-4)', () => {
   })
 
   it('shared research: no relay means nothing is sent, the example shows every field, and an administrator sets the relay in a dialog (flow 17)', async () => {
+    builtInRelayStore.set({ url: '' })
     const user = userEvent.setup()
     renderApp('/settings/privacy')
     const section = (await screen.findByRole('heading', { name: 'Shared research' })).closest('section')!

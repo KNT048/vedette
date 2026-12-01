@@ -28,11 +28,11 @@ export function CommunityExample({ example }: { example: Record<string, unknown>
 }
 
 /** Where the ticked shared research box of first-run setup sends: the relay built into this version, or a line that none is. */
-export function ShareDestination({ relay }: { relay: string }) {
+export function ShareDestination({ relay }: { relay?: string }) {
   const { t } = useTranslation('core')
   return (
     <p className="text-meta text-muted" data-testid="setup-share-to">
-      {relay ? t('setup.share.to', { relay }) : t('setup.share.toNone')}
+      {relay === undefined ? t('setup.share.toUnknown') : relay ? t('setup.share.to', { relay }) : t('setup.share.toNone')}
     </p>
   )
 }

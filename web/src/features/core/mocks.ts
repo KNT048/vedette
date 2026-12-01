@@ -660,7 +660,7 @@ type PrivacyStore = { install_id: string; telemetry: boolean; last_sent: string 
 const privacyStore = collection<PrivacyStore>('core_privacy', () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: daysAgo(0, 0.7), update_check: true }),
   () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: null, update_check: true }))
 /** The relay address built into the release (the backend's core.DefaultRelayURL): none ships yet. Tests set one to see a release with it. */
-export const builtInRelayStore = collection<{ url: string }>('core_builtin_relay', () => ({ url: '' }))
+export const builtInRelayStore = collection<{ url: string }>('core_builtin_relay', () => ({ url: 'https://vedette-feed-relay.vedette-feed.workers.dev' }))
 
 const ADVISORIES: Omit<Advisory, 'status'>[] = [
   { id: 'VSA-2026-003', title: 'Receiving an oversized syslog packet can stop the log receiver', severity: 'high', published: '2026-11-03', fixed_in: '0.9.4', summary: 'Someone on the same network sends an unusually long UDP 514 packet and the log receiver process stops. No data can be read. Update to 0.9.4, or only allow the IPs of your log-sending devices.' },

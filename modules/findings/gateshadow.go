@@ -25,35 +25,32 @@ import (
 
 // The producers: the matcher step a shadow comes from.
 const (
-	prodDistroFixed      = "distro_fixed"              // the distribution's fixed package release
-	prodDistroNot        = "distro_not_affected"       // the distribution's word that its package is not affected
-	prodDistroAfterFix   = "distro_released_after_fix" // the release was published after every fix the distribution's data lists
-	prodPlatformFixed    = "platform_distro_fixed"     // the platform list's step that reads the distribution's fix
-	prodEdgeLegacy       = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule: held, never a proof)
-	prodLineFixed        = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
-	prodLineUnaffected   = "line_unaffected"           // a vendor's line statement: the line is not affected
-	prodLineConvention   = "line_convention"           // a line source's convention for lines it does not list
-	prodSchemeFixed      = "scheme_fixed"              // the vendor's rows read in its scheme: past the fix of the train
-	prodSchemeBefore     = "scheme_before"             // older than the first release the rows list
-	prodSchemeStated     = "scheme_stated"             // the vendor's statements of unaffected releases
-	prodSchemeElsewhere  = "scheme_elsewhere"          // listed only on other hardware
-	prodRanges           = "ranges"                    // NVD's or the CVE record's ranges, row by row
-	prodPastRecordFix    = "past_record_fix"           // past a fix a partial record states for the train
-	prodWindowsRelease   = "windows_release"           // the Windows release's own monthly update data
-	prodWindowsSibling   = "windows_sibling"           // read with the rows of another Windows release on the same build
-	prodWindowsShipped   = "windows_shipped_after_fix" // the Windows release first shipped after the fix of every release the entry lists
-	prodEveryReading     = "every_reading"             // every reading of the record gave the verdict
-	prodOtherSeries      = "other_series"              // the exploited list names other Juniper series
-	prodOthersOnly       = "others_only"               // NVD lists other products only
-	prodRuledOutNoProof  = "ruled_out_no_proof"        // outside every row with nothing that proves it
-	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
-	prodSameLineFix      = "same_line_fix"             // past a fix the rows state on the version's own release line, as the release-line data names it
-	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
-	prodDescribed        = "nvd_description"           // past the last affected release NVD's description states for the train
-	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
-	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
-	gateWouldHeld        = "held"                      // a finding the gate would keep: still listed, with its cause
-	gateWouldNotAffected = "not_affected"
+	prodDistroFixed     = "distro_fixed"              // the distribution's fixed package release
+	prodDistroNot       = "distro_not_affected"       // the distribution's word that its package is not affected
+	prodDistroAfterFix  = "distro_released_after_fix" // the release was published after every fix the distribution's data lists
+	prodPlatformFixed   = "platform_distro_fixed"     // the platform list's step that reads the distribution's fix
+	prodEdgeLegacy      = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule: held, never a proof)
+	prodLineFixed       = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
+	prodLineUnaffected  = "line_unaffected"           // a vendor's line statement: the line is not affected
+	prodLineConvention  = "line_convention"           // a line source's convention for lines it does not list
+	prodSchemeFixed     = "scheme_fixed"              // the vendor's rows read in its scheme: past the fix of the train
+	prodSchemeBefore    = "scheme_before"             // older than the first release the rows list
+	prodSchemeStated    = "scheme_stated"             // the vendor's statements of unaffected releases
+	prodSchemeElsewhere = "scheme_elsewhere"          // listed only on other hardware
+	prodRanges          = "ranges"                    // NVD's or the CVE record's ranges, row by row
+	prodPastRecordFix   = "past_record_fix"           // past a fix a partial record states for the train
+	prodWindowsRelease  = "windows_release"           // the Windows release's own monthly update data
+	prodWindowsSibling  = "windows_sibling"           // read with the rows of another Windows release on the same build
+	prodWindowsShipped  = "windows_shipped_after_fix" // the Windows release first shipped after the fix of every release the entry lists
+	prodEveryReading    = "every_reading"             // every reading of the record gave the verdict
+	prodOtherSeries     = "other_series"              // the exploited list names other Juniper series
+	prodOthersOnly      = "others_only"               // NVD lists other products only
+	prodRuledOutNoProof = "ruled_out_no_proof"        // outside every row with nothing that proves it
+	prodLineAfterFix    = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
+	prodSameLineFix     = "same_line_fix"             // past a fix the rows state on the version's own release line, as the release-line data names it
+	prodGoneNoLine      = "gone_no_line"              // a finding on no line that is not detected any more
+	prodDescribed       = "nvd_description"           // past the last affected release NVD's description states for the train
+	gateWouldIdentity   = "identity"                  // the step is an identity rule: not a decision about this product
 )
 
 // gateShadow is what the gate reads from one matcher step: the producer, the proofs and blockers, and what the step established about
@@ -1310,18 +1307,35 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 }
 
 // gateWould is the gate's answer from the steps gs that decided one pair today ("" when none recorded one): its state (or
-// gateWouldIdentity), cause and the producer of the first step. When every step names other products (othersNamed) the pair is
-// undecided with cause others_named, exploited or not: another product's rows never close it. Beside any other step they state
-// nothing, and the gate decides from the other steps.
+// gateWouldIdentity), cause and the producer of the first step (gateAsk).
 func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would string, cause GateCause, producer string) {
 	if len(gs) == 0 {
 		return "", "", ""
 	}
+	d, identity, producer := gateAsk(a, s, in, v, gs)
+	if identity {
+		return gateWouldIdentity, d.Cause, producer
+	}
+	return d.State.String(), d.Cause, producer
+}
+
+// gateAsk is Gate's decision from the steps gs that decided one pair today and the producer of the first step; an undecided decision
+// with no cause and no producer when no step recorded one. When every step names other products (othersNamed) the pair is undecided
+// with cause others_named, exploited or not: another product's rows never close it. Beside any other step they state nothing, and the
+// gate decides from the other steps. A first step that is an identity rule is no decision about this product: undecided with cause
+// identity_rule (identity true). An undecided decision without a proof takes the cause a step stopped at (gateShadow.stop).
+func gateAsk(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (d Decision, identity bool, producer string) {
+	if len(gs) == 0 {
+		return d, false, ""
+	}
+	producer = gs[0].producer
 	if !slices.ContainsFunc(gs, func(g *gateShadow) bool { return g.named == "" }) {
-		return GateUndecided.String(), CauseOthersNamed, gs[0].producer
+		d.Cause = CauseOthersNamed
+		return d, false, producer
 	}
 	if gs[0].identity {
-		return gateWouldIdentity, CauseIdentityRule, gs[0].producer
+		d.Cause = CauseIdentityRule
+		return d, true, producer
 	}
 	var ev []Proof
 	var bl []Blocker
@@ -1329,7 +1343,7 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 		ev = append(ev, g.proofs...)
 		bl = append(bl, g.blockers...)
 	}
-	d := Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.exploited())
+	d = Gate(v.CVE, installationOf(a, s, in, gs), ev, bl, v.exploited())
 	if d.State == GateUndecided && d.Cause == CauseNoProof {
 		for _, g := range gs {
 			if g.stop != "" {
@@ -1338,7 +1352,7 @@ func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would 
 			}
 		}
 	}
-	return d.State.String(), d.Cause, gs[0].producer
+	return d, false, producer
 }
 
 // gateCount is how many pairs decided "not affected" (or ruled out) by one source through one step the closing gate would answer one
@@ -1347,18 +1361,6 @@ type gateCount struct {
 	by, producer, would, cause string
 	exploited                  bool
 	n                          int
-}
-
-// gateGone is the closing gate's answer for a finding the match no longer detects: via is how it went away (goneVia); would is exit
-// (a change on the device or a person's word: removed, not installed, a person's "Not this product", a person's answer or rejection of
-// the AI's reading a finding of the AI's rests on, or a version moved to one the gate proves not affected), not_affected (the gate
-// proves the pair not affected) or held (nothing proves it gone: the finding stays open, with cause).
-type gateGone struct {
-	device, line, cve, via, would, cause, producer string
-	exploited                                      bool
-	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy), the held event's note; ""
-	// otherwise
-	why string
 }
 
 // gateReport is a pass's answers of the closing gate in shadow: per group of pairs, and per finding closed as gone.
@@ -1397,46 +1399,6 @@ func exploitedRank(b bool) int {
 
 // gateGoneMax bounds the findings that went away a pass keeps in memory for the report.
 const gateGoneMax = 500
-
-// gateGoneOf is the gate's answer for finding f of device a that the match no longer detects and goneVia says went away through via
-// (personSaid: a person's word about the pair, not the version, made it go: their "Not this product", or their answer or rejection of
-// the AI's reading the finding rests on), from what the steps of its pair state (gateStepsOf; winList: the device's whole list of
-// entries, from which a Windows build's month is read). A person's correction of the version is not such a word: the gate decides what
-// the corrected version means, as for a source's newer reading. A finding the AI's reading opened that went another way (the version
-// moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
-// identity rule is not a proof about this product: held. Rows that name only other products (othersNamed) are held too, why naming
-// them.
-func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, now time.Time) gateGone {
-	v, ok := vulns[f.CVE]
-	if !ok {
-		v = Vuln{CVE: f.CVE}
-	}
-	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
-	if via == ViaNotInstalled || via == ViaSoftwareRemoved || personSaid {
-		g.would = gateWouldExit
-		return g
-	}
-	l, found := lines[f.SoftwareID]
-	if !found || !ok {
-		g.would, g.cause, g.producer = gateWouldHeld, string(CauseNoProof), prodGoneNoLine
-		return g
-	}
-	gs := gateStepsOf(a, v, winList, f.SoftwareID, now)
-	would, cause, producer := gateWould(a, l.sw, rowInfo(l.sw, a), v, gs)
-	g.producer, g.cause = producer, string(cause)
-	switch {
-	case would == GateNotAffected.String() && via == ViaVersionMoved:
-		g.would = gateWouldExit
-	case would == GateNotAffected.String():
-		g.would = gateWouldNotAffected
-	default:
-		g.would, g.cause = gateWouldHeld, string(cmp.Or(cause, CauseNoProof))
-		if cause == CauseOthersNamed {
-			g.why = othersNamedWhy(v, gs[0].named, clean(l.sw.Display))
-		}
-	}
-	return g
-}
 
 // aiOpened says finding f rests on the AI's reading of the line, or on a person's answer to it: a person's word on that reading (an
 // answer, a rejection) ends it.

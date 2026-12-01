@@ -108,7 +108,7 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string, vendorDomains []s
 			// party's copy of it give the same answer; then its stated statuses, through the closing gate
 			rs = csafRanges(p.Text, id, cve)
 			if verdict, quote, decided := judgeTextRanges(rs, id.Version, id.Build, scheme); decided && verdict == VerdictAffected {
-				return advisoryVerdict{verdict: verdict, quote: quote, url: p.URL}, true, nil
+				return advisoryVerdict{verdict: VerdictAffected, quote: quote, url: p.URL}, true, nil
 			}
 			if v, ok := documentVerdict(p, id, cve, vendorDomains); ok {
 				return v, true, nil
@@ -124,7 +124,7 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string, vendorDomains []s
 		}
 		// ranges read from text only open: "affected" from any page fails safe; what they leave out is no statement
 		if verdict, quote, decided := judgeTextRanges(rs, id.Version, id.Build, scheme); decided && verdict == VerdictAffected {
-			return advisoryVerdict{verdict: verdict, quote: quote, url: p.URL}, true, nil
+			return advisoryVerdict{verdict: VerdictAffected, quote: quote, url: p.URL}, true, nil
 		}
 		if unparsed == nil {
 			unparsed = &Undecided{Reason: UndecidedRangesDoNotCover, URL: p.URL, Text: clipBytes(rs[0].quote, undecidedText)}

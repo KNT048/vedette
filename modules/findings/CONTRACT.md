@@ -348,14 +348,20 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   range (`strictVers`: exact versions and ranges with an included start and an end, in order, in `generic` or `semver` for a product of
   plain dotted versions; any other constraint refuses the whole range). They settle "not affected" only from the product vendor's own
   document (`ownDocument`: the CSAF publisher's namespace, of category vendor, or the OpenVEX document's `@id`, and the page, both on a
-  host of the product's catalogue vendor or of the vendor of the CPE that names it; a vendor-advisory tag is not enough, and another
-  vendor's statement about the copy it bundles never closes) and only when the gate proves it beside the document's affected statuses
+  registrable domain (Public Suffix List) that the CVE Program's CNA list gives for the product's own vendor's CNA
+  (`PossibleChecker.VendorDomains` of the product key's and the catalogue's vendor; a subdomain counts, the vendor's name under
+  another top-level domain or as a label of another domain never does, nor any host of a vendor the list does not hold); never a
+  vendor only the document's CPE names, and for a product the catalogue knows in several builds (`productid.Product.Builds`: Java's
+  Oracle JDK, Zulu, Temurin...) no document at all, since the check does not say whose build the device runs; a vendor-advisory tag
+  is not enough, and another vendor's statement about the copy it bundles never closes) and only when the gate proves it beside the document's affected statuses
   (`known_affected`, `first_affected`, `last_affected`, `affected`), which open from any page. A relationship's product (installed on a
   platform, a component of another) speaks for the products it refers to: its affected status is theirs, and one that is affected or
   has no status keeps their not-affected status from closing; an affected status of a product the document names as this one without a
   CPE (or an OpenVEX id that names it) blocks every not-affected verdict of the document; a product id defined twice identifies nothing;
   a CSAF document's affected versions under a product name are read first and win (`TestReadAdvisory_CSAFStatus`,
-  `TestReadAdvisory_OnlyTheProductVendorsDocumentCloses`, `TestReadAdvisory_StrictVersForProofs`,
+  `TestReadAdvisory_OnlyTheProductVendorsDocumentCloses`, `TestReadAdvisory_OnlyTheVendorsRegistrableDomainsClose`,
+  `TestReadAdvisory_ProductOfSeveralBuildsTakesNoBuildsWord`, `TestPossibleCheck_VendorDocumentOnlyFromTheVendorsDomain`,
+  `TestReadAdvisory_StrictVersForProofs`,
   `TestReadAdvisory_CSAFRelationshipsAndNamedProducts`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
   known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
   (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`). A decision there is the box's own

@@ -29,7 +29,7 @@ func TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE(t *testing.T) {
 		{"this CVE alone, affected", cve + ": Junos OS: 21.4 versions before 21.4R3-S7 are affected.", true, VerdictAffected},
 		{"several CVEs, affected", "Junos OS: " + cve + " and CVE-2099-0002 affect 21.4 versions before 21.4R3-S7.", true, VerdictAffected},
 	} {
-		v, ok, _ := readAdvisory(page(tc.text), id, cve)
+		v, ok, _ := readAdvisory(page(tc.text), id, cve, nil)
 		if ok != tc.ok || v.verdict != tc.verdict {
 			t.Errorf("%s: decided %v %q, want %v %q", tc.name, ok, v.verdict, tc.ok, tc.verdict)
 		}
@@ -73,7 +73,7 @@ func TestReadAdvisory_NotAffectedOnlyFromTheVendor(t *testing.T) {
 		{"vendor CSAF, inside", strings.Replace(csaf, "<21.4R3-S5", "<21.4R3-S7", 1), true, true, true, VerdictAffected},
 	} {
 		pages := []FetchedPage{{URL: "https://advisory.example/1", Status: "ok", Text: tc.text, JSON: tc.json, Vendor: tc.vendor}}
-		v, ok, _ := readAdvisory(pages, id, cve)
+		v, ok, _ := readAdvisory(pages, id, cve, []string{"juniper.net"})
 		if ok != tc.ok || v.verdict != tc.verdict {
 			t.Errorf("%s: decided %v %q, want %v %q", tc.name, ok, v.verdict, tc.ok, tc.verdict)
 		}
@@ -134,9 +134,18 @@ func csafRange(cve, status, vers string) string {
 		"vulnerabilities":[{"cve":"` + cve + `","product_status":{"` + status + `":["R1"]}}]}`
 }
 
-// readCSAFPage reads doc as the page at url (Vendor as markVendorPages would set it for a vendor-advisory reference) for id.
+// f5Domains is F5's registrable domains as the CVE Program's CNA list gives them (PossibleChecker.VendorDomains).
+var f5Domains = []string{"f5.com"}
+
+// readCSAFPage reads doc as the page at url (Vendor as markVendorPages would set it for a vendor-advisory reference) for id, with F5's
+// domains as the product vendor's.
 func readCSAFPage(doc, url string, id CheckID, cve string) (string, bool) {
-	v, ok, _ := readAdvisory([]FetchedPage{{URL: url, Status: "ok", Text: doc, JSON: true, Vendor: true}}, id, cve)
+	return readDocAt(doc, url, id, cve, f5Domains)
+}
+
+// readDocAt reads doc as the page at url for id, with domains as the product vendor's registrable domains.
+func readDocAt(doc, url string, id CheckID, cve string, domains []string) (string, bool) {
+	v, ok, _ := readAdvisory([]FetchedPage{{URL: url, Status: "ok", Text: doc, JSON: true, Vendor: true}}, id, cve, domains)
 	return v.verdict, ok
 }
 
@@ -193,7 +202,8 @@ func TestReadAdvisory_CSAFStatus(t *testing.T) {
 }
 
 // "The vendor's own document" is the product vendor's: the document's publisher (CSAF: its namespace, category vendor; OpenVEX: the
-// document's @id) and the page are both on a host of the product's vendor (its catalogue vendor, or the vendor of the CPE that names it).
+// document's @id) and the page are both on a registrable domain of the product's catalogue vendor (never of a vendor only the document's
+// CPE names).
 // A vendor-advisory tag, which any CNA can put on any reference, is not enough: a multi-vendor CVE lists every affected vendor's
 // advisory, and a downstream vendor's statement about the copy it bundles never closes the upstream product.
 func TestReadAdvisory_OnlyTheProductVendorsDocumentCloses(t *testing.T) {
@@ -217,7 +227,7 @@ func TestReadAdvisory_OnlyTheProductVendorsDocumentCloses(t *testing.T) {
 		{"another vendor's document on F5's host", acme, f5Page, ""},
 		{"F5's document mirrored on another host", doc, "https://mirror.example/f5/2099-0104.json", ""},
 		{"a coordinator's document under F5's namespace", other, f5Page, ""},
-		{"the CPE vendor's own document (nginx.org)", byNginx, "https://nginx.org/csaf/2099-0104.json", VerdictNotAffected},
+		{"the CPE vendor's own document (nginx.org), a domain F5's CNA does not give", byNginx, "https://nginx.org/csaf/2099-0104.json", ""},
 		{"F5's VEX on F5's host", vex("https://www.f5.com/vex/2099-0104", nginx), "https://www.f5.com/vex/2099-0104.json", VerdictNotAffected},
 		{"a downstream vendor's VEX about the nginx it bundles", vex("https://acme.example/vex/1", nginx), "https://acme.example/vex/1.json", ""},
 		{"a downstream VEX on F5's host", vex("https://acme.example/vex/1", nginx), "https://www.f5.com/vex/2099-0104.json", ""},
@@ -351,6 +361,79 @@ func TestReadAdvisory_OpenVEXStatement(t *testing.T) {
 			url = "https://advisory.example/vex.json"
 		}
 		if v, ok := readCSAFPage(tc.doc, url, id, cve); ok != (tc.verdict != "") || v != tc.verdict {
+			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v, tc.verdict)
+		}
+	}
+}
+
+// A host is the product vendor's only when its registrable domain (the Public Suffix List's) is one the vendor's CNA gives in the CVE
+// Program's list: a subdomain of it is, while a lookalike top-level domain (f5.zip), the vendor's name as a label of another domain,
+// a namespace on a shared host, a mirror, or any host of a vendor the list does not hold is not.
+func TestReadAdvisory_OnlyTheVendorsRegistrableDomainsClose(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2099-0105"
+	id := CheckID{Product: productid.Key("F5", "nginx"), Line: "1.26", Version: "1.26.2"}
+	csaf := func(namespace string) string {
+		return strings.Replace(csafDoc(cve, "known_not_affected", "1.26.2", `{"cpe":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}`),
+			`"namespace":"https://www.f5.com"`, `"namespace":"`+namespace+`"`, 1)
+	}
+	vex := func(at string) string {
+		return `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"` + at + `","author":"F5","statements":[{"vulnerability":{"name":"` + cve +
+			`"},"products":[{"@id":"cpe:2.3:a:f5:nginx:1.26.2:*:*:*:*:*:*:*"}],"status":"not_affected","justification":"vulnerable_code_not_present"}]}`
+	}
+	for _, tc := range []struct {
+		name, doc, url string
+		domains        []string
+		verdict        string
+	}{
+		{"the vendor's own document on its domain", csaf("https://www.f5.com"), "https://www.f5.com/csaf.json", f5Domains, VerdictNotAffected},
+		{"subdomains of the vendor's domain", csaf("https://my.f5.com"), "https://security.f5.com/csaf.json", f5Domains, VerdictNotAffected},
+		{"a domain written in upper case", csaf("https://WWW.F5.COM"), "https://Security.F5.com/csaf.json", f5Domains, VerdictNotAffected},
+		{"a lookalike top-level domain", csaf("https://f5.zip"), "https://f5.zip/csaf.json", f5Domains, ""},
+		{"a lookalike second-level domain", csaf("https://f5.co.uk"), "https://f5.co.uk/csaf.json", f5Domains, ""},
+		{"the vendor's name as a label of another domain", csaf("https://f5.com.evil.net"), "https://f5.com.evil.net/csaf.json", f5Domains, ""},
+		{"a namespace on a shared host", csaf("https://f5.cdn-provider.net"), "https://www.f5.com/csaf.json", f5Domains, ""},
+		{"a page on a mirror", csaf("https://www.f5.com"), "https://raw.githubusercontent.com/f5/csaf/main/x.json", f5Domains, ""},
+		{"a vendor the CNA list does not hold", csaf("https://www.f5.com"), "https://www.f5.com/csaf.json", nil, ""},
+		{"an address for a host", csaf("https://192.0.2.1"), "https://192.0.2.1/csaf.json", []string{"192.0.2.1"}, ""},
+		{"OpenVEX on the vendor's domain", vex("https://www.f5.com/vex/1"), "https://www.f5.com/vex.json", f5Domains, VerdictNotAffected},
+		{"OpenVEX on a lookalike top-level domain", vex("https://f5.zip/vex/1"), "https://f5.zip/vex.json", f5Domains, ""},
+	} {
+		if v, ok := readDocAt(tc.doc, tc.url, id, cve, tc.domains); ok != (tc.verdict != "") || v != tc.verdict {
+			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v, tc.verdict)
+		}
+	}
+}
+
+// A product the catalogue knows in several builds (Java: Oracle's, Azul's Zulu, Red Hat's, Temurin...) is checked without knowing
+// which build the device runs, so no vendor's document closes it: not a build vendor's own document about its build (whose CPE is one
+// of the product's catalogue names), and not the product vendor's either. Each build ships its own parts, so "Zulu not affected,
+// Oracle JDK affected" is a real case. A document still opens.
+func TestReadAdvisory_ProductOfSeveralBuildsTakesNoBuildsWord(t *testing.T) {
+	t.Parallel()
+	const cve = "CVE-2099-0106"
+	id := CheckID{Product: productid.Key("Oracle", "Java SE"), Line: "17", Version: "17.0.9"}
+	doc := func(publisher, namespace, cpe, status string) string {
+		return `{"document":{"category":"csaf_vex","csaf_version":"2.0","publisher":{"name":"` + publisher + `","category":"vendor","namespace":"` + namespace + `"}},
+			"product_tree":{"branches":[{"category":"product_version","name":"17.0.9","product":{"product_id":"P1","name":"JDK 17.0.9",
+			"product_identification_helper":{"cpe":"` + cpe + `"}}}]},"vulnerabilities":[{"cve":"` + cve + `","product_status":{"` + status + `":["P1"]}}]}`
+	}
+	oracle := []string{"oracle.com"}
+	for _, tc := range []struct {
+		name, doc, url string
+		domains        []string
+		verdict        string
+	}{
+		{"Azul's document about Zulu on azul.com", doc("Azul", "https://www.azul.com", "cpe:2.3:a:azul:zulu:17.0.9:*:*:*:*:*:*:*", "known_not_affected"),
+			"https://www.azul.com/csaf.json", oracle, ""},
+		{"Red Hat's document about its build on redhat.com", doc("Red Hat", "https://www.redhat.com", "cpe:2.3:a:redhat:build_of_openjdk:17.0.9:*:*:*:*:*:*:*", "known_not_affected"),
+			"https://access.redhat.com/csaf.json", oracle, ""},
+		{"Oracle's own document, the build unknown", doc("Oracle", "https://www.oracle.com", "cpe:2.3:a:oracle:jdk:17.0.9:*:*:*:*:*:*:*", "known_not_affected"),
+			"https://www.oracle.com/csaf.json", oracle, ""},
+		{"Oracle's own document, affected", doc("Oracle", "https://www.oracle.com", "cpe:2.3:a:oracle:jdk:17.0.9:*:*:*:*:*:*:*", "known_affected"),
+			"https://www.oracle.com/csaf.json", oracle, VerdictAffected},
+	} {
+		if v, ok := readDocAt(tc.doc, tc.url, id, cve, tc.domains); ok != (tc.verdict != "") || v != tc.verdict {
 			t.Errorf("%s: decided %v %q, want %q", tc.name, ok, v, tc.verdict)
 		}
 	}

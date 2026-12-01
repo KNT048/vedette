@@ -411,6 +411,11 @@ func (c possibleChecker) Budget(ctx context.Context) findings.ReadBudget {
 	return findings.ReadBudget{Auto: st.Auto, Reached: st.Left <= 0 || st.Paused, ResearchReached: c.ai.ResearchShareUsed(ctx)}
 }
 
+// VendorDomains is the registrable domains the CVE Program's CNA list gives for the vendors' own CNAs (feeds' VendorDomains).
+func (c possibleChecker) VendorDomains(ctx context.Context, vendors []string) ([]string, error) {
+	return c.feeds.VendorDomains(ctx, vendors)
+}
+
 // softwareIdentifier is findings' Identifier: the catalogue's products from feeds, the AI's choice from the ai module, and the names of
 // the box's own devices and accounts, which never go to the AI inside a software name.
 type softwareIdentifier struct {

@@ -31,6 +31,17 @@ type fakeChecker struct {
 
 func (f *fakeChecker) Ready(context.Context) error { return f.ready }
 
+// VendorDomains gives each vendor's ".example" domain as its CNA's ("f5" gives "f5.example").
+func (f *fakeChecker) VendorDomains(_ context.Context, vendors []string) ([]string, error) {
+	var out []string
+	for _, v := range vendors {
+		if d := strings.ReplaceAll(strings.ToLower(v), " ", ""); d != "" && !slices.Contains(out, d+".example") {
+			out = append(out, d+".example")
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeChecker) Budget(context.Context) ReadBudget {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -265,6 +276,35 @@ func TestPossibleCheck_AppFirstThenAIProposalsOnce(t *testing.T) {
 	for _, req := range fc.sent[calls:] {
 		if strings.HasPrefix(req.CVE, "CVE-2026-8200") {
 			t.Errorf("a second check asked the AI about %s again", req.CVE)
+		}
+	}
+}
+
+// A check reads a vendor's CSAF document with the product vendor's registrable domains as the CNA list gives them (VendorDomains): on
+// the vendor's domain its "known not affected" decides without AI; the same document under the vendor's name on another top-level
+// domain goes to the AI (whose answer a person confirms).
+func TestPossibleCheck_VendorDocumentOnlyFromTheVendorsDomain(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		host    string
+		decided string
+	}{
+		{"https://www.synology.example", DecidedAdvisory},
+		{"https://synology.zip", DecidedAI},
+	} {
+		e, fc := possibleWorld(t)
+		const cve = "CVE-2026-82002"
+		doc := `{"document":{"category":"csaf_vex","csaf_version":"2.0","publisher":{"name":"Synology","category":"vendor","namespace":"` + tc.host + `"}},
+			"product_tree":{"branches":[{"category":"product_version","name":"7.2.1-69057-5","product":{"product_id":"D1","name":"DSM 7.2.1-69057-5",
+			"product_identification_helper":{"cpe":"cpe:2.3:o:synology:diskstation_manager:7.2.1-69057-5:*:*:*:*:*:*:*"}}}]},
+			"vulnerabilities":[{"cve":"` + cve + `","product_status":{"known_not_affected":["D1"]}}]}`
+		fc.mu.Lock()
+		fc.pages[cve] = []FetchedPage{{URL: tc.host + "/csaf/82002.json", Status: "ok", Text: doc, JSON: true}}
+		fc.mu.Unlock()
+		runCheck(t, e)
+		c := possibleByCVE(t, e)[cve].Check
+		if c == nil || c.DecidedBy != tc.decided || tc.decided == DecidedAdvisory && c.Verdict != VerdictNotAffected {
+			t.Errorf("%s: check %+v, want decided by %s", tc.host, c, tc.decided)
 		}
 	}
 }

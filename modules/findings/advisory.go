@@ -93,8 +93,9 @@ func mentionsProduct(text string, id CheckID) bool {
 }
 
 // readAdvisory decides, from the pages a check read, whether the version of id is affected, deterministically: a document's stated status
-// through the closing gate, or "affected" from ranges read in text; ok is false when no page decides it. unparsed is a part of a page that names the product but gave no readable range (for the audit).
-func readAdvisory(pages []FetchedPage, id CheckID, cve string) (v advisoryVerdict, ok bool, unparsed *Undecided) {
+// through the closing gate (vendorDomains: the product vendor's registrable domains, ownDocument), or "affected" from ranges read in
+// text; ok is false when no page decides it. unparsed is a part of a page that names the product but gave no readable range (for the audit).
+func readAdvisory(pages []FetchedPage, id CheckID, cve string, vendorDomains []string) (v advisoryVerdict, ok bool, unparsed *Undecided) {
 	scheme := productScheme(id.Product)
 	for _, p := range pages {
 		if p.Status != "ok" || p.Text == "" {
@@ -109,7 +110,7 @@ func readAdvisory(pages []FetchedPage, id CheckID, cve string) (v advisoryVerdic
 			if verdict, quote, decided := judgeTextRanges(rs, id.Version, id.Build, scheme); decided && verdict == VerdictAffected {
 				return advisoryVerdict{verdict: verdict, quote: quote, url: p.URL}, true, nil
 			}
-			if v, ok := documentVerdict(p, id, cve); ok {
+			if v, ok := documentVerdict(p, id, cve, vendorDomains); ok {
 				return v, true, nil
 			}
 		} else if names && mentionsProduct(p.Text, id) { // plain text decides only on a page about this CVE

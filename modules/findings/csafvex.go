@@ -2,9 +2,12 @@ package findings
 
 import (
 	"encoding/json"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/knt048/vedette/core/domainfence/proofat"
 )
 
 // A vendor's machine-readable statements about a CVE, read as the closing gate's proofs. A CSAF 2.0 advisory states, per product id,
@@ -39,8 +42,9 @@ type docRead struct {
 }
 
 // documentVerdict reads page p as a CSAF advisory or an OpenVEX document about cve and decides the installation id from the statuses
-// whose product identifies it; ok is false when the page is neither, or states nothing that decides it.
-func documentVerdict(p FetchedPage, id CheckID, cve string) (advisoryVerdict, bool) {
+// whose product identifies it; ok is false when the page is neither, or states nothing that decides it. vendorDomains are the product
+// vendor's registrable domains (ownDocument).
+func documentVerdict(p FetchedPage, id CheckID, cve string, vendorDomains []string) (advisoryVerdict, bool) {
 	in, ok := checkInstallation(id)
 	if !ok {
 		return advisoryVerdict{}, false
@@ -52,9 +56,9 @@ func documentVerdict(p FetchedPage, id CheckID, cve string) (advisoryVerdict, bo
 	if len(r.sts) == 0 {
 		return advisoryVerdict{}, false
 	}
+	own := ownDocument(r.origin, p.URL, id, vendorDomains)
 	var ev []Proof
 	for _, st := range r.sts {
-		own := ownDocument(r.origin, p.URL, id, st.product.Vendor)
 		if st.says == SaysNotAffected && (!own || r.blocked) {
 			continue // "not affected" is the product vendor's own word only, and never beside an affected status the reader cannot place
 		}
@@ -77,18 +81,37 @@ func documentVerdict(p FetchedPage, id CheckID, cve string) (advisoryVerdict, bo
 	return advisoryVerdict{}, false
 }
 
-// ownDocument says a document published from origin (a host) and read at page is the product vendor's own: both hosts are a host of
-// the product's vendor (its catalogue vendor, or cpeVendor, the vendor of the CPE that names it; vendorHost). A vendor-advisory tag on
-// the reference is not enough: any CNA can put it on any page, and a multi-vendor CVE lists every affected vendor's advisory, whose
+// ownDocument says a document published from origin (a host) and read at page is the product vendor's own word on the installation:
+//   - the catalogue knows one build of the product at most: a check does not say whose build a device runs (Java's Oracle JDK, Zulu,
+//     Temurin, Red Hat's), and each build ships its own parts, so no vendor's document, the product vendor's included, speaks for it;
+//   - both hosts are on a registrable domain (the Public Suffix List's, both sections) the vendor's CNA gives in the CVE Program's list
+//     (vendorDomains: PossibleChecker.VendorDomains of ownVendors). A subdomain of it is the vendor's; the vendor's name under another
+//     top-level domain (f5.zip) or as a label of another domain is not, nor is any host of a vendor the list does not hold.
+//
+// The vendor is the product's as the catalogue and the check name it, never a vendor only the document's CPE names: a build vendor's
+// statement about its build (azul:zulu, one of Java's catalogue names) is not about the device's. A vendor-advisory tag on the
+// reference is not enough either: any CNA can put it on any page, and a multi-vendor CVE lists every affected vendor's advisory, whose
 // statement about the copy of the product it bundles is not about the product.
-func ownDocument(origin, page string, id CheckID, cpeVendor string) bool {
-	u, err := url.Parse(page)
-	if origin == "" || err != nil || u.Hostname() == "" {
+func ownDocument(origin, page string, id CheckID, vendorDomains []string) bool {
+	p, ok := productOfKey(id.Product)
+	if !ok || len(p.Builds) > 1 {
 		return false
 	}
-	return slices.ContainsFunc(append(ownVendors(id.Product), cpeVendor), func(v string) bool {
-		return v != "" && vendorHost(origin, v) && vendorHost(u.Hostname(), v)
-	})
+	u, err := url.Parse(page)
+	return err == nil && ownDomain(origin, vendorDomains) && ownDomain(u.Hostname(), vendorDomains)
+}
+
+// ownDomain says host's registrable domain is one of domains; false for an address, a public suffix or an empty host.
+func ownDomain(host string, domains []string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if h == "" {
+		return false
+	}
+	if _, err := netip.ParseAddr(h); err == nil {
+		return false
+	}
+	d, ok := proofat.Registered(h)
+	return ok && slices.Contains(domains, d)
 }
 
 // webHost is the host of an https or http address, "" for anything else (a urn, a purl, a bare name).

@@ -17,7 +17,7 @@ const SRC = resolve(process.cwd(), 'src') // vitest runs from web/
 const AI_ENDPOINT = /api\.post(?:<[^>]*>)?\(\s*['`]\/(?:ai\/(?:ask|cve\/\$\{[^}]+\}\/(?:explain|news)|logs\/digest|profiles\/test)|findings\/\$\{[^}]+\}\/ai|findings\/possible\/(?:check|\$\{[^}]+\}\/research)|reports\/pdpl\/ai-summary)['`]/
 
 /** The hooks that post to them. */
-const AI_HOOKS = ['useAsk', 'useExplain', 'useNews', 'useRefreshDigest', 'useTestProfile', 'useAskAi', 'useStartPossibleCheck', 'useResearchDeeper', 'usePdplAi']
+const AI_HOOKS = ['useAsk', 'useExplain', 'useNews', 'useRefreshDigest', 'useTestProfile', 'useAskAi', 'useStartPossibleCheck', 'usePdplAi']
 
 function files(roots: string[], re: RegExp) {
   return roots.flatMap((root) => readdirSync(join(SRC, root), { recursive: true, encoding: 'utf8' })

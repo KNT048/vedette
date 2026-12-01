@@ -20,7 +20,7 @@ describe('CVEs an update covers', () => {
     expect(within(s).queryAllByTestId('possible-row').some((r) => r.textContent?.includes('CVE-2026-900301'))).toBe(false)
   })
 
-  it('a group with an update target says what it is, and opens to its CVEs with Research deeper and the answers', async () => {
+  it('a group with an update target says what it is, and opens to its CVEs with their answers and no button to research them again', async () => {
     renderApp('/findings?tab=possible')
     const s = await section()
     const line = (await within(s).findAllByTestId('covered-line', {}, T)).find((r) => r.textContent?.includes('WordPress website'))!
@@ -28,8 +28,8 @@ describe('CVEs an update covers', () => {
     await userEvent.click(within(line).getByRole('button', { name: /^Show the CVEs of WordPress website/ }))
     const rows = within(line).getAllByTestId('possible-row')
     expect(rows).toHaveLength(5)
-    expect(await within(rows[0]!).findByRole('button', { name: /^Research CVE-.* deeper$/ }, T)).toBeInTheDocument()
-    expect(within(rows[0]!).getByRole('button', { name: /^Answer/ })).toBeInTheDocument()
+    expect(await within(rows[0]!).findByRole('button', { name: /^Answer/ }, T)).toBeInTheDocument()
+    expect(within(rows[0]!).queryByRole('button', { name: /deeper/i })).toBeNull()
   })
 
   it('a group with no fix on its release line says to move to a supported release', async () => {

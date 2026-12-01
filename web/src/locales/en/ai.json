@@ -217,7 +217,10 @@
       "line": "Your AI reads vendor pages for CVEs that Vedette cannot decide from its own data.",
       "info": "The box fetches the public advisory pages itself and sends the AI only the CVE, its public record, the product's vendor, name, version, release line and edition, and the page text (the record alone when no page can be read): never device names, addresses or users. The AI answers what the vendor states for the release line with the sentence it relied on; Vedette uses the answer only when it finds that sentence on the page. Affected opens a finding labelled \"Read by AI\" that you can reject; not affected is only a proposal you confirm or reject. To identify software, the AI receives the program's publisher, display name (with the names of your devices and accounts removed) and version, and up to 20 candidate products; a choice only opens findings, labelled \"Identified by AI\", and Not this product undoes it on every device.",
       "switch": "Research by itself after each match",
-      "switchHint": "Off: only Research deeper or Check with AI on a possible finding researches it, and software no standard data names stays unidentified.",
+      "switchHint": "Off: only Check with AI on a possible finding researches it, and software no standard data names stays unidentified.",
+      "oldBoxOnly": "Research CVEs older than 24 months from Vedette's own data only",
+      "oldBoxOnlyHint": "No web search or page fetch for CVEs published over 24 months ago.",
+      "oldBoxOnlyInfo": "For a CVE published more than 24 months ago, the AI reads only the CVE record and the vendor pages Vedette already read. A CVE that data cannot decide stays Not decided for you to check. Old advisory pages are large and used most of the research tokens. Off: old CVEs may use the web like recent ones.",
       "mode": "How thorough",
       "modes": {
         "economy": {
@@ -245,7 +248,7 @@
       "sentTitle": "What is sent",
       "sentBody": "The CVE id, its public record, the product's name and version line, and excerpts of public vendor pages. Never device names, addresses or users.",
       "perCveMeasured": "On this box: about {{tokens}} tokens per CVE (last 30 days)",
-      "shareInfo": "A person's Research deeper is held only by the monthly budget itself, not by this share.",
+      "shareInfo": "A person's Check with AI is held only by the monthly budget itself, not by this share.",
       "dailyInfo": "Identifying software counts here too, at most half of it; a call that failed after it was sent counts. It also pauses with other background jobs at 80 % of the monthly budget.",
       "unitPercent": "%",
       "shareUnlimited": "This month: {{used}} tokens used. The AI budget is unlimited, so there is no share: the automatic research is held by its calls a day only."

@@ -188,8 +188,6 @@ export const useReviewTotal = (enabled = true) =>
   useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total, refetchInterval: keptPoll })
 /** Confirm AI answers at once: an exploited CVE is confirmed only when `include_exploited` names it. */
 export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include_exploited?: string[] }) => api.post<ReviewConfirmed>('/findings/review/confirm', v))
-/** Research deeper: the AI researches the release line of one possible CVE again now with its strong profile. */
-export const useResearchDeeper = () => useModelWrite((v: { id: string }) => api.post<PossibleCheckRun>(`/findings/possible/${encodeURIComponent(v.id)}/research`, {}))
 
 /** GET /findings/coverage (admin): the decision coverage of the last match pass (Settings → Diagnostics). */
 export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings', 'coverage'], enabled, queryFn: () => api.get<Coverage>('/findings/coverage') })

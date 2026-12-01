@@ -279,7 +279,7 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   ("Downloading…"). With an `aria-label`, the busy name starts with the busy label (WCAG 2.5.3). A wait the person did not start
   (a timer's poll, a background refetch) shows no busy state.
 - **AI cost mark** (`components/common/AiCost.tsx`): every action that calls the customer's AI profile (Ask, Ask my AI, explain a
-  finding, check not-decided CVEs, research deeper, refresh the log digest, the AI summary of a report, Test of an AI profile) is a
+  finding, check not-decided CVEs, refresh the log digest, the AI summary of a report, Test of an AI profile) is a
   `<Button ai>`: a sparkle before its label (the button's own colour), "Uses AI tokens from your AI profile" in its title, after
   the button's own title (why it is locked): on hover and as its accessible description; its name and text stay its label. A
   button with its own `aria-describedby` gets the same words from hidden elements beside it (so a `<Button ai>` is never the

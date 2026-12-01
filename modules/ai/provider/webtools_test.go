@@ -90,3 +90,28 @@ func TestAnthropicEffortGoesWithTheFormat(t *testing.T) {
 		t.Fatalf("output_config %v", got.body["output_config"])
 	}
 }
+
+// A page the provider's web_fetch read comes back with its address and text (a text document only; a PDF's base64 source is not text),
+// so the box can hand it to the research of another release line of the same CVE instead of fetching it again.
+func TestAnthropicFetchedDocumentsKeepTheirAddress(t *testing.T) {
+	reply := `{"type":"message","model":"m-1","stop_reason":"end_turn","usage":{"input_tokens":9,"output_tokens":1},
+	"content":[
+	{"type":"server_tool_use","id":"f1","name":"web_fetch","input":{"url":"https://acme.example/sa"}},
+	{"type":"web_fetch_tool_result","tool_use_id":"f1","content":{"type":"web_fetch_result","url":"https://acme.example/sa","content":{"type":"document","title":"Acme SA-1","source":{"type":"text","media_type":"text/plain","data":"Widget 4.2.1 fixes CVE-2026-1111; every 4.x release before it is affected."}}}},
+	{"type":"server_tool_use","id":"f2","name":"web_fetch","input":{"url":"https://acme.example/sa.pdf"}},
+	{"type":"web_fetch_tool_result","tool_use_id":"f2","content":{"type":"web_fetch_result","url":"https://acme.example/sa.pdf","content":{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"JVBERi0xLjQKJcfsj6IKNSAwIG9iago8PC9MZW5ndGggNiAwIFI+PgpzdHJlYW0K"}}}},
+	{"type":"server_tool_use","id":"f3","name":"web_fetch","input":{"url":"https://gone.example/"}},
+	{"type":"web_fetch_tool_result","tool_use_id":"f3","content":{"type":"web_fetch_tool_error","error_code":"url_not_accessible"}},
+	{"type":"text","text":"{}"}]}`
+	res, err := must(t, cfg(StyleAnthropic, serve(t, 200, reply, nil).URL)).Complete(t.Context(), simpleReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Web.Docs) != 1 {
+		t.Fatalf("docs %+v, want the one text document", res.Web.Docs)
+	}
+	d := res.Web.Docs[0]
+	if d.URL != "https://acme.example/sa" || d.Title != "Acme SA-1" || !strings.HasPrefix(d.Text, "Widget 4.2.1 fixes CVE-2026-1111") {
+		t.Errorf("doc %+v", d)
+	}
+}

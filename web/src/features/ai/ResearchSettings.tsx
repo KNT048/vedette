@@ -34,6 +34,7 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
   const fromLog = measuredPerCve(useRuns().data?.items)
   const [on, setOn] = useState(cfg.auto_read)
   const [mode, setMode] = useState<Mode>(cfg.research_mode)
+  const [oldBoxOnly, setOldBoxOnly] = useState(cfg.research_old_box_only)
   const [share, setShare] = useState(String(cfg.research_share))
   const [daily, setDaily] = useState(String(cfg.daily_reads))
   const [errs, setErrs] = useState<{ share?: string; daily?: string }>({})
@@ -51,7 +52,7 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
     if (!Number.isInteger(d) || d < 1 || d > 5000) next.daily = t('settings.research.err')
     setErrs(next)
     if (next.share || next.daily) return
-    save.mutate({ tier: cfg.tier, monthly_budget: cfg.monthly_budget, redact_pii: cfg.redact_pii, auto_read: on, daily_reads: d, research_mode: mode, research_share: s },
+    save.mutate({ tier: cfg.tier, monthly_budget: cfg.monthly_budget, redact_pii: cfg.redact_pii, auto_read: on, daily_reads: d, research_mode: mode, research_share: s, research_old_box_only: oldBoxOnly },
       { onSuccess: () => toast.success(t('settings.saved')) })
   }
   const title = t('settings.research.title')
@@ -63,6 +64,16 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
           <div className="grid gap-0.5">
             <Label htmlFor="ai-auto-read">{t('settings.research.switch')}</Label>
             <p className="text-meta text-muted">{t('settings.research.switchHint')}</p>
+          </div>
+        </div>
+        <div className="mt-4 flex items-start gap-3">
+          <Switch id="ai-research-old" checked={oldBoxOnly} onCheckedChange={setOldBoxOnly} disabled={!admin} />
+          <div className="grid gap-0.5">
+            <div className="flex items-center gap-1">
+              <Label htmlFor="ai-research-old">{t('settings.research.oldBoxOnly')}</Label>
+              <InfoTip topic={t('settings.research.oldBoxOnly')}>{t('settings.research.oldBoxOnlyInfo')}</InfoTip>
+            </div>
+            <p className="text-meta text-muted">{t('settings.research.oldBoxOnlyHint')}</p>
           </div>
         </div>
         <div className="mt-4 grid gap-2">

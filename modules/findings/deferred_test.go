@@ -258,26 +258,6 @@ func TestResearchWorker_SkipsALineOnlyWhenEveryDeviceRowIsDeferred(t *testing.T)
 	})
 }
 
-// A person's "Research deeper" runs on a deferred row: grouping saves the automatic research, never a person's request.
-func TestDeferred_ResearchDeeperStillRuns(t *testing.T) {
-	t.Parallel()
-	e, fc := coveredWorld(t, []string{"pc-01"}, cveAnchor, cveCovered)
-	rows, _ := possibleRows(t, e)
-	r := rows["pc-01|"+cveCovered]
-	if r.Deferred == nil {
-		t.Fatal("the row is not deferred")
-	}
-	u, err := e.svc.deeperUnit(t.Context(), r.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.svc.check.run = &CheckRun{Running: true}
-	e.svc.runPossibleCheck(t.Context(), []checkUnit{*u}, "ana@example.com")
-	if got := researchedCVEs(fc); !slices.Equal(got, []string{cveCovered}) || !fc.research[0].Deeper {
-		t.Errorf("researched %v, want the deferred line researched deeper", got)
-	}
-}
-
 // When the anchor closes, the rows are ordinary undecided rows again and the worker researches them by itself: after a person's
 // "patched" at once, and after the version moved past the fix with the next match.
 func TestDeferred_ResearchResumesWhenTheAnchorCloses(t *testing.T) {

@@ -144,6 +144,25 @@ type Scheme struct {
 	Described bool
 	// stated writes a version a device, a scan or a person states in the form every reader compares (Stated); nil: as given.
 	stated func(version, display string) (string, string, bool)
+	// cpe reads one release NVD names by a CPE's version and update fields (CPERelease); nil: the scheme reads no CPE release.
+	cpe func(version, update string) (Version, bool)
+}
+
+// CPERelease reads the one release an NVD CPE names by its version and update fields, in the scheme: Java's "1.8.0" with update
+// "update45" or "update_45" is the release 8u45 (1.8.0_45), the same place "8u45", "1.8.0_45" and Windows' "8.0.450.14" (after the
+// product's version_map) take. update is the CPE's update as written ("*" or "" for ANY, "-" for NA). ok is false when the fields name
+// no single release (every update of a train, "1.8.0:*"), the scheme reads no CPE release, or a field does not read: such a row is
+// never compared in the scheme.
+func (s *Scheme) CPERelease(version, update string) (Version, bool) {
+	version, update = strings.TrimSpace(version), strings.ToLower(strings.TrimSpace(update))
+	if s.cpe == nil || version == "" || len(version) > 100 || len(update) > 100 {
+		return Version{}, false
+	}
+	v, ok := s.cpe(version, update)
+	if !ok || v.LineStart {
+		return Version{}, false
+	}
+	return v, true
 }
 
 // Stated is the version and name of a release as a device, a scan or a person states it, written in the form the scheme and the generic

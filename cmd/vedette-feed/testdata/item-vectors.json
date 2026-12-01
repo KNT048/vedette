@@ -1,12 +1,11 @@
 {
-  "description": "Shared test vectors of one research item (schema vedette.research.v1): each item is decoded with unknown fields refused at every level, then validated. expect is the relay's verdict; reason is the validation message (not given for a decoding failure). go_expect, when present, is the reference decoder's verdict where it knowingly differs.",
+  "description": "Shared test vectors of one research item (schema vedette.research.v1) as a box sends it: each item is decoded with unknown fields refused at every level, then validated; quote_check person, which only the feed's maintainer writes, is refused. expect is the relay's verdict; reason is the validation message (not given for a decoding failure). go_expect, when present, is the reference decoder's verdict where it knowingly differs. aggregator_expect and aggregator_reason, when present, are the aggregator's verdict where it is stricter than the relay: it reads only the schemes it knows (communityfeed.Schemes) and only bounds in their canonical form (communityfeed.CanonicalVersion, version-vectors.json).",
   "vectors": [
     {
       "name": "valid item",
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -35,7 +34,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -43,7 +43,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -76,7 +75,8 @@
         "reason": "stated_range",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -84,7 +84,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:o:linux:linux_kernel"
         },
@@ -112,7 +111,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -120,7 +120,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:golang/golang.org/x/net"
         },
@@ -148,7 +147,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -156,7 +156,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:npm/a%40b/name"
         },
@@ -184,7 +183,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -193,7 +193,6 @@
       "reason": "product.purl",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:npm/%40scope/name"
         },
@@ -221,7 +220,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -229,7 +229,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -258,7 +257,8 @@
         "reason": "stated_range",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -266,7 +266,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -295,7 +294,8 @@
         "reason": "other",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -303,7 +303,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -327,7 +326,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -335,7 +335,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -359,7 +358,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -367,7 +367,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -390,7 +389,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -398,7 +398,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -422,7 +421,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -430,7 +430,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -459,7 +458,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -467,7 +467,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -496,15 +495,17 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
       "name": "versions with epoch and tilde",
       "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scope version: not canonical",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -533,7 +534,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -541,7 +543,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -570,7 +571,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -578,7 +580,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -607,7 +608,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -615,7 +617,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -644,7 +645,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -652,7 +654,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -681,7 +682,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -689,7 +691,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -718,7 +719,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -726,7 +728,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -755,7 +756,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -763,7 +765,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -792,7 +793,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -800,7 +802,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -829,7 +830,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -837,7 +839,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -866,7 +867,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -874,7 +876,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -903,7 +904,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -911,7 +913,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -940,7 +941,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -948,7 +950,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -977,7 +978,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00.123Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -985,7 +987,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1014,7 +1015,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T1:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1022,7 +1024,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1051,7 +1052,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2000-02-29",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1059,7 +1061,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1088,7 +1089,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1096,7 +1098,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1125,7 +1126,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1133,7 +1135,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1162,7 +1163,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1170,7 +1172,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1199,7 +1200,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1207,7 +1209,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1236,7 +1237,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1000
+        "line_rule": 1000,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1244,7 +1246,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1273,7 +1274,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1282,7 +1284,6 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1311,7 +1312,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": -0
+        "line_rule": -0,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1320,7 +1322,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1350,7 +1351,8 @@
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
         "line_rule": 1,
-        "hostname": "nas01"
+        "hostname": "nas01",
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1359,7 +1361,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1389,7 +1390,8 @@
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
         "line_rule": 1,
-        "installed_version": "4.2"
+        "installed_version": "4.2",
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1398,7 +1400,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "version": "4.2"
@@ -1427,7 +1428,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1436,7 +1438,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1466,7 +1467,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1475,7 +1477,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1505,7 +1506,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1514,7 +1516,6 @@
       "decode": true,
       "item": {
         "CVE": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1543,7 +1544,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       },
       "go_expect": "accept",
       "note": "Go matches keys case-insensitively; the relay matches them exactly"
@@ -1554,7 +1556,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1583,7 +1584,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1.0
+        "line_rule": 1.0,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1592,7 +1594,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1621,7 +1622,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1e0
+        "line_rule": 1e0,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1630,7 +1632,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1659,7 +1660,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1.5
+        "line_rule": 1.5,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1668,7 +1670,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1697,7 +1698,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": "1"
+        "line_rule": "1",
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1706,7 +1708,6 @@
       "decode": true,
       "item": {
         "cve": 20146278,
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1735,7 +1736,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1744,7 +1746,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": "cpe:2.3:a:gnu:bash",
         "line": "5.3",
         "verdict": "not_affected",
@@ -1770,7 +1771,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1779,7 +1781,6 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1805,7 +1806,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1865,7 +1867,6 @@
       "reason": "cve",
       "item": {
         "cve": "cve-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1894,7 +1895,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1903,7 +1905,6 @@
       "reason": "cve",
       "item": {
         "cve": "CVE-14-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1932,7 +1933,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1941,7 +1943,6 @@
       "reason": "cve",
       "item": {
         "cve": "CVE-2014-62781234",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1970,7 +1971,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -1979,7 +1981,6 @@
       "reason": "cve",
       "item": {
         "cve": "CVE-2014-6278\n",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2008,7 +2009,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2017,7 +2019,6 @@
       "reason": "product: no standard id",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {},
         "line": "5.3",
         "verdict": "not_affected",
@@ -2043,7 +2044,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2052,7 +2054,6 @@
       "reason": "product: no standard id",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": null,
         "line": "5.3",
         "verdict": "not_affected",
@@ -2078,7 +2079,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2087,7 +2089,6 @@
       "reason": "product.cpe",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:GNU:bash"
         },
@@ -2115,7 +2116,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2124,7 +2126,6 @@
       "reason": "product.cpe",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash:4.3"
         },
@@ -2152,7 +2153,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2161,7 +2163,6 @@
       "reason": "product.purl",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:generic/bash@4.3"
         },
@@ -2189,7 +2190,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2198,7 +2200,6 @@
       "reason": "product.purl",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:deb/debian/bash?arch=amd64"
         },
@@ -2226,7 +2227,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2235,7 +2237,6 @@
       "reason": "line",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2264,7 +2265,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2273,7 +2275,6 @@
       "reason": "line",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2302,7 +2303,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2311,7 +2313,6 @@
       "reason": "verdict",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2340,7 +2341,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2349,7 +2351,6 @@
       "reason": "scope version",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2378,7 +2379,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2387,7 +2389,6 @@
       "reason": "scope.note",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2416,7 +2417,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2425,7 +2427,6 @@
       "reason": "scope.note",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2454,7 +2455,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2463,7 +2465,6 @@
       "reason": "basis",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2492,7 +2493,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2501,7 +2503,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2530,7 +2531,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2539,7 +2541,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2568,7 +2569,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2577,7 +2579,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2606,7 +2607,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2615,7 +2617,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2644,7 +2645,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2653,7 +2655,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2682,7 +2683,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2691,7 +2693,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2720,7 +2721,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2729,7 +2731,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2758,7 +2759,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2767,7 +2769,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2796,7 +2797,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2805,7 +2807,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2834,7 +2835,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2843,7 +2845,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2872,7 +2873,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2881,7 +2883,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2910,7 +2911,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2919,7 +2921,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2948,7 +2949,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2957,7 +2959,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2986,7 +2987,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -2995,7 +2997,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3024,7 +3025,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3033,7 +3035,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3062,7 +3063,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3071,7 +3073,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3100,7 +3101,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3109,7 +3111,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3138,7 +3139,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3147,7 +3149,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3176,7 +3177,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3185,7 +3187,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3214,7 +3215,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3223,7 +3225,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3252,7 +3253,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3261,7 +3263,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3290,7 +3291,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3299,7 +3301,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3328,7 +3329,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3337,7 +3339,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3366,7 +3367,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3375,7 +3377,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3404,7 +3405,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3413,7 +3415,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3442,7 +3443,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3451,7 +3453,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3480,7 +3481,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3489,7 +3491,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3518,7 +3519,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3527,7 +3529,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3556,7 +3557,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3565,7 +3567,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3594,7 +3595,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3603,7 +3605,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3632,7 +3633,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3641,7 +3643,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3670,7 +3671,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3679,7 +3681,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3708,7 +3709,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3717,7 +3719,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3746,7 +3747,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3755,7 +3757,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3784,7 +3785,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3793,7 +3795,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3822,7 +3823,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3831,7 +3833,6 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3860,7 +3861,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3868,7 +3870,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3897,7 +3898,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3906,7 +3908,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3935,7 +3936,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3944,7 +3946,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3973,7 +3974,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -3982,7 +3984,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4011,7 +4012,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4020,7 +4022,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4049,7 +4050,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4058,7 +4060,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4087,7 +4088,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4096,7 +4098,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4125,7 +4126,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4134,7 +4136,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4163,7 +4164,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4172,7 +4174,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4201,7 +4202,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4210,7 +4212,6 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4239,7 +4240,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4248,7 +4250,6 @@
       "reason": "quote_check",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4277,7 +4278,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4286,7 +4288,6 @@
       "reason": "model",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4315,7 +4316,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4324,7 +4326,6 @@
       "reason": "model",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4353,7 +4354,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4362,7 +4364,6 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4391,7 +4392,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4400,7 +4402,6 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4429,7 +4430,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4438,7 +4440,6 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4467,7 +4468,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4476,7 +4478,6 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4505,7 +4506,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28T00:00:00Z",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4514,7 +4516,6 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4543,7 +4544,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4552,7 +4554,6 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4581,7 +4582,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00+00:00",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4590,7 +4592,6 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4619,7 +4620,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T24:00:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4628,7 +4630,6 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4657,7 +4658,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:60Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4666,7 +4668,6 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4695,7 +4696,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4704,7 +4706,6 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4733,7 +4734,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00.Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4742,7 +4744,6 @@
       "reason": "ranges: more than 8",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4803,7 +4804,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4811,7 +4813,6 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4868,7 +4869,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4877,7 +4879,6 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4905,7 +4906,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4914,7 +4916,6 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4940,7 +4941,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4949,7 +4951,6 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4979,7 +4980,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -4988,7 +4990,6 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5017,7 +5018,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5026,7 +5028,6 @@
       "reason": "applies_to ranges needs ranges with an end",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5050,7 +5051,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5059,7 +5061,6 @@
       "reason": "applies_to ranges needs ranges with an end",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5091,7 +5092,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5100,7 +5102,6 @@
       "reason": "applies_to line needs a line",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5129,7 +5130,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5138,7 +5140,6 @@
       "reason": "applies_to",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5167,7 +5168,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5176,7 +5178,6 @@
       "reason": "applies_to",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5204,7 +5205,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5213,7 +5215,6 @@
       "reason": "reason",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5242,7 +5243,8 @@
         "reason": "because the page says so",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1
+        "line_rule": 1,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5251,7 +5253,6 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5280,7 +5281,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 0
+        "line_rule": 0,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5289,7 +5291,6 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5317,7 +5318,8 @@
         "applies_to": "line",
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
-        "page_fetched": "2026-11-28"
+        "page_fetched": "2026-11-28",
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5326,7 +5328,6 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5355,7 +5356,8 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": 1001
+        "line_rule": 1001,
+        "scheme": "dotted/1"
       }
     },
     {
@@ -5364,7 +5366,6 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
-        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5393,7 +5394,1226 @@
         "reason": "released_after_fix",
         "record_modified": "2026-11-20T10:15:00Z",
         "page_fetched": "2026-11-28",
-        "line_rule": -1
+        "line_rule": -1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "scheme of a product's version scheme",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scheme: not known",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "esxi/1"
+      }
+    },
+    {
+      "name": "scheme name of 24 characters and a rule of 4 digits",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scheme: not known",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "abbbbbbbbbbbbbbbbbbbbbbb/9999"
+      }
+    },
+    {
+      "name": "scheme with dots, digits, dashes and underscores",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scheme: not known",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "semver.2-x_1/12"
+      }
+    },
+    {
+      "name": "scheme missing",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1
+      }
+    },
+    {
+      "name": "scheme empty",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": ""
+      }
+    },
+    {
+      "name": "scheme null",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": null
+      }
+    },
+    {
+      "name": "scheme without a rule",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted"
+      }
+    },
+    {
+      "name": "scheme with an empty rule",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/"
+      }
+    },
+    {
+      "name": "scheme rule of 5 digits",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/10000"
+      }
+    },
+    {
+      "name": "scheme rule not a number",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/v1"
+      }
+    },
+    {
+      "name": "scheme name of 25 characters",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "abbbbbbbbbbbbbbbbbbbbbbbb/1"
+      }
+    },
+    {
+      "name": "scheme in upper case",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "Dotted/1"
+      }
+    },
+    {
+      "name": "scheme starting with a digit",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "1dotted/1"
+      }
+    },
+    {
+      "name": "scheme with a space",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted /1"
+      }
+    },
+    {
+      "name": "scheme with two rules",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1/2"
+      }
+    },
+    {
+      "name": "scheme with a trailing newline",
+      "expect": "reject",
+      "reason": "scheme",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1\n"
+      }
+    },
+    {
+      "name": "scheme not a string",
+      "expect": "reject",
+      "decode": true,
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": 1
+      }
+    },
+    {
+      "name": "invalid scheme reported after the other fields",
+      "expect": "reject",
+      "reason": "line_rule",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 0,
+        "scheme": ""
+      }
+    },
+    {
+      "name": "quote_check person (only the feed's maintainer writes it)",
+      "expect": "reject",
+      "reason": "quote_check",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "person",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "quote_check live",
+      "expect": "accept",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "live",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "quote_check digest",
+      "expect": "accept",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "digest",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "quote_check in upper case",
+      "expect": "reject",
+      "reason": "quote_check",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "PERSON",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "bound with a v before it (the aggregator wants the canonical form)",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scope version: not canonical",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "v4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "range bound with its patch spelled apart",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "range: not canonical",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3-p30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "range bound with its patch in canonical form",
+      "expect": "accept",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "4.3p30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "range bound of a milestone the box does not order",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "range: not canonical",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "9.0.0.M1"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "range start with a leading zero",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "range: not canonical",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3.30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "4.03",
+            "fixed": "4.3.30"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "OpenSSL letter release",
+      "expect": "accept",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "1.1.1n",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "1.1.1",
+            "fixed": "1.1.1n"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "line start as introduced",
+      "expect": "accept",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "102.0.5",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "102",
+            "fixed": "102.0.5"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "dotted/1"
+      }
+    },
+    {
+      "name": "named scheme with its canonical bounds",
+      "expect": "accept",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "ESXi80U3d-24585383",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "8.0",
+            "fixed": "ESXi80U3d-24585383"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "vmware-esxi/1"
+      }
+    },
+    {
+      "name": "named scheme with a bound in another spelling",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "range: not canonical",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "21.4R3-S5",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "21.4",
+            "fixed": "21.4r3-s5"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "juniper-junos/1"
+      }
+    },
+    {
+      "name": "named scheme with a generic bound it does not read",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "scope version: not canonical",
+      "item": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "line": "5.3",
+        "verdict": "not_affected",
+        "scope": {
+          "fixed_in": "4.3p30",
+          "introduced": "",
+          "last_affected": "",
+          "note": "later train than every stated fix"
+        },
+        "basis": "inferred",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This parser bug was corrected upstream in bash 4.3p30.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "ranges": [
+          {
+            "introduced": "0",
+            "fixed": "7.2.1-69057-5"
+          }
+        ],
+        "applies_to": "line",
+        "reason": "released_after_fix",
+        "record_modified": "2026-11-20T10:15:00Z",
+        "page_fetched": "2026-11-28",
+        "line_rule": 1,
+        "scheme": "synology-dsm/1"
       }
     }
   ]

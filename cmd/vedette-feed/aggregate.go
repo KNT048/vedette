@@ -29,6 +29,9 @@ type aggregator struct {
 	recordGap time.Duration // between two requests for CVE records (one host, the CVE Program's repository)
 	workers   int           // registrable domains read at the same time
 	maxTime   time.Duration // for every fetch of the run; a page not reached by then keeps its items out of this run
+	// maintainer is the feed maintainer's own directory of submissions (maintainer/ on the submissions branch); "" when there is none
+	maintainer string
+	kev        func(ctx context.Context) (map[string]bool, string, error) // the CVE ids of the KEV catalog and its version
 }
 
 // Caps of one run. A page past maxPagesPerDomain, or a record past maxRecords, waits for a later run (the order of the pages of one
@@ -113,6 +116,7 @@ type report struct {
 	failed         []failedPage
 	notFound       []notFound
 	recordsFailed  []string
+	questions      questionsReport
 	added          []entry
 	updated        []change
 	held           []entry
@@ -127,9 +131,22 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	if err != nil {
 		return nil, nil, err
 	}
-	subs, err := readSubmissions(subsDir)
+	subs, err := readSubmissions(subsDir, false)
 	if err != nil {
 		return nil, nil, err
+	}
+	if a.maintainer != "" {
+		own, err := readSubmissions(a.maintainer, true)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, nil, err
+		}
+		for i := range own.rejected {
+			own.rejected[i].file = "maintainer/" + own.rejected[i].file
+		}
+		subs.files += own.files
+		subs.badFiles += own.badFiles
+		subs.items = append(subs.items, own.items...)
+		subs.rejected = append(subs.rejected, own.rejected...)
 	}
 	rep := &report{subs: subs, oldVersion: old.Version, feedItems: len(old.Items)}
 	ctx, cancel := context.WithTimeout(ctx, a.maxTime)
@@ -164,6 +181,8 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	for _, s := range subs.items {
 		c := candidate{submitted: s}
 		switch {
+		case s.maintainer && s.QuoteCheck == communityfeed.QuotePerson: // the maintainer read it on a page no program reads
+			c.where = "person"
 		case s.URL == communityfeed.RecordURL(s.CVE):
 			rec := records[s.CVE]
 			if rec == nil {
@@ -212,6 +231,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	}
 	markConflicts(groups, old.Items, rep)
 	items := merge(old.Items, groups, rep)
+	rep.questions = a.openQuestions(ctx, subs.questions, items, records, rep)
 
 	if len(rep.added) == 0 && len(rep.updated) == 0 {
 		rep.newVersion = old.Version
@@ -380,7 +400,7 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 	ranks := map[string]rank{}
 	day := a.now().UTC().Format(time.DateOnly)
 	for _, s := range items {
-		if s.URL == communityfeed.RecordURL(s.CVE) || known[s.URL+"\x00"+s.Quote] {
+		if s.URL == communityfeed.RecordURL(s.CVE) || known[s.URL+"\x00"+s.Quote] || s.maintainer && s.QuoteCheck == communityfeed.QuotePerson {
 			continue
 		}
 		r, seen := ranks[s.URL]
@@ -404,10 +424,11 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 // groupKey is the fact an item states, as a receiving box applies it. An affected or fixed item that applies by its ranges speaks for
 // every version through those ranges, whatever release line its sender had: the line is not part of the fact. An item that applies
 // to its line (and every not affected item: a box never reads a not affected item's ranges) states the verdict and scope of that
-// line, read by its line rule. The scope note, the reason, the page, the quote, the model and the dates describe the evidence, not
-// the fact.
+// line, read by its line rule. Bounds are compared as written, with their scheme: Validate admits only their canonical form in the
+// item's scheme (communityfeed.CanonicalVersion), so two boxes that read the same page write the same bounds. The scope note, the
+// reason, the page, the quote, the model and the dates describe the evidence, not the fact.
 func groupKey(it communityfeed.Item) string {
-	parts := []string{it.CVE, it.Product.CPE, it.Product.Purl, it.Verdict, it.Basis}
+	parts := []string{it.CVE, it.Product.CPE, it.Product.Purl, it.Verdict, it.Basis, it.Scheme} // bounds are canonical in their scheme
 	if it.AppliesTo == communityfeed.AppliesRanges && it.Verdict != communityfeed.VerdictNotAffected {
 		rs := make([]string, 0, len(it.Ranges))
 		for _, r := range it.Ranges {
@@ -489,12 +510,28 @@ func needsAgreement(it communityfeed.Item) bool {
 	return it.Verdict == communityfeed.VerdictNotAffected || it.AppliesTo == communityfeed.AppliesRanges || it.Verdict == communityfeed.VerdictFixed
 }
 
-// decide accepts or holds a group. A reading that makes no version not affected needs one checked quote. One that does
+// decide accepts or holds a group. A group with an item from the maintainer's own files is accepted with that item. A reading that makes no version not affected needs one checked quote. One that does
 // (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read and no sender can write on (the CVE
 // record, or a rereadable page: an id costs nothing, so the page must not be the sender's to write), or a checked quote on the vendor's own
 // domain read this run on a page that names the CVE; that item is then the one published.
 func decide(g *group, records map[string]*evidence.Record) {
 	g.sent = sentOf(g.members)
+	// the feed's maintainer reviews every change anyway: an item from their own files, checked on its page (or read there by eye),
+	// is accepted as theirs
+	var own []candidate
+	for _, m := range g.members {
+		if m.maintainer {
+			own = append(own, m)
+		}
+	}
+	if len(own) > 0 {
+		g.rep = best(own)
+		g.accepted = "the feed's maintainer, quote checked on the page"
+		if g.rep.where == "person" {
+			g.accepted = "the feed's maintainer, quote read on the page by eye"
+		}
+		return
+	}
 	if !needsAgreement(g.rep.Item) {
 		g.accepted = "a checked quote"
 		g.sent = ""

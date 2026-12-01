@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/publicsuffix"
 
@@ -38,6 +39,7 @@ type Record struct {
 	refs    []string        // the CNA's references
 	hosts   map[string]bool // the hosts of every reference of the record (CNA and ADP): the sites a receiving box re-reads
 	tenants map[string]bool // host and project path ("github.com/bminor") of every reference on a site of many projects (tenant)
+	updated time.Time       // the record's dateUpdated (UTC); zero when it states none that reads
 }
 
 type rawRecord struct {
@@ -45,6 +47,7 @@ type rawRecord struct {
 		ID       string `json:"cveId"`
 		State    string `json:"state"`
 		Assigner string `json:"assignerShortName"`
+		Updated  string `json:"dateUpdated"`
 	} `json:"cveMetadata"`
 	Containers struct {
 		CNA rawContainer   `json:"cna"`
@@ -95,6 +98,7 @@ func ParseRecord(data, cve string) (*Record, bool) {
 	if rec.cna == "" {
 		rec.cna = raw.Meta.Assigner
 	}
+	rec.updated = recordTime(raw.Meta.Updated)
 	var adp []string
 	for _, c := range raw.Containers.ADP {
 		adp = append(adp, c.text())
@@ -313,3 +317,16 @@ func cpeVendor(cpe string) string {
 	}
 	return parts[3]
 }
+
+// recordTime reads a CVE record's date ("2024-04-12T17:15:08.123Z"; some records write it without the zone, in UTC).
+func recordTime(s string) time.Time {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999"} {
+		if t, err := time.Parse(layout, strings.TrimSpace(s)); err == nil {
+			return t.UTC()
+		}
+	}
+	return time.Time{}
+}
+
+// Updated is the record's dateUpdated, ok false when it states none.
+func (r *Record) Updated() (time.Time, bool) { return r.updated, !r.updated.IsZero() }

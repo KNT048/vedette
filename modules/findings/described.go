@@ -34,6 +34,7 @@ import (
 type Described struct {
 	Product, Release string
 	Earlier          bool
+	lower            string // Product in lower case
 }
 
 // describedLead is how much of the text before a release is kept to name its product.
@@ -67,7 +68,7 @@ func DescribedStatements(desc string) []Described {
 		if prevEnd < 0 || !describedNext.MatchString(desc[prevEnd:start]) {
 			lead = desc[max(0, start-describedLead):start] // a new statement: the words right before it name the product
 		}
-		out = append(out, Described{Product: strings.TrimSpace(lead), Release: desc[m[2]:m[3]], Earlier: true})
+		out = append(out, Described{Product: strings.TrimSpace(lead), Release: desc[m[2]:m[3]], Earlier: true, lower: strings.ToLower(strings.TrimSpace(lead))})
 		prevEnd = m[1]
 	}
 	for _, m := range describedAffected.FindAllStringSubmatch(desc, -1) {
@@ -78,7 +79,7 @@ func DescribedStatements(desc string) []Described {
 			}
 			for _, rel := range describedListSplit.Split(strings.TrimSpace(list), -1) {
 				if describedClean.MatchString(rel) { // "8u501-perf" is another edition's release: not read
-					out = append(out, Described{Product: strings.TrimSpace(product), Release: rel})
+					out = append(out, Described{Product: strings.TrimSpace(product), Release: rel, lower: strings.ToLower(strings.TrimSpace(product))})
 				}
 			}
 		}
@@ -103,11 +104,17 @@ func describedJudge(s Software, in swInfo, v Vuln) describedRead {
 	if len(v.Described) == 0 || !versionKnown(in.ver) || in.pkgBuilt() || distroBuilt(in) {
 		return describedRead{} // a distribution's build: its own data decides it, NVD's upstream words never do
 	}
+	// a statement names the line only with the line's own product name in it ("Java SE", "Widget"): the rest of the reading (the
+	// catalogue lookup) is not needed for the many entries none of whose statements does
+	own := strings.ToLower(strings.TrimSpace(s.Product))
+	if own == "" || !slices.ContainsFunc(v.Described, func(d Described) bool { return strings.Contains(d.lower, own) }) {
+		return describedRead{}
+	}
 	p, catalogued := productid.ResolveStored(s.Vendor, s.Product, s.Display, s.CPE)
 	names := describedNames(s, p, catalogued)
 	var stmts []Described
 	for _, st := range v.Described {
-		if describedNamesLine(st.Product, names, p.Distribution) {
+		if describedNamesLine(st.lower, names, p.Distribution) {
 			stmts = append(stmts, st)
 		}
 	}
@@ -153,7 +160,7 @@ func describedNames(s Software, p productid.Product, catalogued bool) []string {
 // describedNamesLine says the words before a statement's release end with one of the line's names, as whole words, and name the
 // line's build when its product has several (dist, the catalogue's distribution: "Oracle" of Oracle's Java).
 func describedNamesLine(lead string, names []string, dist string) bool {
-	l := strings.ToLower(strings.TrimRight(lead, " "))
+	l := strings.TrimRight(lead, " ")
 	l = strings.TrimSuffix(strings.TrimSuffix(l, " versions"), " version")
 	for _, n := range names {
 		if l != n && !strings.HasSuffix(l, " "+n) && !strings.HasSuffix(l, "("+n) {

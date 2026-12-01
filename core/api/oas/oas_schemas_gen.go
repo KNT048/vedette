@@ -100903,6 +100903,9 @@ type FindingsGetFindingsDevicesOK struct {
 	// for the same filter.
 	Findings int                                     `json:"findings"`
 	Items    []FindingsGetFindingsDevicesOKItemsItem `json:"items"`
+	// The findings or the feeds changed since this answer was computed and a newer one is being computed
+	// in the background: ask again in a few seconds. Absent: current.
+	Stale OptBool `json:"stale"`
 	// Devices that match, every page.
 	Total int `json:"total"`
 }
@@ -100915,6 +100918,11 @@ func (s *FindingsGetFindingsDevicesOK) GetFindings() int {
 // GetItems returns the value of Items.
 func (s *FindingsGetFindingsDevicesOK) GetItems() []FindingsGetFindingsDevicesOKItemsItem {
 	return s.Items
+}
+
+// GetStale returns the value of Stale.
+func (s *FindingsGetFindingsDevicesOK) GetStale() OptBool {
+	return s.Stale
 }
 
 // GetTotal returns the value of Total.
@@ -100930,6 +100938,11 @@ func (s *FindingsGetFindingsDevicesOK) SetFindings(val int) {
 // SetItems sets the value of Items.
 func (s *FindingsGetFindingsDevicesOK) SetItems(val []FindingsGetFindingsDevicesOKItemsItem) {
 	s.Items = val
+}
+
+// SetStale sets the value of Stale.
+func (s *FindingsGetFindingsDevicesOK) SetStale(val OptBool) {
+	s.Stale = val
 }
 
 // SetTotal sets the value of Total.
@@ -103410,6 +103423,9 @@ type FindingsGetFindingsFixesOK struct {
 	// Open findings of those fixes, every page.
 	Findings int                                   `json:"findings"`
 	Items    []FindingsGetFindingsFixesOKItemsItem `json:"items"`
+	// The findings or the feeds changed since this answer was computed and a newer one is being computed
+	// in the background: ask again in a few seconds. Absent: current.
+	Stale OptBool `json:"stale"`
 	// Fixes that match, every page.
 	Total int `json:"total"`
 }
@@ -103422,6 +103438,11 @@ func (s *FindingsGetFindingsFixesOK) GetFindings() int {
 // GetItems returns the value of Items.
 func (s *FindingsGetFindingsFixesOK) GetItems() []FindingsGetFindingsFixesOKItemsItem {
 	return s.Items
+}
+
+// GetStale returns the value of Stale.
+func (s *FindingsGetFindingsFixesOK) GetStale() OptBool {
+	return s.Stale
 }
 
 // GetTotal returns the value of Total.
@@ -103437,6 +103458,11 @@ func (s *FindingsGetFindingsFixesOK) SetFindings(val int) {
 // SetItems sets the value of Items.
 func (s *FindingsGetFindingsFixesOK) SetItems(val []FindingsGetFindingsFixesOKItemsItem) {
 	s.Items = val
+}
+
+// SetStale sets the value of Stale.
+func (s *FindingsGetFindingsFixesOK) SetStale(val OptBool) {
+	s.Stale = val
 }
 
 // SetTotal sets the value of Total.
@@ -126947,6 +126973,9 @@ type FindingsGetFindingsPossibleOK struct {
 	Counts FindingsGetFindingsPossibleOKCounts `json:"counts"`
 	// Grouped by device, then software line, exploited CVEs first.
 	Items []FindingsGetFindingsPossibleOKItemsItem `json:"items"`
+	// The findings or the feeds changed since this answer was computed and a newer one is being computed
+	// in the background: ask again in a few seconds. Absent: current.
+	Stale OptBool `json:"stale"`
 	// Rows that match, every page.
 	Total int `json:"total"`
 }
@@ -126959,6 +126988,11 @@ func (s *FindingsGetFindingsPossibleOK) GetCounts() FindingsGetFindingsPossibleO
 // GetItems returns the value of Items.
 func (s *FindingsGetFindingsPossibleOK) GetItems() []FindingsGetFindingsPossibleOKItemsItem {
 	return s.Items
+}
+
+// GetStale returns the value of Stale.
+func (s *FindingsGetFindingsPossibleOK) GetStale() OptBool {
+	return s.Stale
 }
 
 // GetTotal returns the value of Total.
@@ -126974,6 +127008,11 @@ func (s *FindingsGetFindingsPossibleOK) SetCounts(val FindingsGetFindingsPossibl
 // SetItems sets the value of Items.
 func (s *FindingsGetFindingsPossibleOK) SetItems(val []FindingsGetFindingsPossibleOKItemsItem) {
 	s.Items = val
+}
+
+// SetStale sets the value of Stale.
+func (s *FindingsGetFindingsPossibleOK) SetStale(val OptBool) {
+	s.Stale = val
 }
 
 // SetTotal sets the value of Total.
@@ -130868,7 +130907,10 @@ type FindingsGetFindingsReviewOK struct {
 	// The AI's "not affected" answers waiting for a person (state proposal, verdict not_affected),
 	// exploited CVEs first.
 	Items []FindingsGetFindingsReviewOKItemsItem `json:"items"`
-	Total int                                    `json:"total"`
+	// The findings or the feeds changed since this answer was computed and a newer one is being computed
+	// in the background: ask again in a few seconds. Absent: current.
+	Stale OptBool `json:"stale"`
+	Total int     `json:"total"`
 }
 
 // GetExploited returns the value of Exploited.
@@ -130879,6 +130921,11 @@ func (s *FindingsGetFindingsReviewOK) GetExploited() int {
 // GetItems returns the value of Items.
 func (s *FindingsGetFindingsReviewOK) GetItems() []FindingsGetFindingsReviewOKItemsItem {
 	return s.Items
+}
+
+// GetStale returns the value of Stale.
+func (s *FindingsGetFindingsReviewOK) GetStale() OptBool {
+	return s.Stale
 }
 
 // GetTotal returns the value of Total.
@@ -130894,6 +130941,11 @@ func (s *FindingsGetFindingsReviewOK) SetExploited(val int) {
 // SetItems sets the value of Items.
 func (s *FindingsGetFindingsReviewOK) SetItems(val []FindingsGetFindingsReviewOKItemsItem) {
 	s.Items = val
+}
+
+// SetStale sets the value of Stale.
+func (s *FindingsGetFindingsReviewOK) SetStale(val OptBool) {
+	s.Stale = val
 }
 
 // SetTotal sets the value of Total.

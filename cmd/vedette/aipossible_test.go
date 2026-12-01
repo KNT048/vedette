@@ -324,3 +324,46 @@ func TestAICallError_AStopKeepsItsRetryTime(t *testing.T) {
 		t.Fatalf("%#v, want a stop with no retry time", err)
 	}
 }
+
+// Records (the lists' older-build group reads several hundred at once) gives each CVE what Record gives it: a read record kept for a
+// signal, a record never read, a CVE the catalogue does not hold, one asked twice; cold and from the kept answers alike.
+func TestPossibleCheckerRecords_EachIsItsRecord(t *testing.T) {
+	s := newStack(t)
+	ctx := t.Context()
+	fs, err := feedsService(*s.d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const read, nvdOnly, absent = "CVE-2019-90121", "CVE-2019-90122", "CVE-2019-90129"
+	for _, cve := range []string{read, nvdOnly} {
+		s.exec(`INSERT INTO feeds_cve (cve, published, description, updated_at) VALUES (?, '2019-03-01T00:00:00.000Z', 'Acme Desk 3.0.4 contains a flaw.', '2026-11-20T00:00:00.000Z')`, cve)
+	}
+	s.exec(`UPDATE feeds_cve SET record_at = '2026-11-20T00:00:00.000Z', record_updated = '2026-11-19T00:00:00.000Z' WHERE cve = ?`, read)
+	s.exec(`INSERT INTO feeds_signal (cve, kind, source, first_seen, stored_at, last_seen, qualifies) VALUES (?, 'exploited', 'msrc', '2026-11-10T00:00:00.000Z', '2026-11-20T00:00:00.000Z', '2026-11-20T00:00:00.000Z', 1)`, read)
+	asked := []string{read, nvdOnly, absent, read}
+	plain := possibleChecker{feeds: fs.Store()}
+	want := map[string]findings.CVERecordText{}
+	for _, cve := range asked {
+		r, err := plain.Record(ctx, cve)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want[cve] = r
+	}
+	if !want[read].Read || !want[read].Kept || want[nvdOnly].Read || !reflect.DeepEqual(want[absent], findings.CVERecordText{}) {
+		t.Fatalf("the fixture did not give the three kinds of record: %+v", want)
+	}
+	kept := possibleChecker{feeds: fs.Store(), records: &recordCache{}}
+	for _, c := range []struct {
+		name string
+		c    possibleChecker
+	}{{"no kept answers", plain}, {"cold", kept}, {"from the kept answers", kept}} {
+		got, err := c.c.Records(ctx, asked)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: Records %+v\nRecord one by one %+v", c.name, got, want)
+		}
+	}
+}

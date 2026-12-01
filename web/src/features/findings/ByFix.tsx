@@ -152,7 +152,10 @@ export function ByFix({ status }: { status: string }) {
   const offset = list.page * size
   // the possible findings are not searched or filtered by status here: their count is said only with the whole list
   const possibleCounts = usePossibleCounts(undefined, !filtered).data
-  const possible = Math.max(0, (possibleCounts?.possible ?? 0) - (useReviewTotal(!filtered).data ?? 0))
+  const reviewOn = !filtered
+  const review = useReviewTotal(reviewOn).data
+  // no count until both are there (a box preparing its findings): never the possible count with the review answers not taken out
+  const possible = reviewOn && review === undefined ? 0 : Math.max(0, (possibleCounts?.possible ?? 0) - (review ?? 0))
   const older = possibleCounts?.older_build ?? 0
   const distro = possibleCounts?.distro_pending ?? 0
   // the CVEs an update covers, by that update's fix key (read only when a count says there are some, and not under a search or filter)

@@ -7,8 +7,9 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { BoxRestarting, resetBoxRestart, useBoxRestarting } from '@/features/core/BoxRestarting'
 
-/** One retry for a network failure or a 5xx; an answer of the box below 500 (409 not_appliance, 404, 403) is final, asking again gets the same. */
-export const retryOnce = (count: number, err: unknown) => count < 1 && !(err instanceof ApiError && err.status < 500)
+/** One retry for a network failure or a 5xx; an answer of the box below 500 (409 not_appliance, 404, 403) is final, asking again gets the same.
+ *  503 findings_preparing is not retried: the page says the findings are being prepared and asks again on its own (PreparingState). */
+export const retryOnce = (count: number, err: unknown) => count < 1 && !(err instanceof ApiError && (err.status < 500 || err.code === 'findings_preparing'))
 
 export function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: import.meta.env.MODE === 'test' ? false : retryOnce, refetchOnWindowFocus: false, notifyOnChangeProps: 'all' }, mutations: { retry: 0 } } })

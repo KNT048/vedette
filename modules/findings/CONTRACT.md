@@ -911,7 +911,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   rest on (`agreement.proof`): the vendor's own record's fix on the version's own release train (`fixed_at`, `cve5`, from the fix to
   the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, scoped to every system but those,
   against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
-  the gate reads. `TestEveryReading_ProvedOnlyByAStatedProof`.
+  the gate reads (NVD's own rows, every one for another system, do: INV-14v). `TestEveryReading_ProvedOnlyByAStatedProof`.
 - **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
   states a pre-release channel beside its product's (`Installation.Channel`, `core/productid.PreReleaseChannel` of the display name:
   "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds
@@ -949,6 +949,26 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   checks that every pair the gate closes, and every pair the matcher closes by a distribution's word, is stated not affected by the
   generated rows for that build, that the proof's scope is inside what a row states, and that upstream data closes only an upstream
   build; its oracle orders versions by hand-written lists (`lbOrder`, checked against the comparators), not by the comparators.
+- **INV-14v** NVD's rows speak for the platforms and the release they name (closing gate, `rangeProofs`).
+  A row of another release of the product than the version's, as the matcher's release rules read it (`releaseRule`: an Office
+  edition, a SQL Server release; `rowOfAnotherRelease`), states nothing about the line, neither affected nor a fix: NVD's
+  "sql_server_2019 before 15.0.2190.7" (from the first release) is about SQL Server 2019, not a SQL Server 2017 build 14.0.x (the
+  matcher already reads it so; the gate read it as affected). `lineAfterFix` skips such rows too.
+  NVD's configurations state another platform only by what their rows pin. When every row of NVD's that names the line (its own names
+  or the exploited list's key, any product, none lost; a row of another release set aside) pins a `target_sw` operating system family
+  or a `target_hw` architecture the line is not on (`platformApart`), NVD names the flaw on those platforms alone: a
+  `ProofOtherPlatform` of NVD's format for each of the rows' products, every version, scoped to every platform but the ones the rows pin
+  (`Except`; an iOS build also excludes macOS, where it runs). The line's platform is the device's agent's word only
+  (`installAttrs.osReported`: the system the agent reports, not one a person set or a fingerprint; `archReported`: the architecture
+  the line's name states in the agent's own row, or a 32-bit system the agent reports), never a product's release practice (SQL
+  Server's "x64 only from 2016") or a guess. A row with no platform (`*` or `-`), a host application's word, a platform that may be
+  the line's (the same family, an iOS build on a Mac), an attribute the line's own CPE states, or a platform the agent does not report
+  keeps the proof out. It is a reading of what NVD left out: `kindFormats` allows `other_platform` from `nvd_cpe` only in that shape
+  (Except) and `allowedProof` refuses it for an exploited CVE (cause `exploited_kind`), whose pair stays undecided. A CVE record's own
+  platforms (`cve5`) are unchanged. The matcher's outcome is unchanged. `TestGateShadow_NVDRowsPinnedToOtherPlatforms`,
+  `TestGateShadow_AnArchitectureOfReleasePracticeProvesNothing`, `TestGateShadow_ARowSpeaksForTheReleaseItNames`,
+  `TestRowOfAnotherRelease`, `TestGate_NVDStatesAnotherPlatformOnlyByExclusion`, `TestGateMatrix_LayerA` (`oFormatKind`,
+  `oNVDPlatform`).
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).
   On Ubuntu and Debian an agent's package built from a kernel source package that is not the Kernel line (the ABI-named headers,
   modules and tools of any installed kernel, an image that does not run, a metapackage, linux-libc-dev) is never matched. When an
@@ -991,6 +1011,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   notify is off (a kept answer counted while notify was on included). A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
+- **INV-45** The Findings page's first lists (`GET /findings/devices` and `/fixes` first page with no filter, `/possible` and `/review`
+  with limit 1 and read whole) answer from kept answers, never computing on a person's request once the box has one: each is computed
+  again in the background after every change of the findings, every pull that moved the feeds and every change of a device inventory
+  announces, whether or not anyone looks, and replaces the kept answer when it is done (keptreads.go, `fnd_reads_kept`, across a
+  restart). After a system change a request gets the kept answer with `stale` true at once; after a person's own change (a write or
+  device change made in a person's request) or a change of `ReadState`, the request gets the answer computed after it. An answer older
+  than a minute is renewed silently; after 3 failed computations in a row a request gets the error. Only a box that never kept one of
+  them answers 503 `findings_preparing` (`done`, `total`) for it while it is computed. Every other list state is computed on the
+  request. The answers are those of the same functions on the request path.
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

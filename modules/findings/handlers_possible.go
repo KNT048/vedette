@@ -16,11 +16,11 @@ func (h *FindingHandlers) FindingsGetFindingsPossible(ctx context.Context, p oas
 	if st, ok := p.State.Get(); ok {
 		f.State = string(st)
 	}
-	out, err := h.svc.Possible(ctx, f, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
-	if err != nil {
-		return nil, ToAPIError(err)
+	out, stale, err := keptRead[oas.FindingsGetFindingsPossibleOK](ctx, h, keptPossible, possibleArgs{F: f, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
+	if stale {
+		out.Stale = oas.NewOptBool(true)
 	}
-	return Into[oas.FindingsGetFindingsPossibleOK](out)
+	return out, err
 }
 
 // FindingsGetFindingsPossibleAudit implements findings_get_findings_possible_audit: the possible CVEs by undecided reason.
@@ -144,11 +144,11 @@ func (h *FindingHandlers) FindingsGetFindingsReview(ctx context.Context, p oas.F
 	if v, ok := p.Evidence.Get(); ok {
 		f.Quote = string(v)
 	}
-	out, err := h.svc.Review(ctx, f, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
-	if err != nil {
-		return nil, ToAPIError(err)
+	out, stale, err := keptRead[oas.FindingsGetFindingsReviewOK](ctx, h, keptReview, reviewArgs{F: f, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
+	if stale {
+		out.Stale = oas.NewOptBool(true)
 	}
-	return Into[oas.FindingsGetFindingsReviewOK](out)
+	return out, err
 }
 
 // FindingsPostFindingsReviewConfirm implements findings_post_findings_review_confirm (operator): confirm AI "not affected" answers at

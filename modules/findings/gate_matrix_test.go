@@ -145,13 +145,14 @@ var oShape = [7][7]bool{
 // oFormatKind: can format f state kind k at all (independent of the version set), from the standards: NVD CPE states only affected
 // ranges and their fixed ends; MS release data only fixes; OSV fixes and introductions; a CVE record also states unaffected versions,
 // platforms and hardware; CSAF and OpenVEX states and products; a distribution tracker fixes, not-affected packages and architectures; a
-// line source fixes, unaffected lines, platforms and hardware; a person only their own answer. A release published after a fix: a
+// line source fixes, unaffected lines, platforms and hardware; a person only their own answer. NVD CPE states another platform only as
+// "every platform but the ones its rows pin" (oNVDPlatform), never for an exploited CVE. A release published after a fix: a
 // distribution tracker (every release it tracks the CVE for, each with its word), and NVD's configurations and a CVE record (the fixes
 // they state, which a release line first released after them contains).
 var oFormatKind = map[Format][7]bool{
 	//                   fixed stated before platform hardware person after-fix
 	FormatCVE5:          {true, true, true, true, true, false, true},
-	FormatNVDCPE:        {true, false, false, false, false, false, true},
+	FormatNVDCPE:        {true, false, false, true, false, false, true},
 	FormatOSV:           {true, false, true, false, false, false, false},
 	FormatCSAF:          {true, true, false, true, true, false, false},
 	FormatOpenVEX:       {true, true, false, true, true, false, false},
@@ -349,7 +350,7 @@ func TestGateMatrix_LayerA(t *testing.T) {
 						case k == mkBefore && f == FormatCVE5:
 							shape = shape && def
 						}
-						allowed := shape && oFormatKind[f][k] && (!exploited || k != mkBefore && k != mkHardware)
+						allowed := shape && oFormatKind[f][k] && (!exploited || k != mkBefore && k != mkHardware && (k != mkPlatform || f != FormatNVDCPE))
 						r.check(mCase{name: func() string {
 							return fmt.Sprintf("format %s k%d vs%d sh%d exploited=%v default=%v", f, k, vs, sh, exploited, def)
 						}, in: mInstall(0, sh),
@@ -376,6 +377,8 @@ func TestGateMatrix_LayerA(t *testing.T) {
 		mkPlatform: {false, true, false, true, true, false},
 		mkHardware: {false, false, true, false, false, false},
 	}
+	// NVD CPE: only "every platform but these" (the platforms its rows pin), and only for a CVE on no exploited list
+	oNVDPlatform := [6]bool{false, true, false, false, false, false}
 	for si, sp := range scopes {
 		for ii, ip := range installs {
 			for _, k := range []int{mkStated, mkPlatform, mkHardware} {
@@ -384,6 +387,13 @@ func TestGateMatrix_LayerA(t *testing.T) {
 				p := mProof(k, FormatCVE5, Scope{Product: mProduct, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: sp})
 				r.check(mCase{name: func() string { return fmt.Sprintf("platform s%d i%d k%d", si, ii, k) }, in: in, ev: []Proof{p},
 					want: oracle(k, oPlatform[si][ii], oPlatformShape[k][si], false, false, false)})
+			}
+			for _, exploited := range []bool{false, true} {
+				in := mInstall(0, 4)
+				in.Platform = ip
+				p := mProof(mkPlatform, FormatNVDCPE, Scope{Product: mProduct, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: sp})
+				r.check(mCase{name: func() string { return fmt.Sprintf("NVD platform s%d i%d exploited=%v", si, ii, exploited) }, in: in,
+					ev: []Proof{p}, exploited: exploited, want: oracle(mkPlatform, oPlatform[si][ii], oNVDPlatform[si] && !exploited, false, false, false)})
 			}
 		}
 	}

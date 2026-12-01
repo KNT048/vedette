@@ -2887,9 +2887,7 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 		return Unknown, r // a range next to a concrete version: contradictory data
 	}
 	var t Tri
-	if et, ok := officeEdition(c, r, exact, ver); ok {
-		t = et
-	} else if et, ok := sqlServerRelease(c, r, exact, ver); ok {
+	if et, ok := releaseRule(c, r, exact, ver); ok {
 		t = et
 	} else if schemeClash(r, ver) {
 		t = Unknown // "2016" against "16.0.1", "1607" against "10.0.14393": two ways of writing versions
@@ -2914,6 +2912,16 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 		return No, r
 	}
 	return t, r
+}
+
+// releaseRule is the first of the rules that read which release of its product an NVD row names (an Office edition, a SQL Server
+// release) against the software version: No when the row names another release than the version's. ok is false when no rule
+// applies. evalAffected reads rows through it, and the closing gate applies a row only to the release it names (rowOfAnotherRelease).
+func releaseRule(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
+	if t, ok := officeEdition(c, r, exact, ver); ok {
+		return t, true
+	}
+	return sqlServerRelease(c, r, exact, ver)
 }
 
 // looseExact softens a No for an exact-version configuration whose update is ANY:

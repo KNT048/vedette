@@ -91,6 +91,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   (`HeldCause`; the finding page's and list rows' held line, `HeldLine`), and Home counts held findings by cause (`Overview.held`).
   `TestReconcile_AFindingNothingProvesGoneIsHeld`, `TestHeld_*`, `TestCredit_APersonsCorrectionIsNoUpdate`,
   `TestGateShadow_ARowIsTheBuildTheMatchReadItAs`, `TestLineReading_ARejectionOfTheReadingIsThePersonsClose`.
+- **M-3b One closing gate.** One file decides "not affected" and closes on data: `gate.go`. `Gate` builds every `Decision` and is the
+  only code that gives one the state not affected; `gateGoneOf` reads a finding's close from that decision or from an exit that is not
+  data (the software removed, a person's "not installed" or word on the pair, a version moved to one the gate proves not affected);
+  `goneTrigger` and `recheckTrigger` build the only triggers that close a finding the match no longer detects (`TrGone`) or keep a
+  close made before the gate (`TrRecheck`), and they close only on that answer (anything else is held, M-3a); `checkVerdictOf` is the
+  only way a check of the box's own is settled "not affected" (a vendor's CSAF or OpenVEX statuses through the gate). The reporting
+  window's exit (`window.go`, `outside_window`, M-15) is the one other `TrGone`, and the state machine (`transition.go`) applies
+  triggers without deciding them. Every other step only states evidence (`Proof`, `Blocker`): a matcher step that returns "not
+  affected" (`outNotAffected`) carries what the gate reads (`Match.gate`). `TestClosingGate_OneCloser` reads every source file of the
+  module and of every module that imports it and fails on a closer anywhere else (a new one belongs in `gate.go`, never on an allow
+  list); `TestClosingGate_TheCensusFindsEachCloser` keeps the census from reading nothing.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);
@@ -919,7 +930,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   CVE-… was fixed (or not affected) in every Ubuntu release its data lists …"); the closing gate reads it as a `ProofReleasedAfterFix`
   of the distribution tracker format, scoped to the distribution's build of that release and source package from the highest fixed
   release on; the coverage counts it under its own source `released_after_fix`. `TestReleasedAfterFix_*`, `TestDistroReleases_DataIsValid`.
-- **INV-14s** A release line first released after the fix (closing gate, in shadow only: it closes nothing yet). Once a vendor has
+- **INV-14s** A release line first released after the fix (closing gate). Once a vendor has
   shipped a fix for a CVE, every release it ships after that fix contains it; with no fix shipped, no release is fixed. Where the
   generic rows decide a pair not affected (the ranges step) or rule it out with nothing that proves it, the gate's shadow also reads,
   for each product the line's own rows name (`lineAfterFix`), a `ProofReleasedAfterFix` of NVD's format (`nvd_cpe`) or the CVE record's
@@ -955,7 +966,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, only from the vendor's complete list and never for an exploited CVE: INV-14w; scoped to every system but those,
   against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
   the gate reads (NVD's own rows, every one for another system, do: INV-14v). `TestEveryReading_ProvedOnlyByAStatedProof`.
-- **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
+- **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate). A line whose name
   states a pre-release channel beside its product's (`Installation.Channel`, `core/productid.PreReleaseChannel` of the display name:
   "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds
   like the product's releases and may be built before a fix they carry. The gate refuses for it, in one place whatever step produced
@@ -1158,6 +1169,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **FORBID-3** Creating a "vulnerability" kind of incident.
 - **FORBID-4** Claiming affected or not affected when the version cannot be compared.
 - **FORBID-5** Another module writing `fnd_*`; others read through findings' Go API.
+- **FORBID-6** A second closing path: deciding "not affected" or closing a finding on data anywhere but the closing gate (M-3b).
 
 ## Events
 

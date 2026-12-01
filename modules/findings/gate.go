@@ -4,7 +4,18 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"time"
 )
+
+// The one closing gate (CONTRACT M-3a, "One closing gate"). This file is the only place that decides a pair is not affected or that a
+// finding the match no longer detects closes: Gate builds every Decision and is the only code that gives one the state not_affected;
+// gateGoneOf reads a finding's close from Gate's decision (or from an exit that is not data); goneTrigger and recheckTrigger build
+// the only triggers that close such a finding (TrGone) or keep a close made before the gate (TrRecheck); checkVerdictOf is the only
+// way a check of a vendor's document is settled "not affected". Everything else produces evidence (Proof, Blocker) and reads
+// decisions. TestClosingGate_OneCloser (closinggate_test.go) reads every source file of the module and fails when any other file
+// gives a Decision or a gate answer the state not_affected, builds a TrGone or TrRecheck trigger (the reporting window's exit in
+// window.go and the state machine itself in transition.go apart), settles a check "not affected", or returns the matcher's "not
+// affected" without the proofs the gate reads (Match.gate).
 
 // GateState is the gate's decision on one (installation, CVE) pair.
 type GateState uint8
@@ -304,4 +315,111 @@ func HeldWords(c GateCause) string {
 		why = "the CVE's affected list names only other products of the vendor, which does not prove this one is not affected"
 	}
 	return "The data no longer confirms this, and nothing proves it gone: " + why + ". It stays open until the data decides or you handle it."
+}
+
+// The closing gate's answers for a finding the match no longer detects (gateGone.would).
+const (
+	gateWouldExit        = "exit"         // a finding that went away for a reason other than data (removed, not installed)
+	gateWouldHeld        = "held"         // a finding the gate would keep: still listed, with its cause
+	gateWouldNotAffected = "not_affected" // the gate proves the pair not affected
+)
+
+// gateGone is the closing gate's answer for a finding the match no longer detects: via is how it went away (goneVia); would is exit
+// (a change on the device or a person's word: removed, not installed, a person's "Not this product", a person's answer or rejection of
+// the AI's reading a finding of the AI's rests on, or a version moved to one the gate proves not affected), not_affected (the gate
+// proves the pair not affected) or held (nothing proves it gone: the finding stays open, with cause).
+type gateGone struct {
+	device, line, cve, via, would, cause, producer string
+	exploited                                      bool
+	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy), the held event's note; ""
+	// otherwise
+	why string
+}
+
+// closes says the finding closes: an exit, or the gate's proof that the pair is not affected. Anything else holds it.
+func (g gateGone) closes() bool {
+	return g.would == gateWouldExit || g.would == gateWouldNotAffected
+}
+
+// gateGoneOf is the gate's answer for finding f of device a that the match no longer detects and goneVia says went away through via
+// (personSaid: a person's word about the pair, not the version, made it go: their "Not this product", or their answer or rejection of
+// the AI's reading the finding rests on), from what the steps of its pair state (gateStepsOf; winList: the device's whole list of
+// entries, from which a Windows build's month is read). A person's correction of the version is not such a word: the gate decides what
+// the corrected version means, as for a source's newer reading. A finding the AI's reading opened that went another way (the version
+// moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
+// identity rule is not a proof about this product: held. Rows that name only other products (othersNamed) are held too, why naming
+// them. Only Gate's decision not_affected (gateAsk) closes on data.
+func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, now time.Time) gateGone {
+	v, ok := vulns[f.CVE]
+	if !ok {
+		v = Vuln{CVE: f.CVE}
+	}
+	g := gateGone{device: a.ID, line: f.SoftwareID, cve: f.CVE, via: string(via), exploited: v.exploited()}
+	if via == ViaNotInstalled || via == ViaSoftwareRemoved || personSaid {
+		g.would = gateWouldExit
+		return g
+	}
+	l, found := lines[f.SoftwareID]
+	if !found || !ok {
+		g.would, g.cause, g.producer = gateWouldHeld, string(CauseNoProof), prodGoneNoLine
+		return g
+	}
+	gs := gateStepsOf(a, v, winList, f.SoftwareID, now)
+	d, _, producer := gateAsk(a, l.sw, rowInfo(l.sw, a), v, gs)
+	g.producer, g.cause = producer, string(d.Cause)
+	switch {
+	case d.State == GateNotAffected && via == ViaVersionMoved:
+		g.would = gateWouldExit
+	case d.State == GateNotAffected:
+		g.would = gateWouldNotAffected
+	default:
+		g.would, g.cause = gateWouldHeld, string(cmp.Or(d.Cause, CauseNoProof))
+		if d.Cause == CauseOthersNamed {
+			g.why = othersNamedWhy(v, gs[0].named, clean(l.sw.Display))
+		}
+	}
+	return g
+}
+
+// goneTrigger is the one trigger that closes a finding the match no longer detects: TrGone the way how says it went away (goneVia),
+// with Vedette's reason note, only when the gate's answer g closes it; else TrHeld with the gate's cause (the held event says which
+// products the rows name, others_named). saidBy is the person whose answer on the AI's reading (or rejection of it) ended the finding
+// ("" when none): a data_corrected close no person made is then theirs, like their "Not this product", not Vedette's.
+func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Trigger {
+	if !g.closes() {
+		return Trigger{Kind: TrHeld, At: now, Cause: GateCause(cmp.Or(g.cause, string(CauseNoProof))), Note: clipBytes(oneLine(g.why, 500), 500)}
+	}
+	tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected, Note: note}
+	if saidBy != "" && how.via == ViaDataCorrected && how.by == "" {
+		tr.Actor, tr.Corrected = saidBy, true
+	}
+	return tr
+}
+
+// recheckTrigger is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
+// (Evidence.Recheck), in a pass that reads its CVE: a pair still on a line of the device that the gate does not prove not affected
+// opens again, held by the gate's cause; one the gate proves, or whose line is gone, stays closed (TrRecheck with no cause). A finding
+// on no line (a safe check's hit, an OS the device states without a line) stays closed as it was. personSaid: a person's word on the
+// AI's reading the finding rested on ended it (an exit).
+func recheckTrigger(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, personSaid bool, now time.Time) Trigger {
+	var cause GateCause
+	if _, ok := lines[f.SoftwareID]; ok && f.SoftwareID != "" {
+		if g := gateGoneOf(a, lines, vulns, winList, f, ViaDataCorrected, personSaid, now); !g.closes() {
+			cause = GateCause(cmp.Or(g.cause, string(CauseNoProof)))
+		}
+	}
+	return Trigger{Kind: TrRecheck, At: now, Cause: cause}
+}
+
+// checkVerdictOf is a check's verdict from Gate's decision d on the statuses of a vendor's document read at url (csafvex.go): affected
+// or not affected with the statement it rests on; ok is false when the gate decides nothing. The only way a check of the box's own is
+// settled "not affected" (Check.Settled).
+func checkVerdictOf(d Decision, url string) (v advisoryVerdict, ok bool) {
+	switch d.State {
+	case GateAffected:
+		return advisoryVerdict{verdict: VerdictAffected, quote: d.By.Quote, url: url}, true
+	case GateNotAffected:
+		return advisoryVerdict{verdict: VerdictNotAffected, quote: d.By.Quote, url: url}, true
+	}
+	return advisoryVerdict{}, false
 }

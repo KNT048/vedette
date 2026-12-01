@@ -3,11 +3,14 @@ package findings
 import (
 	"crypto/rand"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
 )
 
 // The shared research feed with a synthetic product (Quillfeather Mail, quillWorld): one box researches the 115 line and shares the
@@ -77,13 +80,13 @@ func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 	for k := range sub.Items[0] {
 		keys = append(keys, k)
 	}
-	if len(keys) != 17 {
-		t.Errorf("item fields %v: want exactly the 17 of the schema", keys)
+	if len(keys) != 18 {
+		t.Errorf("item fields %v: want exactly the 18 of the schema", keys)
 	}
 	it := items[0]
 	if it.Product.CPE != "cpe:2.3:a:quillfeather:mail" || it.Model != "claude-haiku" || it.Line != "115" || it.AppliesTo != communityfeed.AppliesRanges ||
 		len(it.Ranges) != 1 || it.Ranges[0] != (communityfeed.Range{Introduced: "115.0", Fixed: "115.12"}) || it.RecordModified != "2026-11-20T08:59:00Z" ||
-		it.URL != quillSA || it.QuoteCheck != communityfeed.QuoteTool || it.Reason != communityfeed.ReasonStatedRange {
+		it.URL != quillSA || it.QuoteCheck != communityfeed.QuoteTool || it.Reason != communityfeed.ReasonStatedRange || it.Scheme != communityfeed.SchemeDotted {
 		t.Errorf("item %+v", it)
 	}
 }
@@ -215,5 +218,197 @@ func TestCommunity_ARecordUnchangedSinceTheResearchKeepsTheItemUsable(t *testing
 	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
 	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
 		t.Errorf("applied %d (%v), want the item used", n, err)
+	}
+}
+
+// An item whose bounds are written in a scheme this box does not read the product's versions by is never compared: the line is
+// researched here.
+func TestCommunity_AnItemInAnotherSchemeIsNotRead(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a)
+	item.Scheme = "vmware-esxi/1"
+	b, fc := quillWorld(t, "115.3.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-1", quillModified
+	fc.records[cveQuill] = rec
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 0 {
+		t.Errorf("applied %d (%v), want the item skipped", n, err)
+	}
+	runCheck(t, b)
+	if len(fc.research) != 1 {
+		t.Errorf("%d AI calls, want the line researched here", len(fc.research))
+	}
+}
+
+// questionWorld is possibleWorld after one check, every record's dateUpdated known: ESXi 8.0 (two hosts) with two CVEs the AI could not
+// settle, DSM 7.2.1 with one whose page could not be read and one a person decides (an AI "not affected").
+func questionWorld(t *testing.T) (*env, *fakeChecker) {
+	t.Helper()
+	e, fc := possibleWorld(t)
+	runCheck(t, e)
+	fc.records = map[string]CVERecordText{}
+	for _, c := range []string{"CVE-2026-81001", "CVE-2026-81002", "CVE-2026-81003", "CVE-2026-82001", "CVE-2026-82002", "CVE-2026-82003"} {
+		fc.records[c] = CVERecordText{Description: "A flaw.", Modified: quillModified}
+	}
+	return e, fc
+}
+
+// A box shares the (CVE, product, line) it could not settle from public evidence, with the cause, one question per CVE, product and
+// line, and nothing of itself: every possible CVE whose cause is about the evidence is asked, none whose cause is about the box or a
+// person; no device, address, version or build is in the payload. A second call after the newest asks nothing more.
+func TestCommunity_QuestionsCarryTheEvidenceCauseAndNothingOfTheBox(t *testing.T) {
+	t.Parallel()
+	e, _ := possibleWorld(t)
+	if qs, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500); err != nil || len(qs) != 0 {
+		t.Fatalf("before any reading (the AI's reading still to come, about the box): %d questions %v", len(qs), err)
+	}
+	e, _ = questionWorld(t)
+	qs, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	if err != nil || newest.IsZero() {
+		t.Fatalf("%v (newest %v)", err, newest)
+	}
+	// the class: every possible CVE with an evidence cause is asked once; no other is
+	items, err := e.svc.possibleItems(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs := e.svc.ReadState(t.Context())
+	want, other := map[string]bool{}, map[string]bool{}
+	for _, it := range items {
+		if c := PossibleCause(it, rs); wireCauses[c] != "" {
+			want[it.CVE] = true
+		} else {
+			other[it.CVE] = true
+		}
+	}
+	got := map[string]bool{}
+	for _, q := range qs {
+		if got[q.CVE] {
+			t.Errorf("%s asked twice", q.CVE)
+		}
+		got[q.CVE] = true
+		if !want[q.CVE] {
+			t.Errorf("%s asked with cause %s, which is not about the evidence", q.CVE, q.Cause)
+		}
+		if q.Validate() != nil || q.RecordModified != "2026-11-20T08:59:00Z" || q.AskedAt != communityfeed.Day(newest) {
+			t.Errorf("question %+v", q)
+		}
+	}
+	for cve := range want {
+		if !got[cve] {
+			t.Errorf("%s has an evidence cause and was not asked", cve)
+		}
+	}
+	if len(want) < 3 || !other["CVE-2026-82002"] || got["CVE-2026-82002"] {
+		t.Fatalf("the world: asked %v, evidence causes %v, others %v", got, want, other)
+	}
+	dsm := qs[slices.IndexFunc(qs, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" })]
+	if dsm.Product.CPE != "cpe:2.3:o:synology:diskstation_manager" || dsm.Line != "7.2.1" || dsm.LineRule != communityfeed.LineRule ||
+		dsm.Cause != communityfeed.CauseAIUnsure {
+		t.Errorf("DSM question %+v", dsm)
+	}
+	for _, q := range qs { // ESXi's line 8.0 is the version a host states: never sent
+		if q.Product.CPE == "cpe:2.3:o:vmware:esxi" && q.Line != "" {
+			t.Errorf("ESXi question carries the installed version as its line: %+v", q)
+		}
+	}
+	c, _ := communityfeed.NewContributor(rand.Reader)
+	body, _, asked, dropped, err := communityfeed.Encode(c, "0.1.12", nil, qs)
+	if err != nil || len(asked) != len(qs) || dropped != 0 {
+		t.Fatalf("encode: %v (%d asked, %d dropped)", err, len(asked), dropped)
+	}
+	for _, secret := range []string{"nas-01", "esx-01", "esx-02", "fw-0", "192.0.2.", "7.2.1-69057-5", "24022510", "update_3", "DiskStation Manager",
+		"ana@example.com", "dsm.example", "synology.com"} {
+		if strings.Contains(string(body), secret) {
+			t.Errorf("the payload carries %q: %s", secret, body)
+		}
+	}
+	var sub struct {
+		Questions []map[string]any `json:"questions"`
+	}
+	if err := json.Unmarshal(body, &sub); err != nil || len(sub.Questions) != len(qs) {
+		t.Fatal(err)
+	}
+	for _, q := range sub.Questions {
+		if len(q) != 7 {
+			t.Errorf("question fields %v: want exactly the 7 of the schema", q)
+		}
+	}
+	if more, _, err := e.svc.SharedQuestions(t.Context(), newest, 500); err != nil || len(more) != 0 {
+		t.Errorf("asked again after the newest: %d %v", len(more), err)
+	}
+}
+
+// A question is not asked when the box does not know its record's dateUpdated, or when what the box tried was an older record.
+func TestCommunity_AQuestionNeedsTheRecordAsItIsNow(t *testing.T) {
+	t.Parallel()
+	e, fc := questionWorld(t)
+	fc.records["CVE-2026-82003"] = CVERecordText{Description: "A flaw."}
+	qs, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	if err != nil || slices.ContainsFunc(qs, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
+		t.Errorf("a record whose dateUpdated is unknown was asked about: %v", err)
+	}
+	e, fc = questionWorld(t)
+	before, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	for c, r := range fc.records { // a new record: each reading the box made is of an older one
+		r.Stamp = "stamp-2"
+		fc.records[c] = r
+	}
+	after, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	if len(before) < 3 || len(after) != 0 {
+		t.Errorf("asked %d questions on the record as it was and %d after it changed, want none until the box reads it again", len(before), len(after))
+	}
+}
+
+// When more questions qualify than the limit, the oldest go first and the next call starts after them: nothing is skipped.
+func TestCommunity_QuestionsOverTheLimitGoTheNextTime(t *testing.T) {
+	t.Parallel()
+	e, _ := questionWorld(t)
+	all, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	if err != nil || len(all) < 3 {
+		t.Fatalf("%d questions %v", len(all), err)
+	}
+	// the DSM check an hour later than the others
+	later := store.FormatTS(e.clock.Add(time.Hour))
+	e.exec(`UPDATE fnd_possible_check SET checked_at = '` + later + `' WHERE cve = 'CVE-2026-82003'`)
+	e.exec(`UPDATE fnd_line_statement SET asked_at = '` + later + `' WHERE cve = 'CVE-2026-82003'`)
+	first, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, len(all)-1)
+	if err != nil || len(first) != len(all)-1 || slices.ContainsFunc(first, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
+		t.Fatalf("first call: %+v %v", first, err)
+	}
+	rest, _, err := e.svc.SharedQuestions(t.Context(), newest, len(all)-1)
+	if err != nil || len(rest) != 1 || rest[0].CVE != "CVE-2026-82003" {
+		t.Errorf("second call: %+v %v", rest, err)
+	}
+}
+
+// The strict builder of a question: the line only when the product's scheme reads lines and it is no version installed here; a product
+// with no standard id or a record whose dateUpdated is unknown is not asked about.
+func TestCommunity_TheQuestionBuilder(t *testing.T) {
+	t.Parallel()
+	dsm := productid.Key("Synology", "DiskStation Manager")
+	rec := CVERecordText{Modified: quillModified}
+	at := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name, product, line string
+		rec                 CVERecordText
+		installed           map[string]bool
+		ok                  bool
+		wantLine            string
+	}{
+		{"a scheme's line", dsm, "7.2.1", rec, nil, true, "7.2.1"},
+		{"a line that is an installed version", dsm, "7.2.1", rec, map[string]bool{"7.2.1": true}, true, ""},
+		{"no scheme: the line is the version", productid.Key("Quillfeather", "Mail"), "115.9.0",
+			CVERecordText{Modified: quillModified, Rows: []RecordRow{{Vendor: "quillfeather", Product: "mail"}}}, nil, true, ""},
+		{"no standard id", productid.Key("Acme", "Thing"), "1.0", rec, nil, false, ""},
+		{"record date unknown", dsm, "7.2.1", CVERecordText{}, nil, false, ""},
+		{"no product", "", "", rec, nil, false, ""},
+	} {
+		q, ok := shareQuestion("CVE-2026-82003", c.product, c.line, communityfeed.CauseVendorSilent, at, c.rec, c.installed)
+		if ok != c.ok || ok && (q.Line != c.wantLine || q.Validate() != nil || q.AskedAt != "2026-11-28" || q.Cause != communityfeed.CauseVendorSilent) {
+			t.Errorf("%s: %+v %v", c.name, q, ok)
+		}
 	}
 }

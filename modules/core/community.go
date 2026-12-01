@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -30,10 +31,11 @@ import (
 // The box side of the shared research feed (PRIVACY.md flow 17, S-CORE-4). Two daily runs, both about products, never about the box:
 //
 //   - share: at most once a day, the research readings findings may share (findings.SharedReadings: product facts with a checked
-//     quote) go to the relay the administrator set, as one vedette.research.v1 submission (communityfeed) under a random contributor id
-//     that rotates on the first of each month. No relay set (the default): nothing is sent. Off under Privacy: nothing is sent. A
-//     network error, a 5xx or a 429 is tried again the next day; items the relay rejects are dropped. One audit row per submission,
-//     with its counts only.
+//     quote) and the questions it could not settle from public evidence (findings.SharedQuestions: a CVE, a product's standard id, a
+//     release line and why) go to the relay the administrator set, as one vedette.research.v1 submission (communityfeed) under a random
+//     contributor id that rotates on the first of each month. No relay set (the default): nothing is sent. Off under Privacy: nothing is
+//     sent. A network error, a 5xx or a 429 is tried again the next day; items the relay rejects are dropped. One audit row per
+//     submission, with its counts only.
 //   - feed: the signed feed (research.json and its minisign signature, release assets of the feed repository) is downloaded, its
 //     signature checked with the release keys over communityfeed.FeedStatement, and handed to findings, which reads the due lines it
 //     covers. An older feed than the one seen is refused. Off under Privacy: findings holds no feed.
@@ -60,9 +62,10 @@ const (
 	SubmitFailed  = "failed"  // another answer (a wrong address): tried again the next day
 )
 
-// CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings it may share and the feed it applies.
+// CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings and questions it may share and the feed it applies.
 type CommunitySource interface {
 	SharedReadings(ctx context.Context, since time.Time, limit int) ([]communityfeed.Item, time.Time, error)
+	SharedQuestions(ctx context.Context, since time.Time, limit int) ([]communityfeed.Question, time.Time, error)
 	SetCommunityFeed(ctx context.Context, version string, items []communityfeed.FeedItem) int
 	ApplyCommunity(ctx context.Context) (int, error)
 }
@@ -72,6 +75,7 @@ type communityState struct {
 	Contributor string        `json:"contributor,omitempty"`
 	Month       string        `json:"month,omitempty"`
 	SentUpTo    time.Time     `json:"sent_up_to,omitzero"`    // the asked time of the newest reading already sent or dropped
+	AskedUpTo   time.Time     `json:"asked_up_to,omitzero"`   // the time tried of the newest question already sent or dropped
 	LastAttempt time.Time     `json:"last_attempt,omitzero"`  // the last submission, whatever its answer
 	Last        *submitRecord `json:"last,omitempty"`         // the last submission's outcome
 	Feed        *feedRecord   `json:"feed,omitempty"`         // the last feed download
@@ -79,12 +83,13 @@ type communityState struct {
 }
 
 type submitRecord struct {
-	At       time.Time `json:"at"`
-	Status   string    `json:"status"`
-	Items    int       `json:"items"`
-	Accepted int       `json:"accepted"`
-	Rejected int       `json:"rejected"`
-	Message  string    `json:"message,omitempty"`
+	At        time.Time `json:"at"`
+	Status    string    `json:"status"`
+	Items     int       `json:"items"`
+	Questions int       `json:"questions"`
+	Accepted  int       `json:"accepted"`
+	Rejected  int       `json:"rejected"`
+	Message   string    `json:"message,omitempty"`
 }
 
 type feedRecord struct {
@@ -269,25 +274,40 @@ func (m *Community) Share(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	body, sent, _, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items, nil)
+	questions, newestQ, err := m.c.Source.SharedQuestions(ctx, s.AskedUpTo, communityfeed.MaxQuestions)
 	if err != nil {
 		return err
 	}
-	if len(sent) == 0 { // nothing that qualifies: the readings looked at are not looked at again
+	body, sent, asked, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items, questions)
+	if err != nil {
+		return err
+	}
+	// a question left out only for the body's size goes again the next day; one that is not well formed never does
+	allAsked := len(asked) == len(slices.DeleteFunc(slices.Clone(questions), func(q communityfeed.Question) bool { return q.Validate() != nil }))
+	if len(sent) == 0 && len(asked) == 0 { // nothing that qualifies: what was looked at is not looked at again
+		moved := false
 		if newest.After(s.SentUpTo) {
-			s.SentUpTo = newest
+			s.SentUpTo, moved = newest, true
+		}
+		if newestQ.After(s.AskedUpTo) && allAsked {
+			s.AskedUpTo, moved = newestQ, true
+		}
+		if moved {
 			return m.save(ctx, s, nil)
 		}
 		return nil
 	}
-	rec := m.post(ctx, relay+"/v1/submit", body, len(sent))
-	rec.At, rec.Items = now, len(sent)
+	rec := m.post(ctx, relay+"/v1/submit", body, len(sent)+len(asked))
+	rec.At, rec.Items, rec.Questions = now, len(sent), len(asked)
 	s.LastAttempt, s.Last = now, &rec
-	if rec.Status == SubmitSent || rec.Status == SubmitRefused {
-		s.SentUpTo = newest // sent, or refused as a whole: never sent again
+	if rec.Status == SubmitSent || rec.Status == SubmitRefused { // sent, or refused as a whole: never sent again
+		s.SentUpTo = later(s.SentUpTo, newest)
+		if allAsked {
+			s.AskedUpTo = later(s.AskedUpTo, newestQ)
+		}
 	}
 	entry := audit.Entry{User: "system", Action: "privacy.community_submit", Target: "shared research",
-		Detail: fmt.Sprintf("%s: %d items, %d accepted, %d rejected", rec.Status, rec.Items, rec.Accepted, rec.Rejected)}
+		Detail: fmt.Sprintf("%s: %d items, %d questions, %d accepted, %d rejected", rec.Status, rec.Items, rec.Questions, rec.Accepted, rec.Rejected)}
 	if err := m.save(ctx, s, &entry); err != nil {
 		return err
 	}
@@ -297,7 +317,7 @@ func (m *Community) Share(ctx context.Context) error {
 	return nil
 }
 
-// post sends one submission and reads the answer.
+// post sends one submission (n items and questions) and reads the answer.
 func (m *Community) post(ctx context.Context, target string, body []byte, n int) submitRecord {
 	ctx, cancel := context.WithTimeout(ctx, relayTimeout)
 	defer cancel()
@@ -471,8 +491,8 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 	return v, nil
 }
 
-// CommunityExample is the submission shown before anything is sent (first-run setup and Privacy): one item with the shape and the
-// fields a real one has, of a well-known public CVE, and a contributor id that is not this box's.
+// CommunityExample is the submission shown before anything is sent (first-run setup and Privacy): one item and one question with the
+// shape and the fields real ones have, of well-known public CVEs, and a contributor id that is not this box's.
 func CommunityExample() communityfeed.Submission {
 	return communityfeed.Submission{Schema: communityfeed.Schema, Contributor: "c-abcdefghijklmnopqrstuv", BoxVersion: "0.1.12", Items: []communityfeed.Item{{
 		CVE: "CVE-2014-6278", Product: communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash"}, Line: "4.3", Verdict: communityfeed.VerdictFixed,
@@ -480,6 +500,9 @@ func CommunityExample() communityfeed.Submission {
 		URL: "https://bugzilla.redhat.com/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
 		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3.30"}},
 		AppliesTo: communityfeed.AppliesRanges, Reason: communityfeed.ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28",
-		LineRule: communityfeed.LineRule,
+		LineRule: communityfeed.LineRule, Scheme: communityfeed.SchemeDotted,
+	}}, Questions: []communityfeed.Question{{
+		CVE: "CVE-2023-4966", Product: communityfeed.Product{CPE: "cpe:2.3:a:citrix:netscaler_application_delivery_controller"}, Line: "13.1",
+		LineRule: communityfeed.LineRule, Cause: communityfeed.CausePageUnreadable, RecordModified: "2026-11-21T14:02:00Z", AskedAt: "2026-11-28",
 	}}}
 }

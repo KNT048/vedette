@@ -17319,7 +17319,8 @@ func (s *CoreGetCorePrivacyOK) SetUpdateCheck(val bool) {
 }
 
 type CoreGetCorePrivacyOKCommunity struct {
-	// An example submission with every field a real one has (no data of this box).
+	// An example submission with every field a real one has, one item and one question (no data of this
+	// box).
 	Example CoreGetCorePrivacyOKCommunityExample `json:"example"`
 	// Receive the signed shared feed.
 	Feed           bool                                           `json:"feed"`
@@ -17403,7 +17404,8 @@ func (s *CoreGetCorePrivacyOKCommunity) SetShare(val bool) {
 	s.Share = val
 }
 
-// An example submission with every field a real one has (no data of this box).
+// An example submission with every field a real one has, one item and one question (no data of this
+// box).
 type CoreGetCorePrivacyOKCommunityExample map[string]jx.Raw
 
 func (s *CoreGetCorePrivacyOKCommunityExample) init() CoreGetCorePrivacyOKCommunityExample {
@@ -17480,7 +17482,9 @@ type CoreGetCorePrivacyOKCommunityLastSubmission struct {
 	At       time.Time `json:"at"`
 	Items    int       `json:"items"`
 	Message  NilString `json:"message"`
-	Rejected int       `json:"rejected"`
+	// Questions the box could not settle from public evidence, sent with the items.
+	Questions int `json:"questions"`
+	Rejected  int `json:"rejected"`
 	// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
 	// the relay refused it as not well formed, its items dropped; failed: another answer (check the
 	// address), tried again the next day.
@@ -17505,6 +17509,11 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetItems() int {
 // GetMessage returns the value of Message.
 func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetMessage() NilString {
 	return s.Message
+}
+
+// GetQuestions returns the value of Questions.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetQuestions() int {
+	return s.Questions
 }
 
 // GetRejected returns the value of Rejected.
@@ -17535,6 +17544,11 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetItems(val int) {
 // SetMessage sets the value of Message.
 func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetMessage(val NilString) {
 	s.Message = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetQuestions(val int) {
+	s.Questions = val
 }
 
 // SetRejected sets the value of Rejected.
@@ -22631,7 +22645,8 @@ func (s *CorePatchCorePrivacyOK) SetUpdateCheck(val bool) {
 }
 
 type CorePatchCorePrivacyOKCommunity struct {
-	// An example submission with every field a real one has (no data of this box).
+	// An example submission with every field a real one has, one item and one question (no data of this
+	// box).
 	Example CorePatchCorePrivacyOKCommunityExample `json:"example"`
 	// Receive the signed shared feed.
 	Feed           bool                                             `json:"feed"`
@@ -22715,7 +22730,8 @@ func (s *CorePatchCorePrivacyOKCommunity) SetShare(val bool) {
 	s.Share = val
 }
 
-// An example submission with every field a real one has (no data of this box).
+// An example submission with every field a real one has, one item and one question (no data of this
+// box).
 type CorePatchCorePrivacyOKCommunityExample map[string]jx.Raw
 
 func (s *CorePatchCorePrivacyOKCommunityExample) init() CorePatchCorePrivacyOKCommunityExample {
@@ -22792,7 +22808,9 @@ type CorePatchCorePrivacyOKCommunityLastSubmission struct {
 	At       time.Time `json:"at"`
 	Items    int       `json:"items"`
 	Message  NilString `json:"message"`
-	Rejected int       `json:"rejected"`
+	// Questions the box could not settle from public evidence, sent with the items.
+	Questions int `json:"questions"`
+	Rejected  int `json:"rejected"`
 	// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
 	// the relay refused it as not well formed, its items dropped; failed: another answer (check the
 	// address), tried again the next day.
@@ -22817,6 +22835,11 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetItems() int {
 // GetMessage returns the value of Message.
 func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetMessage() NilString {
 	return s.Message
+}
+
+// GetQuestions returns the value of Questions.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetQuestions() int {
+	return s.Questions
 }
 
 // GetRejected returns the value of Rejected.
@@ -22847,6 +22870,11 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetItems(val int) {
 // SetMessage sets the value of Message.
 func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetMessage(val NilString) {
 	s.Message = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetQuestions(val int) {
+	s.Questions = val
 }
 
 // SetRejected sets the value of Rejected.

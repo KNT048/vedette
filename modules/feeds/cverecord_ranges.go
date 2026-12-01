@@ -80,13 +80,14 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 	stated := 0                   // the rows kept as the vendor states them, at most recordMaxStated a record
 	lost := map[ProductKey]bool{} // the products an entry of which the reader could not keep (lostKey)
 	allLost := false              // an entry or a container the reader could not keep names no product it can tell
+	lostIn := map[string]bool{}   // the containers (by origin) such an entry or container is in (markUnread)
 	conv := func(origin string, list []cnaAffected, fallback string) {
 		if len(list) == 0 {
 			return
 		}
 		if len(list) > recordMaxEntries {
 			skipped++
-			allLost = true
+			allLost, lostIn[origin] = true, true
 			return
 		}
 		var groups []*recordGroup
@@ -106,7 +107,9 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 			}
 			part, vendor, product, cpe, ok := entryIdentity(a, fallback)
 			if !ok {
-				allLost = allLost || len(a.Versions) > 0 || cnaDefault(a.DefaultStatus) == DefaultAffected // a statement about a product it cannot tell
+				if len(a.Versions) > 0 || cnaDefault(a.DefaultStatus) == DefaultAffected { // a statement about a product it cannot tell
+					allLost, lostIn[origin] = true, true
+				}
 				continue
 			}
 			key := [3]string{part, vendor, product}
@@ -221,7 +224,7 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 	for _, a := range adps {
 		conv(OriginADP, a.Affected, "")
 	}
-	return markUnread(markLost(rows, lost, allLost), allLost), skipped, statedDropped
+	return markUnread(markLost(rows, lost, allLost), lostIn), skipped, statedDropped
 }
 
 // lostKey names a product the same way whether an entry names it by its CPE ("acme", "meeting_app") or by its own words ("Acme",
@@ -242,19 +245,20 @@ func affectedVersion(v cnaVersion) bool {
 	return strings.EqualFold(strings.TrimSpace(v.Status), "affected")
 }
 
-// markUnread marks the rows kept in a vendor's notation when all is true (an entry or container names a product the reader cannot tell,
-// recordRanges), as markLost marks the generic ones: none states the unlisted versions unaffected any more, and each product gets one
-// unread row (UnreadNotation). A product's own left-out versions are statedRows' partial (every such product is in recordRanges' lost,
-// which only marks generic rows).
-func markUnread(rows []Range, all bool) []Range {
-	if !all {
+// markUnread marks the rows kept in a vendor's notation of the containers in lostIn (by origin: an entry or the container names a product
+// the reader cannot tell, recordRanges), as markLost marks the generic ones: none states the unlisted versions unaffected any more, and
+// each product gets one unread row (UnreadNotation). Only the container's own rows: a third party's entry (an ADP's, Red Hat's written
+// with a CPE 2.2 name) does not make the CNA's list less than the vendor's whole word, which is what a list read as complete rests on. A
+// product's own left-out versions are statedRows' partial (every such product is in recordRanges' lost, which only marks generic rows).
+func markUnread(rows []Range, lostIn map[string]bool) []Range {
+	if len(lostIn) == 0 {
 		return rows
 	}
 	marked := map[[3]string]bool{}
 	n := len(rows)
 	for i := range n {
 		r := rows[i]
-		if r.Origin == OriginNVD || r.Generic() || r.Unaffected() {
+		if !lostIn[r.Origin] || r.Generic() || r.Unaffected() {
 			continue
 		}
 		if r.DefaultStatus == DefaultUnaffected {

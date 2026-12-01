@@ -104,3 +104,41 @@ func TestParseCVERecord_AVersionTypeNeverNamesAMark(t *testing.T) {
 		}
 	}
 }
+
+// An entry the reader cannot tell the product of marks the vendor rows of its own container only: a third party's (an ADP's) entry,
+// such as Red Hat's written with a CPE 2.2 name, does not make the CNA's list less than the vendor's whole word, as the vendor's own
+// CNA's entry naming no product does.
+func TestParseCVERecord_AnUntoldEntryMarksItsOwnContainer(t *testing.T) {
+	t.Parallel()
+	cna := `{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"unaffected","versions":[{"version":"21.4","lessThan":"21.4R3-S5","status":"affected","versionType":"semver"}]}`
+	adp := `,"adp":[{"providerMetadata":{"orgId":"00000000-0000-0000-0000-000000000001","shortName":"redhat"},"affected":[` +
+		`{"vendor":"Red Hat","product":"Red Hat Enterprise Linux 8","cpes":["cpe:/o:redhat:enterprise_linux:8"],"packageName":"kernel","defaultStatus":"affected"}]}]`
+	record := func(cnaEntries, extra string) []byte {
+		return []byte(`{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"CVE-2026-1000","state":"PUBLISHED","assignerShortName":"juniper",` +
+			`"datePublished":"2026-11-01T10:00:00.000Z","dateUpdated":"2026-11-01T12:00:00.000Z"},"containers":{"cna":{"affected":[` + cnaEntries + `]}` + extra + `}}`)
+	}
+	for _, c := range []struct {
+		name   string
+		data   []byte
+		marked bool
+	}{
+		{"an ADP entry of a CPE 2.2 name", record(cna, adp), false},
+		{"a CNA entry naming no product", record(cna+`,{"vendor":"n/a","product":"n/a","defaultStatus":"unaffected","versions":[{"version":"23.2","lessThan":"23.2R2","status":"affected"}]}`, ""), true},
+	} {
+		got, err := ParseCVERecord(c.data, "CVE-2026-1000")
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		told, unread := false, false
+		for _, r := range got.Ranges {
+			if r.Origin != OriginCNA || r.Generic() || r.Unaffected() {
+				continue
+			}
+			told = told || r.DefaultStatus == DefaultUnaffected
+			unread = unread || r.Unread()
+		}
+		if told == c.marked || unread != c.marked {
+			t.Errorf("%s: the CNA's rows state the rest unaffected %v, an unread row %v; want %v, %v (%+v)", c.name, told, unread, !c.marked, c.marked, vendorSpans(got.Ranges))
+		}
+	}
+}

@@ -204,8 +204,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   models than it keeps or a model name it cannot store, also for an entry whose every release is affected but those it lists; a bound
   it cannot store; both lessThan and lessThanOrEqual; more versions than it reads; an affected version that names none, "unspecified",
   "n/a", "0" or empty; a version or a change of a status other than affected or unaffected; a git commit names no release and is not
-  counted), or whose record has an entry or container naming a product the reader cannot tell (every product then, `markUnread`, as
-  `markLost` does for generic rows), keeps its other rows without a `defaultStatus` "unaffected", beside one row that states no
+  counted), or whose record has an entry or container naming a product the reader cannot tell in the same container (every product of that
+  container then, `markUnread`, as `markLost` does for generic rows; a third party's entry, such as an ADP's written with a CPE 2.2
+  name, never marks the CNA's rows, whose list a complete reading rests on), keeps its other rows without a `defaultStatus` "unaffected", beside one row that states no
   version (`UnreadNotation`, `Range.Unread`; not shown in the brief). A record's `versionType` never names one of the reader's marks
   ("unaffected", "unread", "record-text" read as "text": `markWords`): the match reads it as an unread row of the product's scheme
   (findings `SchemedRange.Unread`), so neither the matcher nor the closing gate takes the rest as the vendor's whole word, and the gate

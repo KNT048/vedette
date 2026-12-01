@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/modules/findings"
 )
 
 // The shared vectors of the feed repository pin the relay and the aggregator together: every item gets the relay's verdict (expect),
@@ -18,10 +21,12 @@ func TestDecodeItem_SharedVectors(t *testing.T) {
 	}
 	var file struct {
 		Vectors []struct {
-			Name   string          `json:"name"`
-			Expect string          `json:"expect"`
-			Reason string          `json:"reason"`
-			Item   json.RawMessage `json:"item"`
+			Name             string          `json:"name"`
+			Expect           string          `json:"expect"`
+			Reason           string          `json:"reason"`
+			AggregatorExpect string          `json:"aggregator_expect"`
+			AggregatorReason string          `json:"aggregator_reason"`
+			Item             json.RawMessage `json:"item"`
 		} `json:"vectors"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
@@ -31,15 +36,70 @@ func TestDecodeItem_SharedVectors(t *testing.T) {
 		t.Fatalf("only %d vectors", len(file.Vectors))
 	}
 	for _, v := range file.Vectors {
-		_, err := decodeItem(v.Item)
-		switch {
-		case v.Expect == "accept" && err != nil:
-			t.Errorf("%s: rejected (%v), want accepted", v.Name, err)
-		case v.Expect == "reject" && err == nil:
-			t.Errorf("%s: accepted, want rejected", v.Name)
-		case v.Expect == "reject" && v.Reason != "" && err.Error() != v.Reason:
-			t.Errorf("%s: reason %q, want %q", v.Name, err.Error(), v.Reason)
+		_, err := decodeItem(v.Item, false)
+		expect, reason := v.Expect, v.Reason
+		if v.AggregatorExpect != "" { // the aggregator is stricter than the relay: a scheme it knows, bounds in canonical form
+			expect, reason = v.AggregatorExpect, v.AggregatorReason
 		}
+		checkVerdict(t, v.Name, expect, reason, err)
+	}
+}
+
+func checkVerdict(t *testing.T, name, expect, reason string, err error) {
+	t.Helper()
+	switch {
+	case expect == "accept" && err != nil:
+		t.Errorf("%s: rejected (%v), want accepted", name, err)
+	case expect == "reject" && err == nil:
+		t.Errorf("%s: accepted, want rejected", name)
+	case expect == "reject" && reason != "" && err.Error() != reason:
+		t.Errorf("%s: reason %q, want %q", name, err.Error(), reason)
+	}
+}
+
+// The shared question vectors: every question gets the relay's verdict and reason.
+func TestDecodeQuestion_SharedVectors(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join("testdata", "question-vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Vectors []struct {
+			Name     string          `json:"name"`
+			Expect   string          `json:"expect"`
+			Reason   string          `json:"reason"`
+			Question json.RawMessage `json:"question"`
+		} `json:"vectors"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Vectors) < 50 {
+		t.Fatalf("only %d vectors", len(file.Vectors))
+	}
+	for _, v := range file.Vectors {
+		_, err := decodeQuestion(v.Question)
+		checkVerdict(t, v.Name, v.Expect, v.Reason, err)
+	}
+}
+
+// A quote a person checked is the maintainer's alone: refused from a box's submission (as the relay refuses it), read from the
+// maintainer's own files.
+func TestDecodeItem_PersonOnlyFromTheMaintainer(t *testing.T) {
+	t.Parallel()
+	it := testItem()
+	it.QuoteCheck = communityfeed.QuotePerson
+	raw := json.RawMessage(itemJSON(t, it))
+	if _, err := decodeItem(raw, false); err == nil || err.Error() != "quote_check" {
+		t.Errorf("from a box: %v, want quote_check", err)
+	}
+	if _, err := decodeItem(raw, true); err != nil {
+		t.Errorf("from the maintainer: %v", err)
+	}
+	it.Basis = "guess"
+	if _, err := decodeItem(json.RawMessage(itemJSON(t, it)), false); err == nil || err.Error() != "basis" {
+		t.Errorf("an earlier failing field: %v, want basis", err) // the relay reports the first field that fails
 	}
 }
 
@@ -67,7 +127,7 @@ func TestReadSubmissions_StrictAndNeverFatal(t *testing.T) {
 	for name, body := range files {
 		writeText(t, filepath.Join(dir, name), body)
 	}
-	subs, err := readSubmissions(dir)
+	subs, err := readSubmissions(dir, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,5 +165,52 @@ func TestReadSubmissions_StrictAndNeverFatal(t *testing.T) {
 	}
 	if subs.badFiles != 9 {
 		t.Errorf("bad files = %d, want 9", subs.badFiles)
+	}
+}
+
+// The canonical form of a version bound in each scheme (communityfeed.CanonicalVersion), from the shared vectors: a canonical form is
+// its own canonical form, and in the generic scheme it is the same place in the box's own order of versions as what it was written
+// from (findings.CompareVersions): canonicalising never moves a bound.
+func TestCanonicalVersion_SharedVectors(t *testing.T) {
+	t.Parallel()
+	data, err := os.ReadFile(filepath.Join("testdata", "version-vectors.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Vectors []struct {
+			Name      string  `json:"name"`
+			Scheme    string  `json:"scheme"`
+			In        string  `json:"in"`
+			Canonical *string `json:"canonical"`
+		} `json:"vectors"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range file.Vectors {
+		got, ok := communityfeed.CanonicalVersion(v.Scheme, v.In)
+		switch {
+		case v.Canonical == nil && ok:
+			t.Errorf("%s: %s %q is canonical as %q, want not canonical", v.Name, v.Scheme, v.In, got)
+			continue
+		case v.Canonical == nil:
+			continue
+		case !ok || got != *v.Canonical:
+			t.Errorf("%s: %s %q = %q, %v; want %q", v.Name, v.Scheme, v.In, got, ok, *v.Canonical)
+			continue
+		}
+		if again, ok := communityfeed.CanonicalVersion(v.Scheme, got); !ok || again != got {
+			t.Errorf("%s: the canonical %q is not its own canonical form (%q, %v)", v.Name, got, again, ok)
+		}
+		if v.Scheme != communityfeed.SchemeDotted {
+			continue
+		}
+		if _, ok := findings.CompareVersions(got, got); !ok {
+			t.Errorf("%s: the box cannot order the canonical %q", v.Name, got)
+		}
+		if c, ok := findings.CompareVersions(v.In, got); ok && c != 0 {
+			t.Errorf("%s: %q and its canonical %q are %d apart in the box's order", v.Name, v.In, got, c)
+		}
 	}
 }

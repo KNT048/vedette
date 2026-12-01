@@ -16274,6 +16274,12 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "questions": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Questions the box could not settle from public evidence, sent with the items"
+                                },
                                 "accepted": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -16295,6 +16301,7 @@
                                 "at",
                                 "status",
                                 "items",
+                                "questions",
                                 "accepted",
                                 "rejected",
                                 "message"
@@ -16374,7 +16381,7 @@
                             "type": "string"
                           },
                           "additionalProperties": {},
-                          "description": "An example submission with every field a real one has (no data of this box)"
+                          "description": "An example submission with every field a real one has, one item and one question (no data of this box)"
                         }
                       },
                       "required": [
@@ -16574,6 +16581,12 @@
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
                                 },
+                                "questions": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Questions the box could not settle from public evidence, sent with the items"
+                                },
                                 "accepted": {
                                   "type": "integer",
                                   "minimum": -9007199254740991,
@@ -16595,6 +16608,7 @@
                                 "at",
                                 "status",
                                 "items",
+                                "questions",
                                 "accepted",
                                 "rejected",
                                 "message"
@@ -16674,7 +16688,7 @@
                             "type": "string"
                           },
                           "additionalProperties": {},
-                          "description": "An example submission with every field a real one has (no data of this box)"
+                          "description": "An example submission with every field a real one has, one item and one question (no data of this box)"
                         }
                       },
                       "required": [
@@ -53784,9 +53798,10 @@
                                                 "digest",
                                                 "live",
                                                 "not_found",
-                                                "none"
+                                                "none",
+                                                "person"
                                               ],
-                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                             },
                                             "tokens": {
                                               "type": "integer",
@@ -55305,9 +55320,10 @@
                                                 "digest",
                                                 "live",
                                                 "not_found",
-                                                "none"
+                                                "none",
+                                                "person"
                                               ],
-                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                             },
                                             "tokens": {
                                               "type": "integer",
@@ -56847,9 +56863,10 @@
                                                 "digest",
                                                 "live",
                                                 "not_found",
-                                                "none"
+                                                "none",
+                                                "person"
                                               ],
-                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                             },
                                             "tokens": {
                                               "type": "integer",
@@ -58369,9 +58386,10 @@
                                                 "digest",
                                                 "live",
                                                 "not_found",
-                                                "none"
+                                                "none",
+                                                "person"
                                               ],
-                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                              "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                             },
                                             "tokens": {
                                               "type": "integer",
@@ -59276,9 +59294,10 @@
                                                       "digest",
                                                       "live",
                                                       "not_found",
-                                                      "none"
+                                                      "none",
+                                                      "person"
                                                     ],
-                                                    "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                                    "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                                   },
                                                   "tokens": {
                                                     "type": "integer",
@@ -65343,9 +65362,10 @@
                                                       "digest",
                                                       "live",
                                                       "not_found",
-                                                      "none"
+                                                      "none",
+                                                      "person"
                                                     ],
-                                                    "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                                    "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                                   },
                                                   "tokens": {
                                                     "type": "integer",
@@ -67605,9 +67625,10 @@
                                                       "digest",
                                                       "live",
                                                       "not_found",
-                                                      "none"
+                                                      "none",
+                                                      "person"
                                                     ],
-                                                    "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)"
+                                                    "description": "Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then the host is null and the quote reads \"found in the CVE record\", never the page the AI cited), live (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote), person (a reading from the shared research feed whose quote the feed's maintainer read on the page by eye, a page no program can read)"
                                                   },
                                                   "tokens": {
                                                     "type": "integer",

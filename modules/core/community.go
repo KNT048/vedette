@@ -30,10 +30,11 @@ import (
 // The box side of the shared research feed (PRIVACY.md flow 17, S-CORE-4). Two daily runs, both about products, never about the box:
 //
 //   - share: at most once a day, the research readings findings may share (findings.SharedReadings: product facts with a checked
-//     quote) go to the relay the administrator set, as one vedette.research.v1 submission (communityfeed) under a random contributor id
-//     that rotates on the first of each month. No relay set (the default): nothing is sent. Off under Privacy: nothing is sent. A
-//     network error, a 5xx or a 429 is tried again the next day; items the relay rejects are dropped. One audit row per submission,
-//     with its counts only.
+//     quote) and the questions it could not settle from public evidence (findings.SharedQuestions: a CVE, a product's standard id, a
+//     release line and why) go to the relay the administrator set, as one vedette.research.v1 submission (communityfeed) under a random
+//     contributor id that rotates on the first of each month. No relay set (the default): nothing is sent. Off under Privacy: nothing is
+//     sent. A network error, a 5xx or a 429 is tried again the next day; items the relay rejects are dropped. One audit row per
+//     submission, with its counts only.
 //   - feed: the signed feed (research.json and its minisign signature, release assets of the feed repository) is downloaded, its
 //     signature checked with the release keys over communityfeed.FeedStatement, and handed to findings, which reads the due lines it
 //     covers. An older feed than the one seen is refused. Off under Privacy: findings holds no feed.
@@ -60,31 +61,37 @@ const (
 	SubmitFailed  = "failed"  // another answer (a wrong address): tried again the next day
 )
 
-// CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings it may share and the feed it applies.
+// CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings and questions it may share and the feed it applies.
 type CommunitySource interface {
-	SharedReadings(ctx context.Context, since time.Time, limit int) ([]communityfeed.Item, time.Time, error)
+	// SharedReadings and SharedQuestions: after since, in the order of their marks, with the mark of each and the mark of the last
+	// entry looked at.
+	SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Item, []communityfeed.Mark, communityfeed.Mark, error)
+	SharedQuestions(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Question, []communityfeed.Mark, communityfeed.Mark, error)
 	SetCommunityFeed(ctx context.Context, version string, items []communityfeed.FeedItem) int
 	ApplyCommunity(ctx context.Context) (int, error)
 }
 
 // communityState is the JSON of keyCommunity.
 type communityState struct {
-	Contributor string        `json:"contributor,omitempty"`
-	Month       string        `json:"month,omitempty"`
-	SentUpTo    time.Time     `json:"sent_up_to,omitzero"`    // the asked time of the newest reading already sent or dropped
-	LastAttempt time.Time     `json:"last_attempt,omitzero"`  // the last submission, whatever its answer
-	Last        *submitRecord `json:"last,omitempty"`         // the last submission's outcome
-	Feed        *feedRecord   `json:"feed,omitempty"`         // the last feed download
-	FeedVersion string        `json:"feed_version,omitempty"` // the newest feed version applied: an older one is refused
+	Contributor string             `json:"contributor,omitempty"`
+	Month       string             `json:"month,omitempty"`
+	SentUpTo    time.Time          `json:"sent_up_to,omitzero"`    // an older box's start of the readings (a time alone): read as SentMark
+	SentMark    communityfeed.Mark `json:"sent_mark,omitzero"`     // the mark of the last reading already sent or dropped
+	AskedMark   communityfeed.Mark `json:"asked_mark,omitzero"`    // the mark of the last question already sent or dropped
+	LastAttempt time.Time          `json:"last_attempt,omitzero"`  // the last submission, whatever its answer
+	Last        *submitRecord      `json:"last,omitempty"`         // the last submission's outcome
+	Feed        *feedRecord        `json:"feed,omitempty"`         // the last feed download
+	FeedVersion string             `json:"feed_version,omitempty"` // the newest feed version applied: an older one is refused
 }
 
 type submitRecord struct {
-	At       time.Time `json:"at"`
-	Status   string    `json:"status"`
-	Items    int       `json:"items"`
-	Accepted int       `json:"accepted"`
-	Rejected int       `json:"rejected"`
-	Message  string    `json:"message,omitempty"`
+	At        time.Time `json:"at"`
+	Status    string    `json:"status"`
+	Items     int       `json:"items"`
+	Questions int       `json:"questions"`
+	Accepted  int       `json:"accepted"`
+	Rejected  int       `json:"rejected"`
+	Message   string    `json:"message,omitempty"`
 }
 
 type feedRecord struct {
@@ -265,29 +272,42 @@ func (m *Community) Share(ctx context.Context) error {
 		}
 		s.Contributor, s.Month = id, month
 	}
-	items, newest, err := m.c.Source.SharedReadings(ctx, s.SentUpTo, communityfeed.MaxItems)
+	if s.SentMark.At.IsZero() && !s.SentUpTo.IsZero() {
+		s.SentMark = communityfeed.Mark{At: s.SentUpTo, Key: "\U0010FFFF"} // every reading of that time was looked at
+	}
+	s.SentUpTo = time.Time{}
+	items, itemMarks, lastItem, err := m.c.Source.SharedReadings(ctx, s.SentMark, communityfeed.MaxItems)
 	if err != nil {
 		return err
 	}
-	body, sent, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items)
+	questions, askedMarks, lastAsked, err := m.c.Source.SharedQuestions(ctx, s.AskedMark, communityfeed.MaxQuestions)
 	if err != nil {
 		return err
 	}
-	if len(sent) == 0 { // nothing that qualifies: the readings looked at are not looked at again
-		if newest.After(s.SentUpTo) {
-			s.SentUpTo = newest
-			return m.save(ctx, s, nil)
+	body, sent, asked, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items, questions)
+	if err != nil {
+		return err
+	}
+	// where each list starts next: past what was sent (or refused as a whole), never past an entry cut for the body's size
+	sentMark := upTo(s.SentMark, lastItem, itemMarks, len(sent), func(i int) bool {
+		return items[i].Validate() == nil && items[i].QuoteCheck != communityfeed.QuotePerson // Encode's own rule
+	})
+	askedMark := upTo(s.AskedMark, lastAsked, askedMarks, len(asked), func(i int) bool { return questions[i].Validate() == nil })
+	if len(sent) == 0 && len(asked) == 0 { // nothing that qualifies: what was looked at is not looked at again
+		if sentMark == s.SentMark && askedMark == s.AskedMark {
+			return nil
 		}
-		return nil
+		s.SentMark, s.AskedMark = sentMark, askedMark
+		return m.save(ctx, s, nil)
 	}
-	rec := m.post(ctx, relay+"/v1/submit", body, len(sent))
-	rec.At, rec.Items = now, len(sent)
+	rec := m.post(ctx, relay+"/v1/submit", body, len(sent)+len(asked))
+	rec.At, rec.Items, rec.Questions = now, len(sent), len(asked)
 	s.LastAttempt, s.Last = now, &rec
-	if rec.Status == SubmitSent || rec.Status == SubmitRefused {
-		s.SentUpTo = newest // sent, or refused as a whole: never sent again
+	if rec.Status == SubmitSent || rec.Status == SubmitRefused { // sent, or refused as a whole: never sent again
+		s.SentMark, s.AskedMark = sentMark, askedMark
 	}
 	entry := audit.Entry{User: "system", Action: "privacy.community_submit", Target: "shared research",
-		Detail: fmt.Sprintf("%s: %d items, %d accepted, %d rejected", rec.Status, rec.Items, rec.Accepted, rec.Rejected)}
+		Detail: fmt.Sprintf("%s: %d items, %d questions, %d accepted, %d rejected", rec.Status, rec.Items, rec.Questions, rec.Accepted, rec.Rejected)}
 	if err := m.save(ctx, s, &entry); err != nil {
 		return err
 	}
@@ -297,7 +317,35 @@ func (m *Community) Share(ctx context.Context) error {
 	return nil
 }
 
-// post sends one submission and reads the answer.
+// upTo is where a list's start moves once the first n of its valid entries (valid(i); in the order of their marks) are sent: to last,
+// the mark of the last entry looked at, when none was cut; else to the mark of the entry right before the first valid entry not sent,
+// so that one goes the next day (marks are unique: no entry of the same time is passed over). Never back before cur.
+func upTo(cur, last communityfeed.Mark, marks []communityfeed.Mark, n int, valid func(int) bool) communityfeed.Mark {
+	first := -1 // the first valid entry not sent
+	for i := range marks {
+		if !valid(i) {
+			continue
+		}
+		if n == 0 {
+			first = i
+			break
+		}
+		n--
+	}
+	next := last
+	switch {
+	case first == 0:
+		next = cur
+	case first > 0:
+		next = marks[first-1]
+	}
+	if cur.After(next) {
+		return cur
+	}
+	return next
+}
+
+// post sends one submission (n items and questions) and reads the answer.
 func (m *Community) post(ctx context.Context, target string, body []byte, n int) submitRecord {
 	ctx, cancel := context.WithTimeout(ctx, relayTimeout)
 	defer cancel()
@@ -471,15 +519,18 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 	return v, nil
 }
 
-// CommunityExample is the submission shown before anything is sent (first-run setup and Privacy): one item with the shape and the
-// fields a real one has, of a well-known public CVE, and a contributor id that is not this box's.
+// CommunityExample is the submission shown before anything is sent (first-run setup and Privacy): one item and one question with the
+// shape and the fields real ones have, of well-known public CVEs, and a contributor id that is not this box's.
 func CommunityExample() communityfeed.Submission {
 	return communityfeed.Submission{Schema: communityfeed.Schema, Contributor: "c-abcdefghijklmnopqrstuv", BoxVersion: "0.1.12", Items: []communityfeed.Item{{
 		CVE: "CVE-2014-6278", Product: communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash"}, Line: "4.3", Verdict: communityfeed.VerdictFixed,
-		Scope: communityfeed.Scope{FixedIn: "4.3.30", Note: "the quoted page states these versions"}, Basis: communityfeed.BasisStated,
+		Scope: communityfeed.Scope{FixedIn: "4.3p30", Note: "the quoted page states these versions"}, Basis: communityfeed.BasisStated,
 		URL: "https://bugzilla.redhat.com/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
-		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3.30"}},
+		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3p30"}},
 		AppliesTo: communityfeed.AppliesRanges, Reason: communityfeed.ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28",
-		LineRule: communityfeed.LineRule,
+		LineRule: communityfeed.LineRule, Scheme: communityfeed.SchemeDotted,
+	}}, Questions: []communityfeed.Question{{
+		CVE: "CVE-2023-4966", Product: communityfeed.Product{CPE: "cpe:2.3:a:citrix:netscaler_application_delivery_controller"}, Line: "13.1",
+		LineRule: communityfeed.LineRule, Cause: communityfeed.CausePageUnreadable, RecordModified: "2026-11-21T14:02:00Z", AskedAt: "2026-11-28",
 	}}}
 }

@@ -413,3 +413,23 @@ func TestJava_CPERelease(t *testing.T) {
 		}
 	}
 }
+
+// DSM's line 7.2 written "7.2.0" is the same line: a device that reports 7.2.0-64570 Update 4 is the release 7.2-64570-4 that pages
+// and NVD write, so the two compare and name one line.
+func TestDSM_ALineWrittenWithAZeroIsThatLine(t *testing.T) {
+	t.Parallel()
+	a, okA := SynologyDSM.Parse("7.2.0-64570-4")
+	b, okB := SynologyDSM.Parse("7.2-64570-4")
+	if !okA || !okB {
+		t.Fatalf("parse: %v %v", okA, okB)
+	}
+	if c, ok := Compare(a, b); !ok || c != 0 || LineStart(a).Label != "7.2" {
+		t.Errorf("7.2.0-64570-4 against 7.2-64570-4: %d %v, line %q", c, ok, LineStart(a).Label)
+	}
+	if l, ok := SynologyDSM.Parse("7.2.0"); !ok || !l.LineStart || l.Label != "7.2" {
+		t.Errorf("the line 7.2.0: %+v %v", l, ok)
+	}
+	if l, ok := SynologyDSM.Parse("7.2.1"); !ok || l.Label != "7.2.1" {
+		t.Errorf("the line 7.2.1 kept its third number: %+v %v", l, ok)
+	}
+}

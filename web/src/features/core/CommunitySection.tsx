@@ -68,7 +68,7 @@ export function CommunitySection({ c }: { c: Community }) {
           {!c.share ? t('privacy.community.lastOff')
             : !c.relay_url ? t('privacy.community.lastNoRelay')
             : !last ? t('privacy.community.lastNone')
-            : t(`privacy.community.last.${last.status}`, { at: fmtDateTime(last.at), items: last.items, accepted: last.accepted, rejected: last.rejected })}
+            : t(`privacy.community.last.${last.status}`, { at: fmtDateTime(last.at), items: last.items, questions: last.questions, accepted: last.accepted, rejected: last.rejected })}
           {last?.message && c.relay_url && c.share ? <span className="block text-muted">{last.message}</span> : null}
           {c.share && c.relay_url && c.next_due ? <span className="block text-muted">{t('privacy.community.next', { at: fmtDateTime(c.next_due) })}</span> : null}
         </p>

@@ -1183,6 +1183,7 @@
       "pages_one": "{{count}} page read",
       "pages_other": "{{count}} pages read",
       "quoteChecked": "quote checked",
+      "quoteByPerson": "the feed's maintainer read this quote on the page",
       "quoteNotFound": "quote not found on the page",
       "noQuote": "no quote",
       "tokens_one": "{{formatted}} token",

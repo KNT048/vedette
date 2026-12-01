@@ -17359,7 +17359,8 @@ func (s *CoreGetCorePrivacyOK) SetUpdateCheck(val bool) {
 }
 
 type CoreGetCorePrivacyOKCommunity struct {
-	// An example submission with every field a real one has (no data of this box).
+	// An example submission with every field a real one has, one item and one question (no data of this
+	// box).
 	Example CoreGetCorePrivacyOKCommunityExample `json:"example"`
 	// Receive the signed shared feed.
 	Feed           bool                                           `json:"feed"`
@@ -17443,7 +17444,8 @@ func (s *CoreGetCorePrivacyOKCommunity) SetShare(val bool) {
 	s.Share = val
 }
 
-// An example submission with every field a real one has (no data of this box).
+// An example submission with every field a real one has, one item and one question (no data of this
+// box).
 type CoreGetCorePrivacyOKCommunityExample map[string]jx.Raw
 
 func (s *CoreGetCorePrivacyOKCommunityExample) init() CoreGetCorePrivacyOKCommunityExample {
@@ -17520,7 +17522,9 @@ type CoreGetCorePrivacyOKCommunityLastSubmission struct {
 	At       time.Time `json:"at"`
 	Items    int       `json:"items"`
 	Message  NilString `json:"message"`
-	Rejected int       `json:"rejected"`
+	// Questions the box could not settle from public evidence, sent with the items.
+	Questions int `json:"questions"`
+	Rejected  int `json:"rejected"`
 	// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
 	// the relay refused it as not well formed, its items dropped; failed: another answer (check the
 	// address), tried again the next day.
@@ -17545,6 +17549,11 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetItems() int {
 // GetMessage returns the value of Message.
 func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetMessage() NilString {
 	return s.Message
+}
+
+// GetQuestions returns the value of Questions.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) GetQuestions() int {
+	return s.Questions
 }
 
 // GetRejected returns the value of Rejected.
@@ -17575,6 +17584,11 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetItems(val int) {
 // SetMessage sets the value of Message.
 func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetMessage(val NilString) {
 	s.Message = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *CoreGetCorePrivacyOKCommunityLastSubmission) SetQuestions(val int) {
+	s.Questions = val
 }
 
 // SetRejected sets the value of Rejected.
@@ -22671,7 +22685,8 @@ func (s *CorePatchCorePrivacyOK) SetUpdateCheck(val bool) {
 }
 
 type CorePatchCorePrivacyOKCommunity struct {
-	// An example submission with every field a real one has (no data of this box).
+	// An example submission with every field a real one has, one item and one question (no data of this
+	// box).
 	Example CorePatchCorePrivacyOKCommunityExample `json:"example"`
 	// Receive the signed shared feed.
 	Feed           bool                                             `json:"feed"`
@@ -22755,7 +22770,8 @@ func (s *CorePatchCorePrivacyOKCommunity) SetShare(val bool) {
 	s.Share = val
 }
 
-// An example submission with every field a real one has (no data of this box).
+// An example submission with every field a real one has, one item and one question (no data of this
+// box).
 type CorePatchCorePrivacyOKCommunityExample map[string]jx.Raw
 
 func (s *CorePatchCorePrivacyOKCommunityExample) init() CorePatchCorePrivacyOKCommunityExample {
@@ -22832,7 +22848,9 @@ type CorePatchCorePrivacyOKCommunityLastSubmission struct {
 	At       time.Time `json:"at"`
 	Items    int       `json:"items"`
 	Message  NilString `json:"message"`
-	Rejected int       `json:"rejected"`
+	// Questions the box could not settle from public evidence, sent with the items.
+	Questions int `json:"questions"`
+	Rejected  int `json:"rejected"`
 	// Sent: the relay accepted it; retry: a network error, 5xx or 429, sent again the next day; refused:
 	// the relay refused it as not well formed, its items dropped; failed: another answer (check the
 	// address), tried again the next day.
@@ -22857,6 +22875,11 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetItems() int {
 // GetMessage returns the value of Message.
 func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetMessage() NilString {
 	return s.Message
+}
+
+// GetQuestions returns the value of Questions.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) GetQuestions() int {
+	return s.Questions
 }
 
 // GetRejected returns the value of Rejected.
@@ -22887,6 +22910,11 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetItems(val int) {
 // SetMessage sets the value of Message.
 func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetMessage(val NilString) {
 	s.Message = val
+}
+
+// SetQuestions sets the value of Questions.
+func (s *CorePatchCorePrivacyOKCommunityLastSubmission) SetQuestions(val int) {
+	s.Questions = val
 }
 
 // SetRejected sets the value of Rejected.
@@ -97856,7 +97884,9 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -98676,7 +98706,9 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchLayer) Unmars
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck string
 
 const (
@@ -98685,6 +98717,7 @@ const (
 	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckLive     FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck = "live"
 	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNotFound FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck = "not_found"
 	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone     FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck = "none"
+	FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson   FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck values.
@@ -98695,6 +98728,7 @@ func (FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck) AllV
 		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckLive,
 		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNotFound,
 		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone,
+		FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -98710,6 +98744,8 @@ func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck) Ma
 	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -98733,6 +98769,9 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck) U
 		return nil
 	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -111894,7 +111933,9 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -112714,7 +112755,9 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchLayer) UnmarshalText(d
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck string
 
 const (
@@ -112723,6 +112766,7 @@ const (
 	FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckLive     FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck = "live"
 	FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNotFound FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck = "not_found"
 	FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone     FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck = "none"
+	FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson   FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck values.
@@ -112733,6 +112777,7 @@ func (FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck) AllValues() [
 		FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckLive,
 		FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNotFound,
 		FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone,
+		FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -112748,6 +112793,8 @@ func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck) MarshalText
 	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -112771,6 +112818,9 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck) UnmarshalT
 		return nil
 	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -127787,7 +127837,9 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -128607,7 +128659,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchLayer) Unmars
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck string
 
 const (
@@ -128616,6 +128670,7 @@ const (
 	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckLive     FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck = "live"
 	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNotFound FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck = "not_found"
 	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone     FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck = "none"
+	FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson   FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck values.
@@ -128626,6 +128681,7 @@ func (FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck) AllV
 		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckLive,
 		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNotFound,
 		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone,
+		FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -128641,6 +128697,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck) Ma
 	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -128664,6 +128722,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck) U
 		return nil
 	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -131473,7 +131534,9 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -132293,7 +132356,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchLayer) Unmarsha
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck string
 
 const (
@@ -132302,6 +132367,7 @@ const (
 	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckLive     FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck = "live"
 	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNotFound FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck = "not_found"
 	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone     FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck = "none"
+	FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson   FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck values.
@@ -132312,6 +132378,7 @@ func (FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck) AllVal
 		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckLive,
 		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNotFound,
 		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone,
+		FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -132327,6 +132394,8 @@ func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck) Mars
 	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -132350,6 +132419,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck) Unm
 		return nil
 	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone:
 		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -145187,7 +145259,9 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -146007,7 +146081,9 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchLayer) UnmarshalTex
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck string
 
 const (
@@ -146016,6 +146092,7 @@ const (
 	FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckLive     FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck = "live"
 	FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNotFound FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck = "not_found"
 	FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone     FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck = "none"
+	FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson   FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck values.
@@ -146026,6 +146103,7 @@ func (FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck) AllValues(
 		FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckLive,
 		FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNotFound,
 		FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone,
+		FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -146041,6 +146119,8 @@ func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck) MarshalT
 	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -146064,6 +146144,9 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck) Unmarsh
 		return nil
 	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -149765,7 +149848,9 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -150585,7 +150670,9 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchLayer) UnmarshalT
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck string
 
 const (
@@ -150594,6 +150681,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckLive     FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck = "live"
 	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNotFound FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck = "not_found"
 	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone     FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck = "none"
+	FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson   FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck values.
@@ -150604,6 +150692,7 @@ func (FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck) AllValue
 		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckLive,
 		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNotFound,
 		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone,
+		FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -150619,6 +150708,8 @@ func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck) Marsha
 	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -150642,6 +150733,9 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck) Unmar
 		return nil
 	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -154329,7 +154423,9 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearch struct {
 	// Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 	// itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 	// the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+	// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+	// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+	// the page by eye, a page no program can read).
 	QuoteCheck FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck `json:"quote_check"`
 	// Tokens of every layer of the research.
 	Tokens int `json:"tokens"`
@@ -155149,7 +155245,9 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchLayer) UnmarshalTex
 // Where the box found the quote: tool (in text the AI's tools returned), digest (in what the box read
 // itself: a reference page it fetched, then the reading's host is that page, else the CVE record, then
 // the host is null and the quote reads "found in the CVE record", never the page the AI cited), live
-// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote).
+// (on the box's own fetch of the cited page), not_found (nowhere: it decides nothing), none (no
+// quote), person (a reading from the shared research feed whose quote the feed's maintainer read on
+// the page by eye, a page no program can read).
 type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck string
 
 const (
@@ -155158,6 +155256,7 @@ const (
 	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckLive     FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck = "live"
 	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNotFound FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck = "not_found"
 	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone     FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck = "none"
+	FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson   FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck = "person"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck values.
@@ -155168,6 +155267,7 @@ func (FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck) AllValues(
 		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckLive,
 		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNotFound,
 		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone,
+		FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson,
 	}
 }
 
@@ -155183,6 +155283,8 @@ func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck) MarshalT
 	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNotFound:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -155206,6 +155308,9 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck) Unmarsh
 		return nil
 	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone:
 		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckNone
+		return nil
+	case FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson:
+		*s = FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheckPerson
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

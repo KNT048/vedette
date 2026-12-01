@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -21,25 +22,60 @@ import (
 	"github.com/knt048/vedette/modules/core"
 )
 
-// fakeShare is findings' side: readings to share, and the feed it was given.
+// fakeShare is findings' side: readings and questions to share (in order, each marked by its time and its index as the key; with no
+// times of their own, every one at newest), at most limit a call after the start, and the feed it was given.
 type fakeShare struct {
-	mu      sync.Mutex
-	items   []communityfeed.Item
-	newest  time.Time
-	since   []time.Time
-	version string
-	feed    []communityfeed.FeedItem
-	applied int
+	mu        sync.Mutex
+	items     []communityfeed.Item
+	itemAt    []time.Time // each item's asked time; nil: every item at newest
+	newest    time.Time
+	since     []communityfeed.Mark
+	questions []communityfeed.Question
+	askedAt   []time.Time // each question's time tried; nil: every question at newestQ
+	newestQ   time.Time
+	sinceQ    []communityfeed.Mark
+	version   string
+	feed      []communityfeed.FeedItem
+	applied   int
 }
 
-func (f *fakeShare) SharedReadings(_ context.Context, since time.Time, _ int) ([]communityfeed.Item, time.Time, error) {
+// after is the entries of n marked after since, at most limit, with their marks and the mark of the last (since when none).
+func after(n int, at []time.Time, all time.Time, since communityfeed.Mark, limit int) (idx []int, marks []communityfeed.Mark, last communityfeed.Mark) {
+	last = since
+	for i := 0; i < n && len(idx) < limit; i++ {
+		m := communityfeed.Mark{At: all, Key: fmt.Sprintf("%06d", i)}
+		if at != nil {
+			m.At = at[i]
+		}
+		if m.After(since) {
+			idx, marks, last = append(idx, i), append(marks, m), m
+		}
+	}
+	return idx, marks, last
+}
+
+func (f *fakeShare) SharedReadings(_ context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Item, []communityfeed.Mark, communityfeed.Mark, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.since = append(f.since, since)
-	if !f.newest.After(since) {
-		return nil, time.Time{}, nil
+	idx, marks, last := after(len(f.items), f.itemAt, f.newest, since, limit)
+	var items []communityfeed.Item
+	for _, i := range idx {
+		items = append(items, f.items[i])
 	}
-	return f.items, f.newest, nil
+	return items, marks, last, nil
+}
+
+func (f *fakeShare) SharedQuestions(_ context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Question, []communityfeed.Mark, communityfeed.Mark, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sinceQ = append(f.sinceQ, since)
+	idx, marks, last := after(len(f.questions), f.askedAt, f.newestQ, since, limit)
+	var qs []communityfeed.Question
+	for _, i := range idx {
+		qs = append(qs, f.questions[i])
+	}
+	return qs, marks, last, nil
 }
 
 func (f *fakeShare) SetCommunityFeed(_ context.Context, version string, items []communityfeed.FeedItem) int {
@@ -57,6 +93,8 @@ func (f *fakeShare) ApplyCommunity(context.Context) (int, error) {
 }
 
 func shareItem() communityfeed.Item { return core.CommunityExample().Items[0] }
+
+func shareQuestion() communityfeed.Question { return core.CommunityExample().Questions[0] }
 
 // relay is a test relay at https://relay.example.com (the test certificate's name), whatever address the name has.
 type relay struct {
@@ -105,7 +143,8 @@ type communityEnv struct {
 
 func newCommunityEnv(t *testing.T, privacy string) *communityEnv {
 	t.Helper()
-	e := &communityEnv{db: migrated(t), src: &fakeShare{items: []communityfeed.Item{shareItem()}, newest: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)},
+	e := &communityEnv{db: migrated(t), src: &fakeShare{items: []communityfeed.Item{shareItem()}, newest: time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC),
+		questions: []communityfeed.Question{shareQuestion()}, newestQ: time.Date(2026, 11, 28, 8, 0, 0, 0, time.UTC)},
 		now: time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC), relay: newRelay(t), feed: newReleaseServer(t)}
 	if privacy != "" {
 		putPrivacy(t, e.db, privacy)
@@ -158,11 +197,12 @@ func TestCommunity_OneSubmissionADayWithAMonthlyContributor(t *testing.T) {
 		t.Fatalf("%d submissions, want 1", len(e.relay.bodies))
 	}
 	var sub communityfeed.Submission
-	if err := json.Unmarshal(e.relay.bodies[0], &sub); err != nil || sub.Schema != communityfeed.Schema || !communityfeed.ValidContributor(sub.Contributor) || len(sub.Items) != 1 {
+	if err := json.Unmarshal(e.relay.bodies[0], &sub); err != nil || sub.Schema != communityfeed.Schema || !communityfeed.ValidContributor(sub.Contributor) || len(sub.Items) != 1 ||
+		len(sub.Questions) != 1 || sub.Questions[0] != shareQuestion() {
 		t.Fatalf("submission %s: %v", e.relay.bodies[0], err)
 	}
 	first := sub.Contributor
-	if n := count(t, e.db, `SELECT count(*) FROM core_audit WHERE action = 'privacy.community_submit' AND detail = 'sent: 1 items, 1 accepted, 0 rejected'`); n != 1 {
+	if n := count(t, e.db, `SELECT count(*) FROM core_audit WHERE action = 'privacy.community_submit' AND detail = 'sent: 1 items, 1 questions, 1 accepted, 0 rejected'`); n != 1 {
 		t.Errorf("%d audit rows", n)
 	}
 	e.src.newest = e.src.newest.Add(time.Hour) // a new reading
@@ -204,8 +244,179 @@ func TestCommunity_RetryOnServerErrorsDropOnRefusal(t *testing.T) {
 	if string(e.relay.bodies[0]) != string(e.relay.bodies[1]) {
 		t.Error("the retry sent other items")
 	}
-	if !e.src.since[len(e.src.since)-1].Equal(e.src.newest) {
+	if !e.src.since[len(e.src.since)-1].At.Equal(e.src.newest) {
 		t.Error("the refused items are looked at again")
+	}
+}
+
+// The example shown before anything is sent is what a real submission carries: every item and question in it is well formed, so it is
+// sent as shown.
+func TestCommunity_TheExampleIsAValidSubmission(t *testing.T) {
+	t.Parallel()
+	ex := core.CommunityExample()
+	if len(ex.Items) == 0 || len(ex.Questions) == 0 {
+		t.Fatal("the example has no item or no question")
+	}
+	_, sent, asked, dropped, err := communityfeed.Encode(ex.Contributor, ex.BoxVersion, ex.Items, ex.Questions)
+	if err != nil || dropped != 0 || len(sent) != len(ex.Items) || len(asked) != len(ex.Questions) {
+		t.Fatalf("the example does not encode as shown: %v, %d dropped", err, dropped)
+	}
+}
+
+// Questions go in the same daily submission as the items, with their own start: a day with only a new question sends it alone; a
+// question cut for the body's size goes again the next day while the items move on; a question that is not well formed is never sent
+// and holds nothing back.
+func TestCommunity_QuestionsGoWithTheItemsUnderTheirOwnStart(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, relayOn)
+	if err := e.m.Share(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// the next day: no new reading, a new question
+	e.src.newestQ = e.src.newestQ.Add(time.Hour)
+	e.now = e.now.Add(25 * time.Hour)
+	if err := e.m.Share(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.relay.bodies) != 2 {
+		t.Fatalf("%d submissions, want 2", len(e.relay.bodies))
+	}
+	var sub communityfeed.Submission
+	if err := json.Unmarshal(e.relay.bodies[1], &sub); err != nil || len(sub.Items) != 0 || len(sub.Questions) != 1 {
+		t.Fatalf("second submission %s: %v", e.relay.bodies[1], err)
+	}
+	if got := e.src.sinceQ[1].At; !got.Equal(time.Date(2026, 11, 28, 8, 0, 0, 0, time.UTC)) {
+		t.Errorf("questions asked since %v, want the newest question sent", got)
+	}
+	if n := count(t, e.db, `SELECT count(*) FROM core_audit WHERE action = 'privacy.community_submit' AND detail = 'sent: 0 items, 1 questions, 1 accepted, 0 rejected'`); n != 1 {
+		t.Errorf("%d audit rows counting the question alone", n)
+	}
+
+	// items that fill the body: the questions are cut, so they are asked again from the same start the next day
+	big := shareItem()
+	big.URL = "https://bugzilla.redhat.com/show_bug.cgi?id=1147414&x=" + strings.Repeat("a", 1500)
+	e.src.items = make([]communityfeed.Item, communityfeed.MaxItems)
+	for i := range e.src.items {
+		e.src.items[i] = big
+	}
+	bad := shareQuestion()
+	bad.Cause = "ai_budget" // about the box: never on the wire
+	e.src.questions = []communityfeed.Question{shareQuestion(), bad}
+	startQ := e.src.newestQ // the newest question sent
+	e.src.newest, e.src.newestQ = e.src.newest.Add(48*time.Hour), e.src.newestQ.Add(48*time.Hour)
+	e.now = e.now.Add(25 * time.Hour)
+	if err := e.m.Share(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	sub = communityfeed.Submission{}
+	if err := json.Unmarshal(e.relay.bodies[2], &sub); err != nil || len(sub.Items) == 0 || len(sub.Questions) != 0 || len(e.relay.bodies[2]) > communityfeed.MaxBody {
+		t.Fatalf("full submission: %d items, %d questions, %d bytes, %v", len(sub.Items), len(sub.Questions), len(e.relay.bodies[2]), err)
+	}
+	e.src.items, e.src.questions = nil, []communityfeed.Question{shareQuestion(), bad}
+	e.now = e.now.Add(25 * time.Hour)
+	if err := e.m.Share(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.src.sinceQ[len(e.src.sinceQ)-1].At; !got.Equal(startQ) {
+		t.Errorf("questions cut for size asked since %v, want %v again", got, startQ)
+	}
+	if !e.src.since[len(e.src.since)-1].At.Equal(e.src.newest) {
+		t.Error("the items sent were looked at again")
+	}
+	sub = communityfeed.Submission{}
+	if err := json.Unmarshal(e.relay.bodies[3], &sub); err != nil || len(sub.Questions) != 1 || sub.Questions[0].Cause != communityfeed.CausePageUnreadable {
+		t.Fatalf("the cut question was not sent the next day, or the malformed one was: %s", e.relay.bodies[3])
+	}
+	// sent: the malformed question held nothing back
+	e.now = e.now.Add(25 * time.Hour)
+	_ = e.m.Share(t.Context())
+	if got := e.src.sinceQ[len(e.src.sinceQ)-1].At; !got.Equal(e.src.newestQ) {
+		t.Errorf("questions asked since %v after they were sent, want %v", got, e.src.newestQ)
+	}
+}
+
+// A backlog larger than one body goes over the next days: the items cut for the body's size are sent the next day, from the asked time
+// of the last item sent, and the older ones go first.
+func TestCommunity_ItemsCutForSizeGoTheNextDay(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, relayOn)
+	e.src.questions = nil
+	big := shareItem()
+	base := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	e.src.items, e.src.itemAt = make([]communityfeed.Item, communityfeed.MaxItems), make([]time.Time, communityfeed.MaxItems)
+	for i := range e.src.items {
+		big.URL = fmt.Sprintf("https://bugzilla.redhat.com/show_bug.cgi?id=%d&x=%s", i, strings.Repeat("a", 1500))
+		e.src.items[i], e.src.itemAt[i] = big, base.Add(time.Duration(i)*time.Minute)
+	}
+	seen := map[string]bool{}
+	for day := 0; day < 10 && len(seen) < len(e.src.items); day++ {
+		if err := e.m.Share(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var sub communityfeed.Submission
+		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil || len(sub.Items) == 0 || len(sub.Items) == communityfeed.MaxItems {
+			t.Fatalf("day %d: %d items, %v", day, len(sub.Items), err)
+		}
+		for _, it := range sub.Items {
+			if seen[it.URL] {
+				t.Fatalf("day %d: an item sent again", day)
+			}
+			seen[it.URL] = true
+		}
+		e.now = e.now.Add(25 * time.Hour)
+	}
+	if len(seen) != len(e.src.items) {
+		t.Errorf("%d of %d items sent", len(seen), len(e.src.items))
+	}
+}
+
+// 600 questions tried at one time, behind a backlog of large items that fills the body: every item and every question goes once over the
+// next days, none passed over by the 500 a call or by the body's size (each list starts right after the last entry it sent).
+func TestCommunity_QuestionsOfOneTimeBehindLargeItemsAllGoOnce(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, relayOn)
+	base := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	e.src.items, e.src.itemAt = make([]communityfeed.Item, 600), make([]time.Time, 600)
+	for i := range e.src.items {
+		it := shareItem()
+		it.URL = fmt.Sprintf("https://bugzilla.redhat.com/show_bug.cgi?id=%d&x=%s", i, strings.Repeat("a", 1500))
+		e.src.items[i], e.src.itemAt[i] = it, base.Add(time.Duration(i/7)*time.Minute) // seven items share each time
+	}
+	e.src.questions = make([]communityfeed.Question, 600)
+	for i := range e.src.questions {
+		q := shareQuestion()
+		q.CVE = fmt.Sprintf("CVE-2026-1%05d", i)
+		e.src.questions[i] = q
+	}
+	items, questions := map[string]int{}, map[string]int{}
+	for day := 0; day < 20 && (len(items) < 600 || len(questions) < 600); day++ {
+		if err := e.m.Share(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var sub communityfeed.Submission
+		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range sub.Items {
+			items[it.URL]++
+		}
+		for _, q := range sub.Questions {
+			questions[q.CVE]++
+		}
+		e.now = e.now.Add(25 * time.Hour)
+	}
+	if len(items) != 600 || len(questions) != 600 {
+		t.Fatalf("%d items and %d questions of 600 each were sent", len(items), len(questions))
+	}
+	for k, n := range items {
+		if n != 1 {
+			t.Errorf("item %s sent %d times", k[:50], n)
+		}
+	}
+	for k, n := range questions {
+		if n != 1 {
+			t.Errorf("question %s sent %d times", k, n)
+		}
 	}
 }
 

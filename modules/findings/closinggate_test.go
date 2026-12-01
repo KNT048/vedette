@@ -367,36 +367,36 @@ func importerFiles(t *testing.T, fset *token.FileSet) []censusFile {
 	}
 	const self = "github.com/knt048/vedette/modules/findings"
 	var out []censusFile
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	fsys := os.DirFS(root)
+	err = fs.WalkDir(fsys, ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		rel, _ := filepath.Rel(root, p)
 		if d.IsDir() {
 			switch {
-			case rel == "web", rel == "node_modules", strings.HasPrefix(d.Name(), ".") && rel != ".", rel == filepath.Join("modules", "findings"),
-				rel == filepath.Join("core", "api", "oas"):
+			case rel == "web", rel == "node_modules", strings.HasPrefix(d.Name(), ".") && rel != ".", rel == "modules/findings",
+				rel == "core/api/oas":
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") {
 			return nil
 		}
-		src, err := os.ReadFile(p)
+		src, err := fs.ReadFile(fsys, rel)
 		if err != nil {
 			return err
 		}
 		if !strings.Contains(string(src), `"`+self+`"`) {
 			return nil
 		}
-		f, err := parser.ParseFile(fset, p, src, parser.SkipObjectResolution)
+		f, err := parser.ParseFile(fset, rel, src, parser.SkipObjectResolution)
 		if err != nil {
 			return err
 		}
 		for _, im := range f.Imports {
 			if path, _ := strconv.Unquote(im.Path.Value); path == self && (im.Name == nil || im.Name.Name == "findings") {
-				out = append(out, censusFile{name: filepath.ToSlash(rel), file: f})
+				out = append(out, censusFile{name: rel, file: f})
 			}
 		}
 		return nil
@@ -411,7 +411,11 @@ func importerFiles(t *testing.T, fset *token.FileSet) []censusFile {
 // decides "not affected" or closes a finding on data.
 func TestClosingGate_OneCloser(t *testing.T) {
 	fset := token.NewFileSet()
-	files := append(moduleFiles(t, fset), importerFiles(t, fset)...)
+	importers := importerFiles(t, fset)
+	if len(importers) == 0 {
+		t.Error("the census found no file that imports the module: the walk reads nothing")
+	}
+	files := append(moduleFiles(t, fset), importers...)
 	res := closingCensus(fset, files)
 	for _, c := range res.closers {
 		t.Errorf("a closer outside the closing gate: %s", c)

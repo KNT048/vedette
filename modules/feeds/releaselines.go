@@ -196,13 +196,15 @@ GROUP BY r.vendor, r.product, r.line ORDER BY r.vendor, r.product, r.line`, stri
 }
 
 // FixBound is, for one product of a CVE, every fix the CVE's sources state for it and an upper bound on when the last of those
-// statements was made: once a vendor shipped a fix, every release it ships after it contains it. At is the latest of the update times
-// of the sources whose rows of the product are read (each row counts with its own source's time): NVD's last modification of the CVE
-// (feeds_cve.modified) for NVD's rows, the time the box's copy of the CVE record was current (feeds_cve.record_at: when the box read
-// it, or the time the CVE Program's archive it came from was current) for the record's rows. Either is no earlier than the statement
-// it dates; record_at is coarser (a later read of an unchanged record moves it later). Origin is the source of the latest time
-// (OriginNVD or OriginCNA). Fixes are the fixed releases the rows state (an excluded end, or a fixed release the record names past
-// the row's end), each once.
+// statements was made: once a vendor shipped a fix, every release it ships after it contains it. At is the latest, over the fixes, of
+// the time each was known to be stated. A fix is dated by the update time of the source of each row that states it (NVD's last
+// modification of the CVE, feeds_cve.modified, for NVD's rows; the time the box's copy of the CVE record was current,
+// feeds_cve.record_at: when the box read it, or the time the CVE Program's archive it came from was current, for the record's rows),
+// or earlier by the NVD change that introduced that fix value for the product when NVD's change history dates it (feeds_fix_history,
+// while the feed nvd-fix-history is on): whichever row states it, the value existed by then. Each time is
+// no earlier than the statement it dates; record_at is coarser (a later read of an unchanged record moves it later). Origin is the
+// source of the latest time (OriginNVD or OriginCNA). Fixes are the fixed releases the rows state (an excluded end, or a fixed release
+// the record names past the row's end), each once.
 type FixBound struct {
 	Vendor, Product, Origin string
 	At                      time.Time
@@ -222,8 +224,15 @@ type FixBound struct {
 //   - comes from a source that is not the vendor's: an ADP's, or a CNA's other than the product's own (VendorCNA);
 //   - has no update time: no lastModified from NVD, no record time, or a record waiting for its next read.
 //
+// A fix only a CNA's row states keeps the record's time: NVD's history dates only the values NVD's configurations state.
 // CVEs with no bound are absent.
 func (s *Store) FixBounds(ctx context.Context, cves []string) (map[string][]FixBound, error) {
+	return s.fixBounds(ctx, cves, nil)
+}
+
+// fixBounds is FixBounds; with earliest (CVE -> its publication day, as stored) it is the bound NVD's history could give at best:
+// every fix an NVD row of the product states dated by the CVE's publication (historyDue).
+func (s *Store) fixBounds(ctx context.Context, cves []string, earliest map[string]string) (map[string][]FixBound, error) {
 	out := map[string][]FixBound{}
 	for chunk := range slices.Chunk(cves, 400) {
 		list, err := json.Marshal(chunk)
@@ -251,17 +260,50 @@ func (s *Store) FixBounds(ctx context.Context, cves []string) (map[string][]FixB
 		if err := q.Err(); err != nil {
 			return nil, fmt.Errorf("feeds: fix bounds: %w", err)
 		}
+		var stated map[string]map[string]map[string]time.Time
+		if earliest == nil {
+			if stated, err = historyStated(ctx, s.db.Reader(), string(list)); err != nil {
+				return nil, err
+			}
+		}
 		for _, per := range groupByCVE(rows) {
-			if bs := fixBoundsOf(per, times[per[0].CVE]); len(bs) > 0 {
-				out[per[0].CVE] = bs
+			cve := per[0].CVE
+			st := stated[cve]
+			if earliest != nil {
+				st = nvdStatedAt(per, earliest[cve])
+			}
+			if bs := fixBoundsOf(per, times[cve], st); len(bs) > 0 {
+				out[cve] = bs
 			}
 		}
 	}
 	return out, nil
 }
 
-// fixBoundsOf is FixBounds of one CVE's rows, with its NVD and record times.
-func fixBoundsOf(rows []Range, times [2]string) []FixBound {
+// nvdStatedAt dates every fix an NVD row of rows states by the CVE's publication (published, as stored; the start of 1970 when it is
+// not known), by productid.NormKey of the row's vendor and product, then the fix.
+func nvdStatedAt(rows []Range, published string) map[string]map[string]time.Time {
+	at, err := parseTS(published)
+	if err != nil || at.IsZero() {
+		at = time.Unix(0, 0).UTC()
+	}
+	out := map[string]map[string]time.Time{}
+	for _, r := range rows {
+		if r.Origin != OriginNVD || r.EndExcl == "" {
+			continue
+		}
+		k := productid.NormKey(r.Vendor, r.Product)
+		if out[k] == nil {
+			out[k] = map[string]time.Time{}
+		}
+		out[k][r.EndExcl] = at
+	}
+	return out
+}
+
+// fixBoundsOf is FixBounds of one CVE's rows, with its NVD and record times and the days NVD's history dates its fixes (stated: by
+// productid.NormKey of the product, then the fix; nil for none).
+func fixBoundsOf(rows []Range, times [2]string, stated map[string]map[string]time.Time) []FixBound {
 	type group struct {
 		b       FixBound
 		blocked bool
@@ -277,11 +319,15 @@ func fixBoundsOf(rows []Range, times [2]string) []FixBound {
 			g.blocked = true
 			return
 		}
+		origin := r.Origin
+		if t, ok := stated[productid.NormKey(g.b.Vendor, g.b.Product)][fix]; ok && !t.IsZero() && t.Before(at) {
+			at, origin = t, OriginNVD // NVD stated this value for the product by then, whichever row states it now
+		}
 		if !slices.Contains(g.b.Fixes, fix) {
 			g.b.Fixes = append(g.b.Fixes, fix)
 		}
 		if g.b.At.IsZero() || at.After(g.b.At) {
-			g.b.At, g.b.Origin = at, r.Origin
+			g.b.At, g.b.Origin = at, origin
 		}
 	}
 	type record struct {

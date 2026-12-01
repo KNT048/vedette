@@ -16,6 +16,11 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
+// CNAMEResolver looks up a name's canonical name; *net.Resolver satisfies it (it answers the name itself when there is no CNAME).
+type CNAMEResolver interface {
+	LookupCNAME(ctx context.Context, host string) (string, error)
+}
+
 // Ownership proof of a domain, the way Google Search Console's domain properties, Detectify and Tenable work:
 //
 //   - A TXT record vedette-verify=<token> proves the name it sits on and every name under it, down to any depth. A verified

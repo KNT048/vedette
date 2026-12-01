@@ -23,11 +23,10 @@ func ScheduleKey(id string) string { return ScheduleOwner + ":" + id }
 
 // The states of a node's proof (contract.ts ProofState).
 const (
-	ProofProven     = "proven"      // its own proof holds
-	ProofCovered    = "covered"     // the proof of an ancestor covers it
-	ProofMissing    = "missing"     // never proved, or the proof was withdrawn (the target whose record proved it was removed)
-	ProofExpired    = "expired"     // the proof has not passed for ValidDays
-	ProofNotCurrent = "not_current" // an IP the box found that the box no longer goes out through: still scannable until it expires
+	ProofProven  = "proven"  // its own proof holds
+	ProofCovered = "covered" // the proof of an ancestor covers it
+	ProofMissing = "missing" // never proved, or the proof was withdrawn (the target whose record proved it was removed)
+	ProofExpired = "expired" // the proof has not passed for ValidDays
 )
 
 // The reasons Scan now of a node is refused (contract.ts NodeBlock).
@@ -63,14 +62,6 @@ type ProofView struct {
 	LastCheck   *Check     `json:"last_check"`
 	DNS         *DNSProof  `json:"dns"`
 	File        *FileProof `json:"file"`
-	Replaced    *Replaced  `json:"replaced"`
-}
-
-// Replaced says that an IP the box found was replaced: By, the box's current egress address, was first seen At, after this
-// address was last seen.
-type Replaced struct {
-	By string `json:"by"`
-	At string `json:"at"`
 }
 
 // ConsentView is an accepted text of a node: the scan confirmation or the testing terms (contract.ts Consent).
@@ -131,7 +122,6 @@ type nodeRead struct {
 	checks checks
 	last   map[string]ScanView
 	counts map[string]NodeCounts
-	egress egressNow // the box's current egress address, for the replaced line of an IP the box found
 }
 
 func (s *Service) readNodes(ctx context.Context, q querier) (nodeRead, error) {
@@ -151,7 +141,7 @@ func (s *Service) readNodes(ctx context.Context, q querier) (nodeRead, error) {
 	if err != nil {
 		return nodeRead{}, err
 	}
-	r := nodeRead{all: all, byID: make(map[string]Target, len(all)), checks: c, last: last, counts: counts, egress: egressNowOf(all, s.clock())}
+	r := nodeRead{all: all, byID: make(map[string]Target, len(all)), checks: c, last: last, counts: counts}
 	for _, t := range all {
 		r.byID[t.ID] = t
 	}
@@ -310,13 +300,8 @@ func proofOf(t Target, r nodeRead, now time.Time) ProofView {
 	case t.VerifiedAt.IsZero():
 	case t.validity(now) == validityExpired:
 		p.State = ProofExpired
-	case t.Kind == KindIP && !t.Typed && r.checks.paused(t):
-		p.State = ProofNotCurrent
 	default:
 		p.State = ProofProven
-	}
-	if p.State == ProofProven || p.State == ProofNotCurrent {
-		_, p.Replaced, _ = r.egress.proofOf(t, now)
 	}
 	switch t.Kind {
 	case KindIP:

@@ -12,7 +12,6 @@ import (
 func TestModeNote_ADomainsDeepScanSaysWhichAddressesGetTheDisruptiveChecks(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, true)
 	d.dns.point("www.acme.example", "9.9.9.1")
 	d.run.content = Content{Hosts: []HostRow{{Name: "www.acme.example", IP: "9.9.9.1", Source: "ct", IPs: []HostIP{{IP: "9.9.9.1", Family: "ipv4", Class: ClassPublic}}}}, Ports: []PortRow{}}

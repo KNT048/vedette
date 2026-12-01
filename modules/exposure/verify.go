@@ -124,15 +124,11 @@ func (s *Service) verify(ctx context.Context, user, id string, limited bool) (Ve
 	var failure string // why nothing could be checked, when that was the case
 	var observed []string
 	var pr proof
-	bound := "" // the box-bound value the executors check, when the stored token is an older one
 	if t.Kind == KindDomain {
 		if pr, err = s.proveDomain(ctx, t); err != nil {
 			return VerifyResult{}, fmt.Errorf("exposure: verifying: %w", err)
 		}
 		ok, failure = pr.found, pr.failure
-		if ok {
-			bound = s.boundTokenNote(ctx, t, pr)
-		}
 	} else {
 		addrs, _, perr := s.observe(ctx, DeepRounds)
 		if perr != nil {
@@ -165,7 +161,7 @@ func (s *Service) verify(ctx context.Context, user, id string, limited bool) (Ve
 		case ok && cur.Kind == KindIP:
 			message, verifiedAt = fmt.Sprintf("The box reaches the Internet via %s. Verified until %s.", cur.Value, s.dayText(now.Add(ValidDays*24*time.Hour))), now
 		case ok:
-			message, verifiedAt = proofMessage(cur, pr, s.momentText(now))+bound, now
+			message, verifiedAt = proofMessage(cur, pr, s.momentText(now)), now
 		case failure != "" && cur.Kind == KindDomain:
 			message = failure + s.stillValid(cur, now) + " " + notFoundHint
 		case failure != "":
@@ -212,27 +208,10 @@ func (s *Service) verify(ctx context.Context, user, id string, limited bool) (Ve
 	if err != nil {
 		return VerifyResult{}, err
 	}
+	if ok {
+		s.gbProven(ctx, v.Value)
+	}
 	return VerifyResult{Verified: ok, Message: v.LastCheck.Message, Target: v}, nil
-}
-
-// boundTokenNote says, after a passed check of t's own record, which value the executors check when it is not t's stored token.
-// A domain's token is the one vedette-host binds to the box for it (HMAC of the domain), and the
-// scan worker (deep nmap, nuclei), OpenVAS and ZAP through a parent name check that value; a target added by an older release, or while the
-// host gave no token (a logged fallback), keeps a random one. Check keeps passing on the stored token (nothing that works breaks); the
-// note names the record to add next to it so those steps pass too. "" when the two are the same, there is no fence, or it gave none.
-func (s *Service) boundTokenNote(ctx context.Context, t Target, p proof) string {
-	if s.cfg.DomainFence == nil {
-		return ""
-	}
-	dom, stored, _ := p.gate(t) // the domain whose token it is, and that token
-	tok, err := s.cfg.DomainFence.Token(ctx, dom)
-	if err != nil || !fenceTokenRE.MatchString(tok) || tok == stored {
-		return ""
-	}
-	if !p.own { // a name covered by another target's record: that target's older token is what the executors cannot use
-		return fmt.Sprintf(" The record is %s's, whose token is older than the value this box binds to it, which deep scans of addresses that are not this box's and web pages check: add the TXT record %s on %s too, keeping the current one.", dom, txtRecord(tok), p.proven)
-	}
-	return fmt.Sprintf(" This target's token is older than the value this box binds to %s, which deep scans of addresses that are not this box's (and web pages, when the record is on a parent name) check: add the TXT record %s on %s too, keeping the current one.", t.Value, txtRecord(tok), p.proven)
 }
 
 // coverOthers verifies, in the transaction of t's verification, the box's other domain targets the record just found proves too:

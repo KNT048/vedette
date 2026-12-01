@@ -7,7 +7,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/core/sensorlink"
@@ -62,12 +61,6 @@ type NucleiRequest struct {
 	// with Disruptive the disruptive set too. Sent only to a worker whose heartbeat said nuclei.full.
 	Depth      string
 	Disruptive bool
-	// Domain: a job of Scope sensorlink.ScopeDomainIP (depth full, one public target that is not the box's own egress) and
-	// its fence fields; sent only to a worker whose heartbeat says domain_ip, which checks the domain fence itself.
-	Domain *sensorlink.DomainScope
-	// ProvenAt: on a job of Scope own_ip, the latest sighting of its target as the box's own public IP that core's fence took it on
-	// (sensorlink NucleiJob.ProvenAt); zero for none. It goes on the wire only to a worker whose heartbeat says own_proof.
-	ProvenAt time.Time
 }
 
 // Scanner is the seam the scan module calls (the smallest one: scan's own Engine asks only Ready, and the run is what S5 adds).
@@ -119,18 +112,7 @@ func (r NucleiRequest) check() error {
 	if r.Scope == nucleiargv.ScopeLAN { // the wire says LAN by leaving the scope out: a worker of protocol 5 reads the job it knows
 		return errors.New(`the LAN scope is "" in a request`)
 	}
-	if !r.ProvenAt.IsZero() && r.Scope != nucleiargv.ScopeOwnIP {
-		return errors.New("only an own_ip request carries an ownership proof")
-	}
-	scope := r.Scope
-	switch { // domain_ip is the full own_ip shape with the fence fields; nothing else carries them
-	case r.Scope == sensorlink.ScopeDomainIP && r.Domain != nil && r.Depth == nucleiargv.DepthFull:
-		scope = nucleiargv.ScopeOwnIP
-	case r.Scope != sensorlink.ScopeDomainIP && r.Domain == nil:
-	default:
-		return errors.New("a domain_ip request is a full one with its domain fields, and only it carries them")
-	}
-	if _, err := nucleiargv.Build(nucleiargv.Job{Templates: paths, Targets: r.Targets, Rate: r.Rate, MaxHostErrors: r.MaxHostErrors, Scope: scope, Depth: r.Depth, Disruptive: r.Disruptive}); err != nil {
+	if _, err := nucleiargv.Build(nucleiargv.Job{Templates: paths, Targets: r.Targets, Rate: r.Rate, MaxHostErrors: r.MaxHostErrors, Scope: r.Scope, Depth: r.Depth, Disruptive: r.Disruptive}); err != nil {
 		return err
 	}
 	return nil
@@ -166,11 +148,6 @@ func (d *Dispatcher) RunNuclei(ctx context.Context, r NucleiRequest) (nucleiout.
 			return nucleiout.Outcome{}, ErrOwnIPUnsupported
 		}
 	}
-	if r.Domain != nil { // Only a worker that holds the fence key (and, for a typed IP, says it checks that proof)
-		if err := d.domainSupported(r.Domain); err != nil {
-			return nucleiout.Outcome{}, err
-		}
-	}
 	if r.Depth != "" { // Only a worker that said full
 		d.mu.Lock()
 		ok := d.nuclei.Full
@@ -191,18 +168,13 @@ func (d *Dispatcher) RunNuclei(ctx context.Context, r NucleiRequest) (nucleiout.
 		Scope:         r.Scope,
 		Depth:         r.Depth,
 		Disruptive:    r.Disruptive,
-		Domain:        r.Domain,
 	}}
-	if !r.ProvenAt.IsZero() {
-		at := r.ProvenAt.UTC()
-		spec.Nuclei.ProvenAt = &at
-	}
 	hostPort := make([]string, len(r.Targets))
 	for i, t := range r.Targets {
 		spec.Nuclei.Targets[i] = sensorlink.NucleiTarget{Host: t.Host, Port: t.Port, Scheme: t.Scheme}
 		hostPort[i] = t.Host + ":" + strconv.Itoa(t.Port)
 	}
-	j := &djob{spec: spec, exclusive: r.Scope == nucleiargv.ScopeOwnIP || r.Scope == sensorlink.ScopeDomainIP}
+	j := &djob{spec: spec, exclusive: r.Scope == nucleiargv.ScopeOwnIP}
 	if err := d.await(ctx, d.nucSlot, j); err != nil {
 		if errors.Is(err, ErrWorkerUnavailable) {
 			return nucleiout.Outcome{}, ErrScanWorkerUnavailable
@@ -257,14 +229,6 @@ func (d *Dispatcher) nucleiOutcome(j *djob) ([]byte, error) {
 	case res.Status == "refused" && res.Reason == "pack_mismatch":
 		d.log.Error("sensor_active_worker_refused_job", "reason", res.Reason) // the image's pack is not the pack core planned with
 		return nil, ErrPackMismatch
-	case res.Status == "refused" && res.Reason == "not_own_ip": // the worker's own-IP fence of an own_ip job, as for nmap's external shape
-		d.log.Warn("sensor_active_worker_refused_own_ip_job", "reason", res.Reason)
-		return nil, fmt.Errorf("%w (%s): %w", ErrWorkerRefused, res.Reason, ErrNotOwnIP)
-	case res.Status == "refused" && res.Reason == "egress_unverified":
-		d.log.Warn("sensor_active_worker_refused_own_ip_job", "reason", res.Reason)
-		return nil, fmt.Errorf("%w (%s): %w", ErrWorkerRefused, res.Reason, ErrEgressUnverified)
-	case j.spec.Nuclei != nil && j.spec.Nuclei.Domain != nil && domainReason(res):
-		return nil, d.domainRefused(res)
 	case res.Status == "refused" && res.Reason == "pack_invalid":
 		d.mu.Lock()
 		d.packInvalid, d.packInvalidSHA = true, d.nuclei.Pack.SHA256 // until the image holds another pack

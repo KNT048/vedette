@@ -47,7 +47,7 @@ func TestGreenboneIsOnByDefaultAndWaitsForTerms(t *testing.T) {
 			rows = append(rows, a)
 		}
 	}
-	if len(rows) != 1 || rows[0].User != SystemUser || !strings.Contains(rows[0].Detail, "started by default (the testing terms of "+dom.Value+" were accepted)") ||
+	if len(rows) != 1 || rows[0].User != SystemUser || !strings.Contains(rows[0].Detail, "started by default ("+dom.Value+" was proven)") ||
 		!strings.Contains(rows[0].Detail, "41 GB feed") {
 		t.Fatalf("audit = %+v", rows)
 	}

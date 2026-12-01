@@ -13,7 +13,7 @@ are gates.
 | `GET /exposure/targets`, `/exposure/targets/{id}`, `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/scan`, `/exposure/greenbone` | viewer |
 | `GET /exposure/targets/{id}/snapshots`, `…/snapshots/{date}`, `…/diff` | viewer (answer 501: results are rows, INV-8) |
 | `POST /exposure/targets/{id}/verify`, `…/scan`, `…/openvas`, `DELETE /exposure/targets/{id}/queue`, `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/scan/stop`, `POST /exposure/issues/handle`, `…/reopen` | operator |
-| `POST /exposure/targets`, `DELETE /exposure/targets/{id}`, `PUT`/`DELETE /exposure/targets/{id}/terms`, `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT`/`DELETE /exposure/tree/{id}/terms`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
+| `POST /exposure/targets`, `DELETE /exposure/targets/{id}`, `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
 
 Shapes: `web/src/features/exposure/contract.ts`.
 
@@ -22,47 +22,42 @@ Shapes: `web/src/features/exposure/contract.ts`.
 IDs are stable (code comments cite them); a retired ID is not reused.
 
 **What may be scanned**
-- **INV-1** A target is scanned only when all hold, checked right before every scan (Scan now and a scheduled scan when the run
-  starts, the scan module, each deep step): ownership proved and the proof passed within the last 90 days (INV-4); the proof not
-  withdrawn; the commitment of the current version recorded (INV-7). Right before the scan the proof is looked for again (a domain's
-  TXT record, INV-32; a typed IP's file or name, INV-35; the box's own sighting of its IP, INV-13): found renews it, not found (a
-  lookup that failed, or a record, file or egress that is gone) is recorded as the target's last check and shown as a warning, never a
-  refusal while the proof is inside its 90 days. Removing the target whose record proved another one withdraws that proof at once
-  (the other is unproved); a public suffix is never proved. A missing condition is a 409 or 400 with the reason, never a scan.
+- **INV-1** Ownership is checked in one place, once per scan: the gate when a scan is queued and again when its run starts (Scan now
+  and a scheduled scan alike; the scan module asks it through `CheckScannable` and `ScannableIP`). It reads what is stored and looks
+  nothing up: the target is switched on, its ownership proof passed within the last 90 days (INV-4) and was not withdrawn, and the
+  commitment of the current version is recorded (INV-7). Nothing else asks again: no step of a scan, no executor (the scan worker,
+  vedette-host's ZAP and OpenVAS), no live look at a TXT record, a proof file, the box's egress or an address's name. The proof is
+  renewed only by a person's check (Verify), the box's own re-check before it runs out (INV-4) and the public-IP detection; a check
+  that does not find it is recorded as the target's last check and shown as a warning, never a refusal while the proof is inside its
+  90 days. Removing the target whose record proved another one withdraws that proof at once (the other is unproved); a public suffix
+  is never proved. A missing condition is a 409 or 400 with the reason, never a scan
+  (`TestContract_INV1_GateReadsTheStoredStateOnly`, `TestContract_INV1_NoScanWithoutProof`).
 - **INV-2** A public IP the box finds itself is only the address it uses to reach the Internet, read from three fixed "my IP"
   services run by three different operators, with no proxy and no redirects.
 - **INV-3** Only global unicast IPv4 is accepted; private, reserved, CGNAT and documentation ranges never enter the store.
 - **INV-4** A proof holds 90 days from its last pass (`ValidDays`), renewed by every pass: a domain's record found, a typed IP's
   file or name found, the box seeing its IP. The box checks a domain's record and a typed IP's proof again by itself from 7 days
   before they run out (every 6 hours while not found; an expired domain too, since a record found is a new proof).
-- **INV-13** Before scanning an IP the box found, it checks whether it still egresses through it (a probe within the last 5 minutes,
-  else one full probe): a sighting renews it (INV-4). An IP it does not go out through now (a second Internet line, a router that
-  balances two lines, a failover) stays scannable by every step until its 90 days run out, and the node says so (`not_current`).
-  The executors' own-IP fences take it on the same proof: `OwnIPProof` gives the latest sighting the gate's yes rests on
-  (`Target.ownProof`, only for an IP the box found, `box_egress`; never for a typed IP, nor from a sighting stored ahead of the
-  clock: `TestOwnIPProofOfASightingDatedInTheFutureIsNone`), sensor-active sends it with each nmap and
-  nuclei job (`proven_at`), the web step with each ZAP page (`ScanTarget.ProvenAt`), and the scan container and vedette-host accept
-  the address while it holds (`egressip.ProofHolds`, the same 90 days and 5 minutes of clock slack: `TestOwnProofWindowIsValidDays`),
-  else they ask for a sighting of their own as before. **Overlap rule** (`egressnow.go`): the proof is sent only while the address's
-  latest sighting is after the first sighting (`created_at`) of the box's current egress address (the box_egress IP(s) of the latest
-  sighting overall), i.e. the two lines were in use at the same time; an address last seen before that was replaced (a dynamic
-  address the provider took back): no proof, the executors scan it only if they see the box go out through it, and its node's
-  `proof.replaced` says by which address and since when (the Ownership tab shows one line). Seen again later, it is not replaced. When
-  the current egress cannot be told (no datable sighting, one stored ahead of the clock) no proof is sent (fail closed). An address that
-  comes back after its proof expired, its target kept, counts from its first sighting ever. OpenVAS's own-IP check (`gbOwnNow`) is the same gate
-  (`TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow`).
+- **INV-13** The box's own IP stays proven for 90 days from the box's last sighting of it, wherever the box goes out now. An IP it
+  does not go out through now (a second Internet line, a router that balances two lines, a failover, an address the provider took
+  back) is still proven and scannable by every step until its days run out: there is no "not current" state, no overlap rule and no
+  own-IP proof handed to an executor. A sighting only renews it (INV-4), made by the detection and a person's check, never by a scan;
+  reading the proof asks the network nothing
+  (`TestContract_INV13_AnIPTheBoxNoLongerGoesOutThroughIsStillProvenAndScannable`).
 - **INV-32** A domain is proved by its own TXT token (`vedette-verify=<token>`) on the name, on `_vedette-verify.<name>`, on a
   parent name up to the registered domain, or by a verified ancestor target (`core/domainfence`). Proof is checked with
   `proof.go` only. The record is read through the box's resolver; when that answer (records or no such name, never a failed lookup)
   proves nothing, from the zone's own name servers (every NS of the registered domain, at most 8, asked without recursion; every
   server that answers with authority from the registered domain's own zone must serve it, never through a CNAME or a wildcard:
-  `domainfence.Owned`, `TestOwnedAsksTheZonesOwnServers`). The executors' fence (scan container, vedette-host) applies
-  the same rule and still needs the record now for every deep step to an address that is not the box's own.
+  `domainfence.Owned`, `TestOwnedAsksTheZonesOwnServers`). The token is random; no executor derives or checks it, and a scan does
+  not read the record: only a check (a person's, or the box's own re-check, INV-4) does.
 - **INV-35** A public IP the customer types is listed at once but never scanned before its proof is found: its token file
   `/.well-known/vedette-verify.txt` served on the IP, or forward-confirmed reverse DNS to a name under a domain the box proves. Then
-  it holds 90 days from its last pass (INV-4); its deep steps run only with the proof found at that moment.
+  it holds 90 days from its last pass (INV-4); a scan reads that stored proof (INV-1).
 - **INV-6** A domain target is a bare domain name and never a public suffix.
-- **INV-12** `CheckScannable` and `ScannableIP` are the only way the scan module asks whether an external target may be scanned.
+- **INV-12** `CheckScannable` and `ScannableIP` are the only way the scan module asks whether an external target may be scanned; both
+  read the stored state (INV-1). `ScannableIP` says an address is a proven IP target: a public IPv4, not on the exclusion list (INV-31),
+  of an IP target whose gate passes.
 - **INV-31** Scan speed and exclusions come from the shared safety block (`ScanSafety` port), the same one LAN scans use.
 - **INV-39** Domain targets form a tree (a subdomain under its nearest domain target, never across a public suffix); every name
   under a domain is scanned by exactly one target. `settleTree` is the one writer of `parent_id` and `child_target_id`.
@@ -72,24 +67,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   its version (`exp_consent`, kind `commitment`, plus an audit row in the same transaction). An older version counts as none.
 - **INV-17** Without a commitment: an operator gets `commitment_required`; an admin without two-step is asked to set it up first;
   nothing is written either way.
-- **INV-26** Deep testing of a target needs its testing terms accepted (`exp_consent`, kind `terms`), fully disclosed and pinned by
-  version. One acceptance (an administrator with two-step sign-in, a target verified and not expired, the version the page showed)
-  covers the deep scan and the disruptive checks, which are a paragraph of the terms text; the full text is stored with each
-  acceptance. Only a scan a person starts runs the disruptive checks; a scan the box runs by itself (the schedule) never does. The
-  box's own IP it does not go out through now can be accepted while its proof holds; the box's own IP behind a gateway in
-  100.64.0.0/10 cannot (409 `shared_address`, checked after verified and not expired), and a scan of it drops the disruptive checks
-  while its gateway is in 100.64.0.0/10 or cannot be read (an acceptance stored before keeps the deep scan); a typed IP shows its own
-  warning and can be accepted. A request from an older page that sends `disruptive: false` is 409 `notice_changed`. On a domain's
-  run the disruptive checks go only to an address that is a proven public IP of this box (the box's own IP inside its proof, its
-  name's CNAME inside the domain, its gateway not in 100.64.0.0/10); every other address (hosting, a CDN, a proxy, a typed IP, a name
-  pointing outside) gets the deep scan without them and a line that says so (`deepGate`). The run's check step (`modeNote`) and the
-  Deep scan dialog never claim them for a domain or a typed IP: a domain's says they run only on its addresses that are this box's
-  own public IP (the dialog names the ones its last scans saw that the tree has as an IP the box found, never a typed-in IP of kind
-  `box`, or says none is), a typed IP's says they are not included
-  (`TestModeNote_ADomainsDeepScanSaysWhichAddressesGetTheDisruptiveChecks`). An acceptance of a version in
-  `keptTermsVersions` (2026-11-18b) stays valid after the update with its own text and disruptive flag: with the flag the disruptive
-  checks keep running, without it the deep scan only until the current terms are accepted. Every refused acceptance is logged at
-  WARN with its code and the target id.
+- **INV-26** The testing terms are accepted by default: adding a target is the confirmation that it is the company's and that the
+  person is authorized to test it in depth, so every scan of a proven target is a deep scan and a scan a person starts runs the
+  disruptive checks too (`Target.mode`, always full with every group). There is no acceptance step, no stored acceptance that changes
+  a scan, and no refusal for carrier-grade NAT; withdrawing the terms is deleting the target. The text (`TermsVersion` 2026-12-01,
+  pinned by `TestTermsTextIsPinnedToItsVersion`) is shown with the target (`TermsNotice`); an acceptance an earlier release stored
+  stays as history and changes nothing. A scan the box runs by itself (the schedule) never runs the disruptive checks (`boxMode`), and
+  the target's deep-scan settings narrow what is left (INV-46); `runMode` is those two steps, and `ModeNow` is `runMode` of the
+  stored target. The disruptive checks have no address restriction: on a domain's run every public address of its names gets the
+  run's mode (`deepGate`), an address that is also an IP target of this box taking that target's settings too. A shared address
+  (carrier-grade NAT gateway, a typed IP) is a warning on the page (`sharedAddress`, `typedWarning`) and changes no scan
+  (`TestContract_Terms_AcceptedByDefault`, `TestContract_INV28_DeepGate_KeepsTheRunsModeForAnyPublicAddress`,
+  `TestContract_INV28_Deep_EveryAddressOnce`).
 
 **Rate limits and outbound data**
 - **INV-5** Verification by a person is rate limited (429): a domain check every 30 seconds per target; Detect now and IP checks,
@@ -233,8 +222,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestDeepScanReadsOnlyTheTargetsOwnOpenPorts`, `TestDeepScanFallsBackToOneRunOnAnOlderWorker`), the templates,
   ZAP passive, ZAP active, the comparison and the save, OpenVAS, and last nmap's disruptive scripts (`nmap_disruptive`: the dos,
   brute and the login and crash checks, `external_disruptive`) on the open ports the scan found, only when the run allows the
-  disruptive checks (a person's scan, the terms include them, the box's own IP not behind carrier-grade NAT, `runMode`), the gate
-  or the domain's deep gate re-checked right before, then the liveness check; skipped with why otherwise. What they confirm is an
+  disruptive checks (a person's scan, the target's settings leave a disruptive group on, `runMode`), on every deep-scanned address of a
+  domain too, then the liveness check; skipped with why otherwise. What they confirm is an
   issue of the surface engine in its own key space (`nse-disruptive:`), closed only by a later run of these scripts that finished on
   the address, never by the first nmap run. `TestScanPlan_TheDisruptiveScriptsRunLast`,
   `TestDisruptive_TheScriptsRunLastOnTheOpenPorts`, `TestDisruptive_SkippedWhenTheRunMayNotRunThem`, `cmd/vedette`
@@ -242,7 +231,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-46** Each target has deep-scan settings (`exp_deep_setting`, one row per target, removed with it; no row is the defaults):
   the groups `dos` (off by default), `logins`, `web_active`, `data_change` and `openvas`, a speed (`normal`, `gentle`), the ports to
   skip and the URL path prefixes to skip (two separate lists; one is never turned into the other). They only narrow: `narrow` is the
-  last step of `runMode`, after the terms, the scheduled-scan rule and carrier-grade NAT, so every `ModeNow` re-read takes them, and
+  last step of `runMode`, after the scheduled-scan rule, so every `ModeNow` re-read takes them, and
   it only clears bits (`ScanMode.DoS`, `Logins`, `Change`, `WebActive`, `OpenVAS`; `Disruptive` is `DoS || Logins || Change`). The
   adapters AND the re-read with the run's mode bit by bit (`ScanMode.And`), so a group turned off during a run is left out from its next step and a group turned on never reaches it; the ports and web
   paths to skip and the speed are read once at the check step and apply from the next scan. Nothing is stopped. A domain's address that is also an IP target of the box takes both targets' settings
@@ -288,14 +277,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   send the same port sweep, nmap -sV and scripts, OpenVAS and disruptive scripts again. Per address, after `deepGate` passed: the
   source is the newest finished run of the IP target whose value is the address, and it is reused only when it is a deep run that
   ended done (never a partly done, failed or stopped one), started within 24 hours (`ReuseWindow`) and not after now, the IP target's
-  terms and deep-scan settings were last changed before it started, its port and service steps ran, its recorded settings allowed at
+  deep-scan settings were last changed before it started, its port and service steps ran, its recorded settings allowed at
   least what the step allows now (`scopeCovers`: no group turned off that the step has on, the normal speed unless the step is
   gentle, every port and web path it skipped skipped by the step too), and its OpenVAS and disruptive steps ran when the step would
   run them now on an address with open ports. Every open port this run itself found at the address was seen by the source (else the
   address changed since). A reuse never reports what the domain's own terms and settings would not have found (`reuseNarrower`):
   when it would take a script finding and the source's full sweep ran the scripts of a group the step's settings turn off, or an
   OpenVAS or disruptive-script finding and the source's run could have had a disruptive group the step does not have (its OpenVAS
-  config and disruptive scripts follow those groups; a run a person started with the disruptive terms), or a script finding when the
+  config and disruptive scripts follow those groups; a run a person started), or a script finding when the
   step skips a port and the source skipped none (the full sweep leaves out the scripts that follow ports another service names once
   a port is skipped), the address is scanned; so is it when the step skips every open port the source saw and a finding would be
   taken (the step would send nothing there).
@@ -333,23 +322,20 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   A deep scan's templates speak HTTP to a port whose name nmap gives as a web service (`schemeOf`) and also to a port nmap could not
   name a web service ("ssl/unknown") when the same scan's page request on it got an HTTP answer, https with TLS or a certificate
   (`schemeFor`, `TestSchemeForAWebPortNmapCouldNotName`): ZAP reads the same answer, so the two engines agree on which ports are web.
-- **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate. Its
+- **INV-24** ZAP runs passive (baseline, GET only) on services that answered HTTP on a target that passed this run's gate (INV-1). Its
   image is fetched when the module is switched on and at the box's start with the module on (`PrepareEngines`, the host's
   `zap.prepare`), so the first scan does not find it missing; a scan whose ZAP image is still downloading (`Unavailable.Pending`)
   skips its web steps with "the ZAP image (about 1.2 GB) is still downloading to this box; it will run in the next scan." and ends
   partly done. `TestEngineImage_AStepWhoseImageIsDownloadingIsSkippedAndTheRunSaysSo`, `TestEngineImage_TheModuleOnFetchesTheImages`.
 - **INV-24a** ZAP's **active** scan (`ActiveWebScanner`, host `zap.active`) runs after the passive baseline, only on the pages that
-  baseline read in this run, and only in a scan a person started (Scan now, Run once now) of a target whose testing terms are
-  accepted, read again right before each page (`ModeNow`). A scheduled scan keeps the passive baseline only and says so in one line
+  baseline read in this run, and only in a scan a person started (Scan now, Run once now) of a proven target, with the mode and settings read
+  again right before each page (`ModeNow`). A scheduled scan keeps the passive baseline only and says so in one line
   ("Active web checks run when a person presses Scan now; scheduled scans read the pages without attacking them.") on the scan and
   as the note of its run step "Active web scan (ZAP)", skipped. The disruptive rules of the host's rule split (denial of service, data-changing checks, SQL injection's boolean
-  and UNION payloads, the hosting provider's metadata service, remote file inclusion's third-party URLs) and form posting run only on the box's own proven public IP (an IP
-  target that is not typed, the page on exactly that address) when the run's mode allows the disruptive checks (`runMode`: a
-  person's scan, the terms include them, the gateway not in 100.64.0.0/10); a domain's page, on hosting or a CDN, gets the active
-  scan without them, and the scan says so. The host checks two of those itself (host INV-31c): a person's press of Scan now or
-  Run once now on such a target asks the host for its grant (`zap.authorize`, `DisruptiveGranter`, at the press, without waiting;
-  a scan the box runs by itself never asks), each page that asks for the disruptive rules hands it back (`ScanTarget.Grant`; a page without a grant asks for none and says why), and
-  the host also reads the box's gateway itself; when the host runs a page without them (`WebScan.DisruptiveRefused`), the page
+  and UNION payloads, the hosting provider's metadata service, remote file inclusion's third-party URLs) and form posting run on
+  every page of the scan when the run's mode allows the disruptive checks (`runMode`: a person's scan, a disruptive group left on in
+  the target's settings), the pages of a domain on hosting or a CDN included. The host keeps its own bounds (below) and asks for no
+  grant: a person's press is the decision. When the host runs a page without them (`WebScan.DisruptiveRefused`), the page
   counts as a page of a pass without them (its alerts are not disruptive and close no issue of a disruptive rule) and the scan's
   line and the step's note say why in the host's words. ZAP's context includes the page's origin (anchored to scheme,
   host and port; ZAP adds its own unescaped "<url>.*", which a look-alike name matches); the boundary is the host's network fence
@@ -365,10 +351,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   and goes "gone" only after a later active scan that ran them again (a pass without them keeps it open). The active pass is one step of the run (`zap_active` in `scanPlan`, right after the passive
   ZAP step, in a deep scan's plan only): while it runs its note is the page it attacks; it ends with the pages attacked of those it
   takes, with or without the disruptive rules, the alerts and the pages cut short at their limit, or is skipped with why. Tests:
-  `zapactive_test.go` (`TestZapActive_*`), `zapgrant_test.go`, `cmd/vedette/exposureweb_test.go` (`TestExposureWeb_Active*`,
-  `TestExposureWeb_AStoppedScanStopsZAPOnTheHost`), `cmd/vedette/exposureweb_grant_test.go`.
+  `zapactive_test.go` (`TestZapActive_*`), `cmd/vedette/exposureweb_test.go` (`TestExposureWeb_Active*`,
+  `TestExposureWeb_AStoppedScanStopsZAPOnTheHost`).
 - **INV-24b** One ZAP run per page for both scans: a page whose active scan the run takes anyway (`aheadCall`: the checks of
-  INV-24a and `activeTarget`, made right before the run: a person's deep scan, the terms and the settings read now, the port not
+  INV-24a and `activeTarget`, made right before the run: a person's deep scan, the settings read now, the port not
   skipped, the whole run (`CombinedScanTimeout`, 25 minutes) fitting in the active pass's 60 minutes counted from the first such
   page, the passive and active web paths to skip the same) runs
   its passive and active scans in one ZAP run (`CombinedWebScanner`, host `zap.active` with `passive`): one probe-log row for both
@@ -383,14 +369,15 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   which pages were read by the active scan's spider (which sends forms) instead of "no form sent". `TestWebCombined_*`,
   `TestExposureWeb_Combined*`.
 - **INV-25** Greenbone (OpenVAS) is optional and on by default: until an administrator turns it on or off (`exp_setting.greenbone_by`
-  stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a target's testing terms accepted and
+  stays NULL), it counts as on, and it starts only once it has something to scan (`gbWanted`): a proven target (a verification that passed, or a
+  box IP the detection saw) and
   the box at or above the preflight floors (memory, swap, disk). Before that the setting reads `waiting` (or `off` with the preflight's
-  reason on a box below a floor), nothing is downloaded and no memory is taken; reading the setting never starts it; an acceptance of
-  testing terms starts it; an administrator's choice wins either way (turning it on starts it at once, turning it off keeps it off)
+  reason on a box below a floor), nothing is downloaded and no memory is taken; reading the setting never starts it; the first proof of a target
+  starts it; an administrator's choice wins either way (turning it on starts it at once, turning it off keeps it off)
   (`TestGreenboneIsOnByDefaultAndWaitsForTerms`, `TestGreenboneOnByDefaultStaysOffOnASmallBox`). It runs as its own unmodified project beside Vedette and is
   driven over GMP. Each address has a time cap (INV-25a). Its probe log row, written before the task starts, is completed once the
   scan ended: `matched` (results), `not_matched` (it scanned, no result), `not_run` (it never started scanning); a failure, a stop
-  or results the domain fence discarded keep `no_response` (`TestGreenboneProbeRowSaysHowTheScanEnded`). An OpenVAS issue's
+  keeps `no_response` (`TestGreenboneProbeRowSaysHowTheScanEnded`). An OpenVAS issue's
   description is Greenbone's own text of the result: the test's summary, the detection result on the host, insight, affected
   software and impact, plain text with its lines kept, at most 1,500 characters (`TestOpenVASDescriptionKeepsItsLines`); a result with none names the test
   (`TestContract_INV25_IssueDetailHasGreenbonesDescription`). Vedette's scan configs (one per level, defined as data in `gbLevel`) are
@@ -408,9 +395,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   the reason, never done with an empty note (`TestContract_INV28_Deep_OpenVASWithNoOpenPortIsSkippedWithWhy`). OpenVAS that was due
   and never got going (the task stayed queued for 90 minutes, OpenVAS ended it before it scanned, OpenVAS not available, no probe
   log) has its step failed with those lines, and the run ends partly done with them; on a domain, one address that never got going
-  does so too, whatever the others did (`TestContract_INV25_OpenVASThatNeverStartedEndsTheRunPartlyDone`). A refusal (the gate, the
-  terms, the own IP, the domain fence or its re-check) is an expected decision: a plain skip with the reason, the run not partly done
-  for it (`TestContract_INV28_Deep_OpenVASOnTheDeepAddresses`, `TestContract_INV25_OpenVASNeverScansAReplacedAddress`).
+  does so too, whatever the others did (`TestContract_INV25_OpenVASThatNeverStartedEndsTheRunPartlyDone`). OpenVAS asks no ownership question of its own: the gate decided when the scan started
+  (`TestContract_INV28_Deep_OpenVASOnTheDeepAddresses`, `TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow`).
 - **INV-27** A proved domain's surface: names from the CT log, the domain itself, its MX and NS hosts under it, and a short common
   wordlist. A CT search that gives no answer (asked twice) never stops the scan: the names earlier scans of the target listed
   (`ScanTarget.Known`, its stored names newest first; the runner keeps at most 299 it may scan) stand in for the CT names and are
@@ -420,7 +406,9 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestObservationMatrix` `ct_down/*`, `modules/scan/surface` `TestCTFailuresKeepScanningTheKnownNames`, `cmd/vedette`
   `TestExposureRunnerScansTheKnownNamesWhenCTIsDown`. More names than one scan reads stays a refusal (`TooManyNames`); a resolver
   that gives no answer for the domain itself stops the scan (`ErrDNSDown`).
-- **INV-28** Deep scanning of addresses of names under a domain happens only in a full scan with the domain's terms accepted.
+- **INV-28** Deep scanning of addresses of names under a domain happens in every scan of a proven domain (the terms are accepted by
+  default, INV-26): each public IPv4 address its names resolve to is scanned once at the run's mode, with no name lookup, CNAME rule
+  or ownership check of its own; a private address or IPv6 is never sent anything.
 - **INV-29**, **INV-30**, **INV-34** A running scan shows its step's progress; each engine step keeps its outcome and one sentence;
   a scan is named by its start and shows its end. Its run lists every step of its plan (`runsteps.go` `scanPlan`: the check, the
   surface step, nmap's port discovery and service step for an IP, a step per deep-scanned address of a domain, nuclei, ZAP passive,
@@ -474,9 +462,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **FORBID-8** Running a nuclei template on anything but an identified port of a proved target with a matching exploited CVE, or
   sending a probe before its probe log row is written.
 - **FORBID-9** Sending ZAP anything but GET requests to the web pages of a target that passed this run's gate.
-- **FORBID-10** Letting Greenbone scan anything but a proved, committed address allowed by this run's fence, or starting a task
-  before its probe log row is written.
-- **FORBID-11** Sending a deep step to an address under a domain whose terms are not accepted, to a private address or to IPv6.
+- **FORBID-10** Starting a Greenbone task before its probe log row is written, or for a target that did not pass the gate.
+- **FORBID-11** Sending a deep step to a private address or to IPv6.
 
 FORBID-2 (no typed-in IPs) is retired: typed-in IPs are allowed with proof (INV-35).
 
@@ -491,7 +478,7 @@ New findings of a scan are announced through `Config.Alert`, which `cmd/vedette`
 
 ## Dependencies
 
-- **Depends on**: `core` (runs, schedules, audit, domain fence, progress), `inventory` (the gateway device). Wired ports
+- **Depends on**: `core` (runs, schedules, audit, progress), `inventory` (the gateway device). Wired ports
   (`cmd/vedette/exposure*.go`): the scan module's runner and probe log, findings' matcher, nuclei templates, ZAP, Greenbone through
   `vedette-host`, notify for alerts.
 - **Used by**: the scan module (`CheckScannable`, `ScannableIP`), response (`exposure.scan.written`), reports (the exposure

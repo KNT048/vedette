@@ -86,18 +86,6 @@ func TestFull_JobsForEveryPortAndTheBoundFollowsTheMode(t *testing.T) {
 	}
 }
 
-// Without the terms the step is what it was: jobs only for CVE-matched ports, at 5 a second, bounded by 5 minutes.
-func TestFull_NoTermsKeepsTheKEVStep(t *testing.T) {
-	t.Parallel()
-	e, f := tplEnv(t)
-	d := &deadlineTemplates{fakeTemplates: f}
-	e.svc.cfg.Templates = d
-	e.scanIP(Content{})
-	if d.mode.Full || len(f.jobs[0]) != 1 || f.jobs[0][0].Depth != "" || f.jobs[0][0].RPS != TemplateRPS || d.left > TemplatesTimeout || d.left < TemplatesTimeout-time.Minute {
-		t.Fatalf("mode %+v, jobs %+v, bound %s", d.mode, f.jobs, d.left)
-	}
-}
-
 func TestFull_TimeoutOfThePorts(t *testing.T) {
 	t.Parallel()
 	web := TemplateJob{Port: 443, Scheme: "https"}

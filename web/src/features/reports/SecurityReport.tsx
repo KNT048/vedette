@@ -358,7 +358,7 @@ function Target({ x, at }: { x: ExposureTarget; at: string }) {
   const issues = x.issues.filter((i) => i.open > 0)
   // never scanned and nothing found: no count of ports or issues to claim, only that it was not scanned yet
   const unchecked = !x.last_scan_at && !x.services.length && !issues.length
-  const proofTone = x.proof === 'proven' || x.proof === 'covered' ? 'ok' : x.proof === 'not_current' ? 'warn' : 'danger'
+  const proven = x.proof === 'proven' || x.proof === 'covered'
   return (
     <div className="report-block grid gap-3 rounded-md border border-rule bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -370,7 +370,7 @@ function Target({ x, at }: { x: ExposureTarget; at: string }) {
             {closed ? ` · ${t('sr.closedCount', { count: closed })}` : ''}
           </p>
         </div>
-        <Chip tone={proofTone}>{x.proof === 'covered' ? (x.parent ? t('sr.proof.covered', { parent: x.parent }) : t('sr.proof.coveredNoParent')) : t(`sr.proof.${x.proof}`)}</Chip>
+        <Chip tone={proven ? 'ok' : 'warn'}>{t(proven ? 'sr.proof.proven' : 'sr.proof.notProven')}</Chip>
       </div>
       {unchecked ? null : <div className="grid gap-1">
         <p className="text-meta font-medium">{t('sr.issues')}</p>

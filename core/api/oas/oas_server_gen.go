@@ -1023,14 +1023,6 @@ type Handler interface {
 	//
 	// DELETE /exposure/targets/{id}/queue
 	ExposureDeleteExposureTargetsIDQueue(ctx context.Context, params ExposureDeleteExposureTargetsIDQueueParams) error
-	// ExposureDeleteExposureTargetsIDTerms implements exposure_delete_exposure_targets_id_terms operation.
-	//
-	// Withdraw the testing terms of a target: always possible; the next scan runs in the scope of the Scan
-	// now sentence again, and a deep scan of this target that runs now is stopped (ScanRun.stop_reason).
-	// Audited (exposure.terms_revoke) when there was an acceptance.
-	//
-	// DELETE /exposure/targets/{id}/terms
-	ExposureDeleteExposureTargetsIDTerms(ctx context.Context, params ExposureDeleteExposureTargetsIDTermsParams) (*ExposureDeleteExposureTargetsIDTermsOK, error)
 	// ExposureDeleteExposureTreeID implements exposure_delete_exposure_tree_id operation.
 	//
 	// Delete a target with its rows, consent and runs. Its children move up to its parent (or the top) and
@@ -1039,13 +1031,6 @@ type Handler interface {
 	//
 	// DELETE /exposure/tree/{id}
 	ExposureDeleteExposureTreeID(ctx context.Context, params ExposureDeleteExposureTreeIDParams) error
-	// ExposureDeleteExposureTreeIDTerms implements exposure_delete_exposure_tree_id_terms operation.
-	//
-	// Withdraw the testing terms: the next scan is a surface scan, and a deep scan of this node that runs
-	// now is stopped. Audited.
-	//
-	// DELETE /exposure/tree/{id}/terms
-	ExposureDeleteExposureTreeIDTerms(ctx context.Context, params ExposureDeleteExposureTreeIDTermsParams) (*ExposureDeleteExposureTreeIDTermsOK, error)
 	// ExposureGetExposureGreenbone implements exposure_get_exposure_greenbone operation.
 	//
 	// The optional deep scan with OpenVAS (Greenbone Community Edition): its state and this box's memory
@@ -1225,35 +1210,34 @@ type Handler interface {
 	// Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in
 	// the background and the page polls GET /exposure/scan. The checks below still answer synchronously.
 	// 409 not_verified when never proved or the proof was withdrawn, 409 expired when the proof has not
-	// passed for 90 days. Right before the scan the proof is looked for again (a domain's TXT record, a
-	// typed IP's file or name, a fresh full check that the box goes out through its own IP): found renews
-	// it for 90 days; not found is recorded in last_check as a warning and the scan goes on while the
-	// proof is inside its 90 days; 400 commitment_required when the commitment is missing and the caller
-	// is an operator (an administrator must run the first scan). For an administrator that first scan IS
-	// the confirmation: it needs two-step sign-in on the account (403 twofa_required otherwise) and
-	// `notice_version` of the sentence shown next to the button (400 commitment_required when left out,
-	// 409 notice_changed when it is not the current one); the commitment is then recorded with who, when
-	// and that exact sentence, and the scan goes on. A target whose commitment is of the current sentence
-	// records nothing again; one of an older sentence is asked again once: it counts as missing (operators
-	// get 400 commitment_required "the confirmation text changed"), a request without notice_version gets
-	// 409 notice_changed, and the administrator's press replaces it. After those checks the scan module's
-	// runner does the scan (it follows this module's switch, so the Vulnerability scans module may be
-	// off): ports and pages are scanned on the box's own verified public IPs and on a typed public IP
-	// while its proof is found (looked for again right before, one live result reused for 5 minutes); a
-	// domain's names from certificate transparency, its MX and NS records and a list of common names
-	// (looked up through the box's DNS resolver) are listed with the kind of each address (INV-27) and get
-	// one GET of / by name on ports 80 and 443; the deep steps beyond that go to the box's own address,
-	// and to a typed IP or an address of a domain through the executors' own fence. 409 module_off while
-	// the External exposure module is off. While another scan runs on the box (or others wait) the scan
-	// waits in the box's queue: 202 with status queued and the queue, the checks above run again right
-	// before it starts, and GET /exposure/scan lists it until then (409 busy only for the target whose
-	// scan runs now). 429 rate_limited within 10 minutes of the target's last scan. Failures that come
-	// while the scan runs (400 too_many when the domain has more than 300 names in the logs; 502
-	// unreachable when the certificate-transparency search (crt.sh) does not answer, the scan does not
-	// finish within 5 minutes, or nothing of the target answered while the box could not reach the public
-	// IP services either (the box's own network failed: the run is incomplete and the target keeps the
-	// results of its last complete scan); module_off when the module is switched off meanwhile) end the
-	// run as status failed with that code and text, and nothing is saved. Every attempt is audited.
+	// passed for 90 days. This is the only ownership check at scan time: the stored proof must have passed
+	// within 90 days; nothing looks for the record, file or egress address again; 400 commitment_required
+	// when the commitment is missing and the caller is an operator (an administrator must run the first
+	// scan). For an administrator that first scan IS the confirmation: it needs two-step sign-in on the
+	// account (403 twofa_required otherwise) and `notice_version` of the sentence shown next to the button
+	// (400 commitment_required when left out, 409 notice_changed when it is not the current one); the
+	// commitment is then recorded with who, when and that exact sentence, and the scan goes on. A target
+	// whose commitment is of the current sentence records nothing again; one of an older sentence is asked
+	// again once: it counts as missing (operators get 400 commitment_required "the confirmation text
+	// changed"), a request without notice_version gets 409 notice_changed, and the administrator's press
+	// replaces it. After those checks the scan module's runner does the scan (it follows this module's
+	// switch, so the Vulnerability scans module may be off): ports and pages are scanned on the box's own
+	// verified public IPs and on a typed public IP while its proof is found (looked for again right
+	// before, one live result reused for 5 minutes); a domain's names from certificate transparency, its
+	// MX and NS records and a list of common names (looked up through the box's DNS resolver) are listed
+	// with the kind of each address (INV-27) and get one GET of / by name on ports 80 and 443; the deep
+	// steps beyond that go to the box's own address, and to a typed IP or an address of a domain through
+	// the executors' own fence. 409 module_off while the External exposure module is off. While another
+	// scan runs on the box (or others wait) the scan waits in the box's queue: 202 with status queued and
+	// the queue, the checks above run again right before it starts, and GET /exposure/scan lists it until
+	// then (409 busy only for the target whose scan runs now). 429 rate_limited within 10 minutes of the
+	// target's last scan. Failures that come while the scan runs (400 too_many when the domain has more
+	// than 300 names in the logs; 502 unreachable when the certificate-transparency search (crt.sh) does
+	// not answer, the scan does not finish within 5 minutes, or nothing of the target answered while the
+	// box could not reach the public IP services either (the box's own network failed: the run is
+	// incomplete and the target keeps the results of its last complete scan); module_off when the module
+	// is switched off meanwhile) end the run as status failed with that code and text, and nothing is
+	// saved. Every attempt is audited.
 	//
 	// POST /exposure/targets/{id}/scan
 	ExposurePostExposureTargetsIDScan(ctx context.Context, req OptExposurePostExposureTargetsIDScanReq, params ExposurePostExposureTargetsIDScanParams) (*ExposurePostExposureTargetsIDScanAccepted, error)
@@ -1321,21 +1305,6 @@ type Handler interface {
 	//
 	// PUT /exposure/greenbone
 	ExposurePutExposureGreenbone(ctx context.Context, req *ExposurePutExposureGreenboneReq) (*ExposurePutExposureGreenboneOK, error)
-	// ExposurePutExposureTargetsIDTerms implements exposure_put_exposure_targets_id_terms operation.
-	//
-	// Accept the testing terms of a verified target, one acceptance: every scan of it is then a deep scan,
-	// and a scan a person starts also runs the disruptive checks (denial of service, password guessing,
-	// default-password checks and exploit checks that send more than a harmless read); scheduled scans
-	// never do. Admin with two-step sign-in (403 twofa_required); 409 notice_changed when version is not
-	// the current terms_notice.version; 409 not_verified or expired (the box's own IP it does not go out
-	// through now can accept them while its 90-day proof holds); 409 shared_address for the box's IP
-	// behind carrier-grade NAT (terms_warning). Every refusal is logged (WARN, code and target id). Also
-	// records the Scan now commitment when the target has none of the current sentence. Accepting what is
-	// accepted changes nothing; over an older acceptance it replaces it. Audited (exposure.terms_accept,
-	// with the flag).
-	//
-	// PUT /exposure/targets/{id}/terms
-	ExposurePutExposureTargetsIDTerms(ctx context.Context, req *ExposurePutExposureTargetsIDTermsReq, params ExposurePutExposureTargetsIDTermsParams) (*ExposurePutExposureTargetsIDTermsOK, error)
 	// ExposurePutExposureTreeIDDeepSettings implements exposure_put_exposure_tree_id_deep_settings operation.
 	//
 	// Save the deep-scan settings of a node, whole. They only narrow: a group turned on here still runs
@@ -1348,18 +1317,6 @@ type Handler interface {
 	//
 	// PUT /exposure/tree/{id}/deep-settings
 	ExposurePutExposureTreeIDDeepSettings(ctx context.Context, req *ExposurePutExposureTreeIDDeepSettingsReq, params ExposurePutExposureTreeIDDeepSettingsParams) (*ExposurePutExposureTreeIDDeepSettingsOK, error)
-	// ExposurePutExposureTreeIDTerms implements exposure_put_exposure_tree_id_terms operation.
-	//
-	// Accept the testing terms of a node whose proof holds (proven, covered, or the box's own IP it does
-	// not go out through now), one acceptance: its scans are then deep scans, and a scan a person starts
-	// also runs the disruptive checks; scheduled scans never do. Admin with two-step sign-in (403
-	// twofa_required); 409 notice_changed when version is not terms_notice.version; 409 not_verified or
-	// expired; 409 shared_address for the box's IP behind carrier-grade NAT. Every refusal is logged
-	// (WARN, code and node id). Records the scan confirmation too when the node has none of the current
-	// sentence. Audited.
-	//
-	// PUT /exposure/tree/{id}/terms
-	ExposurePutExposureTreeIDTerms(ctx context.Context, req *ExposurePutExposureTreeIDTermsReq, params ExposurePutExposureTreeIDTermsParams) (*ExposurePutExposureTreeIDTermsOK, error)
 	// FeedsDeleteFeedsCustomID implements feeds_delete_feeds_custom_id operation.
 	//
 	// Delete your own feed; records already fetched are removed.

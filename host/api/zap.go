@@ -1,7 +1,5 @@
 package api
 
-import "time"
-
 // zap.baseline (docs/specs/host-api.md §6.15): ZAP's passive baseline scan of one page of a verified exposure target, in a
 // one-shot container on the network vedette-zap whose only way out is the one address and port of the page.
 
@@ -11,20 +9,13 @@ const CmdZapBaseline = "zap.baseline"
 // CmdZapActive is ZAP's active scan of one page (§6.15a): the same page, checks, fence and container as zap.baseline, with ZAP's
 // Automation Framework plan the host writes itself (one context anchored to the page's scheme, host and port, a bounded spider, the
 // active scan rules of the host's rule split). Disruptive turns on the rules that may crash a service or change data heavily, and
-// form posting; the host takes it only for the box's own IP (kind ip, not a typed IP).
+// form posting; the host takes it only for an IP target (kind ip).
 const CmdZapActive = "zap.active"
 
 // CmdZapStop stops one ZAP run (zap.baseline or zap.active), named by the request id it was sent with (ZapStopArgs): when it runs,
 // its context is cancelled, the container removed and proven gone, and the fence deleted, before the command answers; when it has
 // not started yet, the host remembers the stop and that run refuses to start. A run of another request id is left alone.
 const CmdZapStop = "zap.stop"
-
-// CmdZapAuthorize mints the host's grant of the disruptive rules for one person's press of Scan now (ZapAuthorizeArgs): core sends it
-// when a person starts the scan of the box's own IP, with that person's actor label, and passes the grant back in the zap.active runs
-// of that scan (ZapActiveArgs.Grant). The host keeps the grant in memory: it is good for one active pass (at most four pages within
-// 90 minutes of its first page), on that IP, for runs of that actor, until 6 hours after the press. A run of zap.active that asks for
-// the disruptive rules without a grant that holds runs without them (ZapActiveResult.DisruptiveRefused).
-const CmdZapAuthorize = "zap.authorize"
 
 // CmdZapPrepare (no args) makes sure the ZAP image is on the box: when it is not and no download runs, the host starts its download
 // by digest in the background (as zap.baseline does on first need) and answers at once (ZapPrepareResult). Core sends it when the
@@ -50,16 +41,8 @@ const (
 	CodeZapPulling = "zap_image_pulling"
 	// CodeZapPullFailed: the last download of the ZAP image failed; the next call tries again.
 	CodeZapPullFailed = "zap_image_pull_failed"
-	// CodeTargetNotOwned: the host's own re-check says the page is not the box's own address (IP target), or the domain no longer
-	// has its TXT token (domain target).
-	CodeTargetNotOwned = "target_not_owned"
 	// CodeZapCleaningUp: an earlier run's container could not be proven gone yet, so its fence is kept and no new run starts.
 	CodeZapCleaningUp = "zap_cleaning_up"
-	// CodeZapNameMoved: the page's name no longer resolves to the IP ZAP would be pinned to (a moved record, or a CDN or load balancer
-	// that answers with another subset of its addresses). This page only: the domain's TXT record was there.
-	CodeZapNameMoved = "zap_name_moved"
-	// CodeOwnershipUnchecked: the host could not re-check (the public-IP services or DNS did not answer), so nothing was sent.
-	CodeOwnershipUnchecked = "ownership_unchecked"
 	// CodeZapFenceFailed: the network vedette-zap or its egress rule could not be set up and proven, so ZAP was not started.
 	CodeZapFenceFailed = "zap_fence_failed"
 	// CodeZapFailed: ZAP ran but did not end with a report (exit 3 or another code, or no report file), or the host could not
@@ -73,38 +56,6 @@ const (
 	CodeZapReportUnknown = "zap_report_unknown"
 	// CodeZapStopped: zap.stop stopped this run; the container was removed.
 	CodeZapStopped = "zap_stopped"
-	// CodeZapGrantNotPerson: zap.authorize was sent with an actor label that does not name a person (exposure:<person>): a scan
-	// the box runs by itself (exposure:system) never gets a grant of the disruptive rules.
-	CodeZapGrantNotPerson = "zap_grant_not_person"
-)
-
-// Why the host ran a page of zap.active without the disruptive rules core asked for (ZapActiveResult.DisruptiveRefused). The run
-// itself goes on: the active scan proper runs, with the disruptive rules and form posting off.
-const (
-	// ZapRefusedGrantMissing: no grant came with the run.
-	ZapRefusedGrantMissing = "zap_grant_missing"
-	// ZapRefusedGrantUnknown: the host does not hold the grant (it never minted it, it restarted since the press, or ZapGrantsMax later
-	// presses took its place).
-	ZapRefusedGrantUnknown = "zap_grant_unknown"
-	// ZapRefusedGrantExpired: the run came more than ZapGrantTTL after the press.
-	ZapRefusedGrantExpired = "zap_grant_expired"
-	// ZapRefusedGrantSpent: the grant's one active pass is over (more than ZapGrantPass after its first page, or ZapGrantPages used).
-	ZapRefusedGrantSpent = "zap_grant_spent"
-	// ZapRefusedGrantMismatch: the grant was minted for another IP, or for a person other than the run's actor.
-	ZapRefusedGrantMismatch = "zap_grant_mismatch"
-	// ZapRefusedGatewayShared: the box's default gateway, read by the host right before the run, is in 100.64.0.0/10 (carrier-grade
-	// NAT): the public IP is then the provider's, shared with its other customers.
-	ZapRefusedGatewayShared = "zap_gateway_shared"
-	// ZapRefusedGatewayUnreadable: the host could not read a default IPv4 gateway right before the run (fail closed).
-	ZapRefusedGatewayUnreadable = "zap_gateway_unreadable"
-)
-
-// The bounds of a grant of zap.authorize.
-const (
-	ZapGrantTTL   = 6 * time.Hour    // from the press: the scan may wait in the queue and run its deep steps first
-	ZapGrantPass  = 90 * time.Minute // from the grant's first page: one active pass (core's 60 minutes, and its last page)
-	ZapGrantPages = 4                // pages of one active pass (exposure.MaxWebScans)
-	ZapGrantsMax  = 32               // grants kept at once: a grant whose pass is over gives up its place, and a press drops the oldest
 )
 
 // MaxZapReport is the largest report the host keeps and serves (exposure.MaxWebReport).
@@ -117,29 +68,15 @@ const (
 )
 
 // ZapBaselineArgs are the args of zap.baseline. URL is http(s)://Host[:Port]/; IP is the public IPv4 address ZAP is pinned to and
-// Port its TCP port. Kind ip: Host is the IP itself, and the host checks that the box leaves the Internet through it. Kind domain:
-// Host is Domain or a name under it, and the host checks that Domain still has the TXT record vedette-verify=<TXTToken> and that Host
-// resolves to IP.
+// Port its TCP port. Kind ip: Host is the IP itself. Kind domain: Host is
+// Domain or a name under it, pinned to IP.
 type ZapBaselineArgs struct {
-	URL      string `json:"url"`
-	Host     string `json:"host"`
-	IP       string `json:"ip"`
-	Port     int    `json:"port"`
-	Kind     string `json:"kind"`
-	Domain   string `json:"domain,omitempty"`
-	TXTToken string `json:"txt_token,omitempty"`
-	// ProofAt: the name above Domain (the zone apex or a parent name) where the token of Domain sits; "" = on Domain. Host may then
-	// be any name under ProofAt, not only under Domain. Only with the token bound to this box for Domain (the domain fence), and
-	// between Domain and its registered domain.
-	ProofAt string `json:"proof_at,omitempty"`
-	// Typed, with Kind ip, says the IP is one a person typed in: TXTToken is the box-bound token of the IP and the host checks the IP's
-	// own proof (the token file, or reverse DNS) itself before ZAP starts.
-	Typed *ExposureTyped `json:"typed,omitempty"`
-	// ProvenAt, with Kind ip and no Typed (the box's own public IP), is the latest sighting of IP as the box's egress, RFC 3339, that
-	// core's gate took the address on: the address stays the box's own for 90 days from it (egressip.ProofHolds), also while the box
-	// goes out through another line, and the host then takes the page on it instead of its own sighting. Empty: the host's sighting
-	// right before the run decides, as before.
-	ProvenAt string `json:"proven_at,omitempty"`
+	URL    string `json:"url"`
+	Host   string `json:"host"`
+	IP     string `json:"ip"`
+	Port   int    `json:"port"`
+	Kind   string `json:"kind"`
+	Domain string `json:"domain,omitempty"`
 	// Settings are the target's deep-scan settings (nil: none). They only narrow what the run does. A host older than the field
 	// refuses the run (an unknown field): nothing is requested.
 	Settings *ZapSettings `json:"settings,omitempty"`
@@ -156,7 +93,7 @@ type ZapSettings struct {
 	SkipPaths []string `json:"skip_paths,omitempty"`
 	// NoDoS and NoChange turn classes of the disruptive rules of zap.active off: NoDoS the denial-of-service rules, NoChange the rules
 	// that may change data or make the server fetch something elsewhere, with form posting and SQL Injection's stronger payloads.
-	// They never stand in for Disruptive, the grant or the gateway check; without the disruptive rules (and in zap.baseline, which
+	// They never stand in for Disruptive; without the disruptive rules (and in zap.baseline, which
 	// has none) they change nothing.
 	NoDoS    bool `json:"no_dos,omitempty"`
 	NoChange bool `json:"no_change,omitempty"`
@@ -177,12 +114,9 @@ type ZapBaselineResult struct {
 type ZapActiveArgs struct {
 	ZapBaselineArgs
 	// Disruptive runs the disruptive rules of the rule split (denial of service, and checks that may change data heavily) and lets the
-	// spider post forms. Only for kind ip without Typed: the box's own public IP, proven by the host's own check right before the run.
-	// The host runs them only when Grant holds and its own read of the default gateway allows them; otherwise the page runs without
-	// them and ZapActiveResult.DisruptiveRefused says why.
+	// spider post forms. Only for kind ip.
+	// The host runs them as core asks.
 	Disruptive bool `json:"disruptive,omitempty"`
-	// Grant is the result of zap.authorize at the press of the person who started the scan (32 hex characters); only with Disruptive.
-	Grant string `json:"grant,omitempty"`
 	// Passive runs the page's passive pass in the same run: ZAP starts once and spiders once, its passive rules (as zap.baseline's)
 	// read the pages the spider found, their report is written as soon as the passive rules are done (before the active scan starts)
 	// and comes back as ZapActiveResult.PassiveReportID, also when the active part then ends without its report. A host older than
@@ -190,22 +124,9 @@ type ZapActiveArgs struct {
 	Passive bool `json:"passive,omitempty"`
 }
 
-// ZapAuthorizeArgs are the args of zap.authorize: the box's own public IPv4 address the person's scan is of.
-type ZapAuthorizeArgs struct {
-	IP string `json:"ip"`
-}
-
-// ZapAuthorizeResult is the grant (32 hex characters) and when it expires.
-type ZapAuthorizeResult struct {
-	Grant     string    `json:"grant"`
-	ExpiresAt time.Time `json:"expires_at"`
-}
-
 // ZapActiveResult is the result of a zap.active that produced a report: the Automation Framework's exit code (0 no error or
 // warning, 1 a job reported an error, 2 a warning) and the report as for zap.baseline. CutShort says the active scan reached its time
-// limit (or was ended by ZAP) before it finished: the report holds what it found until then. It is also set when the run asked for the
-// disruptive rules without a grant (DisruptiveRefused zap_grant_missing, how a core older than the grant asks): not every rule asked
-// for ran, so a core that reads only CutShort closes no issue with the page.
+// limit (or was ended by ZAP) before it finished: the report holds what it found until then.
 type ZapActiveResult struct {
 	ReportID string `json:"report_id"`
 	Size     int64  `json:"size"`
@@ -215,9 +136,6 @@ type ZapActiveResult struct {
 	// does (the disruptive rules, and SQL Injection, whose stronger payloads need Disruptive): an alert of one of them found with
 	// Disruptive is closed by core only after another run with Disruptive. The same list for every run of a host version.
 	DisruptiveRules []int `json:"disruptive_rules"`
-	// DisruptiveRefused is set when the run asked for the disruptive rules and the host ran the page without them: one of the
-	// ZapRefused* codes. "" when they ran, or were not asked for.
-	DisruptiveRefused string `json:"disruptive_refused,omitempty"`
 	// SkippedRules are the ZAP plugin ids of the rule split that this page did not run, or ran with weaker payloads, because of the
 	// settings of the run (ZapSettings) where the same run without them would have: core closes no issue of one of them with this
 	// page.

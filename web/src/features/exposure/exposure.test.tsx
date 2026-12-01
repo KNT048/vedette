@@ -475,40 +475,17 @@ describe('exposure: the Ignored list', () => {
   })
 })
 
-describe('exposure: scan-time check of an IP (INV-13)', () => {
+describe('exposure: scan-time check of an IP', () => {
   const advance = (min: number) => { if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + min * 60_000) }
   const scanXt2 = () => call('POST', '/exposure/targets/xt-2/scan')
 
-  it('an IP stays scannable for 90 days from its last sighting, even while the box goes out through another IP; a check that sees it renews it', async () => {
-    expect((await scanXt2()).status).toBe(202) // the sample box goes out through 203.0.113.10: a full check just ran and saw it
-    const before = (await call('GET', '/exposure/targets/xt-2')).json.verified_at as string
+  it('a scan checks only the stored proof: an IP the box no longer goes out through is scanned, and nothing is probed', async () => {
+    const before = (await call('GET', '/exposure/targets')).json.box_ip.last_run?.at
     setEgress('198.51.100.50') // the box switched to its other Internet line
     advance(6)
-    expect((await scanXt2()).status).toBe(202) // not seen now: a warning, not a block
-    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ value: '203.0.113.10', status: 'verified', scannable: true, blocked_reason: null })
-    for (const down of ['offline', 'disagree']) {
-      advance(6)
-      setEgress(down)
-      expect((await scanXt2()).status).toBe(202) // a check that could not tell changes nothing
-    }
-    advance(6)
-    setEgress('203.0.113.10,203.0.113.11') // back on this line: the check sees it and renews it
     expect((await scanXt2()).status).toBe(202)
-    expect(Date.parse((await call('GET', '/exposure/targets/xt-2')).json.verified_at)).toBeGreaterThan(Date.parse(before))
-  })
-
-  it('a full check is reused for 5 minutes, a "not seen" included; after that the box is asked again', async () => {
-    advance(10) // the sample's last check is old
-    setEgress('198.51.100.50')
-    expect((await scanXt2()).status).toBe(202) // one full check, not seen
-    const first = (await call('GET', '/exposure/targets')).json.box_ip.last_run.at
-    setEgress('203.0.113.10') // the box is back, but the answer of the last full check still stands for 5 minutes
-    advance(2)
-    expect((await scanXt2()).status).toBe(202)
-    expect((await call('GET', '/exposure/targets')).json.box_ip.last_run.at).toBe(first) // nothing was probed again
-    advance(4)
-    expect((await scanXt2()).status).toBe(202)
-    expect((await call('GET', '/exposure/targets')).json.box_ip.last_run.at).not.toBe(first)
+    expect((await call('GET', '/exposure/targets/xt-2')).json).toMatchObject({ value: '203.0.113.10', status: 'verified', scannable: true, blocked_reason: null, full_scan: true })
+    expect((await call('GET', '/exposure/targets')).json.box_ip.last_run?.at).toBe(before)
   })
 
   it('the commitment is asked first, without a check of the network', async () => {

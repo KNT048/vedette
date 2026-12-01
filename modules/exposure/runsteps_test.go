@@ -85,7 +85,7 @@ func TestRunSteps_ADeepIPScanListsEveryStepInOrder(t *testing.T) {
 		{stepNameZAPAct, corerun.Skipped, notActiveNoScanner},
 		{stepNameSave, corerun.Done, "open service"},
 		{stepNameOpenVAS, corerun.Done, "OpenVAS found 4 results"},
-		{stepNameDisruptive, corerun.Skipped, notDisruptiveOff},
+		{stepNameDisruptive, corerun.Skipped, NotBySettings},
 	})
 	if d.Done != 10 || d.Total != 10 || d.Summary != "Done: 10 of 10 steps" {
 		t.Errorf("run = %d of %d, %q", d.Done, d.Total, d.Summary)
@@ -120,7 +120,7 @@ func TestRunSteps_ASkippedStepSaysWhy(t *testing.T) {
 		{stepNameZAPAct, corerun.Skipped, "nothing to attack"},
 		{stepNameSave, corerun.Done, ""},
 		{stepNameOpenVAS, corerun.Skipped, notGBOff},
-		{stepNameDisruptive, corerun.Skipped, notDisruptiveOff},
+		{stepNameDisruptive, corerun.Skipped, NotBySettings},
 	})
 	if d.Done != 10 {
 		t.Errorf("a step skipped for a reason counts as done: %d of %d", d.Done, d.Total)
@@ -237,7 +237,6 @@ func TestLiveNote(t *testing.T) {
 func TestRunSteps_ADomainDeepScanListsItsAddresses(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	ips := []string{"9.9.9.1", "9.9.9.2", "9.9.9.3", "9.9.9.4", "9.9.9.5"}
 	var hosts []HostRow

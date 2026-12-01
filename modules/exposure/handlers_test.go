@@ -107,7 +107,6 @@ func TestContract_PRE4_Roles(t *testing.T) {
 		{"GET", "/exposure/tree/" + d.ID, "", "viewer"},
 		{"PATCH", "/exposure/tree/" + d.ID, `{"enabled":true}`, "admin"},
 		{"POST", "/exposure/tree/" + d.ID + "/verify", "", "operator"},
-		{"PUT", "/exposure/tree/" + d.ID + "/terms", `{"version":"v","disruptive":false}`, "admin"},
 		{"POST", "/exposure/issues/handle", `{"ids":["xi-1"],"resolution":"patched","note":""}`, "operator"},
 		{"POST", "/exposure/issues/reopen", `{"ids":["xi-1"]}`, "operator"},
 		{"DELETE", "/exposure/targets/" + d.ID + "/queue", "", "operator"},

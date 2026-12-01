@@ -73,7 +73,7 @@ export const SeverityBand = z.enum(['critical', 'high', 'medium', 'low', 'none']
 // Same shape as the detection contract (DetectionKind); import it when the detection branch merges.
 export const DetectionKind = z.enum(['trap', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion'])
 // Same shape as the exposure contract (ProofState, IssueEngine); import them when the exposure branch merges.
-export const ProofState = z.enum(['proven', 'covered', 'missing', 'expired', 'not_current'])
+export const ProofState = z.enum(['proven', 'covered', 'missing', 'expired'])
 export const IssueEngine = z.enum(['surface', 'nuclei', 'zap', 'openvas', 'match'])
 const slug = z.string().regex(/^[a-z0-9-]{1,40}$/)
 
@@ -200,7 +200,7 @@ export const ExposureService = z.object({
 export const ExposureTarget = z.object({
   target_id: z.string(), kind: z.enum(['domain', 'ip']), value: z.string().max(253),
   parent: z.string().max(253).nullable().describe('The apex domain this target sits under'),
-  proof: ProofState.describe('proven: its own proof holds; covered: the proof of a parent domain covers it; missing; expired; not_current'),
+  proof: ProofState.describe('proven: its own proof holds; covered: the proof of a parent domain covers it; missing; expired'),
   last_scan_at: iso.nullable(),
   services: z.array(ExposureService).describe('Open ports, then those closed in the period'),
   issues: z.array(z.object({ engine: IssueEngine, severity: z.enum(['critical', 'high', 'medium', 'low', 'info']), open: z.number().int(), new: z.number().int() })),

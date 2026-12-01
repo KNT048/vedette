@@ -104,7 +104,7 @@ func TestWebCombined_OneZAPRunPerPage(t *testing.T) {
 	if st, note := e.runStep(stepNameZAP); st.Status != corerun.Done || !strings.Contains(note, "3") {
 		t.Fatalf("the passive step: %s %q", st.Status, note)
 	}
-	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Done || note != "ZAP attacked 3 of 3 pages with the disruptive rules on the box's own IP, 3 alerts." {
+	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Done || note != "ZAP attacked 3 of 3 pages with the disruptive rules, 3 alerts." {
 		t.Fatalf("the active step: %s %q", st.Status, note)
 	}
 	if n := e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '40012@%' AND state = 'open' AND json_extract(detail, '$.zap.pass') = 'active'`); n != 3 {
@@ -144,23 +144,18 @@ func TestWebCombined_PassiveStandsWhenTheActivePartEnds(t *testing.T) {
 	}
 }
 
-// Only a page the active pass would take anyway gets one run: a scheduled scan and a scan without the testing terms run the baseline
-// alone, as before.
+// Only a page the active pass would take anyway gets one run: a scheduled scan runs the baseline alone.
 func TestWebCombined_OnlyWhenTheActiveScanRuns(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	w := e.wireCombined(emptyReport)
-	e.scanIP(Content{}) // no terms: the surface scan
-	if len(w.pages) != 0 || len(w.asked) != 3 {
-		t.Fatalf("without the terms: %d one-run calls, %d baseline", len(w.pages), len(w.asked))
-	}
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, true)
 	e.advance(ScanEvery)
 	if _, err := e.svc.Scan(e.ctx(), SystemUser, id); err != nil {
 		t.Fatal(err)
 	}
-	if len(w.pages) != 0 || len(w.asked) != 6 || len(w.calls) != 0 {
+	if len(w.pages) != 0 || len(w.asked) != 3 || len(w.calls) != 0 {
 		t.Fatalf("scheduled: %d one-run calls, %d baseline, %d active", len(w.pages), len(w.asked), len(w.calls))
 	}
 }

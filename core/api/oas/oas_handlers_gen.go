@@ -29584,6 +29584,154 @@ func (s *Server) handleFindingsPostFindingsIDAppliedRequest(args [1]string, args
 	}
 }
 
+// handleFindingsPostFindingsIDIdentityConfirmRequest handles findings_post_findings_id_identity_confirm operation.
+//
+// Confirm product: the software line of a finding its package metadata opened is the product the
+// metadata names. Stored for that one line, pinned to what its package metadata says now (any later
+// change of it and the confirmation no longer applies); the product is then the line's own, so the
+// vendor's data decides its CVEs both ways (an exploited CVE whose affected releases start above the
+// version still closes only on a person's answer). The device is matched again at once. A second click
+// changes nothing. 404 not_found when the finding does not rest on a metadata identity (the AI's
+// choice is never confirmed); 409 identity_changed when the line no longer gives that product. Audit
+// findings.metadata_identity_confirmed.
+//
+// POST /findings/{id}/identity/confirm
+func (s *Server) handleFindingsPostFindingsIDIdentityConfirmRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsIDIdentityConfirmOperation,
+			ID:   "findings_post_findings_id_identity_confirm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsIDIdentityConfirmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsIDIdentityConfirmParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsPostFindingsIDIdentityConfirmOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsIDIdentityConfirmOperation,
+			OperationSummary: "Confirm product: the software line of a finding its package metadata opened is the product the metadata names. Stored for that one line, pinned to what its package metadata says now (any later change of it and the confirmation no longer applies); the product is then the line's own, so the vendor's data decides its CVEs both ways (an exploited CVE whose affected releases start above the version still closes only on a person's answer). The device is matched again at once. A second click changes nothing. 404 not_found when the finding does not rest on a metadata identity (the AI's choice is never confirmed); 409 identity_changed when the line no longer gives that product. Audit findings.metadata_identity_confirmed",
+			OperationID:      "findings_post_findings_id_identity_confirm",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsPostFindingsIDIdentityConfirmParams
+			Response = *FindingsPostFindingsIDIdentityConfirmOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsIDIdentityConfirmParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsIDIdentityConfirm(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsIDIdentityConfirm(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsIDIdentityConfirmResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleFindingsPostFindingsIDIdentityRejectRequest handles findings_post_findings_id_identity_reject operation.
 //
 // Not this product: the software of a finding opened through a chosen product (the AI's
@@ -29722,6 +29870,150 @@ func (s *Server) handleFindingsPostFindingsIDIdentityRejectRequest(args [1]strin
 	}
 
 	if err := encodeFindingsPostFindingsIDIdentityRejectResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleFindingsPostFindingsIDIdentityUnconfirmRequest handles findings_post_findings_id_identity_unconfirm operation.
+//
+// Undo Confirm product: the confirmation of the finding's software line is removed and the device is
+// matched again at once; the metadata identity is weak again. A line with no confirmation changes
+// nothing. 404 not_found when the finding does not rest on a metadata identity. Audit
+// findings.metadata_identity_unconfirmed.
+//
+// POST /findings/{id}/identity/unconfirm
+func (s *Server) handleFindingsPostFindingsIDIdentityUnconfirmRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: FindingsPostFindingsIDIdentityUnconfirmOperation,
+			ID:   "findings_post_findings_id_identity_unconfirm",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securitySession(ctx, FindingsPostFindingsIDIdentityUnconfirmOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "Session",
+					Err:              err,
+				}
+				if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+					defer recordError("Security:Session", err)
+				}
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			if encodeErr := encodeErrorResponse(s.h.NewError(ctx, err), w); encodeErr != nil {
+				defer recordError("Security", err)
+			}
+			return
+		}
+	}
+	params, err := decodeFindingsPostFindingsIDIdentityUnconfirmParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response *FindingsPostFindingsIDIdentityUnconfirmOK
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    FindingsPostFindingsIDIdentityUnconfirmOperation,
+			OperationSummary: "Undo Confirm product: the confirmation of the finding's software line is removed and the device is matched again at once; the metadata identity is weak again. A line with no confirmation changes nothing. 404 not_found when the finding does not rest on a metadata identity. Audit findings.metadata_identity_unconfirmed",
+			OperationID:      "findings_post_findings_id_identity_unconfirm",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = FindingsPostFindingsIDIdentityUnconfirmParams
+			Response = *FindingsPostFindingsIDIdentityUnconfirmOK
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackFindingsPostFindingsIDIdentityUnconfirmParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.FindingsPostFindingsIDIdentityUnconfirm(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.FindingsPostFindingsIDIdentityUnconfirm(ctx, params)
+	}
+	if err != nil {
+		if errRes, ok := errors.Into[*ErrorStatusCode](err); ok {
+			if err := encodeErrorResponse(errRes, w); err != nil {
+				defer recordError("Internal", err)
+			}
+			return
+		}
+		if errors.Is(err, ht.ErrNotImplemented) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+		if err := encodeErrorResponse(s.h.NewError(ctx, err), w); err != nil {
+			defer recordError("Internal", err)
+		}
+		return
+	}
+
+	if err := encodeFindingsPostFindingsIDIdentityUnconfirmResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

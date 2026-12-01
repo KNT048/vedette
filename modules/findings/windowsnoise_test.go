@@ -28,33 +28,39 @@ var (
 		"cpe:2.3:o:microsoft:windows_vista:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_xp:-:sp2:*:*:*:*:*:*")
 )
 
-// A Windows Server 2025 VM whose agent gives its exact build (26100.1742, its GA media) had 140 open product findings of
-// XP-era entries. An entry NVD lists only for releases before Windows 10, with a CVE id from before Windows 10, is ruled out with a proof
-// and closes an open finding; the older-releases proof also holds at 26100.1742 now that it is Server 2025's first public build.
-func TestMatchAsset_XPEraEntriesDoNotApply(t *testing.T) {
+// A Windows Server 2025 VM whose agent gives its exact build (26100.1742, its GA media) had 140 open product findings of XP-era
+// entries. An entry NVD lists only for releases before Windows 10 states nothing about a 10.0 release: the list leaving it out is no
+// proof, whatever the CVE's year or how long CISA has listed it. Such an entry is not checked (no finding on the product name alone, so
+// no noise either), with the reason, and never "not affected".
+func TestMatchAsset_XPEraEntriesAreNeverClosedByTheirList(t *testing.T) {
 	srv := winPC(26100, true, "1742", "x64")
-	w, m := oneMatch(t, srv, cve0367, true, cve62215)
-	wantMatch(t, "CVE-2002-0367 open", w, m, "notaffected", "", "", "only for Windows releases before Windows 10 (Windows 2000, Windows NT 4.0 or older)", "dates from 2002", "Windows Server 2025 is not affected")
-	if w, _ := oneMatch(t, srv, cve0367, false, cve62215); w != "none" {
-		t.Errorf("CVE-2002-0367 on a fresh device: %s", w)
+	for _, c := range []struct {
+		name string
+		v    Vuln
+		says string
+	}{
+		{"CVE-2002-0367", cve0367, "only for Windows releases older than Windows Server 2025 (Windows 2000, Windows NT 4.0 or older), none of them Windows 10 or later"},
+		{"CVE-2008-4250 (KEV 2026)", cve4250, "none of them Windows 10 or later"},
+		// CVE-2019-0708 (BlueKeep) names only older releases and has stood in KEV since 2021
+		{"CVE-2019-0708", nvdRaw("CVE-2019-0708", "2021-11-03", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_server_2008:r2:sp1:*:*:*:*:x64:*",
+			"cpe:2.3:o:microsoft:windows_xp:-:sp3:*:*:*:*:*:*"), "none of them Windows 10 or later"},
+		// a 2018 CVE CISA listed only this year, NVD naming Windows 7 and Server 2016 with no fix build
+		{"2018 CVE listed this year", nvdRaw("CVE-2018-3333", "2026-06-01", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_server_2016:-:*:*:*:*:*:*:*"),
+			"states no fix build for Windows Server 2016"},
+	} {
+		for _, have := range []bool{true, false} {
+			w, m := oneMatch(t, srv, c.v, have, cve62215)
+			wantMatch(t, c.name, w, m, "nameonly", "", "", c.says, "compare with Microsoft's advisory")
+		}
 	}
-	// CVE-2004-0210 (POSIX subsystem): NVD also lists Interix 2.2, another product at one version of that time
-	w, m = oneMatch(t, srv, cve0210, true, cve62215)
-	wantMatch(t, "CVE-2004-0210", w, m, "notaffected", "", "", "(Windows 2000, Windows NT 4.0 or older) and Interix 2.2", "dates from 2004")
-	w, m = oneMatch(t, srv, cve4250, true, cve62215)
-	wantMatch(t, "CVE-2008-4250 (KEV 2026)", w, m, "notaffected", "", "", "dates from 2008")
-	// CVE-2019-0708 (BlueKeep) names only older releases and has stood in KEV since 2021: the older-releases proof at Server 2025's GA build.
-	blue := nvdRaw("CVE-2019-0708", "2021-11-03", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_server_2008:r2:sp1:*:*:*:*:x64:*",
-		"cpe:2.3:o:microsoft:windows_xp:-:sp3:*:*:*:*:*:*")
-	w, m = oneMatch(t, srv, blue, true, cve62215)
-	wantMatch(t, "CVE-2019-0708", w, m, "notaffected", "", "", "only for Windows releases older than this device's Windows Server 2025")
-	// a 2018 CVE CISA listed only this year, NVD naming only Windows 7: its list has stood since 2018 (the CVE's year)
-	w, m = oneMatch(t, srv, nvdRaw("CVE-2018-3333", "2026-06-01", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_server_2016:-:*:*:*:*:*:*:*"), true, cve62215)
-	wantMatch(t, "2018 CVE listed this year", w, m, "notaffected", "", "", "the CVE dates from 2018, so NVD's list has stood for over a year")
+	// CVE-2004-0210 (POSIX subsystem): NVD also lists Interix 2.2, another product: not checked either
+	if w, _ := oneMatch(t, srv, cve0210, true, cve62215); w != "nameonly" {
+		t.Errorf("CVE-2004-0210: %s", w)
+	}
 }
 
-// The old-list proof stays conservative: an entry without NVD data, one with a family row of every Windows release, one naming a release Vedette does
-// not know, a recent listing of a CVE of Windows 10's time naming only older releases, and a device NVD never named keep their finding.
+// An entry without NVD data, one with a family row of every Windows release, one naming a release Vedette does not know, a recent
+// listing of a CVE of Windows 10's time naming only older releases, and a device NVD never named keep their finding.
 func TestMatchAsset_StaysWhenNVDCannotTell(t *testing.T) {
 	srv := winPC(26100, true, "1742", "x64")
 	for _, tc := range []struct {
@@ -103,7 +109,7 @@ func TestMatchAsset_AgentRowProductMatchIsNameOnly(t *testing.T) {
 	}
 }
 
-// What the old-list proof must never close (#801).
+// What a list of older releases must never close (#801).
 func TestMatchAsset_OldWindowsListsThatNeverClose(t *testing.T) {
 	srv := winPC(26100, true, "1742", "x64")
 	pc24 := winPC(26100, false, "1742", "x64")
@@ -136,9 +142,7 @@ func TestMatchAsset_OldWindowsListsThatNeverClose(t *testing.T) {
 	stays("CVE-2013-3900 list up to 2022", srv, nvdRaw("CVE-2013-3900", "2022-01-10", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_server_2022:-:*:*:*:*:*:*:*"))
 	// #2: a pre-2015 entry CISA listed within 90 days: Microsoft and NVD may still be revisiting it
 	stays("listed last month", srv, nvdRaw("CVE-2009-4444", "2026-10-20", "cpe:2.3:o:microsoft:windows_xp:-:sp3:*:*:*:*:*:*"))
-	if _, m := oneMatch(t, srv, nvdRaw("CVE-2018-4444", "2026-10-20", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*"), true, cve62215); !strings.Contains(m.Evidence.Summary, "less than 90 days ago") {
-		t.Errorf("recent listing of an old CVE: %q", m.Evidence.Summary)
-	}
+	stays("old CVE listed last month", srv, nvdRaw("CVE-2018-4444", "2026-10-20", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*"))
 	// #8: a pre-2015 entry that also lists 24H2 (Server 2025's build) stays; a still-shipping product at one version (IE 11) keeps it
 	stays("also 24H2", srv, nvdRaw("CVE-2014-5555", "2022-03-03", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:o:microsoft:windows_11_24h2:-:*:*:*:*:*:*"))
 	stays("IE 11 row", srv, nvdRaw("CVE-2014-6666", "2022-03-03", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*", "cpe:2.3:a:microsoft:internet_explorer:11:*:*:*:*:*:*:*"))
@@ -153,9 +157,9 @@ func TestMatchAsset_OldWindowsListsThatNeverClose(t *testing.T) {
 	}
 }
 
-// Review r2 of #801: the CVE-year proof needs every listed release to be out by the CVE's year (a CVE-2010 list naming Server 2022 grew
-// later); the Interix exception is Microsoft's application only; a missing, future or VulnCheck-recent listing date closes nothing.
-func TestMatchAsset_CVEYearProofNeedsEveryListedRelease(t *testing.T) {
+// Review r2 of #801: neither the CVE's year nor the listing date (missing, future, CISA's or VulnCheck's, recent or old) closes an
+// entry whose list names only older releases.
+func TestMatchAsset_NeitherTheCVEYearNorTheListingDateProves(t *testing.T) {
 	srv := winPC(26100, true, "1742", "x64")
 	stays := func(name string, v Vuln) {
 		t.Helper()
@@ -174,8 +178,7 @@ func TestMatchAsset_CVEYearProofNeedsEveryListedRelease(t *testing.T) {
 	vc.Source = SourceVulnCheck
 	stays("VulnCheck-only, listed last month", vc)
 	vcOld := nvdRaw("CVE-2018-7782", "2026-03-01", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*")
-	vcOld.Source = SourceVulnCheck // its date is VulnCheck's; the CVE-year proof holds from it as from CISA's
-	if w, _ := oneMatch(t, srv, vcOld, true, cve62215); w != "notaffected" {
-		t.Errorf("VulnCheck-only, listed 8 months ago: %s", w)
-	}
+	vcOld.Source = SourceVulnCheck
+	stays("VulnCheck-only, listed 8 months ago", vcOld)
+	stays("CISA, listed 8 months ago", nvdRaw("CVE-2018-7783", "2026-03-01", "cpe:2.3:o:microsoft:windows_7:-:sp1:*:*:*:*:*:*"))
 }

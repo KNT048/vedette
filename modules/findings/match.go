@@ -432,6 +432,10 @@ type IdentityNote struct {
 	Publisher, Name string
 	// Basis says, for an identity from package metadata, which of the package's fields pointed at the vendor; "" for the AI's.
 	Basis string `json:",omitempty"`
+	// ConfirmedBy and ConfirmedAt: a person confirmed the metadata's product for the finding's line (confirmidentity.go), so the
+	// match read it as the line's own product; "" and zero otherwise.
+	ConfirmedBy string    `json:",omitempty"`
+	ConfirmedAt time.Time `json:",omitzero"`
 }
 
 // Reading is one reading of a software row as the matcher compared it (Evidence.Read).
@@ -846,8 +850,8 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	distroCandidates(infos, vulns, named)
 	var own []*ownRow
 	for i, s := range sws {
-		if len(s.AIProduct.ids()) == 0 { // none, or only a part of the product's family: the row reads by its own names alone
-			continue
+		if len(s.AIProduct.ids()) == 0 || s.AIProduct.Confirmed != nil { // none, a part of the product's family, or a product a person
+			continue // confirmed for the line (its own then): the row reads by its own names alone
 		}
 		if own == nil {
 			own = make([]*ownRow, len(sws))
@@ -899,6 +903,11 @@ func (d *devMatch) read(vi int) *entryRead {
 		}
 		info, nm := infos[i], named[i][vi]
 		m, out := matchOne(a, s, info, v, keyed, key, nm, now)
+		if p := s.AIProduct; p != nil && p.Confirmed != nil && out == outMatch { // the finding says what its product rests on
+			m.Evidence.Identity = p.note()
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No catalogue names this package. " + oneLine(p.Basis, 300) +
+				" A person confirmed that this software is " + clean(cmpNonEmpty(p.Title, p.Product)) + ".")
+		}
 		held := false // the chosen product's range holds a version of another numbering (aiGuard)
 		if d.own != nil && d.own[i] != nil {
 			var byAI bool
@@ -1949,7 +1958,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
-			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != "", agreedBy), provedOn: strings.TrimSpace(in.ver)}
+			gate: shadowRanges(in, v, key, proof, w, agreed != "", agreedBy), provedOn: strings.TrimSpace(in.ver)}
 		return m, outNotAffected
 	case tri == Unknown && !in.given && !every && versionDecides(in, v, key):
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
@@ -2796,7 +2805,7 @@ type proofKind uint8
 const (
 	proofNone    proofKind = iota // no No, or a No that proves nothing about the version
 	proofRange                    // the readable version is outside every applicable NVD entry
-	proofRelease                  // the entry lists only Windows releases older than the device's, which shipped after the fix or NVD's list is settled
+	proofRelease                  // a Windows build: its month's update carries the fix (winMonthRule), or its release first shipped after the fix (winShipped)
 )
 
 // everyVersion reports whether configuration c names the product with nothing else pinned: every version, update,
@@ -2819,7 +2828,8 @@ type identity struct {
 	// recordIdentity); it names only a record's range (part ANY), never an NVD CPE.
 	record bool
 	// weak: a product chosen for the line (Software.AIProduct: the customer's AI's choice, or its package metadata's), not a name the
-	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product.
+	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product. A
+	// metadata product a person confirmed for the line (AIProduct.Confirmed) is not weak.
 	weak bool
 }
 

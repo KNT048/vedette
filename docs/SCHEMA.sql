@@ -1418,6 +1418,19 @@ CREATE TABLE fnd_reads_kept (
     body TEXT NOT NULL CHECK (json_valid(body)),
     generated_at TEXT NOT NULL);
 
+CREATE TABLE fnd_identity_confirmed (
+    line      TEXT NOT NULL PRIMARY KEY REFERENCES inv_software (id) ON DELETE CASCADE,
+    meta      TEXT NOT NULL CHECK (length(meta) = 64 AND meta NOT GLOB '*[^0-9a-f]*'),
+    publisher TEXT NOT NULL CHECK (length(publisher) BETWEEN 1 AND 200),
+    name      TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+    vendor    TEXT NOT NULL CHECK (length(vendor) BETWEEN 1 AND 200),
+    product   TEXT NOT NULL CHECK (length(product) BETWEEN 1 AND 200),
+    by        TEXT NOT NULL CHECK (length(by) BETWEEN 1 AND 320),
+    at        TEXT NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
+);
+
+CREATE INDEX fnd_identity_confirmed_name_ix ON fnd_identity_confirmed (publisher, name);
+
 CREATE TABLE "fnd_line_research" (
     statement_key TEXT NOT NULL PRIMARY KEY REFERENCES fnd_line_statement (statement_key) ON DELETE CASCADE,
     layer TEXT NOT NULL CHECK (layer IN ('quick', 'strong')), quote_check TEXT NOT NULL CHECK (quote_check IN ('tool', 'digest', 'live', 'not_found', 'none', 'person')),

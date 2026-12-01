@@ -148,8 +148,9 @@ var oShape = [7][7]bool{
 // line source fixes, unaffected lines, platforms and hardware; a person only their own answer. NVD CPE states another platform only as
 // "every platform but the ones its rows pin" (oNVDPlatform), and neither it nor a CVE record (the platforms of its affected entries)
 // states another platform for an exploited CVE. A release published after a fix: a
-// distribution tracker (every release it tracks the CVE for, each with its word), and NVD's configurations and a CVE record (the fixes
-// they state, which a release line first released after them contains).
+// distribution tracker (every release it tracks the CVE for, each with its word), NVD's configurations and a CVE record (the fixes
+// they state, which a release line first released after them contains), and Microsoft's release data (the days of the fix builds and
+// of a Windows release's first public build).
 var oFormatKind = map[Format][7]bool{
 	//                   fixed stated before platform hardware person after-fix
 	FormatCVE5:          {true, true, true, true, true, false, true},
@@ -158,7 +159,7 @@ var oFormatKind = map[Format][7]bool{
 	FormatCSAF:          {true, true, false, true, true, false, false},
 	FormatOpenVEX:       {true, true, false, true, true, false, false},
 	FormatDistroTracker: {true, true, false, true, false, false, true},
-	FormatMSRelease:     {true, false, false, false, false, false, false},
+	FormatMSRelease:     {true, false, false, false, false, false, true},
 	FormatLineSource:    {true, true, false, true, true, false, false},
 	FormatPerson:        {false, false, false, false, false, true, false},
 }

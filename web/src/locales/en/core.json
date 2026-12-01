@@ -413,6 +413,8 @@
       "findings.ai_reading_rejected": "Reject the AI's reading of a vendor's statement",
       "findings.ai_identity_rejected": "Say a software is not the product the AI identified",
       "findings.metadata_identity_rejected": "Say a package is not the product its metadata pointed at",
+      "findings.metadata_identity_confirmed": "Confirm the product a package's metadata pointed at for one software line",
+      "findings.metadata_identity_unconfirmed": "Undo a confirmed product of a software line",
       "findings.question_answered": "Answered a question about a finding",
       "findings.question_unanswered": "Asked a question about a finding again",
       "findings.risk_accepted_in_bulk": "Accepted the risk of a device or software until a day",

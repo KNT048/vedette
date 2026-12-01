@@ -852,8 +852,9 @@ func leadingNumbers(ver string, n int) []uint64 {
 
 // A release line first released after the fix. Once a vendor has shipped a fix for a CVE, every release it ships after that fix
 // contains it; with no fix shipped, no release is fixed. No dataset gives the day a fix itself shipped, so the bound is a safe upper
-// one: a fix a source states existed by that source's last update (NVD's last modification of the CVE, or the time the box's copy of
-// the CVE record was current), and every fix of the product by the latest of those (FixBound). A release line whose first release (the
+// one: a fix a source states existed by the day NVD first stated it (NVD's change history) or else by that source's last update (NVD's
+// last modification of the CVE, or the time the box's copy of the CVE record was current), and every fix of the product by the latest
+// of those (FixBound). A release line whose first release (the
 // release-date source, by the product's CPE) is after that bound came with every fix. A line first released before it (an older line,
 // a parallel branch the rows do not list) proves nothing, nor does a product a row of which states no fix, or is one the gate cannot
 // read or trust: when unsure, no proof.

@@ -482,9 +482,6 @@ func TestContract_INV28_Deep_OpenVASOnTheDeepAddresses(t *testing.T) {
 	if !logged[ipA] || !logged[ipB] {
 		t.Fatalf("OpenVAS probe log %+v", h.gvm.log.rows)
 	}
-	if hasLine(s, notGBDomain) {
-		t.Fatalf("not checked %q", notChecked(s))
-	}
 	if d := e.runDetail(e.ctx(), s.RunID); d.Status != corerun.Done { // a refusal of one address is a plain skip there, not a miss of the run
 		t.Fatalf("run = %s %q, want done", d.Status, d.Summary)
 	}

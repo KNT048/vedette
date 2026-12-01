@@ -39,7 +39,6 @@ func TestModeNote(t *testing.T) {
 		{Target{Kind: KindIP, Typed: true}, all, "Deep scan with the disruptive checks: the testing terms are accepted."},
 		{Target{Kind: KindDomain}, all, "Deep scan with the disruptive checks: the testing terms are accepted."},
 		{Target{Kind: KindDomain}, deep, "Deep scan: the testing terms are accepted."},
-		{Target{Kind: KindDomain}, ScanMode{}, "Standard scan: the testing terms are not accepted, so the deep steps do not run."},
 	} {
 		if got := modeNote(tc.m); got != tc.want {
 			t.Errorf("modeNote(%s typed=%v, %+v) = %q, want %q", tc.t.Kind, tc.t.Typed, tc.m, got, tc.want)

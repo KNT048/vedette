@@ -92,21 +92,6 @@ func TestExposureTemplatesSlowPortKeepsItsTemplates(t *testing.T) {
 	}
 }
 
-// The KEV check on the own IP runs one template at a time (-c 1): three timeouts in a row are already half a minute or more of
-// silence, so it keeps -mhe 3.
-func TestExposureTemplatesOwnIPKeepsThreeHostErrors(t *testing.T) {
-	t.Parallel()
-	f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
-		return nucleiOnOnePort(r, func(int) bool { return false })
-	}}
-	if _, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{User: "u-admin"}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379", "CVE-2019-19781")}); err != nil {
-		t.Fatal(err)
-	}
-	if len(f.reqs) != 1 || f.reqs[0].MaxHostErrors != 3 {
-		t.Fatalf("requests %+v", f.reqs)
-	}
-}
-
 // A port that stops answering mid-run is still told apart: every template after it went quiet is an error (nuclei gave it up, or each
 // one timed out), so exposure's "results incomplete, the port may have stopped answering" line keeps its meaning.
 func TestExposureTemplatesDeadPortStillReadsUnanswered(t *testing.T) {

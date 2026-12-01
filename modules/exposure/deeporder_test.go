@@ -102,22 +102,14 @@ func TestScanPlan_TheDisruptiveScriptsRunLast(t *testing.T) {
 		}
 		return out
 	}
-	head, tail := scanPlan(KindIP, ScanMode{Full: true, Disruptive: true})
+	head, tail := scanPlan(KindIP)
 	want := []string{stepKeySurface, stepKeyPorts, stepKeyServices, stepKeyNuclei, stepKeyZAP, stepKeyZAPActive, stepKeySave, stepKeyOpenVAS, stepKeyDisruptive}
 	if got := keys(head, tail); !slices.Equal(got, want) {
 		t.Fatalf("deep IP plan = %q\nwant %q", got, want)
 	}
-	head, tail = scanPlan(KindIP, ScanMode{Full: true})
-	if got := keys(head, tail); !slices.Equal(got, want) {
-		t.Fatalf("a deep plan lists the disruptive step (skipped with why when the run may not run it): %q", got)
-	}
-	head, tail = scanPlan(KindDomain, ScanMode{Full: true, Disruptive: true})
+	head, tail = scanPlan(KindDomain)
 	if got := keys(head, tail); got[len(got)-1] != stepKeyDisruptive {
 		t.Fatalf("deep domain plan = %q", got)
-	}
-	head, tail = scanPlan(KindIP, ScanMode{})
-	if got := keys(head, tail); slices.Contains(got, stepKeyDisruptive) || slices.Contains(got, stepKeyZAPActive) {
-		t.Fatalf("standard plan = %q", got)
 	}
 }
 

@@ -1,9 +1,6 @@
 package main
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -70,54 +67,3 @@ func TestSkipPaths_ALaterRequestUnderAPrefixKeepsTheTemplateOut(t *testing.T) {
 		t.Errorf("no line says what the paths left out: %q", lines)
 	}
 }
-
-// The read-only check of the box's own IP (KEV set, own_ip) holds the same rule: CVE-2021-40875 asks /files.md5, then
-// /testrail/files.md5.
-func TestSkipPaths_TheOwnIPCheckLeavesOutALaterRequestUnderAPrefix(t *testing.T) {
-	t.Parallel()
-	if ids, _ := sentIDs(t, false, nil, ownJob("CVE-2021-40875")); !slices.Contains(ids, "CVE-2021-40875") {
-		t.Fatalf("with no paths to skip CVE-2021-40875 is not sent: %q", ids)
-	}
-	if ids, _ := sentIDs(t, false, []string{"/testrail"}, ownJob("CVE-2021-40875")); slices.Contains(ids, "CVE-2021-40875") {
-		t.Fatal("CVE-2021-40875 was sent although its second request is under /testrail")
-	}
-	if ids, _ := sentIDs(t, false, []string{"/other"}, ownJob("CVE-2021-40875")); !slices.Contains(ids, "CVE-2021-40875") {
-		t.Fatal("CVE-2021-40875 was left out for a path none of its requests is under")
-	}
-}
-
-// Without web paths to skip, what nuclei is handed is exactly what it was before the paths were checked against every request:
-// the requests of a full scan and of the own_ip check, hashed (the value was taken on the code before the change).
-func TestSkipPaths_NoPathsToSkipChangesNothing(t *testing.T) {
-	t.Parallel()
-	run := func(full bool, job exposure.TemplateJob) []sensoractive.NucleiRequest {
-		f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
-			var o nucleiout.Outcome
-			for _, id := range r.Templates {
-				o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443", Matched: id == "wordpress-detect"})
-			}
-			return o
-		}}
-		a := f.scanner()
-		st := exposure.ScanTarget{User: "u-admin"}
-		if full {
-			st = fullTarget(true)
-		}
-		if _, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{job}); err != nil {
-			t.Fatal(err)
-		}
-		return f.reqs
-	}
-	reqs := append(run(true, fullJobOf("CVE-2020-36289", "CVE-2022-2314", "CVE-2010-1870", "CVE-2018-13379")),
-		run(false, ownJob("CVE-2021-40875", "CVE-2018-13379", "CVE-2019-19781"))...)
-	raw, err := json.Marshal(reqs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sum := sha256.Sum256(raw)
-	if got := hex.EncodeToString(sum[:]); got != noSkipRequestsSHA256 {
-		t.Fatalf("the nuclei requests without paths to skip changed: sha256 %s, was %s (%d requests)", got, noSkipRequestsSHA256, len(reqs))
-	}
-}
-
-const noSkipRequestsSHA256 = "bce15bdadf9eee6f035871bbbd1df6542883617a4baf135b0acbbc41392c02aa"

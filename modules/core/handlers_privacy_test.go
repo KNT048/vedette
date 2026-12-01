@@ -29,6 +29,28 @@ func flowsOf(t *testing.T, r reply) map[int]flowRow {
 	return out
 }
 
+// Flow 17 is on with sending alone (the built-in address, the feed off), and clearing an administrator's address returns to it.
+func TestPrivacy_SharedResearchSendsToTheBuiltInRelayWithTheFeedOff(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	admin := w.setupAdmin()
+	r := admin.patch("/core/privacy", map[string]any{"community_feed": false})
+	wantOK(t, r, 200)
+	if f := flowsOf(t, r); f[17].state != "on" {
+		t.Errorf("flow 17 with only the built-in address and the feed off = %+v, want on", f[17])
+	}
+	wantOK(t, admin.patch("/core/privacy", map[string]any{"community_relay_url": "https://relay.example.org"}), 200)
+	r = admin.patch("/core/privacy", map[string]any{"community_relay_url": ""})
+	wantOK(t, r, 200)
+	c, _ := r.JSON["community"].(map[string]any)
+	if c["relay_default"] != true || c["relay_url"] != core.DefaultRelayURL {
+		t.Errorf("after clearing = %s, want the built-in relay", r.Raw)
+	}
+	if n := w.env.Count(t, "SELECT count(*) FROM core_audit WHERE action = 'privacy.community_relay' AND detail = 'back to the built-in relay address'"); n != 1 {
+		t.Errorf("%d built-in audit rows, want 1", n)
+	}
+}
+
 func TestPrivacy_GetDefaultsAndShape(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

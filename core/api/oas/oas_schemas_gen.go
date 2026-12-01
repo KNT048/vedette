@@ -17368,7 +17368,13 @@ type CoreGetCorePrivacyOKCommunity struct {
 	LastSubmission NilCoreGetCorePrivacyOKCommunityLastSubmission `json:"last_submission"`
 	// When the next submission may go (at most one a day).
 	NextDue NilDateTime `json:"next_due"`
-	// The relay address an administrator set; empty: nothing is sent ("No relay configured yet").
+	// The relay address built into this version; empty: it ships none.
+	RelayBuiltin string `json:"relay_builtin"`
+	// True: no administrator set an address, so relay_url is the built-in one (empty when this version
+	// ships none).
+	RelayDefault bool `json:"relay_default"`
+	// Where sharing sends: the relay address an administrator set, else the one built into this version
+	// (relay_builtin); empty: nothing is sent ("No relay configured yet").
 	RelayURL string `json:"relay_url"`
 	// Send researched product facts to the relay (flow 17).
 	Share bool `json:"share"`
@@ -17397,6 +17403,16 @@ func (s *CoreGetCorePrivacyOKCommunity) GetLastSubmission() NilCoreGetCorePrivac
 // GetNextDue returns the value of NextDue.
 func (s *CoreGetCorePrivacyOKCommunity) GetNextDue() NilDateTime {
 	return s.NextDue
+}
+
+// GetRelayBuiltin returns the value of RelayBuiltin.
+func (s *CoreGetCorePrivacyOKCommunity) GetRelayBuiltin() string {
+	return s.RelayBuiltin
+}
+
+// GetRelayDefault returns the value of RelayDefault.
+func (s *CoreGetCorePrivacyOKCommunity) GetRelayDefault() bool {
+	return s.RelayDefault
 }
 
 // GetRelayURL returns the value of RelayURL.
@@ -17432,6 +17448,16 @@ func (s *CoreGetCorePrivacyOKCommunity) SetLastSubmission(val NilCoreGetCorePriv
 // SetNextDue sets the value of NextDue.
 func (s *CoreGetCorePrivacyOKCommunity) SetNextDue(val NilDateTime) {
 	s.NextDue = val
+}
+
+// SetRelayBuiltin sets the value of RelayBuiltin.
+func (s *CoreGetCorePrivacyOKCommunity) SetRelayBuiltin(val string) {
+	s.RelayBuiltin = val
+}
+
+// SetRelayDefault sets the value of RelayDefault.
+func (s *CoreGetCorePrivacyOKCommunity) SetRelayDefault(val bool) {
+	s.RelayDefault = val
 }
 
 // SetRelayURL sets the value of RelayURL.
@@ -17845,6 +17871,9 @@ func (s *CoreGetCorePrivacyOKTelemetryPayload) init() CoreGetCorePrivacyOKTeleme
 }
 
 type CoreGetCoreSetupModulesOK struct {
+	// The relay address built into this version that the shared research box of the setup form sends to
+	// (Privacy flow 17); empty: it ships none, so nothing is sent until an administrator sets one.
+	CommunityRelay string `json:"community_relay"`
 	// Appliance: installed by install.sh, with the system helper vedette-host; container: container-only
 	// install on the customer's Docker or Podman, no helper. The one place the GUI learns it.
 	Install CoreGetCoreSetupModulesOKInstall `json:"install"`
@@ -17853,6 +17882,11 @@ type CoreGetCoreSetupModulesOK struct {
 	// private IPv4 address.
 	Lan     NilString                              `json:"lan"`
 	Modules []CoreGetCoreSetupModulesOKModulesItem `json:"modules"`
+}
+
+// GetCommunityRelay returns the value of CommunityRelay.
+func (s *CoreGetCoreSetupModulesOK) GetCommunityRelay() string {
+	return s.CommunityRelay
 }
 
 // GetInstall returns the value of Install.
@@ -17868,6 +17902,11 @@ func (s *CoreGetCoreSetupModulesOK) GetLan() NilString {
 // GetModules returns the value of Modules.
 func (s *CoreGetCoreSetupModulesOK) GetModules() []CoreGetCoreSetupModulesOKModulesItem {
 	return s.Modules
+}
+
+// SetCommunityRelay sets the value of CommunityRelay.
+func (s *CoreGetCoreSetupModulesOK) SetCommunityRelay(val string) {
+	s.CommunityRelay = val
 }
 
 // SetInstall sets the value of Install.
@@ -22694,7 +22733,13 @@ type CorePatchCorePrivacyOKCommunity struct {
 	LastSubmission NilCorePatchCorePrivacyOKCommunityLastSubmission `json:"last_submission"`
 	// When the next submission may go (at most one a day).
 	NextDue NilDateTime `json:"next_due"`
-	// The relay address an administrator set; empty: nothing is sent ("No relay configured yet").
+	// The relay address built into this version; empty: it ships none.
+	RelayBuiltin string `json:"relay_builtin"`
+	// True: no administrator set an address, so relay_url is the built-in one (empty when this version
+	// ships none).
+	RelayDefault bool `json:"relay_default"`
+	// Where sharing sends: the relay address an administrator set, else the one built into this version
+	// (relay_builtin); empty: nothing is sent ("No relay configured yet").
 	RelayURL string `json:"relay_url"`
 	// Send researched product facts to the relay (flow 17).
 	Share bool `json:"share"`
@@ -22723,6 +22768,16 @@ func (s *CorePatchCorePrivacyOKCommunity) GetLastSubmission() NilCorePatchCorePr
 // GetNextDue returns the value of NextDue.
 func (s *CorePatchCorePrivacyOKCommunity) GetNextDue() NilDateTime {
 	return s.NextDue
+}
+
+// GetRelayBuiltin returns the value of RelayBuiltin.
+func (s *CorePatchCorePrivacyOKCommunity) GetRelayBuiltin() string {
+	return s.RelayBuiltin
+}
+
+// GetRelayDefault returns the value of RelayDefault.
+func (s *CorePatchCorePrivacyOKCommunity) GetRelayDefault() bool {
+	return s.RelayDefault
 }
 
 // GetRelayURL returns the value of RelayURL.
@@ -22758,6 +22813,16 @@ func (s *CorePatchCorePrivacyOKCommunity) SetLastSubmission(val NilCorePatchCore
 // SetNextDue sets the value of NextDue.
 func (s *CorePatchCorePrivacyOKCommunity) SetNextDue(val NilDateTime) {
 	s.NextDue = val
+}
+
+// SetRelayBuiltin sets the value of RelayBuiltin.
+func (s *CorePatchCorePrivacyOKCommunity) SetRelayBuiltin(val string) {
+	s.RelayBuiltin = val
+}
+
+// SetRelayDefault sets the value of RelayDefault.
+func (s *CorePatchCorePrivacyOKCommunity) SetRelayDefault(val bool) {
+	s.RelayDefault = val
 }
 
 // SetRelayURL sets the value of RelayURL.
@@ -23172,7 +23237,8 @@ func (s *CorePatchCorePrivacyOKTelemetryPayload) init() CorePatchCorePrivacyOKTe
 
 type CorePatchCorePrivacyReq struct {
 	CommunityFeed OptBool `json:"community_feed"`
-	// Https on a public name, port 443; empty clears it. Anything else: 400 invalid_relay_url.
+	// Https on a public name, port 443; empty clears it, so the built-in address (relay_builtin) is used
+	// again. Anything else: 400 invalid_relay_url.
 	CommunityRelayURL OptString `json:"community_relay_url"`
 	CommunityShare    OptBool   `json:"community_share"`
 	Telemetry         OptBool   `json:"telemetry"`
@@ -31971,7 +32037,8 @@ type CorePostCoreSetupReq struct {
 	// True = the user confirms the ranges belong to their company and they may scan them actively.
 	Commitment OptBool `json:"commitment"`
 	// Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked
-	// box of the setup form. Nothing is sent until a relay address is set.
+	// box of the setup form. It sends to the built-in relay address (GET /core/setup/modules
+	// community_relay) or one an administrator sets later; with neither, nothing is sent.
 	CommunityShare OptBool                           `json:"community_share"`
 	Lan            []string                          `json:"lan"`
 	Modules        []CorePostCoreSetupReqModulesItem `json:"modules"`

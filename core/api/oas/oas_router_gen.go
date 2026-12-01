@@ -15283,7 +15283,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = CoreGetCoreSetupModulesOperation
-									r.summary = "Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for the setup code hint and the modules this install cannot run"
+									r.summary = "Modules and dependencies for the bundle step (does not reveal what is on), the install kind for the setup code hint and the modules this install cannot run, and the built-in shared research relay address"
 									r.operationID = "core_get_core_setup_modules"
 									r.operationGroup = ""
 									r.pathPattern = "/core/setup/modules"

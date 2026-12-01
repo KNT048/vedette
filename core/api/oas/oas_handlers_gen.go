@@ -10027,8 +10027,9 @@ func (s *Server) handleCoreGetCorePrivacyRequest(args [0]string, argsEscaped boo
 
 // handleCoreGetCoreSetupModulesRequest handles core_get_core_setup_modules operation.
 //
-// Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for
-// the setup code hint and the modules this install cannot run.
+// Modules and dependencies for the bundle step (does not reveal what is on), the install kind for the
+// setup code hint and the modules this install cannot run, and the built-in shared research relay
+// address.
 //
 // GET /core/setup/modules
 func (s *Server) handleCoreGetCoreSetupModulesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10047,7 +10048,7 @@ func (s *Server) handleCoreGetCoreSetupModulesRequest(args [0]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CoreGetCoreSetupModulesOperation,
-			OperationSummary: "Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for the setup code hint and the modules this install cannot run",
+			OperationSummary: "Modules and dependencies for the bundle step (does not reveal what is on), the install kind for the setup code hint and the modules this install cannot run, and the built-in shared research relay address",
 			OperationID:      "core_get_core_setup_modules",
 			Body:             nil,
 			RawBody:          rawBody,

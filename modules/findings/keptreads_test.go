@@ -215,8 +215,8 @@ func TestKeptLists_KeptAcrossARestart(t *testing.T) {
 	})
 }
 
-// A failed computation is tried again after a growing wait, not at every write; after keptFailures in a row a request gets the error,
-// as Home does; a success clears it.
+// A failed computation is tried again after a growing wait, not at every write, and when the wait is over though nothing else happens;
+// after keptFailures in a row a request gets the error, as Home does; a success clears it.
 func TestKeptLists_FailuresWaitLongerThenSaySo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
@@ -228,31 +228,33 @@ func TestKeptLists_FailuresWaitLongerThenSaySo(t *testing.T) {
 			defer fh.kept.mu.Unlock()
 			return entry.failures
 		}
-		write := func() { // a write of the system, then the quiet the background waits for (a refresher already waiting counts it once more)
-			e.svc.changed(t.Context())
-			<-time.After(2 * overviewQuiet)
+		waitOver := func() { // the wait of the last failure is over (it doubles from keptBackoff)
+			<-time.After(keptBackoff << (failures() - 1))
 			synctest.Wait()
 		}
 		e.inv.mu.Lock()
 		e.inv.ignoredErr = errors.New("the inventory cannot be read")
 		e.inv.mu.Unlock()
-		write()
+		e.svc.changed(t.Context()) // a write of the system, then the quiet the background waits for
+		<-time.After(overviewQuiet)
+		synctest.Wait()
 		if n := failures(); n != 1 {
 			t.Fatalf("after one pass: %d failures, want 1", n)
 		}
 		if n, stale := mustByDevice(t, fh); n != 1 || !stale {
 			t.Fatalf("one failure: open %d stale %v, want the kept 1, stale", n, stale)
 		}
-		write() // within the backoff: not tried again
+		e.svc.changed(t.Context()) // within the wait: not tried again
+		<-time.After(2 * overviewQuiet)
+		synctest.Wait()
 		if n := failures(); n != 1 {
-			t.Fatalf("within the backoff: %d failures, want still 1", n)
+			t.Fatalf("within the wait: %d failures, want still 1", n)
 		}
-		for range keptFailures - 1 {
-			e.advance(keptBackoffMax) // the service clock: the wait counts on it
-			write()
+		for range keptFailures - 1 { // no write: the box tries again when each wait is over
+			waitOver()
 		}
 		if n := failures(); n != keptFailures {
-			t.Fatalf("after the backoffs: %d failures, want %d", n, keptFailures)
+			t.Fatalf("after the waits: %d failures, want %d", n, keptFailures)
 		}
 		if _, _, err := byDevice(t, fh, ""); err == nil {
 			t.Fatalf("after %d failures in a row a request still gets the kept answer, want the error", keptFailures)
@@ -260,11 +262,72 @@ func TestKeptLists_FailuresWaitLongerThenSaySo(t *testing.T) {
 		e.inv.mu.Lock()
 		e.inv.ignoredErr = nil
 		e.inv.mu.Unlock()
-		e.advance(keptBackoffMax)
-		write()
+		waitOver()
 		if n, stale := mustByDevice(t, fh); n != 1 || stale || failures() != 0 {
 			t.Fatalf("after a success: open %d stale %v failures %d, want 1, current, none", n, stale, failures())
 		}
+	})
+}
+
+// A kept list the box never computed whose computation fails is not computed again at every request (the page asks every few
+// seconds): it waits like any failure, and after keptFailures in a row the request gets the error instead of "being prepared".
+func TestKeptLists_AListNeverKeptThatFailsSaysSo(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		e.inv.mu.Lock()
+		e.inv.ignoredErr = errors.New("the inventory cannot be read")
+		e.inv.mu.Unlock()
+		entry := fh.kept.order[0]
+		failures := func() int {
+			fh.kept.mu.Lock()
+			defer fh.kept.mu.Unlock()
+			return entry.failures
+		}
+		if _, _, err := byDevice(t, fh, ""); !preparing(err) {
+			t.Fatalf("the first request: %v, want preparing", err)
+		}
+		synctest.Wait()
+		for range 3 { // the page asks again within the wait
+			if _, _, err := byDevice(t, fh, ""); !preparing(err) {
+				t.Fatalf("within the wait: %v, want preparing", err)
+			}
+			synctest.Wait()
+		}
+		if n := failures(); n != 1 {
+			t.Fatalf("the requests within the wait computed it again: %d failures, want 1", n)
+		}
+		for range keptFailures - 1 { // each wait doubles from keptBackoff
+			<-time.After(keptBackoff << (failures() - 1))
+			synctest.Wait()
+		}
+		if _, _, err := byDevice(t, fh, ""); err == nil || preparing(err) {
+			t.Fatalf("after %d failures in a row: %v, want the error", keptFailures, err)
+		}
+		e.inv.mu.Lock()
+		e.inv.ignoredErr = nil
+		e.inv.mu.Unlock()
+		<-time.After(keptBackoff << (failures() - 1))
+		synctest.Wait()
+		if n, stale := mustByDevice(t, fh); n != 1 || stale {
+			t.Fatalf("after a success: open %d stale %v, want 1", n, stale)
+		}
+	})
+}
+
+// Right after a restart a person's own action still shows at once: the answer read back from disk is not served for it.
+func TestKeptLists_APersonsActionRightAfterARestart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil)
+		restarted.StartKept(t.Context()) // reads the kept answers back
+		ignoreSeeded(e)
+		e.svc.changed(personCtx(t))
+		if n, stale := mustByDevice(t, restarted); n != 0 || stale {
+			t.Fatalf("a person's action right after a restart: open %d stale %v, want the new 0", n, stale)
+		}
+		synctest.Wait()
 	})
 }
 

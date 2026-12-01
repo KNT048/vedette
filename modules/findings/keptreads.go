@@ -137,7 +137,7 @@ type keptEntry struct {
 	flight   *keptFlight // the computation running, if any
 	failures int         // failed computations in a row, the last error and when the next may start
 	lastErr  error
-	retryAt  time.Time
+	retryAt  time.Time // on the wall clock, as the timer that tries again then
 }
 
 // keptFlight is one computation of an entry; the requests and the background that need it wait for the same one.
@@ -248,21 +248,8 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 			k.wake(ctx, false)
 		}
 		return body, false, nil
-	case e.body != nil && e.state.gen == staleGen: // a previous run's answer: shown at once, the new one in the background
-		body := e.body
-		k.mu.Unlock()
-		k.wake(ctx, true)
-		return body, true, nil
-	case e.body != nil && e.state.person == cur.person && e.state.rs == cur.rs:
-		// the system changed the findings, or a pull or a device moved: the kept answer now, the new one in the background
-		body, failures, lastErr := e.body, e.failures, e.lastErr
-		k.mu.Unlock()
-		if failures >= keptFailures {
-			return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
-		}
-		k.wake(ctx, false)
-		return body, true, nil
-	case e.body != nil: // a person's own change, or what the AI reads allow changed: the answer computed after it
+	case e.body != nil && (e.state.person != cur.person || e.state.gen != staleGen && e.state.rs != cur.rs):
+		// a person's own change (also right after a restart), or what the AI reads allow changed: the answer computed after it
 		f := k.flightLocked(ctx, e, cur)
 		old := e.body
 		k.mu.Unlock()
@@ -281,8 +268,26 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 			return nil, false, f.err
 		}
 		return old, true, nil
+	case e.body != nil && e.state.gen == staleGen: // a previous run's answer: shown at once, the new one in the background
+		body := e.body
+		k.mu.Unlock()
+		k.wake(ctx, true)
+		return body, true, nil
+	case e.body != nil:
+		// the system changed the findings, or a pull or a device moved: the kept answer now, the new one in the background
+		body, failures, lastErr := e.body, e.failures, e.lastErr
+		k.mu.Unlock()
+		k.wake(ctx, false) // after failures too: the pass tries again once the wait is over
+		if failures >= keptFailures {
+			return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
+		}
+		return body, true, nil
 	}
-	k.flightLocked(ctx, e, cur) // never kept: computed now, in the background
+	// never kept: computed in the background, unless the last failure's wait is not over; after keptFailures in a row the error
+	failures, lastErr := e.failures, e.lastErr
+	if !time.Now().Before(e.retryAt) {
+		k.flightLocked(ctx, e, cur)
+	}
 	done := 0
 	for _, d := range k.order {
 		if d.body != nil {
@@ -290,6 +295,9 @@ func (k *keptReads) read(ctx context.Context, op *keptOp, args any) (body []byte
 		}
 	}
 	k.mu.Unlock()
+	if failures >= keptFailures {
+		return nil, false, fmt.Errorf("findings: %d computations of a list in a row failed: %w", failures, lastErr)
+	}
 	return nil, false, ErrPreparing{Done: done, Total: len(k.order)}
 }
 
@@ -320,8 +328,13 @@ func (k *keptReads) flightLocked(ctx context.Context, e *keptEntry, cur keptStat
 		case err != nil:
 			e.failures++
 			e.lastErr = err
-			// the wait counts from the failure: a computation that hung until its timeout is not tried again at once
-			e.retryAt = k.svc.now().Add(min(keptBackoff<<min(e.failures-1, 16), keptBackoffMax))
+			// the wait counts from the failure: a computation that hung until its timeout is not tried again at once; it is tried again
+			// when the wait is over, though nothing else happens on the box
+			wait := min(keptBackoff<<min(e.failures-1, 16), keptBackoffMax)
+			e.retryAt = time.Now().Add(wait) // the timer's clock
+			if k.base == nil || k.base.Err() == nil {
+				time.AfterFunc(wait, func() { k.wake(k.life(ctx), true) })
+			}
 		case seq > e.seq: // an older computation that ends later never replaces a newer answer
 			if !bytes.Equal(e.body, body) {
 				e.saved = false
@@ -427,7 +440,7 @@ func (k *keptReads) pass(ctx context.Context) {
 		k.mu.Lock()
 		cur := k.stateNow(rs)
 		due := e.body == nil || e.state != cur || now.Sub(e.at) >= keptTTL || now.Before(e.at)
-		if !due || now.Before(e.retryAt) {
+		if !due || time.Now().Before(e.retryAt) {
 			k.mu.Unlock()
 			continue
 		}

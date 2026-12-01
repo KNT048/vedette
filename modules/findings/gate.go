@@ -164,7 +164,7 @@ func belowIntroduced(cve string, in Installation, ev []Proof) bool {
 // never closes an exploited CVE (allowedProof). A CVE record's platforms on its affected entries are the same kind of reading (the
 // record names the systems the product is affected on, not the ones it is not): they never close an exploited CVE either.
 var kindFormats = map[ProofKind][]Format{
-	ProofFixedAt:           {FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource},
+	ProofFixedAt:           {FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource, FormatNVDText},
 	ProofStatedUnaffected:  {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},
 	ProofBeforeIntroduced:  {FormatOSV, FormatCVE5},
 	ProofOtherPlatform:     {FormatCVE5, FormatNVDCPE, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatLineSource},

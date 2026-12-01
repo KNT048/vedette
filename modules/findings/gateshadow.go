@@ -47,6 +47,7 @@ const (
 	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
 	prodSameLineFix      = "same_line_fix"             // past a fix the rows state on the version's own release line, as the release-line data names it
 	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
+	prodDescribed        = "nvd_description"           // past the last affected release NVD's description states for the train
 	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
 	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
 	gateWouldHeld        = "held"                      // a finding the gate would keep: still listed, with its cause
@@ -67,6 +68,7 @@ type gateShadow struct {
 	products []ProductRef
 	line     string
 	ver      string
+	scheme   string // the scheme ver is read in; "" for SchemeGeneric
 }
 
 // ShadowGate switches the closing gate's report on or off for the next passes: with it on, the pass keeps the gate's answers in memory
@@ -1196,7 +1198,7 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 			out.ReleaseLine = g.line
 		}
 		if g.ver != "" {
-			out.Version = VersionValue{Scheme: SchemeGeneric, Raw: g.ver}
+			out.Version = VersionValue{Scheme: cmp.Or(g.scheme, SchemeGeneric), Raw: g.ver}
 		}
 	}
 	return out

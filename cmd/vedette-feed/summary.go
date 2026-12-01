@@ -67,13 +67,13 @@ func summaryMarkdown(r *report) string {
 		w("\n")
 	}
 	w("# Research feed: proposed update\n\n")
-	if len(r.added) == 0 && len(r.updated) == 0 {
+	if len(r.added) == 0 && len(r.updated) == 0 && len(r.withdrawn) == 0 {
 		w("The feed is unchanged (version %s).\n\n", md(orNone(r.oldVersion), 64))
 	} else {
-		w("Version %s, after %s: %d new and %d changed items, %d in all.\n\n", md(r.newVersion, 64), md(orNone(r.oldVersion), 64),
-			len(r.added), len(r.updated), r.feedItems+len(r.added))
+		w("Version %s, after %s: %d new, %d changed and %d removed items, %d in all.\n\n", md(r.newVersion, 64), md(orNone(r.oldVersion), 64),
+			len(r.added), len(r.updated), len(r.withdrawn), r.feedItems+len(r.added)-len(r.withdrawn))
 	}
-	w("A reviewed item is never removed or replaced by this run: an item no submission repeats stays as it is, a repeated one can only gain contributors or the evidence of a newer CVE record. Remove an item by hand in review.\n\n")
+	w("A submission never removes or replaces a reviewed item: an item no submission repeats stays as it is, a repeated one can only gain contributors or the evidence of a newer CVE record. An item leaves the feed only through a withdrawal in the maintainer's own files (maintainer/), which also keeps boxes from adding it back.\n\n")
 
 	w("## Counts\n\n| What | Count |\n|---|---|\n")
 	rows := [][2]string{
@@ -90,6 +90,10 @@ func summaryMarkdown(r *report) string {
 		{"Changed items", strconv.Itoa(len(r.updated))},
 		{"Held back: needs a second box or the vendor's page", strconv.Itoa(len(r.held))},
 		{"Held back: conflicts", strconv.Itoa(len(r.conflicts))},
+		{"Removed items (withdrawn by the feed's maintainer)", strconv.Itoa(len(r.withdrawn))},
+		{"Withdrawals read", strconv.Itoa(len(r.withdrawals))},
+		{"Withdrawals rejected", strconv.Itoa(rejectedWithdrawals(r.subs.rejected))},
+		{"Boxes held back by a withdrawal", strconv.Itoa(heldByWithdrawals(r.withdrawals))},
 		{"CVE records that could not be read", strconv.Itoa(len(r.recordsFailed))},
 		{"Valid questions", strconv.Itoa(r.questions.asked)},
 		{"Questions rejected", strconv.Itoa(rejectedQuestions(r.subs.rejected))},
@@ -164,7 +168,33 @@ func summaryMarkdown(r *report) string {
 		})
 	}
 
-	w("## Removed items\n\nNone: this run never removes a reviewed item.\n\n")
+	withdrawnRow := func(it communityfeed.Item, wd *withdrawal, last string) string {
+		return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", md(it.CVE, 20), md(productName(it.Product), 120), md(orNone(it.Line), 64),
+			md(it.Verdict, 20), md(appliesTo(it), 120), md(wd.at, 10), md(wd.reason, 300), md(last, 120), md(fmt.Sprintf("%s, %d", wd.file, wd.index), 140))
+	}
+	w("## Removed items\n\n")
+	if len(r.withdrawn) == 0 {
+		w("None.\n\n")
+	} else {
+		w("Withdrawn by the feed's maintainer: every item that states the same fact leaves the feed, and a box that sends it again is held back. A receiving box closes a finding that only these items opened.\n\n")
+		table("| CVE | Product | Line | Verdict | Applies to | Withdrawn on | Reason | Contributors | Withdrawal |\n|---|---|---|---|---|---|---|---|---|\n",
+			len(r.withdrawn), func(i int) string {
+				x := r.withdrawn[i]
+				return withdrawnRow(x.item.Item, x.w, fmt.Sprint(x.item.Contributors))
+			})
+	}
+
+	w("## Withdrawals\n\n")
+	if len(r.withdrawals) == 0 {
+		w("None.\n\n")
+	} else {
+		w("Every withdrawal in the maintainer's own files and what it did this run. A withdrawal stays in force while its file is there; the maintainer publishes the fact again with their own item researched on a later day, or by deleting the withdrawal.\n\n")
+		table("| CVE | Product | Line | Verdict | Applies to | Withdrawn on | Reason | Result | Withdrawal |\n|---|---|---|---|---|---|---|---|---|\n",
+			len(r.withdrawals), func(i int) string {
+				wd := r.withdrawals[i]
+				return withdrawnRow(wd.item, wd, wd.result())
+			})
+	}
 
 	w("## Held back: needs a second box or the vendor's page\n\n")
 	if len(r.held) == 0 {
@@ -216,6 +246,9 @@ func summaryMarkdown(r *report) string {
 			if x.question {
 				item = "question " + item
 			}
+			if x.withdrawal {
+				item = "withdrawal " + item
+			}
 			return fmt.Sprintf("| %s | %s | %s |\n", md(x.file, 120), item, md(x.reason, 120))
 		})
 	}
@@ -259,7 +292,7 @@ func appliesTo(it communityfeed.Item) string {
 func rejectedItems(rs []rejection) int {
 	n := 0
 	for _, r := range rs {
-		if r.index >= 0 && !r.question {
+		if r.index >= 0 && !r.question && !r.withdrawal {
 			n++
 		}
 	}
@@ -272,6 +305,24 @@ func rejectedQuestions(rs []rejection) int {
 		if r.question {
 			n++
 		}
+	}
+	return n
+}
+
+func rejectedWithdrawals(rs []rejection) int {
+	n := 0
+	for _, r := range rs {
+		if r.withdrawal {
+			n++
+		}
+	}
+	return n
+}
+
+func heldByWithdrawals(ws []*withdrawal) int {
+	n := 0
+	for _, w := range ws {
+		n += w.held
 	}
 	return n
 }

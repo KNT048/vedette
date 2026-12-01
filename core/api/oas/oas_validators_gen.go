@@ -57433,6 +57433,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Va
 		return nil
 	case "identity_rule":
 		return nil
+	case "others_named":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -64445,6 +64447,8 @@ func (s FindingsGetFindingsIDViewOKHeldCause) Validate() error {
 		return nil
 	case "identity_rule":
 		return nil
+	case "others_named":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -68599,6 +68603,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Valida
 		return nil
 	case "identity_rule":
 		return nil
+	case "others_named":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -69596,6 +69602,8 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) Validate() error {
 	case "no_proof":
 		return nil
 	case "identity_rule":
+		return nil
+	case "others_named":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -81897,6 +81905,8 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) Validate() error {
 		return nil
 	case "identity_rule":
 		return nil
+	case "others_named":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -84007,6 +84017,8 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) Validate() error {
 		return nil
 	case "identity_rule":
 		return nil
+	case "others_named":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -86081,6 +86093,8 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) Validate() error {
 	case "no_proof":
 		return nil
 	case "identity_rule":
+		return nil
+	case "others_named":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

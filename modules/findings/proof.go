@@ -238,6 +238,7 @@ const (
 	CauseDistroTriage GateCause = "distro_triage"   // the distribution is still triaging the CVE for the package
 	CauseRecordClash  GateCause = "record_conflict" // two records about the product disagree
 	CauseIdentityRule GateCause = "identity_rule"   // not a decision about this product at all: an identity rule says it is another one
+	CauseOthersNamed  GateCause = "others_named"    // the record's rows name only other products than the line: a person decides (othersNamed)
 )
 
 var gateCauseRank = map[GateCause]int{

@@ -170,7 +170,8 @@
       "kind_not_allowed": "the source cannot prove this kind of fix",
       "exploited_kind": "an exploited flaw needs a stated fix",
       "no_proof": "nothing states this version is not affected",
-      "identity_rule": "only a naming rule says it is another product"
+      "identity_rule": "only a naming rule says it is another product",
+      "others_named": "the CVE's list names only other products of the vendor"
     }
   },
   "handled": {

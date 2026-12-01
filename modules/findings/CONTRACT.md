@@ -1077,14 +1077,18 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   with Microsoft's advisory. It closes only on a stated fix date (`winShipped`): every listed 10.0 release's row states its fix (an
   excluded end at a 10.0 build with a revision), Microsoft's release information on the box (`core/winrel` `Updates`, feeds'
   `feeds_winrel_update`) dates each fix build (the first monthly update of that build at or above the revision), and the device's
-  release first shipped (`GA`, at its known first public revision `GARev`, which the device runs or passes) in a later calendar month
-  than the last of those days: a release first shipped after a fix carries it. A release before Windows 10 states no build and dates
+  release's first public build (`GARev`, which the device runs or passes) carries a monthly update of a later calendar month than the
+  last of those days (`winGABuildDay`: the newest update listed at or below `GARev` on the release's build or, for a client release, a
+  build of its line; never later than `GA`): a release first shipped after a fix carries it. The general availability day alone proves
+  nothing (Windows 11 24H2 and Server 2025 shipped 10.0.26100.1742, the update of 10 September 2024, on 1 October and 1 November
+  2024), nor does a first public build Microsoft's release information does not date. A release before Windows 10 states no build and dates
   nothing; at least one 10.0 row must. The existing guards stay (NVD names the device's release in some entry, a first public revision
   known, not a release learned from Microsoft's list, not a CVE Microsoft later extended). The gate reads it as a `released_after_fix`
   proof of `ms_release` (producer `windows_shipped_after_fix`, `shadowShipped`) about the device's release from its first public build
   on, the vendor's own build, every platform; it holds for an exploited CVE. `TestMatchAsset_NewerThanEveryListedRelease`,
   `TestMatchAsset_ASettledListProvesNothing`, `TestMatchAsset_XPEraEntriesAreNeverClosedByTheirList`,
-  `TestMatchAsset_NeitherTheCVEYearNorTheListingDateProves`, `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
+  `TestMatchAsset_NeitherTheCVEYearNorTheListingDateProves`, `TestMatchAsset_ShippedComparesWithTheFirstPublicBuildsUpdate`,
+  `TestGateWindows_ReleasedAfterTheFixIsMicrosoftsReleaseData`.
 - **INV-16** `content/catalog/platform-limits.json` lists CVEs that affect a product only on some platforms. The list is kept by hand,
   so it proves nothing: a row whose evidence names no platform, or names only platforms the list says the CVE does not affect (the
   device's own reading: agent OS, its SNMP answer; the software's version or banner; its package database), is a `platform` question

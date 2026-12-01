@@ -407,8 +407,8 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 	if ship.kb != "" {
 		kb = ", " + ship.kb
 	}
-	return winVerdict{t: No, proof: proofRelease, shipped: &ship, note: fmt.Sprintf("Not affected: NVD lists %s only for Windows releases older than this device's %s (%s), with the build that fixes each. Microsoft released the last of those builds on %s (10.0.%d.%d%s), and %s first shipped later, on %s (10.0.%d.%d): a release that first shipped after a fix carries it. Vedette closed this by itself and reopens it if a later match says the device is affected.",
-		v.CVE, d.rel.Display, winNames(others), orgtime.CalendarDay(ship.day), ship.build, ship.rev, kb, d.rel.Display, orgtime.CalendarDay(d.rel.GA), d.rel.Build, d.rel.GARev)}, true
+	return winVerdict{t: No, proof: proofRelease, shipped: &ship, note: fmt.Sprintf("Not affected: NVD lists %s only for Windows releases older than this device's %s (%s), with the build that fixes each. Microsoft released the last of those builds on %s (10.0.%d.%d%s), and %s first shipped on %s with build 10.0.%d.%d, Microsoft's update of %s, a later month: a release that first shipped after a fix carries it. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+		v.CVE, d.rel.Display, winNames(others), orgtime.CalendarDay(ship.day), ship.build, ship.rev, kb, d.rel.Display, orgtime.CalendarDay(d.rel.GA), d.rel.Build, d.rel.GARev, orgtime.CalendarDay(ship.gaDay))}, true
 }
 
 // cveYear is the year of a CVE id ("CVE-2008-4250" → 2008); 0 when it is not one.
@@ -426,6 +426,8 @@ type winShip struct {
 	day        time.Time
 	build, rev int
 	kb         string
+	// gaDay is the day of the update the release's first public build carries (winGABuildDay)
+	gaDay time.Time
 }
 
 // winShipped is the stated fix date of entry v for device d, whose every listed release is older (windowsDecide's last step), or why
@@ -433,9 +435,12 @@ type winShip struct {
 // nothing else: no inclusive end, no version of its own), and Microsoft's release information must date it: the first monthly update
 // of that build at or above the fix's revision (its day is when the fix was out at the latest). The last of those days is the fix
 // date: a fix that reached one release later than the others may have reached the newer code base late as well. A release before
-// Windows 10 states no build, so it dates nothing and is skipped; at least one 10.0 row must date the fix. The device's release must
-// first have shipped in a later calendar month than that day: its first public build (GARev, which windowsDecide requires the device
-// to run or pass) is built on an earlier month's update, so a fix of the same month may not be in it. Windows releases are cumulative
+// Windows 10 states no build, so it dates nothing and is skipped; at least one 10.0 row must date the fix. The device's release's first
+// public build (GARev, which windowsDecide requires the device to run or pass) must carry a monthly update of a later calendar month
+// than that day (winGABuildDay): that build is what the release first shipped with, and it is built on an update that may be a month
+// or more older than the release's general availability (Windows 11 24H2, 1 October 2024, and Server 2025, 1 November 2024, both
+// shipped 10.0.26100.1742, the update of 10 September 2024), so neither that availability day nor a fix of the update's own month
+// proves the fix in it; a first public build Microsoft's release information does not date proves nothing. Windows releases are cumulative
 // and a release first shipped after a fix carries it; nothing here reads the listing date (CISA lists a flaw on its remediation, which
 // may be a mitigation, not the update) or the list's silence.
 func winShipped(d winDev, v Vuln) (winShip, string) {
@@ -467,11 +472,47 @@ func winShipped(d winDev, v Vuln) (winShip, string) {
 	if ship.day.IsZero() {
 		return winShip{}, "none of them Windows 10 or later, so no fix build dates the fix"
 	}
-	if monthKeyOf(ship.day) >= monthKeyOf(d.rel.GA) {
-		return winShip{}, fmt.Sprintf("and Microsoft released the last of their fix builds on %s (10.0.%d.%d), not in a month before %s first shipped (%s)",
-			orgtime.CalendarDay(ship.day), ship.build, ship.rev, d.rel.Display, orgtime.CalendarDay(d.rel.GA))
+	ga, ok := winGABuildDay(d)
+	if !ok {
+		return winShip{}, fmt.Sprintf("and Microsoft's release information on this box gives no date for %s's first public build (10.0.%d.%d), so nothing dates the fixes that build carries",
+			d.rel.Display, d.rel.Build, d.rel.GARev)
 	}
+	if monthKeyOf(ship.day) >= monthKeyOf(ga) {
+		return winShip{}, fmt.Sprintf("and Microsoft released the last of their fix builds on %s (10.0.%d.%d), not in a month before the update %s's first public build carries (10.0.%d.%d, %s)",
+			orgtime.CalendarDay(ship.day), ship.build, ship.rev, d.rel.Display, d.rel.Build, d.rel.GARev, orgtime.CalendarDay(ga))
+	}
+	ship.gaDay = ga
 	return ship, ""
+}
+
+// winGABuildDay is the day of the monthly update the first public build of d's release carries: the newest update Microsoft's release
+// information lists at or below its revision (GARev), on the release's own build or, for a client release, a build of its line (one
+// code base, the same revision every month: 25H2's 10.0.26200.6584 is 24H2's 10.0.26100.6584), never later than the release's general
+// availability. A build is cumulative, so it carries that update; with no such update listed nothing dates it (false).
+func winGABuildDay(d winDev) (time.Time, bool) {
+	var day time.Time
+	builds := []int{d.rel.Build}
+	if !d.rel.Server {
+		for _, r := range winrel.Releases() {
+			if !r.Server && r.Build != d.rel.Build && d.sameLine(r.Build) {
+				builds = append(builds, r.Build)
+			}
+		}
+	}
+	for _, b := range builds {
+		for _, u := range winrel.Updates(b, d.rel.Server) {
+			if u.Rev <= d.rel.GARev && u.Day.After(day) {
+				day = u.Day
+			}
+		}
+	}
+	if day.IsZero() {
+		return time.Time{}, false
+	}
+	if d.rel.GA.Before(day) {
+		day = d.rel.GA
+	}
+	return day, true
 }
 
 // winFirstUpdate is the earliest monthly update Microsoft's release information lists for the release on build (client or server) at

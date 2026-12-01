@@ -395,8 +395,8 @@ func shadowShipped(in swInfo, v Vuln, ship winShip) *gateShadow {
 		Src: ProofSource{Format: FormatMSRelease, Publisher: "Microsoft", Ref: ship.kb},
 		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
 			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: first}}}},
-		Note: fmt.Sprintf("%s first shipped on %s (%s), after Microsoft released the last fix build NVD states for %s on %s (10.0.%d.%d).",
-			d.rel.Display, d.rel.GA.Format(time.DateOnly), first, v.CVE, ship.day.Format(time.DateOnly), ship.build, ship.rev)}
+		Note: fmt.Sprintf("%s first shipped as %s, which carries Microsoft's update of %s, a later month than the last fix build NVD states for %s (10.0.%d.%d, %s).",
+			d.rel.Display, first, ship.gaDay.Format(time.DateOnly), v.CVE, ship.build, ship.rev, ship.day.Format(time.DateOnly))}
 	return &gateShadow{producer: prodWindowsShipped, proofs: []Proof{p}}
 }
 

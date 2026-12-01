@@ -100,34 +100,3 @@ func TestCatalogue_VersionMap(t *testing.T) {
 		t.Errorf("ByID(nodejs) = %+v, %v", p, ok)
 	}
 }
-
-// A product's vendor_exact declares how the exact releases its vendor lists for a CVE read: Java's says each is Oracle's newest affected
-// release of its train, a later release fixed only in Oracle's own builds. A declaration without the convention, a scheme, the builds
-// (each one a distribution the product's patterns name) or an https ref is refused at load.
-func TestCatalogue_VendorExact(t *testing.T) {
-	t.Parallel()
-	if p, ok := ByID("openjdk"); !ok || !p.VendorExact.LastAffected || !slices.Equal(p.VendorExact.Builds, []string{"Oracle"}) || p.VendorExact.Ref == "" {
-		t.Errorf("openjdk vendor_exact: %+v %v", p.VendorExact, ok)
-	}
-	if p, ok := ByID("nodejs"); !ok || p.VendorExact.LastAffected {
-		t.Errorf("nodejs declares a convention: %+v", p.VendorExact)
-	}
-	const pattern = `"patterns":[{"re":"(?i)^x ","distribution":"Acme"}]`
-	for _, bad := range []string{
-		`"scheme":"java",` + pattern + `,"vendor_exact":{"listed":"exact","builds":["Acme"],"ref":"https://example.com/"}`,
-		pattern + `,"vendor_exact":{"listed":"last_affected","builds":["Acme"],"ref":"https://example.com/"}`,
-		`"scheme":"java",` + pattern + `,"vendor_exact":{"listed":"last_affected","builds":[],"ref":"https://example.com/"}`,
-		`"scheme":"java",` + pattern + `,"vendor_exact":{"listed":"last_affected","builds":["Other"],"ref":"https://example.com/"}`,
-		`"scheme":"java",` + pattern + `,"vendor_exact":{"listed":"last_affected","builds":["Acme"],"ref":"http://example.com/"}`,
-	} {
-		fsys := fstest.MapFS{"products/x.json": {Data: []byte(`{"products":[{"id":"x","display":"X","vendor":"Acme","product":"X",` + bad + `}]}`)}}
-		if _, err := load(fsys, catalogdata.Curated, catalogdata.KEVProducts); err == nil || !strings.Contains(err.Error(), "vendor_exact") {
-			t.Errorf("%s loaded: %v", bad, err)
-		}
-	}
-	good := `"scheme":"java",` + pattern + `,"vendor_exact":{"listed":"last_affected","builds":["Acme"],"ref":"https://example.com/"}`
-	fsys := fstest.MapFS{"products/x.json": {Data: []byte(`{"products":[{"id":"x","display":"X","vendor":"Acme","product":"X",` + good + `}]}`)}}
-	if _, err := load(fsys, catalogdata.Curated, catalogdata.KEVProducts); err != nil {
-		t.Errorf("a valid vendor_exact: %v", err)
-	}
-}

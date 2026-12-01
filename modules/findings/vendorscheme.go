@@ -33,9 +33,6 @@ type schemeRead struct {
 	// elsewhere is set when the vendor's own record lists the product as affected only on other hardware than the device's model
 	// (otherHardware): the hardware it names. nil otherwise.
 	elsewhere []string
-	// lastAffected is set when the version is past the newest affected release the vendor lists for its train, under the vendor's
-	// convention that the listed release is that (productid.VendorExact): that release. nil otherwise.
-	lastAffected *versionscheme.Version
 }
 
 // buildRE reads the build a device states beside its version ("VMware ESXi 8.0 Update 3 (build 24022510)").
@@ -79,10 +76,6 @@ type statements struct {
 	// listedOnly: the spans are NVD's exact releases of a train read as "every release of the train up to it" (oracleTrains): they say
 	// a release up to it is affected, never that a later one is not (the list does not say which of the two readings it means).
 	listedOnly bool
-	// lastAffected: the listed releases are the vendor's own, every one of them read, and the catalogue declares the vendor's convention
-	// that each is the newest affected release of its train (productid.VendorExact) for the line's build: a later release of a listed
-	// train is fixed.
-	lastAffected bool
 }
 
 // vendorRows is schemedSpans with the vendor's statements of the same product (statements).
@@ -142,10 +135,9 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 		}
 	}
 	if p.Scheme == versionscheme.Java.Name {
-		if tr, own := oracleTrains(v); len(tr) > 0 && scheme == nil {
+		if tr := oracleTrains(v); len(tr) > 0 && scheme == nil {
 			spans, scheme, origin = tr, versionscheme.Java, v.rangeOrigin()
 			st.spansTold, st.listedOnly = make([]bool, len(tr)), true
-			st.lastAffected = own && p.VendorExact.LastAffected && slices.Contains(p.VendorExact.Builds, p.Distribution)
 		}
 	}
 	return scheme, spans, origin, p, st
@@ -163,14 +155,12 @@ func oracleNamed(v Vuln) bool {
 // as exact versions (cpe:2.3:a:oracle:jdk:17.0.11, cpe:2.3:a:oracle:jre:1.8.0:update411, read by the Java scheme's CPERelease). Every
 // earlier release of a listed train is affected too, so the newest listed release of each train is the span from the start of its
 // train to it, included (an older one listed beside it, Java SE Embedded's 8u33 beside 8u45, is inside that span); a train Oracle
-// does not list is not read here. The spans say "affected"; a later release of the train is "not affected" only by the vendor's
-// convention the catalogue declares (statements.lastAffected), and only when own: every Oracle JDK and JRE row of the CVE is a
-// release the scheme reads, from a record Oracle assigned (Affected.VendorCNA). A range, a row of a whole train ("1.8.0:*") or a row
-// that does not read may cover what the listed releases leave out.
-func oracleTrains(v Vuln) (spans []versionscheme.Span, own bool) {
+// does not list is not read here, nor a range, a row of a whole train ("1.8.0:*") or a row that does not read. The spans only ever say
+// "affected" (statements.listedOnly): NVD's exact rows do not say a later release of the train is not affected (NVD's list can also
+// stop before the newest release Oracle states).
+func oracleTrains(v Vuln) (spans []versionscheme.Span) {
 	newest := map[string]versionscheme.Version{}
 	var trains []string
-	own = true
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil {
@@ -191,10 +181,8 @@ func oracleTrains(v Vuln) (spans []versionscheme.Span, own bool) {
 		}
 		end, ok := versionscheme.Java.CPERelease(ver, upd)
 		if !af.Range.IsZero() || !okVer || !ok {
-			own = false // a range, a whole train ("11.0", "1.8.0:*") or a row that does not read: not one release
-			continue
+			continue // a range, a whole train ("11.0", "1.8.0:*") or a row that does not read: not one release
 		}
-		own = own && af.VendorCNA
 		if n, seen := newest[end.Train]; !seen {
 			trains = append(trains, end.Train)
 			newest[end.Train] = end
@@ -207,23 +195,7 @@ func oracleTrains(v Vuln) (spans []versionscheme.Span, own bool) {
 		start := versionscheme.Version{Line: end.Line, Variant: end.Variant, LineStart: true, Train: end.Train, Label: end.Train, Display: end.Train}
 		spans = append(spans, versionscheme.Span{Start: &start, End: &end, EndIncl: true})
 	}
-	return spans, own && len(spans) > 0
-}
-
-// pastLastAffected is the newest affected release spans list for installed's own train, when installed is a later release of it: by
-// release order, so any build of a listed release is that release (Compare never reads a patch build).
-func pastLastAffected(installed versionscheme.Version, spans []versionscheme.Span) (*versionscheme.Version, bool) {
-	for _, sp := range spans {
-		if sp.End == nil || !sp.EndIncl || sp.End.Train != installed.Train || sp.End.Variant != installed.Variant {
-			continue
-		}
-		if c, ok := versionscheme.Compare(installed, *sp.End); ok && c > 0 {
-			e := *sp.End
-			return &e, true
-		}
-		return nil, false
-	}
-	return nil, false
+	return spans
 }
 
 func cmpOr(a, b string) string {
@@ -260,11 +232,6 @@ func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
 		case verdict.State == versionscheme.NotAffected && !st.listedOnly && trainCleared(installed, spans, st.spansTold) && !inside(installed, st.models):
 			out.verdict = verdict
 			return out, true
-		case verdict.State == versionscheme.NotAffected && st.lastAffected && !nvdCovers(in, v):
-			if last, ok := pastLastAffected(installed, spans); ok {
-				out.verdict, out.lastAffected = verdict, last
-				return out, true
-			}
 		}
 		// not comparable, or "not affected" by release order only (the vendor's rows are silent on the device's own train: VMware's
 		// U3 row missing while NVD lists 8.0 update_3; on a disagreement the affected side wins, so NVD's ranges decide), or only by a
@@ -523,10 +490,6 @@ func schemeDecision(a Asset, v Vuln, r schemeRead) (Tri, VersionRange, string) {
 			}
 			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists the releases of %s that have %s starting from %s, and %s runs %s %s, older than the first affected release %s (%s). Vedette closed this by itself and reopens it if a later match says the device is affected.",
 				lister, clean(r.product), v.CVE, clean(releaseName(*r.before)), clean(a.Name), clean(r.product), clean(release), first, clean(releaseName(*r.before)))
-		}
-		if r.lastAffected != nil {
-			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as the newest release of release train %s that has %s, and %s runs %s %s, a later release from %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
-				who, clean(releaseName(*r.lastAffected)), clean(r.installed.Train), v.CVE, clean(a.Name), clean(r.product), clean(release), who)
 		}
 		if len(r.elsewhere) > 0 {
 			return No, VersionRange{}, fmt.Sprintf("Not affected: %s lists %s as affected by %s only on %s, and %s is a %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",

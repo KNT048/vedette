@@ -15,7 +15,7 @@ the product reads findings from.
 | `GET /findings?asset=` (one device), `GET /findings/{id}` (the finding page's evidence and "What to do", filled by mitigation) | viewer |
 | `POST /findings/{id}/identity/reject` (Not this product, P-9) | operator |
 | `GET /findings/review` (Review AI answers, P-12) | viewer |
-| `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers), `POST /findings/possible/{id}/research` (Research deeper, P-12) | operator |
+| `POST /findings/review/confirm` (bulk confirm of AI "not affected" answers) | operator |
 | `POST /findings/handle`, `POST /findings/{id}/reopen`, `POST /findings/questions/{id}/answer`, `POST /findings/questions/{id}/unanswer`, `POST /findings/questions/ignore`, `POST /findings/questions/accept-risk` | operator |
 | `POST /findings/{id}/verify`, `POST /findings/{id}/unverify`, `GET /findings/coverage` | admin |
 
@@ -339,9 +339,32 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`.
 - **P-4 The app first.** A check (`POST /findings/possible/check`, operator, one at a time, at most 40 keys, in the background) reads each
   key once (`fnd_possible_check`): the box fetches the CVE's reference pages (https, by the catalogue's tags, never an exploit page;
-  through the ai module's guarded fetcher) and reads a CSAF advisory or a vendor's plain-text ranges itself (`readAdvisory`; "not
-  affected" only from the vendor's own advisory: a reference tagged vendor-advisory or a page on the vendor's host; "affected" from any
-  page, `TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory`); a decision there is the box's own
+  through the ai module's guarded fetcher) and reads it itself (`readAdvisory`). A CSAF advisory's product_status or an OpenVEX
+  document's statement is a proof read through the closing gate (`documentVerdict`, formats `csaf`/`openvex`): only for a product its
+  identification helper or product id names by a CPE of this product's catalogue names (NVD's, or its own), at a version the
+  installation compares with, pinning no platform, edition or update (a purl, a name alone, another product: nothing, fail closed); the
+  vendor's own build; for a stated build, nothing. `fixed`/`first_fixed` state the versions they name fixed (each one, never the releases
+  after a first fix), `known_not_affected`/`not_affected` the versions not affected (never "every version"), read strictly from a `vers`
+  range (`strictVers`: exact versions and ranges with an included start and an end, in order, in `generic` or `semver` for a product of
+  plain dotted versions; any other constraint refuses the whole range). They settle "not affected" only from the product vendor's own
+  document (`ownDocument`: the CSAF publisher's namespace, of category vendor, or the OpenVEX document's `@id`, and the page, both on a
+  registrable domain (Public Suffix List) that the CVE Program's CNA list gives for the product's own vendor's CNA
+  (`PossibleChecker.VendorDomains` of the product key's and the catalogue's vendor; a subdomain counts, the vendor's name under
+  another top-level domain or as a label of another domain never does, nor any host of a vendor the list does not hold); never a
+  vendor only the document's CPE names, and for a product the catalogue knows in several builds (`productid.Product.Builds`: Java's
+  Oracle JDK, Zulu, Temurin...) no document at all, since the check does not say whose build the device runs; a vendor-advisory tag
+  is not enough, and another vendor's statement about the copy it bundles never closes) and only when the gate proves it beside the document's affected statuses
+  (`known_affected`, `first_affected`, `last_affected`, `affected`), which open from any page. A relationship's product (installed on a
+  platform, a component of another) speaks for the products it refers to: its affected status is theirs, and one that is affected or
+  has no status keeps their not-affected status from closing; an affected status of a product the document names as this one without a
+  CPE (or an OpenVEX id that names it) blocks every not-affected verdict of the document; a product id defined twice identifies nothing;
+  a CSAF document's affected versions under a product name are read first and win (`TestReadAdvisory_CSAFStatus`,
+  `TestReadAdvisory_OnlyTheProductVendorsDocumentCloses`, `TestReadAdvisory_OnlyTheVendorsRegistrableDomainsClose`,
+  `TestReadAdvisory_ProductOfSeveralBuildsTakesNoBuildsWord`, `TestPossibleCheck_VendorDocumentOnlyFromTheVendorsDomain`,
+  `TestReadAdvisory_StrictVersForProofs`,
+  `TestReadAdvisory_CSAFRelationshipsAndNamedProducts`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
+  known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
+  (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`). A decision there is the box's own
   (`decided_by advisory`, quoted) and the next match applies it like range data (affected: a finding, range origin `advisory`, its basis
   and confirmation from who stated the version; not affected: the question stays, listed as settled). Only the rest goes to the AI
   (P-6: a reading of the release line, researched by the customer's AI, P-12; checks `decided_by ai` stored before P-6 stay proposals, `confident` or `likely`); unsure keeps the
@@ -571,7 +594,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   affected and matches the device again; an exploited CVE only when named; rejecting the older reading does too). A newer "affected"
   with a checked quote opens at once (`TestResearch_AnAIFindingStaysOpenWhenTheAINowSaysNotAffected`). Questions the distribution's
   data or the device's own version decides (`distro_silent` reasons, `version_from_network`, `package_unknown`) are never researched,
-  whatever key they kept (`checkable` in `checkUnits` and Research deeper; `TestResearch_DistroPendingQuestionsAreNeverResearched`).
+  whatever key they kept (`checkable` in `checkUnits`; `TestResearch_DistroPendingQuestionsAreNeverResearched`).
   **One rejection is enough, decided per version in the resolution:** a person's rejection of a reading covers every reading of the
   line that says the same for the version (`coveredBy` in `readingFor`): the older ones, and newer ones read from the same record and
   cited page (its text; a page only the AI's tools read: its address); never one that says the opposite (a "fixed" reading calls one
@@ -595,17 +618,29 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   product and carries no path, address or name of one of its devices (`shownNames`, `TestResearch_TheShownNameGoesWithTheVersion`, `TestResearch_AShownNameWithAPathOrADeviceStaysHome`) and cuts from their full text the passages naming the CVE or an advisory the record
   cites (a table row with its header rows and section, a heading's section, a paragraph with its heading, a short page whole, the head of
   a page about the CVE and its rows naming the product), each once, at most 24,000 characters, each with its page's number; the request
-  says whether the record has rows its vendor wrote (`VendorRows`) and whether a vendor page was read (`VendorPage`). The research detail
+  says whether the record has rows its vendor wrote (`VendorRows`) and whether a vendor page was read (`VendorPage`). **The lines of a CVE share
+  its research** (`checkCVE`, `sharePages`): the pages a line's research read (`ResearchAnswer.Read`, at most 8 per vendor) join the pages of the
+  CVE's next lines of that vendor's products (excerpts cut from them, a vendor's page marked, the quote checked against them), and once a
+  line's research went to the web the next ones are `Researched` and do not search and fetch the same sources again (
+  `TestResearch_TheLinesOfOneCVEShareItsWebResearch`). **Old CVEs** (research version 5): the request carries the
+  CVE's publication day (`ResearchRequest.Published`), and a CVE published before `ReadBudget.OldBefore` (the AI setting, 24 months) is
+  researched from the box's own data only (ai INV-6e). A line whose standing reading rests on a version-4 research that went to the web
+  is due once more (`webBeforeOldRule`): researched again from the box's data when its CVE is that old and the reading decides nothing
+  (unsure, or its quote not found); a decided reading is kept and only its research version moves on, with no call, as does every
+  such line of a recent CVE or with the setting off (`TestResearch_AnOldCVEsWebResearchIsRedoneOnceFromTheBoxsData`,
+  `TestResearch_AnOldCVEsDecidedWebAnswerSurvivesVersion5`). A CVE with no known publication day counts by the year in its id
+  (`publishedOrIDYear`, as ai INV-6e). The research detail
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
   lines in turn, the longest-waiting line first (no standing answer, then the oldest look; `byLineAge`), every CVE stored and its
   devices matched again as soon as it ends. Its queue is the database's state, read again after each pass, so a restart loses nothing.
   A match (`OnMatchChanged`, the hourly pass through `AutoRead`) wakes it, so a new possible CVE or a changed record is researched at
-  once; a person's check or "Research deeper" goes in front of the queue (`push`), never queued twice for one key nor while that key is
+  once; a person's check goes in front of the queue (`push`), never queued twice for one key nor while that key is
   being checked, and no two calls of one CVE run together (`drain`). It rests (nothing taken) while the AI is not ready (module off, no
   profile routed), the automatic reading is off, today's reads or the research share of the month are used up (the possible CVEs show
-  `ai_budget`), and for `researchPause` (1 h) after a pass that stopped (a stop also ends a person's queue at once, said once in the
+  `ai_budget`), and for `researchPause` (1 h) after a pass that stopped, or until the stop's `CheckStop.RetryAfter` when that is sooner (the automatic research's share of the hour: `TestResearchWorker_AStopWithARetryTimeRestsOnlyThatLong`; the lines stay due; such a
+  stop keeps a person's queue, which runs while the automatic research rests, `TestResearchWorker_TheHoursShareKeepsAPersonsQueue`) (a stop also ends a person's queue at once, said once in the
   check's state: `TestResearchWorker_APersonsQueueStopsAtTheBudget`), unless a person's request arrives or the AI settings change
   (a budget raised, the research share, the automatic reading turned on, a profile or routing: `ResumeResearch`, run by the ai
   module's `OnSettingsChanged`; the next pass rests again only if it would still stop, `TestResearchWorker_ARaisedBudgetResumesAtOnce`); a key it took is left for `researchSettle` (15 min), so nothing
@@ -624,9 +659,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   the quote, with `exploited` counting the exploited rows. **Bulk confirm** (`POST /findings/review/confirm`, operator, 1 to 500 question
   ids, one transaction, `confirmOne` like P-5): a row whose CVE is exploited is confirmed only when `include_exploited` names its CVE,
   else it is skipped as `exploited`; a row that no longer waits is skipped as `not_waiting`; an exploited list that cannot be read
-  confirms nothing (`TestReview_BulkConfirmExcludesExploitedUnlessNamed`). **Research deeper** (`POST /findings/possible/{id}/research`,
-  operator): the line of one possible CVE researched again now by the strong layer whatever was read before, in front of the research
-  worker's queue (404 `not_found`; `TestResearch_DeeperResearchesTheLineAgain`).
+  confirms nothing (`TestReview_BulkConfirmExcludesExploitedUnlessNamed`). There is no "Research deeper": a CVE the box cannot decide stays
+  Not decided for a person (no route asks the AI to research one line again; a stored research of mode `deeper` from an earlier
+  release still reads and shows as it was).
 - **P-13 CVEs a needed update already covers are grouped, not researched one by one** (`deferred.go`). When a software line of a device
   already needs an action, an undecided CVE of the line that is not exploited cannot change it, so it is not worth the customer's AI
   tokens or attention one by one. An anchor of a line is an open finding of the same device and line whose range origin is not the
@@ -646,7 +681,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   derived when the possible CVEs are read, never stored: it stays an open question with its cause, is never closed, never not
   affected and never goes through the closing gate. It is counted apart (`PossibleCounts.deferred`, not in `possible`, its causes,
   `unchecked` or the device badge, whose device has the anchor open). The research worker and a person's "Check possible with AI" leave
-  a line only when every device's row of it is deferred (`checkUnits`, `lineCount`); "Research deeper" still researches a deferred row.
+  a line only when every device's row of it is deferred (`checkUnits`, `lineCount`).
   When the anchor closes (the version moved, a person handled it: `handle` wakes the worker) the rows are ordinary possible CVEs again
   and are researched by themselves. The row names its anchor (finding, or the tagged CVE's question), the anchor's fix key and the
   action. The target of an update group is the lowest release at or above the anchor's fix, among the fix and the exclusive ends of
@@ -655,10 +690,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   and the worker agree; a scope of pinned CVEs alone reads their catalogue entries only (`MatchScope.PinnedOnly`). Tests:
   `TestDeferred_AnUpdateTheLineNeedsCoversItsOtherUndecidedCVEs`, `TestDeferred_OnlyAnOpenFindingDecidedByDataOrAPersonIsAnAnchor`,
   `TestDeferred_ALaterFixTheDataStatesRaisesTheTarget`, `TestResearchWorker_SkipsALineOnlyWhenEveryDeviceRowIsDeferred`,
-  `TestDeferred_ResearchDeeperStillRuns`, `TestDeferred_ResearchResumesWhenTheAnchorCloses`,
+  `TestDeferred_ResearchResumesWhenTheAnchorCloses`,
   `TestDeferred_ARecordTaggedUnsupportedAnchorsOnlyALineItMatchesStrictly`, `TestDeferred_ACVETheTargetDoesNotLeaveIsNotGrouped`.
 
-- **P-14 The shared research feed: product facts in, product facts out** (`community.go`; core INV-44 sends and receives). **Out**: `SharedReadings(since, limit)` gives the readings of this box's own research (P-12) asked after `since`, newest first: quote found and checked (`tool`, `digest`, `live`), status affected, fixed or not affected, not rejected, research mode not `community` (a shared reading is never shared again), the record as it is now (`recordHash(rec.Stamp)`, and its dateUpdated known), built by the strict builder `shareItem` from an allowlist: the product's standard id (`productCPE`: the catalogue's NVD name, else a row of the CVE's own record naming the same vendor and product, never the box's own name), the bounds as one OSV range, the release line only when the product's scheme reads lines (else the line the quote names) and it is no version installed here (`installedVersions`), `ModelFamily` of the model, a reason and a note from fixed sets (a line the later-line rule decided goes as `released_after_fix`, or `vendor_list_omits_later_line` when the vendor stated only a last affected release, for the line its release sentence names: `TestCommunity_ALaterLineReadingIsSharedWithItsReason`); never the reading's reason, profile, asker, steps or pages. An item that speaks only for this box's version (no range, no line) is not shared. `TestCommunity_TheSharedPayloadCarriesNoBoxData` plants device names, addresses, host names, users, paths, the installed version, tokens, prompts, profile and model names and finds none in the payload. **In**: `SetCommunityFeed` holds the verified feed in memory by CVE (most contributors first); a line due for research is read from it instead of the AI (`communityReading`, in `checkCVE` before the research call, never for "Research deeper"; and `ApplyCommunity`, the pass for a box whose AI does not run): an item of the same CVE and product (`cpeNames`), whose `record_modified` is not older than this box's record (`CVERecordText.Modified`, the record's own `dateUpdated`, never NVD's lastModified), speaking for the line (each range with an end as a `fixed` statement, or the same line by the same `line_rule`, a schemeless product's line the dotted prefix of the version), its quote checked again in the record, or on its page only when the page is on a site the CVE record references (`referenceHost`; a page on any other site is never fetched, so a signed feed cannot make the box contact a host its sender chose) and the box can read it (not found there: the item is not used; not read: the item's own `quote_check` stands; `TestCommunity_OnlyAReferenceHostIsFetched`); a `not_affected` item keeps its verdict, its ranges never read as a fixed statement (`TestCommunity_ANotAffectedItemWithRangesIsNeverFixed`), the basis decided here (`statedForAll`), and only when it decides a version of the line (`verdictFor`). It is stored as the line's reading (research mode `community`, profile `community`, no tokens) and every rule of P-6 and P-12 applies unchanged: affected with a checked quote opens a finding (range origin `ai_read`, evidence "From the community, read from …"), not affected is a proposal in Review AI answers labelled "From the community", nothing closes by itself, and a line with such a reading is not researched again until its record or page changes. `TestCommunity_AnAffectedItemOpensAFindingWithNoAICall`, `TestCommunity_PastTheFixIsAProposalForAPerson`, `TestCommunity_AStaleOrUnquotedItemIsResearchedHere`.
+- **P-14 The shared research feed: product facts in, product facts out** (`community.go`; core INV-44 sends and receives). **Out**: `SharedReadings(since, limit)` gives the readings of this box's own research (P-12) asked after `since`, newest first: quote found and checked (`tool`, `digest`, `live`), status affected, fixed or not affected, not rejected, research mode not `community` (a shared reading is never shared again), the record as it is now (`recordHash(rec.Stamp)`, and its dateUpdated known), built by the strict builder `shareItem` from an allowlist: the product's standard id (`productCPE`: the catalogue's NVD name, else a row of the CVE's own record naming the same vendor and product, never the box's own name), the bounds as one OSV range, the release line only when the product's scheme reads lines (else the line the quote names) and it is no version installed here (`installedVersions`), `ModelFamily` of the model, a reason and a note from fixed sets (a line the later-line rule decided goes as `released_after_fix`, or `vendor_list_omits_later_line` when the vendor stated only a last affected release, for the line its release sentence names: `TestCommunity_ALaterLineReadingIsSharedWithItsReason`); never the reading's reason, profile, asker, steps or pages. An item that speaks only for this box's version (no range, no line) is not shared. `TestCommunity_TheSharedPayloadCarriesNoBoxData` plants device names, addresses, host names, users, paths, the installed version, tokens, prompts, profile and model names and finds none in the payload. **In**: `SetCommunityFeed` holds the verified feed in memory by CVE (most contributors first); a line due for research is read from it instead of the AI (`communityReading`, in `checkCVE` before the research call; and `ApplyCommunity`, the pass for a box whose AI does not run): an item of the same CVE and product (`cpeNames`), whose `record_modified` is not older than this box's record (`CVERecordText.Modified`, the record's own `dateUpdated`, never NVD's lastModified), speaking for the line (each range with an end as a `fixed` statement, or the same line by the same `line_rule`, a schemeless product's line the dotted prefix of the version), its quote checked again in the record, or on its page only when the page is on a site the CVE record references (`referenceHost`; a page on any other site is never fetched, so a signed feed cannot make the box contact a host its sender chose) and the box can read it (not found there: the item is not used; not read: the item's own `quote_check` stands; `TestCommunity_OnlyAReferenceHostIsFetched`); a `not_affected` item keeps its verdict, its ranges never read as a fixed statement (`TestCommunity_ANotAffectedItemWithRangesIsNeverFixed`), the basis decided here (`statedForAll`), and only when it decides a version of the line (`verdictFor`). It is stored as the line's reading (research mode `community`, profile `community`, no tokens) and every rule of P-6 and P-12 applies unchanged: affected with a checked quote opens a finding (range origin `ai_read`, evidence "From the community, read from …"), not affected is a proposal in Review AI answers labelled "From the community", nothing closes by itself, and a line with such a reading is not researched again until its record or page changes. `TestCommunity_AnAffectedItemOpensAFindingWithNoAICall`, `TestCommunity_PastTheFixIsAProposalForAPerson`, `TestCommunity_AStaleOrUnquotedItemIsResearchedHere`.
 
 ## Invariants
 

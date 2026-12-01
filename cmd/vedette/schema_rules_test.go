@@ -34,7 +34,6 @@ var jsonColumnAllowList = []string{
 	"exp_deep_setting.skip_ports", // the ports a person skips, read whole by every scan of the target; never filtered
 	"exp_issue.cves",
 	"exp_issue.detail",
-	"exp_outside.answer",
 	"exp_scan.summary",
 	"exp_service.cert",
 	"exp_target.last_check",

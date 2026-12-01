@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -340,7 +341,8 @@ func (c possibleChecker) Fetch(ctx context.Context, urls []string) []findings.Fe
 // reads its answer for findings.
 func (c possibleChecker) Research(ctx context.Context, actor string, req findings.ResearchRequest) (findings.ResearchAnswer, error) {
 	r := ai.ResearchRequest{CVE: req.CVE, Vendor: req.Item.Vendor, Product: req.Item.Product, Line: req.Item.Line, Versions: req.Item.Version,
-		Edition: req.Item.Edition, Shown: req.Item.Shown, Platforms: req.Platforms, Digest: req.Digest, Deeper: req.Deeper, VendorRows: req.VendorRows, VendorPage: req.VendorPage}
+		Edition: req.Item.Edition, Shown: req.Item.Shown, Platforms: req.Platforms, Digest: req.Digest, VendorRows: req.VendorRows, VendorPage: req.VendorPage,
+		Researched: req.Researched, Published: req.Published}
 	for _, p := range req.Pages {
 		r.Pages = append(r.Pages, ai.RefPage{URL: p.URL, Title: p.Title, Status: p.Status, Text: p.Text, JSON: p.JSON})
 	}
@@ -359,6 +361,9 @@ func (c possibleChecker) Research(ctx context.Context, actor string, req finding
 		FixCheck: ans.FixCheck}
 	for _, st := range ans.Steps {
 		out.Steps = append(out.Steps, researchStepOf(st))
+	}
+	for _, p := range ans.Read {
+		out.Read = append(out.Read, findings.FetchedPage{URL: p.URL, Title: p.Title, Status: p.Status, Text: p.Text})
 	}
 	return out, nil
 }
@@ -396,7 +401,11 @@ func aiCallError(ctx context.Context, err error) error {
 	case ae.Code == "ai_bad_format", ae.Code == "ai_cut_off":
 		return &findings.ItemRefused{Reason: ae.Message, RetryAfter: refusedRetry, Systemic: true}
 	case ae.Status == http.StatusConflict, ae.Status == http.StatusTooManyRequests, ae.Code == "unreachable":
-		return &findings.CheckStop{Reason: ae.Message}
+		stop := &findings.CheckStop{Reason: ae.Message}
+		if n, ok := ae.Extra["retry_after"].(int); ok && n > 0 && errors.Is(err, ai.ErrResearchHour) {
+			stop.RetryAfter = time.Duration(n) * time.Second
+		}
+		return stop
 	}
 	return err
 }
@@ -408,7 +417,13 @@ func (c possibleChecker) Budget(ctx context.Context) findings.ReadBudget {
 		return findings.ReadBudget{}
 	}
 	st := c.ai.AutoReadState(ctx)
-	return findings.ReadBudget{Auto: st.Auto, Reached: st.Left <= 0 || st.Paused, ResearchReached: c.ai.ResearchShareUsed(ctx)}
+	return findings.ReadBudget{Auto: st.Auto, Reached: st.Left <= 0 || st.Paused, ResearchReached: c.ai.ResearchShareUsed(ctx),
+		OldBefore: c.ai.ResearchBoxOnlyBefore()}
+}
+
+// VendorDomains is the registrable domains the CVE Program's CNA list gives for the vendors' own CNAs (feeds' VendorDomains).
+func (c possibleChecker) VendorDomains(ctx context.Context, vendors []string) ([]string, error) {
+	return c.feeds.VendorDomains(ctx, vendors)
 }
 
 // softwareIdentifier is findings' Identifier: the catalogue's products from feeds, the AI's choice from the ai module, and the names of

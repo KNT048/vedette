@@ -1090,14 +1090,6 @@ type Handler interface {
 	//
 	// GET /exposure/targets/{id}/diff
 	ExposureGetExposureTargetsIDDiff(ctx context.Context, params ExposureGetExposureTargetsIDDiffParams) (*ExposureGetExposureTargetsIDDiffOK, error)
-	// ExposureGetExposureTargetsIDOutside implements exposure_get_exposure_targets_id_outside operation.
-	//
-	// What the Internet sees: the last answer of Shodan InternetDB about this public IP of the box, with
-	// the open ports of Vedette's own newest scan of it; null when nobody has asked yet. Reading sends
-	// nothing.
-	//
-	// GET /exposure/targets/{id}/outside
-	ExposureGetExposureTargetsIDOutside(ctx context.Context, params ExposureGetExposureTargetsIDOutsideParams) (NilExposureGetExposureTargetsIDOutsideOK, error)
 	// ExposureGetExposureTargetsIDSnapshots implements exposure_get_exposure_targets_id_snapshots operation.
 	//
 	// Scan days of a target, newest first.
@@ -1201,7 +1193,7 @@ type Handler interface {
 	//
 	// Add a target (changes scan scope): a domain, or a public IPv4 address typed in. kind is domain or
 	// ip; left out, an IPv4 address is an IP and anything else a domain. A typed IP is accepted into the
-	// list at once and is never scanned, nor sent to Shodan, until it is proved: a token file at
+	// list at once and is never scanned until it is proved: a token file at
 	// /.well-known/vedette-verify.txt on the IP (http or https, no redirect off the IP, the ACME HTTP-01
 	// model), or forward-confirmed reverse DNS (its PTR is a name under a domain this box has proved, and
 	// that name resolves back to the IP). An A record of a proved domain pointing at the IP is not proof.
@@ -1228,18 +1220,6 @@ type Handler interface {
 	//
 	// POST /exposure/targets/{id}/openvas
 	ExposurePostExposureTargetsIDOpenvas(ctx context.Context, params ExposurePostExposureTargetsIDOpenvasParams) (*ExposurePostExposureTargetsIDOpenvasAccepted, error)
-	// ExposurePostExposureTargetsIDOutside implements exposure_post_exposure_targets_id_outside operation.
-	//
-	// Ask Shodan InternetDB what it has seen on this public IP. Only an administrator's click sends it: no
-	// job, no polling. Only a public IP of this box that is verified and still the one the box goes out
-	// through (the same check as before a scan, INV-13) is sent: 400 bad_value for a domain, 409
-	// not_verified, expired or ip_not_current otherwise. One HTTPS GET of https://internetdb.shodan.io/,
-	// nothing else sent; 404 there is a normal answer (found false). At most one check a minute on the box
-	// (429 rate_limited); 502 unreachable when Shodan does not answer or its answer cannot be read. The
-	// answer is kept (one per IP) and every request sent is audited.
-	//
-	// POST /exposure/targets/{id}/outside
-	ExposurePostExposureTargetsIDOutside(ctx context.Context, params ExposurePostExposureTargetsIDOutsideParams) (*ExposurePostExposureTargetsIDOutsideOK, error)
 	// ExposurePostExposureTargetsIDScan implements exposure_post_exposure_targets_id_scan operation.
 	//
 	// Scan now. Answers at once with 202 and the run (ScanRun, status running): the scan itself goes on in
@@ -1680,16 +1660,6 @@ type Handler interface {
 	//
 	// POST /findings/possible/{id}/confirm
 	FindingsPostFindingsPossibleIDConfirm(ctx context.Context, params FindingsPostFindingsPossibleIDConfirmParams) (*FindingsPostFindingsPossibleIDConfirmOK, error)
-	// FindingsPostFindingsPossibleIDResearch implements findings_post_findings_possible_id_research operation.
-	//
-	// Research deeper: the customer's AI researches the release line of this possible CVE again now with
-	// its strong profile (the research job's second profile; the first when there is none), queued in
-	// front of the research worker (never twice for a line queued or being researched); the answer
-	// replaces the line's reading. Costs tokens (GET /ai/config research_estimates.thorough), never money.
-	// 409 ai_unavailable; 404 not_found when the CVE cannot be researched.
-	//
-	// POST /findings/possible/{id}/research
-	FindingsPostFindingsPossibleIDResearch(ctx context.Context, params FindingsPostFindingsPossibleIDResearchParams) (*FindingsPostFindingsPossibleIDResearchOK, error)
 	// FindingsPostFindingsQuestionsAcceptRisk implements findings_post_findings_questions_accept_risk operation.
 	//
 	// Accept the risk of one device, or of one software line of it, until a day, on your word: every open

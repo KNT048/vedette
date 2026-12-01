@@ -18,6 +18,8 @@ type fakeChecker struct {
 	pages    map[string][]FetchedPage  // by CVE
 	verdicts map[string]ProposeVerdict // by CVE + "|" + version: what the AI answers
 	stop     *CheckStop
+	// stopAuto, when set, is what the automatic research's calls (SystemUser) answer: a stop that holds the automatic research only
+	stopAuto *CheckStop
 	refuse   map[string]error // by CVE: what Propose answers for that CVE's call instead (a refused or failed call)
 	sent     []ProposeRequest
 	tags     map[string][]string // a reference's tags by its address; unset: vendor-advisory (the catalogue's words)
@@ -30,6 +32,17 @@ type fakeChecker struct {
 }
 
 func (f *fakeChecker) Ready(context.Context) error { return f.ready }
+
+// VendorDomains gives each vendor's ".example" domain as its CNA's ("f5" gives "f5.example").
+func (f *fakeChecker) VendorDomains(_ context.Context, vendors []string) ([]string, error) {
+	var out []string
+	for _, v := range vendors {
+		if d := strings.ReplaceAll(strings.ToLower(v), " ", ""); d != "" && !slices.Contains(out, d+".example") {
+			out = append(out, d+".example")
+		}
+	}
+	return out, nil
+}
 
 func (f *fakeChecker) Budget(context.Context) ReadBudget {
 	f.mu.Lock()
@@ -71,7 +84,7 @@ func (f *fakeChecker) Fetch(_ context.Context, urls []string) []FetchedPage {
 // Research answers like a careful reader of the box's pages: the verdict set for the CVE and version (unsure otherwise), its quote
 // looked up word for word in the cited page or the record (research overrides it per CVE and version). The call is recorded as the
 // request of one release line.
-func (f *fakeChecker) Research(ctx context.Context, _ string, req ResearchRequest) (ResearchAnswer, error) {
+func (f *fakeChecker) Research(ctx context.Context, actor string, req ResearchRequest) (ResearchAnswer, error) {
 	f.mu.Lock()
 	f.sent = append(f.sent, ProposeRequest{CVE: req.CVE, Description: req.Description, Rows: req.Rows, Items: []ProposeItem{req.Item}, Pages: req.Pages})
 	f.research = append(f.research, req)
@@ -86,6 +99,9 @@ func (f *fakeChecker) Research(ctx context.Context, _ string, req ResearchReques
 	defer f.mu.Unlock()
 	if f.stop != nil {
 		return ResearchAnswer{}, f.stop
+	}
+	if f.stopAuto != nil && actor == SystemUser {
+		return ResearchAnswer{}, f.stopAuto
 	}
 	if err := f.refuse[req.CVE]; err != nil {
 		return ResearchAnswer{}, err
@@ -265,6 +281,35 @@ func TestPossibleCheck_AppFirstThenAIProposalsOnce(t *testing.T) {
 	for _, req := range fc.sent[calls:] {
 		if strings.HasPrefix(req.CVE, "CVE-2026-8200") {
 			t.Errorf("a second check asked the AI about %s again", req.CVE)
+		}
+	}
+}
+
+// A check reads a vendor's CSAF document with the product vendor's registrable domains as the CNA list gives them (VendorDomains): on
+// the vendor's domain its "known not affected" decides without AI; the same document under the vendor's name on another top-level
+// domain goes to the AI (whose answer a person confirms).
+func TestPossibleCheck_VendorDocumentOnlyFromTheVendorsDomain(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		host    string
+		decided string
+	}{
+		{"https://www.synology.example", DecidedAdvisory},
+		{"https://synology.zip", DecidedAI},
+	} {
+		e, fc := possibleWorld(t)
+		const cve = "CVE-2026-82002"
+		doc := `{"document":{"category":"csaf_vex","csaf_version":"2.0","publisher":{"name":"Synology","category":"vendor","namespace":"` + tc.host + `"}},
+			"product_tree":{"branches":[{"category":"product_version","name":"7.2.1-69057-5","product":{"product_id":"D1","name":"DSM 7.2.1-69057-5",
+			"product_identification_helper":{"cpe":"cpe:2.3:o:synology:diskstation_manager:7.2.1-69057-5:*:*:*:*:*:*:*"}}}]},
+			"vulnerabilities":[{"cve":"` + cve + `","product_status":{"known_not_affected":["D1"]}}]}`
+		fc.mu.Lock()
+		fc.pages[cve] = []FetchedPage{{URL: tc.host + "/csaf/82002.json", Status: "ok", Text: doc, JSON: true}}
+		fc.mu.Unlock()
+		runCheck(t, e)
+		c := possibleByCVE(t, e)[cve].Check
+		if c == nil || c.DecidedBy != tc.decided || tc.decided == DecidedAdvisory && c.Verdict != VerdictNotAffected {
+			t.Errorf("%s: check %+v, want decided by %s", tc.host, c, tc.decided)
 		}
 	}
 }
@@ -519,9 +564,10 @@ func TestChooseRefs_ReadsTheCatalogueTagWords(t *testing.T) {
 	}
 }
 
-// "Not affected" is settled only from the vendor's own advisory (a reference tagged vendor-advisory, or a page on the vendor's own
-// host): a third party's page that seems to place the version past the fix leaves the CVE to the AI. "Affected" from any page stands.
-func TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory(t *testing.T) {
+// A page's prose never settles "not affected", not even the vendor's own advisory (a reference tagged vendor-advisory): a page that
+// seems to place the version past the fix leaves the CVE to the AI, whose "not affected" a person confirms. "Affected" from any page
+// stands. (A vendor's CSAF or OpenVEX status of the product settles it: TestReadAdvisory_CSAFStatus.)
+func TestPossibleCheck_TextNeverSettlesNotAffected(t *testing.T) {
 	t.Parallel()
 	const blog = "https://blog.example.org/dsm-flaw"
 	fixed := "CVE-2026-82003 in Synology DiskStation Manager: 7.2.1 versions before 7.2.1-69057-2 are affected."
@@ -531,7 +577,7 @@ func TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory(t *testing.T) {
 		want       string // the stored check's decided_by and verdict
 	}{
 		{"third party, fixed", fixed, []string{"third-party-advisory"}, "ai"},
-		{"vendor-tagged, fixed", fixed, []string{"vendor-advisory"}, "advisory not_affected"},
+		{"vendor-tagged, fixed", fixed, []string{"vendor-advisory"}, "ai"},
 		{"third party, affected", "CVE-2026-82003 in Synology DiskStation Manager: 7.2.1 versions before 7.2.1-69057-9 are affected.",
 			[]string{"third-party-advisory"}, "advisory affected"},
 	} {
@@ -756,4 +802,17 @@ func TestChooseRefs_ReadsHTTPReferencesOverHTTPS(t *testing.T) {
 	if !pages[0].Vendor || pages[1].Vendor {
 		t.Errorf("vendor pages %v %v, want the https form of the vendor-advisory reference only", pages[0].Vendor, pages[1].Vendor)
 	}
+}
+
+// researchAgain makes every stored research one of an older research version, so the next check researches its line again (a test's
+// way to ask for a new answer of a line whose reading stands), and runs that check.
+func researchAgain(t *testing.T, e *env) {
+	t.Helper()
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE fnd_line_research SET detail = json_set(detail, '$.reader', 2)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	runCheck(t, e)
 }

@@ -66,6 +66,7 @@ func (h *AIHandlers) AiPutAiConfig(ctx context.Context, req *oas.AiPutAiConfigRe
 	}
 	cur := h.svc.snap.Load().cfg // the automatic reading's settings stay as saved unless the request names them
 	in.AutoReadOff, in.DailyReads, in.ResearchMode, in.ResearchShare = cur.AutoReadOff, cur.DailyReads, cur.ResearchMode, cur.ResearchShare
+	in.ResearchOldWeb = cur.ResearchOldWeb
 	in.RunLimit, in.RepeatLimit, in.HourlyLimit, in.ConversationLimit = cur.RunLimit, cur.RepeatLimit, cur.HourlyLimit, cur.ConversationLimit // absent: unchanged; null: off
 	for _, l := range []struct {
 		v   oas.OptNilInt
@@ -94,6 +95,9 @@ func (h *AIHandlers) AiPutAiConfig(ctx context.Context, req *oas.AiPutAiConfigRe
 	}
 	if v, ok := req.ResearchMode.Get(); ok {
 		in.ResearchMode = string(v)
+	}
+	if v, ok := req.ResearchOldBoxOnly.Get(); ok {
+		in.ResearchOldWeb = !v
 	}
 	if v, ok := req.ResearchShare.Get(); ok {
 		if v < 1 {

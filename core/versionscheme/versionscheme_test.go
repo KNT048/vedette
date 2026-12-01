@@ -378,7 +378,7 @@ func TestJava_CPERelease(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		version, update, same string
-		patch               int
+		patch                 int
 	}{
 		{"1.8.0", "update45", "8u45", 0}, {"1.8.0", "update_45", "1.8.0_45", 0}, {"1.8.0", "UPDATE_45", "8u45", 0},
 		{"1.7.0", "update80", "7u80", 0}, {"1.6.0", "update_45", "1.6.0_45", 0}, {"1.8", "update_111", "8u111", 0},

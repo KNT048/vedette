@@ -151,15 +151,6 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 	return scheme, spans, origin, p, st
 }
 
-// javaOneRelease says a Java version names one release of a train: an update of Java 8 or earlier ("1.8.0_411"), or a version of three
-// numbers from Java 9 on ("17.0.11"); "11.0" or "1.8.0" names only the train.
-func javaOneRelease(ver string) bool {
-	if strings.HasPrefix(ver, "1.") {
-		return strings.Contains(ver, "_")
-	}
-	return strings.Count(ver, ".") >= 2
-}
-
 // oracleNamed says an NVD row of v names Oracle's Java SE (cpe:2.3:a:oracle:jdk or jre), read without parsing the whole name.
 func oracleNamed(v Vuln) bool {
 	return slices.ContainsFunc(v.Affected, func(af Affected) bool {

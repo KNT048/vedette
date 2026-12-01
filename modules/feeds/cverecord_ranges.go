@@ -221,7 +221,7 @@ func recordRanges(cve, assigner string, cna []cnaAffected, adps []rawContainer) 
 	for _, a := range adps {
 		conv(OriginADP, a.Affected, "")
 	}
-	return markLost(rows, lost, allLost), skipped, statedDropped
+	return markUnread(markLost(rows, lost, allLost), allLost), skipped, statedDropped
 }
 
 // lostKey names a product the same way whether an entry names it by its CPE ("acme", "meeting_app") or by its own words ("Acme",
@@ -240,6 +240,40 @@ func dropsVersion(a cnaAffected) bool {
 // affectedVersion says v states affected versions.
 func affectedVersion(v cnaVersion) bool {
 	return strings.EqualFold(strings.TrimSpace(v.Status), "affected")
+}
+
+// markUnread marks the rows kept in a vendor's notation when all is true (an entry or container names a product the reader cannot tell,
+// recordRanges), as markLost marks the generic ones: none states the unlisted versions unaffected any more, and each product gets one
+// unread row (UnreadNotation). A product's own left-out versions are statedRows' partial (every such product is in recordRanges' lost,
+// which only marks generic rows).
+func markUnread(rows []Range, all bool) []Range {
+	if !all {
+		return rows
+	}
+	marked := map[[3]string]bool{}
+	n := len(rows)
+	for i := range n {
+		r := rows[i]
+		if r.Origin == OriginNVD || r.Generic() || r.Unaffected() {
+			continue
+		}
+		if r.DefaultStatus == DefaultUnaffected {
+			rows[i].DefaultStatus = DefaultUnknown
+		}
+		k := [3]string{r.Origin, r.Vendor, r.Product}
+		if r.Unread() || marked[k] {
+			marked[k] = true
+			continue
+		}
+		marked[k] = true
+		if !slices.ContainsFunc(rows[i+1:n], func(o Range) bool {
+			return o.Unread() && o.Origin == r.Origin && o.Vendor == r.Vendor && o.Product == r.Product
+		}) {
+			rows = append(rows, Range{CVE: r.CVE, Origin: r.Origin, Part: r.Part, Vendor: r.Vendor, Product: r.Product, CPE: r.CPE,
+				VersionType: UnreadNotation, DefaultStatus: DefaultUnknown})
+		}
+	}
+	return rows
 }
 
 // LostNotation is the version_type of a generic CVE record row of a product an entry of which the reader could not keep (markLost).
@@ -428,9 +462,11 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 		var limited bool
 		plats, limited = entryModels(a.Platforms)
 		if len(a.Versions) > recordMaxVersions || limited && (!models || plats == nil) {
-			partial = partial || len(a.Versions) > recordMaxVersions || slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
-				return affectedVersion(v) && !strings.EqualFold(strings.TrimSpace(v.VersionType), "git")
-			})
+			// left out: any affected or unknown version that names releases, or every release on those models (defaultStatus affected)
+			partial = partial || len(a.Versions) > recordMaxVersions || cnaDefault(a.DefaultStatus) == DefaultAffected ||
+				slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
+					return !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") && !strings.EqualFold(strings.TrimSpace(v.VersionType), "git")
+				})
 			continue
 		}
 		def := cnaDefault(a.DefaultStatus)
@@ -443,6 +479,9 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 		for _, v := range a.Versions {
 			vt := strings.ToLower(strings.TrimSpace(v.VersionType))
 			if !affectedVersion(v) {
+				// a version of neither status the reader reads ("unknown") may be affected, as entryRows reads it (a git commit names no
+				// release): the list is not the vendor's whole word
+				partial = partial || vt != "git" && !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected")
 				continue
 			}
 			if vt == "git" { // commits name no release: the record's releases are its entries that name them (the kernel's semver entry)
@@ -464,6 +503,8 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 					add(Range{VersionType: typ, DefaultStatus: def})
 				case start != "" && !saysNothing[w]:
 					add(Range{StartIncl: start, EndIncl: start, VersionType: typ, DefaultStatus: def})
+				default: // an affected version that names none ("unspecified", "n/a", "0", ""): left out
+					partial = true
 				}
 				continue
 			}
@@ -523,6 +564,8 @@ func statedRows(entries []cnaAffected, limit int, models bool) (out []Range, par
 					affected = false
 				case st == "affected" && !affected:
 					from, affected = at, true
+				case st != "affected" && st != "unaffected": // a change to a status the reader does not read: what follows is not stated
+					partial = true
 				}
 			}
 			if !affected || from == end && end != "" {
@@ -733,11 +776,19 @@ func exceptRows(a cnaAffected) []Range {
 	return out
 }
 
+// markWords are the version_type words of the reader's own rows (UnaffectedNotation, UnreadNotation, RecordTextType): a record's
+// versionType of one of them is read as "text", so an affected range never reads as one of those marks.
+var markWords = map[string]bool{
+	strings.TrimPrefix(UnaffectedNotation, VendorNotation): true,
+	strings.TrimPrefix(UnreadNotation, VendorNotation):     true,
+	strings.TrimPrefix(RecordTextType, VendorNotation):     true,
+}
+
 // vendorType is the version_type of a row kept as the vendor states it: VendorNotation and the entry's versionType ("vendor:custom"),
 // "vendor:text" when it gives none (or one that is not a word).
 func vendorType(vt string) string {
 	w := recordWord(vt)
-	if w == "" {
+	if w == "" || markWords[w] { // a record's versionType never names one of the reader's own marks
 		w = "text"
 	}
 	return (VendorNotation + w)[:min(len(VendorNotation)+len(w), 40)]

@@ -49,6 +49,16 @@ func TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete(t *testing.T) {
 		{"both bounds", entry("", `{"version":"22.2","lessThan":"22.2R3-S3","lessThanOrEqual":"22.2R3-S2","status":"affected"}`), true},
 		{"a git commit: commits name no release", entry("", `{"version":"abc123","lessThan":"def456","status":"affected","versionType":"git"}`), false},
 		{"more versions than read", entry("", strings.Join(versions, ",")), true},
+		{"a model-limited entry left out, every release affected except those listed", `,{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"affected","platforms":[` +
+			strings.Join(many, ",") + `],"versions":[{"version":"22.2R3-S3","status":"unaffected"}]}`, true},
+		{"a version of unknown status", entry("", `{"version":"22.2","lessThan":"22.2R3-S3","status":"unknown"}`), true},
+		{"an affected version that names none", entry("", `{"version":"unspecified","status":"affected"}`), true},
+		{"an affected version of 0 alone", entry("", `{"version":"0","status":"affected"}`), true},
+		{"an affected version left empty", entry("", `{"version":"","status":"affected"}`), true},
+		{"a change to unknown inside a range", entry("", `{"version":"22.2","lessThan":"22.2R3-S5","status":"affected","changes":[{"at":"22.2R3-S3","status":"unknown"}]}`), true},
+		{"a change to unknown after a fix", entry("", `{"version":"22.4","lessThan":"22.4R5","status":"affected","versionType":"custom","changes":[{"at":"22.4R3","status":"unaffected"},{"at":"22.4R4","status":"unknown"}]}`), true},
+		{"an entry of an affected version that names none", entry("", `{"version":"n/a","status":"affected"}`), true},
+		{"an entry that names no product", `,{"vendor":"n/a","product":"n/a","defaultStatus":"unaffected","versions":[{"version":"23.2","lessThan":"23.2R2","status":"affected","versionType":"custom"}]}`, true},
 	} {
 		got, err := ParseCVERecord(junosRecord(c.entries), "CVE-2026-1000")
 		if err != nil {
@@ -65,6 +75,32 @@ func TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete(t *testing.T) {
 		if told == c.partial || unread != c.partial {
 			t.Errorf("%s: a row states the rest unaffected %v, an unread row %v; want %v, %v (%+v)", c.name, told, unread, !c.partial, c.partial,
 				vendorSpans(got.Ranges))
+		}
+	}
+}
+
+// A record's versionType never names one of the reader's own marks: an affected range written with versionType "unaffected", "unread"
+// or "record-text" stays an affected range in the vendor's words, not a statement of unaffected versions, the mark of a list left
+// incomplete or VMware's text rows.
+func TestParseCVERecord_AVersionTypeNeverNamesAMark(t *testing.T) {
+	t.Parallel()
+	for _, typ := range []string{"unaffected", "unread", "record-text", "Unaffected", " unread "} {
+		got, err := ParseCVERecord(junosRecord(`,{"vendor":"Juniper Networks","product":"Junos OS","defaultStatus":"unaffected","versions":[`+
+			`{"version":"22.2","lessThan":"22.2R3-S3","status":"affected","versionType":"`+typ+`"}]}`), "CVE-2026-1000")
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := 0
+		for _, r := range got.Ranges {
+			if r.Unaffected() || r.Unread() || r.VersionType == RecordTextType {
+				t.Errorf("versionType %q: row %+v reads as a mark", typ, r)
+			}
+			if r.EndExcl == "22.2R3-S3" {
+				n++
+			}
+		}
+		if n != 1 {
+			t.Errorf("versionType %q: the affected range is kept %d times, want once (%+v)", typ, n, vendorSpans(got.Ranges))
 		}
 	}
 }

@@ -201,9 +201,13 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   another CVE does not say this one leaves it unaffected.
   NVD's rows of a product NVD writes in the vendor's notation (DSM) are read in the scheme too (`SchemeRangesOf`).
   A product kept in its vendor's notation (`statedRows`) whose record has an affected entry or version the reader leaves out (more
-  models than it keeps, a model name or bound it cannot store, both lessThan and lessThanOrEqual, more versions than it reads; a git
-  commit names no release and is not counted) keeps its other rows without a `defaultStatus` "unaffected", beside one row that states
-  no version (`UnreadNotation`, `Range.Unread`; not shown in the brief): the match reads it as an unread row of the product's scheme
+  models than it keeps or a model name it cannot store, also for an entry whose every release is affected but those it lists; a bound
+  it cannot store; both lessThan and lessThanOrEqual; more versions than it reads; an affected version that names none, "unspecified",
+  "n/a", "0" or empty; a version or a change of a status other than affected or unaffected; a git commit names no release and is not
+  counted), or whose record has an entry or container naming a product the reader cannot tell (every product then, `markUnread`, as
+  `markLost` does for generic rows), keeps its other rows without a `defaultStatus` "unaffected", beside one row that states no
+  version (`UnreadNotation`, `Range.Unread`; not shown in the brief). A record's `versionType` never names one of the reader's marks
+  ("unaffected", "unread", "record-text" read as "text": `markWords`): the match reads it as an unread row of the product's scheme
   (findings `SchemedRange.Unread`), so neither the matcher nor the closing gate takes the rest as the vendor's whole word, and the gate
   holds the pair (`row_unread`). `TestParseCVERecord_StatedRowsLeftOutMakeTheListIncomplete`,
   `TestWithSchemed_ALeftOutEntryIsAnUnreadRow` (cmd/vedette).

@@ -1203,10 +1203,18 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 	return out, nil
 }
 
-// unreadLine is the release line a vendor's row that does not read as a range names: every bound it states reads in the scheme, and all
-// name one line and variant (VMware's "7.0" through "7.0", a whole line). nil when a bound does not read, the bounds name two lines, or
-// the row states none (feeds.UnreadNotation).
+// unreadLine is the release line a vendor's row that does not read as a range names: it has a start and an end, every bound it states
+// reads in the scheme, and all name one line and variant (VMware's "7.0" through "7.0", a whole line). nil when a side is open (CVE JSON
+// 5's "0" lessThan "8.0" is every release before 8.0, not line 8.0), a bound does not read, the bounds name two lines, or the row states
+// none (feeds.UnreadNotation): such a row may cover any version.
 func unreadLine(s *versionscheme.Scheme, r feeds.Range) *versionscheme.Version {
+	open := func(b string) bool { // a start Span reads as none: the row reaches every earlier line
+		w := strings.ToLower(strings.TrimSpace(b))
+		return w == "" || w == "0" || w == "*" || w == "n/a"
+	}
+	if open(r.StartIncl) && open(r.StartExcl) || r.EndIncl == "" && r.EndExcl == "" {
+		return nil // a side left open reaches past the line its other bound names
+	}
 	var line *versionscheme.Version
 	for _, b := range []string{r.StartIncl, r.StartExcl, r.EndIncl, r.EndExcl} {
 		if b == "" {

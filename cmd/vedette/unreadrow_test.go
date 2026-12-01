@@ -58,8 +58,9 @@ end_excl, version_type, default_status, platforms) VALUES (?, 'cna', '', 'junipe
 	}
 }
 
-// An unread row whose bounds all read and name one release line is about that line (VMware's "7.0" through "7.0"); a bound that does
-// not read, or two lines, leave it unknown.
+// An unread row closed on both sides, whose bounds all read and name one release line, is about that line (VMware's "7.0" through "7.0");
+// a bound that does not read, two lines, or a side left open (CVE JSON 5's "0" lessThan "8.0": every release before 8.0) leave it
+// unknown, and an unknown row holds every version.
 func TestUnreadLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -69,6 +70,12 @@ func TestUnreadLine(t *testing.T) {
 		{"juniper-junos", "22.2", "", "22.2*", ""},
 		{"juniper-junos", "21.4", "", "22.2R1", ""},
 		{"juniper-junos", "", "", "", ""},
+		// a side left open reaches every earlier (or later) line: never narrowed to the line of its other bound
+		{"vmware-esxi", "", "", "8.0", ""},
+		{"vmware-esxi", "", "8.0", "", ""},
+		{"vmware-esxi", "0", "8.0", "", ""},
+		{"vmware-esxi", "*", "", "8.0", ""},
+		{"vmware-esxi", "7.0", "", "", ""},
 	} {
 		s, _ := versionscheme.Lookup(c.scheme)
 		got := unreadLine(s, feeds.Range{StartIncl: c.start, EndIncl: c.endIncl, EndExcl: c.endExcl})

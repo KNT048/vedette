@@ -1028,6 +1028,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   build: the gate reads it for the device's release only where Microsoft's release information lists one update for both builds (the
   same KB at the same revision) at or past that fix (`sharedUpdateFix`), as a `fixed_at` of `ms_release` from that revision, on the
   row's target (the device's target is its agent's CPE); a row without one holds the pair with `line_not_stated`.
+  A row of the vendor's the reader could not keep (`SchemedRange.Unread`: a bound the scheme does not read, or an affected entry feeds
+  left out of the record, `feeds.UnreadNotation`) blocks the scheme's proofs: the rows read are not the vendor's whole word and the
+  left-out row may cover the version (`row_unread`, `TestGateScheme_ARowLeftOutHoldsThePair`), unless every unread row is about another
+  release line than the version's (`SchemedRange.UnreadLine`: the row has a start and an end, every bound reads in the scheme and
+  names that one line, VMware's "7.0" through "7.0"; a side left open, "0" lessThan "8.0", reaches every earlier line and is never
+  narrowed; `unreadLine` in cmd/vedette).
   `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
   `TestGateSibling_*`.
 - **INV-14k** A distribution kernel is judged once per CVE, on its Kernel line (intake makes it of the running kernel's image alone).

@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -64,8 +63,9 @@ const (
 
 // CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings and questions it may share and the feed it applies.
 type CommunitySource interface {
-	SharedReadings(ctx context.Context, since time.Time, limit int) ([]communityfeed.Item, time.Time, error)
-	SharedQuestions(ctx context.Context, since time.Time, limit int) ([]communityfeed.Question, time.Time, error)
+	// SharedReadings and SharedQuestions: oldest first, with the time of each and the newest time looked at.
+	SharedReadings(ctx context.Context, since time.Time, limit int) ([]communityfeed.Item, []time.Time, time.Time, error)
+	SharedQuestions(ctx context.Context, since time.Time, limit int) ([]communityfeed.Question, []time.Time, time.Time, error)
 	SetCommunityFeed(ctx context.Context, version string, items []communityfeed.FeedItem) int
 	ApplyCommunity(ctx context.Context) (int, error)
 }
@@ -270,11 +270,11 @@ func (m *Community) Share(ctx context.Context) error {
 		}
 		s.Contributor, s.Month = id, month
 	}
-	items, newest, err := m.c.Source.SharedReadings(ctx, s.SentUpTo, communityfeed.MaxItems)
+	items, itemAt, newest, err := m.c.Source.SharedReadings(ctx, s.SentUpTo, communityfeed.MaxItems)
 	if err != nil {
 		return err
 	}
-	questions, newestQ, err := m.c.Source.SharedQuestions(ctx, s.AskedUpTo, communityfeed.MaxQuestions)
+	questions, askedAt, newestQ, err := m.c.Source.SharedQuestions(ctx, s.AskedUpTo, communityfeed.MaxQuestions)
 	if err != nil {
 		return err
 	}
@@ -282,29 +282,23 @@ func (m *Community) Share(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// a question left out only for the body's size goes again the next day; one that is not well formed never does
-	allAsked := len(asked) == len(slices.DeleteFunc(slices.Clone(questions), func(q communityfeed.Question) bool { return q.Validate() != nil }))
+	// where each list starts next: past what was sent (or refused as a whole), never past an entry cut for the body's size
+	itemsUpTo := upTo(s.SentUpTo, newest, itemAt, len(sent), func(i int) bool {
+		return items[i].Validate() == nil && items[i].QuoteCheck != communityfeed.QuotePerson // Encode's own rule
+	})
+	askedUpTo := upTo(s.AskedUpTo, newestQ, askedAt, len(asked), func(i int) bool { return questions[i].Validate() == nil })
 	if len(sent) == 0 && len(asked) == 0 { // nothing that qualifies: what was looked at is not looked at again
-		moved := false
-		if newest.After(s.SentUpTo) {
-			s.SentUpTo, moved = newest, true
+		if itemsUpTo.Equal(s.SentUpTo) && askedUpTo.Equal(s.AskedUpTo) {
+			return nil
 		}
-		if newestQ.After(s.AskedUpTo) && allAsked {
-			s.AskedUpTo, moved = newestQ, true
-		}
-		if moved {
-			return m.save(ctx, s, nil)
-		}
-		return nil
+		s.SentUpTo, s.AskedUpTo = itemsUpTo, askedUpTo
+		return m.save(ctx, s, nil)
 	}
 	rec := m.post(ctx, relay+"/v1/submit", body, len(sent)+len(asked))
 	rec.At, rec.Items, rec.Questions = now, len(sent), len(asked)
 	s.LastAttempt, s.Last = now, &rec
 	if rec.Status == SubmitSent || rec.Status == SubmitRefused { // sent, or refused as a whole: never sent again
-		s.SentUpTo = later(s.SentUpTo, newest)
-		if allAsked {
-			s.AskedUpTo = later(s.AskedUpTo, newestQ)
-		}
+		s.SentUpTo, s.AskedUpTo = itemsUpTo, askedUpTo
 	}
 	entry := audit.Entry{User: "system", Action: "privacy.community_submit", Target: "shared research",
 		Detail: fmt.Sprintf("%s: %d items, %d questions, %d accepted, %d rejected", rec.Status, rec.Items, rec.Questions, rec.Accepted, rec.Rejected)}
@@ -315,6 +309,36 @@ func (m *Community) Share(ctx context.Context) error {
 		m.c.Log.InfoContext(ctx, "core: the shared research was not accepted by the relay", "status", rec.Status, "message", rec.Message)
 	}
 	return nil
+}
+
+// upTo is where a list's start moves once the first n of its valid entries (valid(i); in time order, at[i]) are sent: past everything
+// looked at (newest) when none was cut; else to the newest time before the first valid entry not sent, so it and every entry of its
+// time go the next day. When one time holds more than a body carries, past it (the rest of that time waits for its next change).
+func upTo(cur, newest time.Time, at []time.Time, n int, valid func(int) bool) time.Time {
+	sentAny, first := n > 0, -1 // first: the first valid entry not sent
+	for i := range at {
+		if !valid(i) {
+			continue
+		}
+		if n == 0 {
+			first = i
+			break
+		}
+		n--
+	}
+	if first < 0 {
+		return later(cur, newest)
+	}
+	next := cur
+	for _, t := range at[:first] {
+		if t.Before(at[first]) {
+			next = later(next, t)
+		}
+	}
+	if next.Equal(cur) && sentAny {
+		return later(cur, at[first])
+	}
+	return next
 }
 
 // post sends one submission (n items and questions) and reads the answer.

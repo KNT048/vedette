@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -25,6 +26,7 @@ import (
 type fakeShare struct {
 	mu        sync.Mutex
 	items     []communityfeed.Item
+	itemAt    []time.Time // each item's asked time; nil: every item at newest
 	newest    time.Time
 	since     []time.Time
 	questions []communityfeed.Question
@@ -35,24 +37,44 @@ type fakeShare struct {
 	applied   int
 }
 
-func (f *fakeShare) SharedReadings(_ context.Context, since time.Time, _ int) ([]communityfeed.Item, time.Time, error) {
+func (f *fakeShare) SharedReadings(_ context.Context, since time.Time, _ int) ([]communityfeed.Item, []time.Time, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.since = append(f.since, since)
-	if !f.newest.After(since) {
-		return nil, time.Time{}, nil
+	var items []communityfeed.Item
+	var at []time.Time
+	var newest time.Time
+	for i, it := range f.items {
+		t := f.newest
+		if f.itemAt != nil {
+			t = f.itemAt[i]
+		}
+		if t.After(since) {
+			items, at, newest = append(items, it), append(at, t), later(newest, t)
+		}
 	}
-	return f.items, f.newest, nil
+	return items, at, newest, nil
 }
 
-func (f *fakeShare) SharedQuestions(_ context.Context, since time.Time, _ int) ([]communityfeed.Question, time.Time, error) {
+func (f *fakeShare) SharedQuestions(_ context.Context, since time.Time, _ int) ([]communityfeed.Question, []time.Time, time.Time, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.sinceQ = append(f.sinceQ, since)
 	if !f.newestQ.After(since) {
-		return nil, time.Time{}, nil
+		return nil, nil, time.Time{}, nil
 	}
-	return f.questions, f.newestQ, nil
+	at := make([]time.Time, len(f.questions))
+	for i := range at {
+		at[i] = f.newestQ
+	}
+	return f.questions, at, f.newestQ, nil
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 func (f *fakeShare) SetCommunityFeed(_ context.Context, version string, items []communityfeed.FeedItem) int {
@@ -309,6 +331,41 @@ func TestCommunity_QuestionsGoWithTheItemsUnderTheirOwnStart(t *testing.T) {
 	_ = e.m.Share(t.Context())
 	if got := e.src.sinceQ[len(e.src.sinceQ)-1]; !got.Equal(e.src.newestQ) {
 		t.Errorf("questions asked since %v after they were sent, want %v", got, e.src.newestQ)
+	}
+}
+
+// A backlog larger than one body goes over the next days: the items cut for the body's size are sent the next day, from the asked time
+// of the last item sent, and the older ones go first.
+func TestCommunity_ItemsCutForSizeGoTheNextDay(t *testing.T) {
+	t.Parallel()
+	e := newCommunityEnv(t, relayOn)
+	e.src.questions = nil
+	big := shareItem()
+	base := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	e.src.items, e.src.itemAt = make([]communityfeed.Item, communityfeed.MaxItems), make([]time.Time, communityfeed.MaxItems)
+	for i := range e.src.items {
+		big.URL = fmt.Sprintf("https://bugzilla.redhat.com/show_bug.cgi?id=%d&x=%s", i, strings.Repeat("a", 1500))
+		e.src.items[i], e.src.itemAt[i] = big, base.Add(time.Duration(i)*time.Minute)
+	}
+	seen := map[string]bool{}
+	for day := 0; day < 10 && len(seen) < len(e.src.items); day++ {
+		if err := e.m.Share(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		var sub communityfeed.Submission
+		if err := json.Unmarshal(e.relay.bodies[len(e.relay.bodies)-1], &sub); err != nil || len(sub.Items) == 0 || len(sub.Items) == communityfeed.MaxItems {
+			t.Fatalf("day %d: %d items, %v", day, len(sub.Items), err)
+		}
+		for _, it := range sub.Items {
+			if seen[it.URL] {
+				t.Fatalf("day %d: an item sent again", day)
+			}
+			seen[it.URL] = true
+		}
+		e.now = e.now.Add(25 * time.Hour)
+	}
+	if len(seen) != len(e.src.items) {
+		t.Errorf("%d of %d items sent", len(seen), len(e.src.items))
 	}
 }
 

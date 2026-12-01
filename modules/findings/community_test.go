@@ -39,7 +39,7 @@ func quillShared(t *testing.T) (*env, *fakeChecker) {
 
 func quillFeedItem(t *testing.T, e *env) communityfeed.FeedItem {
 	t.Helper()
-	items, _, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
+	items, _, _, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("shared %d items: %v", len(items), err)
 	}
@@ -51,7 +51,7 @@ func quillFeedItem(t *testing.T, e *env) communityfeed.FeedItem {
 func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 	t.Parallel()
 	e, _ := quillShared(t)
-	items, newest, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
+	items, _, newest, err := e.svc.SharedReadings(t.Context(), time.Time{}, 500)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestCommunity_AnAffectedItemOpensAFindingWithNoAICall(t *testing.T) {
 		t.Errorf("%d AI calls after the feed's reading was stored", len(fc.research))
 	}
 	// and a reading another box shared is never shared again
-	if items, _, err := b.svc.SharedReadings(t.Context(), time.Time{}, 500); err != nil || len(items) != 0 {
+	if items, _, _, err := b.svc.SharedReadings(t.Context(), time.Time{}, 500); err != nil || len(items) != 0 {
 		t.Errorf("a community reading was shared again: %d %v", len(items), err)
 	}
 }
@@ -261,11 +261,11 @@ func questionWorld(t *testing.T) (*env, *fakeChecker) {
 func TestCommunity_QuestionsCarryTheEvidenceCauseAndNothingOfTheBox(t *testing.T) {
 	t.Parallel()
 	e, _ := possibleWorld(t)
-	if qs, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500); err != nil || len(qs) != 0 {
+	if qs, _, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500); err != nil || len(qs) != 0 {
 		t.Fatalf("before any reading (the AI's reading still to come, about the box): %d questions %v", len(qs), err)
 	}
 	e, _ = questionWorld(t)
-	qs, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	qs, _, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
 	if err != nil || newest.IsZero() {
 		t.Fatalf("%v (newest %v)", err, newest)
 	}
@@ -336,7 +336,7 @@ func TestCommunity_QuestionsCarryTheEvidenceCauseAndNothingOfTheBox(t *testing.T
 			t.Errorf("question fields %v: want exactly the 7 of the schema", q)
 		}
 	}
-	if more, _, err := e.svc.SharedQuestions(t.Context(), newest, 500); err != nil || len(more) != 0 {
+	if more, _, _, err := e.svc.SharedQuestions(t.Context(), newest, 500); err != nil || len(more) != 0 {
 		t.Errorf("asked again after the newest: %d %v", len(more), err)
 	}
 }
@@ -346,17 +346,17 @@ func TestCommunity_AQuestionNeedsTheRecordAsItIsNow(t *testing.T) {
 	t.Parallel()
 	e, fc := questionWorld(t)
 	fc.records["CVE-2026-82003"] = CVERecordText{Description: "A flaw."}
-	qs, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	qs, _, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
 	if err != nil || slices.ContainsFunc(qs, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
 		t.Errorf("a record whose dateUpdated is unknown was asked about: %v", err)
 	}
 	e, fc = questionWorld(t)
-	before, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	before, _, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
 	for c, r := range fc.records { // a new record: each reading the box made is of an older one
 		r.Stamp = "stamp-2"
 		fc.records[c] = r
 	}
-	after, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	after, _, _, _ := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
 	if len(before) < 3 || len(after) != 0 {
 		t.Errorf("asked %d questions on the record as it was and %d after it changed, want none until the box reads it again", len(before), len(after))
 	}
@@ -366,7 +366,7 @@ func TestCommunity_AQuestionNeedsTheRecordAsItIsNow(t *testing.T) {
 func TestCommunity_QuestionsOverTheLimitGoTheNextTime(t *testing.T) {
 	t.Parallel()
 	e, _ := questionWorld(t)
-	all, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
+	all, _, _, err := e.svc.SharedQuestions(t.Context(), time.Time{}, 500)
 	if err != nil || len(all) < 3 {
 		t.Fatalf("%d questions %v", len(all), err)
 	}
@@ -374,11 +374,11 @@ func TestCommunity_QuestionsOverTheLimitGoTheNextTime(t *testing.T) {
 	later := store.FormatTS(e.clock.Add(time.Hour))
 	e.exec(`UPDATE fnd_possible_check SET checked_at = '` + later + `' WHERE cve = 'CVE-2026-82003'`)
 	e.exec(`UPDATE fnd_line_statement SET asked_at = '` + later + `' WHERE cve = 'CVE-2026-82003'`)
-	first, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, len(all)-1)
+	first, _, newest, err := e.svc.SharedQuestions(t.Context(), time.Time{}, len(all)-1)
 	if err != nil || len(first) != len(all)-1 || slices.ContainsFunc(first, func(q communityfeed.Question) bool { return q.CVE == "CVE-2026-82003" }) {
 		t.Fatalf("first call: %+v %v", first, err)
 	}
-	rest, _, err := e.svc.SharedQuestions(t.Context(), newest, len(all)-1)
+	rest, _, _, err := e.svc.SharedQuestions(t.Context(), newest, len(all)-1)
 	if err != nil || len(rest) != 1 || rest[0].CVE != "CVE-2026-82003" {
 		t.Errorf("second call: %+v %v", rest, err)
 	}
@@ -409,6 +409,57 @@ func TestCommunity_TheQuestionBuilder(t *testing.T) {
 		q, ok := shareQuestion("CVE-2026-82003", c.product, c.line, communityfeed.CauseVendorSilent, at, c.rec, c.installed)
 		if ok != c.ok || ok && (q.Line != c.wantLine || q.Validate() != nil || q.AskedAt != "2026-11-28" || q.Cause != communityfeed.CauseVendorSilent) {
 			t.Errorf("%s: %+v %v", c.name, q, ok)
+		}
+	}
+}
+
+// Every item names the product's own version scheme when the wire format names it, its bounds in that scheme's canonical form; a bound
+// that has no canonical form is never sent in a guessed one.
+func TestCommunity_BoundsAreWrittenInTheProductsSchemeOrNotAtAll(t *testing.T) {
+	t.Parallel()
+	dsm := productid.Key("Synology", "DiskStation Manager")
+	for _, c := range []struct{ product, v, scheme, want string }{
+		{dsm, "7.2.1-69057-6", "synology-dsm/1", "7.2.1-69057-6"},
+		{dsm, "DSM 7.2.1-69057-6 and later", "synology-dsm/1", ""},
+		{productid.Key("Quillfeather", "Mail"), "115.12", communityfeed.SchemeDotted, "115.12"},
+		{productid.Key("Quillfeather", "Mail"), "4.3 patch 30", communityfeed.SchemeDotted, "4.3p30"},
+		{productid.Key("Quillfeather", "Mail"), "9.0.0.M1", communityfeed.SchemeDotted, ""},
+	} {
+		scheme, canon := wireBounds(c.product)
+		if scheme != c.scheme || canon(c.v) != c.want {
+			t.Errorf("%s %q: scheme %q bound %q, want %q %q", c.product, c.v, scheme, canon(c.v), c.scheme, c.want)
+		}
+	}
+	// a reading whose fix has no canonical form is not shared
+	st := LineStatement{CVE: "CVE-2026-82002", Product: dsm, Line: "7.2.1", Status: StatementFixed, FixedIn: "the next update", Quote: "Fixed in the next update.",
+		Research: &LineResearch{QuoteCheck: communityfeed.QuoteTool}, AskedAt: quillModified, SeenAt: quillModified, Basis: BasisStated}
+	if it, ok := shareItem(st, CVERecordText{Modified: quillModified}, nil); ok {
+		t.Errorf("a bound with no canonical form was shared: %+v", it)
+	}
+	st.FixedIn, st.Quote = "7.2.1-69057-6", "Fixed in DSM 7.2.1-69057-6."
+	it, ok := shareItem(st, CVERecordText{Modified: quillModified}, nil)
+	if !ok || it.Scheme != "synology-dsm/1" || len(it.Ranges) != 1 || it.Ranges[0].Fixed != "7.2.1-69057-6" || it.Validate() != nil {
+		t.Errorf("the DSM item: %+v %v", it, ok)
+	}
+}
+
+// A call takes whole times: when the limit falls inside a time, that time comes whole the next call.
+func TestCommunity_ACallTakesWholeTimes(t *testing.T) {
+	t.Parallel()
+	at := func(mins ...int) func(int) time.Time {
+		return func(i int) time.Time { return quillModified.Add(time.Duration(mins[i]) * time.Minute) }
+	}
+	for _, c := range []struct {
+		mins     []int
+		limit, n int
+	}{
+		{[]int{1, 2, 3}, 5, 3},
+		{[]int{1, 2, 3, 4}, 3, 3},
+		{[]int{1, 2, 2, 2}, 2, 1},
+		{[]int{1, 1, 1, 1}, 2, 2}, // one time holds more than the limit
+	} {
+		if got := wholeTimes(len(c.mins), c.limit, at(c.mins...)); got != c.n {
+			t.Errorf("%v limit %d: %d, want %d", c.mins, c.limit, got, c.n)
 		}
 	}
 }

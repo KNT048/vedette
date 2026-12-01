@@ -1839,34 +1839,8 @@ func encodeExposureDeleteExposureTargetsIDQueueResponse(response *ExposureDelete
 	return nil
 }
 
-func encodeExposureDeleteExposureTargetsIDTermsResponse(response *ExposureDeleteExposureTargetsIDTermsOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
 func encodeExposureDeleteExposureTreeIDResponse(response *ExposureDeleteExposureTreeIDNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
-
-	return nil
-}
-
-func encodeExposureDeleteExposureTreeIDTermsResponse(response *ExposureDeleteExposureTreeIDTermsOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
 
 	return nil
 }
@@ -2248,33 +2222,7 @@ func encodeExposurePutExposureGreenboneResponse(response *ExposurePutExposureGre
 	return nil
 }
 
-func encodeExposurePutExposureTargetsIDTermsResponse(response *ExposurePutExposureTargetsIDTermsOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
 func encodeExposurePutExposureTreeIDDeepSettingsResponse(response *ExposurePutExposureTreeIDDeepSettingsOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeExposurePutExposureTreeIDTermsResponse(response *ExposurePutExposureTreeIDTermsOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

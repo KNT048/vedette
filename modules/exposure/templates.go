@@ -42,7 +42,6 @@ const (
 	// notTemplatesNoIdent replaces notTemplatesNoSvc when identification itself did not complete: no claim about services.
 	notTemplatesNoIdent = "Safe templates for exploited vulnerabilities did not run: service identification did not run or did not finish."
 	notTemplatesNoCmp   = "Safe templates for exploited vulnerabilities did not run: the identified services could not be compared with the list of exploited vulnerabilities."
-	notTemplatesGate    = "Safe templates for exploited vulnerabilities did not run: this IP can no longer be scanned (it was removed, paused, no longer verified or needs the scan confirmed again), so nothing was sent."
 	notTemplatesNoLog   = "Safe templates for exploited vulnerabilities did not run: the probe log could not be written, and nothing is sent without it."
 	notTemplatesFail    = "Safe templates for exploited vulnerabilities failed, so no service was confirmed by them. The box log has the error."
 	notTemplatesSlow    = "Safe templates for exploited vulnerabilities did not finish within 5 minutes, so the ones that had not finished are not reported."
@@ -271,31 +270,6 @@ func (s *Service) runTemplates(ctx context.Context, st ScanTarget, ip netip.Addr
 			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: clipText("Templates did not run. "+s.lostText(ctx, st, s.observerOf(ctx).lostOf()), maxLineText)})
 			return c, nil
 		}
-	}
-	// M1: the gate of the run is minutes old (the runner and nmap came first): the target must still be verified, committed to the
-	// sentence in force, not paused and still the box's own IP right before anything is logged or sent. An address of a
-	// domain gets the core half of the domain fence again (deepGate), with the terms and the scope as they are now.
-	if st.Kind == KindDomain {
-		var line string
-		var gerr error
-		if st, line, gerr = s.deepGate(ctx, st, ip, scopeNames(st)); gerr != nil {
-			return c, gerr
-		}
-		if line != "" {
-			c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: "Templates did not run: " + line})
-			return c, nil
-		}
-	} else if _, reason, gerr := s.gate(ctx, st.User, st.ID); gerr != nil || reason != "" {
-		if ctx.Err() != nil {
-			return c, ctx.Err()
-		}
-		if gerr != nil {
-			s.cfg.Log.ErrorContext(ctx, "exposure: the gate before the template step failed", "target", st.Value, "error", gerr)
-		} else {
-			s.cfg.Log.InfoContext(ctx, "exposure: the template step was refused by the gate", "target", st.Value, "reason", string(reason))
-		}
-		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: notTemplatesGate})
-		return c, nil
 	}
 	if s.cfg.Probes == nil {
 		c.NotChecked = append(c.NotChecked, NotCheckedRow{Kind: "templates", Text: notTemplatesNoLog})

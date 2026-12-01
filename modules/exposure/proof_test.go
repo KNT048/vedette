@@ -165,12 +165,13 @@ func TestProof_ParentCoversChild(t *testing.T) {
 	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", child.ID); err != nil {
 		t.Fatal(err)
 	}
-	if p := run.last.Proof; p == nil || p.Domain != "example.org" || p.Token != parent.Token || run.last.Value != "git.example.org" {
-		t.Fatalf("scan target %+v proof %+v", run.last, run.last.Proof)
+	if run.last.Value != "git.example.org" {
+		t.Fatalf("scan target %+v", run.last)
 	}
-	// the parent's record goes: right before its next scan the child's check says so, a warning inside the 90 days of its last pass
+	// the parent's record goes: the child's next check says so, a warning inside the 90 days of its last pass
 	e.dns.put("example.org", "v=spf1 -all")
-	if ok, why, _ := e.svc.CheckScannable(e.ctx(), "scan", child.ID); !ok || why != "" || e.target(child.ID).LastCheck.OK {
+	e.recheck(child.ID)
+	if ok, why := e.scannable(child.ID); !ok || why != "" || e.target(child.ID).LastCheck.OK {
 		t.Fatalf("parent's record removed: %v %v", ok, why)
 	}
 	// the record is back but the parent target is removed from the box: its token proves nothing for the box any more
@@ -254,11 +255,11 @@ func TestProof_PublicSuffixCoversNothing(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "ddns.net is a public suffix") || strings.Contains(err.Error(), "Finish verification") {
 		t.Fatalf("stored public suffix: %v", err)
 	}
-	// and one an older release stored as verified loses that proof at its next check: nothing proves a public suffix
+	// and one an older release stored as verified is never scanned without a commitment, and its next check loses the proof
 	e.exec(`INSERT INTO exp_target (id, kind, value, origin, scope_mode, enabled, method, token, verified_at, last_check, created_at)
 		VALUES ('xt-suffix', 'domain', 'ddns.net', 'person', 'self', 1, 'dns_txt', '0123456789abcdef', ?, '{"at":"2026-11-09T10:00:00.000Z","ok":true,"message":"old"}', ?)`,
 		store.FormatTS(t0), store.FormatTS(t0))
-	if ok, why := e.scannable("xt-suffix"); ok || why != BlockedUnverified {
+	if ok, why := e.scannable("xt-suffix"); ok || why == "" {
 		t.Fatalf("a stored, verified public suffix: %v %q", ok, why)
 	}
 }

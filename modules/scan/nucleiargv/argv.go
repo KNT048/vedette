@@ -9,12 +9,11 @@
 //   - ScopeLAN (the scan module): private IPv4 literals only (RFC 1918 or the RFC 6598 shared space 100.64/10,
 //     core/localnet), 1..MaxTargets of them, no domain, no public address;
 //   - ScopeOwnIP (exposure): exactly one target, a public IPv4 literal (localnet.Public), at OwnIPRate, with the
-//     classes of K-6 excluded on top of the forbidden tags. Like nmapargv's external shape, the grammar alone cannot
-//     tell the box's own IP from anyone's: the worker checks right before nuclei that the box leaves the Internet through
-//     that address (core/egressip, the same fence as nmap's external shape), and refuses the job otherwise.
+//     classes of K-6 excluded on top of the forbidden tags. Whether the target may be scanned is
+//     core's decision when the scan starts; the worker checks only the grammar.
 //
 // An own_ip job has a depth: "" is the shape above (the KEV templates the pack marks own_ip); DepthFull is the deep scan of
-// a target whose testing terms were accepted (exposure FULL-1): the same one public IPv4 and the same worker fence, at FullRate with
+// a target whose testing terms were accepted (exposure FULL-1): the same one public IPv4, at FullRate with
 // FullConcurrency templates at a time (gentle: GentleFullRate with GentleFullConcurrency), up to MaxFullTemplates templates a run,
 // and -etags of FullForbiddenTags: dos only with
 // Disruptive, the extra tick of the terms. A LAN job has no depth.

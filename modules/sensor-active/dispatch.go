@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/knt048/vedette/core/domainfence"
 	"github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/core/progress"
 	"github.com/knt048/vedette/core/sensorlink"
@@ -83,9 +82,6 @@ type Dispatcher struct {
 	nmap     sensorlink.HeartbeatNmap
 	nuclei   sensorlink.HeartbeatNuclei
 	snmp     bool // the worker's heartbeat says it runs snmp jobs (protocol 5)
-	domainIP bool // the worker's heartbeat says it runs domain_ip jobs: it holds the fence key
-	typedIP  bool // and checks the proof of a typed public IP in them
-	ownProof bool // the worker's heartbeat says own_proof: it takes core's proof of the box's own IP (Job.ProvenAt)
 
 	packInvalid    bool   // the worker found the image's pack damaged (pack_invalid): not trusted until the image holds another pack
 	packInvalidSHA string // the pack hash the heartbeat reported when it happened
@@ -289,7 +285,7 @@ func (d *Dispatcher) usable() error {
 // and no argv. It returns when the result is in, when the worker is gone, or when ctx ended and the worker
 // had 30 seconds to confirm the stop.
 func (d *Dispatcher) Probe(ctx context.Context, argv []string) (Output, error) {
-	return d.probe(ctx, argv, nil, time.Time{})
+	return d.probe(ctx, argv)
 }
 
 // RunsFullPorts implements FullPortsProber: the worker's latest heartbeat says it runs a deep scan in two runs (nmap.full_ports).
@@ -304,31 +300,12 @@ func splitFull(kind nmapargv.Kind, ports []int) bool {
 	return kind == nmapargv.ExternalFullPorts || kind == nmapargv.ExternalFull && len(ports) > 0
 }
 
-// ProbeProven implements ProvenProber: Probe of an external shape (external, external_full, external_disruptive) whose one target
-// core's fence took as the box's own on a sighting at provenAt. The time goes on the wire only to a worker whose heartbeat says
-// own_proof (pollLocked, at hand-over); an older worker gets the job without it and its own sighting decides.
-func (d *Dispatcher) ProbeProven(ctx context.Context, argv []string, provenAt time.Time) (Output, error) {
-	if provenAt.IsZero() {
-		return Output{}, errors.New("sensoractive: an ownership proof without its time")
-	}
-	return d.probe(ctx, argv, nil, provenAt)
-}
-
-// ProbeDomain implements DomainProber: Probe of a full shape with one target as a domain_ip job, sent only to a worker whose
-// heartbeat says domain_ip (else ErrDomainUnsupported, nothing sent); the worker checks the domain fence itself before nmap.
-func (d *Dispatcher) ProbeDomain(ctx context.Context, argv []string, scope sensorlink.DomainScope) (Output, error) {
-	return d.probe(ctx, argv, &scope, time.Time{})
-}
-
-func (d *Dispatcher) probe(ctx context.Context, argv []string, scope *sensorlink.DomainScope, provenAt time.Time) (Output, error) {
+func (d *Dispatcher) probe(ctx context.Context, argv []string) (Output, error) {
 	kind, rate, ports, narrow, targets, err := nmapargv.ParseNarrow(argv)
 	if err != nil {
 		return Output{}, fmt.Errorf("sensoractive: %w", err)
 	}
 	narrowed := narrow.Groups != nmapargv.AllGroups || len(narrow.SkipPorts) > 0 || kind.IsFull() && rate == nmapargv.GentleRate
-	if !provenAt.IsZero() && (!kind.IsExternal() || len(targets) != 1) { // a proof is of the box's own IP: the one target of an external shape
-		return Output{}, fmt.Errorf("sensoractive: an ownership proof goes with an external shape on one address, not %s on %d", kind.Name(), len(targets))
-	}
 	if err := d.usable(); err != nil {
 		return Output{}, err
 	}
@@ -359,28 +336,13 @@ func (d *Dispatcher) probe(ctx context.Context, argv []string, scope *sensorlink
 			return Output{}, ErrPortsUnsupported
 		}
 	}
-	if scope != nil {
-		if !kind.IsFull() || len(targets) != 1 {
-			return Output{}, fmt.Errorf("sensoractive: a domain_ip job is a full shape on one address, not %s on %d", kind.Name(), len(targets))
-		}
-		if err := d.domainSupported(scope); err != nil {
-			return Output{}, err
-		}
-	}
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
 	j := &djob{spec: sensorlink.Job{ID: randomHex(), Kind: sensorlink.KindNmap, Shape: kind.Name(), Rate: rate, Targets: make([]string, len(targets)), Ports: ports,
 		HostTimeoutS: int(nmapargv.HostTimeoutOf(argv) / time.Second)}}
-	if scope != nil {
-		j.spec.Scope, j.spec.Domain = sensorlink.ScopeDomainIP, scope
-	}
 	if narrow.Groups != nmapargv.AllGroups || len(narrow.SkipPorts) > 0 {
 		j.spec.Narrow = &sensorlink.NmapNarrow{Groups: narrow.Groups.Names(), SkipPorts: narrow.SkipPorts}
-	}
-	if !provenAt.IsZero() {
-		at := provenAt.UTC()
-		j.spec.ProvenAt = &at
 	}
 	for i, t := range targets {
 		j.spec.Targets[i] = t.String()
@@ -489,23 +451,6 @@ func (d *Dispatcher) outcome(j *djob) (Output, error) {
 	}
 	res := j.res
 	switch {
-	case res.Status == "refused" && res.Reason == "not_own_ip":
-		// The worker's own-IP fence: it sees the box leave the Internet through another address than the external job's.
-		d.log.Warn("sensor_active_worker_refused_external_job", "reason", res.Reason)
-		return Output{}, fmt.Errorf("%w (%s): %w", ErrWorkerRefused, res.Reason, ErrNotOwnIP)
-	case res.Status == "refused" && res.Reason == "egress_unverified":
-		// The fence could not ask the public IP services (no route, DNS, TLS, no agreement): nothing is known, so nothing is sent.
-		d.log.Warn("sensor_active_worker_refused_external_job", "reason", res.Reason)
-		return Output{}, fmt.Errorf("%w (%s): %w", ErrWorkerRefused, res.Reason, ErrEgressUnverified)
-	case res.Status == "stopped" && res.Reason == "not_own_ip":
-		// The re-check of a running full job: nmap ran and was killed, its output discarded.
-		d.log.Warn("sensor_active_worker_stopped_external_job", "reason", res.Reason)
-		return Output{}, fmt.Errorf("%w (%s): %w", ErrStoppedMidRun, res.Reason, ErrNotOwnIP)
-	case res.Status == "stopped" && res.Reason == "egress_unverified":
-		d.log.Warn("sensor_active_worker_stopped_external_job", "reason", res.Reason)
-		return Output{}, fmt.Errorf("%w (%s): %w", ErrStoppedMidRun, res.Reason, ErrEgressUnverified)
-	case j.spec.Domain != nil && domainReason(res):
-		return Output{}, d.domainRefused(res)
 	case res.Status == "refused":
 		d.log.Error("sensor_active_worker_refused_job", "reason", res.Reason) // core and worker disagree on the grammar, or the worker is not what it should be
 		return Output{}, fmt.Errorf("%w (%s)", ErrWorkerRefused, res.Reason)
@@ -637,9 +582,6 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 		if n := s.pending.spec.Nuclei; n != nil && n.Depth != "" && !d.nuclei.Full {
 			continue // The same for a job of depth full and nuclei.full
 		}
-		if (s.pending.spec.Domain != nil || s.pending.spec.Nuclei != nil && s.pending.spec.Nuclei.Domain != nil) && (!d.domainIP || typedOf(s.pending.spec) && !d.typedIP) {
-			continue // The latest heartbeat says this worker holds no fence key (or a downgrade since the job was asked): wait
-		}
 		if k, _ := nmapargv.KindOf(s.pending.spec.Shape); s == d.nmapSlot && k == nmapargv.PortVersions && !d.nmap.Ports {
 			continue // the latest heartbeat says this worker takes no port list (an older worker, or a downgrade since Probe checked): wait
 		}
@@ -653,12 +595,6 @@ func (d *Dispatcher) pollLocked(running []string) (rep sensorlink.JobsReply, rea
 			continue // the same for a deep scan's split runs (nmap.full_ports): wait, never the one run on every port instead
 		}
 		j := s.pending
-		if !d.ownProof { // the latest heartbeat says this worker takes no proof (an older worker): the job in the shape it knows
-			j.spec.ProvenAt = nil
-			if j.spec.Nuclei != nil {
-				j.spec.Nuclei.ProvenAt = nil
-			}
-		}
 		secs := s.maxSeconds
 		if !j.deadline.IsZero() {
 			secs = min(secs, int(math.Ceil(time.Until(j.deadline).Seconds())))
@@ -775,8 +711,7 @@ func (d *Dispatcher) JobResultRejected(id string, e *sensorlink.Error) {
 // ActiveHeartbeat implements sensorlink.Backend and feeds Health. The OnReport hook hears of it after mu is released.
 func (d *Dispatcher) ActiveHeartbeat(_ context.Context, hb *sensorlink.ActiveHeartbeat) (string, error) {
 	d.mu.Lock()
-	d.beatAt, d.haveBeat, d.nmap, d.nuclei, d.snmp, d.domainIP, d.typedIP = d.now(), true, hb.Nmap, hb.Nuclei, hb.SNMP, hb.DomainIP, hb.TypedIP
-	d.ownProof = hb.OwnProof
+	d.beatAt, d.haveBeat, d.nmap, d.nuclei, d.snmp = d.now(), true, hb.Nmap, hb.Nuclei, hb.SNMP
 	instance, hook := d.instance, d.onReport
 	d.mu.Unlock()
 	if hook != nil {
@@ -798,65 +733,4 @@ func (d *Dispatcher) NmapMissing() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.fresh(d.now()) && !d.nmap.Present
-}
-
-// ---- the domain fence ----
-
-var (
-	// ErrDomainUnsupported is returned when the worker's latest heartbeat does not say domain_ip (it holds no fence key: a remote sensor, a container-only
-	// install, or an older worker). A domain_ip job is never sent to it. Nothing was sent.
-	ErrDomainUnsupported = errors.New("sensoractive: the scan container's worker runs no domain_ip job (it has no fence key, or it is older)")
-	// ErrTypedUnsupported is returned when the worker's heartbeat does not say typed_ip (an older worker): a job for a typed public IP is not sent.
-	ErrTypedUnsupported = errors.New("sensoractive: the scan container's worker does not check the proof of a typed public IP (it is older)")
-	// ErrDomainRefused is the refusal of the worker's own domain fence (DomainRefusedError says why), also when it stopped a job while
-	// it ran (then the error is ErrStoppedMidRun too).
-	ErrDomainRefused = errors.New("sensoractive: the scan container's domain fence refused the job")
-)
-
-// DomainRefusedError is ErrDomainRefused with the fence's reason (core/domainfence.Reasons). MidRun: the re-check during a deep nmap
-// stopped it and its output was discarded.
-type DomainRefusedError struct {
-	Reason string
-	MidRun bool
-}
-
-func (e *DomainRefusedError) Error() string {
-	if e.MidRun {
-		return "sensoractive: the scan container's domain fence stopped the job while it ran (" + e.Reason + ")"
-	}
-	return "sensoractive: the scan container's domain fence refused the job (" + e.Reason + ")"
-}
-
-// Is makes it ErrDomainRefused, and ErrStoppedMidRun when it ended a running job.
-func (e *DomainRefusedError) Is(target error) bool {
-	return target == ErrDomainRefused || e.MidRun && target == ErrStoppedMidRun
-}
-
-// domainReason says whether res is a refusal or a stop by the worker's domain fence.
-func domainReason(res *sensorlink.JobResult) bool {
-	return (res.Status == "refused" || res.Status == "stopped") && slices.Contains(domainfence.Reasons, res.Reason) && res.Reason != domainfence.InvalidJob
-}
-
-func (d *Dispatcher) domainRefused(res *sensorlink.JobResult) error {
-	d.log.Warn("sensor_active_worker_refused_domain_job", "status", res.Status, "reason", res.Reason)
-	return &DomainRefusedError{Reason: res.Reason, MidRun: res.Status == "stopped"}
-}
-
-// domainSupported says whether the worker's latest heartbeat allows a domain_ip job of this scope: it holds the fence key, and for a typed
-// IP it also says typed_ip.
-func (d *Dispatcher) domainSupported(scope *sensorlink.DomainScope) error {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	switch {
-	case !d.domainIP:
-		return ErrDomainUnsupported
-	case scope != nil && scope.Typed != nil && !d.typedIP:
-		return ErrTypedUnsupported
-	}
-	return nil
-}
-
-// typedOf says whether a job is for a typed public IP.
-func typedOf(j sensorlink.Job) bool {
-	return j.Domain != nil && j.Domain.Typed != nil || j.Nuclei != nil && j.Nuclei.Domain != nil && j.Nuclei.Domain.Typed != nil
 }

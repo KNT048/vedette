@@ -306,14 +306,6 @@ func putConsent(ctx context.Context, tx *sql.Tx, id, kind string, c consentRow) 
 	return nil
 }
 
-// dropConsent removes what a person accepted for a target (a withdrawal).
-func dropConsent(ctx context.Context, tx *sql.Tx, id, kind string) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM exp_consent WHERE target_id = ? AND kind = ?`, id, kind); err != nil {
-		return fmt.Errorf("withdrawing the %s of %s: %w", kind, id, err)
-	}
-	return nil
-}
-
 // nz makes a nil slice encode as [] and not as null.
 func nz[T any](s []T) []T {
 	if s == nil {
@@ -398,15 +390,6 @@ func saveRun(ctx context.Context, tx *sql.Tx, at time.Time, ok bool, message str
 		return fmt.Errorf("saving the last detection: %w", err)
 	}
 	return nil
-}
-
-// loadLastFullOK returns when the last full check that got an answer ran; the zero time when none did.
-func loadLastFullOK(ctx context.Context, q querier) (time.Time, error) {
-	var s sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT last_full_ok_at FROM exp_setting WHERE id = 1`).Scan(&s); err != nil {
-		return time.Time{}, fmt.Errorf("last answered full check: %w", err)
-	}
-	return optTS(s)
 }
 
 // loadLastDeep returns when the last full check ran; the zero time when none did.

@@ -50,7 +50,7 @@ func TestContract_INV27_SurfaceIsStoredAndSaysWhatWasNotScanned(t *testing.T) {
 		t.Fatalf("counts = %+v", got.Counts)
 	}
 	n := notChecked(got)
-	for _, want := range []string{"Names on public addresses that are not this box's (2 names): checked by name on ports 80 and 443 only", "IPv6 addresses (1 listed): IPv6 is not scanned yet."} {
+	for _, want := range []string{"8.8.4.4 (www.acme.example): Service identification (nmap -sV) is not set up on this box yet.", "IPv6 addresses (1 listed): IPv6 is not scanned yet."} {
 		if !slices.ContainsFunc(n, func(s string) bool { return strings.Contains(s, want) }) {
 			t.Errorf("not checked %q: missing %q", n, want)
 		}

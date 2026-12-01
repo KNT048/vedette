@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -55,9 +54,6 @@ func exposureService(d deps) *exposure.Service {
 		}
 		cfg.Gateway, cfg.Appliances = g, g
 	}
-	if d.HostSocket != "" { // The domain fence's token comes from vedette-host, which holds the key; no host, no fence (nil)
-		cfg.DomainFence = hostDomainFence{host: hostclient.New(d.HostSocket)}
-	}
 	if d.Bus != nil { // a nil *events.Bus inside the interface would not compare equal to nil
 		cfg.Publisher = d.Bus
 	}
@@ -82,24 +78,13 @@ func exposureService(d deps) *exposure.Service {
 	}
 	cfg.Exploited = exploitedCVEs(d) // only an issue that carries a CVE exploited in the wild alerts at once; the rest is in the daily summary
 	// S-EXP-2 (INV-19, INV-20): identified services are compared with exploited CVEs when a snapshot is read. cfg.Services is
-	// the scan container's nmap -sV on the box's own verified public IP (sensor-active ScanExternal). The commitment sentence of
-	// NoticeVersion 2026-11-14 (K-4) already names service identification, so wiring it leaves NoticeVersion alone (a second bump
-	// would ask every customer again); PRIVACY flow 9, Settings -> Privacy and the nmap row of THIRD_PARTY_NOTICES say what is sent.
-	gate := func(ctx context.Context, actor string, ip netip.Addr) (time.Time, bool, error) {
-		return exposureService(d).OwnIPProof(ctx, actor, ip) // called at scan time, after this function returned
-	}
-	// A deep scan asks exposure's ModeNow right before its job leaves core, beside the gate.
-	modeNow := func(ctx context.Context, actor, id string) (exposure.ScanMode, error) {
-		return exposureService(d).ModeNow(ctx, actor, id) // called at scan time, after this function returned
-	}
-	cfg.Services = exposureServicesFor(d, gate, modeNow)
+	// the scan container's nmap -sV on a proven IP target, or an address of a proven domain (sensor-active ScanExternal). The
+	// commitment sentence of NoticeVersion 2026-11-14 (K-4) already names service identification; PRIVACY flow 9, Settings ->
+	// Privacy and the nmap row of THIRD_PARTY_NOTICES say what is sent. Ownership is exposure's gate when the scan starts.
+	cfg.Services = exposureServicesFor(d)
 	// INV-23: the exploited CVEs matched on a port are checked with their safe nuclei templates by the scan container,
-	// scope own_ip, each template in the scan module's probe log first. Named by the same commitment sentence (K-4).
-	// A target whose testing terms are accepted gets the deep templates; ModeNow is read again right before each run.
-	mode := func(ctx context.Context, actor, id string) (exposure.ScanMode, error) {
-		return exposureService(d).ModeNow(ctx, actor, id)
-	}
-	cfg.Templates, cfg.Probes = exposureTemplatesFor(d, gate, mode), exposureProbeLog{d: d}
+	// scope own_ip (one public target), each template in the scan module's probe log first. Named by the same commitment sentence (K-4).
+	cfg.Templates, cfg.Probes = exposureTemplatesFor(d), exposureProbeLog{d: d}
 	clock := d.Clock
 	if clock == nil {
 		clock = time.Now

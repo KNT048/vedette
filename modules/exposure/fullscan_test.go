@@ -24,7 +24,7 @@ func (b *boundServices) ScanServices(ctx context.Context, t ScanTarget, ip netip
 	return b.fakeServices.ScanServices(ctx, t, ip)
 }
 
-// The service step's bound follows the scan mode: 5 minutes without accepted terms, FullServicesTimeout for a deep scan,
+// The service step's bound follows the scan mode: FullServicesTimeout for a deep scan,
 // which the scanner reads from ScanTarget.Mode.
 func TestFullScanStepBoundFollowsTheMode(t *testing.T) {
 	t.Parallel()
@@ -32,7 +32,7 @@ func TestFullScanStepBoundFollowsTheMode(t *testing.T) {
 		terms *bool
 		want  time.Duration
 		full  bool
-	}{"terms not accepted": {nil, ServicesTimeout, false}, "deep": {new(false), FullServicesTimeout, true}, "deep and disruptive": {new(true), FullServicesTimeout, true}} {
+	}{"deep": {new(false), FullServicesTimeout, true}, "deep and disruptive": {new(true), FullServicesTimeout, true}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)

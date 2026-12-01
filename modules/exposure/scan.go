@@ -2,7 +2,6 @@ package exposure
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -18,96 +17,22 @@ import (
 // ScanIDPrefix is how the scan module names an external target ("ext:<id>").
 const ScanIDPrefix = "ext:"
 
-// CurrentFor is how long a sighting of an IP, and the result of a full check, count as "the box uses this IP now" for the
-// scan-time check (INV-13). It is also the least time between two full checks that scans cause.
-const CurrentFor = 5 * time.Minute
-
-// gate decides whether a target may be scanned now (INV-1). Every caller asks it right before something is sent (Scan now and a
-// scheduled scan when the run starts, the scan module, each deep step, each step of a typed IP), so the rule is one: the proof is
-// checked again here (a domain's TXT record, a typed IP's file or reverse DNS name, the box's own sighting of its IP, INV-13), a pass
-// renews it for ValidDays, and a check that does not pass (a lookup that failed, a record or file that is gone, an IP the box no longer
-// goes out through) is recorded as the target's last check, a warning on the page, never a refusal while the proof is inside its
-// ValidDays (INV-4). Only a target never proved, whose proof was withdrawn, or whose proof has not passed for ValidDays is refused
-// (blocked). actor is who asked (a person, or the scan module on behalf of a schedule); the audit trail names it.
+// gate decides whether a target may be scanned now (INV-1): the one ownership check, asked when a scan is queued and when its run
+// starts (Scan now and the schedule alike). It reads the stored state only: the target is switched on, its proof (a domain's TXT
+// record, a typed IP's file or reverse DNS name, the box's own sighting of its IP, or an ancestor's record) passed within the last
+// ValidDays and was not withdrawn, and the scan confirmation is recorded. Nothing is looked up here: the proof is renewed by the
+// person's Verify, the box's own re-checks before it runs out (RunProofRecheck) and the public-IP detection, never by a scan.
+// No step of a scan and no executor asks again. actor is who asked (a person, or the scan module on behalf of a schedule).
 func (s *Service) gate(ctx context.Context, actor, id string) (Target, BlockedReason, error) {
+	_ = actor
 	t, err := loadTarget(ctx, s.cfg.DB.Reader(), id)
 	if err != nil {
 		return Target{}, "", err
 	}
-	if !t.Enabled { // switched off: nothing is sent, and nothing is looked up for it
+	if !t.Enabled { // switched off: nothing is sent
 		return t, BlockedDisabled, nil
 	}
-	switch r := t.blocked(s.clock()); {
-	case r == BlockedUnverified:
-		return t, r, nil
-	case t.Kind == KindDomain: // looked up even when its days ran out: a record found now is a new proof
-		if t, err = s.recheckDomain(ctx, actor, t); err != nil {
-			return Target{}, "", err
-		}
-	case r == BlockedExpired:
-		return t, r, nil
-	case t.Typed && r != BlockedNoCommitment: // a typed IP: its proof is looked for now, right before the scan (INV-35); not before the confirmation is there
-		if t, err = s.liveTypedProof(ctx, actor, t); err != nil {
-			return Target{}, "", err
-		}
-	case t.Kind == KindIP && r == "": // the box's own IP: a sighting now renews it; one the box does not go out through stays scannable
-		if _, err := s.stillCurrent(ctx, actor, t); err != nil {
-			return Target{}, "", err
-		}
-		if t, err = loadTarget(ctx, s.cfg.DB.Reader(), id); err != nil {
-			return Target{}, "", err
-		}
-	}
 	return t, t.blocked(s.clock()), nil
-}
-
-// recheckDomain looks a domain's TXT record up again right before a scan (the name, _vedette-verify.<name>, or a parent down to its
-// registered domain) and keeps the result as its last check: found renews the proof for ValidDays; not found (a lookup that failed
-// counts as not found) is a warning that says until when the earlier proof holds. The audit row is written when the answer changes.
-// The target comes back re-read, with the domain and token the executors' fence checks when the record was found.
-func (s *Service) recheckDomain(ctx context.Context, actor string, t Target) (Target, error) {
-	pr, err := s.proveDomain(ctx, t)
-	if err != nil {
-		return Target{}, err
-	}
-	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
-		var err error
-		if pr, err = stillOwner(ctx, tx, t.ID, pr); err != nil {
-			return err
-		}
-		found := pr.found
-		now := s.clock()
-		msg, action, renew := proofMessage(t, pr, s.momentText(now)), "exposure.verify_ok", now
-		switch {
-		case !found && len(proofChain(t.Value)) == 0: // a public suffix (an older release's, or one a newer list names): nothing proves it
-			if err := withdrawProof(ctx, tx, t.ID, Check{At: store.FormatTS(now), OK: false, Message: pr.failure}); err != nil {
-				return err
-			}
-			return s.audit(ctx, tx, actor, "exposure.verify_fail", t.Value, "dns_txt, right before a scan: a public suffix")
-		case !found:
-			msg, action, renew = pr.failure+s.stillValid(t, now), "exposure.verify_fail", time.Time{}
-		}
-		if err := updateCheck(ctx, tx, t.ID, Check{At: store.FormatTS(now), OK: found, Message: msg, Covers: pr.coversBelow(t.Value), Via: keptVia(t, pr)}, renew, ""); err != nil {
-			return err
-		}
-		if err := settleMethod(ctx, tx, t.ID, pr); err != nil { // covered by an ancestor now, or proved by itself
-			return err
-		}
-		if t.LastCheck != nil && t.LastCheck.OK == found { // nothing changed: the check is not a row of its own (L5)
-			return nil
-		}
-		return s.audit(ctx, tx, actor, action, t.Value, "dns_txt, right before a scan")
-	})
-	if err != nil {
-		return Target{}, fmt.Errorf("recording the TXT check: %w", err)
-	}
-	cur, err := loadTarget(ctx, s.cfg.DB.Reader(), t.ID)
-	if err != nil {
-		return Target{}, err
-	}
-	// the target whose token proved it now, and the name the record sits on: what the executors' fence checks
-	cur.proofDomain, cur.proofToken, cur.proofAt = pr.gate(cur)
-	return cur, nil
 }
 
 // stillValid ends the message of a check that did not find the proof of t: until when the proof that passed earlier still lets t be
@@ -120,94 +45,8 @@ func (s *Service) stillValid(t Target, now time.Time) string {
 	return fmt.Sprintf(" The proof found on %s stays valid until %s, so scans go on until then.", s.dayText(t.provedAt(now)), s.dayText(exp))
 }
 
-// checks is what the latest checks of the box's IPs say, read without probing anything (INV-13): the time of the latest
-// check of any kind and of the latest full check. The scan gate and the state shown on a target both ask it, so the page
-// says "paused" exactly when the gate would refuse without a new probe.
-type checks struct{ now, lastRun, lastDeep, lastFullOK time.Time }
-
-func (s *Service) loadChecks(ctx context.Context, q querier) (checks, error) {
-	box, err := loadBoxIP(ctx, q)
-	if err != nil {
-		return checks{}, fmt.Errorf("exposure: reading auto-detect settings: %w", err)
-	}
-	deep, err := loadLastDeep(ctx, q)
-	if err != nil {
-		return checks{}, err
-	}
-	fullOK, err := loadLastFullOK(ctx, q)
-	if err != nil {
-		return checks{}, err
-	}
-	c := checks{now: s.clock(), lastDeep: deep, lastFullOK: fullOK}
-	if box.LastRun != nil {
-		if c.lastRun, err = parseTS(box.LastRun.At); err != nil {
-			c.lastRun = time.Time{}
-		}
-	}
-	return c, nil
-}
-
-// fresh: a check that ran within CurrentFor (a time in the future beyond the slack is a clock that was ahead: not fresh).
-func (c checks) fresh(at time.Time) bool {
-	return !at.IsZero() && !at.After(c.now.Add(clockSlack)) && c.now.Sub(at) <= CurrentFor
-}
-
-// saw: a recent check renewed this IP (a renewal sets verified_at to the time of its run).
-func (c checks) saw(t Target) bool {
-	for _, at := range []time.Time{c.lastRun, c.lastDeep} {
-		if c.fresh(at) && !t.VerifiedAt.Before(at) {
-			return true
-		}
-	}
-	return false
-}
-
-// paused: the latest full check that got an answer did not see the IP, and no check since has (a sighting renews
-// verified_at to the time of its run, so it is at or after that full check). It rests on what is stored, not on a
-// window: it stays until a later check, light or full, sees the IP. A light check that does not see it, and a check
-// that failed, change nothing: only a full check sees every IP of a load balancer. With no answered full check yet,
-// nothing is known against the IP (a time in the future beyond the slack is a clock that was ahead: ignored).
-func (c checks) paused(t Target) bool {
-	return !c.lastFullOK.IsZero() && !c.lastFullOK.After(c.now.Add(clockSlack)) && t.VerifiedAt.Before(c.lastFullOK)
-}
-
-// stillCurrent says whether the box is going out through this IP now (INV-13), the counterpart of the TXT re-check of a
-// domain: a sighting renews the IP for ValidDays (INV-4). The scan gate asks it for that renewal only: an IP the box does not go
-// out through now stays scannable until its days run out. It is true when the latest check, or the latest full check, ran within
-// CurrentFor and saw the IP.
-// Otherwise one full check runs (all its rounds, so every IP of a load balancer is seen), as the actor, and not more
-// than once in CurrentFor: inside that window the last full check's answer is reused, a "not seen" included. A
-// check that cannot tell (services down, no agreement) is "not current": fail closed. It takes no attempt of the
-// person's ten an hour.
-func (s *Service) stillCurrent(ctx context.Context, actor string, t Target) (bool, error) {
-	s.detectMu.Lock()
-	defer s.detectMu.Unlock()
-	db := s.cfg.DB.Reader()
-	cur, err := loadTarget(ctx, db, t.ID) // a detection that ran while we waited for the lock may have seen it
-	if err != nil {
-		return false, err
-	}
-	c, err := s.loadChecks(ctx, db)
-	if err != nil {
-		return false, err
-	}
-	if c.saw(cur) {
-		return true, nil
-	}
-	if c.fresh(c.lastDeep) {
-		return false, nil // a full check ran moments ago and did not see it: the answer stands, nothing is probed again
-	}
-	res, err := s.detectLocked(ctx, actor, true)
-	if err != nil && !isOutcome(err) {
-		return false, err
-	}
-	for _, v := range res.Items {
-		if v.ID == t.ID {
-			return true, nil
-		}
-	}
-	return false, nil
-}
+// checks is what every node of one read shares about time: now, read once.
+type checks struct{ now time.Time }
 
 // CheckScannable is what the scan module calls right before it scans an external target (PRE-3, INV-1,
 // INV-12). id is the target id, with or without the "ext:" prefix. An unknown target is an error
@@ -275,60 +114,29 @@ func clipText(v string, n int) string {
 	return v
 }
 
-// ScannableIP says whether ip is a verified IP target that may be scanned now (LEGAL §3): the scan of a domain asks it
-// before it port-scans an address one of the domain's names points at. It runs the same gate as a scan of that target (INV-1,
-// INV-13: it may run one full check of the box's IPs, as actor), so an address that is not the box's own verified and committed IP,
-// inside its proof's ValidDays, is never port-scanned.
+// ScannableIP says whether ip is a proven IP target of this box, read from the stored state (no lookup): a public IPv4, not on the
+// shared exclusion list (INV-31), an IP target whose gate passes (switched on, proven within ValidDays, confirmed). The scan of a
+// domain asks it to decide which of its names' addresses it port-scans and which get the disruptive checks.
 func (s *Service) ScannableIP(ctx context.Context, actor string, ip netip.Addr) (bool, error) {
-	_, ok, err := s.OwnIPProof(ctx, actor, ip)
-	return ok, err
-}
-
-// OwnIPProof is ScannableIP with the proof its yes rests on, for the executors' own-IP fences: provenAt is the latest sighting of ip
-// as the box's egress (Target.ownProof), from which the address stays the box's own for ValidDays, also while the box goes out
-// through another line (INV-13). sensor-active sends it with the nmap and nuclei jobs of the address, and the scan worker takes the
-// job on it instead of a sighting of its own right before the scan. provenAt is zero when ok is false and for a typed IP (proved by
-// its file or name, not by a sighting).
-func (s *Service) OwnIPProof(ctx context.Context, actor string, ip netip.Addr) (provenAt time.Time, ok bool, err error) {
 	ip = ip.Unmap()
 	if !IsPublicIPv4(ip) {
-		return time.Time{}, false, nil
+		return false, nil
 	}
-	// INV-31: an address on the shared exclusion list, or any address while the list cannot be read, is never port-scanned
-	if sf, err := s.safety(ctx); err != nil || sf.excluded(ip) {
+	if sf, err := s.safety(ctx); err != nil || sf.excluded(ip) { // INV-31: an excluded address, or any while the list cannot be read
 		if err != nil {
 			s.cfg.Log.ErrorContext(ctx, "exposure: reading the shared safety settings failed", "error", err)
 		}
-		return time.Time{}, false, nil
+		return false, nil
 	}
 	t, found, err := loadTargetByValue(ctx, s.cfg.DB.Reader(), ip.String())
 	if err != nil || !found || t.Kind != KindIP {
-		return time.Time{}, false, err
+		return false, err
 	}
-	t, reason, err := s.gate(ctx, actor, t.ID)
+	_, reason, err := s.gate(ctx, actor, t.ID)
 	if err != nil {
-		return time.Time{}, false, fmt.Errorf("exposure: checking whether %s may be scanned: %w", ip, err)
+		return false, fmt.Errorf("exposure: checking whether %s may be scanned: %w", ip, err)
 	}
-	if reason != "" {
-		return time.Time{}, false, nil
-	}
-	at, err := s.executorProof(ctx, t)
-	return at, true, err
-}
-
-// executorProof is the proof of t the executors get (egressNow.proofOf: the latest sighting of an IP the box found, while it overlaps
-// the box's current egress address); zero for none.
-func (s *Service) executorProof(ctx context.Context, t Target) (time.Time, error) {
-	if !boxEgress(t) {
-		return time.Time{}, nil
-	}
-	all, err := listTargets(ctx, s.cfg.DB.Reader())
-	if err != nil {
-		return time.Time{}, fmt.Errorf("exposure: reading the box's addresses: %w", err)
-	}
-	now := s.clock()
-	at, _, _ := egressNowOf(all, now).proofOf(t, now)
-	return at, nil
+	return reason == "", nil
 }
 
 // countsOf computes the numbers of what one scan found (INV-8); certs_expiring counts the certificates that

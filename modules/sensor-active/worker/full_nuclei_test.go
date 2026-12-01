@@ -10,7 +10,7 @@ import (
 	"github.com/knt048/vedette/modules/sensor-active/worker"
 )
 
-// A nuclei job of depth full (testing terms accepted) runs behind the same own-IP fence as own_ip, with templates
+// A nuclei job of depth full (testing terms accepted) runs like own_ip, with templates
 // of the sets its depth allows in the image's own index, and says so in the heartbeat. Nothing reaches a network.
 
 func (r *nrig) fullJob(disruptive bool) sensorlink.Job {
@@ -19,14 +19,13 @@ func (r *nrig) fullJob(disruptive bool) sensorlink.Job {
 	return j
 }
 
-func TestFullNucleiRunsTheDeepSetBehindTheFence(t *testing.T) {
+func TestFullNucleiRunsTheDeepSet(t *testing.T) {
 	t.Parallel()
-	eg := &fakeEgress{answers: []string{"8.8.8.8"}}
-	r := startNuclei(t, printJSONL, func(c *worker.Config) { c.Egress = eg })
+	r := startNuclei(t, printJSONL, func(*worker.Config) {})
 	editIndex(t, r.pack.Index, func(m map[string]any) { m["sets"] = []string{"deep"}; delete(m, "own_ip"); delete(m, "cve") })
 	r.core.push(r.fullJob(false))
-	if got := r.core.next(t); got.res.Status != "done" || eg.count() != 1 {
-		t.Fatalf("result = %+v after %d rounds", got.res, eg.count())
+	if got := r.core.next(t); got.res.Status != "done" {
+		t.Fatalf("result = %+v", got.res)
 	}
 	args := strings.Split(strings.TrimSpace(r.nu.Argv()), "\n")
 	if err := nucleiargv.Validate(args); err != nil || !slices.Contains(args, strings.Join(nucleiargv.FullForbiddenTags(false), ",")) || !slices.Contains(args, "-or") {
@@ -36,7 +35,7 @@ func TestFullNucleiRunsTheDeepSetBehindTheFence(t *testing.T) {
 
 // A disruptive template in a job without the tick, a KEV-only template (a write method the full rule left out) in a full job, a
 // deep template in an own_ip job, a write in the file of a full job, and a full job outside own_ip are invalid_job;
-// nuclei never starts and the fence is never asked.
+// nuclei never starts.
 func TestFullNucleiRefusesWhatItsDepthDoesNotAllow(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -78,12 +77,11 @@ func TestFullNucleiRefusesWhatItsDepthDoesNotAllow(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			eg := &fakeEgress{answers: []string{"8.8.8.8"}}
-			r := startNuclei(t, printJSONL, func(c *worker.Config) { c.Egress = eg })
+			r := startNuclei(t, printJSONL, func(*worker.Config) {})
 			c.mut(t, r)
 			r.core.push(c.job(r))
-			if got := r.core.next(t); got.res.Status != "refused" || got.res.Reason != "invalid_job" || r.nu.Argv() != "" || eg.count() != 0 {
-				t.Fatalf("result = %+v, rounds %d, argv %q", got.res, eg.count(), r.nu.Argv())
+			if got := r.core.next(t); got.res.Status != "refused" || got.res.Reason != "invalid_job" || r.nu.Argv() != "" {
+				t.Fatalf("result = %+v, argv %q", got.res, r.nu.Argv())
 			}
 		})
 	}

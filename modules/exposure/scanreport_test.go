@@ -120,7 +120,7 @@ func TestScanReport_KeptWithEachScanAndEmailedWhenAsked(t *testing.T) {
 	}
 	m := got[0]
 	body := m.What + "\n" + strings.Join(m.Items, "\n")
-	for _, want := range []string{"Scan report: " + ipA, "3 new open services", "carries a CVE exploited in the wild", "2 risky services open to the Internet",
+	for _, want := range []string{"Scan report (partly done): " + ipA, "3 new open services", "carries a CVE exploited in the wild", "2 risky services open to the Internet",
 		"Risky: Remote Desktop (RDP)", "exploited in the wild"} {
 		if !strings.Contains(m.Title+"\n"+body, want) {
 			t.Fatalf("the email lacks %q:\n%s\n%s", want, m.Title, body)

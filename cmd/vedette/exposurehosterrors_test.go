@@ -56,10 +56,9 @@ func TestExposureTemplatesSlowPortKeepsItsTemplates(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &templatesFake{gateOK: true}
+			f := &templatesFake{}
 			f.answer = func(r sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiOnOnePort(r, c.noAnswer) }
 			a := f.scanner()
-			a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 			st := fullTarget(true)
 			st.Mode, st.Gentle = modeAllGroups, c.gentle
 			got, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf()})
@@ -97,7 +96,7 @@ func TestExposureTemplatesSlowPortKeepsItsTemplates(t *testing.T) {
 // silence, so it keeps -mhe 3.
 func TestExposureTemplatesOwnIPKeepsThreeHostErrors(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiOnOnePort(r, func(int) bool { return false })
 	}}
 	if _, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{User: "u-admin"}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379", "CVE-2019-19781")}); err != nil {
@@ -113,11 +112,10 @@ func TestExposureTemplatesOwnIPKeepsThreeHostErrors(t *testing.T) {
 func TestExposureTemplatesDeadPortStillReadsUnanswered(t *testing.T) {
 	t.Parallel()
 	for _, gentle := range []bool{false, true} {
-		f := &templatesFake{gateOK: true}
+		f := &templatesFake{}
 		dead := func(i int) bool { return i >= 5 }
 		f.answer = func(r sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiOnOnePort(r, dead) }
 		a := f.scanner()
-		a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 		st := fullTarget(true)
 		st.Mode, st.Gentle = modeAllGroups, gentle
 		got, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf()})

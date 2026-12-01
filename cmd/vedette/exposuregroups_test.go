@@ -83,9 +83,8 @@ func TestExposureGroups_NucleiSendsNoTemplateOfAGroupThatIsOff(t *testing.T) {
 		return o
 	}
 	sent := func(m exposure.ScanMode) (map[exposure.Groups]int, []string) {
-		f := &templatesFake{gateOK: true, answer: answer}
+		f := &templatesFake{answer: answer}
 		a := f.scanner()
-		a.mode = (&modes{list: []exposure.ScanMode{m}}).now
 		st := fullTarget(true)
 		st.Mode = m
 		got, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf()})
@@ -119,20 +118,6 @@ func TestExposureGroups_NucleiSendsNoTemplateOfAGroupThatIsOff(t *testing.T) {
 			return strings.Contains(l, g.Names()[0]) && strings.Contains(l, exposure.NotBySettings)
 		}) {
 			t.Errorf("%v off: the lines %q", g.Names(), lines)
-		}
-	}
-	// a group turned off while the run runs: the next chunk reads it (the run began with every group)
-	f := &templatesFake{gateOK: true, answer: answer}
-	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups, without(exposure.GroupLogins)}}).now
-	if _, err := a.ScanTemplates(t.Context(), fullTarget(true), ownPublicIP, []exposure.TemplateJob{fullJobOf()}); err != nil {
-		t.Fatal(err)
-	}
-	for _, r := range f.reqs[1:] {
-		for _, id := range r.Templates {
-			if tp, _ := ix.Get(id); templateGroup(tp) == exposure.GroupLogins {
-				t.Fatalf("a login template after the group was turned off: %s", id)
-			}
 		}
 	}
 }
@@ -290,7 +275,7 @@ func TestExposureGroups_NucleiLeavesOutTheTemplatesOfASkippedPath(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 		var o nucleiout.Outcome
 		for _, id := range r.Templates {
 			o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443", Matched: id == "wordpress-detect"})
@@ -298,7 +283,6 @@ func TestExposureGroups_NucleiLeavesOutTheTemplatesOfASkippedPath(t *testing.T) 
 		return o
 	}}
 	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 	st := fullTarget(true)
 	st.SkipPaths = []string{"/wp-"}
 	got, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf()})
@@ -322,9 +306,8 @@ func TestExposureGroups_NucleiLeavesOutTheTemplatesOfASkippedPath(t *testing.T) 
 // The ports to skip: nuclei gets no job on them.
 func TestExposureGroups_NucleiGetsNoSkippedPort(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
 	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 	st := fullTarget(true)
 	st.SkipPorts = []int{18443}
 	if _, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")}); err != nil {
@@ -335,16 +318,13 @@ func TestExposureGroups_NucleiGetsNoSkippedPort(t *testing.T) {
 	}
 }
 
-// nmap's disruptive scripts are split by group: the shape allows them while any disruptive group is on, the job carries the groups
+// nmap's disruptive scripts are split by group: the job carries the groups
 // allowed, and a skipped port never goes.
 func TestExposureGroups_NmapDisruptiveRunsTheGroupsAllowed(t *testing.T) {
 	t.Parallel()
-	if k := shapeOf(modeAllGroups); k != nmapargv.ExternalDisruptive {
-		t.Fatalf("every group: %s", k.Name())
-	}
 	var sent [][]int
 	var groups []nmapargv.Groups
-	sc := exposureServiceScan{scanDisruptive: func(_ context.Context, _ netip.Addr, p []int, set sensoractive.DeepSettings, _ sensoractive.OwnEgress) (sensoractive.External, error) {
+	sc := exposureServiceScan{scanDisruptive: func(_ context.Context, _ netip.Addr, p []int, set sensoractive.DeepSettings) (sensoractive.External, error) {
 		sent, groups = append(sent, p), append(groups, set.Groups)
 		return sensoractive.External{}, nil
 	}}
@@ -354,9 +334,6 @@ func TestExposureGroups_NmapDisruptiveRunsTheGroupsAllowed(t *testing.T) {
 		exposure.GroupChange: nmapargv.GroupDoS | nmapargv.GroupLogins,
 	} {
 		m := without(g)
-		if k := shapeOf(m); k != nmapargv.ExternalDisruptive {
-			t.Errorf("%v off: shape %s", g.Names(), k.Name())
-		}
 		groups = nil
 		if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: m}, ownPublicIP, []int{22}); err != nil || len(groups) != 1 || groups[0] != want {
 			t.Errorf("%v off: groups %v %v", g.Names(), groups, err)
@@ -364,7 +341,7 @@ func TestExposureGroups_NmapDisruptiveRunsTheGroupsAllowed(t *testing.T) {
 	}
 	none := exposure.ScanMode{Full: true, WebActive: true, Off: exposure.GroupDoS | exposure.GroupLogins | exposure.GroupChange}
 	var un *exposure.Unavailable
-	if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: none}, ownPublicIP, []int{22}); !errors.As(err, &un) || shapeOf(none) != nmapargv.ExternalFull {
+	if _, err := sc.ScanDisruptive(t.Context(), exposure.ScanTarget{ID: "t1", Mode: none}, ownPublicIP, []int{22}); !errors.As(err, &un) {
 		t.Errorf("every disruptive group off: %v", err)
 	}
 	sent = nil
@@ -390,9 +367,9 @@ func TestExposureGroups_ZAPDisruptiveWithEitherClass(t *testing.T) {
 		r.Command = api.CmdZapActive
 		r.Result, _ = json.Marshal(api.ZapActiveResult{ReportID: "0123456789abcdef0123456789abcdef", Size: 11})
 		h := &fakeZapHost{run: r, report: []byte(`{"site":[]}`)}
-		w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+		w := exposureWebScan{host: h}
 		ipT := webIPTarget
-		ipT.Mode, ipT.Grant = c.m, "0123456789abcdef0123456789abcdef"
+		ipT.Mode = c.m
 		if _, err := w.Active(t.Context(), ipT, webIPPage); err != nil || len(h.active) != 1 || h.active[0].Disruptive != c.want {
 			t.Errorf("%s: %+v %v", name, h.active, err)
 			continue

@@ -263,7 +263,7 @@ func ownedWith(t *testing.T, r *fakeDNS, z *fakeZones, domain, token string) Pro
 // those that answer with authority agreeing, for the name asked itself, never through a CNAME or a wildcard.
 func TestOwnedAsksTheZonesOwnServers(t *testing.T) {
 	t.Parallel()
-	tok := Token(key1, "acme.example")
+	tok := tok1
 	cases := []struct {
 		name        string
 		domain      string
@@ -442,7 +442,7 @@ func TestOwnedAsksTheZonesOwnServers(t *testing.T) {
 // those of a zone named in an answer.
 func TestAuthTXTAsksTheRegisteredDomainsServers(t *testing.T) {
 	t.Parallel()
-	_, z := authWorld(Token(key1, "acme.example"))
+	_, z := authWorld(tok1)
 	a := &Authoritative{R: z, Exchange: z.exchange}
 	if _, err := a.AuthTXT(t.Context(), "_vedette-verify.git.acme.example."); err != nil {
 		t.Fatal(err)
@@ -461,7 +461,7 @@ func TestAuthTXTAsksTheRegisteredDomainsServers(t *testing.T) {
 // that lists more is not asked at all (fail closed to the resolver's answer).
 func TestAuthTXTAsksEveryServerUpToTheBound(t *testing.T) {
 	t.Parallel()
-	tok := "vedette-verify=" + Token(key1, "acme.example")
+	tok := "vedette-verify=" + tok1
 	zones := func(n int) *fakeZones {
 		_, z := authWorld(tok)
 		z.ns["acme.example"], z.servers = nil, map[netip.Addr]*fakeServer{}
@@ -486,23 +486,24 @@ func TestAuthTXTAsksEveryServerUpToTheBound(t *testing.T) {
 	}
 }
 
-// The executors' fence accepts what the core check accepts: a stale resolver does not refuse a job the zone's servers prove.
-func TestCheckAgreesWithTheZonesServers(t *testing.T) {
+// A stale resolver does not refuse a record the zone's own servers prove.
+func TestOwnedAgreesWithTheZonesServers(t *testing.T) {
 	t.Parallel()
-	r, z := authWorld(Token(key1, "acme.example"))
-	f := newFence(t, staleDNS{fakeDNS: r, auth: &Authoritative{R: z, Exchange: z.exchange}}, nil)
-	if o := f.Check(t.Context(), job(), false); o.Reason != "" {
-		t.Fatalf("%+v", o)
+	r, z := authWorld(tok1)
+	stale := staleDNS{fakeDNS: r, auth: &Authoritative{R: z, Exchange: z.exchange}}
+	if p := Owned(t.Context(), stale, "acme.example", tok1, time.Second); p.At != "acme.example" {
+		t.Fatalf("%+v", p)
 	}
 	for _, s := range z.servers {
 		s.txt["acme.example"] = []string{"v=spf1 -all"}
 	}
-	if o := f.Check(t.Context(), job(), false); o.Reason != NotOwned {
-		t.Fatalf("the record gone from the zone's servers: %+v", o)
+	if p := Owned(t.Context(), stale, "acme.example", tok1, time.Second); p.At != "" {
+		t.Fatalf("the record gone from the zone's servers: %+v", p)
 	}
-	// Without the zone's servers (a resolver that cannot ask them) the stale answer refuses, as before.
-	if o := newFence(t, r, nil).Check(t.Context(), job(), false); o.Reason != NotOwned {
-		t.Fatalf("without the authority: %+v", o)
+	// Without the zone's servers (a resolver that cannot ask them) the stale answer refuses.
+	r, _ = authWorld(tok1)
+	if p := Owned(t.Context(), r, "acme.example", tok1, time.Second); p.At != "" {
+		t.Fatalf("without the authority: %+v", p)
 	}
 }
 

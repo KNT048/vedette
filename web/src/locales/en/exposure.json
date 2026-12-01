@@ -131,20 +131,12 @@
   "scan": {
     "button": "Scan now",
     "running": "Scanning…",
-    "safe": "Scan now scope (testing terms not accepted): non-intrusive, no exploitation, no disruption. Aimed only at this target.",
     "scopeTopic": "Scan depth",
     "deepIp": "Deep scan: the testing terms of this IP are accepted.",
     "deepIpInfo": "Every scan goes to the depth they describe: every TCP port, service versions, vulnerability checks (some of which confirm a flaw by sending the exploit request in a harmless form) and OpenVAS when it is on.",
     "deepDomain": "Deep scan: the testing terms of this domain are accepted.",
     "deepDomainInfo": "Every public IPv4 address a name under it resolves to is scanned to the depth they describe, whatever serves it (at most 3 addresses a run).",
-    "deepNotDisruptive": "Disruptive checks are not included.",
     "deepDisruptive": "Disruptive checks are included.",
-    "deepDomainDisruptiveOn_one": "Disruptive checks run only on {{ips}} (this box's own address); the other addresses get the deep scan without them.",
-    "deepDomainDisruptiveOn_other": "Disruptive checks run only on {{ips}} (this box's own addresses); the other addresses get the deep scan without them.",
-    "deepDomainDisruptiveNone": "Disruptive checks are not included: none of this domain's addresses is this box's own public IP, and they run only there.",
-    "deepDomainDisruptiveRule": "Disruptive checks run only on an address of this domain that is this box's own public IP; the other addresses get the deep scan without them.",
-    "deepTypedNotDisruptive": "Disruptive checks are not included: they run only on this box's own public IP, and this address was typed in.",
-    "deepSharedNotDisruptive": "Disruptive checks are not included while this box reaches the Internet through carrier-grade NAT.",
     "deepDisruptiveInfo": "Denial of service, password guessing, default-password sign-ins and exploit checks that send more than a harmless read, only in a scan a person starts, never in a scheduled scan.",
     "noticeFirst": "The first Scan now asks you to confirm that you own this target and may scan it.",
     "confirmTitle": "Confirm and scan {{value}}",
@@ -157,8 +149,7 @@
     "deepButton": "Deep scan now",
     "deepConfirmTitle": "Deep scan {{value}}",
     "deepConfirmButton": "Start deep scan",
-    "deepLoad": "A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs. Start it at a time when that does not matter.",
-    "acceptTerms": "For a deep scan, accept the testing terms: Ownership tab"
+    "deepLoad": "A deep scan can put a heavy load on the router or firewall in front of the target (for example a CPU spike) while it runs. Start it at a time when that does not matter."
   },
   "step": {
     "commit": "Authorization record",
@@ -191,10 +182,6 @@
     "doneDomainInfo": "Vedette checks the record again right before every scan, and by itself before the proof runs out. Each time it is found, the proof holds for 90 days more.",
     "keepRecord": "Keep the TXT record in DNS: if it is not found, the proof still holds for 90 days from the last time it was, then scanning stops until you add it back.",
     "keepRecordLine": "Keep the TXT record in DNS: without it, scanning stops 90 days after it was last found.",
-    "paused": "The box does not go out through this IP now (last seen {{time}}). It stays scannable until its proof expires.",
-    "pausedInfo": "The proof of this IP holds for 90 days from the last time the box saw it, so an office with two Internet lines keeps scanning both. An IP last seen before the box's current address was first seen was replaced (a dynamic address the provider took back): it is scanned only while the box goes out through it again. Select Verify again to check now.",
-    "replaced": "Replaced by {{ip}} on {{date}}: no longer scanned unless the box goes out through it again.",
-    "pausedChip": "Not in use now",
     "ipStatus": "Status",
     "valid": "Valid",
     "verifiedOn": "Last seen by the box",
@@ -354,37 +341,24 @@
   },
   "terms": {
     "title": "Testing terms (deep scan)",
-    "description": "Accept once for this target: every scan of it is then a deep scan, and a scan a person starts also runs the disruptive checks.",
-    "descriptionInfo": "Each tool is then used to its full capability. Without them, scans stay in the scope of the Scan now sentence: no OpenVAS, read-only checks only.",
-    "none": "Not accepted: scans of this target stay in the Scan now scope.",
-    "changed": "The testing terms changed since they were accepted, so scans are back in the Scan now scope until an administrator accepts them again.",
-    "accepted": "Accepted by {{by}}, {{time}}. Every scan of this target is a deep scan.",
-    "withDisruptive": "Disruptive checks are included.",
-    "domainDisruptiveOn": "Disruptive checks run only on {{ips}}, a proven address of this box; the other addresses of this domain get the deep scan without them.",
-    "domainDisruptiveNone": "None of this domain's addresses is a proven address of this box, so its scans are deep scans without the disruptive checks.",
-    "domainDisruptiveRule": "Disruptive checks run only on an address of this domain that is a proven address of this box; its other addresses get the deep scan without them.",
-    "withoutDisruptiveShared": "Disruptive checks are not included, and they cannot be added while this box reaches the Internet through carrier-grade NAT (see the warning below).",
-    "disruptiveHeldShared": "Disruptive checks were included, but they do not run while this box reaches the Internet through carrier-grade NAT (see the warning below).",
-    "withoutDisruptive": "Disruptive checks are not included: this is an acceptance of the earlier terms, made without them. Accept the testing terms again to include them.",
+    "description": "Accepted by default: every scan of a proven target is a deep scan.",
+    "descriptionInfo": "Adding a target is the confirmation that it is yours and that you are authorized to test it in depth. Each tool is then used to its full capability. Turn groups of checks off with Deep scan settings.",
     "textLabel": "Testing terms",
-    "accept": "Accept the testing terms",
     "withdraw": "Withdraw",
-    "withdrawing": "Withdrawing…",
-    "who": "Only an administrator with two-step sign-in can accept them; who and when go in the audit log. Withdrawing is always possible.",
-    "needVerified": "Verify ownership first; only then can the testing terms be accepted.",
-    "cgnatLimit": "If your router gets its address from your provider's shared range, ask your provider before accepting.",
+    "who": "Only an administrator can withdraw them; withdrawing removes the target, and the removal goes in the audit log.",
+    "cgnatLimit": "If your router gets its address from your provider's shared range, ask your provider before adding it.",
     "cgnatLimitInfo": "Vedette can tell carrier-grade NAT only when this box's own gateway is in 100.64.0.0/10; it cannot see your router's outside address.",
     "cgnatTopic": "Carrier-grade NAT",
-    "stops": "Withdrawing them stops a deep scan of this target that is running. Scheduled scans never run the disruptive checks; only a scan a person starts does.",
-    "toastAccepted": "Testing terms accepted. The next scan is a deep scan; a scan you start also runs the disruptive checks.",
-    "toastWithdrawn": "Testing terms withdrawn. The next scan is in the Scan now scope.",
-    "read": "Read the accepted terms"
+    "stops": "Scheduled scans never run the disruptive checks; only a scan a person starts does. Turn any group of checks off in Deep scan settings.",
+    "read": "Read the accepted terms",
+    "byDefault": "Accepted by default. Every scan of this target is a deep scan; a scan you start also runs the disruptive checks.",
+    "withdrawHint": "Withdrawing the testing terms removes this target."
   },
   "greenbone": {
     "title": "Optional deep scan: OpenVAS",
     "description": "Adds an OpenVAS scan to each deep scan of this box's public IP.",
     "onByDefault": "On by default: it starts once you accept the testing terms of a target.",
-    "descriptionInfo": "OpenVAS (Greenbone Community Edition, free, with the Greenbone Community Feed; not the paid Greenbone Enterprise) is an open-source vulnerability scanner that runs as its own containers next to Vedette. When it is on, each scan of the box's own verified public IP whose testing terms are accepted ends with an OpenVAS scan of that IP.",
+    "descriptionInfo": "OpenVAS (Greenbone Community Edition, free, with the Greenbone Community Feed; not the paid Greenbone Enterprise) is an open-source vulnerability scanner that runs as its own containers next to Vedette. When it is on, each scan of the box's own proven public IP ends with an OpenVAS scan of that IP.",
     "state": {
       "unavailable": "Not available",
       "off": "Off",
@@ -400,7 +374,7 @@
       "ready": "OpenVAS is ready. The next scan of an IP of this box uses it."
     },
     "loading": "OpenVAS is loading its vulnerability tests.",
-    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, only once that IP's testing terms are accepted (Ownership tab): every non-disruptive check, active ones included, with safe checks on; with the disruptive checks (part of the accepted testing terms, only in a scan a person starts), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
+    "what": "It looks at your public IP from outside without logging in, with the OpenVAS \"Full and fast\" tests, once that IP is proven: every non-disruptive check, active ones included, with safe checks on; with the disruptive checks (part of the testing terms, only in a scan a person starts), brute force, default accounts and denial of service too, with safe checks off. OpenVAS's generic web fuzzing is off at every level: the web scan covers the web.",
     "apart": "Its results are shown in their own section of each scan. They never replace or hide what Vedette found by version, and finding nothing is not proof that nothing is affected.",
     "weekly": "While it is on, Vedette updates the OpenVAS feed once a week, never during a scan, and only with 60 GB free.",
     "offKeeps": "Turning it off stops its containers and keeps its images and data, so turning it on again does not download them again.",
@@ -476,18 +450,16 @@
       "boxIp": "It stays valid for 90 days after the box last saw it, and every sighting renews it."
     },
     "state": {
-      "proven": "Ownership proven",
-      "covered": "Covered",
-      "missing": "Needs ownership proof",
-      "expired": "Proof expired",
-      "not_current": "Not in use now"
+      "proven": "Proven",
+      "notProven": "Not proven"
     },
     "checkFailed": "Last check failed",
     "coveredBy": "by the proof of",
     "until": "Until {{date}}",
     "coveredLine": "No record is needed for {{value}}: the ownership proof of a domain above it covers it:",
     "coveredKeep": "If the record of {{parent}} goes, this target needs its own proof.",
-    "coversNames": "The record also proves every name under {{value}}."
+    "coversNames": "The record also proves every name under {{value}}.",
+    "expiredOn": "Expired {{date}}"
   },
   "scope": {
     "label": "What to scan",
@@ -745,16 +717,13 @@
   },
   "schedule": {
     "name": "Scans of {{value}}",
-    "needsTerms": "Paused until the testing terms are accepted (Ownership tab).",
     "neverDisruptive": "Scheduled scans never run the disruptive checks."
   },
   "deepSettings": {
     "button": "Deep scan settings",
     "title": "Deep scan settings: {{value}}",
     "description": "How hard a deep scan may hit this target. These settings only narrow the scan.",
-    "descriptionInfo": "A check you leave on still runs only where the testing terms allow it. Use these settings for a production router, a fragile device or a site with a delete link. They apply to every deep scan of this target, including scheduled ones. Scheduled scans never run the disruptive checks, whatever is set here.",
-    "needTerms": "Nothing deep runs until the testing terms of this target are accepted (Ownership tab).",
-    "needTermsInfo": "Until then these settings are kept, and the disruptive checks cannot be turned on.",
+    "descriptionInfo": "A check you leave on still runs only if it is on here. Use these settings for a production router, a fragile device or a site with a delete link. They apply to every deep scan of this target, including scheduled ones. Scheduled scans never run the disruptive checks, whatever is set here.",
     "problem": "The stored settings cannot be read ({{problem}}). Scans of this target are refused until you save them again.",
     "group": {
       "dos": {

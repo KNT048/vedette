@@ -84,7 +84,7 @@ func TestContract_INV30_ARunThatSkippedAStepLeavesItsEarlierRun(t *testing.T) {
 	}
 	e.advance(ScanEvery)
 	e.svc.SetRunner(&fakeRunner{content: gbOpen()})
-	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID(ipA)); err != nil {
+	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID()); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM core_run_step WHERE name = ? AND status <> 'skipped'`, stepNameOpenVAS); n != 1 {
@@ -208,7 +208,7 @@ func TestContract_INV30_AnUnavailableEngineIsNotARun(t *testing.T) {
 				e.svc.cfg.Templates = &fakeTemplates{log: &fakeProbeLog{}, err: un}
 			}
 			e.advance(ScanEvery)
-			if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID(ipA)); err != nil {
+			if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID()); err != nil {
 				t.Fatal(err)
 			}
 			second := e.engineRuns()
@@ -227,7 +227,7 @@ func TestContract_INV30_ADeletedTargetLeavesNoEngineRun(t *testing.T) {
 	if len(e.engineRuns()) != 3 {
 		t.Fatalf("runs = %+v", e.engineRuns())
 	}
-	if err := e.svc.Remove(e.ctx(), "admin@acme.example", e.detectedID(ipA), true); err != nil {
+	if err := e.svc.Remove(e.ctx(), "admin@acme.example", e.detectedID(), true); err != nil {
 		t.Fatal(err)
 	}
 	if runs := e.engineRuns(); len(runs) != 0 {

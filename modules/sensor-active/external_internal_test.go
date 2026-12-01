@@ -105,7 +105,7 @@ func plainList(ns []int) string {
 	return strings.Join(ss, ",")
 }
 
-// Count test: the TCP ports the default scan of the box's own public IP probes. Before, the external shape named exactly the
+// Count test: the TCP ports the default scan of a public IP probes. Before, the external shape named exactly the
 // surface scan's list (commonports, 99 ports); now its discovery probes nmap's 1000 most common ports (here the fixture's
 // scaninfo) and its -sV run the fixed list, so the probed set is their union and holds at least 1000 ports.
 func TestDefaultPublicScanProbesAtLeastTheTopThousand(t *testing.T) {
@@ -291,7 +291,7 @@ func TestFullRunFindingsAreStructuredOnly(t *testing.T) {
 	}
 }
 
-// What -sV read on each open port of the box's own IP: the application CPE only, the extra info, a service with no
+// What -sV read on each open port of a public IP: the application CPE only, the extra info, a service with no
 // version (nginx), a tcpwrapped port; Ports is the probed list, not the open ports.
 func TestExternalServicesFromTheXML(t *testing.T) {
 	t.Parallel()
@@ -437,17 +437,13 @@ func FuzzExternalOf(f *testing.F) {
 	})
 }
 
-type yesFence struct{}
-
-func (yesFence) OwnEgress(context.Context, netip.Addr) (bool, error) { return true, nil }
-
 // #723 review L4: once the module is turned off (Stop) an external run and a picked identification end before they queue, ask or send
 // anything; one already queued or running is stopped by core/run with its module (run.Manager.ModuleChanged).
 func TestStopBeforeTheRunIsHonoured(t *testing.T) {
 	t.Parallel()
 	s := &Service{log: slog.New(slog.DiscardHandler), clock: time.Now}
 	s.Stop()
-	if _, err := s.ScanExternal(t.Context(), ownIP, nmapargv.External, yesFence{}); !errors.Is(err, ErrStopped) {
+	if _, err := s.ScanExternal(t.Context(), ownIP, nmapargv.External); !errors.Is(err, ErrStopped) {
 		t.Errorf("external: err = %v, want ErrStopped", err)
 	}
 	if _, err := s.IdentifyDevice(t.Context(), "a-web"); !errors.Is(err, ErrStopped) {
@@ -455,7 +451,7 @@ func TestStopBeforeTheRunIsHonoured(t *testing.T) {
 	}
 }
 
-// #723 review L5: with less of the caller's time left than the run needs (the worker's fence, nmap's 3-minute host timeout, the
+// #723 review L5: with less of the caller's time left than the run needs (nmap's 3-minute host timeout, the
 // pickup and the result), the run is skipped before it waits, asks or sends anything.
 func TestExternalSkippedWhenTooLittleTimeIsLeft(t *testing.T) {
 	t.Parallel()
@@ -463,16 +459,16 @@ func TestExternalSkippedWhenTooLittleTimeIsLeft(t *testing.T) {
 		s := &Service{log: slog.New(slog.DiscardHandler), clock: time.Now}
 		ctx, cancel := context.WithTimeout(t.Context(), externalNeed+coreFenceTime-time.Second)
 		defer cancel()
-		if _, err := s.ScanExternal(ctx, ownIP, nmapargv.External, yesFence{}); !errors.Is(err, ErrNoTime) {
+		if _, err := s.ScanExternal(ctx, ownIP, nmapargv.External); !errors.Is(err, ErrNoTime) {
 			t.Fatalf("err = %v, want ErrNoTime", err)
 		}
 		// A full run needs its hour: what was enough for External is not enough for it
 		full, cancel := context.WithTimeout(t.Context(), fullNeed+coreFenceTime-time.Second)
 		defer cancel()
-		if _, err := s.ScanExternal(full, ownIP, nmapargv.ExternalFull, yesFence{}); !errors.Is(err, ErrNoTime) {
+		if _, err := s.ScanExternal(full, ownIP, nmapargv.ExternalFull); !errors.Is(err, ErrNoTime) {
 			t.Fatalf("full: err = %v, want ErrNoTime", err)
 		}
-		if _, err := s.ScanExternal(full, ownIP, nmapargv.Normal, yesFence{}); err == nil {
+		if _, err := s.ScanExternal(full, ownIP, nmapargv.Normal); err == nil {
 			t.Fatal("a LAN shape ran as an external one")
 		}
 	})
@@ -536,8 +532,7 @@ func TestBatchTimeout(t *testing.T) {
 }
 
 // The budget of the default scan within its 8-minute step (exposure's ServicesTimeout, externalRun here). Worst case: every
-// allowance is used up (the wait for the nmap slot as long as the run's need allows, core's and the worker's own-IP checks at their
-// longest, the discovery at its host timeout, the batches' inner margin): one batch still gets a host timeout above the minimum (85 s), and the rest wait for the next
+// allowance is used up (the wait for the nmap slot as long as the run's need allows, the discovery at its host timeout, the batches' inner margin): one batch still gets a host timeout above the minimum (85 s), and the rest wait for the next
 // scan. A SYN proxy that holds every connection with no allowance used (the discovery in 30 s, every batch at its host timeout):
 // three batches a run. A normal box finishes every batch in seconds.
 func TestBatchBudgetWorstCase(t *testing.T) {
@@ -546,7 +541,7 @@ func TestBatchBudgetWorstCase(t *testing.T) {
 	simulate := func(wait, fence, job, discovery time.Duration, batchTakes func(h time.Duration) time.Duration) (hosts []time.Duration) {
 		at := wait + fence + job + discovery
 		for {
-			if step-innerMargin-at < batchNeed { // runBatches' check before the own-IP check
+			if step-innerMargin-at < batchNeed { // runBatches' check before a batch
 				return hosts
 			}
 			at += fence
@@ -787,12 +782,11 @@ func TestPlanBatchesExtras(t *testing.T) {
 
 // runBatches keeps every finished batch whatever happens to a later one: a batch cut at its own bound (its host timeout plus the
 // job's overhead) while the run goes on is unfinished and the next one still runs; a lost worker ends the loop with the rest not
-// started; the batches that no longer fit before the inner deadline are not started. Only a stop or a fence refusal discards all.
+// started; the batches that no longer fit before the inner deadline are not started. Only a stop discards all.
 // Time is synctest's: nothing waits for real.
 func TestRunBatchesKeepsFinishedOnes(t *testing.T) {
 	t.Parallel()
 	batches := [][]int{{22}, {80}, {443}, {8443}}
-	yes := func(context.Context) error { return nil }
 	type call struct {
 		ports []int
 		host  time.Duration
@@ -803,7 +797,6 @@ func TestRunBatchesKeepsFinishedOnes(t *testing.T) {
 		var calls []call
 		var notStarted []string
 		res, err := runBatches(ctx, batches, batchRunner{
-			fence: yes,
 			run: func(ctx context.Context, b []int, h time.Duration, _ string) ([]ExternalService, error) {
 				calls = append(calls, call{b, h})
 				if b[0] == 80 { // holds past its own bound
@@ -828,7 +821,7 @@ func TestRunBatchesKeepsFinishedOnes(t *testing.T) {
 		short, cancel2 := context.WithTimeout(t.Context(), externalStep+nmapargv.BatchMinTimeout+30*time.Second)
 		defer cancel2()
 		notStarted = nil
-		res, err = runBatches(short, batches, batchRunner{fence: yes,
+		res, err = runBatches(short, batches, batchRunner{
 			run: func(ctx context.Context, _ []int, _ time.Duration, _ string) ([]ExternalService, error) {
 				<-ctx.Done() // the batch takes its whole bound
 				return nil, ErrHostTimedOut
@@ -841,7 +834,7 @@ func TestRunBatchesKeepsFinishedOnes(t *testing.T) {
 
 		// a lost worker on batch 2: batch 1 is kept, batches 3 and 4 are not started
 		notStarted = nil
-		res, err = runBatches(ctx, batches, batchRunner{fence: yes,
+		res, err = runBatches(ctx, batches, batchRunner{
 			run: func(_ context.Context, b []int, _ time.Duration, _ string) ([]ExternalService, error) {
 				if b[0] == 80 {
 					return nil, ErrWorkerLost
@@ -854,49 +847,25 @@ func TestRunBatchesKeepsFinishedOnes(t *testing.T) {
 			t.Fatalf("worker lost: %+v %v %v", res, err, notStarted)
 		}
 
-		// near the inner deadline: the own-IP check runs into it (it takes longer than what is left) or there is too little left to
-		// try one; either way batch 1 is kept and the rest are not started, the check not even asked for a batch that cannot fit
-		near, cancel4 := context.WithTimeout(t.Context(), batchNeed+40*time.Second)
-		defer cancel4()
-		fenced := 0
-		notStarted = nil
-		res, err = runBatches(near, batches, batchRunner{
-			fence: func(ctx context.Context) error {
-				fenced++
-				if fenced == 2 { // the check is slow this time: it hits the inner deadline
-					<-ctx.Done()
-					return ErrStopped
-				}
-				return nil
-			},
-			run: func(_ context.Context, b []int, _ time.Duration, _ string) ([]ExternalService, error) {
-				return []ExternalService{{Port: b[0]}}, nil
-			},
-			notStarted: func(_ []int, label, why string) { notStarted = append(notStarted, label+": "+why) },
-		})
-		if err != nil || !slices.Equal(res.done, []int{22}) || len(notStarted) != 3 || notStarted[0] != "batch 2 of 4: "+whyNoTime || fenced != 2 {
-			t.Fatalf("slow check at the inner deadline: %+v %v %v, %d checks", res, err, notStarted, fenced)
-		}
 		tight, cancel5 := context.WithTimeout(t.Context(), batchNeed-time.Second)
 		defer cancel5()
-		fenced, notStarted = 0, nil
+		notStarted = nil
 		_, err = runBatches(tight, batches, batchRunner{
-			fence: func(context.Context) error { fenced++; return nil },
 			run: func(context.Context, []int, time.Duration, string) ([]ExternalService, error) {
 				t.Fatal("a batch ran with too little time")
 				return nil, nil
 			},
 			notStarted: func(_ []int, label, why string) { notStarted = append(notStarted, label+": "+why) },
 		})
-		if !errors.Is(err, ErrNoTime) || fenced != 0 || len(notStarted) != 4 {
-			t.Fatalf("too little time: err %v, %d checks, not started %v", err, fenced, notStarted)
+		if !errors.Is(err, ErrNoTime) || len(notStarted) != 4 {
+			t.Fatalf("too little time: err %v, not started %v", err, notStarted)
 		}
 
 		// a stop during batch 2 discards everything
 		fresh, cancel6 := context.WithTimeout(t.Context(), 8*time.Minute) // the fake clock moved on in the cases above
 		defer cancel6()
 		stop, cancel3 := context.WithCancel(fresh)
-		_, err = runBatches(stop, batches, batchRunner{fence: yes,
+		_, err = runBatches(stop, batches, batchRunner{
 			run: func(_ context.Context, b []int, _ time.Duration, _ string) ([]ExternalService, error) {
 				if b[0] == 80 {
 					cancel3()

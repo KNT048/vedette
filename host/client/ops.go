@@ -268,16 +268,6 @@ func (c *Client) ZapActive(ctx context.Context, args api.ZapActiveArgs, requestI
 	return run, err
 }
 
-// ZapAuthorize runs zap.authorize and follows it to its end (it answers from the host's memory): succeeded with an
-// api.ZapAuthorizeResult, or refused with its code.
-func (c *Client) ZapAuthorize(ctx context.Context, args api.ZapAuthorizeArgs, requestID, actor string) (api.Run, error) {
-	run, err := c.Run(ctx, api.CmdZapAuthorize, args, requestID, actor)
-	if err == nil {
-		run, err = c.follow(ctx, run, paceMemory)
-	}
-	return run, err
-}
-
 // ZapPrepare runs zap.prepare and follows it to its end (seconds: the download runs beside it on the host).
 func (c *Client) ZapPrepare(ctx context.Context, requestID, actor string) (api.Run, error) {
 	run, err := c.Run(ctx, api.CmdZapPrepare, nil, requestID, actor)
@@ -319,75 +309,13 @@ func (c *Client) DownloadZapReport(ctx context.Context, reportID string) (io.Rea
 	return c.download(ctx, "/v1/zap/"+url.PathEscape(reportID)+"/content")
 }
 
-// FenceError is a domain fence command (exposure.token, exposure.fence_check) that ended without a result: the host's code
-// (token_foreign, target_not_owned, name_moved, cname_outside, ownership_unchecked, fence_unavailable, unknown_command for an older
-// host, …) and its message.
-type FenceError struct {
-	Code    string
-	Message string
-}
-
-func (e *FenceError) Error() string { return "host: " + e.Code + ": " + e.Message }
-
-// runQuick runs a short read-only command and follows it to its end (read again from 100 ms on, see follow), returning its result or a *FenceError.
-func runQuick[T any](ctx context.Context, c *Client, command string, args any, requestID, actor string) (T, error) {
-	var zero T
-	run, err := c.Run(ctx, command, args, requestID, actor)
-	if err == nil {
-		run, err = c.follow(ctx, run, paceQuick)
-	}
-	if err != nil && ctx.Err() != nil {
-		return zero, ctx.Err()
-	}
-	var he *Error
-	switch {
-	case errors.As(err, &he):
-		return zero, &FenceError{Code: he.Code, Message: he.Message}
-	case err != nil:
-		return zero, err
-	case run.Status != api.StatusSucceeded:
-		fe := &FenceError{Code: string(run.Status)}
-		if run.Error != nil {
-			fe.Code, fe.Message = run.Error.Code, run.Error.Message
-		}
-		return zero, fe
-	}
-	return ResultOf[T](run)
-}
-
-// ExposureToken runs exposure.token: the box-bound token of a verified domain.
-func (c *Client) ExposureToken(ctx context.Context, domain, requestID, actor string) (string, error) {
-	r, err := runQuick[api.ExposureTokenResult](ctx, c, api.CmdExposureToken, api.ExposureTokenArgs{Domain: domain}, requestID, actor)
-	return r.Token, err
-}
-
-// ExposureListIP runs exposure.token with proved set for a typed public IP: the host lists it for the executors (idempotent).
-func (c *Client) ExposureListIP(ctx context.Context, ip, requestID, actor string) error {
-	_, err := runQuick[api.ExposureTokenResult](ctx, c, api.CmdExposureToken, api.ExposureTokenArgs{Domain: ip, Proved: true}, requestID, actor)
-	return err
-}
-
-// ExposureFenceCheck runs exposure.fence_check: the host's own domain fence for an OpenVAS scan; nil error is a yes, with the
-// name's CNAME chain.
-func (c *Client) ExposureFenceCheck(ctx context.Context, args api.ExposureFenceCheckArgs, requestID, actor string) (string, error) {
-	r, err := runQuick[api.ExposureFenceCheckResult](ctx, c, api.CmdExposureFenceCheck, args, requestID, actor)
-	return r.Chain, err
-}
-
-// ExposureTokenForget runs exposure.token_forget (review r2 M-A): the host takes the domain off its fence list (idempotent).
-func (c *Client) ExposureTokenForget(ctx context.Context, domain, requestID, actor string) error {
-	_, err := runQuick[api.ExposureTokenForgetResult](ctx, c, api.CmdExposureTokenForget, api.ExposureTokenArgs{Domain: domain}, requestID, actor)
-	return err
-}
-
 // pace is how often follow reads a run again: first after the first read, then twice as long each time, at most most.
 type pace struct{ first, most time.Duration }
 
 var (
-	paceMemory = pace{50 * time.Millisecond, time.Second}      // answered from the host's memory
-	paceQuick  = pace{100 * time.Millisecond, 2 * time.Second} // a few files or a DNS lookup
-	paceShort  = pace{500 * time.Millisecond, 5 * time.Second} // seconds: a container stopped, a download started
-	paceLong   = pace{2 * time.Second, 10 * time.Second}       // minutes: a ZAP scan, OpenVAS starting or its feed
+	paceQuick = pace{100 * time.Millisecond, 2 * time.Second} // a few files or a DNS lookup
+	paceShort = pace{500 * time.Millisecond, 5 * time.Second} // seconds: a container stopped, a download started
+	paceLong  = pace{2 * time.Second, 10 * time.Second}       // minutes: a ZAP scan, OpenVAS starting or its feed
 )
 
 // follow reads the run again until it ends, waiting longer between reads as it goes on (a long run costs the host's

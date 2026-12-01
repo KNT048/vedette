@@ -135,7 +135,7 @@ func TestDeepScanNeverClosesAPortItsPortScanFoundOpen(t *testing.T) {
 	sv := &splitServices{open: OpenPorts{Open: []int{22, 80}, Ports: 65535}, services: swept(80)}
 	e.svc.cfg.Services = sv
 	e.svc.SetRunner(&fakeRunner{content: Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http", Ident: IdentProbed}}}})
-	r, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID(ipA))
+	r, err := e.svc.Scan(e.ctx(), "admin@acme.example", e.detectedID())
 	if err != nil {
 		t.Fatal(err)
 	}

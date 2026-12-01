@@ -127,7 +127,7 @@ function TargetView({ node }: { node: TargetNode }) {
           ) : null}
           <Section id="step-terms" title={t('terms.title')} description={t('terms.description')}
             info={<><p>{t('terms.descriptionInfo')}</p><p>{t('terms.who')}</p><p>{t('terms.stops')}</p></>}>
-            <TermsPanel node={node} />
+            <TermsPanel node={node} onWithdraw={() => setDeleting(true)} />
           </Section>
         </> },
       ]} />
@@ -147,8 +147,8 @@ function ScanSchedule({ node }: { node: TargetNode }) {
   const { t } = useTranslation('exposure')
   return (
     <section aria-label={t('schedule.name', { value: node.value })} className="grid gap-1">
-      <ScheduleEditor ownerKey={node.schedule_key} name={t('schedule.name', { value: node.value })} runNow={false} blocked={node.deep ? undefined : t('schedule.needsTerms')} />
-      {node.deep ? <p className="text-meta text-muted">{t('schedule.neverDisruptive')}</p> : null}
+      <ScheduleEditor ownerKey={node.schedule_key} name={t('schedule.name', { value: node.value })} runNow={false} />
+      <p className="text-meta text-muted">{t('schedule.neverDisruptive')}</p>
     </section>
   )
 }

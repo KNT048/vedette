@@ -152,17 +152,17 @@ func TestDisruptive_TheScriptsRunLastOnTheOpenPorts(t *testing.T) {
 	}
 }
 
-// Without the disruptive checks (terms without them, or a scheduled scan) the step is listed and skipped with why, and the
-// disruptive scripts are never asked for.
+// With the disruptive groups off in the target's settings (the default leaves the denial-of-service checks off) the step is listed and
+// skipped with why, and the disruptive scripts are never asked for.
 func TestDisruptive_SkippedWhenTheRunMayNotRunThem(t *testing.T) {
 	t.Parallel()
-	e := stepsEnv(t) // the terms without the disruptive checks
+	e := stepsEnv(t) // default settings
 	svc := &disruptiveServices{fakeServices: *e.svc.cfg.Services.(*fakeServices)}
 	e.svc.cfg.Services = svc
 	s := e.scanIP(gbOpen())
 	d := e.runDetail(e.ctx(), s.RunID)
 	st := stepOf(t, d, stepNameDisruptive)
-	if st.Status != corerun.Skipped || !strings.Contains(noteOf(st), "disruptive checks") {
+	if st.Status != corerun.Skipped || noteOf(st) != NotBySettings {
 		t.Fatalf("disruptive step = %s %q", st.Status, noteOf(st))
 	}
 	if len(svc.ports) != 0 {

@@ -338,7 +338,6 @@ func (s *Service) startScan(ctx context.Context, who Actor, id, noticeVersion st
 		s.auditFailedScan(ctx, who.Email, t, err)
 		return "", nil, t, fmt.Errorf("exposure: scanning %s: %w", t.Value, err)
 	}
-	s.askGrant(ctx, runID, who.Email, t) // the press: the host's own witness of it, for the disruptive rules of the active web scan
 	return runID, x, t, nil
 }
 
@@ -436,7 +435,6 @@ func (s *Service) runScan(ctx context.Context, x *corerun.Exec) (corerun.Result,
 	defer func() {
 		s.runMu.Lock()
 		delete(s.execs, x.ID())
-		delete(s.grants, x.ID())
 		s.runMu.Unlock()
 		close(ex.done)
 	}()
@@ -494,8 +492,8 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 	if err := s.waitFeedSync(ctx); err != nil {
 		return corerun.Result{}, err
 	}
-	// Every scan is checked again right before it starts, however short its wait in the queue: the ownership proof (a domain's TXT
-	// record), the box's own IP and the safety block may have changed since it was asked.
+	// The one ownership check of a scan, when its run starts however short its wait in the queue: the target is proven (its stored
+	// proof passed within ValidDays), switched on and confirmed (gate); the safety block is read again. No step asks again.
 	t, reason, err := s.gate(ctx, user, id)
 	if err == nil && reason != "" {
 		err = s.refusal(t, reason, s.clock())
@@ -511,23 +509,17 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
-	fresh, err := loadTarget(ctx, s.cfg.DB.Reader(), id) // the terms as they are now: withdrawn while it waited, it runs at the lower depth
+	fresh, err := loadTarget(ctx, s.cfg.DB.Reader(), id) // the deep-scan settings as they are now
 	if err != nil {
-		return corerun.Result{}, fmt.Errorf("exposure: reading the testing terms before the scan: %w", err)
-	}
-	if user == SystemUser && !fresh.Terms.current() { // a scan the box queued by itself waited while the terms were withdrawn
-		err := apiErr(409, "terms_required", "%s was not scanned: its testing terms were withdrawn, or are of an older version, after this scheduled scan was queued. "+
-			"The box scans a target on its schedule only while they are accepted.", t.Value)
-		s.auditFailedScan(ctx, user, t, err)
-		return corerun.Result{}, err
+		return corerun.Result{}, fmt.Errorf("exposure: reading the target before the scan: %w", err)
 	}
 	if fresh.Deep.Problem != nil { // never a scan without the person's exclusions: the settings must be saved again first
 		err := errSettingsUnreadable(fresh)
 		s.auditFailedScan(ctx, user, t, err)
 		return corerun.Result{}, err
 	}
-	t.Deep = fresh.Deep                 // the settings as they are now, like the terms
-	mode := s.runMode(ctx, user, fresh) // never the disruptive checks in a scan the box runs by itself, or behind carrier-grade NAT; then the settings narrow
+	t.Deep = fresh.Deep                 // the settings as they are now
+	mode := s.runMode(ctx, user, fresh) // never the disruptive checks in a scan the box runs by itself; then the settings narrow
 	s.runMu.Lock()
 	ex.mode = mode
 	s.runMu.Unlock()
@@ -539,7 +531,7 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 	}); err != nil {
 		return corerun.Result{}, fmt.Errorf("recording the mode of the scan: %w", err)
 	}
-	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(t, ex.mode)+settingsNote(ex.mode, fresh.Deep))
+	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(ex.mode)+settingsNote(ex.mode, fresh.Deep))
 	head, tail := scanPlan(t.Kind, ex.mode)
 	rs.plan(ctx, head, tail, t.Kind != KindDomain) // a domain's addresses come before the rest
 	content, deep, err := s.engines(ctx, t, user, ex.mode, steps)
@@ -764,11 +756,6 @@ func notCheckedOf(c Content, kind string) string {
 func (s *Service) scanTarget(ctx context.Context, t Target, user string, mode ScanMode) ScanTarget {
 	st := ScanTarget{ID: t.ID, Kind: t.Kind, Value: t.Value, User: user, Mode: mode, Typed: t.Typed,
 		SkipPorts: t.Deep.SkipPorts, SkipPaths: t.Deep.SkipPaths, Gentle: t.Deep.Gentle(), Groups: t.Deep.Groups()}
-	if at, err := s.executorProof(ctx, t); err != nil { // fail closed: the executors check the address themselves
-		s.cfg.Log.ErrorContext(ctx, "exposure: reading the proof the executors get failed", "target", t.Value, "error", err)
-	} else {
-		st.ProvenAt = at
-	}
 	if t.Kind == KindDomain {
 		plan, err := namePlan(ctx, s.cfg.DB.Reader(), t)
 		if err != nil { // fail closed: the target's own name only
@@ -776,18 +763,6 @@ func (s *Service) scanTarget(ctx context.Context, t Target, user string, mode Sc
 			plan = &NamePlan{id: t.ID, nodes: []scopeNode{{id: t.ID, value: t.Value, mode: ScopeSelf, enabled: true}}}
 		}
 		st.Names = plan
-	}
-	if t.proofDomain != "" { // the domain whose token proved the target at the gate, and the name its record sits on when not that domain's own
-		st.Proof = &ProofOwner{Domain: t.proofDomain, Token: t.proofToken, ProofAt: t.proofAt}
-	}
-	if t.Typed && st.Mode.Full { // the deep steps of a typed IP carry its live proof to the executors
-		if scope, why := s.typedScope(ctx, t); scope != nil {
-			st.Domain = scope
-		} else {
-			st.Mode, st.TypedWhy = ScanMode{}, why
-		}
-	} else if t.Typed {
-		st.TypedWhy = typedTerms
 	}
 	return st
 }

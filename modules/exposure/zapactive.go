@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -19,16 +18,14 @@ import (
 //
 //   - a scan a person started (Scan now or Run once now): a scan the box runs by itself on its schedule keeps the passive baseline
 //     only, and says so (notActiveScheduled);
-//   - the target's testing terms are accepted (ScanTarget.Mode.Full), read again right before each page (ModeNow);
+//   - the target's deep-scan settings, read again right before each page (ModeNow), leave the active web scan on;
 //   - the page was scanned by the passive baseline of this run (ZAP answered for it): the same page, address and port, through the
-//     host's same fences (ownership re-checked by the host, the network fence that lets the container reach that address and port
-//     only, ZAP's own context anchored to the page's scheme, host and port);
+//     host's network fence that lets the container reach that address and port only, ZAP's own context anchored to the page's
+//     scheme, host and port;
 //   - the run's time for the active pass is not used up (ActiveRunLimit), each page bounded by ActiveScanTimeout.
 //
-// The disruptive rules of the host's rule split (denial of service, checks that may change data heavily) and form posting run only on
-// the box's own proven public IP (an IP target that is not a typed IP, the page on exactly that address) when the mode read right
-// before the page allows the disruptive checks (runMode: a person's scan, the terms include them, the gateway not in 100.64.0.0/10).
-// Every other page, a domain's on a CDN or hosting address among them, gets the active scan with them off.
+// The disruptive rules of the host's rule split (denial of service, checks that may change data heavily) and form posting run on every
+// page of the target when the mode read right before the page allows the disruptive checks (runMode: a person's scan, the settings).
 
 // ActiveWebScanner runs ZAP's active scan against one page and returns its JSON report. t.Mode.Disruptive says whether the disruptive
 // rules run. Errors as WebScanner: *Unavailable for a reason that holds for the other pages, *PageSkipped for this page only. When ctx
@@ -46,10 +43,10 @@ const (
 	passActive = "active"
 
 	webActiveTool           = "ZAP active scan: spider 2 minutes, depth 5, forms sent with GET only; active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules off"
-	webActiveToolDisruptive = "ZAP active scan: spider 2 minutes, depth 5, forms posted; active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules on (the box's own IP)"
+	webActiveToolDisruptive = "ZAP active scan: spider 2 minutes, depth 5, forms posted; active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules on"
 	// The tools of a page whose passive and active scans run in one ZAP run (CombinedWebScanner): one probe-log row for both.
 	webCombinedTool           = "ZAP passive and active scan in one run: spider 2 minutes, depth 5, forms sent with GET only; passive rules; then active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules off"
-	webCombinedToolDisruptive = "ZAP passive and active scan in one run: spider 2 minutes, depth 5, forms posted; passive rules; then active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules on (the box's own IP)"
+	webCombinedToolDisruptive = "ZAP passive and active scan in one run: spider 2 minutes, depth 5, forms posted; passive rules; then active rules 12 minutes, 2 threads, 100 ms between requests; disruptive rules on"
 )
 
 // The lines of the active web scan.
@@ -59,14 +56,14 @@ const (
 	notActiveScheduled = "Active web checks run when a person presses Scan now; scheduled scans read the pages without attacking them."
 	notActiveNoScanner = "Active web scan (ZAP) is not set up on this box."
 	notActiveNoLog     = "Active web scan (ZAP) did not run: the probe log is not available, and nothing is sent without it."
-	notActiveTerms     = "Active web scan (ZAP) did not run: the testing terms of this target are no longer accepted."
+	notActiveTerms     = "Active web scan (ZAP) did not run: this target could not be read (it may have been removed while the scan ran)."
 	notActiveFail      = "Active web scan (ZAP) failed, so the page was not attacked. The box log has the error."
 	notActiveSlow      = "Active web scan (ZAP) did not finish within 21 minutes, so the page's active results are not known."
 	notActiveHostSlow  = "Active web scan (ZAP) did not finish within the box's time limit for a page, so the page's active results are not known; its passive results are kept."
 	notActiveUnread    = "Active web scan (ZAP) returned a report that could not be read, so the page's active results are not known."
 	notActiveCut       = "Active web scan (ZAP) reached its limit of 12 minutes on this page: the alerts it found until then are kept, and some rules did not run."
 	notActiveRunLimit  = "Active web scan (ZAP): %s not attacked: the active pass of one scan takes at most 60 minutes. Scan again to check %s."
-	notActiveDisrupt   = "Active web scan (ZAP) ran without its disruptive rules (denial of service, checks that may change data) on %s: they run only on this box's own public IP, in a scan a person starts."
+	notActiveDisrupt   = "Active web scan (ZAP) ran without its disruptive rules (denial of service, checks that may change data) on %s: they run only in a scan a person starts."
 	// notActiveSettings is the line of the pages whose disruptive rules this target's settings removed: ZAP's disruptive rules are
 	// denial-of-service rules and rules that may change data (the host runs the class of each group allowed), so with both groups off
 	// none runs.
@@ -115,7 +112,7 @@ func activeEnd(ok, failed, left int, t activeTally) (corerun.Status, string) {
 	}
 	rules := "without the disruptive rules"
 	if t.disruptive {
-		rules = "with the disruptive rules on the box's own IP"
+		rules = "with the disruptive rules"
 	}
 	note := fmt.Sprintf("ZAP attacked %d of %s %s, %s.", ok, plural(t.pages, "page"), rules, plural(t.alerts, "alert"))
 	if ok == 0 {
@@ -136,19 +133,8 @@ func activeEnd(ok, failed, left int, t activeTally) (corerun.Status, string) {
 	return how, note
 }
 
-// ownProvenPage says the page is on the box's own proven public IP: an IP target that is not a typed IP (the gate took it as the box's
-// own egress, inside its proof), and the page on exactly that address.
-func ownProvenPage(st ScanTarget, page WebPage) bool {
-	if st.Kind != KindIP || st.Typed {
-		return false
-	}
-	ip, err := netip.ParseAddr(st.Value)
-	return err == nil && ip.Unmap() == page.IP.Unmap()
-}
-
 // activeCall is how the active scan of one page runs, decided right before it: the target it runs with (the mode read now, the
-// settings of the page's address when that is an IP target too, the disruptive rules only on the box's own proven IP, the host's
-// grant), the tool of its probe-log row, and whether the settings narrowed its disruptive rules. A page that does not run has its
+// settings of the page's address when that is an IP target too), the tool of its probe-log row, and whether the settings narrowed its disruptive rules. A page that does not run has its
 // "Not checked" line; stop, with it, says no page after it runs either and is the step's note.
 type activeCall struct {
 	st         ScanTarget
@@ -159,13 +145,13 @@ type activeCall struct {
 
 // activeTarget decides the active scan of page in the scan of st (see activeCall). Its error is only the run's end.
 func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage) (activeCall, error) {
-	mode, err := s.ModeNow(ctx, st.User, st.ID) // the terms and the gate as they are now, with the run's own rules (runMode)
+	mode, err := s.ModeNow(ctx, st.User, st.ID) // the settings as they are now, with the run's own rules (runMode)
 	if ctx.Err() != nil {
 		return activeCall{}, ctx.Err() // the run's end stops its step
 	}
 	if err != nil || !mode.Full {
 		if err != nil {
-			s.cfg.Log.ErrorContext(ctx, "exposure: reading the terms before the active web scan failed", "target", st.Value, "error", err)
+			s.cfg.Log.ErrorContext(ctx, "exposure: reading the target before the active web scan failed", "target", st.Value, "error", err)
 		}
 		return activeCall{line: notActiveTerms, stop: notActiveTerms}, nil
 	}
@@ -190,18 +176,13 @@ func (s *Service) activeTarget(ctx context.Context, st ScanTarget, page WebPage)
 		}
 	}
 	call := activeCall{}
-	switch own := ownProvenPage(st, page); {
-	case own && pst.Mode.WebDisruptive():
-	case own && pst.Mode.Disruptive: // the box's own page, and the settings keep one of the two groups of ZAP's disruptive rules off
+	if pst.Mode.Disruptive && !pst.Mode.WebDisruptive() { // the settings keep one of the two groups of ZAP's disruptive rules off
 		call.narrowed = true
-		pst.Mode = pst.Mode.withoutDisruptive()
-	default:
 		pst.Mode = pst.Mode.withoutDisruptive()
 	}
 	call.tool = webActiveTool
 	if pst.Mode.Disruptive {
 		call.tool = webActiveToolDisruptive
-		pst.Grant = s.grantOf(ctx, RunIDOf(ctx)) // the host's grant of the press that started this scan: it checks it itself
 	}
 	call.st = pst
 	return call, nil

@@ -601,14 +601,6 @@ var omRows = []omRow{
 		want: omWant{open: []int{22}, notOpen: []int{5060}, run: corerun.Done},
 	},
 	{
-		// A light scan checks the hosting address by name on 80 and 443 only. The rows an earlier deep scan stored there on 22 and
-		// 8443 are outside what this scan may probe (no testing terms now, or the address waits for its turn at depth), so the
-		// re-check does not connect to them either, and nothing is said about them: they stay as they were.
-		name: "scope/hosting_open_before_on_other_ports/light_scan_rechecks_only_the_web_ports", kind: omDomain,
-		before: []omNet{omHost(omSilence, 22, 8443)}, beforeAll: true, now: omHost(omSilence, 80, 443),
-		want: omWant{open: []int{22, 8443}, run: corerun.Done, noLine: []string{"no answer at all"}},
-	},
-	{
 		// A row an earlier deep scan stored on 22 of the hosting address, before the vantage was checked. Now the box sits behind a
 		// network that accepts 22 for every address, and the light scan checks the address by name on 80 and 443 only: nothing of
 		// this scan reached 22 there, and its answer was never compared with the network's, so the network's syn-ack says nothing
@@ -716,12 +708,6 @@ var omRows = []omRow{
 	},
 }
 
-// omFence is the Vedette host's fence for a typed IP: it gives the target's own token.
-type omFence string
-
-func (f omFence) Token(context.Context, string) (string, error) { return string(f), nil }
-func (f omFence) Forget(context.Context, string) error          { return nil }
-
 // omEnv is one row's box: a target ready for the deep scan (commitment and testing terms without the disruptive checks).
 type omEnv struct {
 	*env
@@ -746,7 +732,6 @@ func newOMEnv(t *testing.T, kind omKind) *omEnv {
 			t.Fatal(err)
 		}
 		files.serve(ipC, "http", v.Token)
-		e.svc.cfg.DomainFence = omFence(v.Token) // the host's fence lists the typed IP with its own token: its deep steps run
 		e.advance(DomainCheckEvery)
 		if r, err := e.svc.Verify(e.ctx(), "operator@acme.example", v.ID); err != nil || !r.Verified {
 			t.Fatalf("verifying the typed IP: %+v %v", r, err)
@@ -759,7 +744,7 @@ func newOMEnv(t *testing.T, kind omKind) *omEnv {
 		v := e.addVerifiedDomain()
 		dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{}}
 		dns.point("www."+v.Value, ipB)
-		e.svc.cfg.Resolver, e.svc.cfg.DomainFence = dns, &fakeFence{} // the re-check of the name, and the host's fence: its deep steps run
+		e.svc.cfg.Resolver = dns // the re-check of the name, and the host's fence: its deep steps run
 		o.id, o.ip = v.ID, ipB
 	case omDomainOnBox:
 		ips := e.detect(ipA)

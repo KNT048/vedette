@@ -8,27 +8,21 @@ import type { Scan, TargetNode } from './types'
 
 const link = 'text-accent underline-offset-4 hover:underline'
 
-/** Whose proof makes the node scannable, in one chip: its own, an ancestor's (named), or why it does not hold. A proof holds 90 days from
- *  its last pass: a check since that did not find it is a warning under the chip, not another state. */
+/** Ownership in two states: proven (green: the node's own proof, or an ancestor's, passed within the last 90 days) or not proven
+ *  (yellow: never proved, the proof was withdrawn, or it has not passed for 90 days). A check since the last pass that did not find
+ *  the proof is a warning under the chip, not another state. */
 export function ProofChip({ node, linkParent = true }: { node: Pick<TargetNode, 'proof' | 'kind'>; linkParent?: boolean }) {
   const { t } = useTranslation('exposure')
   const p = node.proof
-  const failed = !!p.last_check && !p.last_check.ok && p.state !== 'missing' && p.state !== 'expired'
-  const warning = failed ? <span className="text-caption text-warn">{t('proof.checkFailed')}</span> : null
-  if (p.state === 'covered' && p.covered_by) {
-    return (
-      <span className="grid gap-0.5">
-        <Chip tone="ok">{t('proof.state.covered')}</Chip>
-        <span className="text-caption text-muted">{t('proof.coveredBy')} {linkParent ? <Link className={link} to={`/exposure/${encodeURIComponent(p.covered_by.id)}`}>{p.covered_by.value}</Link> : p.covered_by.value}</span>
-        {warning}
-      </span>
-    )
-  }
-  const tone = p.state === 'proven' ? 'ok' : p.state === 'expired' ? 'danger' : 'warn'
+  const ok = p.state === 'proven' || p.state === 'covered'
+  const warning = ok && !!p.last_check && !p.last_check.ok ? <span className="text-caption text-warn">{t('proof.checkFailed')}</span> : null
+  const detail = p.state === 'covered' && p.covered_by
+    ? <span className="text-caption text-muted">{t('proof.coveredBy')} {linkParent ? <Link className={link} to={`/exposure/${encodeURIComponent(p.covered_by.id)}`}>{p.covered_by.value}</Link> : p.covered_by.value}</span>
+    : p.expires_at ? <span className="text-caption text-muted">{t(ok ? 'proof.until' : 'proof.expiredOn', { date: fmtDate(p.expires_at) })}</span> : null
   return (
     <span className="grid gap-0.5">
-      <Chip tone={tone}>{t(`proof.state.${p.state}`)}</Chip>
-      {(p.state === 'proven' || p.state === 'not_current') && p.expires_at ? <span className="text-caption text-muted">{t('proof.until', { date: fmtDate(p.expires_at) })}</span> : null}
+      <Chip tone={ok ? 'ok' : 'warn'}>{t(ok ? 'proof.state.proven' : 'proof.state.notProven')}</Chip>
+      {detail}
       {warning}
     </span>
   )

@@ -191,31 +191,6 @@ func (l *deepLog) RecordWebProbe(_ context.Context, p WebProbe) error {
 	return nil
 }
 
-type fakeFence struct {
-	mu      sync.Mutex
-	asked   []string
-	forgot  []string
-	onToken func(domain string) // runs after a token is issued (a test changes the world meanwhile)
-}
-
-func (f *fakeFence) Token(_ context.Context, domain string) (string, error) {
-	f.mu.Lock()
-	f.asked = append(f.asked, domain)
-	hook := f.onToken
-	f.mu.Unlock()
-	if hook != nil {
-		hook(domain)
-	}
-	return deepToken, nil
-}
-
-func (f *fakeFence) Forget(_ context.Context, domain string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.forgot = append(f.forgot, domain)
-	return nil
-}
-
 type deepEnv struct {
 	*env
 	dns   *deepDNS
@@ -286,74 +261,12 @@ func hasLine(s ScanResult, sub string) bool {
 	return slices.ContainsFunc(s.NotChecked, func(n NotCheckedRow) bool { return strings.Contains(n.Text, sub) })
 }
 
-// Without accepted terms nothing new goes to any address: no deep seam is called (not even for the box's own IP, which is a
-// domain's name here), the fence is not asked, the by-name passive pass is in the K-4 scope, and the lines are the K-4 lines.
-func TestContract_INV28_Deep_WithoutTermsNothingNewIsSent(t *testing.T) {
+// Each public address gets the deep seams once (however many names point at it), with the run's mode: the disruptive checks the run
+// allows go to every one of them, the box's own IP and the others (hosting, a CDN) alike. Private and IPv6 addresses are never dialed
+// and have their lines; the web scan by name goes to the names of the deep addresses.
+func TestContract_INV28_Deep_EveryAddressOnce(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	fence := &fakeFence{}
-	d.svc.cfg.DomainFence = fence
-	s := d.scan()
-	if len(d.seams.services) != 0 || len(d.seams.templates) != 0 || len(fence.asked) != 0 || len(d.log.tpl) != 0 {
-		t.Fatalf("services %v, templates %v, fence %v", d.seams.services, d.seams.templates, fence.asked)
-	}
-	for _, st := range d.seams.webST { // only the by-name passive pages on 80/443, in the K-4 scope
-		if st.Mode.Full || st.Domain != nil {
-			t.Fatalf("passive page with %+v", st)
-		}
-	}
-	for _, p := range d.log.web {
-		if p.Tool != webTool {
-			t.Fatalf("probe %+v", p)
-		}
-	}
-	for _, want := range []string{notOtherPortsDom, notServicesDom, notTemplatesDom, notGBDomain, "checked by name on ports 80 and 443 only; accept this domain's testing terms"} {
-		if !hasLine(s, want) {
-			t.Errorf("missing %q in %q", want, notChecked(s))
-		}
-	}
-	if slices.ContainsFunc(s.NotChecked, func(n NotCheckedRow) bool { return n.Kind == "deep" }) || len(s.Services) != 0 {
-		t.Fatalf("deep lines or services without terms: %q", notChecked(s))
-	}
-	if a := deepOf(s, ipC); a.Deep != "" || a.LastDeep != "" { // the runner's own claims are dropped
-		t.Fatalf("cdn = %+v", a)
-	}
-}
-
-// With the terms but no domain fence on this box, only the box's own IP gets the deep scan (its own pipeline, no scope); every
-// other public address gets the "needs the fence" line and nothing more than the by-name checks.
-func TestContract_INV28_Deep_NoFenceOnlyTheBoxIP(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.acceptTerms(d.dom.ID, false)
-	s := d.scan()
-	if got := d.seams.serviceIPs(); !slices.Equal(got, []string{ipA}) {
-		t.Fatalf("services asked for %v", got)
-	}
-	st, _ := d.seams.call(ipA)
-	if !st.Mode.Full || st.Mode.Disruptive || st.Domain != nil || st.ID != d.dom.ID {
-		t.Fatalf("box step = %+v", st)
-	}
-	if !hasLine(s, "not scanned at depth: this box needs the Vedette host's domain fence (update the box)") || !hasLine(s, ipB) {
-		t.Fatalf("not checked %q", notChecked(s))
-	}
-	if deepOf(s, ipB).Deep != DeepFence || deepOf(s, ipC).Deep != DeepFence || deepOf(s, ipA).Deep != DeepScanned || deepOf(s, ipA).LastDeep == "" {
-		t.Fatalf("hosts %+v", s.Hosts)
-	}
-	for _, p := range d.seams.pages {
-		if a, _ := netip.ParseAddr(p.IP.String()); a.String() != ipA && p.Port != 443 && p.Port != 80 {
-			t.Fatalf("page %+v", p)
-		}
-	}
-}
-
-// With the terms and a domain fence, each public address gets the deep seams once (however many names point at it), with the
-// run's mode and the domain's scope {domain, name, token}; the box's own IP takes its pipeline without a scope; private and IPv6
-// addresses are never dialed and have their lines; the web scan by name goes to the names of the deep addresses, re-checked.
-func TestContract_INV28_Deep_WithFenceEveryAddressOnce(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, true)
 	s := d.scan()
 	got := d.seams.serviceIPs()
@@ -364,28 +277,18 @@ func TestContract_INV28_Deep_WithFenceEveryAddressOnce(t *testing.T) {
 	if len(d.seams.bad) != 0 {
 		t.Fatalf("dialed %v", d.seams.bad)
 	}
-	st, _ := d.seams.call(ipB)
-	// not the box's address: the deep scan without the disruptive checks, whatever the terms
-	if !st.Mode.Full || st.Mode.Disruptive || st.Domain == nil || *st.Domain != (DomainScope{Domain: "acme.example", Name: "api.acme.example", Token: deepToken, Chain: "api.acme.example"}) {
-		t.Fatalf("ipB step = %+v %+v", st, st.Domain)
-	}
-	if st, _ := d.seams.call(ipA); st.Domain != nil {
-		t.Fatalf("box step has a scope: %+v", st.Domain)
-	}
-	// review r1 M4: ipC is reached only through cdn.acme.example's CNAME outside the domain: never the disruptive checks
-	if st, _ := d.seams.call(ipC); !st.Mode.Full || st.Mode.Disruptive {
-		t.Fatalf("ipC step = %+v", st.Mode)
-	}
-	if !hasLine(s, ipC+" (cdn.acme.example): reached only through a name that points (CNAME) outside this domain, so the disruptive checks were not run there.") {
-		t.Fatalf("not checked %q", notChecked(s))
-	}
-	for _, c := range d.seams.templates {
-		if !c.st.Mode.Full || (c.ip != ipA) != (c.st.Domain != nil) {
-			t.Fatalf("templates %+v", c)
+	for _, ip := range []string{ipA, ipB, ipC} {
+		if st, _ := d.seams.call(ip); !st.Mode.Full || !st.Mode.Disruptive {
+			t.Fatalf("%s step = %+v", ip, st.Mode)
 		}
 	}
 	if len(d.seams.templates) != 3 {
 		t.Fatalf("templates %+v", d.seams.templates)
+	}
+	for _, c := range d.seams.templates {
+		if !c.st.Mode.Full || !c.st.Mode.Disruptive {
+			t.Fatalf("templates %+v", c)
+		}
 	}
 	if !hasLine(s, "Private addresses (1 address): listed, never contacted.") || !hasLine(s, "IPv6 addresses (1 listed): IPv6 is not scanned yet.") {
 		t.Fatalf("not checked %q", notChecked(s))
@@ -393,14 +296,9 @@ func TestContract_INV28_Deep_WithFenceEveryAddressOnce(t *testing.T) {
 	if len(s.Services) != 3 || !slices.ContainsFunc(s.Ports, func(p PortRow) bool { return p.IP == ipC && p.Port == 443 }) {
 		t.Fatalf("services %+v ports %+v", s.Services, s.Ports)
 	}
-	if !slices.ContainsFunc(s.Checks, func(c CheckRow) bool {
-		return strings.HasPrefix(c.Text, ipB+" (api.acme.example, www.acme.example): deep scan at the testing terms depth (through the domain fence, name api.acme.example)")
-	}) {
-		t.Fatalf("checks %+v", s.Checks)
-	}
-	// review r1 M1: no web scan at depth until the active ZAP scan exists: every page is the by-name passive pass, logged as such
+	// no web scan at depth: every page is the by-name passive pass, logged as such
 	for i, st := range d.seams.webST {
-		if st.Mode.Full || st.Domain != nil {
+		if st.Mode.Full {
 			t.Fatalf("page %+v sent at depth with %+v", d.seams.pages[i], st)
 		}
 	}
@@ -412,30 +310,49 @@ func TestContract_INV28_Deep_WithFenceEveryAddressOnce(t *testing.T) {
 	if deepOf(s, ipB).Deep != DeepScanned || deepOf(s, ipPriv).Deep != "" || deepOf(s, ipV6).Deep != "" {
 		t.Fatalf("hosts %+v", s.Hosts)
 	}
+	// a scan the box runs by itself never runs them, at any address
+	d.seams.mu.Lock()
+	d.seams.services, d.seams.templates = nil, nil
+	d.seams.mu.Unlock()
+	d.advance(ScanEvery)
+	if _, err := d.svc.Scan(d.ctx(), SystemUser, d.dom.ID); err != nil {
+		t.Fatal(err)
+	}
+	d.seams.mu.Lock()
+	defer d.seams.mu.Unlock()
+	if len(d.seams.templates) == 0 {
+		t.Fatal("no templates ran")
+	}
+	for _, c := range d.seams.templates {
+		if c.st.Mode.Disruptive {
+			t.Fatalf("a scheduled scan ran the disruptive checks at %s", c.ip)
+		}
+	}
 }
 
-// A name that no longer resolves to the address at the core-side re-check gets no call and a line; a DNS failure is its own line.
-func TestContract_INV28_Deep_NameMovedOrNoAnswer(t *testing.T) {
+// deepGate keeps the run's mode, disruptive checks included, for any public address and refuses a non-public one; an address that is
+// also an IP target takes that target's settings. Nothing is looked up: the answer is the stored state.
+func TestContract_INV28_DeepGate_KeepsTheRunsModeForAnyPublicAddress(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	d.acceptTerms(d.dom.ID, false)
-	d.dns.point("cdn.acme.example", ipD)
-	s := d.scan()
-	if _, called := d.seams.call(ipC); called {
-		t.Fatal("ipC was scanned")
+	st := ScanTarget{ID: d.dom.ID, Kind: KindDomain, Value: "acme.example", User: "admin@acme.example", Mode: modeAll}
+	d.allGroups(d.idOfIP(ipA)) // the box's IP target has every group on
+	lookups, probes := d.dns.lookups(), d.prober.count()
+	for _, ip := range []string{ipA, ipB, ipC} {
+		out, why, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ip))
+		if err != nil || why != "" || out.Mode != modeAll {
+			t.Fatalf("%s: %+v %q %v", ip, out.Mode, why, err)
+		}
 	}
-	if deepOf(s, ipC).Deep != DeepRefused || !hasLine(s, ipC+" (cdn.acme.example): not scanned at depth: "+deepMoved) {
-		t.Fatalf("not checked %q", notChecked(s))
+	if _, why, _ := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipPriv)); why != deepNotPublic {
+		t.Fatalf("a private address: %q", why)
 	}
-	d.advance(ScanEvery + time.Minute)
-	d.dns.mu.Lock()
-	d.dns.err = errors.New("no answer")
-	d.dns.mu.Unlock()
-	d.seams.services = nil
-	s = d.scan()
-	if got := d.seams.serviceIPs(); !slices.Equal(got, []string{ipA}) || !hasLine(s, deepNoAnswer) {
-		t.Fatalf("services %v; not checked %q", got, notChecked(s))
+	d.deepRow(d.idOfIP(ipA), false, true, true, true, true, SpeedNormal, "[]", "[]")
+	if out, why, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA)); err != nil || why != "" || out.Mode.DoS || !out.Mode.Logins {
+		t.Fatalf("an IP target's settings at its address: %+v %q %v", out.Mode, why, err)
+	}
+	if d.dns.lookups() != lookups || d.prober.count() != probes {
+		t.Fatal("deepGate asked the network")
 	}
 }
 
@@ -444,7 +361,6 @@ func TestContract_INV28_Deep_NameMovedOrNoAnswer(t *testing.T) {
 func TestContract_INV28_Deep_CapAndRotation(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	ips := []string{"9.9.9.1", "9.9.9.2", "9.9.9.3", "9.9.9.4", "9.9.9.5"}
 	var hosts []HostRow
@@ -478,37 +394,12 @@ func TestContract_INV28_Deep_CapAndRotation(t *testing.T) {
 	}
 }
 
-// Withdrawing the domain's terms while a deep step runs stops the run (FULL-1's mechanism), and no further address is scanned.
-func TestContract_INV28_Deep_WithdrawStopsTheDeepStep(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	d.acceptTerms(d.dom.ID, false)
-	d.seams.onService = func(ctx context.Context) error {
-		if _, err := d.svc.RevokeTerms(context.WithoutCancel(ctx), "admin@acme.example", d.dom.ID); err != nil {
-			return err
-		}
-		<-ctx.Done()
-		return ctx.Err()
-	}
-	_, err := d.svc.Scan(d.ctx(), "admin@acme.example", d.dom.ID)
-	if err == nil {
-		t.Fatal("the scan was not stopped")
-	}
-	if r := d.svc.CurrentScan(d.ctx()); r == nil || r.Status != RunStopped || r.StopReason == nil {
-		t.Fatalf("run = %+v", r)
-	}
-	if got := d.seams.serviceIPs(); len(got) != 1 {
-		t.Fatalf("services asked for %v", got)
-	}
-}
-
 // LEGAL-2, reviews r1 H1 and r2: a domain's terms say the scan reaches third-party hosting, CDN and proxies, name the IP-level
 // tools, the customer's responsibility and the CNAME rule; an IP keeps its "yours alone" sentence; both say what the deep scan sends
-// and, in their own paragraph, what the disruptive checks add; the version is 2026-11-26 (one acceptance covers the disruptive checks).
+// and, in their own paragraph, what the disruptive checks add; the version is 2026-12-01 (accepted by default).
 func TestContract_INV28_Deep_DomainTermsText(t *testing.T) {
 	t.Parallel()
-	if TermsVersion != "2026-11-26" {
+	if TermsVersion != "2026-12-01" {
 		t.Fatalf("version %s", TermsVersion)
 	}
 	dom := termsFor(KindDomain, "acme.example").Text
@@ -518,7 +409,6 @@ func TestContract_INV28_Deep_DomainTermsText(t *testing.T) {
 		"Vedette's tools reach each address a name under acme.example resolves to, including a third-party hosting provider, CDN or proxy in front of your names: the scan of all ports, OpenVAS, nuclei and the web scan (ZAP).",
 		// review r1 M4
 		"A name that points (CNAME) to a name outside acme.example is scanned at whatever address the owner of that other name sets.",
-		"The disruptive checks run only on an address of acme.example that is a proven public IP of this box; every other address (a hosting provider, a CDN, a proxy, or the address of a name that points outside acme.example) gets the deep scan without them.",
 		// TERMS.md word for word, so the two texts never disagree
 		"Verifying a name proves you control its DNS, not that you own the machines behind it or may test them. With shared or cloud hosting, a CDN or a proxy, that address can also serve other people's systems: you are responsible for having the provider's permission. Vedette does not check who owns those addresses.",
 	} {
@@ -530,7 +420,7 @@ func TestContract_INV28_Deep_DomainTermsText(t *testing.T) {
 		t.Error("the domain terms still say yours alone")
 	}
 	ip := termsFor(KindIP, ipA).Text
-	if !strings.Contains(ip, "Accept only if "+ipA+" is yours alone") || strings.Contains(ip, "Verifying a name") {
+	if !strings.Contains(ip, "Add "+ipA+" only if it is yours alone") || strings.Contains(ip, "Verifying a name") {
 		t.Errorf("IP terms = %q", ip)
 	}
 	// review r1 H1: the texts say what the deep scan sends (OpenVAS deep config), and what only the disruptive checks send
@@ -556,27 +446,17 @@ func TestContract_INV28_Deep_DomainTermsText(t *testing.T) {
 	if got := e.target(v.ID).TermsNotice; got.Version != TermsVersion || got.Text != dom {
 		t.Fatalf("notice = %+v", got)
 	}
-	// the audit row of an acceptance stays within core/audit's 2000 characters and says it was cut; the row keeps the whole text
-	acc := e.acceptTerms(v.ID, true)
-	for _, a := range e.audits() {
-		if a.Action == "exposure.terms_accept" && (len([]rune(a.Detail)) > auditDetailMax || !strings.HasSuffix(a.Detail, termsClipNote)) {
-			t.Fatalf("audit detail of %d characters: %q", len([]rune(a.Detail)), a.Detail[len(a.Detail)-120:])
-		}
-	}
-	if acc.Terms == nil || acc.Terms.Text != dom || !acc.Terms.Disruptive {
-		t.Fatalf("stored terms = %+v", acc.Terms)
-	}
 }
 
-// OpenVAS, when it is on, runs on the addresses a domain's deep scan reached: the box's own IP in its pipeline; an address that
-// is not the box's only through a host that checks the domain fence for OpenVAS (GreenboneFence), else a line and nothing sent.
+// OpenVAS, when it is on, runs on the addresses a domain's deep scan reached: the box's own IP and every other public address of the
+// domain's names, each with its own probe row.
 func TestContract_INV28_Deep_OpenVASOnTheDeepAddresses(t *testing.T) {
 	t.Parallel()
 	e, h := gbEnv(t)
 	e.terms = nil
 	e.enable()
 	dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{"www.acme.example": {ipB}}}
-	e.svc.cfg.Resolver, e.svc.cfg.DomainFence, e.svc.cfg.Services = dns, &fakeFence{}, &deepSeams{}
+	e.svc.cfg.Resolver, e.svc.cfg.Services = dns, &deepSeams{}
 	box := e.detect(ipA)
 	if _, err := e.commit(box[0].ID); err != nil {
 		t.Fatal(err)
@@ -599,10 +479,10 @@ func TestContract_INV28_Deep_OpenVASOnTheDeepAddresses(t *testing.T) {
 	for _, p := range h.gvm.log.rows {
 		logged[p.IP] = true
 	}
-	if !logged[ipA] || logged[ipB] {
+	if !logged[ipA] || !logged[ipB] {
 		t.Fatalf("OpenVAS probe log %+v", h.gvm.log.rows)
 	}
-	if !hasLine(s, ipB+" (www.acme.example): "+notGBNoFence) || hasLine(s, notGBDomain) {
+	if hasLine(s, notGBDomain) {
 		t.Fatalf("not checked %q", notChecked(s))
 	}
 	if d := e.runDetail(e.ctx(), s.RunID); d.Status != corerun.Done { // a refusal of one address is a plain skip there, not a miss of the run
@@ -631,28 +511,10 @@ func TestContract_INV28_Deep_Candidates(t *testing.T) {
 	got, private := deepCandidates(hosts, "acme.example", nil, nil)
 	in := map[string]bool{}
 	for _, a := range got {
-		in[a.ip.String()] = a.inZone
+		in[a.ip.String()] = true
 	}
-	if len(got) != 2 || !in[ipC] || in[ipD] || private == 0 {
+	if len(got) != 2 || !in[ipC] || !in[ipD] || private == 0 {
 		t.Fatalf("candidates %+v, private %d", got, private)
-	}
-	if _, ok := in[ipD]; !ok {
-		t.Fatalf("candidates %+v", got)
-	}
-}
-
-// review r1 L7: the runner's "box" claim on an address that is not the box's, with no domain fence, sends nothing: the re-check refuses it.
-func TestContract_INV28_Deep_RunnerBoxClaimIsChecked(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.acceptTerms(d.dom.ID, false)
-	d.run.content.Hosts[1].IPs[0].Class = ClassBox // www on ipB, which is not the box's
-	s := d.scan()
-	if _, called := d.seams.call(ipB); called {
-		t.Fatal("ipB was scanned")
-	}
-	if deepOf(s, ipB).Deep != DeepRefused || !hasLine(s, ipB+" (api.acme.example, www.acme.example): not scanned at depth: "+deepNoFence) {
-		t.Fatalf("ipB = %+v; not checked %q", deepOf(s, ipB), notChecked(s))
 	}
 }
 
@@ -661,7 +523,6 @@ func TestContract_INV28_Deep_RunnerBoxClaimIsChecked(t *testing.T) {
 func TestContract_INV28_Deep_NmapDidNotRunKeepsPorts(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.seams.extra = []ServiceRow{{IP: ipB, Port: 8443, Name: "https", Product: "nginx"}}
 	s := d.scan()
@@ -687,80 +548,12 @@ func TestContract_INV28_Deep_NmapDidNotRunKeepsPorts(t *testing.T) {
 	}
 }
 
-// review r1 M3: an address the re-check refuses takes no place: with 3 always-refused addresses before 3 others, the 3 others are
-// scanned in each run.
-func TestContract_INV28_Deep_RefusedTakesNoPlace(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	d.acceptTerms(d.dom.ID, false)
-	ips := []string{"9.9.9.1", "9.9.9.2", "9.9.9.3", "9.9.9.4", "9.9.9.5", "9.9.9.6"}
-	var hosts []HostRow
-	for i, ip := range ips {
-		name := fmt.Sprintf("h%d.acme.example", i+1)
-		hosts = append(hosts, HostRow{Name: name, IP: ip, Source: "ct", IPs: []HostIP{{IP: ip, Family: "ipv4", Class: ClassPublic}}})
-		if i < 3 {
-			d.dns.point(name, ipD) // moved: refused at the re-check
-		} else {
-			d.dns.point(name, ip)
-		}
-	}
-	d.run.content = Content{Hosts: hosts, Ports: []PortRow{}}
-	for run := range 2 {
-		if run > 0 {
-			d.advance(ScanEvery + time.Minute)
-			d.seams.mu.Lock()
-			d.seams.services = nil
-			d.seams.mu.Unlock()
-		}
-		s := d.scan()
-		if got := d.seams.serviceIPs(); !slices.Equal(got, ips[3:]) {
-			t.Fatalf("run %d scanned %v", run, got)
-		}
-		for _, ip := range ips[:3] {
-			if a := deepOf(s, ip); a.Deep != DeepRefused || a.LastTried == "" {
-				t.Fatalf("run %d: %s = %+v", run, ip, a)
-			}
-		}
-	}
-}
-
-// review r2 M1: the CNAME rule fails closed: with the disruptive checks accepted, the box's own IP reached through a name whose CNAME
-// cannot be looked up right before the step (here every CNAME lookup fails, and the runner's row has no CNAME) gets none, and a line
-// says why. An address that is not the box's never gets them anyway.
-func TestContract_INV28_Deep_CNAMELookupFailsClosed(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	d.acceptTerms(d.dom.ID, true)
-	d.dns.mu.Lock()
-	d.dns.cnameErr = errors.New("timeout")
-	d.dns.mu.Unlock()
-	s := d.scan()
-	st, called := d.seams.call(ipB)
-	if !called || !st.Mode.Full || st.Mode.Disruptive {
-		t.Fatalf("ipB step = %+v (called %v)", st.Mode, called)
-	}
-	for _, c := range d.seams.templates {
-		if c.st.Mode.Disruptive {
-			t.Fatalf("templates with the disruptive checks: %+v", c)
-		}
-	}
-	if st, _ := d.seams.call(ipA); !st.Mode.Full || st.Mode.Disruptive {
-		t.Fatalf("ipA step = %+v", st.Mode)
-	}
-	if !hasLine(s, ipA+" (acme.example): the box could not confirm right before the scan that its name stays inside this domain (CNAME lookup)") {
-		t.Fatalf("not checked %q", notChecked(s))
-	}
-}
-
 // The "did not probe every port" keep-rule is per address. ipC's deep nmap does not finish (its "ports" Not checked line), so its port
 // 10022, found by an earlier deep scan, stays open as it was; ipB's deep nmap finished, so its 10022 that no longer answers is missed,
 // then closed by the next scan that misses it too.
 func TestContract_INV28_Deep_KeepRuleIsPerAddress(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.seams.extra = []ServiceRow{{IP: ipB, Port: 10022, Name: "ssh", Product: "OpenSSH"}, {IP: ipC, Port: 10022, Name: "ssh", Product: "OpenSSH"}}
 	d.scan()
@@ -788,9 +581,6 @@ func TestContract_INV28_Deep_KeepRuleIsPerAddress(t *testing.T) {
 	}
 }
 
-// allowGB is fakeGB whose host checks the domain fence and says yes.
-type allowGB struct{ *fakeGB }
-
 // OpenVAS on a domain whose deep scan found no open port on any address scans nothing: its step is skipped with why, never
 // "done" with an empty note.
 func TestContract_INV28_Deep_OpenVASWithNoOpenPortIsSkippedWithWhy(t *testing.T) {
@@ -799,7 +589,7 @@ func TestContract_INV28_Deep_OpenVASWithNoOpenPortIsSkippedWithWhy(t *testing.T)
 	e.terms = nil
 	e.enable()
 	dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{}}
-	e.svc.cfg.Resolver, e.svc.cfg.DomainFence, e.svc.cfg.Services = dns, &fakeFence{}, &deepSeams{none: true}
+	e.svc.cfg.Resolver, e.svc.cfg.Services = dns, &deepSeams{none: true}
 	box := e.detect(ipA)
 	if _, err := e.commit(box[0].ID); err != nil {
 		t.Fatal(err)
@@ -822,8 +612,6 @@ func TestContract_INV28_Deep_OpenVASWithNoOpenPortIsSkippedWithWhy(t *testing.T)
 	}
 }
 
-func (allowGB) CheckDomainIP(context.Context, DomainScope, netip.Addr, FenceCheck) error { return nil }
-
 // A domain's OpenVAS checks each address's own open ports; a Stop while the second address scans keeps the rows
 // the first one stored, with each address's state, and the run reads as stopped (the page shows those rows under that heading).
 func TestContract_INV28_Deep_OpenVASStoppedKeepsTheFinishedAddress(t *testing.T) {
@@ -831,9 +619,8 @@ func TestContract_INV28_Deep_OpenVASStoppedKeepsTheFinishedAddress(t *testing.T)
 	e, h := gbEnv(t)
 	e.terms = nil
 	e.enable()
-	e.svc.cfg.Greenbone = allowGB{h}
 	dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{"www.acme.example": {ipB}}}
-	e.svc.cfg.Resolver, e.svc.cfg.DomainFence = dns, &fakeFence{}
+	e.svc.cfg.Resolver = dns
 	e.svc.cfg.Services = &deepSeams{extra: []ServiceRow{{IP: ipB, Port: 8443, Name: "https", Product: "nginx"}}}
 	box := e.detect(ipA)
 	if _, err := e.commit(box[0].ID); err != nil {
@@ -879,56 +666,12 @@ func TestContract_INV28_Deep_OpenVASStoppedKeepsTheFinishedAddress(t *testing.T)
 	}
 }
 
-// The deep step of a child covered only by its parent (git.acme.example under the verified
-// acme.example, no record of its own) carries the parent's domain and the parent's box-bound token, so the executors' fence checks
-// the record that proves it; the step's name stays the child's.
-func TestContract_INV28_Deep_ACoveredChildUsesItsParentsDomain(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	fence := &fakeFence{}
-	d.svc.cfg.DomainFence = fence
-	child, err := d.svc.AddDomain(d.ctx(), "admin@acme.example", "git.acme.example")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := d.verify(child.ID); !r.Verified || !strings.Contains(r.Message, "Found the TXT record of acme.example on acme.example") {
-		t.Fatalf("covered child: %+v", r)
-	}
-	if _, err := d.commit(child.ID); err != nil {
-		t.Fatal(err)
-	}
-	d.acceptTerms(child.ID, false)
-	d.dns.point("git.acme.example", ipB)
-	fence.asked = nil
-	st := ScanTarget{ID: child.ID, Kind: KindDomain, Value: "git.acme.example", User: "admin@acme.example", Mode: ScanMode{Full: true}}
-	out, why, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB), []string{"git.acme.example"})
-	if err != nil || why != "" || out.Domain == nil {
-		t.Fatalf("deep gate: %+v %q %v", out, why, err)
-	}
-	if out.Domain.Domain != "acme.example" || out.Domain.Name != "git.acme.example" || out.Domain.Token != deepToken || strings.Join(fence.asked, ",") != "acme.example" {
-		t.Fatalf("scope %+v, fence asked %v", out.Domain, fence.asked)
-	}
-	// review r2 L6: the parent is deleted (and forgotten at the host) between the gate and the token, which lists it again: the step
-	// is refused and the parent's slot is given back once more
-	fence.onToken = func(string) {
-		fence.onToken = nil
-		if err := d.svc.Delete(context.WithoutCancel(d.ctx()), "admin@acme.example", d.dom.ID); err != nil {
-			t.Error(err)
-		}
-	}
-	out, why, err = d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB), []string{"git.acme.example"})
-	if err != nil || why != deepGone || out.Domain != nil || strings.Join(fence.forgot, ",") != "acme.example,acme.example" {
-		t.Fatalf("parent deleted meanwhile: %+v %q %v, forgot %v", out.Domain, why, err, fence.forgot)
-	}
-}
-
 // R1 of the observation model: inside a domain's deep scan, one address stops answering before its templates. The step of that
 // address checks it first, as the steps of an IP target do: the templates do not run on the port that stopped answering, and the
 // address's step ends partly done with why, never "done".
 func TestLiveness_ADomainAddressThatStopsAnsweringMakesItsStepIncomplete(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.svc.cfg.Liveness = &fakeAlive{up: func(_ int, ip netip.Addr, _ int) bool { return ip.String() != ipB }}
 	s := d.scan()
@@ -963,7 +706,6 @@ func TestLiveness_ADomainAddressThatStopsAnsweringMakesItsStepIncomplete(t *test
 func TestRunOutcome_ADomainAddressStepPartlyDoneMakesTheRunPartlyDone(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.seams.errFor = map[string]error{ipB: errors.New("nmap exited 1")}
 	s := d.scan()
@@ -990,7 +732,6 @@ func TestRunOutcome_ADomainAddressStepPartlyDoneMakesTheRunPartlyDone(t *testing
 func TestRunOutcome_AddressesLeftForTheNextScansKeepTheRunDone(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	var hosts []HostRow
 	for i, ip := range []string{"9.9.9.1", "9.9.9.2", "9.9.9.3", "9.9.9.4", "9.9.9.5"} {

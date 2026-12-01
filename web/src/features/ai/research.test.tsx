@@ -13,8 +13,8 @@ import { sessionStore } from '@/mocks/stores'
 import AiSettings from './AiSettings'
 
 const FORM = 'Research CVEs Vedette cannot decide'
-async function settings() {
-  sessionStore.set({ userId: 'u-admin' })
+async function settings(userId = 'u-admin') {
+  sessionStore.set({ userId })
   const qc = makeQueryClient()
   render(<QueryClientProvider client={qc}><MemoryRouter><AiSettings /></MemoryRouter><Toaster /></QueryClientProvider>)
   await waitFor(() => expect(qc.getQueryData(['me'])).toBeTruthy())
@@ -38,6 +38,25 @@ describe('ai: research settings', () => {
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ research_mode: 'thorough', research_share: 50, daily_reads: 300 })
+  })
+
+  it('keeps CVEs older than 24 months on the box\'s own data by default, saves the switch as research_old_box_only, and is read-only for a viewer', async () => {
+    const form = await settings()
+    const old = within(form).getByRole('switch', { name: "Research CVEs older than 24 months from Vedette's own data only" })
+    expect(old).toBeChecked()
+    expect(within(form).getByText(/No web search or page fetch for a CVE published more than 24 months ago/)).toBeInTheDocument()
+    const bodies = captured()
+    await userEvent.click(old)
+    await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ research_old_box_only: false })
+  })
+
+  it('shows the old-CVE switch to a viewer without letting them change it', async () => {
+    const form = await settings('u-view')
+    const old = within(form).getByRole('switch', { name: "Research CVEs older than 24 months from Vedette's own data only" })
+    expect(old).toBeChecked()
+    expect(old).toBeDisabled()
   })
 
   it('refuses a share outside 1 to 100 and a daily limit outside 1 to 5,000 without calling the box', async () => {

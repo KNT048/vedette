@@ -819,3 +819,74 @@ func TestResearch_AutomaticKeepsToItsShareOfTheHour(t *testing.T) {
 		t.Errorf("an hour later the automatic research is still refused: %v", err)
 	}
 }
+
+// A CVE published more than 24 months ago is researched from the box's own digest and excerpts only while the setting holds (on by
+// default): no web tools in any request and no call with them, even when the excerpts name nothing, the answer is unsure or it rests
+// on a later line's release date; the answer stays as the data supports it and the note says why. A recent CVE goes to the web as
+// before, and with the setting off (audited, shown to every role) an old CVE does too.
+func TestResearch_AnOldCVEStaysOnTheBoxsOwnData(t *testing.T) {
+	a := researchSetup(t, ai.ResearchBalanced, true)
+	var reqs []provider.Request
+	answer := verdict("unsure", "low", "")
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: answer, Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+	}
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["research_old_box_only"] != true {
+		t.Fatalf("research_old_box_only %v, want on by default", m["research_old_box_only"])
+	}
+	old, recent := researchReq, researchReq // no excerpts and no vendor rows: today the web at once
+	old.Published = a.clock.Now().AddDate(-3, 0, 0)
+	recent.Published = a.clock.Now().AddDate(0, -6, 0)
+	later := verdict("unsure", "low", "")
+	later = strings.Replace(later, `"ground":""`, `"ground":"released_after_fix"`, 1)
+	for _, v := range []string{verdict("unsure", "low", ""), later} {
+		reqs, answer = nil, v
+		ans, err := a.svc.Research(a.ctx(), "it@acme.example", old)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reqs) == 0 || ans.Fallback || ans.Verdict != "unsure" || !strings.Contains(ans.Note, "24 months") {
+			t.Fatalf("old CVE: %d calls fallback %v verdict %q note %q", len(reqs), ans.Fallback, ans.Verdict, ans.Note)
+		}
+		for i, r := range reqs {
+			if r.Web != nil || len(r.Tools) != 0 {
+				t.Errorf("old CVE, request %d offered web tools %+v or tools %v", i, r.Web, r.Tools)
+			}
+		}
+		for _, st := range ans.Steps {
+			if st.Web != "none" {
+				t.Errorf("old CVE step %+v went to the web", st)
+			}
+		}
+	}
+	reqs, answer = nil, verdict("unsure", "low", "")
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", recent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ans.Fallback || !slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }) || strings.Contains(ans.Note, "24 months") {
+		t.Errorf("recent CVE: fallback %v, %d calls: want the web as before", ans.Fallback, len(reqs))
+	}
+	a.want("PUT", "/ai/config", "viewer", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_old_box_only":false}`, 403, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_old_box_only":false}`, 200, "")
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["research_old_box_only"] != false {
+		t.Errorf("research_old_box_only %v after turning it off", m["research_old_box_only"])
+	}
+	rows := a.auditRows()
+	if last := rows[len(rows)-1]; !strings.Contains(last, "research_old_box_only=false") {
+		t.Errorf("the change is not audited: %q", last)
+	}
+	reqs = nil
+	if ans, err = a.svc.Research(a.ctx(), "it@acme.example", old); err != nil {
+		t.Fatal(err)
+	}
+	if !ans.Fallback || !slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }) {
+		t.Errorf("setting off, old CVE: fallback %v: want the web as before", ans.Fallback)
+	}
+	// a request that does not name the setting leaves it as saved
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true}`, 200, "")
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["research_old_box_only"] != false {
+		t.Errorf("a save without the field changed it: %v", m["research_old_box_only"])
+	}
+}

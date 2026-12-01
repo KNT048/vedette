@@ -578,7 +578,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   its research** (`checkCVE`, `sharePages`): the pages a line's research read (`ResearchAnswer.Read`, at most 8 per vendor) join the pages of the
   CVE's next lines of that vendor's products (excerpts cut from them, a vendor's page marked, the quote checked against them), and once a
   line's research went to the web the next ones are `Researched` and do not search and fetch the same sources again; a person's
-  Research deeper still may (`TestResearch_TheLinesOfOneCVEShareItsWebResearch`). The research detail
+  Research deeper still may (`TestResearch_TheLinesOfOneCVEShareItsWebResearch`). **Old CVEs** (research version 5): the request carries the
+  CVE's publication day (`ResearchRequest.Published`), and a CVE published before `ReadBudget.OldBefore` (the AI setting, 24 months) is
+  researched from the box's own data only (ai INV-6e). A line whose standing reading rests on a version-4 research that went to the web
+  is due once more (`webBeforeOldRule`): researched again from the box's data when its CVE is that old, else its research version moves
+  on with no call (`TestResearch_AnOldCVEsWebResearchIsRedoneOnceFromTheBoxsData`). The research detail
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's

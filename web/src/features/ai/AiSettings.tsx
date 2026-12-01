@@ -111,7 +111,7 @@ function ProfilesTab({ cfg }: { cfg: AiConfigView }) {
       <QueryState query={assign}>{(a) => <AssignSection profiles={profiles.data?.items ?? []} assign={a} />}</QueryState>
       <TierForm key={`${cfg.tier}|${cfg.monthly_budget}|${cfg.redact_pii}`} cfg={cfg} />
       <SafetyLimits key={`${cfg.run_limit}|${cfg.conversation_limit}|${cfg.repeat_limit}|${cfg.hourly_limit}`} cfg={cfg} />
-      <ResearchForm key={`${cfg.auto_read}|${cfg.daily_reads}|${cfg.research_mode}|${cfg.research_share}`} cfg={cfg} />
+      <ResearchForm key={`${cfg.auto_read}|${cfg.daily_reads}|${cfg.research_mode}|${cfg.research_share}|${cfg.research_old_box_only}`} cfg={cfg} />
       <AskConnectionsSection />
       <RetentionForm />
     </>

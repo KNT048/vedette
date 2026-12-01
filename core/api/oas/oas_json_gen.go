@@ -2326,6 +2326,10 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 		s.ResearchMode.Encode(e)
 	}
 	{
+		e.FieldStart("research_old_box_only")
+		e.Bool(s.ResearchOldBoxOnly)
+	}
+	{
 		e.FieldStart("research_share")
 		e.Int(s.ResearchShare)
 	}
@@ -2347,7 +2351,7 @@ func (s *AiGetAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAiGetAiConfigOK = [21]string{
+var jsonFieldsNameOfAiGetAiConfigOK = [22]string{
 	0:  "auto_read",
 	1:  "configured",
 	2:  "conversation_limit",
@@ -2364,11 +2368,12 @@ var jsonFieldsNameOfAiGetAiConfigOK = [21]string{
 	13: "repeat_limit",
 	14: "research_estimates",
 	15: "research_mode",
-	16: "research_share",
-	17: "research_used_month",
-	18: "run_limit",
-	19: "tier",
-	20: "tier_estimates",
+	16: "research_old_box_only",
+	17: "research_share",
+	18: "research_used_month",
+	19: "run_limit",
+	20: "tier",
+	21: "tier_estimates",
 }
 
 // Decode decodes AiGetAiConfigOK from json.
@@ -2556,8 +2561,20 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"research_mode\"")
 			}
-		case "research_share":
+		case "research_old_box_only":
 			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.ResearchOldBoxOnly = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"research_old_box_only\"")
+			}
+		case "research_share":
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchShare = int(v)
@@ -2569,7 +2586,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_share\"")
 			}
 		case "research_used_month":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchUsedMonth = int(v)
@@ -2581,7 +2598,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_used_month\"")
 			}
 		case "run_limit":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.RunLimit.Decode(d); err != nil {
 					return err
@@ -2591,7 +2608,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"run_limit\"")
 			}
 		case "tier":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.Tier.Decode(d); err != nil {
 					return err
@@ -2601,7 +2618,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tier\"")
 			}
 		case "tier_estimates":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				if err := s.TierEstimates.Decode(d); err != nil {
 					return err
@@ -2622,7 +2639,7 @@ func (s *AiGetAiConfigOK) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -22113,6 +22130,10 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 		s.ResearchMode.Encode(e)
 	}
 	{
+		e.FieldStart("research_old_box_only")
+		e.Bool(s.ResearchOldBoxOnly)
+	}
+	{
 		e.FieldStart("research_share")
 		e.Int(s.ResearchShare)
 	}
@@ -22134,7 +22155,7 @@ func (s *AiPutAiConfigOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAiPutAiConfigOK = [21]string{
+var jsonFieldsNameOfAiPutAiConfigOK = [22]string{
 	0:  "auto_read",
 	1:  "configured",
 	2:  "conversation_limit",
@@ -22151,11 +22172,12 @@ var jsonFieldsNameOfAiPutAiConfigOK = [21]string{
 	13: "repeat_limit",
 	14: "research_estimates",
 	15: "research_mode",
-	16: "research_share",
-	17: "research_used_month",
-	18: "run_limit",
-	19: "tier",
-	20: "tier_estimates",
+	16: "research_old_box_only",
+	17: "research_share",
+	18: "research_used_month",
+	19: "run_limit",
+	20: "tier",
+	21: "tier_estimates",
 }
 
 // Decode decodes AiPutAiConfigOK from json.
@@ -22343,8 +22365,20 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"research_mode\"")
 			}
-		case "research_share":
+		case "research_old_box_only":
 			requiredBitSet[2] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.ResearchOldBoxOnly = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"research_old_box_only\"")
+			}
+		case "research_share":
+			requiredBitSet[2] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchShare = int(v)
@@ -22356,7 +22390,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_share\"")
 			}
 		case "research_used_month":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.ResearchUsedMonth = int(v)
@@ -22368,7 +22402,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"research_used_month\"")
 			}
 		case "run_limit":
-			requiredBitSet[2] |= 1 << 2
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				if err := s.RunLimit.Decode(d); err != nil {
 					return err
@@ -22378,7 +22412,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"run_limit\"")
 			}
 		case "tier":
-			requiredBitSet[2] |= 1 << 3
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.Tier.Decode(d); err != nil {
 					return err
@@ -22388,7 +22422,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"tier\"")
 			}
 		case "tier_estimates":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				if err := s.TierEstimates.Decode(d); err != nil {
 					return err
@@ -22409,7 +22443,7 @@ func (s *AiPutAiConfigOK) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b11111111,
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -23000,6 +23034,12 @@ func (s *AiPutAiConfigReq) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ResearchOldBoxOnly.Set {
+			e.FieldStart("research_old_box_only")
+			s.ResearchOldBoxOnly.Encode(e)
+		}
+	}
+	{
 		if s.ResearchShare.Set {
 			e.FieldStart("research_share")
 			s.ResearchShare.Encode(e)
@@ -23017,7 +23057,7 @@ func (s *AiPutAiConfigReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAiPutAiConfigReq = [11]string{
+var jsonFieldsNameOfAiPutAiConfigReq = [12]string{
 	0:  "auto_read",
 	1:  "conversation_limit",
 	2:  "daily_reads",
@@ -23026,9 +23066,10 @@ var jsonFieldsNameOfAiPutAiConfigReq = [11]string{
 	5:  "redact_pii",
 	6:  "repeat_limit",
 	7:  "research_mode",
-	8:  "research_share",
-	9:  "run_limit",
-	10: "tier",
+	8:  "research_old_box_only",
+	9:  "research_share",
+	10: "run_limit",
+	11: "tier",
 }
 
 // Decode decodes AiPutAiConfigReq from json.
@@ -23122,6 +23163,16 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"research_mode\"")
 			}
+		case "research_old_box_only":
+			if err := func() error {
+				s.ResearchOldBoxOnly.Reset()
+				if err := s.ResearchOldBoxOnly.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"research_old_box_only\"")
+			}
 		case "research_share":
 			if err := func() error {
 				s.ResearchShare.Reset()
@@ -23143,7 +23194,7 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"run_limit\"")
 			}
 		case "tier":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Tier.Decode(d); err != nil {
 					return err
@@ -23163,7 +23214,7 @@ func (s *AiPutAiConfigReq) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b00110000,
-		0b00000100,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

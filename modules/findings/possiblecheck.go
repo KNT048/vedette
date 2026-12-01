@@ -62,6 +62,9 @@ type ReadBudget struct {
 	Reached bool // today's reads, or this month's tokens for background jobs, are used up
 	// ResearchReached: the research share of this month's budget is used up (the research waits; the cause is ai_budget)
 	ResearchReached bool
+	// OldBefore: a CVE published before it is researched from the box's own data only, never on the web (the AI setting; zero: none
+	// is). A line of such a CVE whose research by an earlier version went to the web is researched once more under the rule.
+	OldBefore time.Time
 }
 
 // CheckStop is a Propose error that stops the whole check (the AI unavailable, this month's budget reached): Reason is the sentence
@@ -925,10 +928,10 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		group := job.units
 		res := s.checkCVE(ctx, group, job.actor, &streak)
 		failed, checks, readings := res.failed, res.checks, res.readings
-		if len(checks) > 0 || len(readings) > 0 || len(res.seen) > 0 || len(res.rehash) > 0 {
+		if len(checks) > 0 || len(readings) > 0 || len(res.seen) > 0 || len(res.rehash) > 0 || len(res.promote) > 0 {
 			// stored even when the box is shutting down: the answer was paid for
 			wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), eventWriteTimeout)
-			err := s.storeChecks(wctx, checks, readings, res.seen, res.rehash)
+			err := s.storeChecks(wctx, checks, readings, res.seen, res.rehash, res.promote)
 			cancel()
 			if err != nil {
 				s.cfg.Log.WarnContext(ctx, "findings: storing checks of possible findings failed", "cve", group[0].cve, "error", err)
@@ -1068,6 +1071,9 @@ type cveCheck struct {
 	failed   int
 	left     int // units not started or cut short because the box is stopping (due again, not failed)
 	stop     string
+	// promote are readings that stand whose web research predates the old-CVE rule but whose CVE the rule does not cover now (recent,
+	// or the setting off): their research version moves on, so the line is not looked at again for it
+	promote []string
 	// stopAfter is when the AI can be asked again after the stop (CheckStop.RetryAfter); 0 when the stop does not say
 	stopAfter time.Duration
 }
@@ -1159,6 +1165,13 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 	// still may).
 	shared := map[string][]FetchedPage{} // by vendor: the pages the research read for an earlier line
 	webRead := map[string]bool{}         // by vendor: an earlier line's research went to the web
+	// an old CVE researched from the box's own data only: a line an earlier research version read on the web is researched once again
+	// under that rule (researchReader 5), from the box's data alone
+	var boxOnly bool
+	if !rec.Published.IsZero() {
+		before := s.cfg.Checker.Budget(ctx).OldBefore
+		boxOnly = !before.IsZero() && rec.Published.Before(before)
+	}
 	asks := lines[:0]
 	for _, l := range lines {
 		id := l.units[0].id
@@ -1167,7 +1180,11 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		st := l.last
 		unsureAgain := st != nil && st.RejectedBy == "" && st.Status == StatementUnsure && st.Research == nil && now.Sub(st.AskedAt) >= statementRecheck
-		if st != nil && !unsureAgain && !l.units[0].deeper && !st.toResearch() {
+		redoOld := boxOnly && st != nil && st.webBeforeOldRule()
+		if st != nil && st.webBeforeOldRule() && !boxOnly {
+			res.promote = append(res.promote, st.Key)
+		}
+		if st != nil && !unsureAgain && !l.units[0].deeper && !st.toResearch() && !redoOld {
 			sameRecord := st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))
 			switch {
 			case sameRecord && st.Research != nil && !onPages(st, okPages):
@@ -1233,7 +1250,8 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		req := ResearchRequest{CVE: cve, Description: recordText(CVERecordText{Description: rec.Description, Solution: rec.Solution}, nil), Rows: rows, Item: item,
 			Pages: linePages, Digest: researchDigest(cve, rec, rows), Platforms: platformsOf(views), Deeper: l.units[0].deeper,
 			Excerpts: researchExcerpts(cve, rec, linePages, id.Product), VendorRows: slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return r.VendorCNA }),
-			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor] && !l.units[0].deeper}
+			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor] && !l.units[0].deeper,
+			Published: rec.Published}
 		ans, err := s.cfg.Checker.Research(ctx, actor, req)
 		if err != nil {
 			n := 0
@@ -1761,7 +1779,7 @@ const (
 
 // storeChecks stores the checks and readings of one CVE in one write: a key checked meanwhile keeps its first check; a reading found
 // unchanged by a new fetch (seen) is touched.
-func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineStatement, seen []string, moved []rehash) error {
+func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineStatement, seen []string, moved []rehash, promote []string) error {
 	now := s.now()
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		for _, c := range cs {
@@ -1788,6 +1806,11 @@ func (s *Service) storeChecks(ctx context.Context, cs []Check, readings []LineSt
 		for _, k := range seen {
 			if err := touchStatement(ctx, tx, k, now); err != nil {
 				return err
+			}
+		}
+		for _, k := range promote {
+			if _, err := tx.ExecContext(ctx, `UPDATE fnd_line_research SET detail = json_set(detail, '$.reader', ?) WHERE statement_key = ?`, researchReader, k); err != nil {
+				return fmt.Errorf("findings: moving a research to the current version: %w", err)
 			}
 		}
 		return nil

@@ -1009,6 +1009,10 @@ type AiGetAiConfigOK struct {
 	// answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the
 	// strong profile only.
 	ResearchMode AiGetAiConfigOKResearchMode `json:"research_mode"`
+	// A CVE published more than 24 months ago is researched from the box's own data only (its record
+	// digest and the excerpts of the pages it read), never with web search or fetch; an answer that data
+	// cannot support stays undecided. Default true; false: every CVE may use the web.
+	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
 	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
 	// is no share: the automatic research is held by daily_reads only.
@@ -1101,6 +1105,11 @@ func (s *AiGetAiConfigOK) GetResearchEstimates() AiGetAiConfigOKResearchEstimate
 // GetResearchMode returns the value of ResearchMode.
 func (s *AiGetAiConfigOK) GetResearchMode() AiGetAiConfigOKResearchMode {
 	return s.ResearchMode
+}
+
+// GetResearchOldBoxOnly returns the value of ResearchOldBoxOnly.
+func (s *AiGetAiConfigOK) GetResearchOldBoxOnly() bool {
+	return s.ResearchOldBoxOnly
 }
 
 // GetResearchShare returns the value of ResearchShare.
@@ -1206,6 +1215,11 @@ func (s *AiGetAiConfigOK) SetResearchEstimates(val AiGetAiConfigOKResearchEstima
 // SetResearchMode sets the value of ResearchMode.
 func (s *AiGetAiConfigOK) SetResearchMode(val AiGetAiConfigOKResearchMode) {
 	s.ResearchMode = val
+}
+
+// SetResearchOldBoxOnly sets the value of ResearchOldBoxOnly.
+func (s *AiGetAiConfigOK) SetResearchOldBoxOnly(val bool) {
+	s.ResearchOldBoxOnly = val
 }
 
 // SetResearchShare sets the value of ResearchShare.
@@ -10330,6 +10344,10 @@ type AiPutAiConfigOK struct {
 	// answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the
 	// strong profile only.
 	ResearchMode AiPutAiConfigOKResearchMode `json:"research_mode"`
+	// A CVE published more than 24 months ago is researched from the box's own data only (its record
+	// digest and the excerpts of the pages it read), never with web search or fetch; an answer that data
+	// cannot support stays undecided. Default true; false: every CVE may use the web.
+	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
 	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
 	// is no share: the automatic research is held by daily_reads only.
@@ -10422,6 +10440,11 @@ func (s *AiPutAiConfigOK) GetResearchEstimates() AiPutAiConfigOKResearchEstimate
 // GetResearchMode returns the value of ResearchMode.
 func (s *AiPutAiConfigOK) GetResearchMode() AiPutAiConfigOKResearchMode {
 	return s.ResearchMode
+}
+
+// GetResearchOldBoxOnly returns the value of ResearchOldBoxOnly.
+func (s *AiPutAiConfigOK) GetResearchOldBoxOnly() bool {
+	return s.ResearchOldBoxOnly
 }
 
 // GetResearchShare returns the value of ResearchShare.
@@ -10527,6 +10550,11 @@ func (s *AiPutAiConfigOK) SetResearchEstimates(val AiPutAiConfigOKResearchEstima
 // SetResearchMode sets the value of ResearchMode.
 func (s *AiPutAiConfigOK) SetResearchMode(val AiPutAiConfigOKResearchMode) {
 	s.ResearchMode = val
+}
+
+// SetResearchOldBoxOnly sets the value of ResearchOldBoxOnly.
+func (s *AiPutAiConfigOK) SetResearchOldBoxOnly(val bool) {
+	s.ResearchOldBoxOnly = val
 }
 
 // SetResearchShare sets the value of ResearchShare.
@@ -10771,6 +10799,8 @@ type AiPutAiConfigReq struct {
 	// Absent: unchanged.
 	ResearchMode OptAiPutAiConfigReqResearchMode `json:"research_mode"`
 	// Absent: unchanged.
+	ResearchOldBoxOnly OptBool `json:"research_old_box_only"`
+	// Absent: unchanged.
 	ResearchShare OptInt `json:"research_share"`
 	// Absent: unchanged; null: off.
 	RunLimit OptNilInt            `json:"run_limit"`
@@ -10815,6 +10845,11 @@ func (s *AiPutAiConfigReq) GetRepeatLimit() OptNilInt {
 // GetResearchMode returns the value of ResearchMode.
 func (s *AiPutAiConfigReq) GetResearchMode() OptAiPutAiConfigReqResearchMode {
 	return s.ResearchMode
+}
+
+// GetResearchOldBoxOnly returns the value of ResearchOldBoxOnly.
+func (s *AiPutAiConfigReq) GetResearchOldBoxOnly() OptBool {
+	return s.ResearchOldBoxOnly
 }
 
 // GetResearchShare returns the value of ResearchShare.
@@ -10870,6 +10905,11 @@ func (s *AiPutAiConfigReq) SetRepeatLimit(val OptNilInt) {
 // SetResearchMode sets the value of ResearchMode.
 func (s *AiPutAiConfigReq) SetResearchMode(val OptAiPutAiConfigReqResearchMode) {
 	s.ResearchMode = val
+}
+
+// SetResearchOldBoxOnly sets the value of ResearchOldBoxOnly.
+func (s *AiPutAiConfigReq) SetResearchOldBoxOnly(val OptBool) {
+	s.ResearchOldBoxOnly = val
 }
 
 // SetResearchShare sets the value of ResearchShare.

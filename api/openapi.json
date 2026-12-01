@@ -1511,6 +1511,10 @@
                       ],
                       "description": "How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only; balanced (default) = the quick profile, then the strong profile (the job's fallback) when the quick answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the strong profile only"
                     },
+                    "research_old_box_only": {
+                      "type": "boolean",
+                      "description": "A CVE published more than 24 months ago is researched from the box's own data only (its record digest and the excerpts of the pages it read), never with web search or fetch; an answer that data cannot support stays undecided. Default true; false: every CVE may use the web"
+                    },
                     "research_share": {
                       "type": "integer",
                       "minimum": 1,
@@ -1667,6 +1671,7 @@
                     "daily_reads",
                     "reads_today",
                     "research_mode",
+                    "research_old_box_only",
                     "research_share",
                     "run_limit",
                     "repeat_limit",
@@ -1759,6 +1764,10 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 100
+                  },
+                  "research_old_box_only": {
+                    "description": "Absent: unchanged",
+                    "type": "boolean"
                   },
                   "run_limit": {
                     "description": "Absent: unchanged; null: off",
@@ -1953,6 +1962,10 @@
                       ],
                       "description": "How the research of a CVE Vedette cannot decide escalates: economy = the quick profile only; balanced (default) = the quick profile, then the strong profile (the job's fallback) when the quick answer is unsure, of low confidence, or rests on a quote the box could not find; thorough = the strong profile only"
                     },
+                    "research_old_box_only": {
+                      "type": "boolean",
+                      "description": "A CVE published more than 24 months ago is researched from the box's own data only (its record digest and the excerpts of the pages it read), never with web search or fetch; an answer that data cannot support stays undecided. Default true; false: every CVE may use the web"
+                    },
                     "research_share": {
                       "type": "integer",
                       "minimum": 1,
@@ -2109,6 +2122,7 @@
                     "daily_reads",
                     "reads_today",
                     "research_mode",
+                    "research_old_box_only",
                     "research_share",
                     "run_limit",
                     "repeat_limit",

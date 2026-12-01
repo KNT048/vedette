@@ -218,6 +218,8 @@
       "info": "The box fetches the public advisory pages itself and sends the AI only the CVE, its public record, the product's vendor, name, version, release line and edition, and the page text (the record alone when no page can be read): never device names, addresses or users. The AI answers what the vendor states for the release line with the sentence it relied on; Vedette uses the answer only when it finds that sentence on the page. Affected opens a finding labelled \"Read by AI\" that you can reject; not affected is only a proposal you confirm or reject. To identify software, the AI receives the program's publisher, display name (with the names of your devices and accounts removed) and version, and up to 20 candidate products; a choice only opens findings, labelled \"Identified by AI\", and Not this product undoes it on every device.",
       "switch": "Research by itself after each match",
       "switchHint": "Off: only Research deeper or Check with AI on a possible finding researches it, and software no standard data names stays unidentified.",
+      "oldBoxOnly": "Research CVEs older than 24 months from Vedette's own data only",
+      "oldBoxOnlyHint": "No web search or page fetch for a CVE published more than 24 months ago: the AI reads only the CVE record and the vendor pages Vedette already read, and a CVE that data cannot decide stays Not decided for you to check. Old advisory pages are large and used most of the research tokens. Off: old CVEs may use the web like recent ones.",
       "mode": "How thorough",
       "modes": {
         "economy": {

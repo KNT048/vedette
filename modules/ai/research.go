@@ -118,6 +118,11 @@ type ResearchRequest struct {
 	VendorRows, VendorPage bool
 	// Deeper is a person's "Research deeper": the strong layer now, whatever the mode.
 	Deeper bool
+	// Published is the day the CVE was published (zero when unknown): a CVE published before ResearchBoxOnlyBefore is researched from
+	// the digest and the excerpts only.
+	Published time.Time
+	// boxOnly is set by Research for such a CVE: no web tools, no call with them (needsWeb).
+	boxOnly bool
 	// Researched: another release line's research of this CVE went to the web already, and the pages it read are among Pages (findings
 	// shares them): this research does not search and fetch the same sources again, unless its answer rests on the line's own first
 	// release date (needsWeb).
@@ -218,6 +223,9 @@ type ResearchAnswer struct {
 // vendor was read, or the answer says the installed line came after every stated fix and the data holds no dated sentence of the line's
 // first release (the vendor's list is read; the line's release history is only on the web).
 func needsWeb(req ResearchRequest, v ResearchVerdict, releaseCheck string) bool {
+	if req.boxOnly { // an old CVE while the setting holds: the box's own data only, an answer it cannot support stays unsure
+		return false
+	}
 	if v.Ground == GroundReleasedAfterFix && v.Verdict != "affected" && !QuoteChecked(releaseCheck) {
 		return true
 	}
@@ -359,13 +367,17 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 		mode = "deeper"
 	}
 	ans := ResearchAnswer{Mode: mode}
+	if before := s.ResearchBoxOnlyBefore(); !before.IsZero() && !req.Published.IsZero() && req.Published.Before(before) {
+		req.boxOnly = true
+		ans.Note = "The CVE was published more than 24 months ago, so it was researched from the box's own data only, with no web search or fetch (Settings, AI assistant)."
+	}
 	_, hasStrong := s.router.SlotProfile(JobResearchCVEs, true)
 	first := LayerQuick
 	if mode == ResearchThorough || mode == "deeper" {
 		first = LayerStrong
 		if !hasStrong {
 			first = LayerQuick
-			ans.Note = "The strong layer needs a second AI profile in Job routing (Research CVEs); the first profile answered."
+			ans.Note = strings.TrimSpace(ans.Note + " " + "The strong layer needs a second AI profile in Job routing (Research CVEs); the first profile answered.")
 		}
 	}
 	v, step, text, err := s.researchLayers(ctx, actor, req, mode, first, &ans)
@@ -375,7 +387,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	ans.take(v, step, text)
 	if mode == ResearchBalanced && needsStrong(v, step.QuoteCheck, step.ReleaseCheck) {
 		if !hasStrong {
-			ans.Note = "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI profile in Job routing (Research CVEs)."
+			ans.Note = strings.TrimSpace(ans.Note + " " + "The quick answer was not good enough to stand alone; escalating to a strong model needs a second AI profile in Job routing (Research CVEs).")
 			return ans, nil
 		}
 		v2, step2, text2, err := s.researchLayers(ctx, actor, req, mode, LayerStrong, &ans)
@@ -1071,6 +1083,20 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 			number(share), number(cfg.MonthlyBudget), s.renewDay())).With("retry_after", wait)
 	}
 	return nil
+}
+
+// researchOldMonths is the age past which a CVE is researched from the box's own data only (Settings.ResearchOldWeb off). On a test box
+// the lines of such CVEs took 5.50M of 7.95M research tokens, 5.22M of it through the web (old advisory pages of 200,000 to 450,000
+// tokens a call), for one decision the box's data could not give.
+const researchOldMonths = 24
+
+// ResearchBoxOnlyBefore is the publication day before which a CVE is researched from the box's own digest and excerpts only, with no
+// web tools; zero when the setting lets every CVE use them.
+func (s *Service) ResearchBoxOnlyBefore() time.Time {
+	if s.snap.Load().cfg.ResearchOldWeb {
+		return time.Time{}
+	}
+	return s.cfg.Clock().AddDate(0, -researchOldMonths, 0)
 }
 
 // researchHourShare is the percent of the hourly limit (Settings.HourlyLimit) the automatic research may use in any hour. After a

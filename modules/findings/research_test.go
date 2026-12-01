@@ -798,3 +798,54 @@ func TestResearch_TheLinesOfOneCVEShareItsWebResearch(t *testing.T) {
 		t.Errorf("no excerpt cut from the shared page: %+v", two.Excerpts)
 	}
 }
+
+// Research version 5: a CVE published before the AI setting's day (more than 24 months ago, ReadBudget.OldBefore) is researched from
+// the box's own data only. A line of such a CVE whose earlier research went to the web and still stands as a possible CVE is researched
+// once more under that rule, with the CVE's publication day in the request; the same line of a recent CVE, or with the setting off, is
+// not researched again, and a version-4 unsure research of any CVE is not redone by the version change alone.
+func TestResearch_AnOldCVEsWebResearchIsRedoneOnceFromTheBoxsData(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name      string
+		age       time.Duration
+		settingOn bool
+		want      int
+	}{
+		{"old CVE, setting on", 3 * 365 * 24 * time.Hour, true, 2},
+		{"recent CVE, setting on", 100 * 24 * time.Hour, true, 1},
+		{"old CVE, setting off", 3 * 365 * 24 * time.Hour, false, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, fc := quillWorld(t, "115.9.0")
+			rec := fc.records[cveQuill]
+			rec.Published = e.svc.now().Add(-c.age)
+			fc.records[cveQuill] = rec
+			if c.settingOn {
+				fc.budget.OldBefore = e.svc.now().AddDate(-2, 0, 0)
+			}
+			web := quillResearch(StatementUnsure, QuoteNone, "", "")
+			web.Fallback = true
+			fc.answers = map[string]ResearchAnswer{cveQuill + "|115.9.0": web}
+			runCheck(t, e)
+			if len(fc.research) != 1 || !fc.research[0].Published.Equal(rec.Published) {
+				t.Fatalf("%d researches, published %v", len(fc.research), fc.research)
+			}
+			if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+				_, err := tx.ExecContext(t.Context(), `UPDATE fnd_line_research SET detail = json_set(detail, '$.reader', 4)`)
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			runCheck(t, e)
+			runCheck(t, e)
+			if len(fc.research) != c.want {
+				t.Errorf("%d researches, want %d", len(fc.research), c.want)
+			}
+			// looked at once: the line's research is of the current version now, redone or moved on with no call
+			if n := e.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.reader') = 4`); n != 0 {
+				t.Errorf("%d researches still of version 4", n)
+			}
+		})
+	}
+}

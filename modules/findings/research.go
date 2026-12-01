@@ -44,6 +44,8 @@ type ResearchRequest struct {
 	// rows its writer, the vendor, states; VendorPage: a page of the vendor was read.
 	Excerpts               []Excerpt
 	VendorRows, VendorPage bool
+	// Published is the day the CVE was published (zero when unknown): the research of an old CVE may keep to the box's own data.
+	Published time.Time
 	// Researched: an earlier line's research of this CVE (a product of the same vendor) went to the web, and the pages it read are among
 	// Pages: this one does not search and fetch the same sources again (checkCVE).
 	Researched bool
@@ -152,7 +154,10 @@ type ResearchFetch struct {
 // 3: http references read as https, no web for a vendor-written record, the shown name with the version.
 // 4: a line first released after every stated fix may be proposed not affected (releasedAfterFix); a reading of 3 that opened nothing
 // is researched once more (toResearch), one that opened a finding stays.
-const researchReader = 4
+// 5: a CVE published more than 24 months ago is researched from the box's own data only (the AI setting, ReadBudget.OldBefore); a line
+// of such a CVE whose earlier research went to the web and still stands as a possible CVE is researched once more under that rule
+// (checkCVE); no other line is researched again for this version.
+const researchReader = 5
 
 // The quote checks of a research (fnd_line_research.quote_check).
 const (

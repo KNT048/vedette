@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,6 +27,18 @@ func pyCSAF(host, version, status string) string {
 // page this box cannot read.
 func pyDocBox(t *testing.T, version, url, doc string) (*env, *fakeChecker) {
 	t.Helper()
+	var pages []FetchedPage
+	if doc != "" {
+		pages = []FetchedPage{{URL: url, Status: "ok", Text: doc, JSON: true}}
+	}
+	return pyBox(t, version, pages, func(it *communityfeed.FeedItem) { it.URL = url })
+}
+
+// pyBox is that workstation with the pages the box can fetch, and one item per change (each a valid shared item about Python's 3.12
+// line, fixed in 3.12.5, changed so). The CVE record references python.example, python-security.example, security.python.example and
+// python.example.evil.example.
+func pyBox(t *testing.T, version string, pages []FetchedPage, changes ...func(*communityfeed.FeedItem)) (*env, *fakeChecker) {
+	t.Helper()
 	e := newEnv(t)
 	sw := Software{ID: "s-py", Display: "Python " + version, Vendor: "Python", Product: "Python", Version: version, Source: "agent"}
 	e.inv.assets = map[string]AssetView{"pc-01": {ID: "pc-01", Hostname: ptr("pc-01"), IP: "192.0.2.10", Kind: "workstation", Approved: true}}
@@ -36,20 +49,24 @@ func pyDocBox(t *testing.T, version, url, doc string) (*env, *fakeChecker) {
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	fc := &fakeChecker{budget: ReadBudget{Auto: true}, pages: map[string][]FetchedPage{},
+	fc := &fakeChecker{budget: ReadBudget{Auto: true}, pages: map[string][]FetchedPage{"elsewhere": pages},
 		records: map[string]CVERecordText{cveQuill: {Description: "A flaw in the tarfile module of Python.", Stamp: "stamp-1", Modified: quillModified,
-			Refs: []RefLink{{URL: "https://python.example/security/"}, {URL: "https://python-security.example/notes/"}}}}}
-	if doc != "" {
-		fc.pages["elsewhere"] = []FetchedPage{{URL: url, Status: "ok", Text: doc, JSON: true}}
-	}
+			Refs: []RefLink{{URL: "https://python.example/security/"}, {URL: "https://python-security.example/notes/"},
+				{URL: "https://security.python.example/advisories/"}, {URL: "https://python.example.evil.example/mirror/"}}}}}
 	e.svc.SetChecker(fc)
-	item := quillFeedItem(t, mustShared(t)) // a valid shared item, then made about Python
-	item.Product.CPE, item.URL, item.Quote, item.Line = "cpe:2.3:a:python:python", url, "Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5.", "3.12"
-	item.QuoteCheck, item.Ranges = communityfeed.QuoteTool, []communityfeed.Range{{Introduced: "3.12.0", Fixed: "3.12.5"}}
-	if err := item.Validate(); err != nil {
-		t.Fatal(err)
+	base := quillFeedItem(t, mustShared(t)) // a valid shared item, then made about Python
+	base.Product.CPE, base.URL, base.Quote, base.Line = "cpe:2.3:a:python:python", pyDocURL, "Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5.", "3.12"
+	base.QuoteCheck, base.Ranges = communityfeed.QuoteTool, []communityfeed.Range{{Introduced: "3.12.0", Fixed: "3.12.5"}}
+	var items []communityfeed.FeedItem
+	for _, change := range changes {
+		it := base
+		change(&it)
+		if err := it.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		items = append(items, it)
 	}
-	e.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	e.svc.SetCommunityFeed(t.Context(), "1", items)
 	return e, fc
 }
 
@@ -156,6 +173,7 @@ func TestCommunity_AnItemIsReadOnlyForItsOwnProduct(t *testing.T) {
 		{"Browser", "42.7.1", "cpe:2.3:a:quillfeather:browser"},
 		{"Mail", "3.1", "cpe:2.3:a:quillfeather:mail"},
 		{"Notes", "115.3.0", ""},
+		{"Browser", "400.1", "outside"}, // past every range: no finding, and nothing read of another product
 	} {
 		b, fc := quillWorldOf(t, c.product, c.version)
 		rec := fc.records[cveQuill]
@@ -179,10 +197,151 @@ func TestCommunity_AnItemIsReadOnlyForItsOwnProduct(t *testing.T) {
 		}
 		_ = rows.Close()
 		switch {
+		case c.cpe == "outside" && (quillFindings(t, b) != 0 || slices.ContainsFunc(cpes, func(x string) bool { return x != "cpe:2.3:a:quillfeather:browser" })):
+			t.Errorf("%s %s: read %v (%d findings), want no finding and nothing of another product", c.product, c.version, cpes, quillFindings(t, b))
+		case c.cpe == "outside":
 		case c.cpe == "" && len(cpes) != 0:
 			t.Errorf("%s %s: read %v, want nothing", c.product, c.version, cpes)
 		case c.cpe != "" && (len(cpes) != 1 || cpes[0] != c.cpe || quillFindings(t, b) != 1):
 			t.Errorf("%s %s: read %v (%d findings), want exactly %s and its finding", c.product, c.version, cpes, quillFindings(t, b), c.cpe)
 		}
+	}
+}
+
+// pyApply is one pass of the shared feed.
+func pyApply(t *testing.T, e *env) {
+	t.Helper()
+	if _, err := e.svc.ApplyCommunity(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// The feed chooses the address, so the box reads it only on a site the CVE record references, and only when it stays there: a page
+// on any other site is never fetched, and one that redirects to another site is not read, whatever document it serves.
+func TestCommunity_APointedDocumentIsReadOnlyOnTheRecordsSites(t *testing.T) {
+	t.Parallel()
+	const evil = "https://evil.example/csaf/psf-2026-17.json"
+	notAffected := pyCSAF("https://python.example", "3.12.7", "known_not_affected")
+	b, fc := pyBox(t, "3.12.7", []FetchedPage{{URL: evil, Status: "ok", Text: notAffected, JSON: true}}, func(it *communityfeed.FeedItem) { it.URL = evil })
+	pyApply(t, b)
+	if slices.Contains(fc.fetched, evil) {
+		t.Errorf("fetched %v: a site the record does not reference was contacted", fc.fetched)
+	}
+	if by, _, _ := quillCheck(t, b); by != "" {
+		t.Errorf("a check %s from a site the record does not reference", by)
+	}
+	// an open redirect on the vendor's site to another one: the vendor's address, another site's document
+	b, fc = pyBox(t, "3.12.7", []FetchedPage{{URL: pyDocURL, Final: evil, Status: "ok", Text: notAffected, JSON: true}}, func(*communityfeed.FeedItem) {})
+	pyApply(t, b)
+	if !slices.Contains(fc.fetched, pyDocURL) {
+		t.Fatal("setup: the vendor's address was not fetched")
+	}
+	if by, v, _ := quillCheck(t, b); by != "" {
+		t.Errorf("check %s %s: a page that redirected to another site was read", by, v)
+	}
+}
+
+// A document is the vendor's own only when the address asked for and the one it was read from after redirects are both on the vendor's
+// domain: the box's own reading of a record's reference holds to it too.
+func TestDocument_TheVendorsOwnOnlyWhereItWasReadFrom(t *testing.T) {
+	t.Parallel()
+	id := CheckID{Product: "python|python", Line: "3.12.7", Version: "3.12.7"}
+	doc := pyCSAF("https://python.example", "3.12.7", "known_not_affected")
+	for final, own := range map[string]bool{"": true, "https://www.python.example/csaf/x.json": true, "https://evil.example/x.json": false} {
+		v, ok := documentVerdict(FetchedPage{URL: pyDocURL, Final: final, Status: "ok", Text: doc, JSON: true}, id, cveQuill, []string{"python.example"})
+		if ok != own || own && v.verdict != VerdictNotAffected {
+			t.Errorf("read from %q: %+v %v, want the vendor's not affected %v", final, v, ok, own)
+		}
+	}
+}
+
+// Every page decides beside the others, whatever the feed's order: "affected" from any wins, "not affected" settles only when none
+// says affected; the record's own reference pages count too, also in the feed's own pass.
+func TestCommunity_PointedDocumentsDecideTogether(t *testing.T) {
+	t.Parallel()
+	const other = "https://security.python.example/advisories/psf-2026-17.json"
+	pages := []FetchedPage{
+		{URL: pyDocURL, Status: "ok", Text: pyCSAF("https://python.example", "3.12.7", "known_not_affected"), JSON: true},
+		{URL: other, Status: "ok", Text: pyCSAF("https://security.python.example", "3.12.7", "known_affected"), JSON: true},
+	}
+	for _, first := range []int{1, 3} {
+		b, _ := pyBox(t, "3.12.7", pages, func(it *communityfeed.FeedItem) { it.Contributors = first },
+			func(it *communityfeed.FeedItem) { it.URL, it.Contributors = other, 4-first })
+		pyApply(t, b)
+		if by, v, src := quillCheck(t, b); by != DecidedAdvisory || v != VerdictAffected || !strings.Contains(src, other) {
+			t.Errorf("%s first: check %s %s %s, want affected from the document that says so", map[int]string{1: "not affected", 3: "affected"}[4-first], by, v, src)
+		}
+	}
+	// the record's own reference page says affected: the pointed "not affected" does not settle in the feed's pass either
+	b, fc := pyBox(t, "3.12.7", pages[:1], func(*communityfeed.FeedItem) {})
+	fc.pages[cveQuill] = []FetchedPage{{URL: "https://python.example/security/", Status: "ok", Text: pyCSAF("https://python.example", "3.12.7", "known_affected"), JSON: true}}
+	pyApply(t, b)
+	if by, v, _ := quillCheck(t, b); by != DecidedAdvisory || v != VerdictAffected {
+		t.Errorf("with the record's page affected: check %s %s, want affected", by, v)
+	}
+}
+
+// What the item says never decides beside the document: an item "not affected" with the document "affected" is affected, an item
+// "affected" with the vendor's own "not affected" is not affected; a subdomain of the vendor's is the vendor's, a host that only
+// carries its name is not.
+func TestCommunity_TheDocumentNotTheItemDecides(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, version, url, doc, want string
+		item                          func(*communityfeed.FeedItem)
+	}{
+		{"item not affected, document affected", "3.12.7", pyDocURL, pyCSAF("https://python.example", "3.12.7", "known_affected"), VerdictAffected,
+			func(it *communityfeed.FeedItem) { it.Verdict = communityfeed.VerdictNotAffected }},
+		{"item affected, the vendor's document not affected", "3.12.3", pyDocURL, pyCSAF("https://python.example", "3.12.3", "known_not_affected"),
+			VerdictNotAffected, func(*communityfeed.FeedItem) {}},
+		{"the vendor's subdomain", "3.12.7", "https://security.python.example/advisories/psf-2026-17.json",
+			pyCSAF("https://security.python.example", "3.12.7", "known_not_affected"), VerdictNotAffected, func(*communityfeed.FeedItem) {}},
+		{"a host that only carries the vendor's name", "3.12.7", "https://python.example.evil.example/mirror/psf-2026-17.json",
+			pyCSAF("https://python.example.evil.example", "3.12.7", "known_not_affected"), "", func(*communityfeed.FeedItem) {}},
+	} {
+		b, _ := pyBox(t, c.version, []FetchedPage{{URL: c.url, Status: "ok", Text: c.doc, JSON: true}}, func(it *communityfeed.FeedItem) {
+			c.item(it)
+			it.URL = c.url
+		})
+		pyApply(t, b)
+		by, v, _ := quillCheck(t, b)
+		switch {
+		case c.want == "" && by == DecidedAdvisory:
+			t.Errorf("%s: settled %s", c.name, v)
+		case c.want != "" && (by != DecidedAdvisory || v != c.want):
+			t.Errorf("%s: check %s %s, want settled %s", c.name, by, v, c.want)
+		}
+		if c.want == VerdictNotAffected && quillFindings(t, b) != 0 {
+			t.Errorf("%s: the item's affected opened a finding beside the vendor's not affected", c.name)
+		}
+	}
+}
+
+// A person's answer is never asked again: a question answered before the feed keeps its answer, and a document the feed points to
+// changes nothing on it.
+func TestCommunity_APersonsAnswerIsNotAskedAgainByAPointedDocument(t *testing.T) {
+	t.Parallel()
+	b, _ := pyBox(t, "3.12.7", []FetchedPage{{URL: pyDocURL, Status: "ok", Text: pyCSAF("https://python.example", "3.12.7", "known_affected"), JSON: true}},
+		func(*communityfeed.FeedItem) {})
+	var id string
+	if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_question WHERE cve = ?`, cveQuill).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.svc.AnswerQuestion(t.Context(), id, AnswerNotAffected, "checked the build", "anna@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	pyApply(t, b)
+	if _, err := b.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var answer, by string
+	if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT ifnull(answer, ''), ifnull(answered_by, '') FROM fnd_question WHERE id = ?`, id).Scan(&answer, &by); err != nil {
+		t.Fatal(err)
+	}
+	if answer != AnswerNotAffected || by != "anna@example.com" {
+		t.Errorf("answer %q by %q, want the person's not affected kept", answer, by)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open'`); n != 0 {
+		t.Errorf("%d open findings: the pointed document overrode the person's answer", n)
 	}
 }

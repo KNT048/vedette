@@ -56,7 +56,9 @@ func documentVerdict(p FetchedPage, id CheckID, cve string, vendorDomains []stri
 	if len(r.sts) == 0 {
 		return advisoryVerdict{}, false
 	}
-	own := ownDocument(r.origin, p.URL, id, vendorDomains)
+	// the vendor's own: the address asked for and the one the page was read from after redirects, both on its domain (a redirect
+	// from the vendor's site to another never makes that site's document the vendor's)
+	own := ownDocument(r.origin, p.URL, id, vendorDomains) && (p.Final == "" || ownDocument(r.origin, p.Final, id, vendorDomains))
 	var ev []Proof
 	for _, st := range r.sts {
 		if st.says == SaysNotAffected && (!own || r.blocked) {

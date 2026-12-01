@@ -384,7 +384,11 @@ type RefLink struct {
 // FetchedPage is one reference page as the box read it (Status ok, failed or skipped, with a note).
 type FetchedPage struct {
 	URL, Title, Status, Note, Text string
-	JSON                           bool
+	// Final is the address the page was read from, after redirects ("" when not known: the same as URL). A document is the vendor's
+	// own only when both addresses are on the vendor's domain (documentVerdict), and a page a shared item points to is not read when it
+	// leaves its host (sharedPage).
+	Final string
+	JSON  bool
 	// Blocks is the page as headings, paragraphs and table rows (pagetext): what excerpts are cut from. Bytes: its body as received.
 	Blocks []pagetext.Block
 	Bytes  int
@@ -1180,6 +1184,10 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		p, ok := fetchPage(u)
 		return p.Text, ok
 	}
+	fetchShared := func(u string) (string, bool) { // a page a shared item points to: never one it redirects to on another site
+		p, ok := sharedPage(fetchPage)(u)
+		return p.Text, ok
+	}
 	vendorDomains := s.vendorDomainsOf(ctx)
 	// The research of the CVE is shared by its lines of one vendor's products: the pages an earlier line's research read on the web are
 	// handed to the next line's as pages the box holds (excerpts cut from them, the quote checked against them), and once one line's
@@ -1256,14 +1264,14 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		// a vendor's CSAF or OpenVEX document an item of the shared feed points to is read here, as if the box had found it (P-14): a
 		// version it decides is settled from the vendor's word, never from the item's
-		docs := communityDocuments(feed, cve, l.units, rec, okPages, fetchPage, vendorDomains, actor, now)
+		docs := communityDocuments(feed, cve, l.units, rec, okPages, nil, fetchPage, vendorDomains, actor, now)
 		res.checks = append(res.checks, docs...)
 		if len(docs) == len(l.units) {
 			continue
 		}
 		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
 		// research's does
-		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchOne, vendorDomains, now); ok {
+		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchShared, vendorDomains, now); ok {
 			res.readings = append(res.readings, st)
 			continue
 		}

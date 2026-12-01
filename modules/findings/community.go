@@ -438,11 +438,23 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 	}
 	recText := recordText(rec, readRecordRows(rec, units[0].id.Product, units[0].q))
 	fetchPage := s.pageFetcher(ctx)
-	fetch := func(u string) (string, bool) {
-		p, ok := fetchPage(u)
+	fetch := func(u string) (string, bool) { // a page an item points to: never one it redirects to on another site
+		p, ok := sharedPage(fetchPage)(u)
 		return p.Text, ok
 	}
 	domains := s.vendorDomainsOf(ctx)
+	// the record's own reference pages, read only when an item points to a document: they are read beside it, as a check reads them
+	recordPages := func(product string) func() []FetchedPage {
+		return func() []FetchedPage {
+			var out []FetchedPage
+			for _, u := range chooseRefs(rec.Refs, product) {
+				if p, ok := fetchPage(u); ok {
+					out = append(out, p)
+				}
+			}
+			return out
+		}
+	}
 	now := s.now()
 	devices := map[string]bool{}
 	var out []LineStatement
@@ -455,7 +467,7 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 		if st := l.last; st != nil && (st.RejectedBy != "" || !st.toResearch() && st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))) {
 			continue // a reading of the record as it is now stands, or a person rejected the line's reading: never replaced from the feed
 		}
-		docs := communityDocuments(idx, cve, l.units, rec, nil, fetchPage, domains, SystemUser, now)
+		docs := communityDocuments(idx, cve, l.units, rec, nil, recordPages(l.units[0].id.Product), fetchPage, domains, SystemUser, now)
 		checks = append(checks, docs...)
 		var st LineStatement
 		ok := false
@@ -723,16 +735,31 @@ func (s *Service) pageFetcher(ctx context.Context) func(u string) (FetchedPage, 
 	}
 }
 
+// sharedPage is fetch for a page a shared item points to: read only when it stays on the host asked for (a redirect to another site,
+// an open redirect on a vendor's site included, would let the feed choose the page the box reads).
+func sharedPage(fetch func(string) (FetchedPage, bool)) func(string) (FetchedPage, bool) {
+	return func(u string) (FetchedPage, bool) {
+		p, ok := fetch(u)
+		if ok && p.Final != "" && hostOf(p.Final) != hostOf(u) {
+			return FetchedPage{URL: u, Status: "failed", Note: "the site redirected to another site"}, false
+		}
+		return p, ok
+	}
+}
+
 // communityDocuments are the checks of units (one release line of the product) that a vendor's CSAF or OpenVEX document settles when an
 // item of the shared feed idx about the CVE and the product cites it: the item is only the pointer. The document is read by this box
-// (one of pages, the reference pages it read now, else fetched when its site is one the CVE record references: referenceHost, as for
-// a quote) and decided exactly as a document the box found itself (readAdvisory: its affected versions from any page; its "not
-// affected" only through the closing gate, only from the product vendor's own domain, ownDocument with domains). A version it decides
-// is settled by the vendor's word (DecidedAdvisory, actor's check); the item's own verdict, quote and dates are never read, so its record
-// date does not matter either: the document is read as it is now. None when no item points to a document this box can read, or the
-// document decides no version of the line; a person's answer is never asked again (answeredFor keeps it before any check).
-func communityDocuments(idx *communityIndex, cve string, units []checkUnit, rec CVERecordText, pages []FetchedPage, fetch func(string) (FetchedPage, bool),
-	domains func(product string) []string, actor string, now time.Time) []Check {
+// (one of pages, else fetched only when its site is one the CVE record references, referenceHost as for a quote, and only when it
+// stays on that host: sharedPage) and decided exactly as a document the box found itself (readAdvisory: its affected versions from any
+// page; its "not affected" only through the closing gate, only from the product vendor's own domain, ownDocument with domains). Every
+// page is read beside the others, the CVE record's own reference pages included (pages, the ones a check read now; recordPages, read
+// when a document was found and pages is nil): "affected" from any of them wins, whatever their order, and "not affected" settles only
+// when none says affected. A version so decided is settled by the vendor's word (DecidedAdvisory, actor's check); the item's own
+// verdict, quote and dates are never read, so its record date does not matter either: the document is read as it is now. None when no
+// item points to a document this box can read, or nothing decides a version of the line; a person's answer is never asked again (an
+// answered question is no unit).
+func communityDocuments(idx *communityIndex, cve string, units []checkUnit, rec CVERecordText, pages []FetchedPage, recordPages func() []FetchedPage,
+	fetch func(string) (FetchedPage, bool), domains func(product string) []string, actor string, now time.Time) []Check {
 	if idx == nil || len(units) == 0 {
 		return nil
 	}
@@ -752,27 +779,43 @@ func communityDocuments(idx *communityIndex, cve string, units []checkUnit, rec 
 			}
 		}
 		if !ok && fetch != nil && referenceHost(rec.Refs, it.URL) {
-			p, ok = fetch(it.URL)
+			p, ok = sharedPage(fetch)(it.URL)
 		}
 		if ok && p.JSON && p.Text != "" {
 			docs = append(docs, p)
 		}
 	}
+	if len(docs) == 0 {
+		return nil
+	}
+	if pages == nil && recordPages != nil {
+		pages = recordPages()
+	}
+	for _, p := range pages {
+		if p.Status == "ok" && !slices.ContainsFunc(docs, func(d FetchedPage) bool { return d.URL == p.URL }) {
+			docs = append(docs, p)
+		}
+	}
+	slices.SortFunc(docs, func(a, b FetchedPage) int { return strings.Compare(a.URL, b.URL) })
 	var out []Check
 	for _, u := range units {
 		var d []string
 		if domains != nil {
 			d = domains(u.id.Product)
 		}
+		var best *advisoryVerdict
+		var by FetchedPage
 		for _, p := range docs {
 			v, ok, _ := readAdvisory([]FetchedPage{p}, u.id, cve, d)
-			if !ok {
-				continue
+			if ok && (best == nil || best.verdict != VerdictAffected && v.verdict == VerdictAffected) {
+				best, by = &v, p
 			}
-			out = append(out, Check{Key: u.key, CVE: cve, ID: u.id, DecidedBy: DecidedAdvisory, Verdict: v.verdict, Quote: v.quote,
-				Sources: []CheckSource{{URL: p.URL, Title: p.Title, Status: "ok", Cited: true}}, Reason: advisoryReason(v), CheckedBy: actor, CheckedAt: now})
-			break
 		}
+		if best == nil {
+			continue
+		}
+		out = append(out, Check{Key: u.key, CVE: cve, ID: u.id, DecidedBy: DecidedAdvisory, Verdict: best.verdict, Quote: best.quote,
+			Sources: []CheckSource{{URL: by.URL, Title: by.Title, Status: "ok", Cited: true}}, Reason: advisoryReason(*best), CheckedBy: actor, CheckedAt: now})
 	}
 	return out
 }

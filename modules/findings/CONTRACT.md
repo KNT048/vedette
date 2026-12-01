@@ -98,11 +98,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `goneTrigger` and `recheckTrigger` build the only triggers that close a finding the match no longer detects (`TrGone`) or keep a
   close made before the gate (`TrRecheck`), and they close only on that answer (anything else is held, M-3a); `checkVerdictOf` is the
   only way a check of the box's own is settled "not affected" (a vendor's CSAF or OpenVEX statuses through the gate). The reporting
-  window's exit (`window.go`, `outside_window`, M-15) is the one other `TrGone`, and the state machine (`transition.go`) applies
-  triggers without deciding them. Every other step only states evidence (`Proof`, `Blocker`): a matcher step that returns "not
-  affected" (`outNotAffected`) carries what the gate reads (`Match.gate`). `TestClosingGate_OneCloser` reads every source file of the
+  window's exit (`window.go`, `outside_window`, M-15) is the one other `TrGone`, and the state machine (`transition.go`) only lists
+  and applies triggers (`TriggerKinds`, its `case`s). Every other step only states evidence (`Proof`, `Blocker`): a matcher step that returns "not
+  affected" (`outNotAffected`) carries what the gate reads (`Match.gate`). `TestClosingGate_OneCloser` (package `closinggate`, run on every pull request) type-checks every source file of the
   module and of every module that imports it and fails on a closer anywhere else (a new one belongs in `gate.go`, never on an allow
-  list); `TestClosingGate_TheCensusFindsEachCloser` keeps the census from reading nothing.
+  list). It finds a closer by its type and constant value, however it is written (a literal, a conversion, arithmetic, an alias, an
+  unkeyed literal, a field set alone or through a pointer); `TestClosingGate_TheCensusFindsEachCloser` feeds it one probe of each.
 - **M-4 Invariants.** Held by database CHECKs, `Finding.Validate` and `vedette selfcheck`: open exactly when there is no
   resolution, `via`, `resolved_by` or `resolved_at`; accepted exactly with a last day; `version_moved` exactly with two different
   versions; every open vocabulary value is one the Go type lists; every open finding's `fix_key` names its stored fix (`findings.fix_key_names_stored_fix`);

@@ -7,15 +7,15 @@ import (
 	"time"
 )
 
-// The one closing gate (CONTRACT M-3a, "One closing gate"). This file is the only place that decides a pair is not affected or that a
+// The one closing gate (CONTRACT M-3b, "One closing gate"). This file is the only place that decides a pair is not affected or that a
 // finding the match no longer detects closes: Gate builds every Decision and is the only code that gives one the state not_affected;
 // gateGoneOf reads a finding's close from Gate's decision (or from an exit that is not data); goneTrigger and recheckTrigger build
 // the only triggers that close such a finding (TrGone) or keep a close made before the gate (TrRecheck); checkVerdictOf is the only
 // way a check of a vendor's document is settled "not affected". Everything else produces evidence (Proof, Blocker) and reads
-// decisions. TestClosingGate_OneCloser (closinggate_test.go) reads every source file of the module and fails when any other file
-// gives a Decision or a gate answer the state not_affected, builds a TrGone or TrRecheck trigger (the reporting window's exit in
-// window.go and the state machine itself in transition.go apart), settles a check "not affected", or returns the matcher's "not
-// affected" without the proofs the gate reads (Match.gate).
+// decisions. TestClosingGate_OneCloser (package closinggate) type-checks every source file of the module and fails when any other
+// file gives a Decision or a gate answer the state not_affected, gives a trigger the kind gone or recheck (the reporting window's exit
+// in window.go and the state machine's list of kinds apart), settles a check "not affected", or returns the matcher's "not affected"
+// without the proofs the gate reads (Match.gate).
 
 // GateState is the gate's decision on one (installation, CVE) pair.
 type GateState uint8
@@ -399,12 +399,13 @@ func goneTrigger(g gateGone, how goneHow, saidBy, note string, now time.Time) Tr
 
 // recheckTrigger is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
 // (Evidence.Recheck), in a pass that reads its CVE: a pair still on a line of the device that the gate does not prove not affected
-// opens again, held by the gate's cause; one the gate proves, or whose line is gone, stays closed (TrRecheck with no cause). A finding
-// on no line (a safe check's hit, an OS the device states without a line) stays closed as it was. personSaid: a person's word on the
-// AI's reading the finding rested on ended it (an exit).
+// opens again, held by the gate's cause; one the gate proves, or whose line is gone, stays closed (TrRecheck with no cause). The network
+// OS a device states with no software line is the line "" (deviceLines), asked like any other; a finding on no line the device still
+// has (a safe check's hit on a device that states no OS) has nothing left to ask about and stays closed. personSaid: a person's word on
+// the AI's reading the finding rested on ended it (an exit).
 func recheckTrigger(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, personSaid bool, now time.Time) Trigger {
 	var cause GateCause
-	if _, ok := lines[f.SoftwareID]; ok && f.SoftwareID != "" {
+	if _, ok := lines[f.SoftwareID]; ok {
 		if g := gateGoneOf(a, lines, vulns, winList, f, ViaDataCorrected, personSaid, now); !g.closes() {
 			cause = GateCause(cmp.Or(g.cause, string(CauseNoProof)))
 		}

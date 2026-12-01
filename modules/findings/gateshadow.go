@@ -41,6 +41,7 @@ const (
 	prodPastRecordFix    = "past_record_fix"           // past a fix a partial record states for the train
 	prodWindowsRelease   = "windows_release"           // the Windows release's own monthly update data
 	prodWindowsSibling   = "windows_sibling"           // read with the rows of another Windows release on the same build
+	prodWindowsShipped   = "windows_shipped_after_fix" // the Windows release first shipped after the fix of every release the entry lists
 	prodEveryReading     = "every_reading"             // every reading of the record gave the verdict
 	prodOtherSeries      = "other_series"              // the exploited list names other Juniper series
 	prodOthersOnly       = "others_only"               // NVD lists other products only
@@ -356,17 +357,20 @@ func lineInScheme(lr lineRead) bool {
 	return true
 }
 
-// shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data or a sibling release's,
-// every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
-func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agreed bool, agreedBy *Proof) *gateShadow {
+// shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data (its build's month, or the
+// release first shipped after the fix) or a sibling release's (w), every reading of the record, a partial record's fix, or the rows
+// themselves (rangeProofs).
+func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, w winVerdict, agreed bool, agreedBy *Proof) *gateShadow {
 	switch {
 	case !in.shadow:
 		return nil
 	case agreed:
 		return shadowReadings(in, v, key, agreedBy)
+	case proof == proofRelease && w.shipped != nil:
+		return shadowShipped(in, v, *w.shipped)
 	case proof == proofRelease:
 		return &gateShadow{producer: prodWindowsRelease, proofs: []Proof{asRead(prodWindowsRelease, ProofFixedAt, FormatMSRelease, v, in, in.ver)}}
-	case via:
+	case w.via != "":
 		return shadowSibling(in, v)
 	case v.RangesFrom == RangesCVEOrgPartial:
 		g := &gateShadow{producer: prodPastRecordFix, proofs: []Proof{asRead(prodPastRecordFix, ProofFixedAt, FormatCVE5, v, in, in.ver)}}
@@ -375,6 +379,25 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 		return g
 	}
 	return rangeProofs(in, v, key)
+}
+
+// shadowShipped is a Windows release first shipped after the fix of every release the entry lists (windowsDecide's winShipped): a
+// ProofReleasedAfterFix of Microsoft's release data, which dates the fix builds NVD's rows state and the release's first public build,
+// about the device's release from that build on (the device runs it or later: windowsDecide checked), the vendor's own build, every
+// platform.
+func shadowShipped(in swInfo, v Vuln, ship winShip) *gateShadow {
+	d, ok := winDevice(in)
+	if !ok || d.rel.GARev == 0 {
+		return &gateShadow{producer: prodWindowsShipped, stop: CauseLineNotStated}
+	}
+	first := fmt.Sprintf("10.0.%d.%d", d.rel.Build, d.rel.GARev)
+	p := Proof{Kind: ProofReleasedAfterFix, CVE: v.CVE, Says: SaysNotAffected, Producer: prodWindowsShipped,
+		Src: ProofSource{Format: FormatMSRelease, Publisher: "Microsoft", Ref: ship.kb},
+		Scope: Scope{Product: ownProduct(in), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
+			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: first}}}},
+		Note: fmt.Sprintf("%s first shipped on %s (%s), after Microsoft released the last fix build NVD states for %s on %s (10.0.%d.%d).",
+			d.rel.Display, d.rel.GA.Format(time.DateOnly), first, v.CVE, ship.day.Format(time.DateOnly), ship.build, ship.rev)}
+	return &gateShadow{producer: prodWindowsShipped, proofs: []Proof{p}}
 }
 
 // shadowSibling is a "not affected" the rows of a sibling Windows release decided (windowsDecide's via: one code base, NVD lists the

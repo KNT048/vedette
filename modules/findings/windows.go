@@ -26,10 +26,12 @@ import (
 //     22H2/23H2, Windows 10 2004…22H2) decide with the device's revision at the sibling's build (NVD's CVE-2025-33073 lists
 //     24H2 and not 25H2, which shipped after the fix);
 //   - neither: only when every row is a Windows release older than the device's (by build) may the entry be ruled out, and only
-//     with a proof (the release came out at least 90 days after CISA listed the flaw, so it carries the fix; or NVD's list has
-//     stood a year) and when NVD names the device's release at all; otherwise a "not checked" finding. A release that is
-//     older than one the entry lists stays "not checked", with a sentence: Microsoft lists only the releases it still services, so
-//     an unlisted older release may be affected and get no fix (review H1);
+//     with a stated fix date: NVD states each listed 10.0 release's fix build, Microsoft's release information dates those builds,
+//     and the device's release first shipped in a later month than the last of them, so it carries the fix (winShipped); and only
+//     when NVD names the device's release at all. That NVD's list leaves the release out is never the proof: however long the list
+//     has stood, and however old the CVE, the absence of a release from an exact list states nothing about it. Otherwise "not
+//     checked", with the reason. A release that is older than one the entry lists stays "not checked", with a sentence: Microsoft
+//     lists only the releases it still services, so an unlisted older release may be affected and get no fix (review H1);
 //   - a target the device's rows do not list (an arm64 PC, rows for x64 only) proves nothing (review L1); a device whose target is
 //     not known is affected when it is inside every target's range, outside when outside every one (review M1);
 //   - when the rows above say Unknown or are not there, a flaw of Windows Microsoft published in or before the month of the update the
@@ -131,7 +133,7 @@ func windowsProduct(c CPE) (string, bool) {
 
 // winOld are the Windows releases before 10 (6.x and older): NVD names them without build ranges, and every 10.0 build is newer.
 // With NT 4.0, the 9x line and NVD's older name of Server 2003 too, so an entry naming only such releases (CVE-2002-0367:
-// windows_2000, windows_nt) is read as "only older releases" by the older-releases proof instead of "not checked".
+// windows_2000, windows_nt) is read as "only older releases", with that reason, instead of "not checked" alone.
 // windows_nt is old only at an NT version before 10 (winOldNT); "windows_nt:*" or "windows_nt:-" names every NT release, Windows 10, 11
 // and Server 2025 (NT 10.0) among them, so it is a family row (review r1 #1 of #801).
 var winOld = map[string]bool{
@@ -152,20 +154,13 @@ var winOldNames = map[string]string{
 }
 
 // winRevised are the CVEs whose fix Microsoft later extended to Windows 10 and later releases, after NVD's list named only older ones:
-// no "only older releases are listed" proof ever closes them, whatever NVD's list says at the time (review r1 #2 of #801). CVE-2013-3900
-// (WinVerifyTrust padding, an opt-in fix, EnableCertPaddingCheck): Microsoft's revised advisory and the CVE.org record name Windows 10,
-// 11, Server 2016 to 2025 (https://msrc.microsoft.com/update-guide/vulnerability/CVE-2013-3900).
+// they keep their own sentence, whatever NVD's list says at the time (review r1 #2 of #801). CVE-2013-3900 (WinVerifyTrust padding, an
+// opt-in fix, EnableCertPaddingCheck): Microsoft's revised advisory and the CVE.org record name Windows 10, 11, Server 2016 to 2025
+// (https://msrc.microsoft.com/update-guide/vulnerability/CVE-2013-3900).
 var winRevised = map[string]bool{"CVE-2013-3900": true}
 
-// winGoneProducts are Microsoft products of an old Windows that no Windows 10 or later release ships or can install: a row of one at a
-// stated version does not keep a pre-2015 entry "not checked"; the value is its name for a sentence. Interix (Subsystem for
-// UNIX-based Applications) is "no longer available" from Windows 8.1 and Server 2012 R2
-// (https://learn.microsoft.com/en-us/archive/technet-wiki/10224.posix-and-unix-support-in-windows; CVE-2004-0210). A product still shipped,
-// Internet Explorer 11 among them, does keep it.
-var winGoneProducts = map[string]string{"interix": "Interix"}
-
-// winListedMargin: the old-list proof waits this long after CISA (or VulnCheck) listed the flaw: a listing of an old CVE is when Microsoft and NVD
-// revisit it, so a list naming only old releases may still grow (review r1 #2 of #801).
+// winListedMargin: a listing of an old CVE is when Microsoft and NVD revisit it, so the build's-month proof (winMonthRule) of a CVE
+// with no fix build of the device's numbering waits this long after CISA (or VulnCheck) listed it (review r1 #2 of #801).
 const winListedMargin = 90 * 24 * time.Hour
 
 // winFamilyVersions are the releases of the family forms NVD used before it named each release ("windows_10:1607"; "-" is the
@@ -267,6 +262,9 @@ type winVerdict struct {
 	// the fix build of the release of the other kind on the same build, and the device's revision is below it), or an ended release NVD's
 	// list brackets with releases of its kind before and after it (review r2 H2 of #939: no update brings it the fix).
 	later bool
+	// shipped: the stated fix date a proofRelease close rests on when every release the entry lists is older than the device's
+	// (winShipped); nil for every other verdict (the build's month, winMonthRule, is the other proofRelease)
+	shipped *winShip
 }
 
 // windowsDecide reads entry v against a Windows release row (see the top of this file). ok is false when the software is not one,
@@ -290,11 +288,7 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 	newest := 0 // the highest build of the other releases the entry lists
 	var others []string
 	var below, above []string // review r2 H2 of #939: other releases of the device's kind (client or server), by build
-	unknownWin := false       // a Windows row of a release the table does not know, or a family row
 	successor := false        // a listed release newer by build that may follow the device's (review r1 L3 of #951)
-	var pinned []string       // rows of another product at one stated version, no range ("interix 2.2"): the old-list proof only
-	looseOther := false       // rows of another product at any version or in a range
-	listedYear := 0           // the latest year one of the listed other releases came out (winOldYear for the ones before Windows 10)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
 		if err != nil || c.Part.Kind == NA {
@@ -305,24 +299,17 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 		switch {
 		case !isWin:
 			allWindows = false
-			vn, okV := c.Vendor.Literal()
-			p, okP := c.Product.Literal()
-			undecidable = undecidable || !okV || !okP                                                     // ANY vendor or product: it may be this device
-			ms := okV && productid.Norm(vn) == "microsoft" && c.Part.Kind == Value && c.Part.Value == "a" // review r2 #4: Microsoft's own application
-			if ver, okVer := c.Version.Literal(); ms && okP && winGoneProducts[p] != "" && c.Version.Kind == Value && okVer && af.Range.IsZero() {
-				pinned = appendOnce(pinned, winGoneProducts[p]+" "+clean(ver))
-			} else {
-				looseOther = true
-			}
+			_, okV := c.Vendor.Literal()
+			_, okP := c.Product.Literal()
+			undecidable = undecidable || !okV || !okP // ANY vendor or product: it may be this device
 		case l.build == 0 && !l.old:
-			allWindows, unknownWin = false, true
+			allWindows = false // a Windows row of a release the table does not know, or a family row
 			if !l.server && !d.rel.Server && l.family == "" && strings.HasPrefix(l.product, "windows_11_") {
 				above = appendOnce(above, l.product) // a release newer than the table (windows_11_26h1)
 			}
 			undecidable = undecidable || l.mayBe(d)
 		case l.old:
 			others = appendOnce(others, l.product)
-			listedYear = max(listedYear, winOldYear)
 		case l.server == d.rel.Server && l.build == d.rel.Build:
 			own = append(own, fixedEntry{c, af.Range})
 		case l.server == d.rel.Server && !l.server && d.sameLine(l.build):
@@ -343,11 +330,6 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 			} else if l.server == d.rel.Server {
 				above = appendOnce(above, l.product)
 			}
-			if r, ok := winrel.ByBuild(l.build, l.server); ok {
-				listedYear = max(listedYear, r.GA.Year())
-			} else {
-				listedYear = 9999 // not known: the CVE-year proof does not hold
-			}
 		}
 	}
 	rows, via := own, ""
@@ -367,34 +349,17 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 		}
 		return w, true
 	}
-	// review r1 #2 of #801: a CVE whose fix Microsoft extended to later releases after NVD's list named only older ones is never ruled
-	// out by "only older releases are listed", whatever that list says at the time.
+	// review r1 #2 of #801: a CVE whose fix Microsoft extended to later releases after NVD's list named only older ones says so, whatever
+	// that list says at the time.
 	if winRevised[v.CVE] && len(others) > 0 {
 		return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s for %s, but Microsoft later extended this flaw's fix to newer Windows releases (an update setting you may have to turn on): compare %s with Microsoft's advisory.",
 			v.CVE, winNames(others), d.rel.Display)}, true
 	}
-	// WIN-NOISE-2: Microsoft fixed the flaw in or before the month of the update this build carries. It comes before the old-list
-	// and older-releases proofs, which hold without the build's month (a preview build, a release NVD gives no fix builds for), and names
-	// the build and the month.
+	// WIN-NOISE-2: Microsoft fixed the flaw in or before the month of the update this build carries. It comes before the
+	// released-after-the-fix proof, which holds without the build's month (a release NVD gives no fix builds for), and names the build and
+	// the month.
 	if m, ok := winMonthRule(d, in.winBuild, v, now); ok {
 		return m, true
-	}
-	// A flaw whose CVE id is from before Windows 10 came out (2015), listed by NVD only for releases before Windows 10, is
-	// taken as not one of any 10.0 build, preview or not: Windows 10 and every later release shipped after the CVE existed, and Microsoft's
-	// advisory, which NVD's list follows, named no 10.0 release for it. That holds only while the list is not being revisited: not within
-	// winListedMargin of CISA's (or VulnCheck's) listing, when Microsoft and NVD look at an old CVE again, and never for a CVE Microsoft
-	// is known to have extended to 10.0 (winRevised, CVE-2013-3900); NVD's later changes reach the box with the daily nvd-kev update and
-	// reopen the finding. Rows of a Microsoft product no 10.0 release has, at one stated version (winGoneProducts: CVE-2004-0210's
-	// Interix 2.2), do not name this release either; any other product, a family row (windows_nt at any version) or a release the table
-	// does not know keep it "not checked".
-	listedLongAgo := !v.DateAdded.IsZero() && !now.IsZero() && !v.DateAdded.Add(winListedMargin).After(now)
-	if y := cveYear(v.CVE); named && listedLongAgo && newest == 0 && len(others) > 0 && !undecidable && !unknownWin && !looseOther && y > 0 && y < winTenYear {
-		also := ""
-		if len(pinned) > 0 {
-			also = fmt.Sprintf(" and %s", orList(pinned))
-		}
-		return winVerdict{t: No, proof: proofRelease, note: fmt.Sprintf("Not affected: NVD lists %s only for Windows releases before Windows 10 (%s)%s. The CVE dates from %d, before Windows 10 came out, and no Windows 10 or later release is listed for it, so this device's %s is not affected. Vedette closed this by itself and reopens it if a later match says the device is affected.",
-			v.CVE, winNames(others), also, y, d.rel.Display)}, true
 	}
 	if note := winLaterNote(d, in.winBuild, v); note != "" { // Fixed after the build's month, in an update NVD names
 		return winVerdict{t: Unknown, note: note, later: true}, true
@@ -416,9 +381,9 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 		return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s only for Windows releases older than %s (%s), and has not named %s in any entry yet, so its data cannot tell: compare with Microsoft's advisory.",
 			v.CVE, d.rel.Display, winNames(others), d.rel.Display)}, true
 	}
-	// Every release the entry lists is older than the device's. Both proofs are about the public release: a preview or OEM build below
-	// its first public revision (24H2 shipped on Copilot+ PCs as 26100.712 months before its 26100.1742) is neither "out after the
-	// fix" nor a release NVD's list was about, so it proves nothing (review r1 M1). The release date proves only with that revision known.
+	// Every release the entry lists is older than the device's. The proof is about the public release: a preview or OEM build below
+	// its first public revision (24H2 shipped on Copilot+ PCs as 26100.712 months before its 26100.1742) is not "first shipped after the
+	// fix", so it proves nothing (review r1 M1). The release date proves only with that revision known.
 	if d.rel.GARev == 0 { // review r2 LOW-1: no first public revision known, no proof from the list at any revision
 		return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s only for Windows releases older than %s (%s), but Vedette does not know the first public build of %s, so it cannot tell whether this machine's build carries the fix: compare with Microsoft's advisory.",
 			v.CVE, d.rel.Display, winNames(others), d.rel.Display)}, true
@@ -431,41 +396,20 @@ func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bo
 		return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s only for Windows releases older than %s (%s). Vedette learned %s from Microsoft's release list and cannot tell whether Microsoft still services it, so a list that leaves it out proves nothing: compare with Microsoft's advisory.",
 			v.CVE, d.rel.Display, winNames(others), d.rel.Display)}, true
 	}
-	shipped := v.Source != SourceVulnCheck && !v.DateAdded.IsZero() && !v.DateAdded.Add(winShipMargin).After(d.rel.GA)
-	// NVD's list has also stood a year when the CVE itself is two calendar years old or more: Microsoft, its own CNA, gives a
-	// Windows CVE its id in the year it publishes the advisory NVD's list follows, so a CVE-2018 entry CISA lists in 2026 has had NVD's
-	// list since 2018 (CISA's listing date says nothing about it).
-	// The CVE must also predate the device's release (review r1 #3 of #801): a CVE-2024 entry fixed in a late-2024 update whose list names
-	// Server 2022 and not Server 2025 says nothing about a Server 2025 on its GA build.
-	// And not within winListedMargin of CISA's listing, when Microsoft and NVD revisit an old CVE (review r1 #2).
-	// And every release the list names came out in or before the CVE's year (review r2 #1 of #801): a list naming a later release
-	// (CVE-2010 with windows_server_2022) was written or grown after the CVE's year, so its age is not the CVE's.
-	old := cveYear(v.CVE) > 0 && listedLongAgo && cveYear(v.CVE)+2 <= now.Year() && cveYear(v.CVE) < d.rel.GA.Year() && listedYear > 0 && listedYear <= cveYear(v.CVE)
-	if shipped || settled(v, now) || old {
-		why := fmt.Sprintf("%s came out on %s, after %s listed the flaw (%s), so it carries the fix", d.rel.Display, orgtime.CalendarDay(d.rel.GA), v.listName(), orgtime.CalendarDay(v.DateAdded))
-		switch {
-		case shipped:
-		case settled(v, now):
-			why = fmt.Sprintf("NVD's list has stood for over a year since %s listed it", v.listName())
-		default:
-			why = fmt.Sprintf("the CVE dates from %d, so NVD's list has stood for over a year", cveYear(v.CVE))
-		}
-		return winVerdict{t: No, proof: proofRelease, note: fmt.Sprintf("Not affected: NVD lists %s only for Windows releases older than this device's %s (%s), and %s. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+	// NVD's list leaving the device's release out states nothing about it, however long the list has stood or however old the CVE:
+	// only a stated fix date proves it (winShipped).
+	ship, why := winShipped(d, v)
+	if why != "" {
+		return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s only for Windows releases older than %s (%s), %s. A list that leaves a release out does not say it is fixed or not affected, so Vedette does not close this: compare with Microsoft's advisory.",
 			v.CVE, d.rel.Display, winNames(others), why)}, true
 	}
-	if y := cveYear(v.CVE); y > 0 && !listedLongAgo && y+2 <= now.Year() && y < d.rel.GA.Year() {
-		return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s only for Windows releases older than %s (%s), but %s listed this old flaw less than 90 days ago, when Microsoft and NVD may still add releases to it: compare with Microsoft's advisory.",
-			v.CVE, d.rel.Display, winNames(others), v.listName())}, true
+	kb := ""
+	if ship.kb != "" {
+		kb = ", " + ship.kb
 	}
-	return winVerdict{t: Unknown, note: fmt.Sprintf("NVD lists %s only for Windows releases older than %s (%s). A later release usually carries the fix, but NVD's list for this entry is less than a year old: compare with Microsoft's advisory.",
-		v.CVE, d.rel.Display, winNames(others))}, true
+	return winVerdict{t: No, proof: proofRelease, shipped: &ship, note: fmt.Sprintf("Not affected: NVD lists %s only for Windows releases older than this device's %s (%s), with the build that fixes each. Microsoft released the last of those builds on %s (10.0.%d.%d%s), and %s first shipped later, on %s (10.0.%d.%d): a release that first shipped after a fix carries it. Vedette closed this by itself and reopens it if a later match says the device is affected.",
+		v.CVE, d.rel.Display, winNames(others), orgtime.CalendarDay(ship.day), ship.build, ship.rev, kb, d.rel.Display, orgtime.CalendarDay(d.rel.GA), d.rel.Build, d.rel.GARev)}, true
 }
-
-// winOldYear is the latest year a release before Windows 10 came out (Windows 8.1 and Server 2012 R2, October 2013).
-const winOldYear = 2013
-
-// winTenYear is the year Windows 10, the first 10.0 release, came out (29 July 2015, core/winrel).
-const winTenYear = 2015
 
 // cveYear is the year of a CVE id ("CVE-2008-4250" → 2008); 0 when it is not one.
 func cveYear(cve string) int {
@@ -476,10 +420,71 @@ func cveYear(cve string) int {
 	return y
 }
 
-// winShipMargin: a release that came out this long after CISA listed a flaw carries its fix. CISA lists a flaw when there is a
-// remediation (https://www.cisa.gov/known-exploited-vulnerabilities, "clear remediation guidance"); the margin covers a listing on
-// mitigations whose update came a month or two later.
-const winShipMargin = 90 * 24 * time.Hour
+// winShip is the stated fix date of an entry whose every listed release is older than the device's (winShipped): the day Microsoft
+// released the last fix build the entry's rows state, that build, its revision and KB.
+type winShip struct {
+	day        time.Time
+	build, rev int
+	kb         string
+}
+
+// winShipped is the stated fix date of entry v for device d, whose every listed release is older (windowsDecide's last step), or why
+// there is none ("" with a date). Each row of a 10.0 release must state its fix (an excluded end at a 10.0 build with a revision,
+// nothing else: no inclusive end, no version of its own), and Microsoft's release information must date it: the first monthly update
+// of that build at or above the fix's revision (its day is when the fix was out at the latest). The last of those days is the fix
+// date: a fix that reached one release later than the others may have reached the newer code base late as well. A release before
+// Windows 10 states no build, so it dates nothing and is skipped; at least one 10.0 row must date the fix. The device's release must
+// first have shipped in a later calendar month than that day: its first public build (GARev, which windowsDecide requires the device
+// to run or pass) is built on an earlier month's update, so a fix of the same month may not be in it. Windows releases are cumulative
+// and a release first shipped after a fix carries it; nothing here reads the listing date (CISA lists a flaw on its remediation, which
+// may be a mitigation, not the update) or the list's silence.
+func winShipped(d winDev, v Vuln) (winShip, string) {
+	var ship winShip
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil {
+			return winShip{}, "and one of its rows cannot be read"
+		}
+		l, isWin := winListedOf(c)
+		if !isWin || l.old {
+			continue // windowsDecide's caller has every row a Windows release; one before Windows 10 states no build
+		}
+		name := winNames([]string{l.product})
+		m := winBoundRE.FindStringSubmatch(af.Range.EndExcl)
+		if m == nil || af.Range.EndIncl != "" || c.Version.Kind == Value {
+			return winShip{}, fmt.Sprintf("and states no fix build for %s", name)
+		}
+		b, _ := strconv.Atoi(m[1])
+		rev, _ := strconv.Atoi(m[2])
+		u, ok := winFirstUpdate(b, l.server, rev)
+		if !ok {
+			return winShip{}, fmt.Sprintf("and Microsoft's release information on this box gives no date for the build that fixes %s (10.0.%d.%d)", name, b, rev)
+		}
+		if u.Day.After(ship.day) {
+			ship = winShip{day: u.Day, build: b, rev: u.Rev, kb: u.KB}
+		}
+	}
+	if ship.day.IsZero() {
+		return winShip{}, "none of them Windows 10 or later, so no fix build dates the fix"
+	}
+	if monthKeyOf(ship.day) >= monthKeyOf(d.rel.GA) {
+		return winShip{}, fmt.Sprintf("and Microsoft released the last of their fix builds on %s (10.0.%d.%d), not in a month before %s first shipped (%s)",
+			orgtime.CalendarDay(ship.day), ship.build, ship.rev, d.rel.Display, orgtime.CalendarDay(d.rel.GA))
+	}
+	return ship, ""
+}
+
+// winFirstUpdate is the earliest monthly update Microsoft's release information lists for the release on build (client or server) at
+// or above revision rev: the fix at rev was out by its day. false when none is listed.
+func winFirstUpdate(build int, server bool, rev int) (winrel.Update, bool) {
+	var first winrel.Update
+	for _, u := range winrel.Updates(build, server) {
+		if u.Rev >= rev && (first.Day.IsZero() || u.Day.Before(first.Day)) {
+			first = u
+		}
+	}
+	return first, !first.Day.IsZero()
+}
 
 // winRows decides the device's own (or its siblings') rows. A row of another target than the device's is skipped; when only such
 // rows are left, nothing is proved (review L1). A device whose target is not known is Yes when inside every row, No when outside every
@@ -834,7 +839,7 @@ func winBuildMonth(vulns []Vuln, d winDev) winBuild {
 // Server: updated apart from Windows) or of any vendor or product; another vendor's product (a Siemens scanner built on Windows, Go's
 // x509 package in CVE-2020-0601) is not this machine and says nothing about it. Never a CVE Microsoft extended later (winRevised: an
 // opt-in fix), nor while a row of the device's numbering ends above its build or cannot be read; a family row of every Windows release
-// (windows:*, windows_nt at any version but NT 4.0 and older) keeps it open as the old-list proof does, and a row of a release Vedette does not know
+// (windows:*, windows_nt at any version but NT 4.0 and older) keeps it open, and a row of a release Vedette does not know
 // or of another family (windows_10:*, windows_11:*) whose range ends at the device's build or line above its revision too (review r1 #4
 // of #806). The CVE's month is the day NVD published it. When the CVE gives a fix build in the device's numbering, that build is below
 // the device's and its month may be the build's own (its month's bar counts it). Otherwise the CVE must be from an earlier month (a flaw

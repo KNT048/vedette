@@ -186,7 +186,7 @@ func dated(cve, published, added string, rows ...nvdRow) Vuln {
 	return v
 }
 
-// noRange keeps the older-releases proofs out of a case: a 24H2 row without a fix build is a release of the device's build, so the older
+// noRange keeps the released-after-the-fix proof out of a case: a 24H2 row without a fix build is a release of the device's build, so the older
 // flow says "not checked" and only the month rule could close it.
 var noRange = nvdRow{"windows_11_24h2", "-", "*", ""}
 

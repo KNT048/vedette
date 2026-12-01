@@ -180,8 +180,8 @@ func TestUnchecked_910_DistroPackageTheTrackerDoesNotCover(t *testing.T) {
 	}
 }
 
-// A platform-limited CVE only a person's answer decides gets the question and the answers that settle it (Needs your input):
-// one click sets the device's OS (per Alpine branch), or the person types the OS or the package release.
+// A platform-limited CVE only a person's answer decides gets the question and the answers that move it on (Needs your input): one
+// click sets the device's OS (per Alpine branch); another build is the person's "not affected" (the platform list settles nothing).
 func TestPlatformQuestion_AnswersThatSettleIt(t *testing.T) {
 	t.Parallel()
 	feed := alpineSSH()
@@ -189,10 +189,9 @@ func TestPlatformQuestion_AnswersThatSettleIt(t *testing.T) {
 	if q == nil || !strings.HasPrefix(q.Text, "Is the OpenSSH on gw-alpine Alpine Linux's openssh-server package") || q.Command == nil || *q.Command != "cat /etc/alpine-release" {
 		t.Fatalf("question %+v", q)
 	}
-	last := q.Answers[len(q.Answers)-1]
-	// one per branch the feed has a fixed release for (OSV.dev's nine, no edge)
-	if len(q.Answers) != 10 || q.Answers[1].Label != "Alpine Linux 3.23" || q.Answers[1].OS == nil || *q.Answers[1].OS != "Alpine Linux 3.23" ||
-		q.Answers[8].Label != "Alpine Linux 3.16" || !slices.Equal(last.Ask, []string{"os", "pkg_version"}) || last.OS != nil {
+	// one per branch the feed has a fixed release for (OSV.dev's nine, no edge), nothing else
+	if len(q.Answers) != 9 || q.Answers[1].Label != "Alpine Linux 3.23" || q.Answers[1].OS == nil || *q.Answers[1].OS != "Alpine Linux 3.23" ||
+		q.Answers[8].Label != "Alpine Linux 3.16" || slices.ContainsFunc(q.Answers, func(a UncheckedAnswer) bool { return a.OS == nil }) {
 		t.Fatalf("answers %+v", q.Answers)
 	}
 	if q := platformQuestion("CVE-2099-0001", "gw-alpine", UncheckedNoNVDVersions, "", nil); q != nil {
@@ -209,13 +208,13 @@ func TestPlatformQuestion_AnswersThatSettleIt(t *testing.T) {
 		t.Fatalf("unreadable answer %+v", q)
 	}
 	// without the feed's rows (a package question stays only while alpine-osv is on and not loaded) the
-	// question says so and lists no release; the platform question offers only Alpine Linux and another system, never releases made up
+	// question says so and lists no release; the platform question offers only Alpine Linux, never releases made up
 	if q := platformQuestion("CVE-2026-123158", "gw-alpine", UncheckedPackageUnknown, "", nil); q == nil ||
 		!strings.HasPrefix(q.Text, "Alpine Linux's fixed releases of CVE-2026-123158 are not loaded yet") || strings.Contains(q.Text, "_p") || q.Command == nil {
 		t.Fatalf("package question without rows %+v", q)
 	}
 	q = platformQuestion("CVE-2026-123158", "gw-alpine", UncheckedPlatformUnknown, "", nil)
-	if q == nil || len(q.Answers) != 2 || q.Answers[0].Label != "Alpine Linux" {
+	if q == nil || len(q.Answers) != 1 || q.Answers[0].Label != "Alpine Linux" {
 		t.Fatalf("platform question without rows %+v", q)
 	}
 }

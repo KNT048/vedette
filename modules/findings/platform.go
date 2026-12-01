@@ -18,17 +18,19 @@ import (
 // Platform limits (KF-4, KF-5). Some exploited CVEs affect a product only on some platforms: CVE-2026-123158 is
 // OpenSSH built with musl libc and without PAM (Alpine), not Ubuntu's or Debian's glibc+PAM build of the same upstream version.
 // No feed Vedette reads says so in a form a program can use (KEV: "on Linux"; CVE.org: platform "Linux"; NVD: the product
-// only), so content/catalog/platform-limits.json holds a short reviewed list. For a CVE on it:
-//   - the device's OS (for an agent row, or the OS an SNMP device states for its SNMP row: platformOS), the software's own
-//     version or banner text, or an agent's deb/rpm package database names another platform, and nothing names one it
-//     affects → proved not affected (no finding; an open one closes by auto-resolve, reason not_affected_version with a platform
-//     audit detail). The distribution's own word is read first and wins;
-//   - the platform is not known (nothing names a platform) → no finding: the CVE is "Could not be checked" (reason
-//     platform_unknown) with the entry's question, and an open suspected finding closes into that list (MatchResult.Asked; one a safe
-//     check or a person confirmed stays open); the person's answer (the device's OS, inventory INV-41) decides at the next match;
+// only), so content/catalog/platform-limits.json holds a short reviewed list. The list is kept by hand: it is no statement a source
+// publishes, so it never proves a pair not affected (the closing gate takes no proof from it). It only decides what to ask, and names
+// the distribution's package whose own fixed releases decide once the platform is one the CVE affects. For a CVE on it:
+//   - the platform is not known (nothing names a platform), or what names it (the device's OS for an agent row, or the OS an SNMP device
+//     states for its SNMP row: platformOS; the software's own version or banner text; an agent's deb/rpm package database) names only
+//     platforms the list says it does not affect → no finding: the CVE is "Could not be checked" (reason platform_unknown) with the
+//     entry's question, and the note says what the evidence names (MatchResult.Asked). Only a person's answer settles it: "not
+//     affected" (a proof of a person), or the device's OS when it is one the CVE affects, which leads to the package release. The
+//     distribution's own word on its package is read first and wins; NVD's ranges still decide a version outside them;
 //   - the platform is one it affects and the entry has the distribution's fixed list: the package release decides. At or above
-//     the fix of the device's branch → proved not affected (closes by auto-resolve); below it → a version finding; no release yet →
-//     "Could not be checked" (reason package_unknown) asking for it, unless the version is older than every fix (a finding);
+//     the fix of the device's branch → proved not affected by the distribution's data (closes by auto-resolve); below it → a version
+//     finding; no release yet → "Could not be checked" (reason package_unknown) asking for it, unless the version is older than every
+//     fix (a finding);
 //   - the platform is one it affects, no fixed list → the finding as for any CVE.
 
 type platformLimit struct {
@@ -269,16 +271,9 @@ func evidenceOf(in swInfo) platformEvidence {
 	return e
 }
 
-// platformRuledOut says whether the evidence rules v out for the software: v is on the list, something names a platform,
-// and nothing it names is one v affects. why is the sentence for the page ("CVE-… affects only …; this device runs Ubuntu 26.04.").
-func platformRuledOut(in swInfo, cve string) (why string, out bool) {
-	l, ok := platformLimits[cve]
-	if !ok {
-		return "", false
-	}
-	return ruledOut(l, evidenceOf(in), cve)
-}
-
+// ruledOut says whether the evidence names a platform and nothing it names is one the entry affects: then what it names, as the
+// sentence the question's note quotes ("CVE-… affects only …; this device runs Ubuntu 26.04."). Not a proof: the entry is the hand
+// list's word (platformCheck asks).
 func ruledOut(l platformLimit, e platformEvidence, cve string) (string, bool) {
 	if len(e.ids) == 0 || slices.ContainsFunc(e.ids, l.affects) {
 		return "", false
@@ -286,11 +281,11 @@ func ruledOut(l platformLimit, e platformEvidence, cve string) (string, bool) {
 	return fmt.Sprintf("%s affects only %s; %s.", cve, l.Affects, strings.Join(e.says, ", and ")), true
 }
 
-// PlatformRuledOut says whether the platform rules prove the KEV entry (cve of vendor and product) does not affect the device:
-// every software row keyed to it is ruled out by its platform (MatchAsset's OtherPlatform). The CVE page's "Do you have it?" (feeds)
-// asks it so it agrees with the device's findings (KF-CVEPAGE): an Ubuntu box whose OpenSSH finding of an Alpine-only CVE is
-// closed is not listed as running it. It reads no NVD range and no distribution data (feeds has the entry only): the distribution's
-// word, which could say its own package is affected after all, is not read here; no entry of the list has such a word today.
+// PlatformRuledOut says whether the distribution's own data proves the KEV entry (cve of vendor and product) does not affect the device
+// on a platform-limited CVE: every software row keyed to it is at or past the fix of the device's branch of the distribution the list
+// names (MatchAsset's OtherPlatform). The CVE page's "Do you have it?" (feeds) asks it so it agrees with the device's findings
+// (KF-CVEPAGE). The hand list alone never rules a device out: an Ubuntu box whose OpenSSH the list calls another build than the one the
+// CVE affects is asked about, so it is still listed as possibly running it. It reads no NVD range (feeds has the entry only).
 // distro is the distributions' word on the CVE (feeds' rows of it): the package release a person gave is read against it.
 func PlatformRuledOut(a Asset, cve, vendor, product string, distro []DistroFix, now time.Time) bool {
 	if !HasPlatformLimit(cve) {
@@ -488,9 +483,12 @@ const (
 	askPackage  askKind = "package"  // the package release
 )
 
-// platformState is how a platform-limited CVE stands on a row that its platform does not rule out (platformCheck).
+// platformState is how a platform-limited CVE stands on a row (platformCheck).
 type platformState struct {
-	ask   askKind
+	ask askKind
+	// other: with askPlatform, what the row's evidence names when it names only platforms the hand list says the CVE does not affect
+	// (ruledOut: "this device runs Ubuntu 24.04"); "" when nothing names one
+	other string
 	bad   string // askPackage: the release a person gave that is no Alpine release (the question says so)
 	fixed bool   // the package release is at or above the branch's fix: not affected
 	// distro, branch, pkg and fix: fixed, the distribution, branch, source package and fixed release that proved it (the device's own
@@ -533,7 +531,7 @@ func pkgRelease(s Software, in swInfo) (rel apkVer, text, given string) {
 	return apkVer{}, "", given
 }
 
-// platformCheck is the state of a platform-limited CVE on a row platformRuledOut did not rule out. Not on the list: zero.
+// platformCheck is the state of a platform-limited CVE on a row. Not on the list: zero.
 // Every outcome ends in a finding, a proof, or a question one of its answers settles (review r1 H1 of #961: never the same question
 // again after an answer).
 // rows and loading are the distributions' word on the CVE (Vuln.Distro) and the distributions whose feed is on but holds no row yet
@@ -543,9 +541,13 @@ func platformCheck(a Asset, s Software, in swInfo, cve string, rows []DistroFix,
 	if !ok {
 		return platformState{}
 	}
-	ids, osText := evidenceOf(in).ids, in.platformOS
+	e := evidenceOf(in)
+	if _, other := ruledOut(l, e, cve); other { // the hand list's word only: asked, never ruled out
+		return platformState{ask: askPlatform, other: strings.Join(e.says, ", and ")}
+	}
+	ids, osText := e.ids, in.platformOS
 	if !slices.ContainsFunc(ids, l.affects) {
-		// nothing names the row's platform (one naming another would have ruled it out). The device's own OS (a person's, its agent's,
+		// nothing names the row's platform (one naming only others is asked above). The device's own OS (a person's, its agent's,
 		// its SNMP answer) may confirm a platform the CVE affects: on to the package release. It never rules the row out (platformOS).
 		dev := cmp.Or(a.ManualOS, a.AgentOS, a.SNMPOS)
 		if ids = platformsIn(dev); !slices.ContainsFunc(ids, l.affects) {
@@ -648,8 +650,8 @@ func older(ver string, f *platformFix) bool {
 }
 
 // platformAnswers are the answers to the platform question of a CVE (UncheckedItem.question): one click per platform it affects (per
-// branch of the fixed list: the device's OS, which on a scanned row confirms the platform and leads to the package release), then
-// "another system", where the person gives the device's OS and the row's package release, which is what rules the row out.
+// branch of the fixed list: the device's OS, which on a scanned row confirms the platform and leads to the package release). There is no
+// answer for another system: the platform list is no statement a source publishes, so only a person's "not affected" settles that.
 func platformAnswers(l platformLimit, f *platformFix) []UncheckedAnswer {
 	var out []UncheckedAnswer
 	for _, id := range l.Only {
@@ -663,7 +665,7 @@ func platformAnswers(l platformLimit, f *platformFix) []UncheckedAnswer {
 		os := platformName(id)
 		out = append(out, UncheckedAnswer{Label: os, OS: &os})
 	}
-	return append(out, UncheckedAnswer{Label: "Another system", Ask: []string{"os", "pkg_version"}})
+	return out
 }
 
 // platformQuestion is the question of an unchecked CVE of reason platform_unknown or package_unknown on a device; nil for
@@ -681,8 +683,9 @@ func platformQuestion(cve, device string, reason UncheckedReason, answer string,
 		if f != nil {
 			cmd := f.BranchCommand
 			q.Command = &cmd
-			q.Text += fmt.Sprintf(" Choose the %s release it runs (%s prints it), or Another system to give its OS and the OpenSSH package release (that settles it).", platformName(f.Distro), cmd)
+			q.Text += fmt.Sprintf(" Choose the %s release it runs (%s prints it).", platformName(f.Distro), cmd)
 		}
+		q.Text += " If it is another build, answer Not affected: Vedette's platform list is kept by hand, so it settles nothing by itself."
 		return q
 	case UncheckedPackageUnknown:
 		if f == nil {
@@ -721,13 +724,16 @@ func platformQuestion(cve, device string, reason UncheckedReason, answer string,
 // ReopenOnMatch and SettleAsked recognise it.
 const AskedNote = "Closed: needs your answer."
 
-// askGap says, in the closing note, what is not known.
-func askGap(k askKind, cve string, f *platformFix) string {
+// askGap says, in the closing note, what is not known. other is what the row's evidence names when it names only platforms the list
+// says the CVE does not affect (platformState.other).
+func askGap(k askKind, cve, other string, f *platformFix) string {
 	switch spec := platformLimits[cve].Fixed; {
 	case k == askPackage && f != nil:
 		return fmt.Sprintf("the device runs %s, so the %s package release decides (%s fixed it in %s)", platformName(f.Distro), f.Package, platformName(f.Distro), f.fixList())
 	case k == askPackage && spec != nil: // the feed on, not loaded yet
 		return fmt.Sprintf("the device runs %s, and %s's fixed releases are not loaded yet (the built-in feed \"%s\")", platformName(spec.Distro), platformName(spec.Distro), alpineFeedName)
+	case other != "":
+		return fmt.Sprintf("%s, which only Vedette's own platform list, kept by hand and published by no source, says it does not affect: only a person's answer settles it", other)
 	}
 	return "nothing Vedette reads says which system or build this software runs on"
 }
@@ -750,5 +756,5 @@ func (m Match) AskedWhy() string {
 	if !ok || m.ask == askNone {
 		return ""
 	}
-	return fmt.Sprintf("%s affects only %s, and %s: %s", m.CVE, l.Affects, askGap(m.ask, m.CVE, m.fix), l.Check)
+	return fmt.Sprintf("%s affects only %s, and %s: %s", m.CVE, l.Affects, askGap(m.ask, m.CVE, m.platformSaid, m.fix), l.Check)
 }

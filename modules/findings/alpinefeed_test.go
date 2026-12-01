@@ -57,8 +57,10 @@ func TestPlatform_AlpineFeedRowsDecide(t *testing.T) {
 	if res := MatchAsset(bn340("Alpine Linux 3.23", "10.2_p1-r1"), []Vuln{off}, have, t0); len(res.NotAffected) != 0 || len(res.New)+len(res.Existing) != 1 {
 		t.Fatalf("feed off: %+v", res)
 	}
-	if res := MatchAsset(Asset{ID: "u", Name: "web", AgentOS: "Ubuntu 24.04", Software: []Software{sshRow("9.6p1", "", "agent")}}, []Vuln{loading}, have, t0); len(res.Asked) != 0 || len(res.NotAffected) != 1 {
-		t.Fatalf("an Ubuntu device is not asked while Alpine's data loads: %+v", res)
+	// an Ubuntu device is asked which build it runs, not for Alpine's package release, and the hand list closes nothing
+	if res := MatchAsset(Asset{ID: "u", Name: "web", AgentOS: "Ubuntu 24.04", Software: []Software{sshRow("9.6p1", "", "agent")}}, []Vuln{loading}, have, t0); len(res.Asked) != 1 ||
+		len(res.NotAffected) != 0 || len(res.Unchecked) != 1 || res.Unchecked[0].Reason != UncheckedPlatformUnknown {
+		t.Fatalf("an Ubuntu device while Alpine's data loads: %+v", res)
 	}
 	below := MatchAsset(bn340("Alpine Linux 3.23", "10.2_p1-r0"), []Vuln{sshhole()}, nil, t0)
 	if len(below.New) != 1 || !strings.Contains(below.New[0].Evidence.Summary, "Update openssh-server to 10.2_p1-r1 or later") {

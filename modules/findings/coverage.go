@@ -42,7 +42,8 @@ const (
 // IdentityMethods lists the identity methods, in the order the coverage shows them.
 var IdentityMethods = []string{IdentityStated, IdentityCatalogue, IdentityRecord, IdentityMetadata, IdentityAI, IdentityAIFamily, IdentityNone}
 
-// CoveragePlatformList is the source of a "not affected" the platform list decided (content/catalog/platform-limits.json): hand data.
+// CoveragePlatformList was the source of a "not affected" the platform list decided (content/catalog/platform-limits.json, hand data).
+// The list no longer decides any pair (it asks); the name stays only for coverage rows stored before.
 const CoveragePlatformList = "platform_list"
 
 // CoverageDistroNoFix is the source of a pair the distribution's data decides "affected, no fix yet" for a CVE on no exploited list:
@@ -589,9 +590,12 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		}
 		// A row the entry's key or its rows name, that the matcher read and left with nothing (a record row it cannot read, a
 		// distribution's package its data has no word on): the catalogue relates it all the same, undecided.
-		reached := make(map[int]bool, len(e.outs))
+		reached := make(map[int]bool, len(e.outs)+len(e.apart))
 		for _, o := range e.outs {
 			reached[o.row] = true
+		}
+		for _, i := range e.apart { // an identity rule says the row is another product than the entry's: not related
+			reached[i] = true
 		}
 		cand := dm.namedRows[vi]
 		if v.Vendor != "" || v.Product != "" {
@@ -748,8 +752,6 @@ func proofBy(a Asset, s Software, in swInfo, v Vuln, m Match) string {
 	switch {
 	case m.pkgFixed:
 		return RangeDistro
-	case m.why != "":
-		return CoveragePlatformList
 	}
 	if d, ok := distroVerdict(in, v); ok {
 		if d.kind == distroReleasedAfter { // counted apart: a release published after every fix, not a row about it

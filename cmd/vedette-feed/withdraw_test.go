@@ -117,7 +117,7 @@ func TestAggregate_Withdrawal(t *testing.T) {
 	writeText(t, filepath.Join(own, "withdrawals.json"), withdrawalFileJSON(
 		withdrawalJSON(t, byFact, "The advisory was corrected.", "2026-11-27"),
 		withdrawalJSON(t, other, "Never published.", "2026-11-27"),
-		withdrawalJSON(t, other, "Dated ahead.", "2026-11-30")))
+		withdrawalJSON(t, other, "Dated ahead.", "2026-12-01")))
 	correction := testItem() // not affected on the same line
 	correction.Line = wrong.Line
 	submit(t, own, "2026/11/28", contribC, correction)
@@ -148,13 +148,13 @@ func TestAggregate_Withdrawal(t *testing.T) {
 		got[1] != "in force, matched nothing this run" {
 		t.Errorf("results %q", got)
 	}
-	if n := len(r.rep.subs.rejected); n != 1 || r.rep.subs.rejected[0].reason != "withdrawn_at: after today" ||
+	if n := len(r.rep.subs.rejected); n != 1 || r.rep.subs.rejected[0].reason != "withdrawn_at: after the next UTC day" ||
 		r.rep.subs.rejected[0].file != "maintainer/withdrawals.json" || r.rep.subs.rejected[0].index != 2 {
 		t.Errorf("rejected %+v", r.rep.subs.rejected)
 	}
 	sum := summaryMarkdown(r.rep)
 	for _, want := range []string{"1 new, 0 changed and 1 removed items, 2 in all", "| Removed items (withdrawn by the feed's maintainer) | 1 |",
-		"The advisory was corrected.", "| maintainer/withdrawals.json | withdrawal 2 | withdrawn&#95;at&#58; after today |"} {
+		"The advisory was corrected.", "| maintainer/withdrawals.json | withdrawal 2 | withdrawn&#95;at&#58; after the next UTC day |"} {
 		if !strings.Contains(sum, want) {
 			t.Errorf("summary lacks %q:\n%s", want, sum)
 		}
@@ -183,5 +183,110 @@ func TestAggregate_Withdrawal(t *testing.T) {
 	}
 	if got := results(r.rep); got[1] != "not in force: the maintainer's item researched on 2026-11-28 publishes the fact again" {
 		t.Errorf("results %q", got)
+	}
+}
+
+// A withdrawal file through a symbolic link under maintainer/ is not read; a withdrawal under the relay's submissions with its keys
+// in another letter case is refused like any other there.
+func TestReadSubmissions_WithdrawalLinksAndLetterCase(t *testing.T) {
+	t.Parallel()
+	own, outside, box := t.TempDir(), t.TempDir(), t.TempDir()
+	body := withdrawalFileJSON(withdrawalJSON(t, affectedItem(), "corrected", "2026-11-27"))
+	writeText(t, filepath.Join(outside, "w.json"), body)
+	if err := os.Symlink(filepath.Join(outside, "w.json"), filepath.Join(own, "linked.json")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readSubmissions(own, true)
+	if err != nil || got.files != 0 || len(got.withdrawals) != 0 {
+		t.Fatalf("a linked file was read: %d files, %d withdrawals, %v", got.files, len(got.withdrawals), err)
+	}
+	writeText(t, filepath.Join(box, "upper.json"), strings.Replace(body, `"schema":`, `"Schema":`, 1))
+	got, err = readSubmissions(box, false)
+	if err != nil || len(got.withdrawals) != 0 || got.badFiles != 1 {
+		t.Fatalf("withdrawals %d, bad files %d, %v", len(got.withdrawals), got.badFiles, err)
+	}
+}
+
+// Two withdrawals of one fact: the later applies and the earlier says so. Withdrawn facts of either kind (affected by its ranges,
+// not affected on a line) leave the feed; boxes that send one again with a newer CVE record and more contributors neither update nor
+// add it. Deleting the withdrawal lets the boxes' agreement add the fact back; a fact no box sends stays out.
+func TestAggregate_WithdrawalLifecycle(t *testing.T) {
+	t.Parallel()
+	subs, own, out := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	wrong, notAffected := affectedItem(), testItem()
+	f := communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: "2026.11.20.1", Published: "2026-11-20T00:00:00Z",
+		Items: []communityfeed.FeedItem{{Item: wrong, Contributors: 2}, {Item: notAffected, Contributors: 2}}}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, out, string(raw))
+	newer := wrong
+	newer.RecordModified = "2026-11-25T00:00:00Z"
+	submit(t, subs, "2026/11/28", contribA, wrong)
+	submit(t, subs, "2026/11/28", contribB, wrong)
+	submit(t, subs, "2026/11/28", contribC, newer)
+	wfile := filepath.Join(own, "withdrawals.json")
+	writeText(t, wfile, withdrawalFileJSON(
+		withdrawalJSON(t, wrong, "First reading.", "2026-11-20"),
+		withdrawalJSON(t, wrong, "Second reading.", "2026-11-26"),
+		withdrawalJSON(t, notAffected, "The tracker was wrong.", "2026-11-26")))
+	a := newTestAggregator(pageWeb())
+	a.maintainer = own
+	r := aggregateOnce(t, a, subs, out)
+	if len(r.feed.Items) != 0 || len(r.rep.withdrawn) != 2 || len(r.rep.added) != 0 || len(r.rep.updated) != 0 || len(r.rep.held) != 0 {
+		t.Fatalf("feed %+v, withdrawn %d, added %+v, updated %+v, held %+v", r.feed.Items, len(r.rep.withdrawn), r.rep.added, r.rep.updated, r.rep.held)
+	}
+	var got []string
+	for _, w := range r.rep.withdrawals {
+		got = append(got, w.result())
+	}
+	want := []string{"a later withdrawal of the same fact applies", "removed from the feed; held back from 3 boxes that sent it again", "removed from the feed"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("results %q", got)
+	}
+	if r.rep.withdrawn[0].w.reason != "Second reading." && r.rep.withdrawn[1].w.reason != "Second reading." {
+		t.Errorf("the earlier withdrawal applied: %+v", r.rep.withdrawn)
+	}
+
+	if err := os.Remove(wfile); err != nil {
+		t.Fatal(err)
+	}
+	r = aggregateOnce(t, a, subs, out)
+	if len(r.feed.Items) != 1 || groupKey(r.feed.Items[0].Item) != groupKey(wrong) || r.feed.Items[0].Contributors != 3 ||
+		r.feed.Items[0].RecordModified != newer.RecordModified {
+		t.Fatalf("feed %+v", r.feed.Items)
+	}
+}
+
+// The maintainer's own item that publishes a withdrawn fact again is counted from the item as read: a run that cannot read its
+// evidence (here the CVE record) leaves the published item in the feed instead of withdrawing it until the next run.
+func TestAggregate_RepublishedSurvivesAnUnreadableRecord(t *testing.T) {
+	t.Parallel()
+	subs, own, out := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	pub := lineAffected()
+	pub.CVE = "CVE-2021-44228"
+	f := communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: "2026.11.28.1", Published: "2026-11-28T00:00:00Z",
+		Items: []communityfeed.FeedItem{{Item: pub, Contributors: 1}}}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeText(t, out, string(raw))
+	writeText(t, filepath.Join(own, "withdrawals.json"), withdrawalFileJSON(withdrawalJSON(t, pub, "Corrected.", "2026-11-27")))
+	again := pub // the same fact, quoted from the CVE record, which this run cannot read
+	again.URL, again.Quote, again.ResearchedAt = communityfeed.RecordURL(pub.CVE), "A flaw.", "2026-11-28"
+	submit(t, own, "2026/11/28", contribC, again)
+	a := newTestAggregator(&fakeWeb{})
+	a.maintainer = own
+	r := aggregateOnce(t, a, subs, out)
+	if len(r.rep.notFound) != 1 {
+		t.Fatalf("the record was read: not found %+v", r.rep.notFound)
+	}
+	if r.raw != nil || len(r.rep.withdrawn) != 0 || len(r.feed.Items) != 1 {
+		t.Fatalf("the published item left the feed: withdrawn %+v", r.rep.withdrawn)
+	}
+	if got := r.rep.withdrawals[0].result(); got != "not in force: the maintainer's item researched on 2026-11-28 publishes the fact again" {
+		t.Errorf("result %q", got)
 	}
 }

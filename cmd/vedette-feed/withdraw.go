@@ -27,8 +27,9 @@ import (
 //
 // A withdrawal is in force while its file is in maintainer/: the item leaves the feed, and boxes that send the same fact again are
 // held back. The maintainer publishes the fact again with an item in their own files whose researched_at is a later day than
-// withdrawn_at (on the same day the withdrawal wins), or by deleting the withdrawal. Of two withdrawals of one fact the later
-// withdrawn_at applies.
+// withdrawn_at (on the same day the withdrawal wins; the item counts as soon as it is valid, even on a run that cannot read its page),
+// or by deleting the withdrawal. Of two withdrawals of one fact the later withdrawn_at applies. withdrawn_at is a day no later than
+// the day after the run's UTC day.
 const WithdrawalSchema = "vedette.research.withdrawal.v1"
 
 // maxReason is the characters of a withdrawal's reason.
@@ -167,17 +168,22 @@ func plainReason(s string) bool {
 	return true
 }
 
-// inForce is the withdrawals that apply this run, by fact. A withdrawal dated after today is refused (it would keep the maintainer's
-// own items from publishing the fact again); of two of one fact the later applies; a fact the maintainer's own checked item
-// researched after the withdrawal publishes again is not withdrawn.
-func inForce(ws []*withdrawal, groups []*group, today string, rep *report) map[string]*withdrawal {
+// inForce is the withdrawals that apply this run, by fact. A withdrawal dated after the next UTC day (now plus one day, so a
+// maintainer ahead of UTC can write their own date) is refused: it would keep the maintainer's own items from publishing the fact
+// again. Of two of one fact the later applies. A fact the maintainer's own valid item researched after the withdrawal publishes
+// again is not withdrawn: decided from the items as read, before any quote is checked, so a page or a CVE record that cannot be
+// read on one run never brings the withdrawal back (the item would leave the feed and return on the next run).
+func inForce(ws []*withdrawal, items []submitted, now time.Time) (map[string]*withdrawal, []*withdrawal, []rejection) {
 	out := map[string]*withdrawal{}
+	var read []*withdrawal
+	var rejected []rejection
+	latest := now.UTC().AddDate(0, 0, 1).Format(time.DateOnly)
 	for _, w := range ws {
-		if w.at > today {
-			rep.subs.rejected = append(rep.subs.rejected, rejection{file: w.file, index: w.index, withdrawal: true, reason: "withdrawn_at: after today"})
+		if w.at > latest {
+			rejected = append(rejected, rejection{file: w.file, index: w.index, withdrawal: true, reason: "withdrawn_at: after the next UTC day"})
 			continue
 		}
-		rep.withdrawals = append(rep.withdrawals, w)
+		read = append(read, w)
 		if cur := out[w.key]; cur == nil || w.at > cur.at {
 			if cur != nil {
 				cur.later = true
@@ -187,21 +193,22 @@ func inForce(ws []*withdrawal, groups []*group, today string, rep *report) map[s
 			w.later = true
 		}
 	}
-	for _, g := range groups {
-		w := out[g.key]
-		if w == nil {
+	for _, s := range items {
+		if !s.maintainer {
 			continue
 		}
-		for _, m := range g.members {
-			if m.maintainer && m.ResearchedAt > w.at {
-				w.republished = max(w.republished, m.ResearchedAt)
-			}
-		}
-		if w.republished != "" {
-			delete(out, g.key)
+		k := groupKey(s.Item)
+		if w := out[k]; w != nil && s.ResearchedAt > w.at {
+			w.republished = max(w.republished, s.ResearchedAt)
 		}
 	}
-	return out
+	for k, w := range out {
+		if w.republished != "" {
+			delete(out, k)
+		}
+	}
+	sortWithdrawals(read)
+	return out, read, rejected
 }
 
 // holdWithdrawn holds every group whose fact is withdrawn: a box that sends it again never brings it back.

@@ -155,13 +155,18 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		subs.rejected = append(subs.rejected, own.rejected...)
 		subs.withdrawals = own.withdrawals
 	}
-	rep := &report{subs: subs, oldVersion: old.Version, feedItems: len(old.Items)}
+	// the maintainer's withdrawals in force, decided from the items as read (not from this run's reading of pages)
+	active, read, badWithdrawals := inForce(subs.withdrawals, subs.items, a.now())
+	subs.rejected = append(subs.rejected, badWithdrawals...)
+	rep := &report{subs: subs, oldVersion: old.Version, feedItems: len(old.Items), withdrawals: read}
 	ctx, cancel := context.WithTimeout(ctx, a.maxTime)
 	defer cancel()
 
-	known := map[string]bool{} // page and quote of every reviewed item: checked when it entered the feed
+	known := map[string]bool{} // page and quote of every reviewed item not withdrawn: checked when it entered the feed
 	for _, it := range old.Items {
-		known[it.URL+"\x00"+it.Quote] = true
+		if active[groupKey(it.Item)] == nil {
+			known[it.URL+"\x00"+it.Quote] = true
+		}
 	}
 	// how many boxes sent each fact (before any check): what is read first when the run cannot read everything
 	support := supportOf(subs.items)
@@ -237,10 +242,8 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		decide(g, records)
 	}
 	// the maintainer's withdrawals first: a withdrawn item conflicts with nothing (its correction may state the opposite verdict)
-	active := inForce(subs.withdrawals, groups, a.now().UTC().Format(time.DateOnly), rep)
 	holdWithdrawn(groups, active)
 	reviewed := withdrawFromFeed(old.Items, active, rep)
-	sortWithdrawals(rep.withdrawals)
 	markConflicts(groups, reviewed, rep)
 	items := merge(reviewed, groups, rep)
 	rep.questions = a.openQuestions(ctx, subs.questions, items, records, rep)

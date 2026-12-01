@@ -4,7 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -254,7 +254,7 @@ func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 func TestCensus_SharedResearchMarksHaveOneWriter(t *testing.T) {
 	t.Parallel()
 	fset := token.NewFileSet()
-	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	entries, err := os.ReadDir(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,9 +271,12 @@ func TestCensus_SharedResearchMarksHaveOneWriter(t *testing.T) {
 		{"FormatPerson", func(file, fn string) bool { return file == "gate.go" && fn == "" }, none},
 	}
 	written := map[string]int{}
-	for _, pkg := range pkgs {
-		for path, f := range pkg.Files {
-			file := path[strings.LastIndex(path, "/")+1:]
+	for _, e := range entries {
+		if file := e.Name(); !e.IsDir() && strings.HasSuffix(file, ".go") && !strings.HasSuffix(file, "_test.go") {
+			f, err := parser.ParseFile(fset, file, nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, d := range f.Decls {
 				fn := ""
 				if fd, ok := d.(*ast.FuncDecl); ok {

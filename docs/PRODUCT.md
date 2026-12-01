@@ -46,7 +46,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 
 **Know where you are exposed**
 - Vulnerability scans for declared assets (only an IP/domain is needed) or ones the box finds itself; **whenever a new exploited flaw appears, it rescans by itself**. (S-SCAN-1, S-SCAN-2)
-- Reports "has the flaw" only when it can be confirmed; clearly separates "confirmed" from "suspected by version". (S-SCAN-3)
+- Reports "has the flaw" only when it can be confirmed; clearly separates "confirmed" from "suspected by version". A vendor's package that no catalogue names but whose own metadata points at the vendor is labelled as such; once you confirm the product for that device, the vendor's own data can also clear it. (S-SCAN-3)
 - Safe scanning: a speed limit, no dangerous tests, inside an allowed time window. (S-SCAN-4)
 
 **Know what to do**
@@ -83,9 +83,9 @@ two-step sign-in, installed either as an appliance (`install.sh`, with the syste
 (`docs/INSTALL-CONTAINER.md`, without the features that need the helper). Every feature comes from **one** codebase with modules
 switched on or off, no separate editions.
 
-Later, for larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,
-`ARCHITECTURE.md` §6), single sign-on (`auth-oidc`), the MCP server for a SIEM, and response actions. Several sites or customers in one
-place (P3) is not planned yet.
+For larger customers: separate sensors per site or VLAN (the sensor link already uses its own mutual-TLS protocol,
+`ARCHITECTURE.md` §6). Single sign-on (`auth-oidc`), the MCP server for a SIEM and response actions exist in the code but are not
+offered in the v1 interface. Several sites or customers in one place (P3) are not supported.
 
 ## 7. Real differences (against the competitor survey)
 

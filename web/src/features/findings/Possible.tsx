@@ -29,7 +29,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useDeviceAction } from '@/features/inventory/api'
 import { VersionDialog } from '@/features/inventory/VersionDialog'
 import { useAiConfig } from '@/features/ai/api'
-import { useAllPossible, useAnswer, useAnswered, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer } from './api'
+import { useAllPossible, useAnswer, useAnswered, useConfirmIdentity, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer, useUnconfirmIdentity } from './api'
 import { AcceptRiskDialog } from './AcceptRiskDialog'
 import { AskDialog } from './AskDialog'
 import { PAGE_MAX } from './contract'
@@ -197,9 +197,24 @@ export function AiReadReject({ check }: { check: PossibleCheck }) {
 
 /** "Identified by AI as <title>" on a finding opened through the AI's identification of its software (no standard data names it): the
  *  AI's reason and model behind the info icon; "Identified from package metadata as <title>" when the package's own metadata chose it,
- *  with the fields that pointed at the vendor. Its "Not this product" is AiIdentityReject, among the page's actions. */
+ *  with the fields that pointed at the vendor, and "Identified as <title> by <person>" once a person confirmed that product for the
+ *  line. Its "Not this product" is AiIdentityReject and its "Confirm product" or Undo AiIdentityConfirm, among the page's actions. */
 export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
   const { t } = useTranslation('findings')
+  if (identity.method === 'metadata' && identity.confirmed) {
+    const c = identity.confirmed
+    return (
+      <span className="inline-flex items-center gap-1" data-testid="confirmed-identity">
+        {/* the Chip's look, but its words wrap: a long address must not widen the header on a phone */}
+        <span className="inline-flex min-h-6 items-center gap-1 rounded-sm border border-ok/40 bg-ok-soft px-2 py-1 text-caption font-medium leading-tight text-ok [overflow-wrap:anywhere]">
+          <ShieldCheck aria-hidden className="size-3.5 shrink-0" />{t('identity.byConfirmed', { title: identity.title, by: c.by })}
+        </span>
+        <InfoTip topic={t('identity.topicMetadata')}>
+          <p>{t('identity.infoConfirmed', { title: identity.title, product: `${identity.vendor}:${identity.product}`, reason: identity.reason, by: c.by, date: fmtDate(c.at) })}</p>
+        </InfoTip>
+      </span>
+    )
+  }
   if (identity.method === 'metadata') {
     return (
       <span className="inline-flex items-center gap-1" data-testid="metadata-identity">
@@ -237,6 +252,35 @@ export function AiIdentityReject({ findingId, identity }: { findingId: string; i
         onSuccess: () => toast.success(t('identity.rejected', { title: identity.title })),
         onError: (e) => toast.error(errMsg(e)),
       })}>{t('identity.reject')}</Button>
+  )
+}
+
+/** "Confirm product" on a finding its package metadata identified: a person who knows the device says this software line is that
+ *  product, so the vendor's data can decide its CVEs both ways (this line only, while its package metadata stays the same). Once
+ *  confirmed the same place offers Undo. Nothing for an identification by AI: the AI's choice is never confirmed this way. */
+export function AiIdentityConfirm({ findingId, identity }: { findingId: string; identity: AiIdentity }) {
+  const { t } = useTranslation('findings')
+  const roles = useRoles()
+  const confirm = useConfirmIdentity()
+  const undo = useUnconfirmIdentity()
+  if (identity.method !== 'metadata') return null
+  if (identity.confirmed) {
+    return (
+      <Button disabled={!roles.operator} title={roles.needOperator} busy={undo.isPending} busyLabel={t('common:busy.saving')}
+        aria-label={t('identity.unconfirmOf', { title: identity.title })}
+        onClick={() => undo.mutate({ id: findingId }, {
+          onSuccess: () => toast.success(t('identity.unconfirmed', { title: identity.title })),
+          onError: (e) => toast.error(errMsg(e)),
+        })}>{t('identity.unconfirm')}</Button>
+    )
+  }
+  return (
+    <Button disabled={!roles.operator} title={roles.needOperator} busy={confirm.isPending} busyLabel={t('common:busy.saving')}
+      aria-label={t('identity.confirmOf', { title: identity.title })}
+      onClick={() => confirm.mutate({ id: findingId }, {
+        onSuccess: () => toast.success(t('identity.confirmed', { title: identity.title })),
+        onError: (e) => toast.error(errMsg(e)),
+      })}>{t('identity.confirm')}</Button>
   )
 }
 

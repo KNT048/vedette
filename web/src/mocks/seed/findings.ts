@@ -205,7 +205,13 @@ export function seedFindingRecords(): FindingRecord[] {
     // inside that product's affected range: suspected, never confirmed, since only the version is the device's word.
     { ...open({ id: 'fv-pc01-ptracer-1', asset_id: 'a-pc01', cve: 'CVE-2026-126041', software: { id: 's-pc01-ptracer', name: 'Cisco Packet Tracer 8.2.1 64Bit', version: '8.2.1.118' },
       verified: 'no', basis: 'device_version', fix: fixOf('cisco:packet_tracer', 'Cisco Packet Tracer', 'update', '8.2.2'), layer: 5, reasons: [] }, 2),
-      identity: { method: 'ai', title: 'Cisco Packet Tracer', vendor: 'cisco', product: 'packet_tracer', reason: 'The publisher is Cisco and the display name is Packet Tracer with its version.', model: 'gpt-5-mini' } },
+      identity: { method: 'ai', title: 'Cisco Packet Tracer', vendor: 'cisco', product: 'packet_tracer', reason: 'The publisher is Cisco and the display name is Packet Tracer with its version.', model: 'gpt-5-mini', confirmed: null } },
+    // WEB01: a database server from the vendor's own apt repository, which no catalogue names; its package metadata (maintainer address,
+    // repository) points at the vendor, whose CVE records name the product: suspected until a person confirms the product.
+    { ...open({ id: 'fv-web01-mongo-1', asset_id: 'a-web01', cve: 'CVE-2026-127310', software: { id: 's-web01-mongo', name: 'mongodb-org-server', version: '7.0.14' },
+      verified: 'no', basis: 'device_version', fix: fixOf('mongodb:mongodb', 'MongoDB Server', 'update', '7.0.16'), layer: 5, reasons: [] }, 2),
+      identity: { method: 'metadata', title: 'MongoDB Server', vendor: 'mongodb', product: 'mongodb', model: '', confirmed: null,
+        reason: 'The package\'s maintainer address (mongodb.com) and repository (repo.mongodb.org) point at MongoDB, Inc., whose CVE records name this product.' } },
 
     // PC-ACCOUNTS-01: findings the customer's AI opened from the vendor's statement for the release line; one names the fix, one does not.
     ...AI_FOUND.map((f) => ({ ...open({ id: `fv-pc01-ai-${f.n}`, asset_id: 'a-pc01', cve: pcCve(f.n), software: JAVA, verified: 'no', basis: 'device_version',

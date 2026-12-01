@@ -52530,10 +52530,124 @@
         }
       }
     },
+    "/findings/{id}/identity/confirm": {
+      "post": {
+        "operationId": "findings_post_findings_id_identity_confirm",
+        "summary": "Confirm product: the software line of a finding its package metadata opened is the product the metadata names. Stored for that one line, pinned to what its package metadata says now (any later change of it and the confirmation no longer applies); the product is then the line's own, so the vendor's data decides its CVEs both ways (an exploited CVE whose affected releases start above the version still closes only on a person's answer). The device is matched again at once. A second click changes nothing. 404 not_found when the finding does not rest on a metadata identity (the AI's choice is never confirmed); 409 identity_changed when the line no longer gives that product. Audit findings.metadata_identity_confirmed",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/findings/{id}/identity/reject": {
       "post": {
         "operationId": "findings_post_findings_id_identity_reject",
         "summary": "Not this product: the software of a finding opened through a chosen product (the AI's identification, or the package's metadata) is not that product. Stored for the software's name (every device with it; for metadata, per package name and vendor), it wins: that product is never chosen for the name again, and every finding resting on the choice closes at once (matched again). A second click changes nothing. 404 not_found when the finding does not rest on a chosen product. Audit findings.ai_identity_rejected or findings.metadata_identity_rejected",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/{id}/identity/unconfirm": {
+      "post": {
+        "operationId": "findings_post_findings_id_identity_unconfirm",
+        "summary": "Undo Confirm product: the confirmation of the finding's software line is removed and the device is matched again at once; the metadata identity is weak again. A line with no confirmation changes nothing. 404 not_found when the finding does not rest on a metadata identity. Audit findings.metadata_identity_unconfirmed",
         "tags": [
           "findings"
         ],
@@ -54063,6 +54177,32 @@
                             "model": {
                               "type": "string",
                               "description": "The model that chose; \"\" when the choice is no longer stored and for metadata"
+                            },
+                            "confirmed": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "by": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "metadata only: a person confirmed the product for this software line (POST /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product is then the line's own and the vendor's data decides its CVEs both ways. null otherwise"
                             }
                           },
                           "required": [
@@ -54071,10 +54211,11 @@
                             "vendor",
                             "product",
                             "reason",
-                            "model"
+                            "model",
+                            "confirmed"
                           ],
                           "additionalProperties": false,
-                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\". A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
+                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\", unless a person confirms a metadata identity for the line (confirmed). A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
                         },
                         {
                           "type": "null"
@@ -55578,6 +55719,32 @@
                             "model": {
                               "type": "string",
                               "description": "The model that chose; \"\" when the choice is no longer stored and for metadata"
+                            },
+                            "confirmed": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "by": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "metadata only: a person confirmed the product for this software line (POST /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product is then the line's own and the vendor's data decides its CVEs both ways. null otherwise"
                             }
                           },
                           "required": [
@@ -55586,10 +55753,11 @@
                             "vendor",
                             "product",
                             "reason",
-                            "model"
+                            "model",
+                            "confirmed"
                           ],
                           "additionalProperties": false,
-                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\". A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
+                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\", unless a person confirms a metadata identity for the line (confirmed). A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
                         },
                         {
                           "type": "null"
@@ -57114,6 +57282,32 @@
                             "model": {
                               "type": "string",
                               "description": "The model that chose; \"\" when the choice is no longer stored and for metadata"
+                            },
+                            "confirmed": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "by": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "metadata only: a person confirmed the product for this software line (POST /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product is then the line's own and the vendor's data decides its CVEs both ways. null otherwise"
                             }
                           },
                           "required": [
@@ -57122,10 +57316,11 @@
                             "vendor",
                             "product",
                             "reason",
-                            "model"
+                            "model",
+                            "confirmed"
                           ],
                           "additionalProperties": false,
-                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\". A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
+                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\", unless a person confirms a metadata identity for the line (confirmed). A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
                         },
                         {
                           "type": "null"
@@ -58630,6 +58825,32 @@
                             "model": {
                               "type": "string",
                               "description": "The model that chose; \"\" when the choice is no longer stored and for metadata"
+                            },
+                            "confirmed": {
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "by": {
+                                      "type": "string"
+                                    },
+                                    "at": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    }
+                                  },
+                                  "required": [
+                                    "by",
+                                    "at"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "metadata only: a person confirmed the product for this software line (POST /findings/{id}/identity/confirm), and the package's metadata still reads as it did then; the product is then the line's own and the vendor's data decides its CVEs both ways. null otherwise"
                             }
                           },
                           "required": [
@@ -58638,10 +58859,11 @@
                             "vendor",
                             "product",
                             "reason",
-                            "model"
+                            "model",
+                            "confirmed"
                           ],
                           "additionalProperties": false,
-                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\". A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
+                          "description": "The software of the finding is named by no standard data; its product was chosen for it (by the customer's AI among candidates the box generated, or from the package's own metadata), and the version is inside that product's affected range. Such a choice only opens findings, never decides \"not affected\", unless a person confirms a metadata identity for the line (confirmed). A person can say \"Not this product\" (POST /findings/{id}/identity/reject)"
                         },
                         {
                           "type": "null"
@@ -59691,12 +59913,13 @@
                               "stated",
                               "catalogue",
                               "record",
+                              "confirmed",
                               "metadata",
                               "ai",
                               "ai_family",
                               "none"
                             ],
-                            "description": "stated: the source states the product (a CPE, a distribution package); catalogue: the product catalogue names it; record: its own name reaches a CVE record or NVD row; metadata: its package metadata points at one vendor whose own product its package name spells (a vendor repository's package; only opens findings); ai: the customer's AI chose its product among the catalogue's; ai_family: the AI said it is only a part of a catalogue product's family (an agent, a client), which opens no finding; none: nothing in the catalogue is matched to it"
+                            "description": "stated: the source states the product (a CPE, a distribution package); catalogue: the product catalogue names it; record: its own name reaches a CVE record or NVD row; confirmed: a person confirmed the product its package metadata names for this line, and the metadata still reads as it did then; metadata: its package metadata points at one vendor whose own product its package name spells (a vendor repository's package; only opens findings); ai: the customer's AI chose its product among the catalogue's; ai_family: the AI said it is only a part of a catalogue product's family (an agent, a client), which opens no finding; none: nothing in the catalogue is matched to it"
                           },
                           "lines": {
                             "type": "integer",

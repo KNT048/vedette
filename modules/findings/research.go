@@ -203,12 +203,10 @@ type ResearchDetail struct {
 // CommunityResearch is what a reading of the shared research feed says about its source (ResearchDetail.Community): the finding page and
 // Review AI answers show it under "From the community".
 type CommunityResearch struct {
-	Contributors int `json:"contributors"` // how many other boxes shared the item (the feed's count; display only)
+	Contributors int `json:"contributors"` // how many other boxes had shared the item when this box read it (the feed's count; display only)
 	// VendorDomain: the quote is on a page this box marks as the vendor's own (FetchedPage.Vendor); false for a quote from the CVE record
 	// or from any other site.
 	VendorDomain bool `json:"vendor_domain"`
-	// Withdrawn is when the item left the shared feed (RFC 3339), nil while the feed still carries it.
-	Withdrawn *string `json:"withdrawn"`
 }
 
 func lineResearchOf(a ResearchAnswer) LineResearch {

@@ -1,6 +1,5 @@
 // A finding or an answer that rests on research other Vedette boxes shared says "From the community" in every list, on the finding's page
-// and in Review AI answers, never "Found by your AI": the fix's chips count it apart, and an answer whose shared research was withdrawn
-// cannot be ticked or confirmed.
+// and in Review AI answers, never "Found by your AI": the fix's chips count it apart.
 import { describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -10,7 +9,6 @@ import { server } from '@/test/server'
 import { API } from '@/mocks/http'
 import { aiFoundCheck } from '@/mocks/seed/findings'
 import { records } from './modelMocks'
-import { checks } from './possibleMocks'
 import type { PossibleCheck } from './types'
 
 const T = { timeout: 8000 }
@@ -23,7 +21,7 @@ function sharedCheck(): PossibleCheck {
   const reading = own.reading!
   const research = reading.research!
   return { ...own, key: 'k-community-1', model: null, reading: { ...reading, research: { ...research, tokens: 0,
-    detail: { ...research.detail, mode: 'community', confidence: '', steps: [], community: { contributors: 3, vendor_domain: true, withdrawn: null } } } } }
+    detail: { ...research.detail, mode: 'community', confidence: '', steps: [], community: { contributors: 3, vendor_domain: true } } } } }
 }
 
 /** A finding on PC-ACCOUNTS-01 the shared research opened, in the same fix block as the box's own AI finding fv-pc01-ai-15. */
@@ -92,6 +90,13 @@ describe('From the community, on the finding page', () => {
     expect(badge).not.toHaveTextContent(/Read by AI/)
     expect(within(badge).getByTestId('community-meta')).toHaveTextContent("Researched by 3 other Vedette boxes · Quote on the vendor's own site")
     expect(screen.getByRole('button', { name: 'Reject the shared research from mikrotik.example.com' })).toBeInTheDocument()
+    // the evidence and What to do name the shared research, never "read by AI"
+    const source = await screen.findByTestId('ai-read-source', {}, T)
+    expect(source).toHaveTextContent("The vendor's page, from research other Vedette boxes shared")
+    const fix = await screen.findByTestId('stored-fix', {}, T)
+    expect(within(fix).getByTestId('ai-read-fix-source')).toHaveTextContent("Source: the vendor's page, from research other Vedette boxes shared, mikrotik.example.com")
+    expect(screen.getByText("The vendor's fix, from research other Vedette boxes shared")).toBeInTheDocument()
+    expect(screen.queryByText(/read by AI/i)).toBeNull()
   })
 
   it('the box\'s own AI reading keeps "Read by AI" and no community line', async () => {
@@ -103,7 +108,6 @@ describe('From the community, on the finding page', () => {
 })
 
 describe('From the community, in Review AI answers', () => {
-  const sharedKey = () => Object.values(checks.get()).find((c) => c.reading?.research?.detail.mode === 'community')!.key
   const rowOf = async (cve: string) => (await screen.findAllByTestId('review-row', {}, T)).find((r) => r.textContent?.includes(cve))!
 
   it('a shared answer says how many boxes shared it', async () => {
@@ -111,24 +115,5 @@ describe('From the community, in Review AI answers', () => {
     const row = await rowOf('CVE-2026-250210')
     expect(within(row).getByTestId('community-meta')).toHaveTextContent('Researched by 3 other Vedette boxes')
     expect(within(await rowOf('CVE-2026-250201')).queryByTestId('community-meta')).toBeNull()
-  })
-
-  it('an answer whose shared research was withdrawn says so and cannot be ticked or confirmed', async () => {
-    const key = sharedKey()
-    checks.update((all) => {
-      const c = all[key]!
-      const r = c.reading!.research!
-      return { ...all, [key]: { ...c, reading: { ...c.reading!, research: { ...r, detail: { ...r.detail, community: { ...r.detail.community!, withdrawn: '2026-11-30T08:00:00Z' } } } } } }
-    })
-    renderApp('/findings?tab=review')
-    const row = await rowOf('CVE-2026-250210')
-    expect(within(row).getByTestId('review-withdrawn')).toHaveTextContent(/^Withdrawn from the shared feed/)
-    expect(within(row).getByRole('button', { name: /^Confirm: CVE-2026-250210/ })).toBeDisabled()
-    expect(within(row).getByRole('button', { name: /^Not right: CVE-2026-250210/ })).toBeEnabled()
-    const tick = screen.getByRole('checkbox', { name: /^Select CVE-2026-250210 on / })
-    expect(tick).toBeDisabled()
-    // "Select all" leaves it out
-    await userEvent.click(screen.getByRole('checkbox', { name: /^Select all \d+$/ }))
-    expect(tick).not.toBeChecked()
   })
 })

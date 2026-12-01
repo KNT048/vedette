@@ -53940,24 +53940,16 @@
                                                       "type": "integer",
                                                       "minimum": 1,
                                                       "maximum": 9007199254740991,
-                                                      "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                     },
                                                     "vendor_domain": {
                                                       "type": "boolean",
                                                       "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                    },
-                                                    "withdrawn": {
-                                                      "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                      "type": [
-                                                        "string",
-                                                        "null"
-                                                      ]
                                                     }
                                                   },
                                                   "required": [
                                                     "contributors",
-                                                    "vendor_domain",
-                                                    "withdrawn"
+                                                    "vendor_domain"
                                                   ],
                                                   "additionalProperties": false
                                                 }
@@ -55463,24 +55455,16 @@
                                                       "type": "integer",
                                                       "minimum": 1,
                                                       "maximum": 9007199254740991,
-                                                      "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                     },
                                                     "vendor_domain": {
                                                       "type": "boolean",
                                                       "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                    },
-                                                    "withdrawn": {
-                                                      "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                      "type": [
-                                                        "string",
-                                                        "null"
-                                                      ]
                                                     }
                                                   },
                                                   "required": [
                                                     "contributors",
-                                                    "vendor_domain",
-                                                    "withdrawn"
+                                                    "vendor_domain"
                                                   ],
                                                   "additionalProperties": false
                                                 }
@@ -57007,24 +56991,16 @@
                                                       "type": "integer",
                                                       "minimum": 1,
                                                       "maximum": 9007199254740991,
-                                                      "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                     },
                                                     "vendor_domain": {
                                                       "type": "boolean",
                                                       "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                    },
-                                                    "withdrawn": {
-                                                      "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                      "type": [
-                                                        "string",
-                                                        "null"
-                                                      ]
                                                     }
                                                   },
                                                   "required": [
                                                     "contributors",
-                                                    "vendor_domain",
-                                                    "withdrawn"
+                                                    "vendor_domain"
                                                   ],
                                                   "additionalProperties": false
                                                 }
@@ -58531,24 +58507,16 @@
                                                       "type": "integer",
                                                       "minimum": 1,
                                                       "maximum": 9007199254740991,
-                                                      "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                     },
                                                     "vendor_domain": {
                                                       "type": "boolean",
                                                       "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                    },
-                                                    "withdrawn": {
-                                                      "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                      "type": [
-                                                        "string",
-                                                        "null"
-                                                      ]
                                                     }
                                                   },
                                                   "required": [
                                                     "contributors",
-                                                    "vendor_domain",
-                                                    "withdrawn"
+                                                    "vendor_domain"
                                                   ],
                                                   "additionalProperties": false
                                                 }
@@ -59440,24 +59408,16 @@
                                                             "type": "integer",
                                                             "minimum": 1,
                                                             "maximum": 9007199254740991,
-                                                            "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                            "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                           },
                                                           "vendor_domain": {
                                                             "type": "boolean",
                                                             "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                          },
-                                                          "withdrawn": {
-                                                            "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                            "type": [
-                                                              "string",
-                                                              "null"
-                                                            ]
                                                           }
                                                         },
                                                         "required": [
                                                           "contributors",
-                                                          "vendor_domain",
-                                                          "withdrawn"
+                                                          "vendor_domain"
                                                         ],
                                                         "additionalProperties": false
                                                       }
@@ -65566,24 +65526,16 @@
                                                             "type": "integer",
                                                             "minimum": 1,
                                                             "maximum": 9007199254740991,
-                                                            "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                            "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                           },
                                                           "vendor_domain": {
                                                             "type": "boolean",
                                                             "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                          },
-                                                          "withdrawn": {
-                                                            "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                            "type": [
-                                                              "string",
-                                                              "null"
-                                                            ]
                                                           }
                                                         },
                                                         "required": [
                                                           "contributors",
-                                                          "vendor_domain",
-                                                          "withdrawn"
+                                                          "vendor_domain"
                                                         ],
                                                         "additionalProperties": false
                                                       }
@@ -67857,24 +67809,16 @@
                                                             "type": "integer",
                                                             "minimum": 1,
                                                             "maximum": 9007199254740991,
-                                                            "description": "How many other Vedette boxes shared this research (the feed's count; shown, never weighed)"
+                                                            "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
                                                           },
                                                           "vendor_domain": {
                                                             "type": "boolean",
                                                             "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
-                                                          },
-                                                          "withdrawn": {
-                                                            "description": "When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk",
-                                                            "type": [
-                                                              "string",
-                                                              "null"
-                                                            ]
                                                           }
                                                         },
                                                         "required": [
                                                           "contributors",
-                                                          "vendor_domain",
-                                                          "withdrawn"
+                                                          "vendor_domain"
                                                         ],
                                                         "additionalProperties": false
                                                       }

@@ -115,6 +115,8 @@
     "source": "Source",
     "aiReadSource": "The vendor's page read by AI",
     "aiReadRecord": "The CVE record read by AI",
+    "communitySource": "The vendor's page, from research other Vedette boxes shared",
+    "communityRecord": "The CVE record, from research other Vedette boxes shared",
     "request": "Request sent (shortened)",
     "response": "Response (shortened)",
     "recheck": "How to check it yourself",
@@ -159,6 +161,7 @@
     "checklistHint": "Tick as you finish ({{done}}/{{total}}). Only for tracking on this screen; not saved.",
     "noPack": "No confirmed recommendation yet",
     "aiReadFix": "The vendor's fix, read by AI",
+    "communityFix": "The vendor's fix, from research other Vedette boxes shared",
     "noPackAi": "Your own AI can draft more; its answer always carries the AI-generated label.",
     "noPackBodyInfo": "Vedette maintainers have not confirmed a step-by-step pack for this CVE yet. Below is what the exploited list requires, where the vendor's fix is, and how to check your device.",
     "dueDate": "CISA's deadline for US federal agencies: {{date}}. Use it as your own deadline.",
@@ -969,6 +972,8 @@
     "aiReadSource": "The release the vendor's page states, quoted in step 1. Vedette maintainers have not confirmed a step-by-step pack.",
     "fixAiReadPage": "Source: the vendor's page read by AI,",
     "fixAiReadRecord": "Source: the CVE record read by AI",
+    "fixCommunityPage": "Source: the vendor's page, from research other Vedette boxes shared,",
+    "fixCommunityRecord": "Source: the CVE record, from research other Vedette boxes shared",
     "fixUpdate": "Fixed in {{fixed}}: update {{product}} on {{device}} from {{version}} to {{fixed}} or later.",
     "fixUpdateNoVersion": "Fixed in {{fixed}}: update {{product}} on {{device}} to {{fixed}} or later.",
     "fixDistro": "Fixed in the distribution's package {{fixed}}: install the security updates of {{device}} (for example apt upgrade or dnf upgrade). It has {{version}}.",
@@ -1266,7 +1271,6 @@
     "communityBy_one": "Researched by one other Vedette box",
     "communityBy_other": "Researched by {{count}} other Vedette boxes",
     "communityVendor": "Quote on the vendor's own site",
-    "communityOther": "Quote on a site other than the vendor's",
-    "communityWithdrawn": "Withdrawn from the shared feed: the research this answer rested on was removed. Reject it, or wait for this box's own research."
+    "communityOther": "Quote on a site other than the vendor's"
   }
 }

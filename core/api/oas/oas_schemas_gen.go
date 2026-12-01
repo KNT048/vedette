@@ -98069,14 +98069,12 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetVe
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -98089,11 +98087,6 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommuni
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -98102,11 +98095,6 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommuni
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch struct {
@@ -112193,14 +112181,12 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetVerdict(val
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -112213,11 +112199,6 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) GetVe
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -112226,11 +112207,6 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetCo
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch struct {
@@ -128129,14 +128105,12 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetVe
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -128149,11 +128123,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommuni
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -128162,11 +128131,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommuni
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch struct {
@@ -131871,14 +131835,12 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetVerd
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -131891,11 +131853,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -131904,11 +131861,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch struct {
@@ -145613,14 +145565,12 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetVerdict(
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -145633,11 +145583,6 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) Ge
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -145646,11 +145591,6 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) Se
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch struct {
@@ -150207,14 +150147,12 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetVerdic
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -150227,11 +150165,6 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) 
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -150240,11 +150173,6 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) 
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch struct {
@@ -154787,14 +154715,12 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetVerdict(
 // Present only on a reading of the shared research feed (mode community): who shared it and where its
 // quote is.
 type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity struct {
-	// How many other Vedette boxes shared this research (the feed's count; shown, never weighed).
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
 	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
 	// record or from another site.
 	VendorDomain bool `json:"vendor_domain"`
-	// When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn
-	// answer cannot be confirmed in bulk.
-	Withdrawn NilString `json:"withdrawn"`
 }
 
 // GetContributors returns the value of Contributors.
@@ -154807,11 +154733,6 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) Ge
 	return s.VendorDomain
 }
 
-// GetWithdrawn returns the value of Withdrawn.
-func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) GetWithdrawn() NilString {
-	return s.Withdrawn
-}
-
 // SetContributors sets the value of Contributors.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
 	s.Contributors = val
@@ -154820,11 +154741,6 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) Se
 // SetVendorDomain sets the value of VendorDomain.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
 	s.VendorDomain = val
-}
-
-// SetWithdrawn sets the value of Withdrawn.
-func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) SetWithdrawn(val NilString) {
-	s.Withdrawn = val
 }
 
 type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch struct {

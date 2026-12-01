@@ -26,6 +26,7 @@ import { linkLabels } from './links'
 import { overdue } from './accept'
 import { softwareFor, useDeviceSoftware } from './rematch'
 import { useFindingAgentGone } from './agentNow'
+import { isCommunity } from './research'
 import type { FindingDetail, PossibleCheck, View } from './types'
 
 const link = 'text-accent underline-offset-4 hover:underline'
@@ -46,10 +47,10 @@ function AiReadFixSource({ check }: { check: PossibleCheck }) {
     <p className="text-caption text-muted [overflow-wrap:anywhere]" data-testid="ai-read-fix-source">
       {host && page ? (
         <>
-          {t('todo.fixAiReadPage')}{' '}
+          {t(isCommunity(check) ? 'todo.fixCommunityPage' : 'todo.fixAiReadPage')}{' '}
           <a href={page.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${link}`}>{host}<ExternalLink className="size-3" aria-hidden /></a>
         </>
-      ) : t('todo.fixAiReadRecord')}
+      ) : t(isCommunity(check) ? 'todo.fixCommunityRecord' : 'todo.fixAiReadRecord')}
       {check.quote ? <>: <span lang="en" className="italic">“{check.quote}”</span></> : null}
     </p>
   )
@@ -221,7 +222,7 @@ export function FixGuide({ f }: { f: FindingDetail }) {
   return (
     <div className="grid gap-5" data-testid="fix-guide">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted">
-        <span className="font-medium text-ink">{t(aiFix ? 'rec.aiReadFix' : 'rec.noPack')}</span>
+        <span className="font-medium text-ink">{t(aiFix ? (isCommunity(aiReadOf(view)) ? 'rec.communityFix' : 'rec.aiReadFix') : 'rec.noPack')}</span>
         <span>{t(aiFix ? 'todo.aiReadSource' : 'todo.source')}</span>
         <InfoTip topic={t('rec.noPack')}><p>{t('rec.noPackBodyInfo')}</p><p>{t('rec.noPackAi')}</p></InfoTip>
       </div>

@@ -187436,16 +187436,11 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommuni
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity from json.
@@ -187481,16 +187476,6 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommuni
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -187501,7 +187486,7 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommuni
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -209037,16 +209022,11 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) encod
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity from json.
@@ -209082,16 +209062,6 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) Decod
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -209102,7 +209072,7 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -228742,16 +228712,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommuni
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity from json.
@@ -228787,16 +228752,6 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommuni
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -228807,7 +228762,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommuni
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -233515,16 +233470,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity from json.
@@ -233560,16 +233510,6 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -233580,7 +233520,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -257904,16 +257844,11 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) en
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity from json.
@@ -257949,16 +257884,6 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) De
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -257969,7 +257894,7 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) De
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -264098,16 +264023,11 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) 
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity from json.
@@ -264143,16 +264063,6 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -264163,7 +264073,7 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -270196,16 +270106,11 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) en
 		e.FieldStart("vendor_domain")
 		e.Bool(s.VendorDomain)
 	}
-	{
-		e.FieldStart("withdrawn")
-		s.Withdrawn.Encode(e)
-	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity = [3]string{
+var jsonFieldsNameOfFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity = [2]string{
 	0: "contributors",
 	1: "vendor_domain",
-	2: "withdrawn",
 }
 
 // Decode decodes FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity from json.
@@ -270241,16 +270146,6 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) De
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"vendor_domain\"")
 			}
-		case "withdrawn":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Withdrawn.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"withdrawn\"")
-			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -270261,7 +270156,7 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) De
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

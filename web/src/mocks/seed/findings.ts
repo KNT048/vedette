@@ -373,7 +373,7 @@ function researchOf(o: { tokens: number; pages: string[]; quote?: Research['quot
       steps: o.community ? [] : o.strong ? [step('quick', 'qwen3:8b', 'Local quick', 'none', 0.3), step('strong', 'claude-sonnet-5', 'Strong cloud', 'provider', 0.7)] : [step('quick', 'qwen3:8b', 'Local quick', 'none', 1)],
       reader: 4, fallback: !!o.strong, fetch: { pages: o.pages.length, bytes: 48_000 * o.pages.length, excerpt_chars: 6200 },
       ...(o.later ? { released_after_fix: o.later } : {}),
-      ...(o.community ? { community: { contributors: 3, vendor_domain: true, withdrawn: null } } : {}),
+      ...(o.community ? { community: { contributors: 3, vendor_domain: true } } : {}),
     },
   }
 }

@@ -492,9 +492,8 @@ export const AiResearch = z.object({
       fix_check: z.enum(['tool', 'digest', 'live']).optional().describe('Where the box found the sentence dating the fix'),
     }).optional().describe('Present when the "not affected" rests on a line the vendor\'s list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor\'s fix: the box checked the vendor\'s quote, the dated sentences and the dates; a proposal a person confirms'),
     community: z.object({
-      contributors: z.number().int().min(1).describe('How many other Vedette boxes shared this research (the feed\'s count; shown, never weighed)'),
+      contributors: z.number().int().min(1).describe('How many other Vedette boxes had shared this research at the time this box read it (the feed\'s count; shown, never weighed)'),
       vendor_domain: z.boolean().describe('The quote is on a page this box marks as the vendor\'s own site; false for a quote from the CVE record or from another site'),
-      withdrawn: z.string().nullable().describe('When the item left the shared feed (RFC 3339); null while the feed still carries it. A withdrawn answer cannot be confirmed in bulk'),
     }).optional().describe('Present only on a reading of the shared research feed (mode community): who shared it and where its quote is'),
   }),
 }).describe('How the customer\'s AI researched a CVE Vedette cannot decide for one release line, shared by every device and version on the line')

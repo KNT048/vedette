@@ -22,7 +22,7 @@ import { useConfirmReview, useRejectProposal, useReview } from './api'
 import { errMsg } from './errors'
 import { DeviceLine } from './parts'
 import { Chip, CommunityMeta, ExploitedChip } from './Possible'
-import { confidenceOf, CONFIDENCES, evidenceUrl, isCommunity, isInferred, isWithdrawn, modelOf, pagesRead, quoteChecked, researchOf, tokens, type Confidence } from './research'
+import { confidenceOf, CONFIDENCES, evidenceUrl, isCommunity, isInferred, modelOf, pagesRead, quoteChecked, researchOf, tokens, type Confidence } from './research'
 import type { PossibleRow } from './types'
 
 const keyOf = (r: PossibleRow) => `${r.id}|${r.cve}`
@@ -126,13 +126,11 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
   const url = evidenceUrl(check)
   // a line the vendor's list leaves out, first released after every fix: the box's sentence why, then the vendor's quote and the dated one
   const later = researchOf(check)?.detail.released_after_fix
-  // the research other boxes shared was withdrawn from the feed: nothing to confirm from it any more, only to reject
-  const withdrawn = isWithdrawn(check)
   const panel = `review-${keyOf(r).replace(/[^\w-]/g, '_')}`
   const need = operator ? undefined : t('common:needRole', { role: t('common:role.operator') })
   return (
     <div className="flex items-start gap-3">
-      <Checkbox className="mt-1.5" checked={picked} disabled={!pickable} title={pickable ? undefined : t(withdrawn ? 'review.communityWithdrawn' : 'review.exploitedLocked')} onCheckedChange={(v) => onPick(v === true)} aria-label={t('review.pick', { cve: r.cve, device: r.device.name })} />
+      <Checkbox className="mt-1.5" checked={picked} disabled={!pickable} title={pickable ? undefined : t('review.exploitedLocked')} onCheckedChange={(v) => onPick(v === true)} aria-label={t('review.pick', { cve: r.cve, device: r.device.name })} />
       <div className="min-w-0 flex-1">
         <ListRow testId="review-row" label={t('review.rowOf', { cve: r.cve, device: r.device.name })} title={r.cve} to={`/cve/${encodeURIComponent(r.cve)}`}
           toggle={researchOf(check) ? { open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('review.how.toggleOf', { cve: r.cve }) } : null}
@@ -149,7 +147,6 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
             <Fragment key="why">
               <EvidenceLine row={r} />
               <CommunityMeta check={check} />
-              {withdrawn ? <span className="text-warn" data-testid="review-withdrawn">{t('review.communityWithdrawn')}</span> : null}
               {later ? <span data-testid="review-later">{check.reason}</span> : null}
               {check.quote ? <span className="[overflow-wrap:anywhere]">“{check.quote}”</span> : <span>{check.reason || t('review.noQuote')}</span>}
               {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a> : null}
@@ -161,7 +158,7 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
             </Fragment>,
           ]}
           actions={<>
-            <Button size="sm" variant="primary" disabled={!operator || withdrawn} title={need ?? (withdrawn ? t('review.communityWithdrawn') : undefined)} aria-label={t('review.confirmOf', { cve: r.cve, device: r.device.name })} onClick={onConfirm}>{t('review.confirm')}</Button>
+            <Button size="sm" variant="primary" disabled={!operator} title={need} aria-label={t('review.confirmOf', { cve: r.cve, device: r.device.name })} onClick={onConfirm}>{t('review.confirm')}</Button>
             <Button size="sm" disabled={!operator} title={need} busy={reject.isPending} busyLabel={t('common:busy.saving')} aria-label={t('review.notRightOf', { cve: r.cve, device: r.device.name })}
               onClick={() => reject.mutate({ key: check.key }, { onSuccess: () => toast.success(t('review.rejected', { cve: r.cve })), onError: (e) => toast.error(errMsg(e)) })}>{t('review.notRight')}</Button>
           </>}>
@@ -196,8 +193,8 @@ export function ReviewTab() {
   const devices = useMemo(() => [...new Map(all.map((r) => [r.device.id, r.device.name])).entries()].sort((a, b) => a[1].localeCompare(b[1])), [all])
   const softwares = useMemo(() => [...new Set(all.map(softwareName).filter(Boolean))].sort(), [all])
   const exploitedRows = rows.filter((r) => r.exploited)
-  // an exploited row can be ticked only after "Include N exploited"; an answer whose shared research was withdrawn never
-  const pickable = (r: PossibleRow) => !isWithdrawn(r.check) && (!r.exploited || includeExploited)
+  // an exploited row can be ticked only after "Include N exploited"
+  const pickable = (r: PossibleRow) => !r.exploited || includeExploited
   const selectable = rows.filter(pickable)
   const selected = selectable.filter((r) => picked.has(keyOf(r)))
   const toConfirm = selected

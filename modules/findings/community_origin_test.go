@@ -11,7 +11,7 @@ import (
 // own research opened is never marked community.
 
 // communityFinding is box B of the shared feed: Quillfeather Mail 115.3.0 with the item box A shared, its finding open from the feed.
-func communityFinding(t *testing.T) *env {
+func communityFinding(t *testing.T) (*env, *fakeChecker) {
 	t.Helper()
 	a, _ := quillShared(t)
 	item := quillFeedItem(t, a)
@@ -26,7 +26,7 @@ func communityFinding(t *testing.T) *env {
 	if len(fc.research) != 0 || quillFindings(t, b) != 1 {
 		t.Fatalf("%d research calls, %d findings: want the feed's finding and no call", len(fc.research), quillFindings(t, b))
 	}
-	return b
+	return b, fc
 }
 
 // quillListRow is the finding's row in By device and its block's counts, and its card's counts in By fix.
@@ -61,7 +61,7 @@ func quillListRow(t *testing.T, e *env) (row cveRowJS, block FixBlockJS, card Fi
 
 func TestCommunity_FindingCarriesCommunityEvidence(t *testing.T) {
 	t.Parallel()
-	b := communityFinding(t)
+	b, _ := communityFinding(t)
 	if n := b.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND range_origin = 'ai_read' AND json_extract(evidence, '$.community') = 1`); n != 1 {
 		t.Fatalf("%d community ai_read findings, want 1: the evidence carries the reading's origin", n)
 	}
@@ -81,8 +81,8 @@ func TestCommunity_FindingCarriesCommunityEvidence(t *testing.T) {
 		t.Fatalf("view ai check %+v: want the feed's reading", v.AICheck)
 	}
 	c := v.AICheck.Reading.Research.Detail.Community
-	if c == nil || c.Contributors != 2 || !c.VendorDomain || c.Withdrawn != nil {
-		t.Errorf("detail.community %+v: want 2 contributors, the vendor's own site (the record references it), not withdrawn", c)
+	if c == nil || c.Contributors != 2 || !c.VendorDomain {
+		t.Errorf("detail.community %+v: want 2 contributors, the vendor's own site (the record references it)", c)
 	}
 	if d := apiEvidence(v.Finding.Evidence); d == nil || d.Community {
 		t.Errorf("API evidence %+v: the mark is the row's, not the evidence's", d)
@@ -147,5 +147,63 @@ func TestLists_CommunityCountedApart(t *testing.T) {
 		if got := [2]bool{r.AI, r.Community}; got != want[r.ID] {
 			t.Errorf("%s: ai/community %v, want %v", r.ID, got, want[r.ID])
 		}
+	}
+}
+
+// A newer reading of this box's own research that no longer calls the line affected waits for a person in Review AI answers, while the
+// finding stays on the older reading it stands on: the community's, so the row still says "From the community".
+func TestCommunity_AFindingOnTheOlderSharedReadingStaysCommunityWhileANewerOwnAnswerWaits(t *testing.T) {
+	t.Parallel()
+	b, fc := communityFinding(t)
+	b.svc.SetCommunityFeed(t.Context(), "2", nil)
+	notAffected := quillResearch(StatementNotAffected, QuoteTool, "Quillfeather Mail 115.3.0 is not affected by this issue", "QSA-2026-17 (CVE-2026-991001): Quillfeather Mail 115.3.0 is not affected by this issue.")
+	notAffected.Verdict.Introduced, notAffected.Verdict.FixedIn = "", ""
+	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.3.0": notAffected}
+	fc.pages["elsewhere"][0].Text = "QSA-2026-17 was revised."
+	rec := fc.records[cveQuill]
+	rec.Stamp = "stamp-2"
+	fc.records[cveQuill] = rec
+	b.feeds.vulns[0].Stamp = "revised"
+	if _, err := b.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	runCheck(t, b)
+	if len(fc.research) != 1 {
+		t.Fatalf("%d research calls, want the line researched here once", len(fc.research))
+	}
+	if _, err := b.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if quillFindings(t, b) != 1 {
+		t.Fatal("the newer own answer closed the finding")
+	}
+	rev, err := b.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rev.Total != 1 || rev.Items[0].Finding == nil || rev.Items[0].Check == nil || rev.Items[0].Check.Verdict != VerdictNotAffected {
+		t.Fatalf("review %+v: want the own not-affected answer beside the open finding", rev)
+	}
+	row, block, card := quillListRow(t, b)
+	if !row.AI || !row.Community || block.CommunityFound != 1 || card.CommunityFound != 1 {
+		t.Errorf("row ai %v community %v, block %d card %d: the finding still stands on the shared reading", row.AI, row.Community, block.CommunityFound, card.CommunityFound)
+	}
+}
+
+// A community finding the match no longer detects, with nothing proving it gone, is held open by the closing gate: it keeps its mark.
+func TestCommunity_AHeldCommunityFindingKeepsItsMark(t *testing.T) {
+	t.Parallel()
+	b, _ := communityFinding(t)
+	b.exec(`DELETE FROM fnd_line_research`)
+	b.exec(`DELETE FROM fnd_line_statement`)
+	if _, err := b.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveQuill + `' AND state = 'open' AND ifnull(json_extract(evidence, '$.held'), '') <> ''`); n != 1 {
+		t.Fatalf("%d held open findings, want the community finding held", n)
+	}
+	row, block, card := quillListRow(t, b)
+	if !row.AI || !row.Community || row.Held == nil || block.CommunityFound != 1 || card.CommunityFound != 1 {
+		t.Errorf("row ai %v community %v held %v, block %d card %d: a held community finding keeps its mark", row.AI, row.Community, row.Held, block.CommunityFound, card.CommunityFound)
 	}
 }

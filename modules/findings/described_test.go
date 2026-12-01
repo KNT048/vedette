@@ -28,6 +28,8 @@ func TestDescribedStatements_Read(t *testing.T) {
 			"oracle graalvm enterprise edition|21.3.19|false"}},
 		{"Acme Widget versions 3.0.14 and prior allow a remote attacker to read files.", []string{"acme widget|3.0.14|true"}},
 		{"A flaw in Acme Gadget 2.1 and earlier and Acme Widget 3.0.12 allows ...", []string{"acme gadget|2.1|true"}},
+		{"In Acme Widget 3.0.10 and prior to 3.0.20, a flaw exists.", nil},
+		{"Acme Widget 3.0.10 or earlier than 3.0.12 is affected.", nil},
 	} {
 		got := DescribedStatements(tc.desc)
 		ok := len(got) == len(tc.want)
@@ -45,10 +47,10 @@ func TestDescribedStatements_Read(t *testing.T) {
 // description where it states that train's last affected release for the line's product, and stays undecided otherwise.
 func TestDescribedJudge_Matrix(t *testing.T) {
 	t.Parallel()
-	java := func(cpes ...string) []Affected {
+	java := func(cpes ...string) []Affected { // rows of a record Oracle assigned
 		var out []Affected
 		for _, c := range cpes {
-			out = append(out, Affected{CPE: c})
+			out = append(out, Affected{CPE: c, VendorCNA: true})
 		}
 		return out
 	}
@@ -109,6 +111,12 @@ func TestDescribedJudge_Matrix(t *testing.T) {
 		none := widget("CVE-2099-0007", "A flaw in Acme Widget allows file reads.", exploited, "3.0.10", "3.0.12")
 		onPlatforms := widget("CVE-2099-0008", "Acme Widget 3.0.14 and earlier on Linux, and 3.0.20 and earlier on Windows allow file reads.", exploited, "3.0.10", "3.0.12")
 		onLinux := widget("CVE-2099-0009", "Acme Widget 3.0.14 and earlier on Linux allows file reads.", exploited, "3.0.10", "3.0.12")
+		mitre := vuln("CVE-2012-4681", "Multiple vulnerabilities in the Java Runtime Environment (JRE) component in Oracle Java SE 7 Update 17 and earlier allow remote attackers to execute code.", exploited, jre7(upTo15...))
+		for i := range mitre.Affected {
+			mitre.Affected[i].VendorCNA = false // MITRE assigned it
+		}
+		priorTo := widget("CVE-2099-0011", "In Acme Widget 3.0.10 and prior to 3.0.20, a flaw exists.", exploited, "3.0.10")
+		train := widget("CVE-2099-0012", "Acme Widget 3.0 and earlier allows file reads.", exploited, "2.9.1", "3.0")
 		javaOn := vuln("CVE-2099-0010", "Unspecified vulnerability in Oracle Java SE 7 Update 17 and earlier on Windows allows remote attackers to execute code.", exploited, jre7(upTo15...))
 		for _, tc := range []struct {
 			name string
@@ -148,6 +156,13 @@ func TestDescribedJudge_Matrix(t *testing.T) {
 			{"widget, two platforms, 3.0.13", acme("3.0.13"), onPlatforms, undecided},
 			{"widget, Linux only, 3.0.16", acme("3.0.16"), onLinux, undecided},
 			{"Java, a platform-limited statement, 7u21", oracle("7.0.210"), javaOn, undecided},
+			// a record another CNA assigned: affected up to the stated release, nothing closed past it
+			{"MITRE's record, 7u16", oracle("7.0.160"), mitre, finding},
+			{"MITRE's record, 7u21", oracle("7.0.210"), mitre, undecided},
+			// "N and prior to M" is a range, not the last affected release N
+			{"widget, and prior to, 3.0.15", acme("3.0.15"), priorTo, undecided},
+			// a two-number release may be the whole train ("9.16 or earlier"): not read
+			{"widget, 3.0 and earlier, 3.0.5", acme("3.0.5"), train, undecided},
 			{"Java, a platform-limited statement, 7u16", oracle("7.0.160"), javaOn, undecided},
 		} {
 			got := newerListedOutcome(t, tc.row, []Vuln{tc.v})[tc.v.CVE]
@@ -169,7 +184,7 @@ func TestDescribedJudge_GateProof(t *testing.T) {
 	row := Software{ID: "s", Display: "Java 7 Update", Vendor: "Oracle", Product: "Java SE", Version: "7.0.210", Source: "agent", KevKeys: []string{"oracle|java se"}}
 	var aff []Affected
 	for _, u := range []string{"update11", "update13", "update15"} {
-		aff = append(aff, Affected{CPE: "cpe:2.3:a:oracle:jre:1.7.0:" + u + ":*:*:*:*:*:*"})
+		aff = append(aff, Affected{CPE: "cpe:2.3:a:oracle:jre:1.7.0:" + u + ":*:*:*:*:*:*", VendorCNA: true})
 	}
 	v := Vuln{CVE: "CVE-2013-2423", Vendor: "Oracle", Product: "Java SE", Published: uncNew, DateAdded: uncNew, Affected: aff, NVDAnswered: true, Described: DescribedStatements(desc2013x2423)}
 	a := Asset{ID: "a", Name: "pc", Software: []Software{row}}

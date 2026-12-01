@@ -29,6 +29,9 @@ func TestMatchSet_CarriesDescribedStatements(t *testing.T) {
 				}
 			}
 		}
+		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET assigner = 'oracle'`); err != nil { // Oracle's own records
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `UPDATE feeds_cve SET description = ? WHERE cve = ?`,
 			"Unspecified vulnerability in the Java Runtime Environment (JRE) component in Oracle Java SE 7 Update 17 and earlier, and OpenJDK 7, allows remote attackers to affect integrity.", cve); err != nil {
 			return err

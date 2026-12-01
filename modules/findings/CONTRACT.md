@@ -203,9 +203,12 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   release says a version up to it is affected (a finding, also past the list: CVE-2013-2423's "7 Update 17 and earlier" beside CPEs up to
   update 15). "N and earlier" is the last affected release, not a fix (as NVD's included end is not): a later version is not affected only
   for Oracle's Java SE, whose advisory states the fix (the next release of the train: the Critical Patch Update ships it, the next
-  update's release notes carry its security baseline); the closing gate reads a fix Oracle states, carried by NVD's description
+  update's release notes carry its security baseline), and only on a record Oracle assigned (`VendorCNA` of its rows: a description
+  MITRE or VulnCheck wrote states no fix); the closing gate reads a fix Oracle states, carried by NVD's description
   (`FormatNVDText`, publisher Oracle, `ProofFixedAt` from after that release in the Java scheme). For every other product a version past
-  N stays undecided, exploited or not. An affected list names only its own releases. No statement, another product's, one limited to a
+  N stays undecided, exploited or not. "N and prior to M" and "or earlier than" are ranges, never read; a release of two numbers
+  ("3.0 and earlier", "9.16 or earlier") may be the whole train and is never read (Java's "11.0" neither). An affected list names only
+  its own releases. No statement, another product's, one limited to a
   platform ("and earlier on Linux"), two that disagree, one below the list, one whose release does not read, a range or a whole-train row
   of the train, or a distribution's build: undecided as before. `TestDescribedJudge_Matrix`, `TestDescribedJudge_GateProof`,
   `TestDescribedStatements_Read`, `TestMatchSet_CarriesDescribedStatements` (cmd/vedette).

@@ -53,6 +53,7 @@ var (
 	describedItem  = regexp.MustCompile(`(?:^|[\s(])(?:[Vv]ersions?\s+)?` + describedRelRE + `\s+(?:and|or)\s+(?:earlier|prior)\b`)
 	// an item that continues a list of "and earlier" items: only a separator before it
 	describedNext      = regexp.MustCompile(`^(?:\s*,\s*(?:and\s+)?|\s+and\s+)$`)
+	describedRange     = regexp.MustCompile(`^\s+(?:to|than)\b`)
 	describedOn        = regexp.MustCompile(`^(?:\s+versions?)?\s+(?:on|for|running on|when running on)\s`)
 	describedAffected  = regexp.MustCompile(`(?i)supported versions that are affected are\s+(.{1,400}?)(?:\.\s|\.$|$)`)
 	describedListSplit = regexp.MustCompile(`\s*,\s*(?:and\s+)?|\s+and\s+`)
@@ -69,6 +70,10 @@ func DescribedStatements(desc string) []Described {
 	var out []Described
 	lead, prevEnd := "", -1
 	for _, m := range describedItem.FindAllStringSubmatchIndex(desc, -1) {
+		if describedRange.MatchString(desc[m[1]:]) {
+			prevEnd = -1 // "3.0.10 and prior to 3.0.20", "or earlier than": a range, not the last affected release
+			continue
+		}
 		start := m[0]
 		if start < len(desc) && (desc[start] == ' ' || desc[start] == '(') {
 			start++
@@ -203,6 +208,9 @@ func describedJava(s Software, in swInfo, v Vuln, p productid.Product, stmts []D
 		if m := describedUpdate.FindStringSubmatch(rel); m != nil {
 			rel = m[1] + "u" + m[2] // "7 Update 17" is 7u17
 		}
+		if !strings.ContainsAny(rel, "u_") && strings.Count(rel, ".") < 2 {
+			return versionscheme.Version{}, false // "11.0", "8": a train, not one release
+		}
 		return versionscheme.Java.Parse(rel)
 	}
 	cmpTo := func(rel string) (int, bool) {
@@ -233,6 +241,9 @@ func describedJava(s Software, in swInfo, v Vuln, p productid.Product, stmts []D
 		return describedRead{}
 	}
 	out := describedDecide(stmts, func(rel string) bool { _, ok := read(rel); return ok }, sameTrain, cmpTo, lastCmp, eq)
+	if out.verdict == No && !oracleAssigned(v) {
+		return describedRead{} // the fix is Oracle's word: a record another CNA assigned (MITRE's, VulnCheck's) states none
+	}
 	if out.decides() {
 		n, _ := read(out.stmt.Release)
 		out.last, out.release, out.scheme, out.ver = releaseName(*last), n.Label, versionscheme.Java.Name, installed.Label
@@ -276,7 +287,10 @@ func describedGeneric(s Software, in swInfo, v Vuln, stmts []Described) describe
 	if c, ok := compareBound(in.ver, last); !ok || c <= 0 {
 		return describedRead{}
 	}
-	reads := func(rel string) bool { return versionKnown(rel) && majorMinor(rel) != nil }
+	// a release of two numbers ("3.0 and earlier", Cisco's "9.16 or earlier") may be the whole train: only one of three or more is read
+	reads := func(rel string) bool {
+		return versionKnown(rel) && majorMinor(rel) != nil && strings.Count(rel, ".") >= 2
+	}
 	sameTrain := func(rel string) bool { t := majorMinor(rel); return t != nil && *t == *vt }
 	cmpTo := func(rel string) (int, bool) { return compareBound(in.ver, rel) }
 	lastCmp := func(rel string) (int, bool) { return compareBound(rel, last) }
@@ -343,6 +357,21 @@ func describedDecide(stmts []Described, reads, sameTrain func(string) bool, cmpT
 		return describedRead{} // listed affected, yet past the last affected release: they disagree
 	}
 	return describedRead{verdict: No, stmt: *earlier}
+}
+
+// oracleAssigned says every Oracle JDK and JRE row of v is from a record Oracle assigned (Affected.VendorCNA): its description is
+// Oracle's own advisory text.
+func oracleAssigned(v Vuln) bool {
+	n := 0
+	for _, af := range v.Affected {
+		if strings.Contains(af.CPE, ":oracle:jdk:") || strings.Contains(af.CPE, ":oracle:jre:") {
+			if !af.VendorCNA {
+				return false
+			}
+			n++
+		}
+	}
+	return n > 0
 }
 
 // javaRowsExact says every Oracle JDK and JRE row of v that may be about Java train train is one release the scheme reads: a range, a

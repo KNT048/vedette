@@ -36,11 +36,11 @@ func TestPrivacy_GetDefaultsAndShape(t *testing.T) {
 	r := admin.get("/core/privacy")
 	wantOK(t, r, 200)
 	f := flowsOf(t, r)
-	if len(f) != 16 {
+	if len(f) != 15 {
 		t.Fatalf("flows = %s", r.Raw)
 	}
 	for id := 1; id <= 17; id++ {
-		if id == 4 { // retired: nothing is sent for it
+		if id == 4 || id == 15 { // retired: nothing is sent for them
 			continue
 		}
 		if _, ok := f[id]; !ok {
@@ -52,7 +52,6 @@ func TestPrivacy_GetDefaultsAndShape(t *testing.T) {
 		5: {"conditional", "reason", nil}, 6: {"on", "switch", nil}, 7: {"conditional", "reason", nil}, 8: {"off", "reason", nil},
 		9: {"off", "reason", nil}, 10: {"on", "reason", nil}, 11: {"off", "reason", nil}, 12: {"off", "reason", nil},
 		13: {"off", "reason", nil}, // mcp-server is off by default
-		15: {"off", "reason", nil}, // exposure is off by default; on, Shodan is asked only on a click
 		16: {"off", "reason", nil}, // Greenbone is off by default
 		17: {"on", "switch", nil},  // shared research: receiving is on by default (sending needs a relay address)
 	}
@@ -233,7 +232,7 @@ func TestPrivacy_FactsPort(t *testing.T) {
 	if s, _ := state(mk(nil), 12); s != "off" { // no port: nothing is configured
 		t.Errorf("flow 12 without a port = %s", s)
 	}
-	if v, err := mk(fakeFacts{conn: true}).CoreGetCorePrivacy(t.Context()); err != nil || len(v.Flows) != 16 || string(v.Flows[10].Control) != "reason" || v.Flows[10].ID != 12 {
+	if v, err := mk(fakeFacts{conn: true}).CoreGetCorePrivacy(t.Context()); err != nil || len(v.Flows) != 15 || string(v.Flows[10].Control) != "reason" || v.Flows[10].ID != 12 {
 		t.Errorf("flow 12 = %+v, %v", v.Flows, err)
 	}
 	if s, c := state(mk(nil), 3); s != "off" || c { // no port: no provider configured
@@ -392,13 +391,16 @@ func TestPrivacy_AnswersHaveExactlyTheSchemaKeys(t *testing.T) {
 			t.Errorf("%s update_check = %v", name, r.JSON["update_check"])
 		}
 		flows, _ := r.JSON["flows"].([]any)
-		if len(flows) != 16 {
+		if len(flows) != 15 {
 			t.Fatalf("%s flows = %d", name, len(flows))
 		}
 		for i, f := range flows {
 			m := f.(map[string]any)
-			id := i + 1 // flow 4 is retired, so ids after it are one ahead of the position
+			id := i + 1 // flows 4 and 15 are retired, so the ids after each are one more ahead of the position
 			if id >= 4 {
+				id++
+			}
+			if id >= 15 {
 				id++
 			}
 			for k := range m {

@@ -23,7 +23,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Config is what NewService needs. IPFetch, Publisher, Runner, TwoStep, Gateway, Appliances, Services, Templates, Web, Greenbone, DomainFence, Probes, Matcher, Outside, Location and Clock may be nil.
+// Config is what NewService needs. IPFetch, Publisher, Runner, TwoStep, Gateway, Appliances, Services, Templates, Web, Greenbone, DomainFence, Probes, Matcher, Location and Clock may be nil.
 type Config struct {
 	DB        *store.DB
 	Audit     *audit.Log
@@ -50,11 +50,10 @@ type Config struct {
 	DomainFence DomainFence
 	// IPFetch gets the proof file of a typed IP (INV-35); nil: the real one (no proxy, no redirect off the IP, a capped body).
 	IPFetch IPFetcher
-	DataDir string      // the box data directory: Greenbone's preflight measures the free space of its filesystem (INV-25)
-	Probes  ProbeLog    // nil: the template and web steps do not run (nothing is sent without a probe log row, LEGAL §3)
-	Matcher Matcher     // nil: identified services are not compared with exploited CVEs, and the page says so (INV-20)
-	Outside *InternetDB // nil: "Check what Shodan has seen" answers 501 (INV-21); cmd/vedette wires Shodan InternetDB
-	Safety  ScanSafety  // nil: the module's own rates and no exclusion; cmd/vedette wires the scan module's shared safety block (INV-31, #850)
+	DataDir string     // the box data directory: Greenbone's preflight measures the free space of its filesystem (INV-25)
+	Probes  ProbeLog   // nil: the template and web steps do not run (nothing is sent without a probe log row, LEGAL §3)
+	Matcher Matcher    // nil: identified services are not compared with exploited CVEs, and the page says so (INV-20)
+	Safety  ScanSafety // nil: the module's own rates and no exclusion; cmd/vedette wires the scan module's shared safety block (INV-31, #850)
 	// Runs is the box's run manager (core/run): a scan is a run of kind RunKind in the lane RunLane. nil: scanning answers 501.
 	Runs *corerun.Manager
 	// Schedules is the box's schedule service (core/schedule): each target's scan schedule is ScheduleKey(id). nil: no target is
@@ -88,15 +87,14 @@ type Service struct {
 	mu     sync.RWMutex
 	runner Runner
 
-	runMu       sync.Mutex             // guards execs, grants, lastOutside, off, closed, feedSync, feedSyncAt and syncDone
-	feedSync    bool                   // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
-	feedSyncAt  time.Time              // when that feed update started
-	syncDone    chan struct{}          // closed when the feed update that runs ends
-	off         bool                   // the module is switched off (ModuleSwitched): no scan is queued
-	closed      bool                   // the box is shutting down (Close)
-	execs       map[string]*scanExec   // the scans this process executes now (and the ones ScanNow waits for), by run id
-	grants      map[string]*pressGrant // the host's grants of the disruptive rules asked for at a person's press, by run id (zapgrant.go)
-	lastOutside time.Time              // when the box last asked Shodan (OutsideEvery; kept in memory, a restart forgets it)
+	runMu      sync.Mutex             // guards execs, grants, off, closed, feedSync, feedSyncAt and syncDone
+	feedSync   bool                   // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
+	feedSyncAt time.Time              // when that feed update started
+	syncDone   chan struct{}          // closed when the feed update that runs ends
+	off        bool                   // the module is switched off (ModuleSwitched): no scan is queued
+	closed     bool                   // the box is shutting down (Close)
+	execs      map[string]*scanExec   // the scans this process executes now (and the ones ScanNow waits for), by run id
+	grants     map[string]*pressGrant // the host's grants of the disruptive rules asked for at a person's press, by run id (zapgrant.go)
 
 	checkMu    sync.Mutex           // guards lastCheck
 	lastCheck  map[string]time.Time // when each domain target's ownership was last checked by a person (DomainCheckEvery; in memory, a restart forgets it)

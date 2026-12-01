@@ -41,13 +41,8 @@ func exposureService(d deps) *exposure.Service {
 	if err != nil { // the addresses are constants of the package: a programming error, caught at start-up
 		panic("vedette: " + err.Error())
 	}
-	// "What the Internet sees" asks Shodan InternetDB, only on an administrator's click (no job).
-	outside, err := exposure.NewInternetDB("", nil)
-	if err != nil { // the address is a constant of the package
-		panic("vedette: " + err.Error())
-	}
 	// The system resolver; a domain's ownership check also asks the zone's own name servers when its cached answer proves nothing
-	cfg := exposure.Config{DB: d.DB, Audit: d.Audit, Resolver: domainfence.NewSystemResolver(), Prober: prober, Runner: scanRunner(d), Outside: outside, Log: d.Log, Clock: d.Clock}
+	cfg := exposure.Config{DB: d.DB, Audit: d.Audit, Resolver: domainfence.NewSystemResolver(), Prober: prober, Runner: scanRunner(d), Log: d.Log, Clock: d.Clock}
 	// A snapshot's day and the times in the API's messages are those of the organization's time zone (Settings › General)
 	cfg.Zone = orgLocationAt(d)
 	if d.Auth != nil { // The first scan of a target records the commitment only for an administrator with two-step sign-in

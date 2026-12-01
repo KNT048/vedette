@@ -338,7 +338,7 @@ func (s *Service) identify(ctx context.Context, st ScanTarget, c Content) (Conte
 	}
 	c, err = s.identifyIP(ctx, st, ip, c)
 	// A port only service identification found (a deep scan probes every TCP port, the runner a fixed list) is an open port
-	// of the target too: the counts, the first sentence, the day diff, INV-22 and the outside view (INV-21) read the ports.
+	// of the target too: the counts, the first sentence, the day diff and INV-22 read the ports.
 	c.Ports = addServicePorts(c.Ports, c.Services, c.Scripts, ip.String())
 	return c, err
 }

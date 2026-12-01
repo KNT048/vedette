@@ -394,7 +394,7 @@ func (s *Service) liveProof(t Target) (ipProof, bool) {
 	return pr, ok && pr.ok
 }
 
-// liveTypedProof is the proof of a typed IP right before something is sent to it (a scan, a step of it, a question to Shodan, OpenVAS):
+// liveTypedProof is the proof of a typed IP right before something is sent to it (a scan, a step of it, OpenVAS):
 // one live result per target is looked for and reused for liveFor, so the gate, ScannableIP, every step and the terms of one scan ask the
 // third party once. A look that is not cached takes the per-target pause and the box-wide bound of a person's check; when they are used up
 // the last check stands. A pass renews the ValidDays; a proof not found is recorded as a warning (INV-4). The target is read again afterwards.

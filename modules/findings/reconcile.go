@@ -189,18 +189,12 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		// only the closing gate closes on data: a finding that went away for no reason on the device or a person's word closes only
 		// when the gate proves the pair not affected; else it is held open with the gate's cause
-		said := personSaid[k] != "" && aiOpened(f)
-		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || said, now)
-		tr := Trigger{Kind: TrGone, At: now, Via: how.via, FromVersion: how.from, ToVersion: how.to, Actor: how.by, Corrected: how.corrected,
-			Note: proofReason(how.via, proofs[k])}
-		if said && how.via == ViaDataCorrected && how.by == "" {
-			// the person's answer on the AI's reading (or rejection of it) ended it, like their "Not this product": theirs, not Vedette's
-			tr.Actor, tr.Corrected = personSaid[k], true
+		saidBy := ""
+		if personSaid[k] != "" && aiOpened(f) {
+			saidBy = personSaid[k] // the person's answer on the AI's reading (or rejection of it) ended it
 		}
-		if g.would == gateWouldHeld { // the held event says which products the rows name (others_named)
-			tr = Trigger{Kind: TrHeld, At: now, Cause: GateCause(g.cause), Note: clipBytes(oneLine(g.why, 500), 500)}
-		}
-		_, evs, err := s.step(ctx, tx, f, false, tr, emit)
+		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", now)
+		_, evs, err := s.step(ctx, tx, f, false, goneTrigger(g, how, saidBy, proofReason(how.via, proofs[k]), now), emit)
 		if err != nil {
 			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 		}
@@ -222,22 +216,15 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 	return res, nil
 }
 
-// recheck is the closing gate's one look at finding f, which Vedette closed as data_corrected before the gate decided closes
-// (Evidence.Recheck): when this pass reads its CVE, a pair still on a line of the device that the gate does not prove not affected opens
-// again, held by the gate's cause; one the gate proves, or whose line is gone, stays closed (TrRecheck). A pass that does not read the
-// CVE leaves the mark for one that does. personSaid: a person's word on the AI's reading the finding rested on ended it (an exit).
+// recheck asks the closing gate once about finding f, which Vedette closed as data_corrected before the gate decided closes
+// (Evidence.Recheck; recheckTrigger), when this pass reads its CVE. A pass that does not read the CVE leaves the mark for one that
+// does. personSaid: a person's word on the AI's reading the finding rested on ended it (an exit).
 func (s *Service) recheck(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, vulns []Vuln, judged map[string]bool,
 	f Finding, personSaid bool, now time.Time, emit func(string, any)) error {
 	if !judged[f.CVE] {
 		return nil
 	}
-	var cause GateCause
-	if _, ok := lines[f.SoftwareID]; ok && f.SoftwareID != "" {
-		if g := gateGoneOf(a, lines, byCVE, vulns, f, ViaDataCorrected, personSaid, now); g.would == gateWouldHeld {
-			cause = GateCause(g.cause)
-		}
-	}
-	if _, _, err := s.step(ctx, tx, f, false, Trigger{Kind: TrRecheck, At: now, Cause: cause}, emit); err != nil {
+	if _, _, err := s.step(ctx, tx, f, false, recheckTrigger(a, lines, byCVE, vulns, f, personSaid, now), emit); err != nil {
 		return fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 	}
 	return nil

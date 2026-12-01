@@ -457,3 +457,11 @@ func settingsWords(d DeepSettings) string {
 	}
 	return w
 }
+
+// boolInt is b as a SQLite 0/1 column value.
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

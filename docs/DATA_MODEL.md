@@ -169,7 +169,7 @@ deleted by age.
 | `exp_service` | Open ports on a target's public addresses, with `first_seen`, `last_seen` and `state`. |
 | `exp_issue` | Anything a scan engine reports as wrong (`surface`, `nuclei`, `zap`, `openvas`, `match`), with the same handling vocabulary as findings. |
 | `exp_scan` | Per-run facts of an exposure scan, keyed by its `core_run`. |
-| `exp_setting`, `exp_ignored`, `exp_outside`, `exp_attempt` | Module settings and last-run state, public IPs a person ignored, the outside-view lookup answer, and the rate limit of proof attempts. |
+| `exp_setting`, `exp_ignored`, `exp_attempt` | Module settings and last-run state, public IPs a person ignored, and the rate limit of proof attempts. |
 
 What changed between scans is read from `first_seen`, `last_seen` and `state`, not from a diff of documents.
 

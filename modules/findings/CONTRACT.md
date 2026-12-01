@@ -339,9 +339,32 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestPossibleCheck_ARecordChangeKeepsTheLastVerdict`.
 - **P-4 The app first.** A check (`POST /findings/possible/check`, operator, one at a time, at most 40 keys, in the background) reads each
   key once (`fnd_possible_check`): the box fetches the CVE's reference pages (https, by the catalogue's tags, never an exploit page;
-  through the ai module's guarded fetcher) and reads a CSAF advisory or a vendor's plain-text ranges itself (`readAdvisory`; "not
-  affected" only from the vendor's own advisory: a reference tagged vendor-advisory or a page on the vendor's host; "affected" from any
-  page, `TestPossibleCheck_NotAffectedOnlyFromTheVendorsAdvisory`); a decision there is the box's own
+  through the ai module's guarded fetcher) and reads it itself (`readAdvisory`). A CSAF advisory's product_status or an OpenVEX
+  document's statement is a proof read through the closing gate (`documentVerdict`, formats `csaf`/`openvex`): only for a product its
+  identification helper or product id names by a CPE of this product's catalogue names (NVD's, or its own), at a version the
+  installation compares with, pinning no platform, edition or update (a purl, a name alone, another product: nothing, fail closed); the
+  vendor's own build; for a stated build, nothing. `fixed`/`first_fixed` state the versions they name fixed (each one, never the releases
+  after a first fix), `known_not_affected`/`not_affected` the versions not affected (never "every version"), read strictly from a `vers`
+  range (`strictVers`: exact versions and ranges with an included start and an end, in order, in `generic` or `semver` for a product of
+  plain dotted versions; any other constraint refuses the whole range). They settle "not affected" only from the product vendor's own
+  document (`ownDocument`: the CSAF publisher's namespace, of category vendor, or the OpenVEX document's `@id`, and the page, both on a
+  registrable domain (Public Suffix List) that the CVE Program's CNA list gives for the product's own vendor's CNA
+  (`PossibleChecker.VendorDomains` of the product key's and the catalogue's vendor; a subdomain counts, the vendor's name under
+  another top-level domain or as a label of another domain never does, nor any host of a vendor the list does not hold); never a
+  vendor only the document's CPE names, and for a product the catalogue knows in several builds (`productid.Product.Builds`: Java's
+  Oracle JDK, Zulu, Temurin...) no document at all, since the check does not say whose build the device runs; a vendor-advisory tag
+  is not enough, and another vendor's statement about the copy it bundles never closes) and only when the gate proves it beside the document's affected statuses
+  (`known_affected`, `first_affected`, `last_affected`, `affected`), which open from any page. A relationship's product (installed on a
+  platform, a component of another) speaks for the products it refers to: its affected status is theirs, and one that is affected or
+  has no status keeps their not-affected status from closing; an affected status of a product the document names as this one without a
+  CPE (or an OpenVEX id that names it) blocks every not-affected verdict of the document; a product id defined twice identifies nothing;
+  a CSAF document's affected versions under a product name are read first and win (`TestReadAdvisory_CSAFStatus`,
+  `TestReadAdvisory_OnlyTheProductVendorsDocumentCloses`, `TestReadAdvisory_OnlyTheVendorsRegistrableDomainsClose`,
+  `TestReadAdvisory_ProductOfSeveralBuildsTakesNoBuildsWord`, `TestPossibleCheck_VendorDocumentOnlyFromTheVendorsDomain`,
+  `TestReadAdvisory_StrictVersForProofs`,
+  `TestReadAdvisory_CSAFRelationshipsAndNamedProducts`, `TestReadAdvisory_OpenVEXStatement`). Ranges read from text (a vendor's phrasing, a CSAF document's
+  known_affected versions under a product name) only open: "affected" from any page, never "not affected", whatever page
+  (`TestReadAdvisory_TextRangesOnlyFromAPageAboutThisCVE`, `TestPossibleCheck_TextNeverSettlesNotAffected`). A decision there is the box's own
   (`decided_by advisory`, quoted) and the next match applies it like range data (affected: a finding, range origin `advisory`, its basis
   and confirmation from who stated the version; not affected: the question stays, listed as settled). Only the rest goes to the AI
   (P-6: a reading of the release line, researched by the customer's AI, P-12; checks `decided_by ai` stored before P-6 stay proposals, `confident` or `likely`); unsure keeps the

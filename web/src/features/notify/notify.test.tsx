@@ -539,10 +539,14 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     await screen.findByRole('table', { name: 'Incidents' })
     await userEvent.click(screen.getByRole('tab', { name: 'Resolved' }))
     const row = (await screen.findByText('NAS-BACKUP logged a configuration change at night')).closest('tr')!
-    expect(within(row).getByText('Not sent: this incident is low, and your channels only send medium and above.')).toBeInTheDocument()
+    // The row says "Not sent" and keeps the box's sentence on hover (title) and for screen readers (sr-only)
+    const sentence = 'Not sent: this incident is low, and your channels only send medium and above.'
+    expect(within(row).getByText('Not sent')).toBeInTheDocument()
+    expect(row.querySelector(`[title="${sentence}"]`)).not.toBeNull()
+    expect(within(row).getByText(`: ${sentence}`)).toHaveClass('sr-only')
+    expect(within(row).queryByText(sentence)).toBeNull()
     // docs/UI.md §0: the link lands on the channel named (its Edit button), not on the page
-    expect(within(row).getByRole('link', { name: 'Change the minimum severity' })).toHaveAttribute('href', '/settings/channels#channel-telegram')
-    expect(within(row).queryByText('Not sent')).toBeNull()
+    expect(within(row).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings/channels#channel-telegram')
     view.unmount()
     renderApp('/incidents/in-9', { role: 'viewer' })
     expect(await screen.findByText('Not sent: this incident is low, and your channels only send medium and above.')).toBeInTheDocument()
@@ -560,8 +564,12 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
     expect(screen.getByRole('tab', { name: new RegExp(`Open ${open.length} open`) })).toBeInTheDocument()
     expect(await screen.findAllByText('No alert channel is set up, so incidents are not sent.')).toHaveLength(1)
     expect(screen.queryByText('Not sent: no alert channel is set up.')).toBeNull()
-    expect(screen.getAllByText('Not sent').length).toBe(open.length - 1)
-    expect(screen.getAllByText('Not sent: this incident is low, and your channels only send medium and above.')).toHaveLength(1)
+    expect(screen.getAllByText('Not sent').length).toBe(open.length)
+    // other reasons keep their sentence on hover and for screen readers, not as visible text
+    const low = 'Not sent: this incident is low, and your channels only send medium and above.'
+    expect(document.querySelectorAll(`[title="${low}"]`)).toHaveLength(1)
+    expect(screen.getAllByText(`: ${low}`)).toHaveLength(1)
+    expect(screen.queryByText(low)).toBeNull()
   })
 
   it('select all shown, Resolve with one note: one audit row per incident, the list empties', async () => {

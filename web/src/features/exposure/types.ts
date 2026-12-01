@@ -38,7 +38,6 @@ export type BoxIpDetectResult = z.infer<typeof C.BoxIpDetectResult>
 export type IgnoredIp = z.infer<typeof C.IgnoredIp>
 export type ScanRun = z.infer<typeof C.ScanRun>
 export type QueuedScan = z.infer<typeof C.QueuedScan>
-export type OutsideView = z.infer<typeof C.OutsideView>
 export type Greenbone = z.infer<typeof C.Greenbone>
 export type Terms = z.infer<typeof C.Terms>
 export type GreenboneResult = z.infer<typeof C.GreenboneResult>

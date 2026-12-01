@@ -22,11 +22,6 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(flows['6']!.to).toBe(plain(r[3]!))
     expect(flows['6']!.control).toBe(plain(r[4]!))
   })
-  it('flow 15 (Shodan) is sent only on an administrator\'s click, in PRIVACY.md and on the page', () => {
-    const r = rows.get(15)!
-    for (const text of [plain(r[1]!), flows['15']!.name ?? '']) expect(text).toMatch(/only when an administrator clicks it/)
-    for (const text of [plain(r[4]!), flows['15']!.control]) expect(text).toMatch(/if nobody clicks, nothing is sent/)
-  })
   it('flow 16 (Greenbone) says what it downloads word for word, the weekly feed update included', () => {
     const r = rows.get(16)!
     expect(flows['16']!.what).toBe(`${plain(r[2]!)}.`)

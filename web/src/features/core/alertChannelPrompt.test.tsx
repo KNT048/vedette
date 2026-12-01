@@ -79,7 +79,7 @@ describe('alert channel reminder on Home', () => {
       server.use(http.get('*/api/v1/notify/channels', () => HttpResponse.json({ error: { code: status === 403 ? 'forbidden' : 'internal', message: 'No.' } }, { status })))
       await renderHome(['/me', '/modules', '/notify/channels'])
       expect(prompt()).toBeNull()
-      expect(screen.getByRole('search')).toBeInTheDocument() // the rest of Home rendered
+      expect(screen.getByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument() // the rest of Home rendered
     })
   }
 })

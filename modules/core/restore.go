@@ -382,6 +382,13 @@ func (h *OSHandlers) restoreLatest(ctx context.Context) (*restoreRec, error) {
 		h.restoreSynced.Store(true)
 		return h.loadRestore(ctx)
 	}
+	if rec != nil && rec.RunID == run.RunID && rec.Status != "" {
+		// This database already settled that run, so the host has said it ended and an ended run never runs again: the list
+		// says running only because it was read before that end (it is shared for restoreRunsTTL, and settleRestore drops it
+		// only after its commit). The settled copy is the answer, never turned back into a running one.
+		h.restoreSynced.Store(true)
+		return rec, nil
+	}
 	// The newest run is still going (core may already run on the restored data while the host checks its health): the
 	// copy is not the answer until the host says how it ended, so restoreSynced stays as it is.
 	if rec == nil || rec.RunID != run.RunID {

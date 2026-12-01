@@ -710,7 +710,7 @@ func (r lineReading) due(id CheckID, now time.Time) bool {
 // reference's address: FG-IR-24-015 for .../psirt/FG-IR-24-015, Synology-SA-26:01 for .../Synology_SA_26_01). A page that names neither
 // (a product's release notes, a list of every advisory) may state ranges of another flaw, so the AI's reading of it decides nothing.
 func aboutCVE(text, cve string, refs []RefLink) bool {
-	if names, _ := cveMentions(text, cve); names {
+	if cveMentions(text, cve) {
 		return true
 	}
 	ids := map[string]bool{}

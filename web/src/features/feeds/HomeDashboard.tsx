@@ -27,7 +27,6 @@ import { useChannels } from '@/features/notify/api'
 import { useAccount } from '@/features/core/api'
 import type { RunningJob } from '@/features/scanning/contract'
 import { KEY, SCANNING_KEY, affectedDevices, isFirstRun, knownDevices, useHome, useScanning } from './homeSummary'
-import { FirstRunCard } from './FirstRunCard'
 
 // The add-device dialog is inventory's; Home loads it only when the button is pressed, so the Home chunk does not carry it.
 const AddDialog = lazy(() => import('@/features/inventory/AddDialog').then((m) => ({ default: m.AddDialog })))
@@ -347,7 +346,6 @@ export function HomeDashboard({ kevNotice, prompts }: { kevNotice: ReactNode; pr
   const firstRun = isFirstRun(s)
   return (
     <>
-      <FirstRunCard o={s} />
       <Onboarding s={s} firstRun={firstRun} prompts={prompts} />
       {firstRun ? null : (
         <>

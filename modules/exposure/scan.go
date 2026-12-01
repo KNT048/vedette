@@ -173,8 +173,8 @@ func (c checks) paused(t Target) bool {
 
 // stillCurrent says whether the box is going out through this IP now (INV-13), the counterpart of the TXT re-check of a
 // domain: a sighting renews the IP for ValidDays (INV-4). The scan gate asks it for that renewal only: an IP the box does not go
-// out through now stays scannable until its days run out. The Shodan check (INV-21) needs it to be true. It is true when the latest
-// check, or the latest full check, ran within CurrentFor and saw the IP.
+// out through now stays scannable until its days run out. It is true when the latest check, or the latest full check, ran within
+// CurrentFor and saw the IP.
 // Otherwise one full check runs (all its rounds, so every IP of a load balancer is seen), as the actor, and not more
 // than once in CurrentFor: inside that window the last full check's answer is reused, a "not seen" included. A
 // check that cannot tell (services down, no agreement) is "not current": fail closed. It takes no attempt of the
@@ -240,9 +240,6 @@ func (s *Service) refusal(t Target, r BlockedReason, now time.Time) error {
 	}
 	return nil
 }
-
-// proofRetry ends the refusal of a typed IP whose proof is not found (the Shodan check, which needs it now).
-const proofRetry = "Put the token file back (or set the reverse DNS name), then check again."
 
 // ScanEvery is the least time between two scans of one target: a scan asks crt.sh and probes the target, so a click
 // that repeats is answered 429 rather than sent again.

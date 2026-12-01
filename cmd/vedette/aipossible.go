@@ -332,7 +332,7 @@ func (c possibleChecker) Fetch(ctx context.Context, urls []string) []findings.Fe
 	var out []findings.FetchedPage
 	for _, p := range c.ai.FetchReferences(ctx, urls) {
 		out = append(out, findings.FetchedPage{URL: p.URL, Title: p.Title, Status: p.Status, Note: p.Note, Text: p.Text, JSON: p.JSON, Empty: p.Empty,
-			Blocks: p.Blocks, Bytes: p.Bytes})
+			Blocks: p.Blocks, Bytes: p.Bytes, Final: p.Final})
 	}
 	return out
 }

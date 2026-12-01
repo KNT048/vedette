@@ -30,6 +30,7 @@ type fakeChecker struct {
 	research  []ResearchRequest                                    // every research request as sent
 	recorded  []string                                             // the CVE of every Record call, in order
 	tick      func(ctx context.Context, req ResearchRequest) error // run by each research call, outside the lock, before it answers
+	fetched   []string                                             // every address Fetch was asked for, in order
 }
 
 func (f *fakeChecker) Ready(context.Context) error { return f.ready }
@@ -74,6 +75,9 @@ func (f *fakeChecker) Record(_ context.Context, cve string) (CVERecordText, erro
 }
 
 func (f *fakeChecker) Fetch(_ context.Context, urls []string) []FetchedPage {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fetched = append(f.fetched, urls...)
 	var out []FetchedPage
 	for _, ps := range f.pages {
 		for _, p := range ps {

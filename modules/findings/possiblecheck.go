@@ -384,7 +384,11 @@ type RefLink struct {
 // FetchedPage is one reference page as the box read it (Status ok, failed or skipped, with a note).
 type FetchedPage struct {
 	URL, Title, Status, Note, Text string
-	JSON                           bool
+	// Final is the address the page was read from, after redirects ("" when not known: the same as URL). A document is the vendor's
+	// own only when both addresses are on the vendor's domain (documentVerdict), and a page a shared item points to is not read when it
+	// leaves its host (sharedPage).
+	Final string
+	JSON  bool
 	// Blocks is the page as headings, paragraphs and table rows (pagetext): what excerpts are cut from. Bytes: its body as received.
 	Blocks []pagetext.Block
 	Bytes  int
@@ -1175,13 +1179,14 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 	// a line whose newest reading still stands is not asked again: the same record, or a new one whose text, or whose cited page, still
 	// has the reading's quote (a record re-read keeps the reading, its record identity moves on), and a page that reads the same now (an
 	// unsure reading is asked again after statementRecheck; a rejected one never for the same page)
+	fetchPage := s.pageFetcher(ctx)
 	fetchOne := func(u string) (string, bool) {
-		for _, p := range s.cfg.Checker.Fetch(ctx, []string{u}) {
-			if p.URL == u && p.Status == "ok" {
-				return p.Text, true
-			}
-		}
-		return "", false
+		p, ok := fetchPage(u)
+		return p.Text, ok
+	}
+	fetchShared := func(u string) (string, bool) { // a page a shared item points to: never one it redirects to on another site
+		p, ok := sharedPage(fetchPage)(u)
+		return p.Text, ok
 	}
 	vendorDomains := s.vendorDomainsOf(ctx)
 	// The research of the CVE is shared by its lines of one vendor's products: the pages an earlier line's research read on the web are
@@ -1257,9 +1262,16 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		for _, u := range l.units {
 			qs = append(qs, u.q)
 		}
+		// a vendor's CSAF or OpenVEX document an item of the shared feed points to is read here, as if the box had found it (P-14): a
+		// version it decides is settled from the vendor's word, never from the item's
+		docs := communityDocuments(feed, cve, l.units, rec, okPages, nil, fetchPage, vendorDomains, actor, now)
+		res.checks = append(res.checks, docs...)
+		if len(docs) == len(l.units) {
+			continue
+		}
 		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
 		// research's does
-		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchOne, vendorDomains, now); ok {
+		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchShared, vendorDomains, now); ok {
 			res.readings = append(res.readings, st)
 			continue
 		}

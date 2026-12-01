@@ -60,7 +60,9 @@ type RefPage struct {
 	// Links are the http(s) addresses the page links to (its anchors, resolved; for a page that is not HTML, the addresses in its
 	// text), at most refMaxLinks: the one hop a research may take from a page it read (researchRun.fetch).
 	Links []string `json:"-"`
-	final string   // the address the page was read from, after redirects
+	// Final is the address the page was read from, after redirects ("" when it was not read): whose site a document is is judged on
+	// both addresses
+	Final string   `json:"-"`
 	hash  [32]byte // the body's hash: two references to one page are read once
 }
 
@@ -136,7 +138,7 @@ func (f *refFetcher) fetch(ctx context.Context, urls []string) []RefPage {
 		}
 		p := f.cached(ctx, raw) // a page that fails leaves its place to the next one
 		if p.Status == "ok" {
-			first, seen := finals[p.final]
+			first, seen := finals[p.Final]
 			if !seen {
 				first, seen = bodies[p.hash]
 			}
@@ -144,7 +146,7 @@ func (f *refFetcher) fetch(ctx context.Context, urls []string) []RefPage {
 				out = append(out, RefPage{URL: raw, Status: "skipped", Note: "the same page as " + clipRunes(first, 200)})
 				continue
 			}
-			finals[p.final], bodies[p.hash] = raw, raw
+			finals[p.Final], bodies[p.hash] = raw, raw
 			read++
 		}
 		out = append(out, p)
@@ -248,7 +250,7 @@ func (f *refFetcher) one(ctx context.Context, raw string) RefPage {
 		p.Note = "the page is larger than 2 MiB"
 		return p
 	}
-	p.Bytes, p.hash, p.final = len(body), sha256.Sum256(body), resp.Request.URL.String()
+	p.Bytes, p.hash, p.Final = len(body), sha256.Sum256(body), resp.Request.URL.String()
 	ct = strings.ToLower(ct)
 	p.Links = pageLinks(string(body), resp.Request.URL, strings.Contains(ct, "html"))
 	switch {

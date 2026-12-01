@@ -213,7 +213,8 @@ func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone m
 	if err != nil {
 		return 0, held, err
 	}
-	items = slices.DeleteFunc(items, func(it PossibleItem) bool { return len(idx.byCVE[it.CVE]) == 0 })
+	// a version the box settled from the vendor's word (a document an item pointed to included) is not read from the feed again
+	items = slices.DeleteFunc(items, func(it PossibleItem) bool { return len(idx.byCVE[it.CVE]) == 0 || it.State == PossibleSettled })
 	units := checkUnits(items, nil)
 	have := map[string]bool{}
 	for _, u := range units {
@@ -238,22 +239,22 @@ func (s *Service) readCommunity(ctx context.Context, idx *communityIndex, gone m
 		if ctx.Err() != nil {
 			return read, held, ctx.Err()
 		}
-		readings, devs, err := s.communityCVE(ctx, idx, cve, byCVE[cve], gone)
+		readings, checks, devs, err := s.communityCVE(ctx, idx, cve, byCVE[cve], gone)
 		if err != nil {
 			s.cfg.Log.WarnContext(ctx, "findings: reading the shared research of a CVE failed", "cve", cve, "error", err)
 			held[cve] = true
 			continue
 		}
-		if len(readings) == 0 {
+		if len(readings)+len(checks) == 0 {
 			continue
 		}
-		if err := s.storeChecks(ctx, nil, readings, nil, nil, nil); err != nil {
+		if err := s.storeChecks(ctx, checks, readings, nil, nil, nil); err != nil {
 			// one CVE's readings that cannot be stored never hold back the others: the next pass tries it again
 			s.cfg.Log.WarnContext(ctx, "findings: storing the shared research of a CVE failed", "cve", cve, "error", err)
 			held[cve] = true
 			continue
 		}
-		read += len(readings)
+		read += len(readings) + len(checks)
 		others, err := devicesOfCVE(ctx, s.rd(ctx), cve)
 		if err != nil {
 			s.cfg.Log.WarnContext(ctx, "findings: reading the devices of a CVE after a shared reading failed", "cve", cve, "error", err)
@@ -425,28 +426,39 @@ func (s *Service) markShared(ctx context.Context, idx *communityIndex, held map[
 
 // communityCVE makes the community readings of one CVE's due lines: those with no reading that still stands for the record as it is
 // now, the stored readings of gone (to be withdrawn) left out.
-func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve string, units []checkUnit, gone map[string]bool) ([]LineStatement, map[string]bool, error) {
+func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve string, units []checkUnit, gone map[string]bool) ([]LineStatement, []Check,
+	map[string]bool, error) {
 	rec, err := s.cfg.Checker.Record(ctx, cve)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	lines, err := s.linesToAsk(ctx, cve, units, gone)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	recText := recordText(rec, readRecordRows(rec, units[0].id.Product, units[0].q))
-	fetch := func(u string) (string, bool) {
-		for _, p := range s.cfg.Checker.Fetch(ctx, []string{u}) {
-			if p.URL == u && p.Status == "ok" {
-				return p.Text, true
-			}
-		}
-		return "", false
+	fetchPage := s.pageFetcher(ctx)
+	fetch := func(u string) (string, bool) { // a page an item points to: never one it redirects to on another site
+		p, ok := sharedPage(fetchPage)(u)
+		return p.Text, ok
 	}
 	domains := s.vendorDomainsOf(ctx)
+	// the record's own reference pages, read only when an item points to a document: they are read beside it, as a check reads them
+	recordPages := func(product string) func() []FetchedPage {
+		return func() []FetchedPage {
+			var out []FetchedPage
+			for _, u := range chooseRefs(rec.Refs, product) {
+				if p, ok := fetchPage(u); ok {
+					out = append(out, p)
+				}
+			}
+			return out
+		}
+	}
 	now := s.now()
 	devices := map[string]bool{}
 	var out []LineStatement
+	var checks []Check // the versions a vendor's document an item points to settles (communityDocuments)
 	for _, l := range lines {
 		id := l.units[0].id
 		if rec.Stamp != "" {
@@ -455,18 +467,26 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 		if st := l.last; st != nil && (st.RejectedBy != "" || !st.toResearch() && st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))) {
 			continue // a reading of the record as it is now stands, or a person rejected the line's reading: never replaced from the feed
 		}
-		st, ok := communityReading(idx, cve, id, l.units, rec, nil, recText, fetch, domains, now)
-		if !ok {
+		docs := communityDocuments(idx, cve, l.units, rec, nil, recordPages(l.units[0].id.Product), fetchPage, domains, SystemUser, now)
+		checks = append(checks, docs...)
+		var st LineStatement
+		ok := false
+		if len(docs) < len(l.units) {
+			st, ok = communityReading(idx, cve, id, l.units, rec, nil, recText, fetch, domains, now)
+		}
+		if !ok && len(docs) == 0 {
 			continue
 		}
-		out = append(out, st)
+		if ok {
+			out = append(out, st)
+		}
 		for _, u := range l.units {
 			for _, d := range u.devs {
 				devices[d] = true
 			}
 		}
 	}
-	return out, devices, nil
+	return out, checks, devices, nil
 }
 
 // communityReading is the reading the feed idx (the one the pass reads; nil: none) gives one release line (id, with the record as it is now), ok false when no item of the
@@ -694,6 +714,124 @@ func (st LineStatement) IsCommunity() bool {
 // rejection of it stays the person's word.
 func (st LineStatement) withdrawn() bool {
 	return st.RejectedBy == "" && st.IsCommunity() && st.Research.Detail.Community != nil && !st.Research.Detail.Community.Withdrawn.IsZero()
+}
+
+// pageFetcher is the box's guarded fetch of one page for one pass, each address fetched once (a page an item points to is read for its
+// document and for its quote alike); ok false when the page could not be read.
+func (s *Service) pageFetcher(ctx context.Context) func(u string) (FetchedPage, bool) {
+	seen := map[string]FetchedPage{}
+	return func(u string) (FetchedPage, bool) {
+		p, ok := seen[u]
+		if !ok {
+			p = FetchedPage{URL: u, Status: "failed"}
+			for _, f := range s.cfg.Checker.Fetch(ctx, []string{u}) {
+				if f.URL == u && f.Status == "ok" {
+					p = f
+				}
+			}
+			seen[u] = p
+		}
+		return p, p.Status == "ok"
+	}
+}
+
+// recordReference says u is itself one of the CVE record's references (as typed or in its https form), not only on a site one is on.
+func recordReference(refs []RefLink, u string) bool {
+	return u != "" && slices.ContainsFunc(refs, func(r RefLink) bool { return r.URL == u || httpsForm(r.URL) == u })
+}
+
+// sharedPage is fetch for a page a shared item points to: read only when it stays on the host asked for (a redirect to another site,
+// an open redirect on a vendor's site included, would let the feed choose the page the box reads).
+func sharedPage(fetch func(string) (FetchedPage, bool)) func(string) (FetchedPage, bool) {
+	return func(u string) (FetchedPage, bool) {
+		p, ok := fetch(u)
+		if ok && p.Final != "" && hostOf(p.Final) != hostOf(u) {
+			return FetchedPage{URL: u, Status: "failed", Note: "the site redirected to another site"}, false
+		}
+		return p, ok
+	}
+}
+
+// communityDocuments are the checks of units (one release line of the product) that a vendor's CSAF or OpenVEX document settles when an
+// item of the shared feed idx about the CVE and the product cites it: the item only says which of the CVE record's own references to
+// read. Only a document whose address is itself a reference of the record (recordReference; and, when the page was read after a
+// redirect, the address it was read from too) is read: a host the record references can serve other paths (a code host's raw files, a
+// forum's attachments) whose content anyone writes, so a path the feed chose is never a document of the vendor's here, either way; the
+// item is then read as before (communityReading), its "affected" a finding marked as the community's and its "not affected" a proposal
+// for a person. The document is a page the box read (pages) or fetched now, and decided exactly as a document the box found itself
+// (readAdvisory: its affected versions from any page; its "not affected" only through the closing gate, only from the product vendor's
+// own domain, ownDocument with domains). Every page is read beside the others, the record's other reference pages included (pages, the
+// ones a check read now; recordPages, read when a document was found and pages is nil): "affected" from any of them wins, whatever their
+// order, and "not affected" settles only when none says affected. A version so decided is settled by the vendor's word on the record's
+// own reference (DecidedAdvisory, actor's check), never the item's: its verdict, quote and dates are never read, and its withdrawal
+// leaves the check, which is the box's own reading of the record's reference. None when no item points to such a document this box can
+// read, or nothing decides a version of the line; a person's answer is never asked again (an answered question is no unit).
+func communityDocuments(idx *communityIndex, cve string, units []checkUnit, rec CVERecordText, pages []FetchedPage, recordPages func() []FetchedPage,
+	fetch func(string) (FetchedPage, bool), domains func(product string) []string, actor string, now time.Time) []Check {
+	if idx == nil || len(units) == 0 {
+		return nil
+	}
+	product := units[0].id.Product
+	var docs []FetchedPage
+	seen := map[string]bool{}
+	for _, it := range idx.byCVE[cve] {
+		if it.URL == communityfeed.RecordURL(cve) || seen[it.URL] || !cpeNames(it.Product.CPE, product) {
+			continue
+		}
+		seen[it.URL] = true
+		var p FetchedPage
+		ok := false
+		for _, x := range pages {
+			if x.Status == "ok" && (x.URL == it.URL || httpsForm(x.URL) == it.URL) {
+				p, ok = x, true
+			}
+		}
+		if !recordReference(rec.Refs, it.URL) {
+			continue // a path the feed chose on a referenced site: never a document of the vendor's here
+		}
+		if !ok && fetch != nil {
+			p, ok = fetch(it.URL)
+		}
+		if ok && p.Final != "" && p.Final != it.URL && !recordReference(rec.Refs, p.Final) {
+			continue // redirected to an address the record does not reference
+		}
+		if ok && p.JSON && p.Text != "" {
+			docs = append(docs, p)
+		}
+	}
+	if len(docs) == 0 {
+		return nil
+	}
+	if pages == nil && recordPages != nil {
+		pages = recordPages()
+	}
+	for _, p := range pages {
+		if p.Status == "ok" && !slices.ContainsFunc(docs, func(d FetchedPage) bool { return d.URL == p.URL }) {
+			docs = append(docs, p)
+		}
+	}
+	slices.SortFunc(docs, func(a, b FetchedPage) int { return strings.Compare(a.URL, b.URL) })
+	var out []Check
+	for _, u := range units {
+		var d []string
+		if domains != nil {
+			d = domains(u.id.Product)
+		}
+		var best *advisoryVerdict
+		var by FetchedPage
+		for _, p := range docs {
+			v, ok, _ := readAdvisory([]FetchedPage{p}, u.id, cve, d)
+			if ok && (best == nil || best.verdict != VerdictAffected && v.verdict == VerdictAffected) {
+				best, by = &v, p
+			}
+		}
+		if best == nil {
+			continue
+		}
+		out = append(out, Check{Key: u.key, CVE: cve, ID: u.id, DecidedBy: DecidedAdvisory, Verdict: best.verdict, Quote: best.quote,
+			Sources: []CheckSource{{URL: by.URL, Title: by.Title, Status: "ok", Cited: true}}, Reason: advisoryReason(*best), CheckedBy: actor, CheckedAt: now})
+	}
+	return out
 }
 
 // vendorDomainsOf reads the registrable domains of a product's vendor (PossibleChecker.VendorDomains of ownVendors) once per product

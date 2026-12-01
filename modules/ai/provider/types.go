@@ -112,6 +112,15 @@ type WebUse struct {
 	Fetched  []string
 	Texts    []string
 	Errors   []string
+	// Docs are the text documents web_fetch returned, each with the address it was read from: what another research of the same CVE
+	// can read from the box instead of fetching it again. A document that is not text (a PDF's base64 source) is not kept.
+	Docs []WebDoc
+}
+
+// WebDoc is one page the provider's web_fetch read: its address, its title and its text as the tool returned it (within the request's
+// PageTokens).
+type WebDoc struct {
+	URL, Title, Text string
 }
 
 // StopReason is why generation ended: end, max_tokens, tool_use or other.

@@ -123,7 +123,7 @@ func (s *Service) ApplyCommunity(ctx context.Context) (int, error) {
 		if len(readings) == 0 {
 			continue
 		}
-		if err := s.storeChecks(ctx, nil, readings, nil, nil); err != nil {
+		if err := s.storeChecks(ctx, nil, readings, nil, nil, nil); err != nil {
 			return read, err
 		}
 		read += len(readings)

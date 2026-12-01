@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
 )
@@ -219,15 +220,16 @@ func TestResearch_FetchPageRefusesPrivateAddresses(t *testing.T) {
 	if len(results) != 7 {
 		t.Fatalf("%d results", len(results))
 	}
-	// economy is not set: balanced; the quick layer may read 4 pages, so the last calls hit the cap
-	for i, r := range results[:4] {
+	// economy is not set: balanced; the quick layer's box tool may read 3 pages (its 2 pages and its 1 search), so the last calls hit
+	// the cap
+	for i, r := range results[:3] {
 		if !r.IsError || !strings.Contains(r.Content, "public internet address") {
 			t.Errorf("call %d: %v %q, want a refused private address", i, r.IsError, r.Content)
 		}
 	}
-	for i, r := range results[4:] {
+	for i, r := range results[3:] {
 		if !r.IsError || strings.Contains(r.Content, vendorSentence) {
-			t.Errorf("call %d past the cap or refused: %v %q", i+4, r.IsError, r.Content)
+			t.Errorf("call %d past the cap or refused: %v %q", i+3, r.IsError, r.Content)
 		}
 	}
 	// every fetch was refused or past the cap: the page the answer cites was never read, so it is neither fetched nor kept
@@ -348,7 +350,7 @@ func TestResearch_PublicTextOnlyAndTheCustomersHooks(t *testing.T) {
 	}
 }
 
-// The automatic research is paced below the job's runaway fuse, so a person's "Research deeper" in the same minute is never refused,
+// The automatic research is paced below the job's runaway fuse, so a person's research in the same minute is never refused,
 // and it has the daily number of automatic calls.
 func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 	a := researchSetup(t, ai.ResearchEconomy, false)
@@ -362,9 +364,7 @@ func TestResearch_AutomaticPaceAndDailyNumber(t *testing.T) {
 		}
 		at = append(at, a.clock.Now())
 		if i%3 == 2 {
-			deeper := researchReq
-			deeper.Deeper = true
-			if _, err := a.svc.Research(a.ctx(), "it@acme.example", deeper); err != nil {
+			if _, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq); err != nil {
 				t.Fatalf("a person's call after %d automatic calls was refused: %v", i+1, err)
 			}
 		}
@@ -431,7 +431,7 @@ func TestResearch_QuoteCannotHideWordsInMarkup(t *testing.T) {
 // A turn the provider pauses is sent again with the whole assistant content so far (earlier searches and results kept), and the
 // layer's caps hold across the continuations: each resend offers only the searches and fetches left, none once a cap is used up.
 func TestResearch_PausedTurnKeepsResultsAndCaps(t *testing.T) {
-	a := researchSetup(t, ai.ResearchEconomy, false) // economy quick: 2 searches, 3 fetches
+	a := researchSetup(t, ai.ResearchThorough, true) // the strong layer: 2 searches, 3 fetches
 	turn := 0
 	var seen []provider.Request
 	a.fake.research = func(_ context.Context, _ ai.Profile, req provider.Request) (provider.Response, error) {
@@ -494,8 +494,12 @@ func TestResearch_FetchPageSendsAPlainGET(t *testing.T) {
 		}
 		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 10, OutputTokens: 5}, Stop: provider.StopEnd}, nil
 	}
-	if _, err := a.svc.Research(a.ctx(), "it@acme.example", fetchReq); err != nil {
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", fetchReq)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(ans.Read) != 1 || ans.Read[0].URL != "https://example.com/sa?product=widget" || !strings.Contains(ans.Read[0].Text, vendorSentence) {
+		t.Errorf("pages read %+v, want the page the box fetched with its text", ans.Read)
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -514,14 +518,14 @@ func TestResearch_FetchPageSendsAPlainGET(t *testing.T) {
 // row records what was offered and used.
 func TestResearch_TheWebToolsAndTheTaskAsTheModelSeesThem(t *testing.T) {
 	for _, tc := range []struct {
-		mode              string
-		searches, fetches int
-		strong            bool
-		wantLayers        int
+		mode                         string
+		searches, fetches, pageToken int
+		strong                       bool
+		wantLayers                   int
 	}{
-		{ai.ResearchEconomy, 2, 3, false, 1},
-		{ai.ResearchBalanced, 3, 4, false, 1},
-		{ai.ResearchThorough, 5, 6, true, 1},
+		{ai.ResearchEconomy, 1, 1, 3000, false, 1},
+		{ai.ResearchBalanced, 1, 2, 4000, false, 1},
+		{ai.ResearchThorough, 2, 3, 6000, true, 1},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			a := researchSetup(t, tc.mode, tc.strong)
@@ -532,8 +536,8 @@ func TestResearch_TheWebToolsAndTheTaskAsTheModelSeesThem(t *testing.T) {
 				t.Fatal(err)
 			}
 			req := a.fake.reqs[len(a.fake.reqs)-1]
-			if req.Web == nil || req.Web.Searches != tc.searches || req.Web.Fetches != tc.fetches || req.Effort != "high" {
-				t.Errorf("web %+v effort %q, want %d searches and %d fetches, high", req.Web, req.Effort, tc.searches, tc.fetches)
+			if req.Web == nil || req.Web.Searches != tc.searches || req.Web.Fetches != tc.fetches || req.Web.PageTokens != tc.pageToken || req.Effort != "high" {
+				t.Errorf("web %+v effort %q, want %d searches, %d fetches of %d tokens, high", req.Web, req.Effort, tc.searches, tc.fetches, tc.pageToken)
 			}
 			for _, want := range []string{"VERIFY with primary sources", "later train than every stated fix", "failure to research", "never copy a label"} {
 				if !strings.Contains(req.System, want) {
@@ -718,5 +722,230 @@ func TestResearch_AQuoteNeverSpansTwoRows(t *testing.T) {
 				t.Errorf("quote %q: %s, want %s", c.quote, ans.QuoteCheck, c.want)
 			}
 		})
+	}
+}
+
+// The pages a research's web tools read come back with its answer (Read), so the research of another release line of the same CVE
+// reads them from the box instead of fetching them again; a research whose request says so (Researched) stays off the web, unsure or
+// not, unless its answer rests on the line's own first release date, which only that line's release history states.
+func TestResearch_ASharedResearchStaysOffTheWeb(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	answer := verdict("affected", "high", vendorSentence)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		res := provider.Response{Text: answer, Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}
+		if r.Web != nil {
+			res.Web = provider.WebUse{Searches: 1, Fetched: []string{"https://example.com/sa"}, Texts: []string{vendorSentence},
+				Docs: []provider.WebDoc{{URL: "https://example.com/sa", Title: "Acme SA", Text: "Acme advisory SA-1. " + vendorSentence}}}
+		}
+		return res, nil
+	}
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq) // no excerpts, no vendor rows: the web at once
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reqs) != 1 || reqs[0].Web == nil || !ans.Fallback {
+		t.Fatalf("%d calls, web %+v: want one call with web tools", len(reqs), reqs[0].Web)
+	}
+	if len(ans.Read) != 1 || ans.Read[0].URL != "https://example.com/sa" || ans.Read[0].Title != "Acme SA" || ans.Read[0].Status != "ok" ||
+		!strings.Contains(ans.Read[0].Text, vendorSentence) {
+		t.Fatalf("pages read %+v, want the page the provider fetched with its text", ans.Read)
+	}
+	// the next line of the CVE: the page comes as the box's own, its excerpt cut from it
+	next := researchReq
+	next.Line, next.Versions = "3", "3.9.2"
+	next.Pages = ans.Read
+	next.Excerpts = []ai.RefExcerpt{{Source: 1, URL: ans.Read[0].URL, Text: vendorSentence}}
+	next.Researched = true
+	for _, v := range []string{verdict("affected", "high", vendorSentence), verdict("unsure", "low", "")} {
+		reqs, answer = nil, v
+		got, err := a.svc.Research(a.ctx(), "it@acme.example", next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reqs) != 1 || reqs[0].Web != nil || got.Fallback {
+			t.Errorf("answer %s: %d calls, fallback %v: a line whose CVE was researched on the web went there again", v, len(reqs), got.Fallback)
+		}
+		if strings.Contains(v, `"affected"`) && (!ai.QuoteChecked(got.QuoteCheck) || !strings.Contains(got.QuotedText, "Acme advisory SA-1")) {
+			t.Errorf("quote check %s in %q, want found on the shared page", got.QuoteCheck, got.QuotedText)
+		}
+	}
+}
+
+// After a restart the automatic research works through its queue at once; it keeps to its share of the hourly limit so the rest of
+// the hour stays for questions and the other jobs: past the share an automatic research is refused before anything is sent
+// (rate_limited, with the seconds until the last hour's research tokens fall below the share), a person's research still runs, the
+// pause of background jobs does not start, and once the hour moves on the automatic research runs again.
+func TestResearch_AutomaticKeepsToItsShareOfTheHour(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	calls := 0
+	a.fake.research = func(_ context.Context, _ ai.Profile, _ provider.Request) (provider.Response, error) {
+		calls++
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 9000, OutputTokens: 1000}, Stop: provider.StopEnd}, nil
+	}
+	// a limit of 100,000 tokens an hour: the automatic research may use 40 % of it, four researches of 10,000 tokens
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"repeat_limit":null,"hourly_limit":100000}`, 200, "")
+	start := a.clock.Now()
+	for i := range 4 {
+		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+			t.Fatalf("automatic research %d: %v", i+1, err)
+		}
+	}
+	n := calls
+	_, err := a.svc.Research(a.ctx(), "system", researchReq)
+	e, ok := apierr.As(err)
+	if !ok || e.Code != "rate_limited" || !strings.Contains(e.Message, "hourly") {
+		t.Fatalf("past the hour's share: %v", err)
+	}
+	// the first research leaves the hour at start+1h: then the last hour's research is below the share
+	want := int(start.Add(time.Hour).Sub(a.clock.Now()).Seconds())
+	if ra, _ := e.Extra["retry_after"].(int); ra < want-5 || ra > want+5 {
+		t.Errorf("retry_after %v, want about %d", e.Extra["retry_after"], want)
+	}
+	if calls != n {
+		t.Error("an automatic research past the hour's share was sent")
+	}
+	if _, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq); err != nil {
+		t.Errorf("a person's research was refused: %v", err)
+	}
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["paused"] != nil {
+		t.Errorf("background jobs paused: %v", m["paused"])
+	}
+	a.clock.Add(time.Hour)
+	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+		t.Errorf("an hour later the automatic research is still refused: %v", err)
+	}
+}
+
+// A CVE published more than 24 months ago is researched from the box's own digest and excerpts only while the setting holds (on by
+// default): no web tools in any request and no call with them, even when the excerpts name nothing, the answer is unsure or it rests
+// on a later line's release date; the answer stays as the data supports it and the note says why. A recent CVE goes to the web as
+// before, and with the setting off (audited, shown to every role) an old CVE does too.
+func TestResearch_AnOldCVEStaysOnTheBoxsOwnData(t *testing.T) {
+	a := researchSetup(t, ai.ResearchBalanced, true)
+	var reqs []provider.Request
+	answer := verdict("unsure", "low", "")
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: answer, Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+	}
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["research_old_box_only"] != true {
+		t.Fatalf("research_old_box_only %v, want on by default", m["research_old_box_only"])
+	}
+	old, recent := researchReq, researchReq // no excerpts and no vendor rows: today the web at once
+	old.Published = a.clock.Now().AddDate(-3, 0, 0)
+	recent.Published = a.clock.Now().AddDate(0, -6, 0)
+	later := verdict("unsure", "low", "")
+	later = strings.Replace(later, `"ground":""`, `"ground":"released_after_fix"`, 1)
+	for _, v := range []string{verdict("unsure", "low", ""), later} {
+		reqs, answer = nil, v
+		ans, err := a.svc.Research(a.ctx(), "it@acme.example", old)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reqs) == 0 || ans.Fallback || ans.Verdict != "unsure" || !strings.Contains(ans.Note, "24 months") {
+			t.Fatalf("old CVE: %d calls fallback %v verdict %q note %q", len(reqs), ans.Fallback, ans.Verdict, ans.Note)
+		}
+		for i, r := range reqs {
+			if r.Web != nil || len(r.Tools) != 0 {
+				t.Errorf("old CVE, request %d offered web tools %+v or tools %v", i, r.Web, r.Tools)
+			}
+		}
+		for _, st := range ans.Steps {
+			if st.Web != "none" {
+				t.Errorf("old CVE step %+v went to the web", st)
+			}
+		}
+	}
+	reqs, answer = nil, verdict("unsure", "low", "")
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", recent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ans.Fallback || !slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }) || strings.Contains(ans.Note, "24 months") {
+		t.Errorf("recent CVE: fallback %v, %d calls: want the web as before", ans.Fallback, len(reqs))
+	}
+	a.want("PUT", "/ai/config", "viewer", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_old_box_only":false}`, 403, "")
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true,"research_old_box_only":false}`, 200, "")
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["research_old_box_only"] != false {
+		t.Errorf("research_old_box_only %v after turning it off", m["research_old_box_only"])
+	}
+	rows := a.auditRows()
+	if last := rows[len(rows)-1]; !strings.Contains(last, "research_old_box_only=false") {
+		t.Errorf("the change is not audited: %q", last)
+	}
+	reqs = nil
+	if ans, err = a.svc.Research(a.ctx(), "it@acme.example", old); err != nil {
+		t.Fatal(err)
+	}
+	if !ans.Fallback || !slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }) {
+		t.Errorf("setting off, old CVE: fallback %v: want the web as before", ans.Fallback)
+	}
+	// a request that does not name the setting leaves it as saved
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":6000000,"redact_pii":true}`, 200, "")
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["research_old_box_only"] != false {
+		t.Errorf("a save without the field changed it: %v", m["research_old_box_only"])
+	}
+}
+
+// A CVE whose publication day the box does not know is placed by the year in its id: an id whose year ended more than 24 months ago
+// is old (researched from the box's own data only), a recent year is not.
+func TestResearch_AnUnknownPublicationDayFallsBackToTheIDsYear(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+	}
+	year := a.clock.Now().Year()
+	for _, c := range []struct {
+		cve string
+		web bool
+	}{
+		{fmt.Sprintf("CVE-%d-81001", year-3), false},
+		{fmt.Sprintf("CVE-%d-81001", year), true},
+	} {
+		reqs = nil
+		req := researchReq
+		req.CVE = c.cve // no Published
+		ans, err := a.svc.Research(a.ctx(), "it@acme.example", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }); got != c.web || ans.Fallback != c.web {
+			t.Errorf("%s with no publication day: web %v, want %v", c.cve, got, c.web)
+		}
+	}
+}
+
+// The 24 months are counted to the day: a CVE published 24 months and a day ago is old (the box's own data only), one published a day
+// short of 24 months is not.
+func TestResearch_TheOldCVEBoundaryIsTwentyFourMonthsToTheDay(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+	}
+	cutoff := a.clock.Now().AddDate(0, -24, 0)
+	for _, c := range []struct {
+		name      string
+		published time.Time
+		web       bool
+	}{
+		{"24 months and a day ago", cutoff.AddDate(0, 0, -1), false},
+		{"a day short of 24 months", cutoff.AddDate(0, 0, 1), true},
+	} {
+		reqs = nil
+		req := researchReq
+		req.Published = c.published
+		ans, err := a.svc.Research(a.ctx(), "it@acme.example", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }); got != c.web || ans.Fallback != c.web {
+			t.Errorf("published %s: web %v, want %v", c.name, got, c.web)
+		}
 	}
 }

@@ -208,7 +208,7 @@ func TestAConversationStopsAtItsLimit(t *testing.T) {
 }
 
 // One research of a CVE is one run: its layers share the run limit, so an escalation cannot spend the limit once per layer. A
-// person's "Research deeper" is held the same way.
+// person's research is held the same way.
 func TestTheLayersOfOneResearchShareTheRunLimit(t *testing.T) {
 	a := researchSetup(t, ai.ResearchBalanced, true)
 	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":null,"redact_pii":true,"run_limit":1500}`, 200, "")

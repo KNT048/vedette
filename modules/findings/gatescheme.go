@@ -20,6 +20,9 @@ import (
 // CNA's) state the versions it looked at. A verdict that the product is affected only on other hardware rests on the shape of the
 // device's model name, which no source states about the device: nothing is proved (platform_unknown). A version or a bound the notation
 // does not write back as the same release is no statement (version_unreadable).
+// A row of the vendor's the reader could not keep (an affected entry or version feeds left out of the record, or a bound the scheme
+// does not read: statements.unread) blocks: the rows read are not the vendor's whole word (row_unread), unless every such row is about
+// another release line than the version's (unreadMayCover).
 func shadowScheme(v Vuln, in swInfo, sr schemeRead) *gateShadow {
 	g := &gateShadow{producer: prodSchemeFixed}
 	switch {
@@ -30,6 +33,9 @@ func shadowScheme(v Vuln, in swInfo, sr schemeRead) *gateShadow {
 		g.producer = prodSchemeBefore
 	case sr.stated:
 		g.producer = prodSchemeStated
+	}
+	if unreadMayCover(sr.st.unreadLines, sr.installed) { // a row the reader could not keep may cover the version
+		g.blockers = []Blocker{{CVE: v.CVE, Cause: CauseRowUnread, Producer: g.producer}}
 	}
 	product := ownProduct(in)
 	if !product.zero() {
@@ -151,6 +157,14 @@ func schemeProofs(v Vuln, sr schemeRead, product ProductRef, sc *versionscheme.S
 		return nil, false
 	}
 	return out, true
+}
+
+// unreadMayCover says an unread row of the vendor's may cover installed: one whose line is not known, or one about installed's own
+// release line (same numbers, same variant).
+func unreadMayCover(lines []*versionscheme.Version, installed versionscheme.Version) bool {
+	return slices.ContainsFunc(lines, func(l *versionscheme.Version) bool {
+		return l == nil || l.Variant == installed.Variant && slices.Equal(l.Line, installed.Line)
+	})
 }
 
 // rowSource is the source of a vendor's row as the gate reads it: NVD's configurations, or a CVE record (the vendor's own when its CNA

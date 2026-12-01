@@ -46,6 +46,9 @@ type Settings struct {
 	ResearchMode string `json:"research_mode,omitempty"`
 	// ResearchShare is the percent of the monthly budget the automatic research may spend (0: DefaultResearchShare).
 	ResearchShare int `json:"research_share,omitempty"`
+	// ResearchOldWeb lets the research of a CVE published more than researchOldMonths ago use web tools; false (the default, also for
+	// a box saved before it existed): such a CVE is researched from the box's own digest and excerpts only (ResearchBoxOnlyBefore).
+	ResearchOldWeb bool `json:"research_old_web,omitempty"`
 	// The safety limits against a run that never stops (guards.go), each 0 = off, and on by default (DefaultSettings: a setting saved
 	// before they existed keeps the defaults, since a stored value replaces a default only when it is there). They hold whatever the
 	// monthly budget is, also unlimited.

@@ -180,8 +180,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   only where both readings say "not affected" (`trainCleared`): below a listed release only when the record states every unlisted
   version unaffected (`SchemedRange.Complete`) and lists two releases or a range of the train; past every listed release when a range
   of the train ends at or before it or the record states every unlisted version unaffected. NVD's exact releases read as trains
-  (`oracleTrains`) only say "affected". Otherwise the vendor's rows decide nothing and the CVE stays undecided (`exact_releases_only`
-  when its rows give no other reason). `TestTrainCleared_ExactReleases`, `TestSchemeJudge_ExactReleasesDoNotClose`. A distribution's
+  (`oracleTrains`: the CPE's version and update read by the scheme's `CPERelease`, "1.8.0:update45" is 8u45; the newest listed release
+  of each train is its span's end) say "affected" up to that release, for every build. They say a later release of the train is not
+  affected only where the catalogue declares the vendor's convention that each listed release is the newest affected one
+  (`vendor_exact` `last_affected`: Oracle's "8u77 and earlier", cumulative updates), every one of the vendor's rows of the CVE reads as
+  one release and comes from a record the vendor assigned (`Affected.VendorCNA`), the line is a build the vendor numbers (`builds`:
+  Oracle's own Java, never Temurin's 8u492) and no NVD row covers the version; a train the CVE does not list stays undecided. The
+  device's version is read after the product's `version_map` (Windows' "8.0.4910.10" is 8u491); a version the scheme then cannot read
+  decides nothing. Otherwise the vendor's rows decide nothing and the CVE stays undecided (`exact_releases_only` when its rows give no
+  other reason). `TestTrainCleared_ExactReleases`, `TestSchemeJudge_ExactReleasesDoNotClose`, `TestJavaUpdateRows_DecideEverySpelling`. A distribution's
   fix for a package the device runs is compared before NVD's product ranges.
 - **A list of exact releases only.** NVD's generic comparison reads a row that is one release (an exact CPE, or a record row from a
   release to the same release) as `trainCleared` reads a vendor's: it never says what an unlisted release is, so a "not affected"

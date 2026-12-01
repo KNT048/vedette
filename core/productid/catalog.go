@@ -92,6 +92,9 @@ type Product struct {
 	// VersionPrefix are words a vendor writes before the release in the version a program reports ("ad " of AnyDesk's "ad 9.7.6"),
 	// lower case; OwnVersion drops them.
 	VersionPrefix []string
+	// VendorExact is how the vendor's own exact releases of a CVE read (NVD's exact CPE rows of a CVE the vendor assigned); zero when
+	// the catalogue declares nothing, and such a list then says only which releases are affected.
+	VendorExact VendorExact
 
 	// Set by Resolve:
 	Distribution string // the runtime family's distribution a name stated ("Temurin"); "" when none
@@ -131,6 +134,25 @@ type fileEntry struct {
 	Record        []string      `json:"record"`
 	KEVShared     []string      `json:"kev_shared"`
 	VersionMap    []fileMap     `json:"version_map"`
+	VendorExact   *fileExact    `json:"vendor_exact"`
+}
+
+// fileExact is a product's vendor_exact: listed (the only value: last_affected), builds and ref.
+type fileExact struct {
+	Listed string   `json:"listed"`
+	Builds []string `json:"builds"`
+	Ref    string   `json:"ref"`
+}
+
+// VendorExact is the vendor's convention for the exact releases it lists for a CVE. LastAffected: each listed release is the newest
+// affected release of its train, every earlier release of the train affected too and every later one fixed (Oracle's advisories:
+// "Java SE: 8u77 and earlier"; its updates are cumulative). A later release is fixed only in the builds named (Builds: the
+// distributions, as the catalogue's patterns name them, whose releases the vendor numbers); another build numbers its own. Ref is where
+// the vendor states it.
+type VendorExact struct {
+	LastAffected bool
+	Builds       []string
+	Ref          string
 }
 
 // fileMap is one row of a product's version_map: an expression over the whole reported version and its rewrite ("$1" groups).
@@ -292,6 +314,17 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 		if !versionPrefixRE.MatchString(w) {
 			return nil, fmt.Errorf("version_prefix %q must be lower-case letters, then a space or a hyphen", w)
 		}
+	}
+	if x := fe.VendorExact; x != nil {
+		if x.Listed != "last_affected" || fe.Scheme == "" || len(x.Builds) == 0 || slices.Contains(x.Builds, "") || !strings.HasPrefix(x.Ref, "https://") {
+			return nil, errors.New("vendor_exact needs listed last_affected, a scheme, the builds the vendor numbers and an https ref")
+		}
+		for _, b := range x.Builds {
+			if !slices.ContainsFunc(fe.Patterns, func(pt filePattern) bool { return pt.Distribution == b }) {
+				return nil, fmt.Errorf("vendor_exact build %q is no distribution the product's patterns name", b)
+			}
+		}
+		p.VendorExact = VendorExact{LastAffected: true, Builds: x.Builds, Ref: x.Ref}
 	}
 	for _, m := range fe.VersionMap {
 		re, err := regexp.Compile(m.Re)

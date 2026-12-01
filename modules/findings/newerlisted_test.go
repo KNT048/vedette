@@ -20,6 +20,9 @@ func newerListedVulns() []Vuln {
 		"cpe:2.3:a:oracle:graalvm:20.3.13:*:*:*:enterprise:*:*:*", "cpe:2.3:a:oracle:graalvm:21.3.9:*:*:*:enterprise:*:*:*",
 		"cpe:2.3:a:oracle:jdk:1.8.0:update401:*:*:*:*:*:*", "cpe:2.3:a:oracle:jre:1.8.0:update401:*:*:*:*:*:*",
 		"cpe:2.3:a:netapp:oncommand_insight:-:*:*:*:*:*:*:*")
+	for i := range webkit.Affected { // Apple assigned it: NVD's Java rows are no list of Oracle's own
+		webkit.Affected[i].VendorCNA = false
+	}
 	webkit.Affected = append(webkit.Affected,
 		Affected{CPE: "cpe:2.3:o:apple:macos:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "14.0"}},
 		Affected{CPE: `cpe:2.3:a:webkitgtk:webkitgtk\+:*:*:*:*:*:*:*:*`, Range: VersionRange{EndExcl: "2.42.2"}})
@@ -71,7 +74,9 @@ func newerListedOutcome(t *testing.T, s Software, vulns []Vuln) map[string]strin
 // DESKTOP-0A1B2C3, a Windows 11 Pro machine: Java 8 Update 491, SQL Server 2022's RsFx Driver and Edge 157 for CVEs NVD lists only at
 // older exact versions (Java "1.8.0 update401", SQL Server 2000 to 2008, Edge 116 and 117). A list of exact releases without the
 // vendor's word on unlisted versions does not say a later release is not affected: every one stays "could not be checked", never
-// silent, and no verdict either (no finding, nothing "not affected").
+// silent, and no verdict either (no finding, nothing "not affected"). Oracle's word is that word for its own records (the catalogue's
+// vendor_exact: each listed release is the newest affected one of its train): Oracle's Java 8 past the 8u77 it lists for
+// CVE-2016-3427 is not affected ("-"); WebKit's CVE-2023-41993, which Apple assigned, still lists 8u401 only as an exact release.
 func TestUnchecked_NewerThanListed_LabBuild(t *testing.T) {
 	t.Parallel()
 	vulns := newerListedVulns()
@@ -88,12 +93,12 @@ func TestUnchecked_NewerThanListed_LabBuild(t *testing.T) {
 		row  Software
 		want map[string]string
 	}{
-		{"Java 8 Update 491", java("8.0.4910.10"), map[string]string{"CVE-2023-41993": listed, "CVE-2016-3427": listed, "CVE-2010-0840": listed, "CVE-2013-0422": listed}},
-		{"Java 8 Update 401", java("8.0.4010.7"), map[string]string{"CVE-2023-41993": listed, "CVE-2016-3427": listed, "CVE-2010-0840": listed}},
+		{"Java 8 Update 491", java("8.0.4910.10"), map[string]string{"CVE-2023-41993": listed, "CVE-2016-3427": "-", "CVE-2010-0840": listed, "CVE-2013-0422": listed}},
+		{"Java 8 Update 401", java("8.0.4010.7"), map[string]string{"CVE-2023-41993": listed, "CVE-2016-3427": "-", "CVE-2010-0840": listed}},
 		{"Java 8 Update 391", java("8.0.3910.13"), map[string]string{"CVE-2023-41993": listed}},
 		// 8u60 is older than NVD's 8u77, 7u99's line is older than 8: as numbers "8.0.600" is after "1.8.0", which says nothing
 		{"Java 8 Update 60", java("8.0.600.27"), map[string]string{"CVE-2016-3427": listed, "CVE-2023-41993": listed, "CVE-2010-0840": listed, "CVE-2013-0422": listed}},
-		{"Java 1.8.0_491", java("1.8.0_491"), map[string]string{"CVE-2023-41993": listed, "CVE-2016-3427": listed}},
+		{"Java 1.8.0_491", java("1.8.0_491"), map[string]string{"CVE-2023-41993": listed, "CVE-2016-3427": "-"}},
 		{"SQL Server 2022 RsFx Driver", rsfx("16.0.1000.6"), map[string]string{"CVE-2012-1856": listed}},
 		{"SQL Server 2008 R2", rsfx("10.50.6000.34"), map[string]string{"CVE-2012-1856": listed}}, // its major is listed: which service pack is not known
 		{"Edge 157", edgeRow("157.0.4341.60"), map[string]string{"CVE-2023-5217": listed}},

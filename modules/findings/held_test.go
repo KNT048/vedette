@@ -401,3 +401,59 @@ func TestHeld_TheCauseIsShownAndCountedOnHome(t *testing.T) {
 		}
 	}
 }
+
+// A network OS the device states with no software line (an SNMP- or LLDP-stated Junos) is a line of the match like any other (its
+// line is ""): a close Vedette made on data alone before the gate decided closes is asked of the gate once, as on a software line,
+// and held open when nothing proves it gone. Exploited or not.
+func TestHeld_AnOlderDataCloseOfAStatedNetworkOSIsAskedOfTheGate(t *testing.T) {
+	t.Parallel()
+	up, err := fs.ReadFile(Migrations, "0009_findings_recheck_data_closes.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	junos := func(exploited bool, r VersionRange) Vuln {
+		v := Vuln{CVE: "CVE-2099-3001", NVDAnswered: true, Affected: []Affected{{CPE: "cpe:2.3:o:juniper:junos:*:*:*:*:*:*:*:*", Range: r}}}
+		if exploited {
+			v.Vendor, v.Product, v.Source = "Juniper", "Junos OS", "cisa-kev"
+		}
+		return v
+	}
+	for _, exploited := range []bool{false, true} {
+		t.Run(map[bool]string{false: "not exploited", true: "exploited"}[exploited], func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			a := labEX4200()
+			a.ID = "a-1"
+			e.inv.assets[a.ID] = AssetView{ID: a.ID, Name: a.Name, Kind: "switch", Approved: true}
+			pass := func(vulns ...Vuln) Finding {
+				t.Helper()
+				e.advance(time.Hour)
+				if _, err := e.svc.UpsertFromMatch(t.Context(), a, vulns); err != nil {
+					t.Fatal(err)
+				}
+				return e.only(t)
+			}
+			if f := pass(junos(exploited, VersionRange{EndExcl: "21.2"})); f.SoftwareID != "" || f.State != StateOpen || !f.Detected {
+				t.Fatalf("setup: line %q %s detected %v, want an open finding on the stated OS", f.SoftwareID, f.State, f.Detected)
+			}
+			if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+				if _, err := tx.ExecContext(t.Context(), `UPDATE fnd_finding SET state = 'handled', resolution = 'not_relevant', via = 'data_corrected',
+					resolved_by = 'system', resolved_at = '2026-11-01T00:00:00.000Z', detected = 0`); err != nil {
+					return err
+				}
+				_, err := tx.ExecContext(t.Context(), string(up))
+				return err
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if f := e.only(t); !f.recheck() {
+				t.Fatalf("the migration did not mark the close: %+v", f.Evidence)
+			}
+			// rows of later releases only: nothing states 15.1R7.9 fixed or unaffected
+			f := pass(junos(exploited, VersionRange{StartIncl: "21.2", EndExcl: "21.4"}))
+			if f.State != StateOpen || !f.Detected || f.held() == "" || f.recheck() {
+				t.Fatalf("%s detected %v held %q recheck %v: want held open, the mark gone", f.State, f.Detected, f.held(), f.recheck())
+			}
+		})
+	}
+}

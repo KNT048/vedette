@@ -71,14 +71,7 @@ func documentVerdict(p FetchedPage, id CheckID, cve string, vendorDomains []stri
 		ev = append(ev, pr)
 	}
 	// the CVE's exploitation is not known here: read as exploited, so nothing below where the document says the flaw came in closes
-	d := Gate(cve, in, ev, nil, true)
-	switch d.State {
-	case GateAffected:
-		return advisoryVerdict{verdict: VerdictAffected, quote: d.By.Quote, url: p.URL}, true
-	case GateNotAffected:
-		return advisoryVerdict{verdict: VerdictNotAffected, quote: d.By.Quote, url: p.URL}, true
-	}
-	return advisoryVerdict{}, false
+	return checkVerdictOf(Gate(cve, in, ev, nil, true), p.URL)
 }
 
 // ownDocument says a document published from origin (a host) and read at page is the product vendor's own word on the installation:

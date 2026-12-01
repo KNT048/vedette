@@ -253,7 +253,7 @@ func sortedBlockers(bl []Blocker) []Blocker {
 // label in web/src/locales/en/common.json held.cause). heldCause maps any other to no_proof.
 var HeldCauses = []GateCause{CauseOtherInstallation, CauseConflict, CauseLostRow, CauseRowUnread, CauseDistroTriage, CauseRecordClash,
 	CauseProductUnproved, CauseOriginOtherBuild, CausePreReleaseChannel, CauseLineNotStated, CauseSchemeMismatch, CausePlatformUnknown, CauseVersionUnreadable,
-	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule}
+	CauseKindNotAllowed, CauseExploitedKind, CauseNoProof, CauseIdentityRule, CauseOthersNamed}
 
 // heldCause is c as the API names it: one of HeldCauses.
 func heldCause(c GateCause) GateCause {
@@ -294,6 +294,8 @@ func HeldWords(c GateCause) string {
 		why = "the distribution is still assessing the CVE for this package"
 	case CauseIdentityRule:
 		why = "only a naming rule says the CVE is about another product"
+	case CauseOthersNamed:
+		why = "the CVE's affected list names only other products of the vendor, which does not prove this one is not affected"
 	}
 	return "The data no longer confirms this, and nothing proves it gone: " + why + ". It stays open until the data decides or you handle it."
 }

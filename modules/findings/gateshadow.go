@@ -60,6 +60,9 @@ type gateShadow struct {
 	proofs   []Proof
 	blockers []Blocker
 	identity bool
+	// named: the products the rows of a "Multiple Products" entry name, none of them the line's (othersNamed); "" otherwise. No proof:
+	// the gate holds the pair with cause others_named, and a finding of it that is no longer detected is held with them named.
+	named    string
 	products []ProductRef
 	line     string
 	ver      string
@@ -110,6 +113,15 @@ func shadowIdentity(in swInfo, producer string) *gateShadow {
 		return nil
 	}
 	return stopShadows[producer]
+}
+
+// shadowOthersNamed is the step of a "Multiple Products" entry whose rows name only the products named, none of them the line's
+// (othersNamed): no proof, the gate names them (CauseOthersNamed); nil when the row records no shadow.
+func shadowOthersNamed(in swInfo, named string) *gateShadow {
+	if !in.shadow {
+		return nil
+	}
+	return &gateShadow{producer: prodOthersOnly, named: named}
 }
 
 // distroID is the distribution whose data judges a packaged row and the device's release as it names it ("" when none).
@@ -1064,10 +1076,15 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 }
 
 // gateWould is the gate's answer from the steps gs that decided one pair today ("" when none recorded one): its state (or
-// gateWouldIdentity), cause and the producer of the first step.
+// gateWouldIdentity), cause and the producer of the first step. When every step names other products (othersNamed) the pair is
+// undecided with cause others_named, exploited or not: another product's rows never close it. Beside any other step they state
+// nothing, and the gate decides from the other steps.
 func gateWould(a Asset, s Software, in swInfo, v Vuln, gs []*gateShadow) (would string, cause GateCause, producer string) {
 	if len(gs) == 0 {
 		return "", "", ""
+	}
+	if !slices.ContainsFunc(gs, func(g *gateShadow) bool { return g.named == "" }) {
+		return GateUndecided.String(), CauseOthersNamed, gs[0].producer
 	}
 	if gs[0].identity {
 		return gateWouldIdentity, CauseIdentityRule, gs[0].producer
@@ -1097,6 +1114,9 @@ type gateCount struct {
 type gateGone struct {
 	device, line, cve, via, would, cause, producer string
 	exploited                                      bool
+	// why: held by others_named, the sentence that names the products the rows name (othersNamedWhy), the held event's note; ""
+	// otherwise
+	why string
 }
 
 // gateReport is a pass's answers of the closing gate in shadow: per group of pairs, and per finding closed as gone.
@@ -1142,7 +1162,8 @@ const gateGoneMax = 500
 // entries, from which a Windows build's month is read). A person's correction of the version is not such a word: the gate decides what
 // the corrected version means, as for a source's newer reading. A finding the AI's reading opened that went another way (the version
 // moved past the AI's bounds, the check settled, the matcher decides the pair) is asked of the gate too: the AI never closes. An
-// identity rule is not a proof about this product: held.
+// identity rule is not a proof about this product: held. Rows that name only other products (othersNamed) are held too, why naming
+// them.
 func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList []Vuln, f Finding, via Via, personSaid bool, now time.Time) gateGone {
 	v, ok := vulns[f.CVE]
 	if !ok {
@@ -1158,7 +1179,8 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would, g.cause, g.producer = gateWouldHeld, string(CauseNoProof), prodGoneNoLine
 		return g
 	}
-	would, cause, producer := gateWould(a, l.sw, rowInfo(l.sw, a), v, gateStepsOf(a, v, winList, f.SoftwareID, now))
+	gs := gateStepsOf(a, v, winList, f.SoftwareID, now)
+	would, cause, producer := gateWould(a, l.sw, rowInfo(l.sw, a), v, gs)
 	g.producer, g.cause = producer, string(cause)
 	switch {
 	case would == GateNotAffected.String() && via == ViaVersionMoved:
@@ -1167,6 +1189,9 @@ func gateGoneOf(a Asset, lines map[string]line, vulns map[string]Vuln, winList [
 		g.would = gateWouldNotAffected
 	default:
 		g.would, g.cause = gateWouldHeld, string(cmp.Or(cause, CauseNoProof))
+		if cause == CauseOthersNamed {
+			g.why = othersNamedWhy(v, gs[0].named, clean(l.sw.Display))
+		}
 	}
 	return g
 }
@@ -1180,7 +1205,9 @@ func aiOpened(f Finding) bool {
 // gateStepsOf is what the steps that proved CVE v not affected on line of device a state, every reading of the line's: the device's
 // entry read again for v alone, with every step recording (an entry's reading depends on the device, its Windows list and the entry
 // alone, so it is the pass's own decision). Read from the entry's proof of each row, so a line the CVE left is judged also while another
-// line of the device still has it (the match's NotAffected then says nothing). None when nothing proves the line not affected.
+// line of the device still has it (the match's NotAffected then says nothing). The steps that name other products (othersNamed) come
+// after them, only when every row of the line the entry reached is proved not affected or such a step: a row of the line ruled out
+// with nothing, matched or asked about keeps them out. None when nothing proves the line not affected.
 func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []*gateShadow {
 	if a.winList == nil {
 		a.winList = winList
@@ -1188,12 +1215,23 @@ func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []
 	dm := newDevMatch(a, []Vuln{v}, now)
 	dm.shadowGate()
 	var gs []*gateShadow
-	for _, x := range dm.read(0).provedEach {
+	e := dm.read(0)
+	for _, x := range e.provedEach {
 		if storedLine(x.SoftwareID) == line && x.gate != nil {
 			gs = append(gs, x.gate)
 		}
 	}
-	return gs
+	var exits []*gateShadow
+	for _, o := range e.outs {
+		switch {
+		case storedLine(dm.sws[o.row].ID) != line || o.out == outNotAffected:
+		case o.out == outRuledOut && o.gate != nil && o.gate.named != "":
+			exits = append(exits, o.gate)
+		default:
+			return gs
+		}
+	}
+	return append(gs, exits...)
 }
 
 // recordGone keeps g for the pass's coverage (one per device, line and CVE; at most gateGoneMax).

@@ -688,7 +688,7 @@ func eventOf(e Event) (eventJS, bool) {
 	}
 	out := eventJS{TS: store.FormatTS(e.TS), Actor: e.Actor, Kind: string(e.Kind), Note: optional(e.Detail.Note)}
 	if e.Kind == EvHeld {
-		out.Note = optional(HeldWords(GateCause(e.Detail.Why)))
+		out.Note = optional(strings.TrimSpace(HeldWords(GateCause(e.Detail.Why)) + " " + e.Detail.Note))
 	}
 	if e.Kind == EvUrgencyChanged && e.Detail.Layer >= 1 && e.Detail.Layer <= UrgencyUpdate {
 		l := e.Detail.Layer

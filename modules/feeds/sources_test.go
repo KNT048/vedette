@@ -63,6 +63,9 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		if s.ID == "cisa-kev" || s.ID == "cve-org" { // hourly: Home promises data at most an hour old (S-FEED-1); a 304 keeps it cheap
 			want = 1
 		}
+		if s.ID == fixHistoryFeedID { // hourly, at most historyPerPull CVEs a pull: a pull with no CVE due asks nothing
+			want = 1
+		}
 		if s.IntervalHours != want {
 			t.Errorf("%s: default interval %d", s.ID, s.IntervalHours)
 		}
@@ -78,8 +81,8 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 			t.Errorf("%s: dedicated decoder must not carry a parser", s.ID)
 		}
 	}
-	if len(seenID) != 32 {
-		t.Fatalf("expected the 32 built-ins of sourcesMock.ts, got %d", len(seenID))
+	if len(seenID) != 33 {
+		t.Fatalf("expected the 33 built-ins of sourcesMock.ts, got %d", len(seenID))
 	}
 }
 

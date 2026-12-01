@@ -50,6 +50,8 @@ type Store struct {
 	db     *store.DB
 	kevIdx kevIndexCache  // KevIndex under its stamp
 	zone   orgtime.Source // the organization's zone of the times the store writes for people (CreditName); nil: UTC
+	// history: the CVEs historyDue found nothing to gain for, so it does not count them again at every pull
+	history historyMemo
 }
 
 // NewStore wraps a migrated database.

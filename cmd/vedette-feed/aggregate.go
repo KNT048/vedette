@@ -31,7 +31,9 @@ type aggregator struct {
 	maxTime   time.Duration // for every fetch of the run; a page not reached by then keeps its items out of this run
 	// maintainer is the feed maintainer's own directory of submissions (maintainer/ on the submissions branch); "" when there is none
 	maintainer string
-	kev        func(ctx context.Context) (map[string]bool, string, error) // the CVE ids of the KEV catalog and its version
+	// community is the directory of community files (community/ on main, CommunitySchema); "" when there is none
+	community string
+	kev       func(ctx context.Context) (map[string]bool, string, error) // the CVE ids of the KEV catalog and its version
 }
 
 // Caps of one run. A page past maxPagesPerDomain, or a record past maxRecords, waits for a later run (the order of the pages of one
@@ -125,18 +127,21 @@ type report struct {
 	groups         int
 	withdrawals    []*withdrawal // every valid withdrawal of the maintainer's files, with what it did this run
 	withdrawn      []removal     // the reviewed items the withdrawals removed
+	community      []communityResult
 }
 
-// aggregate reads the current feed at outPath (none yet: an empty feed) and the submissions under subsDir, and returns the run's
-// report and the new feed file, nil when the feed does not change.
+// aggregate reads the current feed at outPath (none yet, or "": an empty feed), the submissions under subsDir ("": none), the
+// maintainer's files and the community files, and returns the run's report and the new feed file, nil when the feed does not change.
 func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*report, []byte, error) {
 	old, err := readFeed(outPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	subs, err := readSubmissions(subsDir, false)
-	if err != nil {
-		return nil, nil, err
+	var subs submissions
+	if subsDir != "" {
+		if subs, err = readSubmissions(subsDir, false); err != nil {
+			return nil, nil, err
+		}
 	}
 	if a.maintainer != "" {
 		own, err := readSubmissions(a.maintainer, true)
@@ -154,6 +159,16 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		subs.items = append(subs.items, own.items...)
 		subs.rejected = append(subs.rejected, own.rejected...)
 		subs.withdrawals = own.withdrawals
+	}
+	if a.community != "" {
+		com, err := readCommunity(a.community, a.now())
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, nil, err
+		}
+		subs.files += com.files
+		subs.badFiles += com.badFiles
+		subs.items = append(subs.items, com.items...)
+		subs.rejected = append(subs.rejected, com.rejected...)
 	}
 	// the maintainer's withdrawals in force, decided from the items as read (not from this run's reading of pages)
 	active, read, badWithdrawals := inForce(subs.withdrawals, subs.items, a.now())
@@ -246,6 +261,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	reviewed := withdrawFromFeed(old.Items, active, rep)
 	markConflicts(groups, reviewed, rep)
 	items := merge(reviewed, groups, rep)
+	rep.community = communityResults(subs, rep, pages, known, groups, items)
 	rep.questions = a.openQuestions(ctx, subs.questions, items, records, rep)
 
 	if len(rep.added) == 0 && len(rep.updated) == 0 && len(rep.withdrawn) == 0 {
@@ -268,6 +284,9 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 // readFeed reads the reviewed feed; a missing file is an empty feed. A feed this aggregator cannot read whole is an error: it never
 // writes over reviewed items it would drop.
 func readFeed(path string) (communityfeed.Feed, error) {
+	if path == "" {
+		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil
+	}
 	data, err := os.ReadFile(path) //nolint:gosec // G304: the feed file the command was given
 	if errors.Is(err, fs.ErrNotExist) {
 		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil

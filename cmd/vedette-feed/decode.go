@@ -224,6 +224,7 @@ type submitted struct {
 	communityfeed.Item
 	contributor string
 	maintainer  bool   // from the feed maintainer's own files (maintainer/ on the submissions branch), not from the relay
+	community   bool   // from a community file (community/ on main, CommunitySchema): untrusted like the relay's
 	month       string // the month of the relay's day directory ("2026-11"): a contributor id is one box only within one month
 	day         string // the relay's day directory ("2026-11-28"), "unknown" outside that layout
 	file        string // the file's path under the submissions directory
@@ -261,27 +262,11 @@ type submissions struct {
 // carry a quote a person checked; its questions are not read; only there a file may be a withdrawal file, WithdrawalSchema).
 func readSubmissions(dir string, maintainer bool) (submissions, error) {
 	var out submissions
-	var paths []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if p == dir {
-				return err
-			}
-			out.rejected = append(out.rejected, rejection{file: rel(dir, p), index: -1, reason: "could not be read"})
-			return nil
-		}
-		if d.Type().IsRegular() && strings.HasSuffix(d.Name(), ".json") {
-			if len(paths) >= maxSubmissionDirs {
-				return fmt.Errorf("more than %d submission files", maxSubmissionDirs)
-			}
-			paths = append(paths, p)
-		}
-		return nil // symbolic links and other files are not followed or read
-	})
+	paths, rejected, err := jsonFiles(dir)
+	out.rejected = rejected
 	if err != nil {
 		return out, fmt.Errorf("reading the submissions: %w", err)
 	}
-	slices.Sort(paths)
 	for _, p := range paths {
 		out.files++
 		name := rel(dir, p)
@@ -299,6 +284,32 @@ func readSubmissions(dir string, maintainer bool) (submissions, error) {
 	return out, nil
 }
 
+// jsonFiles lists the regular .json files under dir, in path order, at most maxSubmissionDirs of them (more is an error). An entry
+// that cannot be listed is a rejection; only dir itself not being listable is an error. Symbolic links and other files are not
+// followed or read.
+func jsonFiles(dir string) ([]string, []rejection, error) {
+	var paths []string
+	var rejected []rejection
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p == dir {
+				return err
+			}
+			rejected = append(rejected, rejection{file: rel(dir, p), index: -1, reason: "could not be read"})
+			return nil
+		}
+		if d.Type().IsRegular() && strings.HasSuffix(d.Name(), ".json") {
+			if len(paths) >= maxSubmissionDirs {
+				return fmt.Errorf("more than %d files", maxSubmissionDirs)
+			}
+			paths = append(paths, p)
+		}
+		return nil
+	})
+	slices.Sort(paths)
+	return paths, rejected, err
+}
+
 func rel(dir, p string) string {
 	if r, err := filepath.Rel(dir, p); err == nil {
 		return filepath.ToSlash(r)
@@ -314,26 +325,45 @@ type fileContent struct {
 	rejected    []rejection
 }
 
-func readSubmissionFile(path, name string, maintainer bool) (fileContent, error) {
-	var out fileContent
-	f, err := os.Open(path) //nolint:gosec // G304: the path comes from listing the submissions directory the command was given
+// readCapped reads a file of a directory the command was given, at most maxSubmissionFile bytes.
+func readCapped(path string) ([]byte, error) {
+	f, err := os.Open(path) //nolint:gosec // G304: the path comes from listing a directory the command was given
 	if err != nil {
-		return out, errors.New("could not be read")
+		return nil, errors.New("could not be read")
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, maxSubmissionFile+1))
 	if err != nil {
-		return out, errors.New("could not be read")
+		return nil, errors.New("could not be read")
 	}
 	if len(data) > maxSubmissionFile {
-		return out, fmt.Errorf("larger than %d bytes", maxSubmissionFile)
+		return nil, fmt.Errorf("larger than %d bytes", maxSubmissionFile)
 	}
+	return data, nil
+}
+
+// schemaOf is the schema a JSON file says it has ("" when it does not read); its keys are checked exactly afterwards.
+func schemaOf(data []byte) string {
 	var head struct {
 		Schema string `json:"schema"`
 	}
-	if json.Unmarshal(data, &head) == nil && head.Schema == WithdrawalSchema { // the keys are checked exactly next
+	if json.Unmarshal(data, &head) != nil {
+		return ""
+	}
+	return head.Schema
+}
+
+const errWithdrawalElsewhere = "a withdrawal is read only from the maintainer's own files"
+
+func readSubmissionFile(path, name string, maintainer bool) (fileContent, error) {
+	var out fileContent
+	data, err := readCapped(path)
+	if err != nil {
+		return out, err
+	}
+	if schemaOf(data) == WithdrawalSchema {
 		if !maintainer {
-			return out, errors.New("a withdrawal is read only from the maintainer's own files")
+			return out, errors.New(errWithdrawalElsewhere)
 		}
 		return readWithdrawalFile(data, name)
 	}

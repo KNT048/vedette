@@ -532,7 +532,7 @@ func Month(t time.Time) string { return t.UTC().Format("2006-01") }
 
 // Encode builds the body of one submission: the items and questions that pass Validate (the others are dropped and counted; an item a
 // person checked is never sent by a box), at most MaxItems and MaxQuestions, and fewer while the body is over MaxBody (items keep their
-// room first; both come newest first, so the newest are kept). It returns the body, the items and questions in it and the number
+// room first; both in the order given; the ones at the end are cut first, and the caller sends them the next time). It returns the body, the items and questions in it and the number
 // dropped as invalid. Nothing to send: no body.
 func Encode(contributor, boxVersion string, items []Item, questions []Question) (body []byte, sent []Item, asked []Question, dropped int, err error) {
 	if !ValidContributor(contributor) {

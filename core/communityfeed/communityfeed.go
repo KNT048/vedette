@@ -135,9 +135,9 @@ type Item struct {
 	PageFetched    string  `json:"page_fetched"`
 	LineRule       int     `json:"line_rule"`
 	// Scheme names how the version bounds (scope and ranges) are written, "<name>/<rule>": "dotted/1" for the generic dotted form,
-	// or the name of the product's version scheme ("esxi/1"). Bounds are written in that scheme's canonical form, so two boxes that
-	// read the same page write the same bounds and a receiver compares them with its own version; a receiver skips an item whose
-	// scheme it does not read the same way.
+	// or the product's version scheme ("vmware-esxi/1"; Schemes lists them). Bounds are written in that scheme's canonical form
+	// (CanonicalVersion), so two boxes that read the same page write the same bounds and a receiver compares them with its own
+	// version; Validate refuses a scheme this package does not read and a bound not in its canonical form, so a receiver skips them.
 	Scheme string `json:"scheme"`
 }
 
@@ -283,6 +283,21 @@ func (it Item) Validate() error {
 	}
 	if !schemeRE.MatchString(it.Scheme) {
 		return invalid("scheme")
+	}
+	if !KnownScheme(it.Scheme) {
+		return invalid("scheme: not known")
+	}
+	canonical := func(v string) bool {
+		c, ok := CanonicalVersion(it.Scheme, v)
+		return v == "" || ok && c == v
+	}
+	if !canonical(it.Scope.FixedIn) || !canonical(it.Scope.Introduced) || !canonical(it.Scope.LastAffected) {
+		return invalid("scope version: not canonical")
+	}
+	for _, r := range it.Ranges {
+		if !canonical(r.Introduced) || !canonical(r.Fixed) || !canonical(r.LastAffected) {
+			return invalid("range: not canonical")
+		}
 	}
 	return nil
 }

@@ -44,6 +44,7 @@ const (
 	prodOthersOnly       = "others_only"               // NVD lists other products only
 	prodRuledOutNoProof  = "ruled_out_no_proof"        // outside every row with nothing that proves it
 	prodLineAfterFix     = "line_released_after_fix"   // the version's release line was first released after the fix the rows state
+	prodSameLineFix      = "same_line_fix"             // past a fix the rows state on the version's own release line, as the release-line data names it
 	prodGoneNoLine       = "gone_no_line"              // a finding on no line that is not detected any more
 	gateWouldIdentity    = "identity"                  // the step is an identity rule: not a decision about this product
 	gateWouldExit        = "exit"                      // a finding that went away for a reason other than data (removed, not installed)
@@ -343,13 +344,14 @@ func shadowLine(v Vuln, in swInfo, lr lineRead) *gateShadow {
 	return g
 }
 
-// shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data or a sibling release's, every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
-func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agreed bool) *gateShadow {
+// shadowRanges is a "not affected" from the ranges of judgeRanges' last step: a Windows release's own data or a sibling release's,
+// every reading of the record, a partial record's fix, or the rows themselves (rangeProofs).
+func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agreed bool, agreedBy *Proof) *gateShadow {
 	switch {
 	case !in.shadow:
 		return nil
 	case agreed:
-		return shadowStop(in, prodEveryReading)
+		return shadowReadings(in, v, key, agreedBy)
 	case proof == proofRelease:
 		return &gateShadow{producer: prodWindowsRelease, proofs: []Proof{asRead(prodWindowsRelease, ProofFixedAt, FormatMSRelease, v, in, in.ver)}}
 	case via:
@@ -361,6 +363,27 @@ func shadowRanges(in swInfo, v Vuln, key []identity, proof proofKind, via, agree
 		return g
 	}
 	return rangeProofs(in, v, key)
+}
+
+// shadowReadings is a "not affected" every reading of the record gave (everyReading): the gate reads the statement the readings rest on
+// (by: the record's fix on the version's own release train, or the systems the vendor's own record names), with the rows' affected
+// statements and blockers beside it. A verdict that rests on no statement the gate can read (a third party's system beside NVD's rows)
+// states nothing.
+func shadowReadings(in swInfo, v Vuln, key []identity, by *Proof) *gateShadow {
+	if by == nil {
+		return shadowStop(in, prodEveryReading)
+	}
+	rows := rangeProofs(in, v, key)
+	g := &gateShadow{producer: prodEveryReading, products: rows.products, blockers: rows.blockers}
+	for _, p := range rows.proofs {
+		if p.Says == SaysAffected {
+			g.proofs = append(g.proofs, p)
+		}
+	}
+	p := *by
+	p.CVE, p.Says, p.Producer = v.CVE, SaysNotAffected, prodEveryReading
+	g.proofs = append(g.proofs, p)
+	return g
 }
 
 // shadowRuledOut is a pair the generic rows rule out with nothing in them that proves it (a partial record outside its list, a line the
@@ -519,9 +542,134 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 			Src:   listedBy[ref],
 			Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: *l, Platform: PlatformSet{Any: true}}})
 	}
+	for _, x := range rows { // a fix on the version's own release line, as the release-line data names the line
+		if x.af.AffectedOnly {
+			continue
+		}
+		if p, ok := sameLineFix(in, v, x.ref, x.af.Range, x.src, starts[x.ref]); ok {
+			g.proofs = append(g.proofs, p)
+		}
+	}
 	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
 	g.proofs = append(g.proofs, after...)
 	return g
+}
+
+// sameLineFix is a not-affected proof of kind ProofFixedAt for a row's fix (its excluded end) and the installed version on one release
+// line: the product's release-line data (by CPE, v.Releases) names a line that both the fix and the version are releases of (the
+// longest line name that is each one or a dot-separated prefix of it), and the version is a plain release at or past the fix. A
+// line's releases come one after the other, so a later release of the fix's own line carries the fix. The proof speaks for the line
+// from the fix up to the next line, or up to the next row's start inside the line; the vendor's own builds, every platform. A line
+// the data does not name, a fix and a version on two lines, a line the data names lines inside of (17 beside 17.5: its releases are
+// not one sequence), or a pre-release build proves nothing here.
+//
+// The proof never reaches a version the release-line rule (fixEnd) holds undecided on the same rows for a reason the line's name does
+// not answer. A line named by its major is one sequence only where the vendor does not maintain its minors in parallel, and the rows
+// are what says so:
+//   - two rows starting inside the line on different minors (16.0.0 to 16.4.5 beside 16.6.0 to 16.6.2) are minors patched in
+//     parallel: a minor between or after them may have shipped before the fix, so nothing is proved on that line;
+//   - a row starting at the fix states the fix's own release affected: the fix proves nothing.
+//
+// A version on a later minor of the line than the fix's (two numbers) is proved only where the fix is a release of the line itself,
+// as Firefox ESR 153.3.0 is (its minors count the line's releases), and the rows bound the line from above:
+//   - a fix that is a patch of its minor (11.2.9, 11.0.9: a third number above 0; 6.3.0.2, 16.4.0-2: a fourth number or a suffix
+//     after x.y.0) is a fix on that minor's maintenance branch, and a two-number fix (15.19) may be a minor line of its own: a later
+//     minor (11.3.2, 6.4.0, 15.20) may have shipped before it. Only a fix of exactly three numbers ending in 0 is a release of the line;
+//   - a fix row that starts inside the line (16.0.0 to 16.1.0) speaks for the minors it spans, not for the later ones (16.4.2);
+//   - past every row (no row starts above the fix: 157.3.1 past rows up to 157.0.0), the release-line rule holds a fix to its own
+//     two-number line whatever the lines are named, so this proof does too.
+func sameLineFix(in swInfo, v Vuln, ref ProductRef, r VersionRange, src ProofSource, starts []string) (Proof, bool) {
+	ver, fix := strings.TrimSpace(in.ver), r.EndExcl
+	if fix == "" || ver == "" || notPlainRelease(ver) {
+		return Proof{}, false
+	}
+	line, ok := namedLineOf(v.Releases, ref, fix)
+	if !ok {
+		return Proof{}, false
+	}
+	if l, ok := namedLineOf(v.Releases, ref, ver); !ok || l != line || hasInnerLine(v.Releases, ref, line) {
+		return Proof{}, false
+	}
+	if c, ok := compareBound(ver, fix); !ok || c < 0 {
+		return Proof{}, false
+	}
+	if parallelMinors(v.Releases, ref, line, starts) || slices.ContainsFunc(starts, func(st string) bool { return sameBound(st, fix) }) {
+		return Proof{}, false
+	}
+	next := nextStart(fix, starts)
+	if lineOfVersion(ver) != lineOfVersion(fix) { // a later minor of the line than the fix's
+		n := leadingNumbers(fix, 3)
+		if len(n) < 3 || fix != fmt.Sprintf("%d.%d.0", n[0], n[1]) || next == "" || startsOnLine(v.Releases, ref, line, rangeStarts(r)) {
+			return Proof{}, false
+		}
+	}
+	to, ok := nextReleaseLine(line)
+	if !ok {
+		return Proof{}, false
+	}
+	if next != "" {
+		if c, ok := compareBound(next, to); !ok || c < 0 {
+			to = next
+		}
+	}
+	return Proof{Kind: ProofFixedAt, CVE: v.CVE, Says: SaysNotAffected, Producer: prodSameLineFix, Src: src,
+		Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true},
+			Versions: VersionSet{Scheme: SchemeGeneric, Ranges: []Span{{From: fix, To: to}}}},
+		Note: fmt.Sprintf("%s and %s are releases of line %s (%s); the line's releases come one after the other.", fix, ver, line, releaseDateSource)}, true
+}
+
+// parallelMinors says the rows of p start inside named line line on two minors or more (their first two numbers): the vendor patches
+// minors of the line in parallel.
+func parallelMinors(rs []ProductReleases, p ProductRef, line string, starts []string) bool {
+	minors := map[string]bool{}
+	for _, st := range starts {
+		if l, ok := namedLineOf(rs, p, st); ok && l == line {
+			minors[lineOfVersion(st)] = true
+		}
+	}
+	return len(minors) >= 2
+}
+
+// startsOnLine says one of starts is a release of p's named line line.
+func startsOnLine(rs []ProductReleases, p ProductRef, line string, starts []string) bool {
+	return slices.ContainsFunc(starts, func(st string) bool {
+		l, ok := namedLineOf(rs, p, st)
+		return ok && l == line
+	})
+}
+
+// sameBound says a and b order as one bound.
+func sameBound(a, b string) bool {
+	c, ok := compareBound(a, b)
+	return ok && c == 0
+}
+
+// hasInnerLine says p's release-line data names a line inside line ("17.5" inside "17").
+func hasInnerLine(rs []ProductReleases, p ProductRef, line string) bool {
+	return slices.ContainsFunc(rs, func(r ProductReleases) bool {
+		return r.Product.same(p) && slices.ContainsFunc(r.Lines, func(l ReleaseLine) bool { return strings.HasPrefix(l.Line, line+".") })
+	})
+}
+
+// namedLineOf is the release line of version ver among p's lines that the release-line data names: the longest line name that is
+// ver or a dot-separated prefix of it, whatever its release day; false when none does.
+func namedLineOf(rs []ProductReleases, p ProductRef, ver string) (string, bool) {
+	best := ""
+	for _, r := range rs {
+		if !r.Product.same(p) {
+			continue
+		}
+		for _, l := range r.Lines {
+			n := l.Line
+			if n == "" || !strings.HasPrefix(ver, n) || len(ver) > len(n) && ver[len(n)] != '.' {
+				continue
+			}
+			if len(n) > len(best) {
+				best = n
+			}
+		}
+	}
+	return best, best != ""
 }
 
 // oneReleaseLine says a product's rows are one line of releases, so the highest fix holds on past every row: no two rows start on
@@ -899,6 +1047,9 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 		if in.pkgSrc != "" {
 			out.Product = append(out.Product, ProductRef{Vendor: distro, Product: securitySource(distro, in.pkgSrc)})
 		}
+	}
+	if in.install.platformWhy != "" { // the system the device's own agent reports
+		out.Platform.OS = in.install.platform
 	}
 	for _, g := range gs {
 		out.Product = append(out.Product, g.products...)

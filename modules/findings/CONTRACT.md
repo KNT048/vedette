@@ -872,6 +872,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `released_after_fix` come from a distribution tracker, NVD's configurations and a CVE record, from the latter two only scoped to the
   vendor's own builds (a distribution's build is its tracker's word); the matrix's oracle states the same independently
   (`gate_matrix_test.go`, `oFormatKind`, `oAfterFixOrigin`). `TestLineAfterFix_*`, `TestGateMatrix_LayerA`.
+  The same release lines also place a fix and the version on one line (`sameLineFix`): when the longest line name of a row's fix (its
+  excluded end) and of the version is the same line, the data names no line inside it ("17.5" inside "17": its releases are not one
+  sequence) and the version is a plain release at or past the fix, the gate reads a `fixed_at` proof of the row's format for that line,
+  from the fix to the next line or to the next row's start inside it (Firefox ESR 153.8.0 past a fix at 153.3.0 on line 153). Never
+  across lines, never on a line the data does not name: no hand table names a line. It never closes a version the release-line rule
+  holds undecided on the same rows (`TestGateShadow_AFixHoldsOnItsOwnLine` runs every case again with the lines named by major and by
+  two numbers): never when two rows start inside the line on different minors (the vendor patches minors in parallel) or a row starts
+  at the fix; and on a later minor than the fix's only for a fix that is a release of the line itself (exactly three numbers ending in 0, as 153.3.0), from a row
+  that does not start inside the line, below a later row's start: never past a patch fix (11.3.2 past 11.2.9; 11.1.2 past 11.0.9; 6.4.0 past 6.3.0.2 or a suffix as 16.4.0-2), a
+  two-number fix (15.20 past 15.19), a row spanning the line's first minor (16.4.2 past 16.0.0 to 16.1.0) or every row (157.3.1 past
+  rows up to 157.0.0). `TestSameLineFix_*`.
+  A pair every reading of the record decides not affected (`everyReading`) is read by the gate only from the statement its readings
+  rest on (`agreement.proof`): the vendor's own record's fix on the version's own release train (`fixed_at`, `cve5`, from the fix to
+  the train's next line; a third party's record states what it tested), or the systems the vendor's own record limits the product to (`other_platform`, `cve5`, scoped to every system but those,
+  against the system the device's own agent reports: `Installation.Platform`). A third party's system beside NVD's rows states nothing
+  the gate reads. `TestEveryReading_ProvedOnlyByAStatedProof`.
 - **INV-14t** A pre-release channel's build is never closed by a statement about versions (closing gate, in shadow). A line whose name
   states a pre-release channel beside its product's (`Installation.Channel`, `core/productid.PreReleaseChannel` of the display name:
   "Chrome Beta", "Microsoft Edge Canary"; agent-intake lists a vendor's channel package so, from any package manager) numbers its builds

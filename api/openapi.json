@@ -50761,6 +50761,27 @@
                                                     "quote_check"
                                                   ],
                                                   "additionalProperties": false
+                                                },
+                                                "community": {
+                                                  "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "contributors": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 9007199254740991,
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                    },
+                                                    "vendor_domain": {
+                                                      "type": "boolean",
+                                                      "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "contributors",
+                                                    "vendor_domain"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -52281,6 +52302,27 @@
                                                     "url",
                                                     "host",
                                                     "quote_check"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "community": {
+                                                  "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "contributors": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 9007199254740991,
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                    },
+                                                    "vendor_domain": {
+                                                      "type": "boolean",
+                                                      "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "contributors",
+                                                    "vendor_domain"
                                                   ],
                                                   "additionalProperties": false
                                                 }
@@ -53826,6 +53868,27 @@
                                                     "quote_check"
                                                   ],
                                                   "additionalProperties": false
+                                                },
+                                                "community": {
+                                                  "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "contributors": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 9007199254740991,
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                    },
+                                                    "vendor_domain": {
+                                                      "type": "boolean",
+                                                      "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "contributors",
+                                                    "vendor_domain"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -55349,6 +55412,27 @@
                                                     "quote_check"
                                                   ],
                                                   "additionalProperties": false
+                                                },
+                                                "community": {
+                                                  "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "contributors": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 9007199254740991,
+                                                      "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                    },
+                                                    "vendor_domain": {
+                                                      "type": "boolean",
+                                                      "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "contributors",
+                                                    "vendor_domain"
+                                                  ],
+                                                  "additionalProperties": false
                                                 }
                                               },
                                               "required": [
@@ -56255,6 +56339,27 @@
                                                           "url",
                                                           "host",
                                                           "quote_check"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      "community": {
+                                                        "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "contributors": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 9007199254740991,
+                                                            "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                          },
+                                                          "vendor_domain": {
+                                                            "type": "boolean",
+                                                            "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "contributors",
+                                                          "vendor_domain"
                                                         ],
                                                         "additionalProperties": false
                                                       }
@@ -57605,6 +57710,10 @@
                                       "ai": {
                                         "type": "boolean",
                                         "description": "The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it \"Found by your AI\" with the source and \"Not right?\". Not set for an AI proposal a person confirmed"
+                                      },
+                                      "community": {
+                                        "type": "boolean",
+                                        "description": "The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box's own AI; ai is true too. The list marks it \"From the community\" instead of \"Found by your AI\", with the source and \"Not right?\""
                                       }
                                     },
                                     "required": [
@@ -57617,7 +57726,8 @@
                                       "urgency",
                                       "verification",
                                       "held",
-                                      "ai"
+                                      "ai",
+                                      "community"
                                     ],
                                     "additionalProperties": false,
                                     "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -57629,6 +57739,12 @@
                                   "minimum": 0,
                                   "maximum": 9007199254740991,
                                   "description": "How many of its findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
+                                },
+                                "community_found": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
                                 }
                               },
                               "required": [
@@ -57638,7 +57754,8 @@
                                 "cause",
                                 "severity",
                                 "findings",
-                                "ai_found"
+                                "ai_found",
+                                "community_found"
                               ],
                               "additionalProperties": false,
                               "description": "One fix on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
@@ -57913,6 +58030,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "How many of its findings the AI found (CveRow.ai), on every device"
+                          },
+                          "community_found": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device"
                           },
                           "items": {
                             "minItems": 1,
@@ -58244,6 +58367,7 @@
                           "findings",
                           "severity",
                           "ai_found",
+                          "community_found",
                           "items"
                         ],
                         "additionalProperties": false,
@@ -61179,6 +61303,10 @@
                                     "ai": {
                                       "type": "boolean",
                                       "description": "The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it \"Found by your AI\" with the source and \"Not right?\". Not set for an AI proposal a person confirmed"
+                                    },
+                                    "community": {
+                                      "type": "boolean",
+                                      "description": "The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box's own AI; ai is true too. The list marks it \"From the community\" instead of \"Found by your AI\", with the source and \"Not right?\""
                                     }
                                   },
                                   "required": [
@@ -61191,7 +61319,8 @@
                                     "urgency",
                                     "verification",
                                     "held",
-                                    "ai"
+                                    "ai",
+                                    "community"
                                   ],
                                   "additionalProperties": false,
                                   "description": "One CVE of a list, a link to its finding, with the status lines its finding's page shows"
@@ -61203,6 +61332,12 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
                                 "description": "How many of its findings the AI found (CveRow.ai): the block says \"Found by your AI\" without opening it"
+                              },
+                              "community_found": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
                               }
                             },
                             "required": [
@@ -61212,7 +61347,8 @@
                               "cause",
                               "severity",
                               "findings",
-                              "ai_found"
+                              "ai_found",
+                              "community_found"
                             ],
                             "additionalProperties": false,
                             "description": "One fix on one device: \"Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs\"; \"No fix known yet\" when fix.kind is none_yet"
@@ -62323,6 +62459,27 @@
                                                           "url",
                                                           "host",
                                                           "quote_check"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      "community": {
+                                                        "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "contributors": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 9007199254740991,
+                                                            "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                          },
+                                                          "vendor_domain": {
+                                                            "type": "boolean",
+                                                            "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "contributors",
+                                                          "vendor_domain"
                                                         ],
                                                         "additionalProperties": false
                                                       }
@@ -64586,6 +64743,27 @@
                                                           "url",
                                                           "host",
                                                           "quote_check"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      },
+                                                      "community": {
+                                                        "description": "Present only on a reading of the shared research feed (mode community): who shared it and where its quote is",
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "contributors": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 9007199254740991,
+                                                            "description": "How many other Vedette boxes had shared this research at the time this box read it (the feed's count; shown, never weighed)"
+                                                          },
+                                                          "vendor_domain": {
+                                                            "type": "boolean",
+                                                            "description": "The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE record or from another site"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "contributors",
+                                                          "vendor_domain"
                                                         ],
                                                         "additionalProperties": false
                                                       }

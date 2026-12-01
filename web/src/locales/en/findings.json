@@ -115,6 +115,8 @@
     "source": "Source",
     "aiReadSource": "The vendor's page read by AI",
     "aiReadRecord": "The CVE record read by AI",
+    "communitySource": "The vendor's page, from research other Vedette boxes shared",
+    "communityRecord": "The CVE record, from research other Vedette boxes shared",
     "request": "Request sent (shortened)",
     "response": "Response (shortened)",
     "recheck": "How to check it yourself",
@@ -159,6 +161,7 @@
     "checklistHint": "Tick as you finish ({{done}}/{{total}}). Only for tracking on this screen; not saved.",
     "noPack": "No confirmed recommendation yet",
     "aiReadFix": "The vendor's fix, read by AI",
+    "communityFix": "The vendor's fix, from research other Vedette boxes shared",
     "noPackAi": "Your own AI can draft more; its answer always carries the AI-generated label.",
     "noPackBodyInfo": "Vedette maintainers have not confirmed a step-by-step pack for this CVE yet. Below is what the exploited list requires, where the vendor's fix is, and how to check your device.",
     "dueDate": "CISA's deadline for US federal agencies: {{date}}. Use it as your own deadline.",
@@ -908,7 +911,10 @@
       "verdict_unsure": "could not tell",
       "noAi": "Add an AI profile and it will research these CVEs for you.",
       "noAiLink": "Set up the AI assistant"
-    }
+    },
+    "communityTopic": "What other Vedette boxes shared",
+    "communityReject": "Reject the shared research from {{host}}",
+    "communityRejectShort": "Reject the shared research"
   },
   "identity": {
     "by": "Identified by AI as {{title}}",
@@ -974,6 +980,8 @@
     "aiReadSource": "The release the vendor's page states, quoted in step 1. Vedette maintainers have not confirmed a step-by-step pack.",
     "fixAiReadPage": "Source: the vendor's page read by AI,",
     "fixAiReadRecord": "Source: the CVE record read by AI",
+    "fixCommunityPage": "Source: the vendor's page, from research other Vedette boxes shared,",
+    "fixCommunityRecord": "Source: the CVE record, from research other Vedette boxes shared",
     "fixUpdate": "Fixed in {{fixed}}: update {{product}} on {{device}} from {{version}} to {{fixed}} or later.",
     "fixUpdateNoVersion": "Fixed in {{fixed}}: update {{product}} on {{device}} to {{fixed}} or later.",
     "fixDistro": "Fixed in the distribution's package {{fixed}}: install the security updates of {{device}} (for example apt upgrade or dnf upgrade). It has {{version}}.",
@@ -1170,7 +1178,14 @@
     "count_one": "Found by your AI",
     "count_other": "{{count}} found by your AI",
     "countTitle_one": "Your AI read the vendor's statement behind one of these findings: open the fix to see the source and \"Not right?\"",
-    "countTitle_other": "Your AI read the vendor's statements behind {{count}} of these findings: open them to see the sources and \"Not right?\""
+    "countTitle_other": "Your AI read the vendor's statements behind {{count}} of these findings: open them to see the sources and \"Not right?\"",
+    "communityChipTitle": "Other Vedette boxes researched this release line and shared the vendor's statement. This box checked the quote where it could read the page. It never closes anything by itself.",
+    "communityNotRightOf": "Not right: {{cve}} from the community",
+    "communityNotRightHow": "Rejects this shared research on this box: the finding closes on every device of the line and the CVE is undecided again. Other boxes are not changed.",
+    "communityCount_one": "From the community",
+    "communityCount_other": "{{count}} from the community",
+    "communityCountTitle_one": "Research shared by other Vedette boxes is behind one of these findings: open the fix to see the source and \"Not right?\"",
+    "communityCountTitle_other": "Research shared by other Vedette boxes is behind {{count}} of these findings: open the fix to see the sources and \"Not right?\""
   },
   "review": {
     "caption": "AI answers that a CVE does not affect a device",
@@ -1262,6 +1277,10 @@
     "empty": "No AI answers to review",
     "emptyBody": "When your AI researches a CVE Vedette could not decide and finds it does not affect a device, its answer waits here until you confirm it.",
     "noAi": "Add an AI profile and it will research the CVEs Vedette cannot decide.",
-    "noAiLink": "Set up the AI assistant"
+    "noAiLink": "Set up the AI assistant",
+    "communityBy_one": "Researched by one other Vedette box",
+    "communityBy_other": "Researched by {{count}} other Vedette boxes",
+    "communityVendor": "Quote on the vendor's own site",
+    "communityOther": "Quote on a site other than the vendor's"
   }
 }

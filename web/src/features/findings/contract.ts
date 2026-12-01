@@ -309,6 +309,7 @@ export const CveRow = z.object({
   verification: Verification.describe('The same verification as the finding\'s View: the confirmation line under the status'),
   held: Held.nullable().describe('The same as the finding\'s View: the held line under the status'),
   ai: z.boolean().describe('The finding rests on the AI\'s reading of the vendor\'s statement (range origin ai_read): its View carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not right?". Not set for an AI proposal a person confirmed'),
+  community: z.boolean().describe('The reading behind this finding was shared by other Vedette boxes (research mode community), not made by this box\'s own AI; ai is true too. The list marks it "From the community" instead of "Found by your AI", with the source and "Not right?"'),
 }).describe('One CVE of a list, a link to its finding, with the status lines its finding\'s page shows')
 export const SeverityCounts = z.object({
   critical: z.number().int().min(0), high: z.number().int().min(0), medium: z.number().int().min(0), low: z.number().int().min(0),
@@ -331,6 +332,7 @@ export const FixBlock = z.object({
   severity: SeverityCounts,
   findings: z.array(CveRow).min(1).describe('Every open finding of the block, the most severe first (no score last), then the most urgent, then the CVE id'),
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
+  community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says "N found by your AI" for the rest and "From the community" for these'),
 }).describe('One fix on one device: "Update OpenSSH 10.2p1 → 10.6: fixes 25 CVEs"; "No fix known yet" when fix.kind is none_yet')
 export const DeviceCard = z.object({
   device: DeviceRef,
@@ -362,6 +364,7 @@ export const FixCard = z.object({
   findings: z.number().int().min(1),
   severity: SeverityCounts,
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai), on every device'),
+  community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device'),
   items: z.array(FixDevice).min(1).describe('Every device the fix applies to, the most urgent first. A device\'s CVEs: its card in GET /findings/devices?device=<id> (the block with the same fix key)'),
 }).describe('One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings"')
 export const FixCards = z.object({
@@ -488,6 +491,10 @@ export const AiResearch = z.object({
       fix_host: z.string().optional(),
       fix_check: z.enum(['tool', 'digest', 'live']).optional().describe('Where the box found the sentence dating the fix'),
     }).optional().describe('Present when the "not affected" rests on a line the vendor\'s list leaves out being first released after this CVE was published, on a later line than every release the list names, and, for an exploited CVE, after the day a found sentence dates the vendor\'s fix: the box checked the vendor\'s quote, the dated sentences and the dates; a proposal a person confirms'),
+    community: z.object({
+      contributors: z.number().int().min(1).describe('How many other Vedette boxes had shared this research at the time this box read it (the feed\'s count; shown, never weighed)'),
+      vendor_domain: z.boolean().describe('The quote is on a page this box marks as the vendor\'s own site; false for a quote from the CVE record or from another site'),
+    }).optional().describe('Present only on a reading of the shared research feed (mode community): who shared it and where its quote is'),
   }),
 }).describe('How the customer\'s AI researched a CVE Vedette cannot decide for one release line, shared by every device and version on the line')
 export const AiReading = z.object({

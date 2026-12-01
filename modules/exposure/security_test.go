@@ -2,7 +2,6 @@ package exposure
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -202,87 +201,6 @@ func (e *env) scannable(id string) (bool, BlockedReason) {
 	return ok, why
 }
 
-// The box goes out through another IP (a second Internet line, a modem reboot). The IP it proved stays scannable for 90 days from its
-// last sighting (INV-4); the scan-time check (INV-13) runs at most one full check every 5 minutes, which renews the IP when it sees it.
-func TestContract_INV13_IPThatIsNoLongerUsedStaysScannableInsideItsDays(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	run := &fakeRunner{content: sampleContent()}
-	e.svc.SetRunner(run)
-	a := e.committedIP(ipA)
-
-	// the box still goes out through it: the check that just ran saw it, so nothing is probed
-	calls := e.prober.count()
-	if ok, why := e.scannable(a.ID); !ok || why != "" {
-		t.Fatalf("a current IP: %v %q", ok, why)
-	}
-	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", a.ID); err != nil || e.prober.count() != calls {
-		t.Fatalf("scan of a current IP: %v, probes %d", err, e.prober.count()-calls)
-	}
-
-	// the box now exits through B only: A stays scannable, and the last full check's answer is reused inside the 5 minutes
-	e.advance(time.Minute)
-	e.detect(ipB)
-	calls = e.prober.count()
-	if ok, why := e.scannable(a.ID); !ok || why != "" {
-		t.Fatalf("A after the box moved to B: %v %q", ok, why)
-	}
-	if e.prober.count() != calls {
-		t.Fatal("a check ran again inside the 5 minutes: the result of the last full check is reused")
-	}
-	if got := e.target(a.ID); got.Status != "verified" || str(got.Validity) != "valid" || str(got.VerifiedAt) != "2026-11-09T10:00:00.000Z" {
-		t.Fatalf("A in the list = %+v", got)
-	}
-
-	// after 5 minutes one full check runs (not more than one per 5 minutes), still not seen: still scannable, not renewed
-	e.advance(6 * time.Minute)
-	if ok, why := e.scannable(a.ID); !ok || why != "" {
-		t.Fatalf("A after a fresh check: %v %q", ok, why)
-	}
-	if got := e.prober.count() - calls; got != DeepRounds {
-		t.Fatalf("%d rounds for the scan-time check, want %d", got, DeepRounds)
-	}
-	for range 3 {
-		e.scannable(a.ID)
-	}
-	if got := e.prober.count() - calls; got != DeepRounds {
-		t.Fatalf("%d rounds after repeated asks inside the window", got)
-	}
-	if n := e.count(`SELECT COUNT(*) FROM exp_attempt`); n != 0 {
-		t.Fatalf("the scan-time check used %d of the person's 10 attempts an hour", n)
-	}
-
-	// the box goes out through A again: the next check sees it and renews it
-	e.prober.set(ipA)
-	e.advance(6 * time.Minute)
-	if ok, why := e.scannable(a.ID); !ok || why != "" {
-		t.Fatalf("A after the box came back: %v %q", ok, why)
-	}
-	if got := e.target(a.ID); str(got.VerifiedAt) != store.FormatTS(e.clock.Now()) {
-		t.Fatalf("the sighting did not renew A: %+v", got)
-	}
-}
-
-// A load balancer gives each new connection one of several IPs: a one-round check sees only one of them, so the scan-time
-// check is a full one and both stay scannable.
-func TestContract_INV13_LoadBalancedEgressStaysScannable(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	a := e.committedIP(ipA)
-	b := e.committedIP(ipB) // prober alternates A, B, A, B, ...
-	e.prober.set(ipA, ipB)
-	e.advance(6 * time.Minute)
-	calls := e.prober.count()
-	for _, id := range []string{a.ID, b.ID} {
-		if ok, why := e.scannable(id); !ok || why != "" {
-			t.Fatalf("%s: %v %q", id, ok, why)
-		}
-	}
-	if got := e.prober.count() - calls; got != DeepRounds {
-		t.Fatalf("%d rounds for two IPs, want one full check (%d)", got, DeepRounds)
-	}
-}
-
 // A failed probe (no two of three agree, or the services are down) renews nothing, and refuses nothing inside the IP's 90 days.
 func TestContract_INV13_FailedProbeRenewsNothing(t *testing.T) {
 	t.Parallel()
@@ -317,45 +235,5 @@ func TestContract_INV13_NoProbeBeforeTheOtherConditions(t *testing.T) {
 	}
 	if e.prober.count() != calls {
 		t.Fatal("probed for an IP that cannot be scanned anyway")
-	}
-}
-
-// The TXT re-check before a scan is recorded as the person (or module) that asked, and only when it changes something.
-func TestContract_INV1_TXTRecheckIsAttributedAndAuditedOnChange(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	v := e.committedDomain()
-	count := func() (n int, last auditRow) {
-		for _, a := range e.audits() {
-			if a.Target == v.Value && strings.HasPrefix(a.Detail, "dns_txt, right before a scan") {
-				n, last = n+1, a
-			}
-		}
-		return
-	}
-	for range 4 {
-		if ok, _ := e.scannable(v.ID); !ok {
-			t.Fatal("not scannable")
-		}
-	}
-	if n, _ := count(); n != 0 {
-		t.Fatalf("%d audit rows for 4 re-checks that changed nothing", n)
-	}
-	e.dns.put(v.Value) // the record is gone: a warning inside the 90 days of its last pass
-	for range 3 {
-		if ok, why := e.scannable(v.ID); !ok || why != "" || e.target(v.ID).LastCheck.OK {
-			t.Fatalf("%v %q", ok, why)
-		}
-	}
-	n, last := count()
-	if n != 1 || last.User != scanModule || last.Action != "exposure.verify_fail" {
-		t.Fatalf("%d rows, last %+v", n, last)
-	}
-	e.dns.put(v.Value, txtRecord(v.Token))
-	if ok, _ := e.scannable(v.ID); !ok {
-		t.Fatal("not scannable after the record came back")
-	}
-	if n, last = count(); n != 2 || last.Action != "exposure.verify_ok" || last.User != scanModule {
-		t.Fatalf("%d rows, last %+v", n, last)
 	}
 }

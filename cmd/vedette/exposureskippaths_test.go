@@ -19,7 +19,7 @@ import (
 // sentIDs runs one scan of the box's own IP with skip as the web paths to skip and returns the ids handed to nuclei and the lines.
 func sentIDs(t *testing.T, full bool, skip []string, jobs ...exposure.TemplateJob) ([]string, []string) {
 	t.Helper()
-	f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 		var o nucleiout.Outcome
 		for _, id := range r.Templates {
 			o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443"})
@@ -29,7 +29,6 @@ func sentIDs(t *testing.T, full bool, skip []string, jobs ...exposure.TemplateJo
 	a := f.scanner()
 	st := exposure.ScanTarget{User: "u-admin"}
 	if full {
-		a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 		st = fullTarget(true)
 	}
 	st.SkipPaths = skip
@@ -92,7 +91,7 @@ func TestSkipPaths_TheOwnIPCheckLeavesOutALaterRequestUnderAPrefix(t *testing.T)
 func TestSkipPaths_NoPathsToSkipChangesNothing(t *testing.T) {
 	t.Parallel()
 	run := func(full bool, job exposure.TemplateJob) []sensoractive.NucleiRequest {
-		f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+		f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 			var o nucleiout.Outcome
 			for _, id := range r.Templates {
 				o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443", Matched: id == "wordpress-detect"})
@@ -102,7 +101,6 @@ func TestSkipPaths_NoPathsToSkipChangesNothing(t *testing.T) {
 		a := f.scanner()
 		st := exposure.ScanTarget{User: "u-admin"}
 		if full {
-			a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 			st = fullTarget(true)
 		}
 		if _, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{job}); err != nil {
@@ -122,4 +120,4 @@ func TestSkipPaths_NoPathsToSkipChangesNothing(t *testing.T) {
 	}
 }
 
-const noSkipRequestsSHA256 = "7db0fb2fb612f6777eaf459952da9b7a85d868b4f27edf2bee5b0f3aab5bfe11"
+const noSkipRequestsSHA256 = "bce15bdadf9eee6f035871bbbd1df6542883617a4baf135b0acbbc41392c02aa"

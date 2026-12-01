@@ -750,7 +750,7 @@ func TestScanningShowsARealExternalRun(t *testing.T) {
 		return s.engine(page, id)
 	}
 	want := map[string]string{
-		"nuclei": "External scan of 8.8.8.8: safe templates ran, 1 matched",
+		"nuclei": "External scan of 8.8.8.8: deep templates ran, 1 matched",
 		"zap":    "External scan of 8.8.8.8: ZAP scanned 1 page, 1 alert",
 	}
 	for id, text := range want {

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/knt048/vedette/core/egressip"
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
 )
@@ -82,7 +82,7 @@ const (
 // (TestZapActiveRulesCoverTheImage holds the table equal to the image's own list, testdata/zap-2.17.0-active-rules.txt).
 const (
 	zapRuleOn         = iota // the active scan proper: runs on every page of the active pass
-	zapRuleDisruptive        // only with Disruptive: the box's own proven IP, in a person's scan that allows the disruptive checks
+	zapRuleDisruptive        // only with Disruptive: core's request for the disruptive checks
 	zapRuleOff               // never
 )
 
@@ -465,7 +465,7 @@ func isZapActiveArgv(stateDir string, a []string) bool {
 		addHost = a[i+1]
 		name, ip, ok := strings.Cut(addHost, ":")
 		addr, err := netip.ParseAddr(ip)
-		if !ok || len(name) > 253 || !zapHostRE.MatchString(name) || err != nil || !egressip.IsPublicIPv4(addr) || addr.String() != ip {
+		if !ok || len(name) > 253 || !zapHostRE.MatchString(name) || err != nil || !localnet.Public(addr) || addr.String() != ip {
 			return false
 		}
 	}
@@ -480,17 +480,11 @@ func isZapActiveArgv(stateDir string, a []string) bool {
 	return slices.Equal(a, zapActiveArgv(addHost, wrk))
 }
 
-// zapActiveArgs validates the args of zap.active: those of zap.baseline, and Disruptive only for the box's own IP (kind ip, not typed).
+// zapActiveArgs validates the args of zap.active: those of zap.baseline.
 func zapActiveArgs(a api.ZapActiveArgs) (zapPage, error) {
 	p, err := zapArgs(a.ZapBaselineArgs)
 	if err != nil {
 		return zapPage{}, err
-	}
-	if a.Disruptive && (a.Kind != api.ZapKindIP || a.Typed != nil) {
-		return zapPage{}, server.Invalid("disruptive", "is for the box's own IP only (kind ip, not a typed IP)")
-	}
-	if a.Grant != "" && (!a.Disruptive || !zapGrantRE.MatchString(a.Grant)) {
-		return zapPage{}, server.Invalid("grant", "must be the grant of zap.authorize (32 hex characters), with disruptive")
 	}
 	return p, nil
 }
@@ -505,7 +499,7 @@ func (o *Ops) cmdZapActive() server.Command {
 			if err != nil {
 				return nil, err
 			}
-			pass := zapPass{active: true, disruptive: a.Disruptive, req: rc.RequestID, actor: rc.Actor, grant: a.Grant, passive: a.Passive}
+			pass := zapPass{active: true, disruptive: a.Disruptive, req: rc.RequestID, passive: a.Passive}
 			if st := a.Settings; st != nil {
 				pass.noDoS, pass.noChange, pass.gentle = st.NoDoS, st.NoChange, st.Gentle
 			}

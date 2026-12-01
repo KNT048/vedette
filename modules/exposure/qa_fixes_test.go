@@ -8,59 +8,8 @@ import (
 	"time"
 )
 
-// QA pass 2026-11-09: a paused IP is a state of the target (the GET says so), IPv6 is an IP, messages carry dates in one
+// QA pass 2026-11-09: IPv6 is an IP, messages carry dates in one
 // human format, and the wait after the 10 attempts an hour is part of the settings.
-
-// An IP that the latest full check did not see is a state of the target (INV-13): the node says the box does not go out through it
-// now, so the page can say it, and the IP stays scannable until its ValidDays run out (INV-4). Reading it probes nothing.
-func TestContract_INV13_PausedIsAStateOfTheTarget(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	a := e.committedIP(ipA)
-	if e.isPaused(a.ID) {
-		t.Fatal("a current IP is not current")
-	}
-
-	e.advance(time.Minute)
-	e.detect(ipB) // the box moved to B: the full check just ran and did not see A
-	calls := e.prober.count()
-	if !e.isPaused(a.ID) {
-		t.Fatal("A after the box moved is shown as current")
-	}
-	v := e.target(a.ID)
-	if !v.Scannable || v.BlockedReason != nil || v.Status != "verified" || str(v.VerifiedAt) != "2026-11-09T10:00:00.000Z" {
-		t.Fatalf("A stays verified and scannable, last seen at the earlier time: %+v", v)
-	}
-	if e.prober.count() != calls {
-		t.Fatal("reading the target probed the network")
-	}
-
-	// The gate and the view give the same answer, and the gate runs no new check inside the window.
-	if ok, why := e.scannable(a.ID); !ok || why != "" {
-		t.Fatalf("gate: %v %q", ok, why)
-	}
-	if e.prober.count() != calls {
-		t.Fatal("the gate probed again inside the 5 minutes")
-	}
-
-	// Ownership reasons come first: an IP without the commitment says so.
-	b := e.detect(ipB)[0]
-	if v := e.target(b.ID); v.BlockedReason == nil || *v.BlockedReason != BlockedNoCommitment {
-		t.Fatalf("B without commitment: %v", v.BlockedReason)
-	}
-
-	// Seen again: current. A full check that does not see it sets it again, and no clock ends that.
-	e.detect(ipA)
-	if e.isPaused(a.ID) {
-		t.Fatal("A seen again is not current")
-	}
-	e.advance(time.Minute)
-	e.detect(ipB)
-	e.advance(6 * time.Minute)
-	if !e.isPaused(a.ID) {
-		t.Fatal("A after the window is current without a check that saw it")
-	}
-}
 
 // A domain is never paused: its own re-check is the TXT record.
 func TestContract_INV13_DomainIsNeverPaused(t *testing.T) {
@@ -167,7 +116,7 @@ func TestContract_INV13_MessagesUseOneHumanDateFormat(t *testing.T) {
 
 // Through the generated response types: an IP the box does not go out through now stays scannable (no blocked reason), and the wait
 // is part of box_ip.
-func TestContract_INV13_PausedAndRetryOverHTTP(t *testing.T) {
+func TestContract_INV13_MovedIPAndRetryOverHTTP(t *testing.T) {
 	t.Parallel()
 	e := newHTTPEnv(t)
 	a := e.committedIP(ipA)
@@ -179,7 +128,7 @@ func TestContract_INV13_PausedAndRetryOverHTTP(t *testing.T) {
 		t.Fatalf("GET target: %d %v", code, one)
 	}
 	code, node := e.call("GET", "/exposure/tree/"+a.ID, "viewer", "")
-	if proof, _ := node["proof"].(map[string]any); code != 200 || proof["state"] != ProofNotCurrent || node["blocked"] != nil {
+	if proof, _ := node["proof"].(map[string]any); code != 200 || proof["state"] != ProofProven || node["blocked"] != nil {
 		t.Fatalf("GET node: %d %v", code, node)
 	}
 	code, all := e.call("GET", "/exposure/targets", "viewer", "")

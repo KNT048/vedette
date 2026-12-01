@@ -10,13 +10,11 @@ import { Input, Label } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { InfoTip } from '@/components/common/InfoTip'
-import { InfoLine } from '@/components/common/InfoLine'
 import { useCan } from '@/lib/session'
 import { useChannels } from '@/features/notify/api'
 import { useGreenbone, useSaveDeepSettings } from './api'
 import { MAX_SKIP_PATHS, MAX_SKIP_PORTS } from './contract'
-import { DISRUPTIVE, GROUPS, type Group } from './node'
-import { useScope } from './ScanBar'
+import { GROUPS, type Group } from './node'
 import type { DeepSettings, DeepSettingsBody, TargetNode } from './types'
 
 const PATH_CHARS = /^[A-Za-z0-9._~%!&',;=:@/-]+$/
@@ -94,7 +92,6 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
   // the report goes to the email alert channel's recipients: it can be turned on once that channel is set up and on (admin reads it)
   const channels = useChannels({ retry: false, enabled: admin })
   const emailReady = !!channels.data?.channels.some((c) => c.type === 'email' && c.configured && c.enabled)
-  const { disruptive, line } = useScope(node)
   const [form, setForm] = useState<DeepSettingsBody>(() => body(node.deep_settings))
   const [portDraft, setPortDraft] = useState('')
   const [pathDraft, setPathDraft] = useState('')
@@ -108,7 +105,7 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
   }
   const set = <K extends keyof DeepSettingsBody>(k: K, v: DeepSettingsBody[K]) => setForm((f) => ({ ...f, [k]: v }))
   const openvasOff = gb.data?.state === 'off' || gb.data?.state === 'unavailable'
-  const reason = (g: Group): string | null => (DISRUPTIVE.includes(g) && !disruptive ? line : g === 'openvas' && openvasOff ? t('deepSettings.openvasOff') : null)
+  const reason = (g: Group): string | null => (g === 'openvas' && openvasOff ? t('deepSettings.openvasOff') : null)
 
   /** Puts what is typed in a field into its list; false when it is refused (the problem is shown under the field). */
   function commitPorts(into: DeepSettingsBody): DeepSettingsBody | null {
@@ -146,7 +143,6 @@ export function DeepSettingsDialog({ node, open, onOpenChange }: { node: TargetN
         <form onSubmit={submit} noValidate className="grid gap-5">
           {stored.problem ? <p role="alert" className="text-sm text-danger">{t('deepSettings.problem', { problem: stored.problem })}</p> : null}
           {!admin ? <p className="text-meta text-muted">{t('common:needRole', { role: t('common:role.admin') })}</p> : null}
-          {!node.deep ? <InfoLine className="text-meta text-muted" topic={t('terms.title')} info={t('deepSettings.needTermsInfo')}>{t('deepSettings.needTerms')}</InfoLine> : null}
           <fieldset disabled={!admin || save.isPending} className="grid gap-5">
             <legend className="sr-only">{t('deepSettings.title', { value: node.value })}</legend>
             {GROUPS.map((g) => {

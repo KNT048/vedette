@@ -23,7 +23,7 @@ import (
 	"github.com/knt048/vedette/core/store"
 )
 
-// Config is what NewService needs. IPFetch, Publisher, Runner, TwoStep, Gateway, Appliances, Services, Templates, Web, Greenbone, DomainFence, Probes, Matcher, Location and Clock may be nil.
+// Config is what NewService needs. IPFetch, Publisher, Runner, TwoStep, Gateway, Appliances, Services, Templates, Web, Greenbone, Probes, Matcher, Location and Clock may be nil.
 type Config struct {
 	DB        *store.DB
 	Audit     *audit.Log
@@ -45,9 +45,6 @@ type Config struct {
 	// Path calibrates the vantage of each run (INV-44): what the box's own network answers on a port for an address that is never
 	// routed, and whether a target's answer on such a port is its own; nil: no check, every open port is taken as the target's.
 	Path PathChecker
-	// DomainFence nil: a domain's deep scan reaches only the box's own verified IP; every other public address of its names
-	// gets a "needs the domain fence" line and nothing more than the by-name checks.
-	DomainFence DomainFence
 	// IPFetch gets the proof file of a typed IP (INV-35); nil: the real one (no proxy, no redirect off the IP, a capped body).
 	IPFetch IPFetcher
 	DataDir string     // the box data directory: Greenbone's preflight measures the free space of its filesystem (INV-25)
@@ -87,22 +84,17 @@ type Service struct {
 	mu     sync.RWMutex
 	runner Runner
 
-	runMu      sync.Mutex             // guards execs, grants, off, closed, feedSync, feedSyncAt and syncDone
-	feedSync   bool                   // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
-	feedSyncAt time.Time              // when that feed update started
-	syncDone   chan struct{}          // closed when the feed update that runs ends
-	off        bool                   // the module is switched off (ModuleSwitched): no scan is queued
-	closed     bool                   // the box is shutting down (Close)
-	execs      map[string]*scanExec   // the scans this process executes now (and the ones ScanNow waits for), by run id
-	grants     map[string]*pressGrant // the host's grants of the disruptive rules asked for at a person's press, by run id (zapgrant.go)
+	runMu      sync.Mutex           // guards execs, off, closed, feedSync, feedSyncAt and syncDone
+	feedSync   bool                 // OpenVAS's weekly feed update holds the box's one scan slot: a scan that starts waits for it
+	feedSyncAt time.Time            // when that feed update started
+	syncDone   chan struct{}        // closed when the feed update that runs ends
+	off        bool                 // the module is switched off (ModuleSwitched): no scan is queued
+	closed     bool                 // the box is shutting down (Close)
+	execs      map[string]*scanExec // the scans this process executes now (and the ones ScanNow waits for), by run id
 
 	checkMu    sync.Mutex           // guards lastCheck
 	lastCheck  map[string]time.Time // when each domain target's ownership was last checked by a person (DomainCheckEvery; in memory, a restart forgets it)
 	bucketFull time.Time            // the box-wide bound of those checks: when the bucket would be full again (zero: it is), guarded by checkMu
-
-	liveMu   sync.Mutex
-	ipListed map[string]bool      // typed IPs the host listed for the executors in this run, guarded by liveMu
-	live     map[string]liveEntry // the last live result of each typed IP's proof (liveFor), guarded by liveMu
 
 	gbOnce sync.Once
 	gbs    *gbState // Greenbone's state in memory (INV-25); made by gb()
@@ -124,7 +116,7 @@ func NewService(cfg Config) (*Service, error) {
 	if cfg.Location == nil {
 		cfg.Location = time.Local
 	}
-	s := &Service{cfg: cfg, now: now, runner: cfg.Runner, execs: map[string]*scanExec{}, lastCheck: map[string]time.Time{}, live: map[string]liveEntry{}, ipListed: map[string]bool{}, bg: context.Background()}
+	s := &Service{cfg: cfg, now: now, runner: cfg.Runner, execs: map[string]*scanExec{}, lastCheck: map[string]time.Time{}, bg: context.Background()}
 	if err := s.registerRuns(); err != nil {
 		return nil, fmt.Errorf("exposure: registering the scan runs: %w", err)
 	}
@@ -230,27 +222,6 @@ func (t Target) provedAt(now time.Time) time.Time {
 		}
 	}
 	return at
-}
-
-// ownProof is the proof the executors' own-IP fences take t on (the scan worker's, the host's ZAP fence): for an IP the box found as
-// its own egress (box_egress), the latest sighting (provedAt), from which it stays proven for ValidDays also while the box goes out
-// through another line; zero for every other target (a domain, a typed IP: their proof is a record, a file or a name, which the
-// executors check themselves). A sighting stored more than clockSlack after now (written while the clock was ahead) is no proof:
-// provedAt takes it as now, which would let the executors skip their own sighting on a time nobody knows; they ask for one instead.
-func (t Target) ownProof(now time.Time) time.Time {
-	if t.Kind != KindIP || t.Typed || t.Method != methodBoxEgress {
-		return time.Time{}
-	}
-	ahead := func(at time.Time) bool { return at.After(now.Add(clockSlack)) }
-	if ahead(t.VerifiedAt) {
-		return time.Time{}
-	}
-	if t.LastCheck != nil && t.LastCheck.OK {
-		if c, err := parseTS(t.LastCheck.At); err == nil && ahead(c) {
-			return time.Time{}
-		}
-	}
-	return t.provedAt(now)
 }
 
 // expiresAt is when the proof of t runs out: ValidDays after it last passed, whatever the checks since said (INV-1, INV-4).
@@ -480,46 +451,6 @@ func newToken() string {
 	return hex.EncodeToString(b)
 }
 
-// domainToken is the TXT token a new domain gets and whether it came from the host (fromHost: the host
-// listed the domain, so a failed add must give the slot back). With a DomainFence: the box-bound token, so the executors' fence can
-// derive it themselves and the domain's deep scan of addresses that are not the box's can run; the host's own refusal (its cap) and a
-// transient error (busy, no answer: ErrFenceDown, "try again") are answered as they are; any other failure (an older host without the
-// op, a damaged key or list) falls back to a random token, logged with the reason: the domain is added and verified as
-// on a container-only install, its passive scan works on any verified token, and its deep steps to addresses that are not the box's
-// say they need the box-bound TXT value. Without a fence (a container-only install) a random one, as before.
-func (s *Service) domainToken(ctx context.Context, domain string) (tok string, fromHost bool, err error) {
-	if s.cfg.DomainFence == nil {
-		return newToken(), false, nil
-	}
-	tok, err = s.cfg.DomainFence.Token(ctx, domain)
-	var ae *APIError
-	switch {
-	case errors.As(err, &ae):
-		return "", false, err
-	case err == nil && fenceTokenRE.MatchString(tok):
-		return tok, true, nil
-	}
-	s.cfg.Log.ErrorContext(ctx, "exposure: the domain fence gave no token; the domain gets a random one, so its deep scan of addresses that are not the box's needs the box fixed", "domain", domain, "error", err)
-	return newToken(), false, nil
-}
-
-// DomainFenceForget is implemented by a DomainFence that can give a domain's slot back to the host (exposure.token_forget):
-// a deleted domain target, or an add that failed after the host issued the token.
-type DomainFenceForget interface {
-	Forget(ctx context.Context, domain string) error
-}
-
-// forgetDomain gives domain's slot back to the host, best effort (logged: the slot stays taken until the next delete of it).
-func (s *Service) forgetDomain(ctx context.Context, domain string) {
-	f, ok := s.cfg.DomainFence.(DomainFenceForget)
-	if !ok {
-		return
-	}
-	if err := f.Forget(context.WithoutCancel(ctx), domain); err != nil {
-		s.cfg.Log.ErrorContext(ctx, "exposure: the host did not give the domain's fence slot back", "domain", domain, "error", err)
-	}
-}
-
 // addChecks are AddDomain's checks of the list (a duplicate, the cap of targets), run once in a read before the host is asked for a
 // token, so a doomed add takes no host slot, and again in the write.
 func addChecks(ctx context.Context, q querier, value string) error {
@@ -590,18 +521,10 @@ func (s *Service) addIP(ctx context.Context, user, raw string) (TargetView, erro
 	if err := addChecks(ctx, s.cfg.DB.Reader(), value); err != nil {
 		return TargetView{}, fmt.Errorf("exposure: adding public IP: %w", err)
 	}
-	// With a domain fence the IP's token is the one the host binds to this box for the address (listed like a domain), so the executors
-	// derive it themselves and check the IP's own proof; without one it is random and the deep steps say they need the fence.
-	token, fromHost, err := s.domainToken(ctx, value)
-	if err != nil {
-		return TargetView{}, fmt.Errorf("exposure: adding public IP: %w", err)
-	}
+	token := newToken()
 	var id string
-	dupNow := false
 	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
 		if err := addChecks(ctx, tx, value); err != nil {
-			var ae *APIError
-			dupNow = errors.As(err, &ae) && ae.Code == "duplicate"
 			return err
 		}
 		if ign, err := ignoredSet(ctx, tx); err != nil {
@@ -619,9 +542,6 @@ func (s *Service) addIP(ctx context.Context, user, raw string) (TargetView, erro
 		return s.audit(ctx, tx, user, "exposure.target_add", value, "public IP, typed in; not scanned until proved")
 	})
 	if err != nil {
-		if fromHost && !dupNow {
-			s.forgetDomain(ctx, value)
-		}
 		return TargetView{}, fmt.Errorf("exposure: adding public IP: %w", err)
 	}
 	return s.Target(ctx, id)
@@ -640,16 +560,10 @@ func (s *Service) addDomain(ctx context.Context, user, raw string, scope ScopeMo
 	if err := addChecks(ctx, s.cfg.DB.Reader(), value); err != nil {
 		return TargetView{}, fmt.Errorf("exposure: adding domain: %w", err)
 	}
-	token, fromHost, err := s.domainToken(ctx, value)
-	if err != nil {
-		return TargetView{}, fmt.Errorf("exposure: adding domain: %w", err)
-	}
+	token := newToken()
 	var id string
-	dupNow := false
 	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
 		if err := addChecks(ctx, tx, value); err != nil {
-			var ae *APIError
-			dupNow = errors.As(err, &ae) && ae.Code == "duplicate"
 			return err
 		}
 		id = store.NewID("xt")
@@ -665,9 +579,6 @@ func (s *Service) addDomain(ctx context.Context, user, raw string, scope ScopeMo
 		return s.audit(ctx, tx, user, "exposure.target_add", value, "scope "+string(cmp.Or(scope, ScopeAll)))
 	})
 	if err != nil {
-		if fromHost && !dupNow { // a failed add never takes a slot (a target added meanwhile keeps its own)
-			s.forgetDomain(ctx, value)
-		}
 		return TargetView{}, fmt.Errorf("exposure: adding domain: %w", err)
 	}
 	s.coverAdded(ctx, user, id, value)
@@ -704,9 +615,6 @@ func (s *Service) Delete(ctx context.Context, user, id string) error {
 // INV-14): detection never adds it again and nothing scans it, until somebody restores it. Only an IP can be ignored; a
 // full list (MaxIgnored) refuses. Both changes are audited as the person.
 func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) error {
-	var kind Kind
-	var value string
-	typed := false
 	if runID, ok := s.activeRun(ctx, id); ok && s.cfg.Runs != nil { // its scan, queued or running, ends with it
 		if err := s.cfg.Runs.Stop(ctx, runID, user, "the target was deleted"); err != nil && !errors.Is(err, corerun.ErrEnded) {
 			s.cfg.Log.WarnContext(ctx, "exposure: stopping the scan of a deleted target", "error", err)
@@ -717,7 +625,6 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 		if err != nil {
 			return err
 		}
-		kind, value, typed = t.Kind, t.Value, t.Typed
 		if ignore {
 			if t.Kind != KindIP {
 				return ErrOnlyIPCanBeIgnored
@@ -754,14 +661,6 @@ func (s *Service) Remove(ctx context.Context, user, id string, ignore bool) erro
 	})
 	if err != nil {
 		return fmt.Errorf("exposure: deleting target: %w", err)
-	}
-	if kind == KindDomain || typed { // the deleted domain's (or typed IP's) fence slot goes back to the host
-		if typed {
-			s.liveMu.Lock()
-			delete(s.ipListed, value)
-			s.liveMu.Unlock()
-		}
-		s.forgetDomain(ctx, value)
 	}
 	return nil
 }

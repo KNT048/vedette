@@ -159,7 +159,7 @@ func holdExternal(t *testing.T, d *driven, report *progress.Update) (release fun
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, _ = d.svc.ScanExternal(ctx, boxIP, nmapargv.External, &ownFence{ok: []netip.Addr{boxIP}})
+		_, _ = d.svc.ScanExternal(ctx, boxIP, nmapargv.External)
 	}()
 	select {
 	case <-in:

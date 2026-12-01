@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -28,17 +27,6 @@ func fullJobOf(cves ...string) exposure.TemplateJob {
 		Depth: exposure.DepthFull, Service: "http", Product: "Apache httpd", CPE: "cpe:/a:apache:http_server:2.4.49"}
 }
 
-// modes answers ModeNow from a list, one per call (the last repeats), and counts the calls.
-type modes struct {
-	list  []exposure.ScanMode
-	calls int
-}
-
-func (m *modes) now(context.Context, string, string) (exposure.ScanMode, error) {
-	m.calls++
-	return m.list[min(m.calls, len(m.list))-1], nil
-}
-
 // Tech first, then what it found: the first runs hold only technologies templates; a match of nginx-version (and the -sV product
 // apache) bring in the nginx and apache templates, the generic ones (git-config) and the KEV template of the port's CVE; every run
 // is full at 20 a second, at most 200 templates, logged before it is sent, and no technologies template runs twice.
@@ -48,16 +36,14 @@ func TestExposureFullTechTagsChooseTheTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 		var o nucleiout.Outcome
 		for _, id := range r.Templates {
 			o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443", Matched: id == "nginx-version" || id == "git-config", MatcherName: "nginx"})
 		}
 		return o
 	}}
-	m := &modes{list: []exposure.ScanMode{{Full: true}}}
 	a := f.scanner()
-	a.mode = m.now
 	got, err := a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")})
 	if err != nil {
 		t.Fatal(err)
@@ -101,14 +87,11 @@ func TestExposureFullTechTagsChooseTheTemplates(t *testing.T) {
 	if nginx == 0 || apache == 0 || len(sawTech) < 800 {
 		t.Errorf("nginx %d, apache %d templates chosen after %d technologies templates", nginx, apache, len(sawTech))
 	}
-	// each run: ModeNow, then the gate, then its probe rows, then the job
+	// each run: its probe rows, then the job
 	for i, e := range f.events {
-		if strings.HasPrefix(e, "run ") && (i < 2 || f.events[i-1] != "log"+strings.TrimPrefix(e, "run") || f.events[i-2] != "gate") {
-			t.Fatalf("event %d %.60q is not after its gate and its probe rows", i, e)
+		if strings.HasPrefix(e, "run ") && (i < 1 || f.events[i-1] != "log"+strings.TrimPrefix(e, "run")) {
+			t.Fatalf("event %d %.60q is not after its probe rows", i, e)
 		}
-	}
-	if m.calls != len(f.reqs)+1 {
-		t.Errorf("ModeNow read %d times for %d runs", m.calls, len(f.reqs))
 	}
 	var deep exposure.TemplateResult
 	for _, r := range got.Results {
@@ -136,29 +119,7 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// The terms withdrawn before the first run: nothing deep is logged or sent; the read-only KEV checks of a target without terms run
-// instead (review r1 L3), and a line says so. Withdrawn between two runs: the runs before are kept and the page says why the rest
-// was not sent.
-func TestExposureFullModeNowNotFullSendsNothing(t *testing.T) {
-	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
-	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{{}}}).now
-	got, err := a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf("CVE-2018-13379")})
-	if err != nil || len(f.reqs) != 1 || f.reqs[0].Depth != "" || f.reqs[0].Rate != nucleiargv.OwnIPRate || !slices.Equal(f.reqs[0].Templates, []string{"CVE-2018-13379"}) ||
-		len(got.NotChecked) == 0 || !strings.Contains(got.NotChecked[0], templatesNotFull) {
-		t.Fatalf("err %v, requests %+v, notes %q", err, f.reqs, got.NotChecked)
-	}
-	f2 := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
-	a = f2.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{{Full: true}, {Full: true}, {}}}).now
-	got, err = a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf()})
-	if err != nil || len(f2.reqs) != 1 || len(got.Sent) != len(f2.reqs[0].Templates) || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0], templatesNotFull) {
-		t.Fatalf("got %+v, %d runs, %v", got.NotChecked, len(f2.reqs), err)
-	}
-}
-
-// The tick taken back during the scan: no disruptive template and no disruptive job from then on; with the tick, they run.
+// With the tick, disruptive templates and jobs run.
 func TestExposureFullDisruptiveOnlyWhileTicked(t *testing.T) {
 	t.Parallel()
 	ix, err := nucleipack.Index()
@@ -182,23 +143,13 @@ func TestExposureFullDisruptiveOnlyWhileTicked(t *testing.T) {
 		}
 		return o
 	}
-	ticked := &templatesFake{gateOK: true, answer: answer}
+	ticked := &templatesFake{answer: answer}
 	a := ticked.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 	if _, err := a.ScanTemplates(t.Context(), fullTarget(true), ownPublicIP, []exposure.TemplateJob{fullJobOf()}); err != nil {
 		t.Fatal(err)
 	}
 	if j, n := disruptive(ticked.reqs); j == 0 || n == 0 {
 		t.Fatalf("with the tick: %d disruptive jobs, %d disruptive templates (wordpress-detect and the -sV product apache bring in their default logins)", j, n)
-	}
-	dropped := &templatesFake{gateOK: true, answer: answer}
-	a = dropped.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups, {Full: true}}}).now
-	if _, err := a.ScanTemplates(t.Context(), fullTarget(true), ownPublicIP, []exposure.TemplateJob{fullJobOf()}); err != nil {
-		t.Fatal(err)
-	}
-	if j, n := disruptive(dropped.reqs); j != 0 || n != 0 {
-		t.Fatalf("tick taken back: %d disruptive jobs, %d disruptive templates", j, n)
 	}
 }
 
@@ -210,9 +161,8 @@ func TestExposureFullOtherPortRunsItsNetworkTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
 	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{{Full: true}}}).now
 	j := fullJobOf()
 	j.Scheme, j.Service, j.Product, j.CPE = "", "ssl/imap", "Dovecot imapd", ""
 	if _, err := a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{j}); err != nil {
@@ -234,9 +184,8 @@ func TestExposureFullOtherPortRunsItsNetworkTemplates(t *testing.T) {
 // not run, in one "Not checked" line a port, and their probe rows say "Not run"; none reads "No match reported".
 func TestExposureFullSilentTemplatesAreNotRun(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome { return nucleiout.Outcome{} }}
 	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{{Full: true}}}).now
 	got, err := a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, []exposure.TemplateJob{fullJobOf()})
 	n := 0
 	for _, r := range f.reqs {

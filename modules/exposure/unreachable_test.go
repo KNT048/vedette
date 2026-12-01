@@ -94,7 +94,10 @@ func TestClass_EveryScanResultWriterKeepsTheLastResultWhenNothingWasReached(t *t
 		make func(e *env) string
 	}
 	ipTarget := func(e *env) string { return e.committedIP(ipA).ID }
-	domainTarget := func(e *env) string { return e.committedDomain().ID }
+	domainTarget := func(e *env) string {
+		e.svc.cfg.Services = &deepSeams{none: true} // a domain's scan is a deep scan: its addresses are identified too
+		return e.committedDomain().ID
+	}
 	scanNow := func(e *env, id string) error {
 		_, err := e.svc.Scan(e.ctx(), "operator@acme.example", id)
 		return err
@@ -110,7 +113,7 @@ func TestClass_EveryScanResultWriterKeepsTheLastResultWhenNothingWasReached(t *t
 			return err
 		}
 		e.waitScan(runID)
-		if st, msg := e.runStatus(runID); st != "done" {
+		if st, msg := e.runStatus(runID); st != "done" && st != "partial" { // a domain's deep scan with no open port to identify ends partly done
 			return errors.New(msg)
 		}
 		return nil

@@ -33,11 +33,11 @@ func prefixes(t *testing.T, v ...string) []netip.Prefix {
 // INV-31: the shared speed only lowers the rate of the template jobs (and the probe log says the rate that was asked), never raises it.
 func TestContract_INV30_SharedSpeedLowersTheTemplateRate(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct{ ceiling, want int }{{2, 2}, {20, TemplateRPS}, {0, TemplateRPS}} {
+	for _, tc := range []struct{ ceiling, want int }{{2, 2}, {20, FullTemplateRPS}, {0, FullTemplateRPS}} {
 		e, f := tplEnv(t)
 		e.svc.cfg.Safety = &fakeSafety{s: Safety{RPS: tc.ceiling}}
 		e.scanIP(Content{})
-		if len(f.jobs) != 1 || f.jobs[0][0].RPS != tc.want {
+		if len(f.jobs) != 1 || f.jobs[0][0].RPS != tc.want || f.jobs[0][1].RPS != tc.want {
 			t.Fatalf("ceiling %d: jobs = %+v, want rate %d", tc.ceiling, f.jobs, tc.want)
 		}
 		if !strings.Contains(f.log.rows[0].Request, "at most "+strconv.Itoa(tc.want)+" requests a second") {
@@ -84,7 +84,6 @@ func TestContract_INV30_ExcludedIPIsNotScanned(t *testing.T) {
 func TestContract_INV30_DeepScanSkipsExcludedAddresses(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.svc.cfg.Safety = &fakeSafety{s: Safety{Exclusions: prefixes(t, ipB)}}
 	d.acceptTerms(d.dom.ID, false)
 	s := d.scan()

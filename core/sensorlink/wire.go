@@ -153,57 +153,13 @@ type ActiveHeartbeat struct {
 	// SNMP (protocol 5) says the worker runs snmp jobs. A worker of protocol 4 leaves it out: core then never sends it one,
 	// so the jobs reply such a worker gets keeps the shape of protocol 4.
 	SNMP bool `json:"snmp,omitempty"`
-	// DomainIP (protocol 5) says the worker runs domain_ip jobs (nmap's full shapes and nuclei at depth full
-	// on an address a name under a verified domain resolves to): it holds the box's fence key and checks the domain fence itself
-	// (core/domainfence). A worker without the key (a remote sensor, a container-only install, an older worker) leaves it out: core
-	// then never sends it one.
-	DomainIP bool `json:"domain_ip,omitempty"`
-	// TypedIP says the worker also checks the proof of a typed public IP in a domain_ip job (a job with DomainScope.Typed). A worker
-	// with DomainIP and without TypedIP never gets one.
-	TypedIP bool `json:"typed_ip,omitempty"`
-	// OwnProof says the worker takes core's ownership proof of the box's own public IP (Job.ProvenAt, NucleiJob.ProvenAt): an
-	// external nmap job or an own_ip nuclei job whose proof holds (egressip.ProofHolds) runs without a fresh sighting of the
-	// address. A worker that leaves it out gets no proof: core then sends the job as before and the worker's own sighting decides.
-	OwnProof bool `json:"own_proof,omitempty"`
-}
-
-// ScopeDomainIP is the scope of a domain_ip job: one public IPv4 target that is not the box's own egress, reached because a
-// name under a verified domain resolves to it; the job carries Domain and the worker checks the domain fence before the tool starts.
-const ScopeDomainIP = "domain_ip"
-
-// DomainScope is what a domain_ip job carries for the worker's fence (plan 2026-11-14 §5): the verified domain, the name under it that
-// resolved to the job's one target, and the box-bound token core got from vedette-host (exposure.token). The worker re-derives the
-// token from its own key; core's word is not trusted for it.
-type DomainScope struct {
-	Domain string `json:"domain"`
-	Name   string `json:"name"`
-	Token  string `json:"token"`
-	// ProofAt: the name above Domain where Domain's token sits (the zone apex or a parent name), checked there by the worker's fence;
-	// Name may then be any name under ProofAt, not only under Domain. Omitted when the record is on Domain. A worker that does not
-	// know the field, or this meaning of it, refuses the job as invalid_job (the check fails closed).
-	ProofAt string `json:"proof_at,omitempty"`
-	// Typed (protocol 5, heartbeat typed_ip): the job is for a public IP a person typed in, proved by its own token file or by reverse
-	// DNS instead of a domain's record. Domain and Name are then the IP literal and Token is the box-bound token of that literal; the
-	// worker checks the proof itself (core/domainfence). A worker that does not know the field refuses the job (invalid_job), and core
-	// sends it only to a worker whose heartbeat says typed_ip.
-	Typed *TypedScope `json:"typed,omitempty"`
-}
-
-// TypedScope is the proof of a typed IP a job carries: Method "file" (the token file served on the IP) or "ptr" (the IP's reverse DNS
-// name, proved by a domain of this box: its box-bound token and, when its record sits on a parent name, that name).
-type TypedScope struct {
-	Method       string `json:"method"`
-	PTRName      string `json:"ptr_name,omitempty"`
-	CoverDomain  string `json:"cover_domain,omitempty"`
-	CoverToken   string `json:"cover_token,omitempty"`
-	CoverProofAt string `json:"cover_proof_at,omitempty"`
 }
 
 // HeartbeatNmap says whether the worker can run nmap.
 type HeartbeatNmap struct {
 	Present bool   `json:"present"`
 	Version string `json:"version"`
-	// Full (protocol 5) says the worker runs the external_full and external_disruptive shapes, behind its own-IP fence. An
+	// Full (protocol 5) says the worker runs the external_full and external_disruptive shapes. An
 	// older worker leaves it out: core then never sends it one.
 	Full bool `json:"full,omitempty"`
 	// Ports (protocol 5) says the worker runs the port_versions shape, whose job carries its ports. An older worker leaves it
@@ -225,12 +181,12 @@ type HeartbeatNuclei struct {
 	Present bool          `json:"present"`
 	Version string        `json:"version"`
 	Pack    HeartbeatPack `json:"pack"`
-	// OwnIP (protocol 5) says the worker runs nuclei jobs of scope own_ip, with its own-IP fence. An older worker leaves it
+	// OwnIP (protocol 5) says the worker runs nuclei jobs of scope own_ip (one public target). An older worker leaves it
 	// out: core then never sends it one.
 	OwnIP bool `json:"own_ip,omitempty"`
 
-	// protocol 5 before its first release: Full says the worker runs nuclei jobs of depth full (the deep scan of the
-	// box's own public IP, with the own-IP fence and the pack's sets). An older worker leaves it out: core then never sends it one.
+	// protocol 5 before its first release: Full says the worker runs nuclei jobs of depth full (the deep scan of a
+	// public IP, with the pack's sets). An older worker leaves it out: core then never sends it one.
 	Full bool `json:"full,omitempty"`
 }
 
@@ -267,10 +223,8 @@ type Job struct {
 	Shape   string   // nmap
 	Rate    int      // nmap
 	Targets []string // nmap
-	// Scope and Domain (protocol 5): an nmap job of a full shape with Scope ScopeDomainIP carries Domain (its one target is the
-	// address); "" and nil on every other nmap job, which keeps the shape an older worker knows.
-	Scope  string
-	Domain *DomainScope
+	// Scope is "" on every nmap job (no scope is defined for nmap); a job that carries one is refused.
+	Scope string
 	// Ports (protocol 5) are the ports of a port_versions job (1..20, ascending), sent only to a worker whose heartbeat says
 	// nmap.ports, and of an external -sV batch (1..40, ascending, with HostTimeoutS); nil on every other nmap job, which keeps the
 	// shape an older worker knows. A worker from before the external discovery runs its own earlier line for the discovery job,
@@ -281,10 +235,6 @@ type Job struct {
 	// this field decodes jobs strictly and fails its whole poll on it, so the batch job expires unread (ErrWorkerLost) and the
 	// service step keeps the batches that finished; only while the box updates.
 	HostTimeoutS int
-	// ProvenAt is, on an nmap job of an external shape (external, external_full, external_disruptive; never domain_ip), the latest
-	// sighting of its one target as the box's own public IP, from which the address stays proven for egressip.ProofValid. Core
-	// sends it only to a worker whose heartbeat says own_proof; nil on every other job, which keeps the shape an older worker knows.
-	ProvenAt *time.Time
 	// Narrow (protocol 5) is a target's deep-scan settings on an nmap job of an external shape: the groups its full shape may run and
 	// the ports it skips (nmapargv.Narrow); the worker builds the line with nmapargv.BuildNarrow. nil is every group and no port
 	// skipped, the line of before; core sends it only to a worker whose heartbeat says nmap.narrow.
@@ -460,8 +410,8 @@ func checkSNMPCredential(c SNMPCredential) error {
 
 // NucleiJob is what a nuclei run is made of: template ids, never paths; the worker maps them
 // through the index of the pack named here. Scope (protocol 5) is "" or "lan" (private targets, the scan module) or
-// "own_ip" (one public target, the box's own IP, for exposure: the worker checks by itself that the box goes out through it
-// before nuclei starts). Core leaves it out of a LAN job, so an older worker gets the shape it knows.
+// "own_ip" (one public target of exposure: core decided when the scan started that it may be scanned; the worker checks only the
+// grammar and the pack). Core leaves it out of a LAN job, so an older worker gets the shape it knows.
 type NucleiJob struct {
 	Pack          JobPack        `json:"pack"`
 	Templates     []string       `json:"templates"`
@@ -477,11 +427,6 @@ type NucleiJob struct {
 	// if it did, strict decoding refuses it and nothing runs.
 	Depth      string `json:"depth,omitempty"`
 	Disruptive bool   `json:"disruptive,omitempty"`
-	// Domain: the fence fields of a job of scope domain_ip (depth full only); nil on every other job.
-	Domain *DomainScope `json:"domain,omitempty"`
-	// ProvenAt: on a job of scope own_ip, the latest sighting of its one target as the box's own public IP (Job.ProvenAt); sent only
-	// to a worker whose heartbeat says own_proof, nil on every other job.
-	ProvenAt *time.Time `json:"proven_at,omitempty"`
 }
 
 // JobPack names the pack a job was planned against.
@@ -498,18 +443,16 @@ type NucleiTarget struct {
 }
 
 type nmapWire struct {
-	ID       string       `json:"id"`
-	Kind     string       `json:"kind,omitempty"`
-	Shape    string       `json:"shape"`
-	Rate     int          `json:"rate"`
-	Targets  []string     `json:"targets"`
-	TimeoutS int          `json:"timeout_s"`
-	Scope    string       `json:"scope,omitempty"`
-	Domain   *DomainScope `json:"domain,omitempty"`
-	Ports    []int        `json:"ports,omitempty"`
-	HostS    int          `json:"host_timeout_s,omitempty"`
-	ProvenAt *time.Time   `json:"proven_at,omitempty"`
-	Narrow   *NmapNarrow  `json:"narrow,omitempty"`
+	ID       string      `json:"id"`
+	Kind     string      `json:"kind,omitempty"`
+	Shape    string      `json:"shape"`
+	Rate     int         `json:"rate"`
+	Targets  []string    `json:"targets"`
+	TimeoutS int         `json:"timeout_s"`
+	Scope    string      `json:"scope,omitempty"`
+	Ports    []int       `json:"ports,omitempty"`
+	HostS    int         `json:"host_timeout_s,omitempty"`
+	Narrow   *NmapNarrow `json:"narrow,omitempty"`
 }
 
 type nucleiWire struct {
@@ -530,7 +473,7 @@ type snmpWire struct {
 func (j Job) MarshalJSON() ([]byte, error) {
 	switch j.Kind {
 	case "", KindNmap:
-		return json.Marshal(nmapWire{ID: j.ID, Kind: j.Kind, Shape: j.Shape, Rate: j.Rate, Targets: j.Targets, TimeoutS: j.TimeoutS, Scope: j.Scope, Domain: j.Domain, Ports: j.Ports, HostS: j.HostTimeoutS, ProvenAt: j.ProvenAt, Narrow: j.Narrow})
+		return json.Marshal(nmapWire{ID: j.ID, Kind: j.Kind, Shape: j.Shape, Rate: j.Rate, Targets: j.Targets, TimeoutS: j.TimeoutS, Scope: j.Scope, Ports: j.Ports, HostS: j.HostTimeoutS, Narrow: j.Narrow})
 	case KindNuclei:
 		if j.Nuclei == nil {
 			return nil, errors.New("sensorlink: a nuclei job without its fields")
@@ -569,7 +512,7 @@ func (j *Job) UnmarshalJSON(raw []byte) error {
 		if err := strict(&w); err != nil {
 			return err
 		}
-		*j = Job{ID: w.ID, Kind: w.Kind, Shape: w.Shape, Rate: w.Rate, Targets: w.Targets, TimeoutS: w.TimeoutS, Scope: w.Scope, Domain: w.Domain, Ports: w.Ports, HostTimeoutS: w.HostS, ProvenAt: w.ProvenAt, Narrow: w.Narrow}
+		*j = Job{ID: w.ID, Kind: w.Kind, Shape: w.Shape, Rate: w.Rate, Targets: w.Targets, TimeoutS: w.TimeoutS, Scope: w.Scope, Ports: w.Ports, HostTimeoutS: w.HostS, Narrow: w.Narrow}
 	case KindNuclei:
 		var w nucleiWire
 		if err := strict(&w); err != nil {
@@ -663,9 +606,7 @@ var (
 	nmapVerRE  = regexp.MustCompile(`^[0-9A-Za-z._+-]{0,32}$`)
 	hostPortRE = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){3}:[0-9]{1,5}$`)
 	etagRE     = regexp.MustCompile(`^"[A-Za-z0-9._:-]{1,64}"$`)
-	resultCode = map[string]bool{"": true, "invalid_job": true, "busy": true, "nmap_missing": true, "nuclei_missing": true, "pack_mismatch": true, "pack_invalid": true, "exec_failed": true, "deadline": true, "cancelled": true, "not_own_ip": true, "egress_unverified": true,
-		// The refusals of the domain fence (core/domainfence.Reasons; invalid_job is above)
-		"token_foreign": true, "target_not_owned": true, "name_moved": true, "ownership_unchecked": true, "cname_outside": true}
+	resultCode = map[string]bool{"": true, "invalid_job": true, "busy": true, "nmap_missing": true, "nuclei_missing": true, "pack_mismatch": true, "pack_invalid": true, "exec_failed": true, "deadline": true, "cancelled": true}
 	resultStat = map[string]bool{"done": true, "failed": true, "stopped": true, "refused": true}
 )
 

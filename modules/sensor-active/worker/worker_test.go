@@ -183,34 +183,6 @@ func (c *fakeCore) next(t *testing.T) result {
 	}
 }
 
-// tick sends one re-check tick to the watcher of the running job. It never blocks for good: a job that ended first (its result is
-// posted, and nothing reads ticks any more) or a watcher that does not take the tick fails the test with what happened.
-func (c *fakeCore) tick(t *testing.T, ticks chan<- time.Time) {
-	t.Helper()
-	select {
-	case ticks <- time.Time{}:
-	case r := <-c.results:
-		t.Fatalf("the job ended before the re-check's tick was taken: %+v", r.res)
-	case <-time.After(45 * time.Second):
-		t.Fatal("no watcher took the re-check's tick")
-	}
-}
-
-// tickOrResult is tick for a re-check that the previous one may have made needless: the job may already have ended (ended, with its
-// result) instead of taking the tick.
-func (c *fakeCore) tickOrResult(t *testing.T, ticks chan<- time.Time) (r result, ended bool) {
-	t.Helper()
-	select {
-	case ticks <- time.Time{}:
-		return result{}, false
-	case r := <-c.results:
-		return r, true
-	case <-time.After(45 * time.Second):
-		t.Fatal("no watcher took the re-check's tick and no result came")
-		return result{}, false
-	}
-}
-
 // noResult asserts that nothing is posted for a while.
 func (c *fakeCore) noResult(t *testing.T, d time.Duration) {
 	t.Helper()

@@ -3,7 +3,6 @@ package exposure
 import (
 	"context"
 	"fmt"
-	"net/netip"
 	"slices"
 	"strings"
 	"testing"
@@ -85,37 +84,30 @@ func (e *env) runStep(name string) (corerun.Step, string) {
 	return corerun.Step{}, ""
 }
 
-// Only a person's scan of a target whose testing terms are accepted runs the active scan, after the passive one, on the pages the
-// passive scan read; each page is in the probe log before ZAP attacks it. A scan without the terms has no active pass.
+// A person's scan of a proven target runs the active scan, after the passive one, on the pages the passive scan read; each page is in
+// the probe log before ZAP attacks it.
 func TestZapActive_OnlyInAPersonsScanNow(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	w := e.wireActive(emptyReport)
-	s := e.scanIP(Content{}) // no terms: the surface scan
-	if len(w.calls) != 0 || len(w.asked) != 3 {
-		t.Fatalf("without the terms: %d active calls, %d passive", len(w.calls), len(w.asked))
-	}
-	if lineWith(notChecked(s), "Active web") {
-		t.Fatalf("a surface scan speaks of the active scan: %q", notChecked(s))
-	}
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, true)
 	e.advance(ScanEvery)
 	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", id); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(w.urls, w.asked[3:]) {
-		t.Fatalf("active on %q, passive on %q", w.urls, w.asked[3:])
+	if !slices.Equal(w.urls, w.asked[:3]) {
+		t.Fatalf("active on %q, passive on %q", w.urls, w.asked[:3])
 	}
 	for i, n := range w.logRows {
-		if n != 6+i+1 { // 3 + 3 passive rows, then this page's active row
+		if n != 3+i+1 { // 3 passive rows, then this page's active row
 			t.Fatalf("probe log rows at the active calls: %v", w.logRows)
 		}
 	}
 	if !strings.HasPrefix(w.log.rows[len(w.log.rows)-1].Tool, "ZAP active scan") {
 		t.Fatalf("probe row: %+v", w.log.rows[len(w.log.rows)-1])
 	}
-	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Done || note != "ZAP attacked 3 of 3 pages with the disruptive rules on the box's own IP, 0 alerts." {
+	if st, note := e.runStep(stepNameZAPAct); st.Status != corerun.Done || note != "ZAP attacked 3 of 3 pages with the disruptive rules, 0 alerts." {
 		t.Fatalf("the active step: %s %q", st.Status, note)
 	}
 }
@@ -146,16 +138,14 @@ func TestZapActive_ScheduledScanIsPassiveOnly(t *testing.T) {
 	}
 }
 
-// The disruptive rules go only to the box's own proven IP, in a person's scan whose mode allows the disruptive checks: not behind
-// carrier-grade NAT, and not on an acceptance without them.
-func TestZapActive_DisruptiveRulesOnlyOnAProvenOwnIP(t *testing.T) {
+// The disruptive rules go to every page of a person's scan whose mode allows the disruptive checks, and to none when the target's
+// settings turn the disruptive groups off.
+func TestZapActive_DisruptiveRulesFollowTheMode(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	w := e.wireActive(emptyReport)
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, true)
-	gw := &fakeGateway{g: GatewayDevice{IP: netip.MustParseAddr("192.0.2.1")}}
-	e.svc.cfg.Gateway = gw
 	scan := func() []bool {
 		w.calls = nil
 		e.advance(ScanEvery)
@@ -172,21 +162,16 @@ func TestZapActive_DisruptiveRulesOnlyOnAProvenOwnIP(t *testing.T) {
 		return out
 	}
 	if got := scan(); !slices.Equal(got, []bool{true, true, true}) {
-		t.Fatalf("own IP: %v", got)
+		t.Fatalf("every group on: %v", got)
 	}
-	gw.g = GatewayDevice{IP: netip.MustParseAddr("100.64.0.1")}
+	e.acceptTerms(id, false) // the deep scan with no disruptive group
 	if got := scan(); !slices.Equal(got, []bool{false, false, false}) {
-		t.Fatalf("behind carrier-grade NAT: %v", got)
-	}
-	gw.g = GatewayDevice{IP: netip.MustParseAddr("192.0.2.1")}
-	e.acceptTerms(id, false) // an older acceptance without the disruptive checks
-	if got := scan(); !slices.Equal(got, []bool{false, false, false}) {
-		t.Fatalf("terms without the disruptive checks: %v", got)
+		t.Fatalf("disruptive groups off: %v", got)
 	}
 }
 
-// A domain's pages on a CDN or hosting address get the active scan without the disruptive rules, and the scan says so.
-func TestZapActive_CDNAddressGetsActiveWithoutDisruptive(t *testing.T) {
+// A domain's pages get the active scan with the disruptive rules the run allows, at any address.
+func TestZapActive_ADomainsPagesGetTheDisruptiveRules(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	w := e.wireActive(emptyReport)
@@ -204,11 +189,11 @@ func TestZapActive_CDNAddressGetsActiveWithoutDisruptive(t *testing.T) {
 		t.Fatalf("active calls: %q (passive %q), not checked %q", w.urls, w.asked, notChecked(s))
 	}
 	for _, c := range w.calls {
-		if !c.Mode.Full || c.Mode.Disruptive {
+		if !c.Mode.Full || !c.Mode.Disruptive {
 			t.Fatalf("a domain's page: %+v", c.Mode)
 		}
 	}
-	if !lineWith(notChecked(s), "ran without its disruptive rules") {
+	if lineWith(notChecked(s), "ran without its disruptive rules") {
 		t.Fatalf("not checked: %q", notChecked(s))
 	}
 }
@@ -292,7 +277,7 @@ func TestZapActive_CutShortAndTheRunLimit(t *testing.T) {
 		t.Fatalf("findings %d, not checked %q", n, notChecked(s))
 	}
 	st, note := e.runStep(stepNameZAPAct)
-	if st.Status != corerun.Partial || !strings.HasPrefix(note, "ZAP attacked 2 of 3 pages with the disruptive rules on the box's own IP, 4 alerts. Cut short at its time limit (12 minutes) on ") ||
+	if st.Status != corerun.Partial || !strings.HasPrefix(note, "ZAP attacked 2 of 3 pages with the disruptive rules, 4 alerts. Cut short at its time limit (12 minutes) on ") ||
 		!strings.HasSuffix(note, "1 page not attacked.") {
 		t.Fatalf("the active step: %s %q", st.Status, note)
 	}
@@ -346,8 +331,6 @@ func TestZapActive_APassWithoutTheDisruptiveRulesClosesNoIssueOfThem(t *testing.
 	w := e.wireActive(persistentXSSReport)
 	id := e.committedIP(ipA).ID
 	e.acceptTerms(id, true)
-	gw := &fakeGateway{g: GatewayDevice{IP: netip.MustParseAddr("192.0.2.1")}}
-	e.svc.cfg.Gateway = gw
 	open := func(plugin string) int {
 		return e.count(`SELECT count(*) FROM exp_issue WHERE engine = 'zap' AND key LIKE '` + plugin + `@%' AND state = 'open'`)
 	}
@@ -381,15 +364,15 @@ func TestZapActive_APassWithoutTheDisruptiveRulesClosesNoIssueOfThem(t *testing.
 	if flagged != 3 {
 		t.Fatalf("%d issues say detail.zap.disruptive in the API, want 3", flagged)
 	}
-	// The gateway moved behind carrier-grade NAT: the next person's scan runs the active pass without the disruptive rules.
-	gw.g = GatewayDevice{IP: netip.MustParseAddr("100.64.0.1")}
+	// The target's settings turn the disruptive groups off: the next person's scan runs the active pass without the disruptive rules.
+	e.acceptTerms(id, false)
 	w.active = emptyReport
 	e.advance(ScanEvery)
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
 		t.Fatal(err)
 	}
 	if c := w.calls[len(w.calls)-1]; c.Mode.Disruptive {
-		t.Fatal("the pass behind carrier-grade NAT ran the disruptive rules")
+		t.Fatal("the pass with the disruptive groups off ran the disruptive rules")
 	}
 	if open("40014") != 3 {
 		t.Fatalf("a pass without the disruptive rules closed %d issues of a disruptive rule", 3-open("40014"))
@@ -397,8 +380,8 @@ func TestZapActive_APassWithoutTheDisruptiveRulesClosesNoIssueOfThem(t *testing.
 	if open("40012") != 0 {
 		t.Fatalf("a pass that ran the rule did not close %d issues it no longer found", open("40012"))
 	}
-	// Back on the box's own line: a pass with the disruptive rules that no longer finds them closes them.
-	gw.g = GatewayDevice{IP: netip.MustParseAddr("192.0.2.1")}
+	// The groups back on: a pass with the disruptive rules that no longer finds them closes them.
+	e.acceptTerms(id, true)
 	e.advance(ScanEvery)
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
 		t.Fatal(err)

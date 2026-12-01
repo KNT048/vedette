@@ -12,9 +12,9 @@ export const BOX_EGRESS_IP_2 = '203.0.113.11'
 export interface Content { hosts: HostRow[]; ports: PortRow[]; admin_panels: AdminRow[]; certs: CertRow[]; services?: ServiceRow[]; web_findings?: WebFinding[]
   /** INV-25: Greenbone's results when it ran on this IP; greenboneNote: the "Not checked" line when it did not (default: it is off). */
   greenbone?: GreenboneResult[]; greenboneNote?: string
-  /** INV-23: the template rows of the scan (deep rows have a name and a severity: testing terms accepted). Default none. */
+  /** INV-23: the template rows of the scan (deep rows have a name and a severity: deep scan). Default none. */
   templates?: TemplateRow[]
-  /** The lines of a domain's deep scan (set by withDeep when its testing terms are accepted). */
+  /** The lines of a domain's deep scan (set by withDeep). */
   deep?: { checks: CheckRow[]; lines: NotCheckedRow[] } }
 /** txt_ok = the DNS TXT record is currently present (domains). expires_at = verified_at + 30 days (IPs; verified_at is the last time the box saw the IP). The scan module reads this shape. */
 export interface StoredTarget { id: string; kind: TargetKind; /** a public IP a person typed in (proved by a token file or reverse DNS), not one the box found */ typed?: boolean; value: string; token: string; method: Target['method']; verified_at: string | null; expires_at: string | null; txt_ok: boolean; checks: number; last_check: Target['last_check']; created_at: string; last_scan_at: string | null }
@@ -167,7 +167,7 @@ function surfaceNotChecked(hosts: HostRow[], deep = false): NotCheckedRow[] {
   const v6 = ips.filter((a) => a.family === 'ipv6').length
   const failed = hosts.filter((h) => h.lookup_failed).length
   return [
-    ...(byName > 0 && !deep ? [{ kind: 'by_name', text: `Names on public addresses that are not this box's (${plural(byName, 'name')}): checked by name on ports 80 and 443 only; accept this domain's testing terms (Ownership tab) for the deep scan of each address.` }] : []),
+    ...(byName > 0 && !deep ? [{ kind: 'by_name', text: `Names on public addresses that are not this box's (${plural(byName, 'name')}): checked by name on ports 80 and 443 only; a deep scan goes to each address.` }] : []),
     ...(v6 > 0 ? [{ kind: 'address_family', text: `IPv6 addresses (${v6} listed): IPv6 is not scanned yet.` }] : []),
     ...(failed > 0 ? [{ kind: 'lookup', text: `Names whose address lookup got no answer this time (${plural(failed, 'name')}): shown as the last scan found them.` }] : []),
   ]
@@ -290,9 +290,8 @@ export function makeSnapshot(id: string, at: string, c: Content, extraIp?: strin
 /** At most this many addresses of a domain's names get the deep scan in one run (modules/exposure/deep.go MaxDeepIPs). */
 export const MAX_DEEP_IPS = 3
 
-/** The mock's deep scan of a domain whose testing terms are accepted (modules/exposure/deep.go). The public IPv4 addresses of its
- * names in turn, the least recently scanned first, at most MAX_DEEP_IPS; the mock box has the domain fence, so every public address may
- * get it. Each scanned address answers nginx on 443; the others wait their turn and say so. */
+/** The mock's deep scan of a domain (modules/exposure/deep.go). The public IPv4 addresses of its
+ * names in turn, the least recently scanned first, at most MAX_DEEP_IPS; every public address may get it. Each scanned address answers nginx on 443; the others wait their turn and say so. */
 export function withDeep(c: Content, at: string, last: Record<string, string> = {}): Content {
   const names = new Map<string, string[]>()
   const priv = new Set<string>()
@@ -316,7 +315,7 @@ export function withDeep(c: Content, at: string, last: Record<string, string> = 
       state[ip] = { deep: 'scanned', last_deep: at }
       services.push(S(ip, 443, 'https', 'nginx', '1.24.0', 'cpe:/a:f5:nginx:1.24.0'))
       if (!ports.some((p) => p.ip === ip && p.port === 443)) ports.push(P(ip, 443, 'https', 'nginx 1.24.0'))
-      checks.push({ kind: 'deep', at, text: `${label(ip)}: deep scan at the testing terms depth (${c.hosts.some((h) => h.ips?.some((a) => a.ip === ip && a.class === 'box')) ? "this box's own verified IP" : `through the domain fence, name ${names.get(ip)![0]}`}).` })
+      checks.push({ kind: 'deep', at, text: `${label(ip)}: deep scan at the testing terms depth (${c.hosts.some((h) => h.ips?.some((a) => a.ip === ip && a.class === 'box')) ? "this box's own verified IP" : `name ${names.get(ip)![0]}`}).` })
       checks.push({ kind: 'services', at, text: `${label(ip)}: Service identification (nmap -sV) on 65535 TCP ports: 1 service identified.` })
       return
     }

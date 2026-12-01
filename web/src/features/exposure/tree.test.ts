@@ -3,8 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { sessionStore, usersStore } from '@/mocks/stores'
-import { Issue, NOTICE_VERSION, Scan, TargetNode, TargetTree, TERMS_KEPT_VERSIONS, TERMS_VERSION } from './contract'
-import { termsAcceptable } from './node'
+import { Issue, NOTICE_VERSION, Scan, TargetNode, TargetTree, TERMS_VERSION } from './contract'
 
 const USER = { admin: 'u-admin', operator: 'u-op', viewer: 'u-view' } as const
 async function call(method: string, path: string, body?: unknown, role: keyof typeof USER = 'admin') {
@@ -68,18 +67,11 @@ describe('exposure tree', () => {
     } finally { localStorage.removeItem('vedette-mock-egress') }
   })
 
-  it('an IP of the box last seen before its current address was first seen is replaced, until the box goes out through it again', async () => {
+  it('an IP of the box the box no longer goes out through stays proven until its 90 days run out', async () => {
     try {
-      expect(parsed(TargetNode, (await call('GET', '/exposure/tree/xt-14')).json).proof.replaced).toBeNull()
       localStorage.setItem('vedette-mock-egress', '198.51.100.9') // the provider gave the box a new address
       expect((await call('POST', '/exposure/box-ip/verify')).status).toBe(200)
-      const after = parsed(TargetNode, (await call('GET', '/exposure/tree/xt-14')).json)
-      expect(after.proof.replaced).toMatchObject({ by: '198.51.100.9' })
-      const fresh = (await tree()).find((n) => n.value === '198.51.100.9')!
-      expect(fresh.proof.replaced).toBeNull()
-      localStorage.setItem('vedette-mock-egress', '198.51.100.2') // seen again: not replaced any more
-      expect((await call('POST', '/exposure/box-ip/verify')).status).toBe(200)
-      expect(parsed(TargetNode, (await call('GET', '/exposure/tree/xt-14')).json).proof.replaced).toBeNull()
+      expect(parsed(TargetNode, (await call('GET', '/exposure/tree/xt-14')).json)).toMatchObject({ blocked: null, deep: true, proof: { state: 'proven' } })
     } finally { localStorage.removeItem('vedette-mock-egress') }
   })
 
@@ -104,28 +96,17 @@ describe('exposure tree', () => {
     expect((await call('POST', '/exposure/tree/xt-13/scan', {}, 'operator')).json).toMatchObject({ error: { code: 'commitment_required' } })
     const first = await call('POST', '/exposure/tree/xt-13/scan', { notice_version: NOTICE_VERSION })
     expect(first.status).toBe(202)
-    expect(parsed(Scan, first.json)).toMatchObject({ status: 'queued', mode: 'surface', trigger: 'manual' }) // the scan of xt-12 runs
+    expect(parsed(Scan, first.json)).toMatchObject({ status: 'queued', mode: 'deep', trigger: 'manual' }) // the scan of xt-12 runs
     const node = parsed(TargetNode, (await call('GET', '/exposure/tree/xt-13')).json)
     expect(node).toMatchObject({ blocked: null, commitment_notice: null, last_scan: { status: 'queued' } })
   })
 
-  it('one acceptance makes scans deep with the disruptive checks; withdrawing it makes them surface again', async () => {
-    withTwoStep()
-    const n = parsed(TargetNode, (await call('PUT', '/exposure/tree/xt-12/terms', { version: TERMS_VERSION })).json)
+  it('the testing terms are accepted by default: every node is deep, the text is sent,', async () => {
+    const n = parsed(TargetNode, (await call('GET', '/exposure/tree/xt-12')).json)
     expect(n.deep).toBe(true)
-    expect(n.terms).toMatchObject({ version: TERMS_VERSION, disruptive: true })
-    expect(n.terms?.text).toContain('git.example.com')
-    expect(n.terms?.text).toContain('\nDisruptive checks: ')
-    expect(parsed(TargetNode, (await call('DELETE', '/exposure/tree/xt-12/terms')).json).deep).toBe(false)
-  })
-
-  it('an acceptance of the earlier terms without their tick stays valid until accepted again', async () => {
-    withTwoStep()
-    const old = parsed(TargetNode, (await call('GET', '/exposure/tree/xt-11')).json)
-    expect(old).toMatchObject({ deep: true, terms: { version: TERMS_KEPT_VERSIONS[0], disruptive: false } })
-    expect((await call('PUT', '/exposure/tree/xt-11/terms', { version: TERMS_VERSION, disruptive: false })).status).toBe(409) // an older page, tick off
-    const again = parsed(TargetNode, (await call('PUT', '/exposure/tree/xt-11/terms', { version: TERMS_VERSION })).json)
-    expect(again).toMatchObject({ deep: true, terms: { version: TERMS_VERSION, disruptive: true } })
+    expect(n.terms_notice).toMatchObject({ version: TERMS_VERSION })
+    expect(n.terms_notice.text).toContain('git.example.com')
+    expect(n.terms_notice.text).toContain('\nDisruptive checks: ')
   })
 
   it('handles open issues with the shared resolutions and reopens handled ones', async () => {
@@ -144,10 +125,5 @@ describe('exposure tree', () => {
     expect((await call('POST', '/exposure/issues/reopen', { ids: ['xi-1', 'xi-2'] }, 'operator')).json).toEqual({ reopened: 1, skipped: 1 })
     expect((await issues()).find((i) => i.id === 'xi-1')).toMatchObject({ state: 'open', resolution: null, resolved_by: null })
     expect((await call('POST', '/exposure/issues/reopen', { ids: ['xi-1'] }, 'viewer')).status).toBe(403)
-  })
-  it('the testing terms can be accepted while the proof holds, the box\'s own IP it does not go out through now included', () => {
-    const at = (state: z.infer<typeof TargetNode>['proof']['state']) => termsAcceptable({ proof: { state } } as Pick<z.infer<typeof TargetNode>, 'proof'>)
-    expect(['proven', 'covered', 'not_current'].map((s) => at(s as never))).toEqual([true, true, true])
-    expect(['missing', 'expired'].map((s) => at(s as never))).toEqual([false, false])
   })
 })

@@ -56,6 +56,7 @@ func TestContract_INV1_AFailedTXTLookupWithin90DaysDoesNotBlockTheScan(t *testin
 	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", v.ID); err != nil || run.calls != 1 {
 		t.Fatalf("Scan now during a DNS fault: %v, runner calls %d", err, run.calls)
 	}
+	e.recheck(v.ID) // a person's check that finds nothing is the warning
 	warned(t, e.target(v.ID), "7 Feb 2027")
 	if n := e.node(v.ID); n.Proof.State != ProofProven || n.Blocked != nil || n.Proof.ExpiresAt == nil {
 		t.Fatalf("node: %+v blocked %v", n.Proof, n.Blocked)
@@ -77,6 +78,7 @@ func TestContract_INV1_ARecordThatIsGoneWithin90DaysIsAWarning(t *testing.T) {
 	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", v.ID); err != nil || run.calls != 1 {
 		t.Fatalf("%v, runner calls %d", err, run.calls)
 	}
+	e.recheck(v.ID)
 	warned(t, e.target(v.ID), "7 Feb 2027")
 }
 
@@ -96,8 +98,9 @@ func TestContract_INV4_ADomainProofThatDidNotPassFor90DaysExpiresAndAPassRenewsI
 	if run.calls != 0 || e.target(v.ID).Status != statusExpired {
 		t.Fatalf("runner calls %d, %+v", run.calls, e.target(v.ID))
 	}
-	// the record answers again: the check right before the scan is a new proof, for 90 days from now
+	// the record answers again: a check is a new proof, for 90 days from now
 	e.dnsFails(nil)
+	e.recheck(v.ID)
 	if ok, why := e.scannable(v.ID); !ok || why != "" {
 		t.Fatalf("the record is back: %v %q", ok, why)
 	}
@@ -111,6 +114,7 @@ func TestContract_INV4_EveryPassRenewsADomainFor90Days(t *testing.T) {
 	e := newEnv(t)
 	v := e.committedDomain()
 	e.advance(80 * 24 * time.Hour)
+	e.recheck(v.ID)
 	if ok, _ := e.scannable(v.ID); !ok {
 		t.Fatal("not scannable at 80 days")
 	}
@@ -141,7 +145,7 @@ func TestContract_INV4_TheBoxChecksADomainByItselfBeforeItsProofRunsOut(t *testi
 }
 
 // An office with two Internet lines: IP A is proved, then the box goes out through B. A stays scannable for 90 days from its last
-// sighting; the page says the box does not go out through it now.
+// sighting; the page still shows it proven.
 func TestContract_INV13_AnIPProvedWithin90DaysStaysScannableAfterTheBoxMoved(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -156,8 +160,8 @@ func TestContract_INV13_AnIPProvedWithin90DaysStaysScannableAfterTheBoxMoved(t *
 	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", a.ID); err != nil || run.calls != 1 {
 		t.Fatalf("Scan now of A: %v, runner calls %d", err, run.calls)
 	}
-	if n := e.node(a.ID); n.Proof.State != ProofNotCurrent || n.Blocked != nil {
-		t.Fatalf("the node says the box does not use it now, and does not block: %+v %v", n.Proof, n.Blocked)
+	if n := e.node(a.ID); n.Proof.State != ProofProven || n.Blocked != nil {
+		t.Fatalf("the node says it is proven, and does not block: %+v %v", n.Proof, n.Blocked)
 	}
 	if v := e.target(a.ID); !v.Scannable || v.BlockedReason != nil {
 		t.Fatalf("%+v", v)
@@ -187,6 +191,8 @@ func TestTypedIP_AProofNotFoundWithin90DaysIsAWarningAndTheScanGoesOn(t *testing
 	if code, err := w.scanErr(v.ID); err != nil || run.calls != 1 {
 		t.Fatalf("scan code %q (%v), runner calls %d", code, err, run.calls)
 	}
+	w.advance(DomainCheckEvery)
+	w.recheck(v.ID)
 	warned(t, w.target(v.ID), "7 Feb 2027")
 	if ok, why := w.scannable(v.ID); !ok || why != "" {
 		t.Fatalf("%v %q", ok, why)
@@ -276,13 +282,6 @@ func refusals(t *testing.T, e *env, id, ip string) (refused, asked int) {
 			t.Fatal(err)
 		}
 		ask(!yes)
-	} else {
-		st := ScanTarget{ID: id, Kind: KindDomain, Value: "acme.example", User: scanModule, Mode: ScanMode{Full: true}}
-		_, why, err := e.svc.deepGate(e.ctx(), st, netip.MustParseAddr(ipD), nil) // the deep part, right before each step
-		if err != nil {
-			t.Fatal(err)
-		}
-		ask(why == deepGone)
 	}
 	return refused, asked
 }

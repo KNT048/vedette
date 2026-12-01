@@ -16,7 +16,7 @@ import (
 )
 
 // The deep scan of a target whose testing terms were accepted (exposure ScanMode.Full). Every identified port
-// of the box's own public IP gets nuclei's own automatic scan (nuclei -as, docs.projectdiscovery.io/tools/nuclei/running "-as,
+// of a proven target's public address gets nuclei's own automatic scan (nuclei -as, docs.projectdiscovery.io/tools/nuclei/running "-as,
 // -automatic-scan: automatic web scan using wappalyzer technology detection to tags mapping"; nuclei v3.11.1
 // pkg/protocols/common/automaticscan runs the detection templates first and then the templates tagged with what they found), with
 // the pack's templates only:
@@ -29,14 +29,11 @@ import (
 //     and the TLS checks when nmap saw TLS.
 //
 // The disruptive set runs only while the mode is Disruptive. Before each run leaves core (at most nucleiargv.MaxFullTemplates
-// templates, the full shape of nucleiargv at nucleiargv.FullRate): exposure's ModeNow (the terms are read again, fail closed: no
-// longer Full = nothing deep is sent and a line says so; the tick taken back = no disruptive template), then the gate, then a probe
-// row per template (LEGAL §3), then the job. The worker checks the depth, the sets in its own index, each file and the own-IP fence
+// templates, the full shape of nucleiargv at nucleiargv.FullRate): the mode the scan started with (no deep template without accepted terms; no disruptive template unless the run allows them), then a probe
+// row per template (LEGAL §3), then the job. The worker checks the depth, the sets in its own index and each file
 // again.
 
 const (
-	// templatesNotFull is the reason when the terms were withdrawn (or are of an older version) during the scan.
-	templatesNotFull = "the testing terms of this target are no longer accepted, so no deep template was sent."
 	// fullCapped is the line of a web port whose selection was cut at exposure.FullTemplatesPerPort.
 	fullCapped = "Deep templates on port %d: %d of the templates chosen for what runs there were not sent, over the limit of %d a port."
 	// fullSlow and fullFailed are the lines of the runs that were not reported after earlier ones were kept.
@@ -70,14 +67,11 @@ func fullPorts(ip netip.Addr, jobs []exposure.TemplateJob, skip []int) []fullPor
 	return out
 }
 
-// errNotFull stops a full scan whose terms are no longer accepted.
-var errNotFull = &exposure.Unavailable{Reason: templatesNotFull}
-
 func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, jobs []exposure.TemplateJob) (exposure.TemplateScan, error) {
 	var out exposure.TemplateScan
 	products := pack.ProductTags(ix.Templates)
 	ports := fullPorts(ip, jobs, t.SkipPorts)
-	if l := groupsOffLine(t.Mode); l != "" && len(ports) > 0 && t.Domain == nil && !t.Typed { // where the disruptive checks could run at all
+	if l := groupsOffLine(t.Mode); l != "" && len(ports) > 0 { // where the disruptive checks could run at all
 		out.NotChecked = append(out.NotChecked, l)
 	}
 	bounds := make([]int64, len(ports))
@@ -94,8 +88,6 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 		}
 		var un *exposure.Unavailable
 		switch {
-		case len(out.Sent) == 0 && errors.Is(err, errNotFull) && ctx.Err() == nil && t.Domain == nil: // review r1 L3: withdrawn before anything deep went out
-			return a.baselineInstead(ctx, t, ip, ix, jobs)
 		case len(out.Sent) == 0 || errors.Is(ctx.Err(), context.Canceled): // nothing sent yet, or the scan was stopped: exposure says why
 			return exposure.TemplateScan{}, err
 		case ctx.Err() != nil: // the step's bound ran out: keep what earlier runs found
@@ -112,25 +104,6 @@ func (a exposureTemplateScan) scanFull(ctx context.Context, t exposure.ScanTarge
 		}
 		return out, nil // the ports after it are not sent (the page says so)
 	}
-	return out, nil
-}
-
-// baselineInstead is the scan of a target whose terms were withdrawn before the first deep run: the read-only KEV checks of a target
-// without terms, as the next scan would run them, with a line saying no deep template was sent. The ModeNow of the next runs
-// is not needed: the baseline is what every verified target gets, and scanBaseline still runs the gate before each run.
-func (a exposureTemplateScan) baselineInstead(ctx context.Context, t exposure.ScanTarget, ip netip.Addr, ix *pack.Index, jobs []exposure.TemplateJob) (exposure.TemplateScan, error) {
-	var base []exposure.TemplateJob
-	for _, j := range jobs {
-		if j.Depth == exposure.DepthFull && len(j.CVEs) > 0 {
-			j.Depth, j.RPS, j.Service, j.Product, j.CPE = "", min(j.RPS, exposure.TemplateRPS), "", "", "" // #850 review M1: a lower shared speed stays lower
-			base = append(base, j)
-		}
-	}
-	out, err := a.scanBaseline(ctx, t, ip, ix, base)
-	if err != nil {
-		return out, err
-	}
-	out.NotChecked = append([]string{"Deep templates did not run: " + templatesNotFull + " The safe checks for exploited vulnerabilities ran instead."}, out.NotChecked...)
 	return out, nil
 }
 
@@ -198,10 +171,7 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 	run := func(tmpls []pack.Template) (map[string][]string, error) { // template id -> matcher names of its matching lines
 		found := map[string][]string{}
 		for c := range slices.Chunk(tmpls, nucleiargv.MaxFullTemplates) {
-			m, err := a.modeNow(ctx, t)
-			if err != nil {
-				return nil, err
-			}
+			m := t.Mode
 			c = slices.DeleteFunc(slices.Clone(c), func(tp pack.Template) bool {
 				return sent[tp.ID] || !tp.RunsAt(true, m.Disruptive) || !groupAllows(m, tp) || templatePathOf(tp, t.SkipPaths) != tplPathRuns
 			})
@@ -209,7 +179,7 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 				continue
 			}
 			jctx, end := meter.s.Job(ctx)
-			res, o, quiet, err := a.send(jctx, t.User, ip, ix, templateRun{port: p.port, target: p.target, tmpls: c, full: true, disruptive: m.Disruptive, gentle: t.Gentle, domain: t.Domain})
+			res, o, quiet, err := a.send(jctx, ip, ix, templateRun{port: p.port, target: p.target, tmpls: c, full: true, disruptive: m.Disruptive, gentle: t.Gentle})
 			end(int64(len(c)))
 			if err != nil {
 				return nil, err
@@ -228,11 +198,8 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 		}
 		return found, nil
 	}
-	// what the mode allows is read again before each run (run); this first read only picks the candidates
-	m, err := a.modeNow(ctx, t)
-	if err != nil {
-		return err
-	}
+	// the mode the scan started with
+	m := t.Mode
 	var plan []pack.Template
 	f := tplFilter{m: m, paths: t.SkipPaths, left: map[string]tplPathVerdict{}} // the room of the port goes only to templates that may leave
 	if p.target.Scheme == "" {
@@ -251,7 +218,7 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 		}
 	}
 	bound = meter.reckon(bound, int64(handed+len(plan))) // the port's templates are chosen: its count is exact from here
-	_, err = run(plan)
+	_, err := run(plan)
 	if err == nil {
 		meter.reckon(bound, int64(handed)) // what was sent, the ones the mode no longer allowed left out
 	}
@@ -262,23 +229,6 @@ func (a exposureTemplateScan) fullPortScan(ctx context.Context, t exposure.ScanT
 		out.NotChecked = append(out.NotChecked, l)
 	}
 	return err
-}
-
-// modeNow is exposure's ModeNow, fail closed: an error stops the scan, and a target that is not Full any more is errNotFull.
-func (a exposureTemplateScan) modeNow(ctx context.Context, t exposure.ScanTarget) (exposure.ScanMode, error) {
-	if a.mode == nil {
-		return exposure.ScanMode{}, errNotFull
-	}
-	m, err := a.mode(ctx, t.User, t.ID)
-	switch {
-	case ctx.Err() != nil:
-		return exposure.ScanMode{}, ctx.Err()
-	case err != nil:
-		return exposure.ScanMode{}, fmt.Errorf("vedette: reading the testing terms of target %s: %w", t.ID, err)
-	case !m.Full:
-		return exposure.ScanMode{}, errNotFull
-	}
-	return m.And(t.Mode), nil // never more than the run started with, group by group
 }
 
 func filterTemplates(ix *pack.Index, keep func(pack.Template) bool) []pack.Template {

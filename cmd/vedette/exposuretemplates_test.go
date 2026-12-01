@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,26 +28,19 @@ import (
 // but not marked.
 
 type templatesFake struct {
-	events   []string // in order: gate, log <ids>, run <ids>, done <id=result...>
-	gateOK   bool
-	provenAt time.Time // the sighting the gate's yes rests on
-	logErr   error
-	runErr   error
-	runErrs  map[int]error // by call number, after runErr
-	block    int           // this call (1-based) waits for its context to end
-	answer   func(r sensoractive.NucleiRequest) nucleiout.Outcome
-	reqs     []sensoractive.NucleiRequest
-	actor    string
-	done     []scan.ExternalProbe // the rows of the last completing write
+	events  []string // in order: log <ids>, run <ids>, done <id=result...>
+	logErr  error
+	runErr  error
+	runErrs map[int]error // by call number, after runErr
+	block   int           // this call (1-based) waits for its context to end
+	answer  func(r sensoractive.NucleiRequest) nucleiout.Outcome
+	reqs    []sensoractive.NucleiRequest
+	done    []scan.ExternalProbe // the rows of the last completing write
 }
 
 func (f *templatesFake) scanner() exposureTemplateScan {
 	return exposureTemplateScan{
 		pack: nucleipack.Index,
-		gate: func(_ context.Context, actor string, _ netip.Addr) (time.Time, bool, error) {
-			f.events, f.actor = append(f.events, "gate"), actor
-			return f.provenAt, f.gateOK, nil
-		},
 		probes: func(_ context.Context, ps []scan.ExternalProbe) error {
 			if f.logErr != nil {
 				return f.logErr
@@ -105,7 +97,7 @@ func ownJob(cves ...string) exposure.TemplateJob {
 // public target, 5 a second, the pack's templates of the CVEs only), then the results with their CVE and the rows completed.
 func TestExposureTemplatesLogBeforeSendingAndMapResults(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{Results: []nucleiout.Result{
 			{Template: "CVE-2018-13379", Target: "8.8.8.8:18443", Matched: true},
 			{Template: "CVE-2019-19781", Target: "8.8.8.8:18443"},
@@ -116,9 +108,9 @@ func TestExposureTemplatesLogBeforeSendingAndMapResults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"gate", "log CVE-2018-13379 CVE-2019-19781", "run CVE-2018-13379 CVE-2019-19781", "done CVE-2018-13379=matched CVE-2019-19781=not_matched"}
-	if !slices.Equal(f.events, want) || f.actor != "u-admin" {
-		t.Fatalf("events %q actor %q", f.events, f.actor)
+	want := []string{"log CVE-2018-13379 CVE-2019-19781", "run CVE-2018-13379 CVE-2019-19781", "done CVE-2018-13379=matched CVE-2019-19781=not_matched"}
+	if !slices.Equal(f.events, want) {
+		t.Fatalf("events %q", f.events)
 	}
 	r := f.reqs[0]
 	if r.Scope != nucleiargv.ScopeOwnIP || r.Rate != nucleiargv.OwnIPRate || len(r.Targets) != 1 || r.Targets[0] != (nucleiargv.Target{Host: "8.8.8.8", Port: 18443, Scheme: "http"}) || r.PackSHA256 == "" {
@@ -146,7 +138,7 @@ func TestExposureTemplatesSilentTemplateIsNotRun(t *testing.T) {
 		{nil, true},
 		{[]nucleiout.HostError{{Target: "8.8.8.8:18443", Errors: 3, Unreachable: true}}, false},
 	} {
-		f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+		f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 			return nucleiout.Outcome{Results: []nucleiout.Result{{Template: "CVE-2018-13379", Target: "8.8.8.8:18443", Matched: true}}, HostErrors: tc.hostErrors}
 		}}
 		got, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{User: "u-admin"}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379", "CVE-2019-19781")})
@@ -168,35 +160,22 @@ func TestExposureTemplatesSilentTemplateIsNotRun(t *testing.T) {
 	}
 }
 
-// The gate says no right before the run: nothing is logged or sent, and the page says why.
-func TestExposureTemplatesGateRefusesBeforeAnything(t *testing.T) {
-	t.Parallel()
-	f := &templatesFake{gateOK: false}
-	_, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{User: "u"}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379")})
-	var un *exposure.Unavailable
-	if !errors.As(err, &un) || !strings.Contains(un.Reason, "no longer reaches the Internet through 8.8.8.8") || !slices.Equal(f.events, []string{"gate"}) {
-		t.Fatalf("%v %q", err, f.events)
-	}
-}
-
-// What the Dispatcher says becomes a sentence of the page; the worker's own-IP fence is told apart from an older worker.
+// What the Dispatcher says becomes a sentence of the page; a worker that refused is told apart from an older worker.
 func TestExposureTemplatesUnavailableReasons(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[error]string{
-		fmt.Errorf("%w (not_own_ip): %w", sensoractive.ErrWorkerRefused, sensoractive.ErrNotOwnIP):                "no longer reaches the Internet through 8.8.8.8",
-		fmt.Errorf("%w (egress_unverified): %w", sensoractive.ErrWorkerRefused, sensoractive.ErrEgressUnverified): "could not reach the public IP services",
 		sensoractive.ErrOwnIPUnsupported:      "older than the rest of Vedette and cannot run them",
 		sensoractive.ErrNucleiBusy:            "busy",
 		sensoractive.ErrScanWorkerUnavailable: "not available",
 		sensoractive.ErrPackMismatch:          "another template pack",
 	} {
-		f := &templatesFake{gateOK: true, runErr: in}
+		f := &templatesFake{runErr: in}
 		_, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379")})
 		var un *exposure.Unavailable
 		if !errors.As(err, &un) || !strings.Contains(un.Reason, want) {
 			t.Errorf("%v: %v", in, err)
 		}
-		// kf-scan item 5: the worker's refusal (its own-IP fence) completes the logged rows as refused; nothing was sent
+		// kf-scan item 5: the worker's refusal completes the logged rows as refused; nothing was sent
 		refused := errors.Is(in, sensoractive.ErrWorkerRefused)
 		if refused != (f.last() == "done CVE-2018-13379="+scan.ProbeRefused) {
 			t.Errorf("%v: rows %q", in, f.events)
@@ -208,7 +187,7 @@ func TestExposureTemplatesUnavailableReasons(t *testing.T) {
 // skipped ran (no match reported, never "not run"), and its probe row says why after its request text.
 func TestExposureTemplatesSkippedLinesAreNoted(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{Results: []nucleiout.Result{{Template: "CVE-2018-13379", Target: "8.8.8.8:18443"}},
 			Skipped: nucleiout.Skipped{Lines: 2, Templates: []string{"CVE-2019-19781"}, Template: "CVE-2019-19781", Host: "8.8.4.4", Port: "443"}}
 	}}
@@ -226,14 +205,14 @@ func TestExposureTemplatesSkippedLinesAreNoted(t *testing.T) {
 // does not mark own_ip, or that has none, is not sent at all, and the first gets its "not a read-only request" line.
 func TestExposureTemplatesOutcomes(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{HostErrors: []nucleiout.HostError{{Target: "8.8.8.8:18443", Errors: 3, Unreachable: true}}}
 	}}
 	got, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379")})
 	if err != nil || len(got.Results) != 1 || got.Results[0].Outcome != exposure.OutcomeError {
 		t.Fatalf("%+v %v", got, err)
 	}
-	f = &templatesFake{gateOK: true}
+	f = &templatesFake{}
 	got, err = f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2010-0738", "CVE-2001-0537", "CVE-2099-0001")})
 	if err != nil || len(got.Results)+len(got.Sent) != 0 || len(f.events) != 0 || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0], "CVE-2010-0738, CVE-2001-0537 on port") {
 		t.Fatalf("%+v %v %q", got, err, f.events)
@@ -281,8 +260,7 @@ func TestExposureTemplatesEndToEndWithAFakeWorker(t *testing.T) {
 			t.Fatal("no heartbeat from the fake worker")
 		}
 	}
-	g := &gateFor{ok: true}
-	got, err := exposureTemplatesFor(*s.d, g.gate, nil).ScanTemplates(t.Context(), exposure.ScanTarget{User: "ops@acme.example"}, ownPublicIP,
+	got, err := exposureTemplatesFor(*s.d).ScanTemplates(t.Context(), exposure.ScanTarget{User: "ops@acme.example"}, ownPublicIP,
 		[]exposure.TemplateJob{ownJob("CVE-2018-13379", "CVE-2019-19781")})
 	if err != nil {
 		t.Fatal(err)
@@ -299,8 +277,8 @@ func TestExposureTemplatesEndToEndWithAFakeWorker(t *testing.T) {
 	for _, r := range rows {
 		results[r.Template] = r.Result
 	}
-	if err != nil || results["CVE-2018-13379"] != "matched" || results["CVE-2019-19781"] != "not_matched" || len(g.actors) != 1 || g.actors[0] != "ops@acme.example" {
-		t.Fatalf("probe log %v %v, gate asked as %v", results, err, g.actors)
+	if err != nil || results["CVE-2018-13379"] != "matched" || results["CVE-2019-19781"] != "not_matched" {
+		t.Fatalf("probe log %v %v", results, err)
 	}
 }
 
@@ -314,7 +292,7 @@ func TestExposureTemplatesLaterRunsDoNotLoseEarlierResults(t *testing.T) {
 	jobs := []exposure.TemplateJob{ownJob("CVE-2018-13379"), ownJob("CVE-2019-19781")}
 	jobs[1].Port = 18444
 	synctest.Test(t, func(t *testing.T) {
-		f := &templatesFake{gateOK: true, answer: answer, block: 2}
+		f := &templatesFake{answer: answer, block: 2}
 		ctx, cancel := context.WithTimeout(t.Context(), exposure.TemplatesTimeout)
 		defer cancel()
 		got, err := f.scanner().ScanTemplates(ctx, exposure.ScanTarget{}, ownPublicIP, jobs)
@@ -323,13 +301,13 @@ func TestExposureTemplatesLaterRunsDoNotLoseEarlierResults(t *testing.T) {
 			t.Fatalf("timeout: %+v %v", got, err)
 		}
 	})
-	f := &templatesFake{gateOK: true, answer: answer, runErrs: map[int]error{2: sensoractive.ErrNucleiBusy}}
+	f := &templatesFake{answer: answer, runErrs: map[int]error{2: sensoractive.ErrNucleiBusy}}
 	got, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, jobs)
 	if err != nil || len(got.Results) != 1 || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0], "on port 18444 did not run: the scan container's nuclei was busy") {
 		t.Fatalf("failure: %+v %v", got, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	f = &templatesFake{gateOK: true, answer: answer, block: 2}
+	f = &templatesFake{answer: answer, block: 2}
 	go cancel()
 	if _, err := f.scanner().ScanTemplates(ctx, exposure.ScanTarget{}, ownPublicIP, jobs); !errors.Is(err, context.Canceled) {
 		t.Fatalf("stop: %v", err)
@@ -339,7 +317,7 @@ func TestExposureTemplatesLaterRunsDoNotLoseEarlierResults(t *testing.T) {
 // Review L5: the probe log cannot be written, so nothing is sent and the page says why.
 func TestExposureTemplatesNothingSentWithoutTheProbeLog(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, logErr: errors.New("disk full")}
+	f := &templatesFake{logErr: errors.New("disk full")}
 	_, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, []exposure.TemplateJob{ownJob("CVE-2018-13379")})
 	var un *exposure.Unavailable
 	if !errors.As(err, &un) || un.Reason != templatesNoLog || len(f.reqs) != 0 {
@@ -352,7 +330,7 @@ func TestExposureTemplatesNothingSentWithoutTheProbeLog(t *testing.T) {
 // the cap.
 func TestExposureTemplatesSkippedMatchIsInconclusive(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{Skipped: nucleiout.Skipped{Lines: 30, Matched: 1, MatchedTemplates: []string{"CVE-2018-13379"}, Templates: []string{"CVE-2018-13379"},
 			MoreTemplates: 1, Template: "CVE-2018-13379", Host: "(unreadable)"}}
 	}}
@@ -368,18 +346,13 @@ func TestExposureTemplatesSkippedMatchIsInconclusive(t *testing.T) {
 	}
 }
 
-// kf-scan item 5 (with #789 review r2 L-6): the rows of a job that never reached the target say refused: the worker's own-IP or
-// domain fence before nuclei started, an invalid job, no worker for domain_ip; a domain fence that stopped nuclei mid-run does not.
+// kf-scan item 5: the rows of a job that never reached the target say refused: the worker's refusal (an invalid job).
 func TestRefusedBeforeSending(t *testing.T) {
 	t.Parallel()
 	for err, want := range map[error]bool{
-		fmt.Errorf("%w (not_own_ip): %w", sensoractive.ErrWorkerRefused, sensoractive.ErrNotOwnIP): true,
-		fmt.Errorf("%w (invalid_job)", sensoractive.ErrWorkerRefused):                              true,
-		sensoractive.ErrDomainUnsupported:                                                          true,
-		&sensoractive.DomainRefusedError{Reason: "not_owned"}:                                      true,
-		&sensoractive.DomainRefusedError{Reason: "name_moved", MidRun: true}:                       false,
-		sensoractive.ErrNucleiBusy:                                                                 false,
-		errors.New("nuclei exited 1"):                                                              false,
+		fmt.Errorf("%w (invalid_job)", sensoractive.ErrWorkerRefused): true,
+		sensoractive.ErrNucleiBusy:                                    false,
+		errors.New("nuclei exited 1"):                                 false,
 	} {
 		if got := refusedBeforeSending(err); got != want {
 			t.Errorf("%v: %v, want %v", err, got, want)
@@ -404,28 +377,19 @@ func TestExposureTemplatesCoverOnlyWhatRan(t *testing.T) {
 	// (a)
 	jobs := []exposure.TemplateJob{ownJob("CVE-2018-13379"), ownJob("CVE-2019-19781")}
 	jobs[1].Port = 18444
-	f := &templatesFake{gateOK: true, answer: noMatch, runErrs: map[int]error{2: sensoractive.ErrNucleiBusy}}
+	f := &templatesFake{answer: noMatch, runErrs: map[int]error{2: sensoractive.ErrNucleiBusy}}
 	got, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, jobs)
 	if cov := exposure.TemplatesCovered(ownPublicIP, jobs, got); err != nil || !slices.Equal(cov, []string{own(18443) + "|CVE-2018-13379"}) {
 		t.Fatalf("(a) a later run that failed: covered %q, %v", cov, err)
 	}
 	// (b)
 	jobs = []exposure.TemplateJob{ownJob("CVE-2018-13379", "CVE-2019-19781")}
-	f = &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f = &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{Results: []nucleiout.Result{{Template: "CVE-2018-13379", Target: "8.8.8.8:18443", Error: "context deadline exceeded"}}}
 	}}
 	got, err = f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{}, ownPublicIP, jobs)
 	if cov := exposure.TemplatesCovered(ownPublicIP, jobs, got); err != nil || len(cov) != 0 {
 		t.Fatalf("(b) an error and a silent template: covered %q, %v", cov, err)
-	}
-	// (c)
-	jobs = []exposure.TemplateJob{fullJobOf("CVE-2018-13379")}
-	f = &templatesFake{gateOK: true, answer: noMatch}
-	a := f.scanner()
-	a.mode = (&modes{list: []exposure.ScanMode{{}}}).now
-	got, err = a.ScanTemplates(t.Context(), fullTarget(false), ownPublicIP, jobs)
-	if cov := exposure.TemplatesCovered(ownPublicIP, jobs, got); err != nil || !slices.Equal(cov, []string{own(18443) + "|CVE-2018-13379"}) {
-		t.Fatalf("(c) the safe checks instead of the deep templates: covered %q, %v", cov, err)
 	}
 }
 
@@ -434,7 +398,7 @@ func TestExposureTemplatesCoverOnlyWhatRan(t *testing.T) {
 func TestExposureTemplatesALineOfAnotherPortCoversNothing(t *testing.T) {
 	t.Parallel()
 	jobs := []exposure.TemplateJob{ownJob("CVE-2018-13379")}
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{Skipped: nucleiout.Skipped{Lines: 1, Templates: []string{"CVE-2018-13379"}, Template: "CVE-2018-13379", Host: "8.8.8.8", Port: "18444"}}
 	}}
 	got, err := f.scanner().ScanTemplates(t.Context(), exposure.ScanTarget{User: "u"}, ownPublicIP, jobs)
@@ -450,7 +414,7 @@ func TestExposureTemplatesALineOfAnotherPortCoversNothing(t *testing.T) {
 // so the run's probes can be listed.
 func TestExposureTemplatesProbeRowsNameTheirRun(t *testing.T) {
 	t.Parallel()
-	f := &templatesFake{gateOK: true, answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
+	f := &templatesFake{answer: func(sensoractive.NucleiRequest) nucleiout.Outcome {
 		return nucleiout.Outcome{Results: []nucleiout.Result{{Template: "CVE-2018-13379", Target: "8.8.8.8:18443", Matched: true}}}
 	}}
 	sc := f.scanner()

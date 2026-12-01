@@ -414,7 +414,7 @@ export const handlers = [
       if (!t) return fail(400, 'unknown_target', `There is no target "${id.slice(0, 40)}" in the scan list.`)
       if (!t.selectable) return fail(400, 'out_of_scope', `${t.label} (${t.ip}) ${reasonOf(t.reason)}, so it cannot be scanned.`)
     }
-    // External targets are not scanned yet (not_supported above). When they are, exposure's CheckScannable (INV-13, 409 ip_not_current) runs here, right before the scan.
+    // External targets are not scanned yet (not_supported above). When they are, exposure's CheckScannable (is the stored proof proven) runs here, right before the scan.
     if (!scannerStore.get().available) return fail(503, 'scanner_unavailable', SCANNER_DOWN)
     // the box's one rule (scan checkCount): a device with nothing a check could confirm, rule out or check again is not part of the run
     const ids = picked.filter((id) => { const t = all.find((x) => x.id === id)!; return t.checkable + t.again > 0 })

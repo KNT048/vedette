@@ -307,8 +307,7 @@ func reportMailDoc(d reports.Document) *channel.Doc {
 	return doc
 }
 
-var reportProof = map[string]string{"proven": "Ownership proved", "covered": "Covered by its domain", "missing": "No ownership proof",
-	"expired": "Proof expired", "not_current": "Proof not checked lately"}
+var reportProof = map[string]string{"proven": "Proven", "covered": "Proven (by its domain)", "missing": "Not proven", "expired": "Not proven (expired)"}
 
 func reportExposureSection(x *reports.ReportExposure, loc *time.Location) channel.DocSection {
 	sec := channel.DocSection{Title: "External exposure"}

@@ -34,7 +34,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/knt048/vedette/core/domainfence"
 	vexec "github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/host/server"
 	"github.com/knt048/vedette/internal/release"
@@ -132,24 +131,8 @@ type Deps struct {
 	// the fake world starts the applier in a goroutine. PID is this process's pid for started.json (default os.Getpid).
 	StartUnit func(argv []string) error
 	PID       func() int
-	// ZapEgress and ZapTXT are zap.baseline's re-check of ownership: the box's public IP by the two-of-three rule of
-	// core/egressip, and the TXT records of a domain (default: egressip's three services, the system resolver). ZapUID is the owner
-	// of the scan's work directory (default 1000, the image's zap user). Tests answer for them.
-	ZapEgress func(ctx context.Context) (netip.Addr, error)
-	ZapTXT    func(ctx context.Context, name string) ([]string, error)
-	// ZapLookupIP is the A-record lookup of a domain page's name (default: the system resolver), to check it points at the page's IP.
-	ZapLookupIP func(ctx context.Context, name string) ([]netip.Addr, error)
-	ZapUID      int
-	// FenceKey replaces the fence key the host makes in <state>/fence.key (tests); with it no scan container copy is written.
-	// FenceCNAME is the CNAME lookup of the domain fence (default: the system resolver).
-	FenceKey   []byte
-	FenceCNAME func(ctx context.Context, name string) (string, error)
-	// FenceAuth asks the zone's own name servers for a name's TXT records, when the resolver's answer proves nothing (default: the
-	// real servers when ZapTXT is the system resolver's, none otherwise).
-	FenceAuth func(ctx context.Context, name string) (domainfence.AuthAnswer, error)
-	// FenceFetcher gets the proof file of a typed IP and FenceAddr is the fence's reverse DNS lookup (default: the real ones).
-	FenceFetcher domainfence.FileFetcher
-	FenceAddr    func(ctx context.Context, addr string) ([]string, error)
+	// ZapUID is the owner of the scan's work directory (default 1000, the image's zap user). Tests give their own.
+	ZapUID int
 	// GreenboneUID owns gvmd's socket directory (default 1001, the user gvmd of Greenbone's image); tests give their own uid.
 	GreenboneUID int
 }
@@ -242,8 +225,6 @@ type Ops struct {
 	zapDone    chan struct{}
 	zapReq     string               // the request id of the run that runs now
 	zapStopped map[string]time.Time // zap.stop of a run that had not started: its request id, until when it is kept
-	zapGrants  map[string]*zapGrant // zap.authorize: the grants of the disruptive rules by their value (zapgrant.go)
-	zapSpent   map[string]time.Time // grants whose pass is over, until their lifetime ends: only to refuse them as spent
 	zapPulling bool
 	zapPullErr string
 	zapExec    zapExecFn
@@ -262,14 +243,6 @@ type Ops struct {
 	gbExec    zapExecFn
 	// orphanUnmount replaces the unmount of an orphaned container's mounts in internal tests (orphans.go).
 	orphanUnmount func(string) error
-	// fence is the domain fence over the box's fence key (fence.go); nil when the key is not usable.
-	fence *domainfence.Fence
-	// fenceMu guards fenceList, the domains the host issued a fence token for (review r1 H1).
-	fenceMu   sync.Mutex
-	fenceList map[string]bool
-	// fenceIPs are the typed public IPs the host listed once core said they were proved (their own file and cap, so an older scan container
-	// keeps parsing the domain list), guarded by fenceMu like fenceList.
-	fenceIPs map[string]bool
 	// gbOnQueue, internal tests only, is called by an up or feed update once it has its generation, before it waits for the slot.
 	gbOnQueue func()
 }
@@ -400,7 +373,6 @@ func NewWithDeps(cfg Config, d Deps) (*Ops, error) {
 		o.hpDirErr = err
 		cfg.Logger.Error("the hp state directory is not usable; decoys are off", "error", err.Error())
 	}
-	o.initFence() // Before any unit is written or started, so the scan unit's mount of the key's copy finds it
 	return o, nil
 }
 
@@ -412,7 +384,7 @@ func (o *Ops) Commands() []server.Command {
 		o.cmdNetApply(), o.cmdNetConfirm(), o.cmdNetRevert(),
 		o.cmdDecoyAdd(), o.cmdDecoyRemove(), o.cmdDecoySetPorts(),
 		o.cmdContainerStart(), o.cmdContainerStop(), o.cmdContainerPull(), o.cmdContainerRollback(),
-		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapAuthorize(), o.cmdZapPrepare(), o.cmdExposureToken(), o.cmdExposureFenceCheck(), o.cmdExposureTokenForget(),
+		o.cmdHostSelfUpdate(), o.cmdZapBaseline(), o.cmdZapActive(), o.cmdZapStop(), o.cmdZapPrepare(),
 		o.cmdBoxAgentCheck(),
 		o.cmdGreenboneUp(), o.cmdGreenboneDown(), o.cmdGreenboneSyncFeed(),
 	}
@@ -486,12 +458,7 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// lookupTXT asks the system resolver for the TXT records of name (zap.baseline's re-check of a domain).
-func lookupTXT(ctx context.Context, name string) ([]string, error) {
-	return net.DefaultResolver.LookupTXT(ctx, name)
-}
-
-// lookupIPv4 asks the system resolver for the IPv4 addresses of name (zap.baseline's check that a page's name points at its IP).
+// lookupIPv4 asks the system resolver for the IPv4 addresses of name .
 func lookupIPv4(ctx context.Context, name string) ([]netip.Addr, error) {
 	return net.DefaultResolver.LookupNetIP(ctx, "ip4", name)
 }

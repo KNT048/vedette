@@ -17,7 +17,7 @@ import (
 // of a deep scan of the same address that finished within the last 24 hours at an equal or wider scope; the web layer of the domain
 // (the templates, ZAP by name, the certificates) always runs. Fixture data only: the seams are fakes, nothing is sent anywhere.
 
-// reuseEnv is newDeepEnv with a domain fence, the box's own IP target (ipA) and the domain both with accepted terms.
+// reuseEnv is newDeepEnv with the box's own IP target (ipA) and the domain both ready for a deep scan.
 type reuseEnv struct {
 	*deepEnv
 	box string // the id of the box's own IP target, ipA
@@ -26,7 +26,6 @@ type reuseEnv struct {
 func newReuseEnv(t *testing.T) *reuseEnv {
 	t.Helper()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	v, ok, err := loadTargetByValue(d.ctx(), d.db.Reader(), ipA)
 	if err != nil || !ok {
 		t.Fatalf("box target: %v %v", ok, err)
@@ -202,6 +201,7 @@ func TestDomainReuse_NoReuse(t *testing.T) {
 				VALUES ('xs-old', ?, ?, 2222, 'tcp', 'probed', 'open', '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z', 'r-old')`, r.dom.ID, ipA)
 		}},
 		{name: "the domain's settings turn off a group whose scripts the source's sweep ran", before: func(r *reuseEnv) {
+			r.deepRow(r.box, false, true, true, true, true, SpeedNormal, "[]", "[]")     // the source's sweep runs the login scripts
 			r.deepRow(r.dom.ID, false, false, true, true, true, SpeedNormal, "[]", "[]") // password guessing and default logins off for the domain
 		}},
 		// nmap's full sweep leaves out the scripts that follow ports another service names once any port is skipped: a source that
@@ -398,7 +398,7 @@ func TestDomainReuse_OpenVASResultsComeWithTheAddress(t *testing.T) {
 	e.terms = nil
 	e.enable()
 	dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{"acme.example": {ipA}}}
-	e.svc.cfg.Resolver, e.svc.cfg.DomainFence, e.svc.cfg.Services, e.svc.cfg.Matcher = dns, &fakeFence{}, &deepSeams{}, &fakeMatcher{}
+	e.svc.cfg.Resolver, e.svc.cfg.Services, e.svc.cfg.Matcher = dns, &deepSeams{}, &fakeMatcher{}
 	box := e.detect(ipA)
 	if _, err := e.commit(box[0].ID); err != nil {
 		t.Fatal(err)
@@ -455,7 +455,7 @@ func TestDomainReuse_OpenVASOfAWiderSourceIsNotReused(t *testing.T) {
 	e.terms = nil
 	e.enable()
 	dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{"acme.example": {ipA}}}
-	e.svc.cfg.Resolver, e.svc.cfg.DomainFence, e.svc.cfg.Services, e.svc.cfg.Matcher = dns, &fakeFence{}, &deepSeams{}, &fakeMatcher{}
+	e.svc.cfg.Resolver, e.svc.cfg.Services, e.svc.cfg.Matcher = dns, &deepSeams{}, &fakeMatcher{}
 	box := e.detect(ipA)
 	if _, err := e.commit(box[0].ID); err != nil {
 		t.Fatal(err)
@@ -555,7 +555,7 @@ func TestDomainReuse_OpenVASOffForTheAddressIsNotCalledReused(t *testing.T) {
 	e.terms = nil
 	e.enable()
 	dns := &deepDNS{fakeResolver: e.dns, a: map[string][]string{"acme.example": {ipA}}}
-	e.svc.cfg.Resolver, e.svc.cfg.DomainFence, e.svc.cfg.Services, e.svc.cfg.Matcher = dns, &fakeFence{}, &deepSeams{}, &fakeMatcher{}
+	e.svc.cfg.Resolver, e.svc.cfg.Services, e.svc.cfg.Matcher = dns, &deepSeams{}, &fakeMatcher{}
 	box := e.detect(ipA)
 	if _, err := e.commit(box[0].ID); err != nil {
 		t.Fatal(err)

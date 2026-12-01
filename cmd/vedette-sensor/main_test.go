@@ -6,7 +6,6 @@ import (
 	"errors"
 	"go/build"
 	"log/slog"
-	"net"
 	"os"
 	"os/exec" //nolint:depguard // the test re-runs its own binary to send main() a real signal; SYS-1 is about the product
 	"path/filepath"
@@ -207,9 +206,6 @@ func TestBinaryDependencies(t *testing.T) {
 	allowed := []string{
 		"cmd/vedette-sensor",
 		"content/oui",
-		"core/domainfence",         // the worker's domain fence of domain_ip jobs; standard library and core/localnet only, its own leaf test
-		"core/domainfence/proofat", // where a domain_ip job's record may sit: the Public Suffix List bound core and vedette-host apply too
-		"core/egressip",            // the worker's own-IP fence of the external shape and its public-address rule; standard library only, its own leaf test
 		"core/exec",
 		"core/localnet", // the local networks of nmapargv and nucleiargv; net/netip and slices only, its own leaf test
 		"core/observe",
@@ -226,10 +222,7 @@ func TestBinaryDependencies(t *testing.T) {
 	// The only code from outside the standard library and this module: the raw socket of the capture (afpacket_linux.go) uses
 	// one receive-side option that package syscall lacks; the worker reads SNMP agents with gosnmp (BSD-2: SNMPv3 USM is
 	// key localization, HMAC and AES-CFB, not worth writing again). Both are pinned in go.mod and import the standard library only.
-	// golang.org/x/net/publicsuffix: the embedded Public Suffix List of proofat; it imports the standard library only.
-	// golang.org/x/net/dns/dnsmessage: the domain fence asks a zone's own name servers with it (the parser the standard library
-	// vendors as its own); it imports the standard library only.
-	thirdParty := []string{"golang.org/x/sys/unix", "github.com/gosnmp/gosnmp", "golang.org/x/net/publicsuffix", "golang.org/x/net/dns/dnsmessage"}
+	thirdParty := []string{"golang.org/x/sys/unix", "github.com/gosnmp/gosnmp"}
 	for _, goos := range []string{runtime.GOOS, "linux"} {
 		t.Run(goos, func(t *testing.T) {
 			t.Parallel()
@@ -314,30 +307,5 @@ func TestNucleiHomeFlagIsRefusedWhenDangerous(t *testing.T) {
 	}
 	if err := validNucleiHome("/tmp/vedette-nuclei"); err != nil {
 		t.Errorf("the default is refused: %v", err)
-	}
-}
-
-// #723 review M2: the own-IP fence connects over IPv4 only, so a dual-stack host's services answer with its IPv4 address.
-func TestEgressTransportDialsIPv4Only(t *testing.T) {
-	t.Parallel()
-	tr := egressTransport()
-	v4, err := new(net.ListenConfig).Listen(t.Context(), "tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = v4.Close() }()
-	c, err := tr.DialContext(t.Context(), "tcp", v4.Addr().String())
-	if err != nil {
-		t.Fatalf("IPv4: %v", err)
-	}
-	_ = c.Close()
-	v6, err := new(net.ListenConfig).Listen(t.Context(), "tcp6", "[::1]:0")
-	if err != nil {
-		t.Skip("no IPv6 loopback on this machine")
-	}
-	defer func() { _ = v6.Close() }()
-	if c, err := tr.DialContext(t.Context(), "tcp", v6.Addr().String()); err == nil {
-		_ = c.Close()
-		t.Fatal("the fence's transport dialed an IPv6 address")
 	}
 }

@@ -124,15 +124,11 @@ func (s *Service) verify(ctx context.Context, user, id string, limited bool) (Ve
 	var failure string // why nothing could be checked, when that was the case
 	var observed []string
 	var pr proof
-	bound := "" // the box-bound value the executors check, when the stored token is an older one
 	if t.Kind == KindDomain {
 		if pr, err = s.proveDomain(ctx, t); err != nil {
 			return VerifyResult{}, fmt.Errorf("exposure: verifying: %w", err)
 		}
 		ok, failure = pr.found, pr.failure
-		if ok {
-			bound = s.boundTokenNote(ctx, t, pr)
-		}
 	} else {
 		addrs, _, perr := s.observe(ctx, DeepRounds)
 		if perr != nil {
@@ -165,7 +161,7 @@ func (s *Service) verify(ctx context.Context, user, id string, limited bool) (Ve
 		case ok && cur.Kind == KindIP:
 			message, verifiedAt = fmt.Sprintf("The box reaches the Internet via %s. Verified until %s.", cur.Value, s.dayText(now.Add(ValidDays*24*time.Hour))), now
 		case ok:
-			message, verifiedAt = proofMessage(cur, pr, s.momentText(now))+bound, now
+			message, verifiedAt = proofMessage(cur, pr, s.momentText(now)), now
 		case failure != "" && cur.Kind == KindDomain:
 			message = failure + s.stillValid(cur, now) + " " + notFoundHint
 		case failure != "":
@@ -212,27 +208,10 @@ func (s *Service) verify(ctx context.Context, user, id string, limited bool) (Ve
 	if err != nil {
 		return VerifyResult{}, err
 	}
+	if ok {
+		s.gbProven(ctx, v.Value)
+	}
 	return VerifyResult{Verified: ok, Message: v.LastCheck.Message, Target: v}, nil
-}
-
-// boundTokenNote says, after a passed check of t's own record, which value the executors check when it is not t's stored token.
-// A domain's token is the one vedette-host binds to the box for it (HMAC of the domain), and the
-// scan worker (deep nmap, nuclei), OpenVAS and ZAP through a parent name check that value; a target added by an older release, or while the
-// host gave no token (a logged fallback), keeps a random one. Check keeps passing on the stored token (nothing that works breaks); the
-// note names the record to add next to it so those steps pass too. "" when the two are the same, there is no fence, or it gave none.
-func (s *Service) boundTokenNote(ctx context.Context, t Target, p proof) string {
-	if s.cfg.DomainFence == nil {
-		return ""
-	}
-	dom, stored, _ := p.gate(t) // the domain whose token it is, and that token
-	tok, err := s.cfg.DomainFence.Token(ctx, dom)
-	if err != nil || !fenceTokenRE.MatchString(tok) || tok == stored {
-		return ""
-	}
-	if !p.own { // a name covered by another target's record: that target's older token is what the executors cannot use
-		return fmt.Sprintf(" The record is %s's, whose token is older than the value this box binds to it, which deep scans of addresses that are not this box's and web pages check: add the TXT record %s on %s too, keeping the current one.", dom, txtRecord(tok), p.proven)
-	}
-	return fmt.Sprintf(" This target's token is older than the value this box binds to %s, which deep scans of addresses that are not this box's (and web pages, when the record is on a parent name) check: add the TXT record %s on %s too, keeping the current one.", t.Value, txtRecord(tok), p.proven)
 }
 
 // coverOthers verifies, in the transaction of t's verification, the box's other domain targets the record just found proves too:
@@ -302,7 +281,6 @@ func (s *Service) verifyTyped(ctx context.Context, user string, t Target, limite
 		return VerifyResult{}, fmt.Errorf("exposure: verifying: reading the targets: %w", err)
 	}
 	pr := s.proveIP(ctx, t, all)
-	s.rememberLive(t.ID, pr)
 	err = s.write(ctx, func(tx *sql.Tx, emit func(string, any)) error {
 		cur, err := loadTarget(ctx, tx, t.ID) // the target may have been deleted, or seen as the box's own, meanwhile
 		if err != nil {
@@ -348,94 +326,6 @@ func orDefault(v, d string) string {
 		return d
 	}
 	return v
-}
-
-// liveFor is how long a live result of a typed IP's proof is reused (never past the proof's own expiry); a failure only lives liveFailFor,
-// so a person who fixed the file is not refused for minutes.
-const (
-	liveFor     = 5 * time.Minute
-	liveFailFor = DomainCheckEvery
-)
-
-type liveEntry struct {
-	at time.Time
-	pr ipProof
-}
-
-func (s *Service) rememberLive(id string, pr ipProof) {
-	s.liveMu.Lock()
-	defer s.liveMu.Unlock()
-	s.live[id] = liveEntry{at: s.clock(), pr: pr}
-}
-
-// liveResult is the live result of the last liveFor (liveFailFor for a failure) for a target, or false.
-func (s *Service) liveResult(t Target) (ipProof, bool) {
-	now := s.clock()
-	s.liveMu.Lock()
-	e, ok := s.live[t.ID]
-	s.liveMu.Unlock()
-	if !ok || e.at.After(now) {
-		return ipProof{}, false
-	}
-	window := liveFor
-	if !e.pr.ok {
-		window = liveFailFor
-	}
-	if exp := t.expiresAt(now); exp.IsZero() || !now.Before(exp) {
-		return ipProof{}, false
-	}
-	return e.pr, now.Sub(e.at) < window
-}
-
-// liveProof is the live proof of a typed IP that is not older than liveFor: what the steps of a scan hand the executors, which check the
-// same proof again.
-func (s *Service) liveProof(t Target) (ipProof, bool) {
-	pr, ok := s.liveResult(t)
-	return pr, ok && pr.ok
-}
-
-// liveTypedProof is the proof of a typed IP right before something is sent to it (a scan, a step of it, OpenVAS):
-// one live result per target is looked for and reused for liveFor, so the gate, ScannableIP, every step and the terms of one scan ask the
-// third party once. A look that is not cached takes the per-target pause and the box-wide bound of a person's check; when they are used up
-// the last check stands. A pass renews the ValidDays; a proof not found is recorded as a warning (INV-4). The target is read again afterwards.
-func (s *Service) liveTypedProof(ctx context.Context, actor string, t Target) (Target, error) {
-	reload := func() (Target, error) { return loadTarget(ctx, s.cfg.DB.Reader(), t.ID) }
-	if _, ok := s.liveResult(t); ok {
-		return reload()
-	}
-	if err := s.domainCheckAllowed(t.ID, true); err != nil {
-		return reload() // the last check stands
-	}
-	all, err := listTargets(ctx, s.cfg.DB.Reader())
-	if err != nil {
-		return Target{}, fmt.Errorf("reading the targets: %w", err)
-	}
-	pr := s.proveIP(ctx, t, all)
-	s.rememberLive(t.ID, pr)
-	err = s.write(ctx, func(tx *sql.Tx, _ func(string, any)) error {
-		cur, err := loadTarget(ctx, tx, t.ID)
-		if err != nil || !cur.Typed {
-			return err
-		}
-		now := s.clock()
-		c, action, method := Check{At: store.FormatTS(now), OK: pr.ok, Message: pr.message + s.stillValid(cur, now)}, "exposure.verify_fail", ""
-		var verifiedAt time.Time
-		if pr.ok {
-			c.Message = fmt.Sprintf("%s Verified until %s.", pr.message, s.dayText(now.Add(ValidDays*24*time.Hour)))
-			action, method, verifiedAt = "exposure.verify_ok", pr.method, now
-		}
-		if err := recordIPProof(ctx, tx, cur.ID, c, verifiedAt, method); err != nil {
-			return err
-		}
-		if cur.LastCheck != nil && cur.LastCheck.OK == pr.ok { // nothing changed: the check is not a row of its own
-			return nil
-		}
-		return s.audit(ctx, tx, actor, action, cur.Value, orDefault(method, "ip proof")+", right before use")
-	})
-	if err != nil {
-		return Target{}, fmt.Errorf("recording the proof check: %w", err)
-	}
-	return reload()
 }
 
 // RunProofRecheck is the body of the ip-proof job (INV-4, INV-35): every proof the box can check by itself that is within IPRecheckLeft of

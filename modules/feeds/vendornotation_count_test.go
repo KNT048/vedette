@@ -90,6 +90,7 @@ type notationAudit struct {
 	skipVendors  int            // listed CVEs whose owner vendor is in recordSkipVendors and whose record has generic rows for it
 	skipRows     int            // CNA rows of recordSkipVendors' vendors in the sample (generic rows no view reads)
 	skipByScheme int            // of those rows, the ones a declared scheme reads
+	partial      int            // refused products whose rows carry the mark of an affected version left out (Range.Unread)
 }
 
 func auditNotations(t *testing.T) notationAudit {
@@ -161,6 +162,10 @@ func auditNotations(t *testing.T) notationAudit {
 			var rows []Range
 			for _, r := range recs[cve].Ranges {
 				if !r.Generic() && r.Origin == g.origin && r.Part == g.part && r.Vendor == g.vendor && r.Product == g.product {
+					if r.Unread() { // the mark of a list an affected version was left out of states no version
+						a.partial++
+						continue
+					}
 					rows = append(rows, r)
 				}
 			}
@@ -251,6 +256,7 @@ func TestCount_VendorNotations(t *testing.T) {
 	for _, k := range top[:min(len(top), 15)] {
 		t.Logf("  %4d  %s", a.byVendor[k], k)
 	}
+	t.Logf("refused products marked as not the vendor's whole list (an affected version left out): %d", a.partial)
 	t.Logf("recordSkipVendors: %d listed CVEs of Juniper, Microsoft or Citrix with record rows the exploited-list view leaves out; %d such CNA rows in the sample, %d of them read by a version scheme",
 		a.skipVendors, a.skipRows, a.skipByScheme)
 	got := fmt.Sprint(a.refused, a.refusedRows, a.schemeRows, a.displayOnly, a.dropped, a.skipVendors, a.skipRows, a.skipByScheme, a.scheme)

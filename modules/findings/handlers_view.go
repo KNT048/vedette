@@ -27,11 +27,11 @@ func (h *FindingHandlers) FindingsGetFindingsDevices(ctx context.Context, p oas.
 		return nil, ToAPIError(err)
 	}
 	f := ListFilter{Layers: layers, Device: p.Device.Or(""), Devices: devices, Ignored: string(p.Ignored.Or("")) == "true", Q: p.Q.Or(""), CVE: p.Cve.Or("")}
-	out, err := h.svc.ByDevice(ctx, f, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
-	if err != nil {
-		return nil, ToAPIError(err)
+	out, stale, err := keptRead[oas.FindingsGetFindingsDevicesOK](ctx, h, keptDevices, listArgs{F: f, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
+	if stale {
+		out.Stale = oas.NewOptBool(true)
 	}
-	return Into[oas.FindingsGetFindingsDevicesOK](out)
+	return out, err
 }
 
 // parseDevices reads the devices filter of By device: comma-separated device ids, at most PageMax (more: bad_filter); nil when absent.
@@ -52,11 +52,11 @@ func (h *FindingHandlers) FindingsGetFindingsFixes(ctx context.Context, p oas.Fi
 	if err != nil {
 		return nil, ToAPIError(err)
 	}
-	out, err := h.svc.ByFix(ctx, ListFilter{Layers: layers, Q: p.Q.Or("")}, ParsePage(p.Offset.Or(""), p.Limit.Or("")))
-	if err != nil {
-		return nil, ToAPIError(err)
+	out, stale, err := keptRead[oas.FindingsGetFindingsFixesOK](ctx, h, keptFixes, listArgs{F: ListFilter{Layers: layers, Q: p.Q.Or("")}, P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
+	if stale {
+		out.Stale = oas.NewOptBool(true)
 	}
-	return Into[oas.FindingsGetFindingsFixesOK](out)
+	return out, err
 }
 
 // FindingsGetFindingsInput implements findings_get_findings_input (Needs your input).

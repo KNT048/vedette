@@ -30,13 +30,14 @@ type FindingHandlers struct {
 	mu           sync.RWMutex
 	guide        Guidance
 	scanReach    ScanReach
-	summaryState // GET /findings/overview (overview.go); ov and home under mu
+	summaryState            // GET /findings/overview (overview.go); ov and home under mu
+	kept         *keptReads // the lists' kept answers (keptreads.go)
 }
 
 // NewFindingHandlers returns the handlers. gate says whether mitigation is on: while it is off the registered
 // Guidance is ignored and the "What to do" fields are empty. A nil gate means always on.
 func NewFindingHandlers(svc *Service, inv Inventory, feeds Feeds, gate server.ModuleGate) *FindingHandlers {
-	return &FindingHandlers{svc: svc, inv: inv, feed: feeds, gate: gate}
+	return &FindingHandlers{svc: svc, inv: inv, feed: feeds, gate: gate, kept: newKeptReads(svc)}
 }
 
 // SetGuidance registers the "What to do" provider (mitigation does it at start-up). Nil removes it.

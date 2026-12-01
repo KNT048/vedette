@@ -12,6 +12,10 @@ export class ApiError extends Error {
   }
 }
 
+/** The box answers 503 findings_preparing while it computes the findings lists for the first time after a start (S-MIT-1): not an
+ *  error, a short wait it says how far along it is (PreparingState). */
+export const isPreparing = (error: unknown): error is ApiError => error instanceof ApiError && error.code === 'findings_preparing'
+
 /** The product is English only; the header is still sent so the server produces text in the right language. */
 const lang = () => 'en'
 

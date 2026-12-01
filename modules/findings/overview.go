@@ -122,7 +122,7 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 	now := h.svc.now()
 	gen := h.svc.gen.Load()
 	notifyOn := h.gate == nil || h.gate.Enabled(NotifyModule)
-	h.startRefresher()
+	h.watchWrites()
 	h.mu.Lock()
 	h.lastAsked = now
 	c, src, loaded, failures, lastErr := h.ov, h.home, h.ovLoaded, h.failures, h.lastErr
@@ -199,21 +199,23 @@ func (h *FindingHandlers) refreshOverview(ctx context.Context, src HomeSources) 
 	return c, nil
 }
 
-// startRefresher makes the service's writes (Service.onChange) ask for a new answer, from the first request for Home on: a process
-// that never serves Home computes nothing.
-func (h *FindingHandlers) startRefresher() {
+// watchWrites makes the service's writes (Service.onChange) reach Home's overview and the kept lists, from the first request for
+// either (or StartKept) on: a process that never serves them computes nothing.
+func (h *FindingHandlers) watchWrites() {
 	h.refreshOnce.Do(func() {
 		wrote := h.afterWrite
 		h.svc.onChange.Store(&wrote)
 	})
 }
 
-// afterWrite counts a write of the service. It starts a background computation only while someone looks at Home (asked for in the
-// last overviewWatched); otherwise the next request finds the answer stale and starts one.
+// afterWrite counts a write of the service. For Home it starts a background computation only while someone looks at Home (asked for
+// in the last overviewWatched); otherwise the next request finds the answer stale and starts one. The kept lists are computed again
+// whether or not anyone looks (keptreads.go).
 func (h *FindingHandlers) afterWrite(ctx context.Context) {
+	h.kept.changed(ctx)
 	h.refreshAsks.Add(1)
 	h.mu.RLock()
-	watched := h.svc.now().Sub(h.lastAsked) <= overviewWatched
+	watched := !h.lastAsked.IsZero() && h.svc.now().Sub(h.lastAsked) <= overviewWatched
 	h.mu.RUnlock()
 	if watched {
 		h.wakeRefresher(ctx, true)
@@ -267,8 +269,12 @@ func (h *FindingHandlers) refresher(base context.Context, quiet bool) {
 
 // overviewShape is the field set of Overview, nested types included: a kept body written with another set (an older or newer build)
 // is not read.
-var overviewShape = func() string {
+var overviewShape = shapeOf(reflect.TypeFor[Overview]())
+
+// shapeOf is the field set of t, nested types included, as a short hash.
+func shapeOf(t reflect.Type) string {
 	var b strings.Builder
+	seen := map[reflect.Type]bool{}
 	var walk func(t reflect.Type)
 	walk = func(t reflect.Type) {
 		for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice || t.Kind() == reflect.Array || t.Kind() == reflect.Map {
@@ -279,6 +285,12 @@ var overviewShape = func() string {
 			b.WriteString(t.Kind().String())
 			return
 		}
+		if seen[t] { // a type that holds itself (a tree): its fields are written once on the way down
+			b.WriteString(t.String())
+			return
+		}
+		seen[t] = true
+		defer delete(seen, t)
 		b.WriteString("{")
 		for i := range t.NumField() {
 			f := t.Field(i)
@@ -288,10 +300,10 @@ var overviewShape = func() string {
 		}
 		b.WriteString("}")
 	}
-	walk(reflect.TypeFor[Overview]())
+	walk(t)
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:8])
-}()
+}
 
 // loadKept reads the answer a previous run kept (once per process). It counts as stale: Service.gen is this process's.
 func (h *FindingHandlers) loadKept(ctx context.Context) overviewCache {

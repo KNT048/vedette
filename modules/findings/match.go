@@ -1949,7 +1949,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 			note = "Not affected: " + agreed + ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 		}
 		m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, agreed: agreed,
-			gate: shadowRanges(in, v, key, proof, w.via != "", agreed != "", agreedBy), provedOn: strings.TrimSpace(in.ver)}
+			gate: shadowRanges(in, v, key, proof, w, agreed != "", agreedBy), provedOn: strings.TrimSpace(in.ver)}
 		return m, outNotAffected
 	case tri == Unknown && !in.given && !every && versionDecides(in, v, key):
 		return Match{}, outNeedVersion // One "add the version" item per software, not one finding per CVE
@@ -2796,7 +2796,7 @@ type proofKind uint8
 const (
 	proofNone    proofKind = iota // no No, or a No that proves nothing about the version
 	proofRange                    // the readable version is outside every applicable NVD entry
-	proofRelease                  // the entry lists only Windows releases older than the device's, which shipped after the fix or NVD's list is settled
+	proofRelease                  // a Windows build: its month's update carries the fix (winMonthRule), or its release first shipped after the fix (winShipped)
 )
 
 // everyVersion reports whether configuration c names the product with nothing else pinned: every version, update,

@@ -171,8 +171,9 @@ var kindFormats = map[ProofKind][]Format{
 	ProofOtherHardware:     {FormatCVE5, FormatCSAF, FormatOpenVEX, FormatLineSource},
 	ProofPersonNotAffected: {FormatPerson},
 	// a distribution's tracker lists every release it tracks a CVE for, with each release's word; NVD's configurations and a CVE
-	// record state the fixes a release line first released after them contains (the line's release day is the other fact)
-	ProofReleasedAfterFix: {FormatCVE5, FormatNVDCPE, FormatDistroTracker},
+	// record state the fixes a release line first released after them contains (the line's release day is the other fact); Microsoft's
+	// release data dates the fix builds NVD states and a Windows release's first public build (windows.go winShipped)
+	ProofReleasedAfterFix: {FormatCVE5, FormatNVDCPE, FormatDistroTracker, FormatMSRelease},
 }
 
 // allowedProof says whether not-affected proof p may close a pair: its format is a declared one that can state its kind, its version

@@ -191,37 +191,108 @@ func TestWinrel_NamesAreNVDs(t *testing.T) {
 	}
 }
 
-// Every release the entry lists is older than the device's: no finding and a close only with a proof (the release shipped at least
-// 90 days after CISA listed the flaw, or NVD's list is a year old) and when NVD names the release at all (review H2); otherwise
-// "not checked" with the reason. A finding left open by a feature update closes the same way (review M2).
+// learnAugust2023 gives core/winrel the monthly updates of 8 August 2023 that carry CVE-2023-36884's fix builds, as Microsoft's
+// release information lists them.
+func learnAugust2023(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() { winrel.LearnUpdates(nil) })
+	day := winDay("2023-08-08")
+	winrel.LearnUpdates([]winrel.Update{
+		{Build: 17763, Rev: 4737, KB: "KB5029247", Day: day}, {Build: 17763, Server: true, Rev: 4737, KB: "KB5029247", Day: day},
+		{Build: 19044, Rev: 3324, KB: "KB5029244", Day: day}, {Build: 22000, Rev: 2295, KB: "KB5029253", Day: day},
+		{Build: 22621, Rev: 2134, KB: "KB5029263", Day: day}, {Build: 20348, Server: true, Rev: 1903, KB: "KB5029250", Day: day},
+		ga24h2,
+	})
+}
+
+// ga24h2 is Windows 11 24H2's first public build as Microsoft's release information dates it: the update of 10 September 2024.
+var ga24h2 = winrel.Update{Build: 26100, Rev: 1742, KB: "KB5043080", Day: winDay("2024-09-10")}
+
+// Every release the entry lists is older than the device's: no finding, and a close only with a stated fix date (NVD states each
+// listed release's fix build, Microsoft's release information dates it, and the device's release first shipped in a later month) and
+// when NVD names the release at all (review H2); otherwise "not checked" with the reason. A finding left open by a feature update
+// closes the same way (review M2). The listing date and the age of NVD's list prove nothing.
 func TestMatchAsset_NewerThanEveryListedRelease(t *testing.T) {
 	pc := winPC(26100, false, "7092", "x64") // upgraded from 23H2; NVD names 24H2 in cve62215
 	w, m := oneMatch(t, pc, cve36884, true, cve62215)
-	wantMatch(t, "shipped after the listing", w, m, "notaffected", "", "", "older than this device's Windows 11 24H2", "came out on 1 Oct 2024")
+	wantMatch(t, "no date for the fix builds", w, m, "nameonly", BasisProduct, SeverityMedium, "gives no date for the build that fixes Windows 10 1809 (10.0.17763.4737)", "compare with Microsoft's advisory")
+	learnAugust2023(t)
+	w, m = oneMatch(t, pc, cve36884, true, cve62215)
+	wantMatch(t, "first shipped after the fix", w, m, "notaffected", "", "", "older than this device's Windows 11 24H2",
+		"released the last of those builds on 8 Aug 2023 (10.0.17763.4737, KB5029247)", "first shipped on 1 Oct 2024 with build 10.0.26100.1742, Microsoft's update of 10 Sep 2024")
 	if w, _ := oneMatch(t, pc, cve36884, false, cve62215); w != "none" {
 		t.Errorf("a fresh device: %s", w)
 	}
 	w, m = oneMatch(t, pc, cve36884, true)
 	wantMatch(t, "release NVD never named", w, m, "nameonly", BasisProduct, SeverityMedium, "has not named Windows 11 24H2")
-	recent := cve36884
-	recent.CVE, recent.DateAdded = "CVE-2025-36424", winDay("2026-04-13") // last year's flaw CISA listed this year (a CVE two years old or more is settled by its year)
-	w, m = oneMatch(t, pc, recent, true, cve62215)
-	wantMatch(t, "listed this year", w, m, "nameonly", BasisProduct, SeverityMedium, "less than a year old")
-	old := recent
-	old.DateAdded = winDay("2025-06-01") // settled: NVD's list stood a year
-	w, m = oneMatch(t, pc, old, true, cve62215)
-	wantMatch(t, "settled", w, m, "notaffected", "", "", "over a year")
-	// VulnCheck lists flaws without waiting for a fix: its date proves nothing about the release
+	// the listing source and date do not matter: the fix date is Microsoft's
 	vc := cve36884
-	vc.CVE, vc.Source, vc.DateAdded = "CVE-2025-36884", SourceVulnCheck, winDay("2026-03-01")
-	w, m = oneMatch(t, pc, vc, true, cve62215)
-	wantMatch(t, "VulnCheck, recent", w, m, "nameonly", BasisProduct, SeverityMedium)
+	vc.CVE, vc.Source, vc.DateAdded = "CVE-2025-36884", SourceVulnCheck, winDay("2026-11-01")
+	if w, _ := oneMatch(t, pc, vc, true, cve62215); w != "notaffected" {
+		t.Errorf("VulnCheck, listed this month: %s", w)
+	}
+	// a release NVD lists with no fix build (every version of 1507, "-"), beside dated ones: no fix date
+	noFix := cve36884
+	noFix.CVE = "CVE-2099-0002"
+	noFix.Affected = append(slices.Clone(noFix.Affected), Affected{CPE: "cpe:2.3:o:microsoft:windows_10_1507:-:*:*:*:*:*:*:*"})
+	w, m = oneMatch(t, pc, noFix, true, cve62215)
+	wantMatch(t, "a listed release without a fix", w, m, "nameonly", BasisProduct, SeverityMedium, "states no fix build for Windows 10 1507")
 	// one row the table does not know: as before, not checked
 	other := cve36884
 	other.CVE = "CVE-2099-0003"
 	other.Affected = append(slices.Clone(other.Affected), Affected{CPE: "cpe:2.3:a:microsoft:server_message_block:1.0:*:*:*:*:*:*:*"})
 	w, m = oneMatch(t, pc, other, true, cve62215)
 	wantMatch(t, "a non-Windows row", w, m, "nameonly", BasisProduct, SeverityMedium, "cannot compare version")
+}
+
+// NVD's list leaving a release out is no proof, however long it has stood: an entry CISA listed more than a year ago whose only listed
+// releases are older than the device's, fixed after the device's release first shipped (or in its month), stays not checked.
+func TestMatchAsset_ASettledListProvesNothing(t *testing.T) {
+	t.Cleanup(func() { winrel.LearnUpdates(nil) })
+	winrel.LearnUpdates([]winrel.Update{
+		{Build: 19045, Rev: 5737, KB: "KB5055518", Day: winDay("2025-04-08")}, {Build: 20348, Server: true, Rev: 3453, KB: "KB5055526", Day: winDay("2025-04-08")},
+		{Build: 19045, Rev: 5011, KB: "KB5044273", Day: winDay("2024-10-08")}, ga24h2,
+	})
+	pc := winPC(26100, false, "7092", "x64")
+	settled := nvdWindows("CVE-2025-29999", "2025-04-08", nvdRow{"windows_10_22h2", "*", "*", "10.0.19045.5737"}, nvdRow{"windows_server_2022", "*", "*", "10.0.20348.3453"})
+	w, m := oneMatch(t, pc, settled, true, cve62215)
+	wantMatch(t, "listed 19 months ago, fixed after 24H2 shipped", w, m, "nameonly", BasisProduct, SeverityMedium,
+		"released the last of their fix builds on 8 Apr 2025 (10.0.19045.5737), not in a month before the update Windows 11 24H2's first public build carries (10.0.26100.1742, 10 Sep 2024)", "does not close this")
+	month := nvdWindows("CVE-2024-29998", "2024-10-08", nvdRow{"windows_10_22h2", "*", "*", "10.0.19045.5011"})
+	w, m = oneMatch(t, pc, month, true, cve62215)
+	wantMatch(t, "fixed in the month 24H2 shipped", w, m, "nameonly", BasisProduct, SeverityMedium, "not in a month before the update Windows 11 24H2's first public build carries")
+}
+
+// The release's first public build carries the update of its own day, which may be a month or more before the release's general
+// availability (Windows 11 24H2 and Server 2025 both first shipped as 10.0.26100.1742, the update of 10 September 2024, on 1 October and
+// 1 November 2024): a fix released after that update is not in it, and a first public build Microsoft's release information does not
+// date proves nothing.
+func TestMatchAsset_ShippedComparesWithTheFirstPublicBuildsUpdate(t *testing.T) {
+	t.Cleanup(func() { winrel.LearnUpdates(nil) })
+	oct := winDay("2024-10-08")
+	fixes := []winrel.Update{
+		{Build: 20348, Server: true, Rev: 2762, KB: "KB5044281", Day: oct}, {Build: 19045, Rev: 5011, KB: "KB5044273", Day: oct},
+		{Build: 22631, Rev: 4249, KB: "KB5043145", Day: winDay("2024-09-26")},
+	}
+	srvGA := winrel.Update{Build: 26100, Server: true, Rev: 1742, KB: "KB5043080", Day: winDay("2024-09-10")}
+	server := nvdWindows("CVE-2024-38999", "2024-10-08", nvdRow{"windows_server_2022", "*", "*", "10.0.20348.2762"}, nvdRow{"windows_10_22h2", "*", "*", "10.0.19045.5011"})
+	client := nvdWindows("CVE-2024-38998", "2024-10-01", nvdRow{"windows_11_23h2", "*", "*", "10.0.22631.4249"})
+	for _, c := range []struct {
+		name string
+		a    Asset
+		v    Vuln
+		ga   []winrel.Update
+		says string
+	}{
+		{"Server 2025 at its GA build, October fix, GA build undated", winPC(26100, true, "1742", "x64"), server, nil, "gives no date for Windows Server 2025's first public build (10.0.26100.1742)"},
+		{"Server 2025 at its GA build, October fix", winPC(26100, true, "1742", "x64"), server, []winrel.Update{srvGA}, "not in a month before the update Windows Server 2025's first public build carries (10.0.26100.1742, 10 Sep 2024)"},
+		{"24H2 at its GA build, late-September fix, GA build undated", winPC(26100, false, "1742", "x64"), client, nil, "gives no date for Windows 11 24H2's first public build (10.0.26100.1742)"},
+		{"24H2 at its GA build, late-September fix", winPC(26100, false, "1742", "x64"), client, []winrel.Update{ga24h2}, "not in a month before the update Windows 11 24H2's first public build carries"},
+	} {
+		winrel.LearnUpdates(append(slices.Clone(fixes), c.ga...))
+		w, m := oneMatch(t, c.a, c.v, true, cve62215)
+		wantMatch(t, c.name, w, m, "nameonly", BasisProduct, SeverityMedium, c.says)
+	}
 }
 
 // Review L1: a target the release's rows do not list proves nothing; review L2: "-" rows stay not checked; family rows of every
@@ -271,15 +342,16 @@ func TestFixedIn_ExtendedSecurityUpdates(t *testing.T) {
 	}
 }
 
-// Review r1 M1: a preview or OEM build below the release's first public revision proves nothing by the release's date or by NVD's
-// settled list; the first public build does.
+// Review r1 M1: a preview or OEM build below the release's first public revision proves nothing by the release's date; the first
+// public build does.
 func TestMatchAsset_PreviewBuildProvesNothing(t *testing.T) {
+	learnAugust2023(t)
 	v := cve36884
 	v.CVE, v.DateAdded = "CVE-2099-0010", winDay("2024-06-20")
 	w, m := oneMatch(t, winPC(26100, false, "712", "arm64"), v, true, cve62215)
 	wantMatch(t, "24H2 at 26100.712", w, m, "nameonly", BasisProduct, SeverityMedium, "before Windows 11 24H2's first public one (10.0.26100.1742)")
 	w, m = oneMatch(t, winPC(26100, false, "1742", "arm64"), v, true, cve62215)
-	wantMatch(t, "24H2 at its GA build", w, m, "notaffected", "", "", "came out on 1 Oct 2024")
+	wantMatch(t, "24H2 at its GA build", w, m, "notaffected", "", "", "first shipped on 1 Oct 2024 with build 10.0.26100.1742")
 }
 
 // Review r1 M3: a Windows build the release table does not list gets an OS row without a release CPE: every Windows entry is "not

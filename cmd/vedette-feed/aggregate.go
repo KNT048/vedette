@@ -11,21 +11,19 @@ import (
 	"io/fs"
 	"maps"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/communityfeed"
-	"github.com/knt048/vedette/core/productid"
-	"github.com/knt048/vedette/modules/ai"
 )
 
 // aggregator turns the submissions into the proposed feed. Its network is the box's own page reader (read); tests replace it.
 type aggregator struct {
-	read      func(ctx context.Context, url string) ai.RefPage
+	read      evidence.ReadFunc
 	now       func() time.Time
 	hostGap   time.Duration // between two requests to one registrable domain
 	recordGap time.Duration // between two requests for CVE records (one host, the CVE Program's repository)
@@ -151,10 +149,10 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 			recordNeed[s.CVE] = max(recordNeed[s.CVE], support[groupKey(s.Item)])
 		}
 	}
-	records := map[string]*cveRecord{}
+	records := map[string]*evidence.Record{}
 	a.fetchRecords(ctx, byNeed(recordNeed, a.now().UTC().Format(time.DateOnly)), records, rep)
 
-	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records), icannSlot, maxPagesPerDomain, a.hostGap)
+	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records), evidence.Slot, maxPagesPerDomain, a.hostGap)
 	for _, p := range pages {
 		if p.ok {
 			rep.pagesRead++
@@ -172,8 +170,9 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 				rep.notFound = append(rep.notFound, notFound{item: s, where: "the CVE record could not be read"})
 				continue
 			}
-			c.where, c.inCNA = "record", ai.QuoteOnPage(s.Quote, rec.cnaText)
-			if !c.inCNA && !ai.QuoteOnPage(s.Quote, rec.adpText) {
+			found, inCNA := rec.QuoteInRecord(s.Quote)
+			c.where, c.inCNA = "record", inCNA
+			if !found {
 				rep.notFound = append(rep.notFound, notFound{item: s, where: "not in the CVE record's text"})
 				continue
 			}
@@ -191,12 +190,12 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 				f.items++
 				continue
 			}
-			if !ai.QuoteOnPage(s.Quote, p.text) {
+			if !evidence.QuoteOnPage(s.Quote, p.text) {
 				rep.notFound = append(rep.notFound, notFound{item: s, where: "not on the page"})
 				continue
 			}
 			c.where, c.namesCVE = "page", "no"
-			if namesCVE(p.text, s.CVE) {
+			if evidence.NamesCVE(p.text, s.CVE) {
 				c.namesCVE = "yes"
 			}
 		}
@@ -282,7 +281,7 @@ func (a *aggregator) fetchAll(ctx context.Context, urls []string, slot func(stri
 					r := pageResult{note: timeLimitNote}
 					if ctx.Err() == nil {
 						pg := a.read(ctx, u)
-						r = pageResult{ok: pg.Status == "ok", text: pg.Text, note: cmp.Or(pg.Note, "the page could not be read")}
+						r = pageResult{ok: pg.OK, text: pg.Text, note: cmp.Or(pg.Note, "the page could not be read")}
 					}
 					mu.Lock()
 					out[u] = r
@@ -312,34 +311,27 @@ func pause(ctx context.Context, d time.Duration) {
 }
 
 // fetchRecords reads the CVE records of cves not read yet into records (nil for one that could not be read).
-func (a *aggregator) fetchRecords(ctx context.Context, cves []string, records map[string]*cveRecord, rep *report) {
+func (a *aggregator) fetchRecords(ctx context.Context, cves []string, records map[string]*evidence.Record, rep *report) {
 	var urls []string
 	for _, c := range cves {
 		if _, done := records[c]; !done && len(urls) < maxRecords {
-			urls = append(urls, recordURL(c))
+			urls = append(urls, evidence.RecordURL(c))
 		}
 	}
-	pages := a.fetchAll(ctx, urls, hostOf, 0, a.recordGap)
+	pages := a.fetchAll(ctx, urls, evidence.HostOf, 0, a.recordGap)
 	for _, c := range cves {
 		if _, done := records[c]; done {
 			continue
 		}
 		records[c] = nil
-		if p := pages[recordURL(c)]; p.ok {
-			if rec, ok := parseRecord(p.text, c); ok {
-				records[c] = &rec
+		if p := pages[evidence.RecordURL(c)]; p.ok {
+			if rec, ok := evidence.ParseRecord(p.text, c); ok {
+				records[c] = rec
 				continue
 			}
 		}
 		rep.recordsFailed = append(rep.recordsFailed, c)
 	}
-}
-
-// icannSlot is the registrable domain of an address under the ICANN suffixes (so every subdomain of a hosting service, and every
-// subdomain of one sender's domain, shares one slot), else its host.
-func icannSlot(u string) string {
-	h := hostOf(u)
-	return cmp.Or(icannDomain(h), h)
 }
 
 // supportOf is, per fact (groupKey), how many distinct boxes sent it before any check, at most rankIDs: it only orders the reading,
@@ -380,7 +372,7 @@ func dayTurn(day, key string) uint64 {
 // vendor's own domain, then the pages of facts more boxes sent; ties in an order that turns with the
 // day, so a domain with more pages than its cap has every page read over a few runs. A page whose quote the reviewed feed already
 // holds, and the CVE record itself, are not read.
-func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*cveRecord) []string {
+func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*evidence.Record) []string {
 	type rank struct {
 		tier, support int
 		turn          uint64
@@ -395,7 +387,7 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		if !seen {
 			r = rank{tier: 1, turn: dayTurn(day, s.URL)}
 		}
-		if rereadable(s.URL, records[s.CVE]) || vendorNamed(s.URL, s.Product.CPE) {
+		if evidence.Rereadable(s.URL, records[s.CVE]) || evidence.VendorNamed(s.URL, s.Product.CPE) {
 			r.tier = 0
 		}
 		r.support = max(r.support, support[groupKey(s.Item)])
@@ -407,17 +399,6 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(b.support, a.support), cmp.Compare(a.turn, b.turn))
 	})
 	return urls
-}
-
-// vendorNamed says the page u is on the registrable domain (ICANN suffixes) named like the CPE vendor.
-func vendorNamed(u, cpe string) bool {
-	dom := icannDomain(hostOf(u))
-	v := productid.Norm(cpeVendor(cpe))
-	return dom != "" && v != "" && productid.Norm(domainName(dom)) == v
-}
-
-func namesCVE(text, cve string) bool {
-	return regexp.MustCompile(`(?i)(?:^|[^0-9A-Za-z-])` + regexp.QuoteMeta(cve) + `(?:$|[^0-9])`).MatchString(text)
 }
 
 // groupKey is the fact an item states, as a receiving box applies it. An affected or fixed item that applies by its ranges speaks for
@@ -512,7 +493,7 @@ func needsAgreement(it communityfeed.Item) bool {
 // (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read and no sender can write on (the CVE
 // record, or a rereadable page: an id costs nothing, so the page must not be the sender's to write), or a checked quote on the vendor's own
 // domain read this run on a page that names the CVE; that item is then the one published.
-func decide(g *group, records map[string]*cveRecord) {
+func decide(g *group, records map[string]*evidence.Record) {
 	g.sent = sentOf(g.members)
 	if !needsAgreement(g.rep.Item) {
 		g.accepted = "a checked quote"
@@ -527,12 +508,12 @@ func decide(g *group, records map[string]*cveRecord) {
 		case m.where == "record" && m.inCNA:
 			m.vendor = "the CNA's own text in the CVE record"
 		case m.where == "page" && m.namesCVE == "yes": // a page that does not name the CVE may be quoted for another one
-			m.vendor = vendorRule(m.URL, m.Product.CPE, rec)
+			m.vendor = evidence.VendorRule(m.URL, m.Product.CPE, rec)
 		}
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
-		if m.where == "record" || rereadable(m.URL, rec) {
+		if m.where == "record" || evidence.Rereadable(m.URL, rec) {
 			counted = append(counted, *m)
 		}
 	}

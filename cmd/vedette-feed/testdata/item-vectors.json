@@ -6,6 +6,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -42,6 +43,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -82,6 +84,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:o:linux:linux_kernel"
         },
@@ -117,6 +120,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:golang/golang.org/x/net"
         },
@@ -152,6 +156,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:npm/a%40b/name"
         },
@@ -188,6 +193,7 @@
       "reason": "product.purl",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:npm/%40scope/name"
         },
@@ -223,6 +229,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -259,6 +266,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -295,6 +303,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -326,6 +335,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -357,6 +367,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -387,6 +398,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -418,6 +430,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -454,6 +467,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -490,6 +504,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -526,6 +541,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -562,6 +578,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -598,6 +615,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -634,6 +652,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -670,6 +689,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -706,6 +726,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -742,6 +763,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -778,6 +800,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -814,6 +837,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -850,6 +874,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -886,6 +911,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -922,6 +948,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -958,6 +985,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -994,6 +1022,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1030,6 +1059,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1066,6 +1096,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1102,6 +1133,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1138,6 +1170,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1174,6 +1207,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1210,6 +1244,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1247,6 +1282,7 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1284,6 +1320,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1322,6 +1359,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1360,6 +1398,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "version": "4.2"
@@ -1397,6 +1436,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1435,6 +1475,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1473,6 +1514,7 @@
       "decode": true,
       "item": {
         "CVE": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1512,6 +1554,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1549,6 +1592,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1586,6 +1630,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1623,6 +1668,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1660,6 +1706,7 @@
       "decode": true,
       "item": {
         "cve": 20146278,
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1697,6 +1744,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": "cpe:2.3:a:gnu:bash",
         "line": "5.3",
         "verdict": "not_affected",
@@ -1731,6 +1779,7 @@
       "decode": true,
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1816,6 +1865,7 @@
       "reason": "cve",
       "item": {
         "cve": "cve-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1853,6 +1903,7 @@
       "reason": "cve",
       "item": {
         "cve": "CVE-14-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1890,6 +1941,7 @@
       "reason": "cve",
       "item": {
         "cve": "CVE-2014-62781234",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1927,6 +1979,7 @@
       "reason": "cve",
       "item": {
         "cve": "CVE-2014-6278\n",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -1964,6 +2017,7 @@
       "reason": "product: no standard id",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {},
         "line": "5.3",
         "verdict": "not_affected",
@@ -1998,6 +2052,7 @@
       "reason": "product: no standard id",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": null,
         "line": "5.3",
         "verdict": "not_affected",
@@ -2032,6 +2087,7 @@
       "reason": "product.cpe",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:GNU:bash"
         },
@@ -2068,6 +2124,7 @@
       "reason": "product.cpe",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash:4.3"
         },
@@ -2104,6 +2161,7 @@
       "reason": "product.purl",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:generic/bash@4.3"
         },
@@ -2140,6 +2198,7 @@
       "reason": "product.purl",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "purl": "pkg:deb/debian/bash?arch=amd64"
         },
@@ -2176,6 +2235,7 @@
       "reason": "line",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2213,6 +2273,7 @@
       "reason": "line",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2250,6 +2311,7 @@
       "reason": "verdict",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2287,6 +2349,7 @@
       "reason": "scope version",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2324,6 +2387,7 @@
       "reason": "scope.note",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2361,6 +2425,7 @@
       "reason": "scope.note",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2398,6 +2463,7 @@
       "reason": "basis",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2435,6 +2501,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2472,6 +2539,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2509,6 +2577,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2546,6 +2615,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2583,6 +2653,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2620,6 +2691,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2657,6 +2729,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2694,6 +2767,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2731,6 +2805,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2768,6 +2843,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2805,6 +2881,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2842,6 +2919,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2879,6 +2957,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2916,6 +2995,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2953,6 +3033,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -2990,6 +3071,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3027,6 +3109,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3064,6 +3147,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3101,6 +3185,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3138,6 +3223,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3175,6 +3261,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3212,6 +3299,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3249,6 +3337,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3286,6 +3375,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3323,6 +3413,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3360,6 +3451,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3397,6 +3489,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3434,6 +3527,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3471,6 +3565,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3508,6 +3603,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3545,6 +3641,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3582,6 +3679,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3619,6 +3717,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3656,6 +3755,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3693,6 +3793,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3730,6 +3831,7 @@
       "reason": "url",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3766,6 +3868,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3803,6 +3906,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3840,6 +3944,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3877,6 +3982,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3914,6 +4020,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3951,6 +4058,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -3988,6 +4096,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4025,6 +4134,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4062,6 +4172,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4099,6 +4210,7 @@
       "reason": "quote",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4136,6 +4248,7 @@
       "reason": "quote_check",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4173,6 +4286,7 @@
       "reason": "model",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4210,6 +4324,7 @@
       "reason": "model",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4247,6 +4362,7 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4284,6 +4400,7 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4321,6 +4438,7 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4358,6 +4476,7 @@
       "reason": "dates",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4395,6 +4514,7 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4432,6 +4552,7 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4469,6 +4590,7 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4506,6 +4628,7 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4543,6 +4666,7 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4580,6 +4704,7 @@
       "reason": "record_modified",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4617,6 +4742,7 @@
       "reason": "ranges: more than 8",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4685,6 +4811,7 @@
       "expect": "accept",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4750,6 +4877,7 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4786,6 +4914,7 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4820,6 +4949,7 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4858,6 +4988,7 @@
       "reason": "range",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4895,6 +5026,7 @@
       "reason": "applies_to ranges needs ranges with an end",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4927,6 +5059,7 @@
       "reason": "applies_to ranges needs ranges with an end",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -4967,6 +5100,7 @@
       "reason": "applies_to line needs a line",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5004,6 +5138,7 @@
       "reason": "applies_to",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5041,6 +5176,7 @@
       "reason": "applies_to",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5077,6 +5213,7 @@
       "reason": "reason",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5114,6 +5251,7 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5151,6 +5289,7 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5187,6 +5326,7 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"
@@ -5224,6 +5364,7 @@
       "reason": "line_rule",
       "item": {
         "cve": "CVE-2014-6278",
+        "scheme": "dotted/1",
         "product": {
           "cpe": "cpe:2.3:a:gnu:bash",
           "purl": "pkg:generic/bash"

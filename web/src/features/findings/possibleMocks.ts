@@ -290,14 +290,6 @@ export const possibleHandlers = [
     }
     return HttpResponse.json({ confirmed, skipped } satisfies ReviewConfirmed)
   }),
-  http.post(`${API}/findings/possible/:id/research`, ({ params }) => {
-    const denied = guard('operator'); if (denied) return denied
-    if (!aiReady()) return fail(409, 'ai_unavailable', 'Researching CVEs needs the AI assistant on and a profile for researching CVEs (Settings, AI assistant).')
-    const it = items().find((x) => x.q.id === String(params.id))
-    if (!it) return fail(404, 'not_found', 'This possible CVE cannot be researched: it was decided, or Vedette lacks the version it needs.')
-    runs.set({ running: true, total: 1, done: 0, lines_total: 1, lines_done: 0, advisory: 0, proposals: 0, readings: 0, undecided: 0, failed: 0, stopped: null, by: who(), started_at: nowIso(), finished_at: null, keys: [it.key] })
-    return HttpResponse.json(runView())
-  }),
   http.post(`${API}/findings/possible/checks/:key/reject`, ({ params }) => {
     const denied = guard('operator'); if (denied) return denied
     const key = String(params.key)

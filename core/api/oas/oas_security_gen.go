@@ -244,7 +244,6 @@ var operationRolesSession = map[string][]string{
 	FindingsPostFindingsPossibleChecksKeyRejectOperation:     []string{},
 	FindingsPostFindingsPossibleConfirmOperation:             []string{},
 	FindingsPostFindingsPossibleIDConfirmOperation:           []string{},
-	FindingsPostFindingsPossibleIDResearchOperation:          []string{},
 	FindingsPostFindingsQuestionsAcceptRiskOperation:         []string{},
 	FindingsPostFindingsQuestionsIDAnswerOperation:           []string{},
 	FindingsPostFindingsQuestionsIDUnanswerOperation:         []string{},

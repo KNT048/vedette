@@ -228,7 +228,6 @@ const (
 	FindingsPostFindingsPossibleChecksKeyRejectOperation     OperationName = "FindingsPostFindingsPossibleChecksKeyReject"
 	FindingsPostFindingsPossibleConfirmOperation             OperationName = "FindingsPostFindingsPossibleConfirm"
 	FindingsPostFindingsPossibleIDConfirmOperation           OperationName = "FindingsPostFindingsPossibleIDConfirm"
-	FindingsPostFindingsPossibleIDResearchOperation          OperationName = "FindingsPostFindingsPossibleIDResearch"
 	FindingsPostFindingsQuestionsAcceptRiskOperation         OperationName = "FindingsPostFindingsQuestionsAcceptRisk"
 	FindingsPostFindingsQuestionsIDAnswerOperation           OperationName = "FindingsPostFindingsQuestionsIDAnswer"
 	FindingsPostFindingsQuestionsIDUnanswerOperation         OperationName = "FindingsPostFindingsQuestionsIDUnanswer"

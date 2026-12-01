@@ -111,7 +111,7 @@ const jobsReady = () => Object.fromEntries(AI_JOBS.map((j) => [j.id, aiCandidate
 /** The automatic reading of vendor advisories (sample data: on, 300 calls a day, 42 made today). */
 const autoReads = collection<{ on: boolean; daily: number; today: number }>('ai_auto_read', () => ({ on: true, daily: 300, today: 42 }), () => ({ on: true, daily: 300, today: 0 }))
 /** The research of CVEs Vedette cannot decide (sample data: balanced, half of the monthly budget, some tokens spent). */
-const research = collection<{ mode: 'economy' | 'balanced' | 'thorough'; share: number; used: number }>('ai_research', () => ({ mode: 'balanced', share: 50, used: 412_000 }), () => ({ mode: 'balanced', share: 50, used: 0 }))
+const research = collection<{ mode: 'economy' | 'balanced' | 'thorough'; share: number; used: number; oldBoxOnly?: boolean }>('ai_research', () => ({ mode: 'balanced', share: 50, used: 412_000, oldBoxOnly: true }), () => ({ mode: 'balanced', share: 50, used: 0, oldBoxOnly: true }))
 const RESEARCH_ESTIMATES = { economy: { tokens: 20_000, measured: false }, balanced: { tokens: 70_000, measured: false }, thorough: { tokens: 200_000, measured: false } }
 /** Today's automatic reads are used up (the possible findings' cause ai_budget). */
 export const autoReadReached = () => { const a = autoReads.get(); return a.on && a.today >= a.daily }
@@ -124,7 +124,7 @@ const lastHourTokens = () => { const since = Date.now() - 3600_000; return allRu
 export const autoReadOn = () => autoReads.get().on
 const view = (): AiConfigView => { const c = aiConfigStore.get(); const autoRead = autoReads.get(); return { configured: c.configured, tier: c.tier, monthly_budget: c.monthly_budget, month_used: monthTokens(), renews_on: isoDate(renewsOn()), redact_pii: c.redact_pii, tier_estimates: ESTIMATES, jobs_ready: jobsReady(),
   auto_read: autoRead.on, daily_reads: autoRead.daily, reads_today: Math.min(autoRead.today, autoRead.daily),
-  research_mode: research.get().mode, research_share: research.get().share, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES,
+  research_mode: research.get().mode, research_share: research.get().share, research_old_box_only: research.get().oldBoxOnly !== false, research_used_month: research.get().used, research_estimates: RESEARCH_ESTIMATES,
   run_limit: aiLimitsStore.get().run_limit, repeat_limit: aiLimitsStore.get().repeat_limit, hourly_limit: aiLimitsStore.get().hourly_limit, conversation_limit: aiLimitsStore.get().conversation_limit, last_hour_tokens: lastHourTokens(), paused: aiLimitsStore.get().paused } }
 
 /** `configured` (shared with other modules) = at least one usable profile; provider/model/key mirror the first usable profile. */
@@ -380,7 +380,7 @@ export const handlers = [
     if (b.research_mode !== undefined && !['economy', 'balanced', 'thorough'].includes(b.research_mode)) return fail(400, 'invalid_research_mode', 'Pick a research mode: economy, balanced or thorough.')
     if (b.research_share !== undefined && (!Number.isInteger(b.research_share) || b.research_share < 1 || b.research_share > 100)) return fail(400, 'invalid_research_share', 'The research share must be a whole percent from 1 to 100.')
     aiConfigStore.update((c) => ({ ...c, tier: b.tier as AiTier, monthly_budget: cap, redact_pii: b.redact_pii !== false }))
-    research.update((r) => ({ ...r, mode: b.research_mode ?? r.mode, share: b.research_share ?? r.share }))
+    research.update((r) => ({ ...r, mode: b.research_mode ?? r.mode, share: b.research_share ?? r.share, oldBoxOnly: b.research_old_box_only ?? r.oldBoxOnly }))
     for (const k of ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const) {
       const v = b[k]
       if (v === undefined) continue

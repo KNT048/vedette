@@ -246,7 +246,6 @@ var Operations = map[string]Operation{
 	"findings_post_findings_possible_checks_key_reject":      {Method: "POST", Path: "/findings/possible/checks/{key}/reject", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_possible_confirm":                {Method: "POST", Path: "/findings/possible/confirm", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_possible_id_confirm":             {Method: "POST", Path: "/findings/possible/{id}/confirm", MinRole: Operator, Tag: "findings"},
-	"findings_post_findings_possible_id_research":            {Method: "POST", Path: "/findings/possible/{id}/research", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_questions_accept_risk":           {Method: "POST", Path: "/findings/questions/accept-risk", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_questions_id_answer":             {Method: "POST", Path: "/findings/questions/{id}/answer", MinRole: Operator, Tag: "findings"},
 	"findings_post_findings_questions_id_unanswer":           {Method: "POST", Path: "/findings/questions/{id}/unanswer", MinRole: Operator, Tag: "findings"},

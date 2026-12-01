@@ -75,8 +75,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   asked with what the steps of its pair state (`gateGoneOf`, `gateStepsOf`), proves the pair not affected (`version_moved` with the
   gate's proof of the new version is the credited close), or for an exit that is not data: the software removed, a person's "not
   installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
-  (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them), or an identity exit the record
-  states (INV-4i: Vedette's close as `data_corrected`, whatever else changed on the line, its note naming the products the rows name). The gate reads the line as the
+  (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them). The gate reads the line as the
   build the match read it as (`swInfo.build`): an agent's package row is its distribution's build of the device's release, a package
   release a person gave is the build of the distribution the device's stated OS names (`platformOS`) at its release there, any other
   row the upstream build, so a distribution's statement never closes an upstream install and the statement the match decided on
@@ -254,8 +253,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   out that the gate, asked with what the pass's steps state (every pass's match records them, `shadowGate`; `ShadowGate` only turns the
   in-memory report on), does not prove not affected is undecided under `unproved`, its detail the gate's cause (`no_proof`,
   `line_not_stated`, `origin_other_build`, ..., `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
-  that it is affected, `vendor_advisory` for a check the box settled from an advisory's text); an identity exit the record states
-  (INV-4i) is decided "not affected" under its source, the gate's answer `others_named`; a person's answer stays decided
+  that it is affected, `vendor_advisory` for a check the box settled from an advisory's text, `others_named` when the rows of a
+  vendor-wide entry name only other products, INV-4i); a person's answer stays decided
   (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
   (`coverjudge.go`): `Coverage.unjudged`, the installations (a line's readings `sameInstallation` puts together, judged when any of
   them is) with no source of pairs whose word decides them (neither an Ubuntu or Debian own build, `ownPackage`, with that
@@ -768,18 +767,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   queue shows it as a `device_unchecked` item (add its firmware, SNMP read access, or an agent) and the device badge counts it; it
   cannot be answered "not affected" and leaves once something says what runs there (`TestNothingToCheck_QueueBadgeAndAnswer`). Count
   test: `TestQueue_Count_ResidueByKindAndCause`.
-- **INV-4i** A vendor's "Multiple Products" entry whose rows name only other products than the line is an identity exit, not a
-  question (`othersNamed`). The rows (NVD's, and the CVE record's beside them) state which products the CVE is about: a fact about the
-  product, not a reading of its version, so it holds for an exploited CVE too. Only when the line's product has a stated identity whose
-  NVD names are known (its own CPE, or the catalogue's CPE names for its vendor and product), there is at least one row, every row is
-  readable, none was lost by the record reader, and none names the line's product by its CPE, its names, its aliases, its chosen
-  product, a later name of it (a product whose name starts with the line's) or the device's own operating system. Anything else stays
-  as before: no finding and no proof (`others_only`, the gate's `no_proof`). The matcher opens nothing (INV-4) and keeps the sentence
-  that names the products (`othersNamedWhy`); the gate reads the step as `others_named` (`gateShadow.named`), and only when every row
-  of the line the entry reached is proved not affected or such an exit; a finding of the pair that is no longer detected then ends
-  as `data_corrected` with that sentence (M-3a). It is read again at every match: a row that names the product later matches as any
-  row does. `TestOthersNamed_AnIdentityExitOnlyWhenEveryRowNamesAnotherProduct`,
-  `TestOthersNamed_TheGateReadsTheExitWhateverTheExploitation`.
+- **INV-4i** A vendor's "Multiple Products" entry whose rows name only other products than the line is never a proof: NVD's list of
+  products does not state that the ones it leaves out are not affected (a product can ship another's code, and the CVE record's rows
+  are not read for such an entry). The closing gate names the case instead of "no proof": cause `others_named` (`othersNamed`), and
+  a finding of the pair that is no longer detected is held with an event that names the products the rows name, so a person can mark
+  it not relevant in one step; the coverage counts the pair undecided (`unproved`, detail `others_named`). Only when the line's
+  product has a stated identity whose NVD names are known (its own CPE, or the catalogue's CPE names for its vendor and product),
+  there is at least one row, every row is readable and kept, and no row names the line's product by its CPE, names, aliases or chosen
+  product, a later name of it (a product whose name starts with the line's), a shorter name the line's extends, the same product
+  under another vendor (a rename or merger) or the device's own operating system; and only when every row of the line the entry
+  reached is proved not affected or such a step. Anything else is `no_proof` as before. The matcher's outcome and sentence are
+  unchanged. `TestOthersNamed_HeldWithTheProductsTheRowsName`, `TestOthersNamed_TheGateNeverClosesOnOtherProductsRows`.
 - **INV-5** The severity a match reports for a new finding: version evidence is `high` (`critical` with ransomware use or EPSS ≥ 0.5);
   product only is `medium`. The shown severity of a finding is the CVE's CVSS band.
 - **INV-6** Writing a match is idempotent per (device, CVE, line) and goes only through `Transition`.

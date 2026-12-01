@@ -505,8 +505,8 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) deviceCover {
 // the gate proves it or a person answered (the gate takes a person's answer as a proof).
 func unproved(st pairState) string {
 	switch {
-	case st.by == RangePerson || st.gate == GateNotAffected.String() || st.gate == gateWouldOthersNamed:
-		return "" // an identity exit the record states decides the pair: not this product
+	case st.by == RangePerson || st.gate == GateNotAffected.String():
+		return ""
 	case st.gate == gateWouldIdentity:
 		return string(CauseIdentityRule)
 	case st.gate == GateAffected.String():

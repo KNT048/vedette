@@ -59,7 +59,7 @@ type Trigger struct {
 	Corrected bool
 
 	Resolution Resolution // TrHandle
-	Note       string     // TrHandle, TrReopen, TrVerify; TrGone: Vedette's reason from the match's proof (shown as the closing note)
+	Note       string     // TrHandle, TrReopen, TrVerify; TrGone: Vedette's reason from the match's proof (shown as the closing note); TrHeld: what the cause rests on (the products others_named names)
 	Until      time.Time  // TrHandle accepted: the last day
 
 	Layer int // TrUrgency
@@ -147,7 +147,7 @@ func Transition(f Finding, t Trigger) (Finding, []Event, error) {
 	case TrUrgency:
 		err = tr.urgency(t.Layer)
 	case TrHeld:
-		err = tr.held(t.Cause)
+		err = tr.held(t.Cause, t.Note)
 	case TrRecheck:
 		tr.recheck(t.Cause)
 	default:
@@ -192,7 +192,7 @@ func (t *transition) open() {
 }
 
 // holdOpen marks an open finding held by the closing gate's cause, detected (open means detected), with its event.
-func (t *transition) holdOpen(cause GateCause) {
+func (t *transition) holdOpen(cause GateCause, note string) {
 	f := &t.f
 	ev := Evidence{}
 	if f.Evidence != nil {
@@ -200,7 +200,7 @@ func (t *transition) holdOpen(cause GateCause) {
 	}
 	ev.Held = cause
 	f.Evidence, f.Detected = &ev, true
-	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause)})
+	t.emit(SystemUser, EvHeld, EventDetail{Why: string(cause), Note: note})
 }
 
 // close sets the handling.
@@ -324,7 +324,7 @@ func (t *transition) detected(d Detection) error {
 	return nil
 }
 
-func (t *transition) held(cause GateCause) error {
+func (t *transition) held(cause GateCause, note string) error {
 	if cause == "" {
 		return fmt.Errorf("findings: held without a cause")
 	}
@@ -335,7 +335,7 @@ func (t *transition) held(cause GateCause) error {
 	if f.Detected && f.held() == cause {
 		return nil
 	}
-	t.holdOpen(cause) // open means detected: an open row an older build left not detected is listed again
+	t.holdOpen(cause, note) // open means detected: an open row an older build left not detected is listed again
 	return nil
 }
 
@@ -354,7 +354,7 @@ func (t *transition) recheck(cause GateCause) {
 		return
 	}
 	t.open()
-	t.holdOpen(cause)
+	t.holdOpen(cause, "")
 }
 
 func (t *transition) gone(tr Trigger) error {
@@ -467,7 +467,7 @@ func (t *transition) reopen(tr Trigger) error {
 	t.emit(t.actor, EvReopened, EventDetail{Why: WhyPerson, Note: note})
 	switch {
 	case !t.f.Detected && t.before.recheck(): // Vedette's close rested on no proof: open, held, until the next match asks the gate
-		t.holdOpen(CauseNoProof)
+		t.holdOpen(CauseNoProof, "")
 	case !t.f.Detected:
 		t.closeUndetected(tr.Via, tr.FromVersion, tr.ToVersion)
 	}
@@ -587,7 +587,7 @@ func (t *transition) tick() {
 	t.emit(SystemUser, EvAcceptanceExpire, d)
 	// nothing detects it now, and only the closing gate closes on data: open, held, until the next match asks the gate
 	t.open()
-	t.holdOpen(CauseNoProof)
+	t.holdOpen(CauseNoProof, "")
 }
 
 func (t *transition) urgency(layer int) error {

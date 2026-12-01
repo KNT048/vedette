@@ -16,7 +16,7 @@ import (
 )
 
 // The deep scan of a target whose testing terms were accepted (exposure ScanMode.Full). Every identified port
-// of the box's own public IP gets nuclei's own automatic scan (nuclei -as, docs.projectdiscovery.io/tools/nuclei/running "-as,
+// of a proven target's public address gets nuclei's own automatic scan (nuclei -as, docs.projectdiscovery.io/tools/nuclei/running "-as,
 // -automatic-scan: automatic web scan using wappalyzer technology detection to tags mapping"; nuclei v3.11.1
 // pkg/protocols/common/automaticscan runs the detection templates first and then the templates tagged with what they found), with
 // the pack's templates only:

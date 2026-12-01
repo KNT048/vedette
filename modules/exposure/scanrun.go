@@ -531,7 +531,7 @@ func (s *Service) execute(ctx context.Context, x *corerun.Exec, ex *scanExec, us
 	}); err != nil {
 		return corerun.Result{}, fmt.Errorf("recording the mode of the scan: %w", err)
 	}
-	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(t, ex.mode)+settingsNote(ex.mode, fresh.Deep))
+	rs.end(ctx, stepKeyCheck, corerun.Done, modeNote(ex.mode)+settingsNote(ex.mode, fresh.Deep))
 	head, tail := scanPlan(t.Kind, ex.mode)
 	rs.plan(ctx, head, tail, t.Kind != KindDomain) // a domain's addresses come before the rest
 	content, deep, err := s.engines(ctx, t, user, ex.mode, steps)

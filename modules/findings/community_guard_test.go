@@ -22,13 +22,13 @@ func TestCommunity_OnlyAReferenceHostIsFetched(t *testing.T) {
 	}
 	cand := communityCandidates(item, id)[0]
 	rec := CVERecordText{Refs: []RefLink{{URL: quillSA}}}
-	st, ok := communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, rec, nil, "", fetch, time.Now())
+	st, ok := communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, rec, nil, "", fetch, nil, time.Now())
 	if !ok || len(fetched) != 0 || st.Research.QuoteCheck != communityfeed.QuoteDigest {
 		t.Fatalf("ok %v fetched %v: a site the record does not reference was contacted, or the item's check was not kept", ok, fetched)
 	}
 	item.URL = "https://quillfeather.example/security/other-page"
 	cand = communityCandidates(item, id)[0]
-	if st, ok = communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, rec, nil, "", fetch, time.Now()); !ok || len(fetched) != 1 ||
+	if st, ok = communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, rec, nil, "", fetch, nil, time.Now()); !ok || len(fetched) != 1 ||
 		st.Research.QuoteCheck != communityfeed.QuoteLive {
 		t.Fatalf("ok %v fetched %v: a page on a reference site was not checked again", ok, fetched)
 	}

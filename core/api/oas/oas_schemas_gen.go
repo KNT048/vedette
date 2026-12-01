@@ -91172,8 +91172,9 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity s
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -94187,7 +94188,8 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause `json:"cause"`
 }
 
@@ -94225,7 +94227,8 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld) SetCau
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause string
 
 const (
@@ -94247,6 +94250,7 @@ const (
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof           FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "no_proof"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule      FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "identity_rule"
 	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed       FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "others_named"
+	FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly     FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause = "community_only"
 )
 
 // AllValues returns all FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause values.
@@ -94270,6 +94274,7 @@ func (FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) AllV
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseNoProof,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule,
 		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed,
+		FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly,
 	}
 }
 
@@ -94311,6 +94316,8 @@ func (s FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) Ma
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -94373,6 +94380,9 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCause) U
 		return nil
 	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed:
 		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseOthersNamed
+		return nil
+	case FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly:
+		*s = FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeldCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -105318,8 +105328,9 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity struct {
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -107856,7 +107867,8 @@ type FindingsGetFindingsIDViewOKHeld struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsIDViewOKHeldCause `json:"cause"`
 }
 
@@ -107894,7 +107906,8 @@ func (s *FindingsGetFindingsIDViewOKHeld) SetCause(val FindingsGetFindingsIDView
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsGetFindingsIDViewOKHeldCause string
 
 const (
@@ -107916,6 +107929,7 @@ const (
 	FindingsGetFindingsIDViewOKHeldCauseNoProof           FindingsGetFindingsIDViewOKHeldCause = "no_proof"
 	FindingsGetFindingsIDViewOKHeldCauseIdentityRule      FindingsGetFindingsIDViewOKHeldCause = "identity_rule"
 	FindingsGetFindingsIDViewOKHeldCauseOthersNamed       FindingsGetFindingsIDViewOKHeldCause = "others_named"
+	FindingsGetFindingsIDViewOKHeldCauseCommunityOnly     FindingsGetFindingsIDViewOKHeldCause = "community_only"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKHeldCause values.
@@ -107939,6 +107953,7 @@ func (FindingsGetFindingsIDViewOKHeldCause) AllValues() []FindingsGetFindingsIDV
 		FindingsGetFindingsIDViewOKHeldCauseNoProof,
 		FindingsGetFindingsIDViewOKHeldCauseIdentityRule,
 		FindingsGetFindingsIDViewOKHeldCauseOthersNamed,
+		FindingsGetFindingsIDViewOKHeldCauseCommunityOnly,
 	}
 }
 
@@ -107980,6 +107995,8 @@ func (s FindingsGetFindingsIDViewOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHeldCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHeldCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -108042,6 +108059,9 @@ func (s *FindingsGetFindingsIDViewOKHeldCause) UnmarshalText(data []byte) error 
 		return nil
 	case FindingsGetFindingsIDViewOKHeldCauseOthersNamed:
 		*s = FindingsGetFindingsIDViewOKHeldCauseOthersNamed
+		return nil
+	case FindingsGetFindingsIDViewOKHeldCauseCommunityOnly:
+		*s = FindingsGetFindingsIDViewOKHeldCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -116760,7 +116780,8 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause `json:"cause"`
 }
 
@@ -116798,7 +116819,8 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld) SetCause(v
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause string
 
 const (
@@ -116820,6 +116842,7 @@ const (
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof           FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "no_proof"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule      FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "identity_rule"
 	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed       FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "others_named"
+	FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly     FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause = "community_only"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause values.
@@ -116843,6 +116866,7 @@ func (FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) AllValue
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseNoProof,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule,
 		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed,
+		FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly,
 	}
 }
 
@@ -116884,6 +116908,8 @@ func (s FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Marsha
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -116946,6 +116972,9 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCause) Unmar
 		return nil
 	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed:
 		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseOthersNamed
+		return nil
+	case FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly:
+		*s = FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeldCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -119035,7 +119064,8 @@ type FindingsGetFindingsOverviewOKHeldItem struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsGetFindingsOverviewOKHeldItemCause `json:"cause"`
 	Count int                                        `json:"count"`
 }
@@ -119074,7 +119104,8 @@ func (s *FindingsGetFindingsOverviewOKHeldItem) SetCount(val int) {
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsGetFindingsOverviewOKHeldItemCause string
 
 const (
@@ -119096,6 +119127,7 @@ const (
 	FindingsGetFindingsOverviewOKHeldItemCauseNoProof           FindingsGetFindingsOverviewOKHeldItemCause = "no_proof"
 	FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule      FindingsGetFindingsOverviewOKHeldItemCause = "identity_rule"
 	FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed       FindingsGetFindingsOverviewOKHeldItemCause = "others_named"
+	FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly     FindingsGetFindingsOverviewOKHeldItemCause = "community_only"
 )
 
 // AllValues returns all FindingsGetFindingsOverviewOKHeldItemCause values.
@@ -119119,6 +119151,7 @@ func (FindingsGetFindingsOverviewOKHeldItemCause) AllValues() []FindingsGetFindi
 		FindingsGetFindingsOverviewOKHeldItemCauseNoProof,
 		FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule,
 		FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed,
+		FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly,
 	}
 }
 
@@ -119160,6 +119193,8 @@ func (s FindingsGetFindingsOverviewOKHeldItemCause) MarshalText() ([]byte, error
 	case FindingsGetFindingsOverviewOKHeldItemCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -119222,6 +119257,9 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 		return nil
 	case FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed:
 		*s = FindingsGetFindingsOverviewOKHeldItemCauseOthersNamed
+		return nil
+	case FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly:
+		*s = FindingsGetFindingsOverviewOKHeldItemCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -121316,8 +121354,9 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity s
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -125057,8 +125096,9 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity str
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -138826,8 +138866,9 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity struct 
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -141364,7 +141405,8 @@ type FindingsPostFindingsIDReopenOKHeld struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDReopenOKHeldCause `json:"cause"`
 }
 
@@ -141402,7 +141444,8 @@ func (s *FindingsPostFindingsIDReopenOKHeld) SetCause(val FindingsPostFindingsID
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsPostFindingsIDReopenOKHeldCause string
 
 const (
@@ -141424,6 +141467,7 @@ const (
 	FindingsPostFindingsIDReopenOKHeldCauseNoProof           FindingsPostFindingsIDReopenOKHeldCause = "no_proof"
 	FindingsPostFindingsIDReopenOKHeldCauseIdentityRule      FindingsPostFindingsIDReopenOKHeldCause = "identity_rule"
 	FindingsPostFindingsIDReopenOKHeldCauseOthersNamed       FindingsPostFindingsIDReopenOKHeldCause = "others_named"
+	FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly     FindingsPostFindingsIDReopenOKHeldCause = "community_only"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKHeldCause values.
@@ -141447,6 +141491,7 @@ func (FindingsPostFindingsIDReopenOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDReopenOKHeldCauseNoProof,
 		FindingsPostFindingsIDReopenOKHeldCauseIdentityRule,
 		FindingsPostFindingsIDReopenOKHeldCauseOthersNamed,
+		FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly,
 	}
 }
 
@@ -141488,6 +141533,8 @@ func (s FindingsPostFindingsIDReopenOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDReopenOKHeldCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHeldCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -141550,6 +141597,9 @@ func (s *FindingsPostFindingsIDReopenOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDReopenOKHeldCauseOthersNamed:
 		*s = FindingsPostFindingsIDReopenOKHeldCauseOthersNamed
+		return nil
+	case FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly:
+		*s = FindingsPostFindingsIDReopenOKHeldCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -143482,8 +143532,9 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity struc
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -146020,7 +146071,8 @@ type FindingsPostFindingsIDUnverifyOKHeld struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDUnverifyOKHeldCause `json:"cause"`
 }
 
@@ -146058,7 +146110,8 @@ func (s *FindingsPostFindingsIDUnverifyOKHeld) SetCause(val FindingsPostFindings
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsPostFindingsIDUnverifyOKHeldCause string
 
 const (
@@ -146080,6 +146133,7 @@ const (
 	FindingsPostFindingsIDUnverifyOKHeldCauseNoProof           FindingsPostFindingsIDUnverifyOKHeldCause = "no_proof"
 	FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule      FindingsPostFindingsIDUnverifyOKHeldCause = "identity_rule"
 	FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed       FindingsPostFindingsIDUnverifyOKHeldCause = "others_named"
+	FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly     FindingsPostFindingsIDUnverifyOKHeldCause = "community_only"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKHeldCause values.
@@ -146103,6 +146157,7 @@ func (FindingsPostFindingsIDUnverifyOKHeldCause) AllValues() []FindingsPostFindi
 		FindingsPostFindingsIDUnverifyOKHeldCauseNoProof,
 		FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule,
 		FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed,
+		FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly,
 	}
 }
 
@@ -146144,6 +146199,8 @@ func (s FindingsPostFindingsIDUnverifyOKHeldCause) MarshalText() ([]byte, error)
 	case FindingsPostFindingsIDUnverifyOKHeldCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -146206,6 +146263,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHeldCause) UnmarshalText(data []byte) e
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed:
 		*s = FindingsPostFindingsIDUnverifyOKHeldCauseOthersNamed
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly:
+		*s = FindingsPostFindingsIDUnverifyOKHeldCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -148124,8 +148184,9 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity struct 
 	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
 	// count; shown, never weighed).
 	Contributors int `json:"contributors"`
-	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
-	// record or from another site.
+	// The quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE
+	// Program's list, as this box computed it (never the feed's word); false for a quote from the CVE
+	// record, from another site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
 }
 
@@ -150662,7 +150723,8 @@ type FindingsPostFindingsIDVerifyOKHeld struct {
 	// exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 	// naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 	// exploited-list entry names only other products of the vendor, which does not prove this one
-	// unaffected (the held event names them).
+	// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+	// says this version is not affected, which never closes a finding: a person decides.
 	Cause FindingsPostFindingsIDVerifyOKHeldCause `json:"cause"`
 }
 
@@ -150700,7 +150762,8 @@ func (s *FindingsPostFindingsIDVerifyOKHeld) SetCause(val FindingsPostFindingsID
 // exploited CVE); no_proof = no statement says this version is not affected; identity_rule = only a
 // naming rule says the CVE is about another product; others_named = the affected list of a vendor-wide
 // exploited-list entry names only other products of the vendor, which does not prove this one
-// unaffected (the held event names them).
+// unaffected (the held event names them); community_only = only research other Vedette boxes shared
+// says this version is not affected, which never closes a finding: a person decides.
 type FindingsPostFindingsIDVerifyOKHeldCause string
 
 const (
@@ -150722,6 +150785,7 @@ const (
 	FindingsPostFindingsIDVerifyOKHeldCauseNoProof           FindingsPostFindingsIDVerifyOKHeldCause = "no_proof"
 	FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule      FindingsPostFindingsIDVerifyOKHeldCause = "identity_rule"
 	FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed       FindingsPostFindingsIDVerifyOKHeldCause = "others_named"
+	FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly     FindingsPostFindingsIDVerifyOKHeldCause = "community_only"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKHeldCause values.
@@ -150745,6 +150809,7 @@ func (FindingsPostFindingsIDVerifyOKHeldCause) AllValues() []FindingsPostFinding
 		FindingsPostFindingsIDVerifyOKHeldCauseNoProof,
 		FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule,
 		FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed,
+		FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly,
 	}
 }
 
@@ -150786,6 +150851,8 @@ func (s FindingsPostFindingsIDVerifyOKHeldCause) MarshalText() ([]byte, error) {
 	case FindingsPostFindingsIDVerifyOKHeldCauseIdentityRule:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -150848,6 +150915,9 @@ func (s *FindingsPostFindingsIDVerifyOKHeldCause) UnmarshalText(data []byte) err
 		return nil
 	case FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed:
 		*s = FindingsPostFindingsIDVerifyOKHeldCauseOthersNamed
+		return nil
+	case FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly:
+		*s = FindingsPostFindingsIDVerifyOKHeldCauseCommunityOnly
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

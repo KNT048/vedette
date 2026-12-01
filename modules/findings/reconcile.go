@@ -165,6 +165,18 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			proofs[lineKey(x.CVE, storedLine(x.SoftwareID))] = x
 		}
 	}
+	// the readings of the shared research feed of the CVEs of every finding the gate may be asked about below: it names them as a cause,
+	// or a block, never a close (communityShadow)
+	var askCVEs []string
+	for _, f := range existing {
+		if !seen[lineKey(f.CVE, f.SoftwareID)] && (f.recheck() || f.Detected || f.State == StateOpen) && !slices.Contains(askCVEs, f.CVE) {
+			askCVEs = append(askCVEs, f.CVE)
+		}
+	}
+	sts, err := statementsOf(ctx, tx, askCVEs)
+	if err != nil {
+		return res, err
+	}
 	for _, f := range existing {
 		k := lineKey(f.CVE, f.SoftwareID)
 		if seen[k] {
@@ -172,7 +184,8 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		}
 		if f.recheck() {
 			// closed by Vedette on data before the closing gate decided closes (Evidence.Recheck): asked of the gate once
-			if err := s.recheck(ctx, tx, a, lines, byCVE, vulns, judged, f, personSaid[k] != "" && aiOpened(f), now, emit); err != nil {
+			if err := s.recheck(ctx, tx, a, lines, byCVE, vulns, judged, f, personSaid[k] != "" && aiOpened(f), communityShadow(sts, lines, byCVE, f), now,
+				emit); err != nil {
 				return res, err
 			}
 			continue
@@ -194,7 +207,7 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if personSaid[k] != "" && aiOpened(f) {
 			saidBy = personSaid[k] // the person's answer on the AI's reading (or rejection of it) ended it
 		}
-		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", now)
+		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", communityShadow(sts, lines, byCVE, f), now)
 		_, evs, err := s.step(ctx, tx, f, false, goneTrigger(g, how, saidBy, proofReason(how.via, proofs[k]), now), emit)
 		if err != nil {
 			return res, fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
@@ -219,13 +232,14 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 
 // recheck asks the closing gate once about finding f, which Vedette closed as data_corrected before the gate decided closes
 // (Evidence.Recheck; recheckTrigger), when this pass reads its CVE. A pass that does not read the CVE leaves the mark for one that
-// does. personSaid: a person's word on the AI's reading the finding rested on ended it (an exit).
+// does. personSaid: a person's word on the AI's reading the finding rested on ended it (an exit); shared: what the line's readings of
+// the shared feed state (communityShadow).
 func (s *Service) recheck(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, vulns []Vuln, judged map[string]bool,
-	f Finding, personSaid bool, now time.Time, emit func(string, any)) error {
+	f Finding, personSaid bool, shared *gateShadow, now time.Time, emit func(string, any)) error {
 	if !judged[f.CVE] {
 		return nil
 	}
-	if _, _, err := s.step(ctx, tx, f, false, recheckTrigger(a, lines, byCVE, vulns, f, personSaid, now), emit); err != nil {
+	if _, _, err := s.step(ctx, tx, f, false, recheckTrigger(a, lines, byCVE, vulns, f, personSaid, shared, now), emit); err != nil {
 		return fmt.Errorf("findings: %s on %s: %w", f.CVE, a.ID, err)
 	}
 	return nil

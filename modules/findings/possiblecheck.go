@@ -1183,6 +1183,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		return "", false
 	}
+	vendorDomains := s.vendorDomainsOf(ctx)
 	// The research of the CVE is shared by its lines of one vendor's products: the pages an earlier line's research read on the web are
 	// handed to the next line's as pages the box holds (excerpts cut from them, the quote checked against them), and once one line's
 	// research went to the web the next one does not search and fetch the same sources again (Researched).
@@ -1258,7 +1259,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		// a line the shared research feed covers is read from it, with no AI call (P-14): the reading goes through every rule a
 		// research's does
-		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchOne, now); ok {
+		if st, ok := communityReading(feed, cve, id, l.units, rec, okPages, recText, fetchOne, vendorDomains, now); ok {
 			res.readings = append(res.readings, st)
 			continue
 		}

@@ -1131,6 +1131,7 @@
       "product_unproved": "Product not proven",
       "identity_rule": "Only a naming rule",
       "others_named": "Only other products named",
+      "community_only": "Only shared research says not affected",
       "other_installation": "Statement about another installation",
       "conflict_may_cover": "A statement may still cover it",
       "record_conflict": "Records disagree",

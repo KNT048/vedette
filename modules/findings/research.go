@@ -207,14 +207,17 @@ type ResearchDetail struct {
 // Review AI answers show it under "From the community".
 type CommunityResearch struct {
 	Contributors int `json:"contributors"` // how many other boxes had shared the item when this box read it (the feed's count; display only)
-	// VendorDomain: the quote is on a page this box marks as the vendor's own (FetchedPage.Vendor); false for a quote from the CVE record
-	// or from any other site.
+	// VendorDomain: the quote is on a page of a registrable domain the product vendor's own CNA gives in the CVE Program's list
+	// (PossibleChecker.VendorDomains, ownDomain: the same test a vendor's CSAF or OpenVEX document passes), as this box computed it when it
+	// read the item, never the feed's word; false for a quote from the CVE record, from any other site, or when the list could not be read.
 	VendorDomain bool `json:"vendor_domain"`
-	// Feed and Item are the feed version the reading came in and the key of the item it was read from (communityfeed.ItemKey);
-	// Withdrawn is when a later feed no longer carried that item, or the feed was switched off (zero while it stands). Kept in
-	// fnd_line_research.detail only (storedCommunity): the API never shows them, and a withdrawn reading is never shown at all.
+	// Feed and Item are the feed version the reading came in and the key of the item it was read from (communityfeed.ItemKey); CPE is
+	// the item's product id (its vendor and product name the closing gate's scope: communityProofs); Withdrawn is when a later feed no
+	// longer carried that item, or the feed was switched off (zero while it stands). Kept in fnd_line_research.detail only
+	// (storedCommunity): the API never shows them, and a withdrawn reading is never shown at all.
 	Feed      string    `json:"-"`
 	Item      string    `json:"-"`
+	CPE       string    `json:"-"`
 	Withdrawn time.Time `json:"-"`
 }
 
@@ -224,6 +227,7 @@ type storedCommunity struct {
 	VendorDomain bool      `json:"vendor_domain"`
 	Feed         string    `json:"feed,omitempty"`
 	Item         string    `json:"item,omitempty"`
+	CPE          string    `json:"cpe,omitempty"`
 	Withdrawn    time.Time `json:"withdrawn,omitzero"`
 }
 

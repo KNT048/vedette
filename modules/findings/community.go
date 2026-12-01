@@ -443,6 +443,7 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 		}
 		return "", false
 	}
+	domains := s.vendorDomainsOf(ctx)
 	now := s.now()
 	devices := map[string]bool{}
 	var out []LineStatement
@@ -454,7 +455,7 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 		if st := l.last; st != nil && (st.RejectedBy != "" || !st.toResearch() && st.RecordHash == cmpNonEmpty(id.Record, recordHash(""))) {
 			continue // a reading of the record as it is now stands, or a person rejected the line's reading: never replaced from the feed
 		}
-		st, ok := communityReading(idx, cve, id, l.units, rec, nil, recText, fetch, now)
+		st, ok := communityReading(idx, cve, id, l.units, rec, nil, recText, fetch, domains, now)
 		if !ok {
 			continue
 		}
@@ -470,9 +471,9 @@ func (s *Service) communityCVE(ctx context.Context, idx *communityIndex, cve str
 
 // communityReading is the reading the feed idx (the one the pass reads; nil: none) gives one release line (id, with the record as it is now), ok false when no item of the
 // feed speaks for it. pages are the reference pages the box read now (nil: none), recText the record's text, fetch the box's own
-// guarded fetch of a page.
+// guarded fetch of a page, domains the registrable domains of a product's vendor (vendorDomainsOf).
 func communityReading(idx *communityIndex, cve string, id CheckID, units []checkUnit, rec CVERecordText, pages []FetchedPage, recText string,
-	fetch func(string) (string, bool), now time.Time) (LineStatement, bool) {
+	fetch func(string) (string, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
 	if idx == nil {
 		return LineStatement{}, false
 	}
@@ -506,10 +507,12 @@ func communityReading(idx *communityIndex, cve string, id CheckID, units []check
 			continue // this box's record changed since the research read it: the line is researched here
 		}
 		for _, cand := range communityCandidates(it, id) {
-			st, ok := communityStatement(cve, id, ids, units[0].q, it, cand, rec, pages, recText, fetch, now)
+			st, ok := communityStatement(cve, id, ids, units[0].q, it, cand, rec, pages, recText, fetch, domains, now)
 			if ok {
-				// the item it stands on: a later feed that no longer carries it withdraws the reading (markShared)
-				st.Research.Detail.Community.Feed, st.Research.Detail.Community.Item = idx.version, communityfeed.ItemKey(it.Item)
+				// the item it stands on: a later feed that no longer carries it withdraws the reading (markShared); its product id is the
+				// scope the closing gate reads it with (communityProofs)
+				c := st.Research.Detail.Community
+				c.Feed, c.Item, c.CPE = idx.version, communityfeed.ItemKey(it.Item), it.Product.CPE
 				return st, true
 			}
 		}
@@ -559,10 +562,12 @@ func communityCandidates(it communityfeed.FeedItem, id CheckID) []LineStatement 
 }
 
 // communityStatement completes one candidate into the line's reading: the quote checked again where this box can read it, the page
-// marked the vendor's by the record's tags or the vendor's host, the basis decided by this box. ok false when the page this box read no
-// longer has the quote, the page names neither the CVE nor an advisory of the record, or the reading decides no version of the line.
+// marked the vendor's by the record's tags or the vendor's host (a page to read, VendorPage), the basis decided by this box, and whether
+// the page is on the vendor's own registrable domain (CommunityResearch.VendorDomain: domains of the product's vendor, as a vendor's
+// document is judged; the feed's word on it is never read). ok false when the page this box read no longer has the quote, the page
+// names neither the CVE nor an advisory of the record, or the reading decides no version of the line.
 func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it communityfeed.FeedItem, st LineStatement, rec CVERecordText,
-	pages []FetchedPage, recText string, fetch func(string) (string, bool), now time.Time) (LineStatement, bool) {
+	pages []FetchedPage, recText string, fetch func(string) (string, bool), domains func(product string) []string, now time.Time) (LineStatement, bool) {
 	record := it.URL == communityfeed.RecordURL(cve)
 	// the feed checked the quote on its page; unless this box reads that page itself, the item's own check stands
 	text, reachable, check := "", false, it.QuoteCheck
@@ -628,7 +633,7 @@ func communityStatement(cve string, id CheckID, ids []CheckID, q Question, it co
 	}
 	st.Research = &LineResearch{Layer: "quick", QuoteCheck: check, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: it.Verdict, Basis: basis,
 		FixedIn: oneLine(st.FixedIn, 100), Note: oneLine(communityNote(reachable, record, check), 300), Steps: []ResearchStep{}, Reader: researchReader,
-		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && st.VendorPage}}}
+		Community: &CommunityResearch{Contributors: it.Contributors, VendorDomain: !record && domains != nil && ownDomain(st.Host, domains(id.Product))}}}
 	st.Key = st.identity()
 	return st, true
 }
@@ -688,6 +693,164 @@ func (st LineStatement) IsCommunity() bool {
 // rejection of it stays the person's word.
 func (st LineStatement) withdrawn() bool {
 	return st.RejectedBy == "" && st.IsCommunity() && st.Research.Detail.Community != nil && !st.Research.Detail.Community.Withdrawn.IsZero()
+}
+
+// vendorDomainsOf reads the registrable domains of a product's vendor (PossibleChecker.VendorDomains of ownVendors) once per product
+// for one pass; a list that cannot be read gives none, so no page is the vendor's own (fail closed).
+func (s *Service) vendorDomainsOf(ctx context.Context) func(product string) []string {
+	seen := map[string][]string{}
+	return func(product string) []string {
+		if d, ok := seen[product]; ok {
+			return d
+		}
+		d, err := s.cfg.Checker.VendorDomains(ctx, ownVendors(product))
+		if err != nil {
+			d = nil
+		}
+		seen[product] = d
+		return d
+	}
+}
+
+// communityShadow is what the readings of the shared research feed state to the closing gate about finding f's pair (gateGoneOf):
+// the reading of the line that applies now and an older one it holds open (readingFor, with the line's version as it is now and the CVE
+// record as the catalogue holds it), each as communityProofs builds it; nil when they state nothing. sts are the stored readings of
+// f's CVE.
+func communityShadow(sts []LineStatement, lines map[string]line, vulns map[string]Vuln, f Finding) *gateShadow {
+	l, ok := lines[f.SoftwareID]
+	v, okV := vulns[f.CVE]
+	if !ok || !okV || l.reading == nil || l.reading.Version == "" {
+		return nil
+	}
+	product := productKey(l.sw)
+	if product == "" {
+		return nil
+	}
+	build := statedBuild(l.sw)
+	id := CheckID{Product: product, Line: releaseLine(product, l.reading.Version, build), Version: l.reading.Version, Build: build,
+		Record: recordHash(v.Stamp)}
+	r := readingFor(sts, f.CVE, id)
+	var g *gateShadow
+	for _, st := range []*LineStatement{r.applied, r.held} {
+		if st == nil {
+			continue
+		}
+		ps, line, ver, scheme := communityProofs(*st, id)
+		if len(ps) == 0 {
+			continue
+		}
+		if g == nil {
+			g = &gateShadow{producer: prodCommunity, line: line, ver: ver, scheme: scheme}
+		}
+		g.proofs = append(g.proofs, ps...)
+	}
+	return g
+}
+
+// communityProofs is what one stored reading of the shared feed states to the closing gate for the line read as id: one proof of format
+// community, which never closes (Gate) and only says what the item claims for the version, with the installation's release line and
+// version as the proof's scope reads them (line; ver in scheme, "" for the generic order). The scope:
+//   - the product of the item's id (CommunityResearch.CPE), contained only through the line's own names, as for every proof;
+//   - the upstream build: research reads vendor pages, never a distribution's build of the product (origin_other_build there);
+//   - the versions as the reading states them, in the scheme its bounds are written in (wireBounds: dotted is the generic order, a
+//     versionscheme name is that notation): past a fix (fixed_at, within the release line the item names), the line stated not affected
+//     (stated_unaffected), or the affected span or line; every platform (the wire format names none), no single installation.
+//
+// None for a reading of the box's own research, a person's rejected or a withdrawn one, one of another record than id's (stale), one
+// inferred from another product's line, one whose quote was not found, one that decides nothing for id's version (verdictFor), and a
+// product whose scheme the wire format does not name. An unpaired reading (a version of its quote does not follow the product's name)
+// states what it says like a stated one: it opens a finding and its "not affected" is a person's to confirm, and the proof only ever
+// names that or holds.
+func communityProofs(st LineStatement, id CheckID) (ps []Proof, line, ver, scheme string) {
+	if !st.IsCommunity() || st.RejectedBy != "" || st.withdrawn() || id.Record != "" && st.RecordHash != id.Record || st.Basis == BasisInferred ||
+		!st.QuoteFound {
+		return nil, "", "", ""
+	}
+	verdict := st.verdictFor(id)
+	wire, _ := wireBounds(st.Product)
+	if verdict == "" || wire == "" {
+		return nil, "", "", ""
+	}
+	vs, ver := VersionSet{Scheme: SchemeGeneric}, id.Version
+	if sc := productScheme(st.Product); sc != nil {
+		iv, ok := sc.Installed(id.Version, id.Build)
+		if !ok {
+			return nil, "", "", ""
+		}
+		if ver, ok = vendorText(sc, iv); !ok {
+			return nil, "", "", ""
+		}
+		vs.Scheme, scheme = sc.Name, sc.Name
+	}
+	line = cmpNonEmpty(st.StatedLine, st.Line)
+	p := Proof{Kind: ProofFixedAt, CVE: st.CVE, Producer: prodCommunity, Quote: st.Quote,
+		Scope: Scope{Product: cpeRef(st.Research.Detail.Community), Origin: OriginSet{Upstream: true}, Platform: PlatformSet{Any: true}},
+		Src: ProofSource{Format: FormatCommunity, Publisher: prodCommunity, Ref: cmpNonEmpty(st.URL, communityfeed.RecordURL(st.CVE)),
+			Community: communityRef(st)}}
+	bounded := st.FixedIn != "" || st.Last != ""
+	switch {
+	case verdict == VerdictNotAffected && st.Status == StatementFixed && bounded:
+		p.Says, vs.Ranges = SaysNotAffected, []Span{{From: st.FixedIn}}
+		if st.FixedIn == "" {
+			vs.Ranges = []Span{{From: st.Last, FromExcl: true}}
+		}
+	case verdict == VerdictNotAffected:
+		p.Kind, p.Says, vs = ProofStatedUnaffected, SaysNotAffected, VersionSet{Every: true}
+	case bounded:
+		p.Says, vs.Ranges = SaysAffected, []Span{{From: st.Introduced, To: st.FixedIn}}
+		if st.FixedIn == "" {
+			vs.Ranges = []Span{{From: st.Introduced, To: st.Last, ToIncl: true}}
+		}
+	default:
+		p.Says, vs = SaysAffected, VersionSet{Every: true}
+	}
+	if vs.Every || st.StatedLine != "" {
+		vs.Lines = []string{line}
+	} else {
+		line = ""
+	}
+	p.Scope.Versions = vs
+	return []Proof{p}, line, ver, scheme
+}
+
+// cpeRef is the vendor and product of a shared item's product id; none when it is not known (a reading stored before readings kept
+// it): the scope then names no product and contains nothing (product_unproved).
+func cpeRef(c *CommunityResearch) ProductRef {
+	if c == nil {
+		return ProductRef{}
+	}
+	f := strings.Split(c.CPE, ":")
+	if len(f) < 5 {
+		return ProductRef{}
+	}
+	return ProductRef{Vendor: f[3], Product: f[4]}
+}
+
+// communityRef is the shared item a reading of the feed was read from, as a proof's source names it.
+func communityRef(st LineStatement) *CommunityRef {
+	c := st.Research.Detail.Community
+	if c == nil {
+		c = &CommunityResearch{}
+	}
+	return &CommunityRef{Feed: c.Feed, Item: c.Item, Contributors: c.Contributors, VendorDomain: c.VendorDomain, QuoteCheck: st.Research.QuoteCheck}
+}
+
+// communityClash is the one case where research other boxes shared holds a pair: an affected statement of format community whose
+// quote this box found itself (QuoteLive, QuoteDigest) on the vendor's own registrable domain (CommunityRef.VendorDomain, computed
+// here), and whose scope contains installation in. The vendor then says this version is affected on its own site, which a "not
+// affected" from other data contradicts: a record conflict (Blocker), which holds and never closes. The feed's word alone (a quote it
+// checked, a site the box did not read) or a page on another site never blocks.
+func communityClash(cve string, in Installation, ps []Proof) []Blocker {
+	for _, p := range ps {
+		c := p.Src.Community
+		if p.Src.Format != FormatCommunity || p.Says != SaysAffected || c == nil || !c.VendorDomain || c.QuoteCheck != QuoteLive && c.QuoteCheck != QuoteDigest {
+			continue
+		}
+		if t, _ := p.Scope.Contains(in); t == Yes {
+			return []Blocker{{CVE: cve, Cause: CauseRecordClash, Producer: prodCommunity}}
+		}
+	}
+	return nil
 }
 
 // cpeNames says a CPE's vendor:product (part aside) is the product of key: one of the catalogue product's NVD names, or, for a product

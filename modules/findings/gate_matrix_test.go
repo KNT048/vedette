@@ -15,7 +15,10 @@ import (
 //   I3 every undecided answer names a cause;
 //   I4 adding an affected statement or a blocker never closes, removing a not-affected proof never closes;
 //   I5 a proof about one installation never closes another;
-//   I6 the order of the evidence does not change the answer.
+//   I6 the order of the evidence does not change the answer;
+//   I2b the same evidence stated by research other boxes shared (format community) decides nothing: it never closes, and (I8) its
+//       "affected" never decides affected;
+//   I7 adding research other boxes shared never changes the state or the proof it rests on, only the cause and what was considered.
 // Soft count: the oracle closes and Gate does not (stricter than the tables): logged, never a failure.
 
 // tv is the oracle's truth value.
@@ -162,6 +165,7 @@ var oFormatKind = map[Format][7]bool{
 	FormatMSRelease:     {true, false, false, false, false, false, true},
 	FormatLineSource:    {true, true, false, true, true, false, false},
 	FormatPerson:        {false, false, false, false, false, true, false},
+	FormatCommunity:     {false, false, false, false, false, false, false}, // other boxes' research: a person decides, never the gate
 }
 
 // oAfterFixOrigin: may a release published after a fix that NVD's configurations state (the kind's natural format here) speak for
@@ -249,6 +253,23 @@ func (r *matrixRun) check(c mCase) {
 			fail("I4: closed once a not-affected proof was taken away")
 		}
 	}
+	// I2b, I8: the same evidence as research other boxes shared (the vendor's own site, the quote found here) decides nothing either way
+	shared := make([]Proof, len(c.ev))
+	for i, p := range c.ev {
+		shared[i] = asShared(p)
+	}
+	if e := Gate(mCVE, c.in, shared, nil, c.exploited); e.State != GateUndecided || e.Cause == "" {
+		fail("I2b/I8: research other boxes shared decided %s (%s)", e.State, e.Cause)
+	}
+	// I7: beside the evidence, it changes neither the state nor the proof the decision rests on
+	sharedEvery := func(says Says) Proof {
+		return asShared(Proof{Kind: ProofStatedUnaffected, CVE: mCVE, Says: says, Src: ProofSource{Ref: "every"},
+			Scope: Scope{Product: mProduct, Origin: OriginSet{Any: true}, Versions: VersionSet{Every: true}, Platform: PlatformSet{Any: true}}})
+	}
+	if e := Gate(mCVE, c.in, append(append(slices.Clip(c.ev), shared...), sharedEvery(SaysAffected), sharedEvery(SaysNotAffected)), c.bl, c.exploited); e.State != d.State ||
+		!reflect.DeepEqual(e.By, d.By) {
+		fail("I7: with research other boxes shared, %s by %v, not %s by %v", e.State, e.By, d.State, d.By)
+	}
 	// I6: the evidence in reverse order
 	rev, revb := slices.Clone(c.ev), slices.Clone(c.bl)
 	slices.Reverse(rev)
@@ -256,6 +277,14 @@ func (r *matrixRun) check(c mCase) {
 	if e := Gate(mCVE, c.in, rev, revb, c.exploited); e.State != d.State || e.Cause != d.Cause || !reflect.DeepEqual(e.By, d.By) {
 		fail("I6: reversed evidence gives %s (%s), not %s (%s)", e.State, e.Cause, d.State, d.Cause)
 	}
+}
+
+// asShared is p as research other boxes shared states it: the strongest such word (its quote found on the vendor's own site by this box).
+func asShared(p Proof) Proof {
+	p.Src = ProofSource{Format: FormatCommunity, Publisher: prodCommunity, Ref: "shared " + p.Src.Ref,
+		Community: &CommunityRef{Item: "item", Contributors: 9, VendorDomain: true, QuoteCheck: QuoteLive}}
+	p.Producer = prodCommunity
+	return p
 }
 
 // pairs is every (i, x) of i in [0, n) and x in xs, as an iterator of two values.
@@ -337,7 +366,8 @@ func TestGateMatrix_LayerA(t *testing.T) {
 	full := r.cases
 	// Pairwise: format × kind × version set × exploited × the CVE record's defaultStatus, on upstream 2.5 (shape 4) and 0.9 (shape 0,
 	// below every start: what a before-introduced span contains), plus formats that are not declared (I2).
-	formats := []Format{FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource, FormatPerson, 0, 200}
+	formats := []Format{FormatCVE5, FormatNVDCPE, FormatOSV, FormatCSAF, FormatOpenVEX, FormatDistroTracker, FormatMSRelease, FormatLineSource, FormatPerson,
+		FormatCommunity, 0, 200}
 	for _, f := range formats {
 		for k, sh := range pairs(len(mKindOf), []int{4, 0}) {
 			for vs := range mVersionSets {
@@ -489,6 +519,12 @@ func TestGate_NoModelFormat(t *testing.T) {
 		switch f.String() {
 		case "cve5", "nvd_cpe", "osv", "csaf", "openvex", "distro_tracker", "ms_release", "line_source", "person",
 			"nvd_description": // NVD's published description, read by fixed patterns (described.go), never a model's reading
+		case "community": // other boxes' research, declared only so the gate names it: no kind may come from it, so it never closes
+			for k, fs := range kindFormats {
+				if slices.Contains(fs, f) {
+					t.Errorf("format community can state %s: research other boxes shared would close", k)
+				}
+			}
 		default:
 			t.Errorf("format %d (%s) is not one of the published standards or a person", f, f)
 		}

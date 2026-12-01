@@ -28,15 +28,15 @@ import { cn } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDeviceAction } from '@/features/inventory/api'
 import { VersionDialog } from '@/features/inventory/VersionDialog'
-import { useAiConfig, useRuns } from '@/features/ai/api'
-import { useAllPossible, useAnswer, useAnswered, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useConfirmIdentity, useRejectIdentity, useRejectProposal, useUnconfirmIdentity, useResearchDeeper, useStartPossibleCheck, useUnanswer } from './api'
+import { useAiConfig } from '@/features/ai/api'
+import { useAllPossible, useAnswer, useAnswered, useConfirmIdentity, useConfirmProposal, useIgnoreQuestions, usePossibleCheck, useRejectIdentity, useRejectProposal, useStartPossibleCheck, useUnanswer, useUnconfirmIdentity } from './api'
 import { AcceptRiskDialog } from './AcceptRiskDialog'
 import { AskDialog } from './AskDialog'
 import { PAGE_MAX } from './contract'
 import { errMsg } from './errors'
 import { linkLabels } from './links'
 import { DeviceLine, useDeviceRow } from './parts'
-import { measuredTokens, pagesRead, researchOf, tokens } from './research'
+import { pagesRead, researchOf, tokens } from './research'
 import type { AiIdentity, AnsweredQuestion, DeviceRef, PossibleCheck, PossibleCheckRun, PossibleCounts, PossibleRow, SoftwareRef } from './types'
 
 /** At most this many evidence identities are checked per click (the server's limit). */
@@ -417,38 +417,12 @@ export function ProposalActions({ r }: { r: PossibleRow }) {
 
 // ---- rows
 
-/** The causes a deeper research of the AI can still change: the vendor said nothing found, the page could not be read, or the AI could
- *  not tell. The others wait for a version, a package release or the distribution, which no research supplies. */
-const RESEARCHABLE: PossibleRow['cause'][] = ['vendor_silent', 'page_unreadable', 'needs_reading', 'ai_unsure', 'ai_budget']
-
 /** What the customer's AI already tried for this CVE, in one short line ("Your AI read 3 pages and could not tell · 4,210 tokens"). */
 function Tried({ r }: { r: PossibleRow }) {
   const { t } = useTranslation('findings')
   const research = researchOf(r.check)
   if (!research) return null
   return <span data-testid="possible-tried">{t('possible.research.tried', { count: pagesRead(research), tokens: tokens(research.tokens), verdict: t(`possible.research.verdict_${research.detail.verdict === 'affected' || research.detail.verdict === 'not_affected' ? research.detail.verdict : 'unsure'}`) })}</span>
-}
-
-/** "Research deeper": the AI researches this CVE's release line again now with its stronger profile. The button says the tokens it
- *  takes (the research mode's estimate from the AI settings), never money. Nothing without an AI profile for researching. */
-export function ResearchDeeper({ r }: { r: PossibleRow }) {
-  const { t } = useTranslation('findings')
-  const roles = useRoles()
-  const config = useAiConfig()
-  const go = useResearchDeeper()
-  const runs = useRuns()
-  if (r.state !== 'possible' || r.distro_pending || !RESEARCHABLE.includes(r.cause)) return null
-  const c = config.data
-  if (!c || !c.jobs_ready['research-cves']) return null
-  const estimate = measuredTokens(c, runs.data?.items) // measured on this box; nothing is shown when nothing is measured
-  const words = { cve: r.cve, device: r.device.name }
-  return (
-    <Button ai size="sm" disabled={!roles.operator} title={roles.needOperator ?? t(estimate ? 'possible.research.howMeasured' : 'possible.research.how')} busy={go.isPending} busyLabel={t('common:busy.working')}
-      aria-label={t('possible.research.of', words)}
-      onClick={() => go.mutate({ id: r.id }, { onSuccess: () => toast.success(t('possible.research.started', words)), onError: (e) => toast.error(errMsg(e)) })}>
-      {estimate ? t('possible.research.buttonTokens', { tokens: tokens(estimate) }) : t('possible.research.button')}
-    </Button>
-  )
 }
 
 /** One line, shown while no AI profile is set up for researching: the way to add one. Nothing else on the screen changes. */
@@ -498,7 +472,7 @@ export function PossibleCveRow({ r, settled = false }: { r: PossibleRow; settled
               {t('possible.held.line', { when: fmtDateTime(r.held.until), reason: t(`possible.held.reason.${r.held.reason}`) })}</span> : cause(r)}
           </span><Tried r={r} /></Fragment> : null,
       ]}
-      actions={r.state === 'proposal' && r.check ? <ProposalActions r={r} /> : settled ? <AnswerMenu r={r} only="affected" /> : perCve ? <><ResearchDeeper r={r} /><AnswerMenu r={r} /></> : null}>
+      actions={r.state === 'proposal' && r.check ? <ProposalActions r={r} /> : settled ? <AnswerMenu r={r} only="affected" /> : perCve ? <AnswerMenu r={r} /> : null}>
       {open && r.check ? <div id={panel}><CheckDetails check={r.check} /></div> : null}
     </ListRow>
   )
@@ -883,7 +857,7 @@ export function useCoveredText() {
 }
 
 /** The CVEs an update their line already needs covers: one closed row per device and software line, saying that they were not
- *  checked one by one and what the update is; open, each CVE with Research deeper and its answers. Never an alert or a count of
+ *  checked one by one and what the update is; open, each CVE with its answers. Never an alert or a count of
  *  Needs your input. */
 export function CoveredLines({ rows, withDevice = false, caption }: { rows: PossibleRow[]; withDevice?: boolean; caption?: string }) {
   const { t } = useTranslation('findings')

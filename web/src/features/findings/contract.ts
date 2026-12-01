@@ -440,7 +440,7 @@ export const CheckSource = z.object({
   cited: z.boolean().optional().describe('The verdict\'s quote is from this page'),
 }).describe('One reference page a check read or tried to')
 export const AiResearchStep = z.object({
-  layer: z.enum(['quick', 'strong']).describe('quick: the research job\'s first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)'),
+  layer: z.enum(['quick', 'strong']).describe('quick: the research job\'s first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)'),
   model: z.string(), profile: z.string(),
   web: z.enum(['none', 'provider', 'box']).describe('none: the digest and the excerpts the box cut from the pages it read, no tools; provider: the AI provider\'s own web search and page fetch (the queries went to the provider); box: the box fetched the pages the AI named itself, public addresses only, no search'),
   excerpt_chars: z.number().int().min(0).describe('Characters of excerpts the call carried'),
@@ -458,7 +458,7 @@ export const AiResearch = z.object({
   quote_check: z.enum(['tool', 'digest', 'live', 'not_found', 'none']).describe('Where the box found the quote: tool (in text the AI\'s tools returned), digest (in what the box read itself: a reference page it fetched, then the reading\'s host is that page, else the CVE record, then the host is null and the quote reads "found in the CVE record", never the page the AI cited), live (on the box\'s own fetch of the cited page), not_found (nowhere: it decides nothing), none (no quote)'),
   tokens: z.number().int().min(0).describe('Tokens of every layer of the research'),
   detail: z.object({
-    mode: z.string().describe('economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled "From the community"'),
+    mode: z.string().describe('economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled "From the community"'),
     verdict: z.string().describe('The AI\'s own answer before the box\'s checks of the reading'),
     confidence: z.string().describe('The AI\'s own confidence: high, medium or low'),
     basis: z.string().describe('stated: the page states it for this product; inferred: from a product sharing its code'),
@@ -625,7 +625,7 @@ export const PossibleDeferred = z.object({
   kind: FixKind.describe('The action for the line: the anchor\'s fix kind (update, distro_update, ...; unknown or none_yet when the line has no fix); feature_update for unsupported_line'),
   version: z.string().nullable().describe('The release to install, when the action names one: the anchor\'s fix, or a later release (raised); null otherwise'),
   raised: z.boolean().describe('The anchor\'s fix does not leave every grouped CVE\'s stated range: version is the lowest later release the data names that leaves them, computed by the box. A CVE whose stated range the target still holds is never grouped'),
-}).describe('An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research; "Research deeper" still runs on it. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself')
+}).describe('An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself')
 export const PossibleRow = z.object({
   id: z.string().describe('The question (confirm: POST /findings/possible/{id}/confirm; answer: POST /findings/questions/{id}/answer)'),
   cve, kind: QuestionKind, device: DeviceRef, software: SoftwareRef.nullable(), severity: CveSeverity.nullable(),
@@ -810,8 +810,6 @@ export const endpoints = defineEndpoints([
     body: z.object({ ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_HANDLE).describe('The questions (PossibleRow.id)'),
       include_exploited: z.array(cve).max(MAX_HANDLE).optional().describe('The exploited CVEs the person ticked by name; absent: no exploited CVE is confirmed') }),
     response: ReviewConfirmed },
-  { method: 'post', path: '/findings/possible/{id}/research', summary: 'Research deeper: the customer\'s AI researches the release line of this possible CVE again now with its strong profile (the research job\'s second profile; the first when there is none), queued in front of the research worker (never twice for a line queued or being researched); the answer replaces the line\'s reading. Costs tokens (GET /ai/config research_estimates.thorough), never money. 409 ai_unavailable; 404 not_found when the CVE cannot be researched', stories: ['S-MIT-1', 'S-AI-6'], role: 'operator',
-    params: z.object({ id: z.string().min(1).max(96) }), response: PossibleCheckRun },
   { method: 'post', path: '/findings/possible/checks/{key}/reject', summary: 'Reject an AI proposal, or the AI\'s reading of a vendor\'s statement (the key of a check or of a reading): it stays stored (the same evidence or page is never applied again) and the CVE is possible again on every device that shares it; a finding the reading opened closes at once (every device on the line is matched again). Audit findings.proposal_rejected or findings.ai_reading_rejected', stories: ['S-MIT-1'], role: 'operator',
     params: z.object({ key: z.string().regex(/^[0-9a-f]{64}$/) }), response: z.object({ ok: z.literal(true) }) },
   { method: 'get', path: '/findings/answered', summary: 'The questions a person answered "not affected" (ignored devices left out), the newest first: each can be asked again', stories: ['S-MIT-1'], role: 'viewer',

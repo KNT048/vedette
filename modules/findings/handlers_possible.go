@@ -189,16 +189,3 @@ func (h *FindingHandlers) FindingsPostFindingsReviewConfirm(ctx context.Context,
 	}
 	return Into[oas.FindingsPostFindingsReviewConfirmOK](out)
 }
-
-// FindingsPostFindingsPossibleIDResearch implements findings_post_findings_possible_id_research (operator): "Research deeper".
-func (h *FindingHandlers) FindingsPostFindingsPossibleIDResearch(ctx context.Context, params oas.FindingsPostFindingsPossibleIDResearchParams) (*oas.FindingsPostFindingsPossibleIDResearchOK, error) {
-	p, ok := server.PrincipalFrom(ctx)
-	if !ok {
-		return nil, apierr.Unauthenticated()
-	}
-	run, err := h.svc.StartResearchDeeper(ctx, params.ID, p.Email)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return Into[oas.FindingsPostFindingsPossibleIDResearchOK](run)
-}

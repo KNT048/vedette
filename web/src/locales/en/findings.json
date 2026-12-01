@@ -906,12 +906,6 @@
       "verdict_affected": "found it affected",
       "verdict_not_affected": "found it not affected",
       "verdict_unsure": "could not tell",
-      "button": "Research deeper",
-      "buttonTokens": "Research deeper · about {{tokens}} tokens",
-      "how": "Your AI researches this CVE again now with its stronger profile. It uses tokens from your monthly budget.",
-      "howMeasured": "Your AI researches this CVE again now with its stronger profile. About this many tokens per CVE, measured on this box over the last 30 days.",
-      "of": "Research {{cve}} on {{device}} deeper",
-      "started": "Researching {{cve}} on {{device}}. The answer appears here or in Review AI answers.",
       "noAi": "Add an AI profile and it will research these CVEs for you.",
       "noAiLink": "Set up the AI assistant"
     }

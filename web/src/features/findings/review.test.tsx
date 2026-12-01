@@ -175,17 +175,16 @@ describe('Review AI answers', () => {
 })
 
 describe('Not decided', () => {
-  it('says what the AI tried, and Research deeper shows the research mode\'s tokens, never money', async () => {
+  it('says what the AI tried, offers no button to research a CVE again, and shows no money', async () => {
     renderApp('/findings?tab=possible')
     const section = await screen.findByRole('region', { name: 'Not decided' }, T)
     await userEvent.click(await within(section).findByRole('button', { name: /^Show or hide the not decided CVEs of RT-BACKUP/ }, T))
     await userEvent.click(await within(section).findByRole('button', { name: 'Show all 28 CVEs' }, T))
     const tried = (await within(section).findAllByTestId('possible-tried', {}, T)).find((e) => e.closest('li')?.textContent?.includes('CVE-2026-240109'))!
     expect(tried).toHaveTextContent('Your AI read 3 pages and could not tell (15,200 tokens).')
-    const buttons = await within(section).findAllByRole('button', { name: /^Research CVE-.* deeper$/ }, T)
-    // the figure is this box's own (its research runs of the last 30 days), never an estimate
-    expect(buttons[0]!.textContent).toMatch(/^Research deeper · about [\d,]+ tokens$/)
-    expect(buttons[0]).not.toHaveTextContent('200,000')
+    // a CVE the box cannot decide stays Not decided for a person: no button asks the AI to research it again
+    expect(within(section).queryAllByRole('button', { name: /deeper/i })).toHaveLength(0)
+    expect(document.body.textContent).not.toMatch(/Research deeper/)
     expect(document.body.textContent).not.toMatch(/[$€£¥₫]|\b(USD|EUR|GBP|VND)\b/)
   })
 
@@ -197,17 +196,6 @@ describe('Not decided', () => {
     const older = await within(section).findByTestId('older-builds', {}, T)
     expect(within(older).getByRole('button')).toHaveAttribute('aria-expanded', 'false')
     expect(older).toHaveTextContent(/Reported only for an older build: \d+ CVEs?/)
-  })
-})
-
-describe('Research deeper', () => {
-  it('shows no number when this box has measured nothing', async () => {
-    server.use(http.get('*/api/v1/ai/runs', () => HttpResponse.json({ items: [] })))
-    renderApp('/findings?tab=possible')
-    const section = await screen.findByRole('region', { name: 'Not decided' }, T)
-    await userEvent.click(await within(section).findByRole('button', { name: /^Show or hide the not decided CVEs of RT-BACKUP/ }, T))
-    const buttons = await within(section).findAllByRole('button', { name: /^Research CVE-.* deeper$/ }, T)
-    expect(buttons[0]).toHaveTextContent(/^Research deeper$/)
   })
 })
 

@@ -36,7 +36,7 @@ import (
 // It is derived when the possible CVEs are read (possibleItemsOf), never stored: the question, its cause and every decision stay as
 // they are (a deferred CVE is never closed, never not affected and never goes through the closing gate). When the anchor closes (the
 // version moved, a person handled it) the next read finds no anchor, and the research worker, woken by the match or the handling,
-// researches the line. A person's "Research deeper" still researches a deferred row (deeperUnit does not read the deferral).
+// researches the line.
 
 // The kinds of anchor (Deferred.AnchorKind).
 const (

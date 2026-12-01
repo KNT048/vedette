@@ -95,6 +95,30 @@ VALUES (?, 'cna', '', 'acme', 'routeros', '', '1.0', '', '', '2.0', 'unaffected'
 		t.Fatalf("the fixture did not reach the entries (ranges, distribution, record ranges, VulnCheck): the comparison would prove nothing\n%+v\n%+v",
 			whole[listed[0]], whole[listed[2]])
 	}
+	// the possible CVEs' and the platform questions' reads say what the whole list says of the same CVEs
+	isListed, err := feed.Listed(ctx, asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	distro, err := feed.ListedDistro(ctx, asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantListed, wantDistro := map[string]bool{}, map[string][]findings.DistroFix{}
+	for _, cve := range asked {
+		if v, ok := whole[cve]; ok {
+			wantListed[cve] = true
+			if len(v.Distro) > 0 {
+				wantDistro[cve] = v.Distro
+			}
+		}
+	}
+	if !reflect.DeepEqual(isListed, wantListed) {
+		t.Errorf("Listed %v, want %v", isListed, wantListed)
+	}
+	if !reflect.DeepEqual(distro, wantDistro) {
+		t.Errorf("ListedDistro %+v, want %+v", distro, wantDistro)
+	}
 	none, err := feed.readVulnsOf(ctx, []string{})
 	if err != nil || len(none) != 0 {
 		t.Fatalf("a read of no CVEs: %d entries, %v, want none", len(none), err)

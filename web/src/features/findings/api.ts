@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isPreparing } from '@/components/common/States'
 import { api } from '@/lib/api'
 import { PAGE_MAX } from './contract'
 import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleList, Resolution, ReviewConfirmed, ReviewList, View } from './types'
@@ -43,6 +44,13 @@ function qs(p: Record<string, string | number | undefined | null>): string {
 export type Page = { offset: number; limit: number }
 const model = (...k: unknown[]) => ['findings', 'model', ...k]
 
+/** The lists answer from kept answers the box computes in the background: a list is asked again every few seconds while its answer
+ *  is a kept one a newer is computed for (stale), or while the box prepares the findings after a start (503 findings_preparing). */
+const PREPARING_MS = 2_000
+const STALE_MS = 3_000
+const keptPoll = (q: { state: { data?: unknown; error: unknown } }): number | false =>
+  isPreparing(q.state.error) ? PREPARING_MS : (q.state.data as { stale?: boolean } | undefined)?.stale ? STALE_MS : false
+
 /** By device: one card per device, its fix blocks inside; `ignored` lists only the ignored devices; `cve` keeps only that CVE's
  *  findings; `devices` (comma-separated, at most PAGE_MAX) only those devices. */
 type DeviceFilter = { q?: string; status?: string; device?: string; devices?: string; cve?: string; ignored?: boolean }
@@ -50,14 +58,19 @@ const devicesPath = (f: DeviceFilter, page: Page) =>
   `/findings/devices${qs({ q: f.q, status: f.status, device: f.device, devices: f.devices, cve: f.cve, ignored: f.ignored ? 'true' : undefined, offset: page.offset, limit: page.limit })}`
 export const useDeviceCards = (f: DeviceFilter, page: Page, enabled = true) => {
   const path = devicesPath(f, page)
-  return useQuery({ queryKey: model('devices', path), queryFn: () => api.get<DeviceCards>(path), enabled, placeholderData: keepPreviousData })
+  return useQuery({ queryKey: model('devices', path), queryFn: () => api.get<DeviceCards>(path), enabled, placeholderData: keepPreviousData, refetchInterval: keptPoll })
 }
 /** Every page of a paged list in one answer: the first page gives the total, the other pages are read after it. */
 async function allPages<T extends { items: unknown[]; total: number }>(pathOf: (page: Page) => string): Promise<T> {
-  const first = await api.get<T>(pathOf({ offset: 0, limit: PAGE_MAX }))
+  const first = await api.get<T & { stale?: boolean }>(pathOf({ offset: 0, limit: PAGE_MAX }))
   const items = [...first.items]
-  for (let offset = PAGE_MAX; offset < first.total; offset += PAGE_MAX) items.push(...(await api.get<T>(pathOf({ offset, limit: PAGE_MAX }))).items)
-  return { ...first, items }
+  let stale = first.stale === true
+  for (let offset = PAGE_MAX; offset < first.total; offset += PAGE_MAX) {
+    const page = await api.get<T & { stale?: boolean }>(pathOf({ offset, limit: PAGE_MAX }))
+    items.push(...page.items)
+    stale ||= page.stale === true
+  }
+  return stale ? { ...first, items, stale } : { ...first, items }
 }
 /** Open findings per device for these devices, however many: By device filtered by device ids, PAGE_MAX ids a request. */
 export const useOpenFindingsOf = (ids: readonly string[], enabled = true) => {
@@ -73,11 +86,12 @@ export const useOpenFindingsOf = (ids: readonly string[], enabled = true) => {
       }
       return out
     },
+    refetchInterval: keptPoll,
   })
 }
 export const useFixCards = (f: { q?: string; status?: string }, page: Page, enabled = true) => {
   const path = `/findings/fixes${qs({ q: f.q, status: f.status, offset: page.offset, limit: page.limit })}`
-  return useQuery({ queryKey: model('fixes', path), queryFn: () => api.get<FixCards>(path), enabled, placeholderData: keepPreviousData })
+  return useQuery({ queryKey: model('fixes', path), queryFn: () => api.get<FixCards>(path), enabled, placeholderData: keepPreviousData, refetchInterval: keptPoll })
 }
 /** The questions answered "not affected": each can be asked again (useUnanswer). */
 export const useAnswered = (f: { device?: string }, page: Page, enabled = true) => {
@@ -91,7 +105,7 @@ export const useHandledList = (f: { q?: string; resolution?: string; device?: st
 /** The open findings of one CVE on every device, each with its device and the fix block it is in: By device filtered by the CVE,
  *  every page. */
 export const useCveFindings = (cve: string, enabled = true) => {
-  const q = useQuery({ queryKey: model('devices', 'cve', cve), enabled, queryFn: () => allPages<DeviceCards>((p) => devicesPath({ cve }, p)) })
+  const q = useQuery({ queryKey: model('devices', 'cve', cve), enabled, queryFn: () => allPages<DeviceCards>((p) => devicesPath({ cve }, p)), refetchInterval: keptPoll })
   const hits = q.data?.items.flatMap((card) => card.blocks.flatMap((block) => block.findings.map((finding) => ({ device: card.device, block, finding })))) ?? []
   return { query: q, hits }
 }
@@ -123,7 +137,7 @@ export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; 
 export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<{ id: string }>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}))
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
 export const useView = (id: string, enabled = true) =>
-  useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false })
+  useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false, refetchInterval: keptPoll })
 
 // ---- Possible findings: the CVEs Vedette cannot decide, counted apart from the open findings (GET /findings/possible).
 
@@ -133,10 +147,11 @@ export const useAllPossible = (f: { device?: string; state?: 'possible' | 'propo
   useQuery({
     queryKey: model('possible', 'all', f.device ?? '', f.state ?? ''), enabled,
     queryFn: () => allPages<PossibleList>((p) => `/findings/possible${qs({ device: f.device, state: f.state, offset: p.offset, limit: p.limit })}`),
+    refetchInterval: keptPoll,
   })
 /** The possible counts of one device (or of every device) only: one small request. */
 export const usePossibleCounts = (device: string | undefined, enabled = true) =>
-  useQuery({ queryKey: model('possible', 'counts', device ?? ''), enabled, queryFn: () => api.get<PossibleList>(`/findings/possible${qs({ device, limit: 1 })}`), select: (d) => d.counts })
+  useQuery({ queryKey: model('possible', 'counts', device ?? ''), enabled, queryFn: () => api.get<PossibleList>(`/findings/possible${qs({ device, limit: 1 })}`), select: (d) => d.counts, refetchInterval: keptPoll })
 /** Whether a check can run and how the last one stands; read again every 2 s while one runs. */
 export const usePossibleCheck = (enabled = true) =>
   useQuery({
@@ -166,10 +181,11 @@ export const useReview = (enabled = true) =>
   useQuery({
     queryKey: model('review', 'all'), enabled,
     queryFn: () => allPages<ReviewList>((p) => `/findings/review${qs({ offset: p.offset, limit: p.limit })}`),
+    refetchInterval: keptPoll,
   })
 /** How many AI answers wait for review (one small request): the count Not decided leaves out and Review AI answers lists. */
 export const useReviewTotal = (enabled = true) =>
-  useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total })
+  useQuery({ queryKey: model('review', 'total'), enabled, queryFn: () => api.get<ReviewList>('/findings/review?limit=1'), select: (d) => d.total, refetchInterval: keptPoll })
 /** Confirm AI answers at once: an exploited CVE is confirmed only when `include_exploited` names it. */
 export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include_exploited?: string[] }) => api.post<ReviewConfirmed>('/findings/review/confirm', v))
 /** Research deeper: the AI researches the release line of one possible CVE again now with its strong profile. */

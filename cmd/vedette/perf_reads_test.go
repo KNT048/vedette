@@ -81,7 +81,7 @@ func TestPerfReads(t *testing.T) {
 	h := findings.NewFindingHandlers(svc, inv, feed, reg)
 	if os.Getenv("VEDETTE_PERF_WARM") != "" { // the warm-reads job's first run, as at a start, before any route is asked
 		t0 := time.Now()
-		if err := (&readWarmer{}).run(ctx, feed, &checker, svc); err != nil {
+		if err := (&readWarmer{}).run(ctx, feed, &checker, nil); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("warm-reads run: %d ms", time.Since(t0).Milliseconds())
@@ -203,5 +203,120 @@ func TestPerfReads(t *testing.T) {
 			_ = prof.Close()
 		}
 		t.Logf("%-10s ms=%v size=%dKB", r.name, ms, size/1024)
+	}
+}
+
+// TestPerfKeptReads times what a person's Findings page waits for once the lists answer from kept answers (VEDETTE_PERF_DB, as
+// TestPerfReads): the first start (the lists prepared in the background), a restart with kept answers, a pull nobody looked at
+// (FeedsMoved), and normal use. Measurement only.
+func TestPerfKeptReads(t *testing.T) {
+	path := os.Getenv("VEDETTE_PERF_DB")
+	if path == "" {
+		t.Skip("set VEDETTE_PERF_DB to a copy of a box database")
+	}
+	ctx := context.Background()
+	log := slog.New(slog.DiscardHandler)
+	db, err := store.Open(ctx, path, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := migrateAll(ctx, db, wiredModules()); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	sec, err := secrets.New([]byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	aud := audit.New(nil)
+	reg, err := modreg.New(ctx, modreg.Config{DB: db, Audit: aud, Manifests: modules.Manifests, Version: version, Log: log})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := deps{Log: log, DB: db, Reg: reg, Secrets: sec, Audit: aud, Clock: time.Now, Bus: events.NewBus(log)}
+	d.Inventory = newInventory(&d)
+	fs, err := feedsService(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv := findingsInventory{d.Inventory}
+	// a new process: its own caches and handlers, over the same database (what a restart keeps is fnd_reads_kept)
+	process := func() (*findings.FindingHandlers, findingsFeeds) {
+		feed := findingsFeeds{st: fs.Store(), cache: &vulnCache{}}
+		svc, err := findings.NewService(findings.ServiceConfig{DB: db, Audit: aud, Inventory: inv, Feeds: feed, Log: log, Clock: time.Now, SafeCheck: safeCheckFor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		svc.SetChecker(possibleChecker{feeds: fs.Store(), reg: reg, records: &recordCache{}})
+		return findings.NewFindingHandlers(svc, inv, feed, reg), feed
+	}
+	// what the Findings page asks at once (By device and the counts beside it, the review total, the nav's overview)
+	page := func(h *findings.FindingHandlers) (time.Duration, bool, error) {
+		t0 := time.Now()
+		var wg sync.WaitGroup
+		errs := make([]error, 4)
+		var stale bool
+		wg.Go(func() {
+			out, err := h.FindingsGetFindingsDevices(ctx, oas.FindingsGetFindingsDevicesParams{})
+			if err == nil {
+				stale = out.Stale.Or(false)
+			}
+			errs[0] = err
+		})
+		wg.Go(func() {
+			_, errs[1] = h.FindingsGetFindingsPossible(ctx, oas.FindingsGetFindingsPossibleParams{Limit: oas.NewOptString("1")})
+		})
+		wg.Go(func() {
+			_, errs[2] = h.FindingsGetFindingsReview(ctx, oas.FindingsGetFindingsReviewParams{Limit: oas.NewOptString("1")})
+		})
+		wg.Go(func() { _, errs[3] = h.Overview(ctx) })
+		wg.Wait()
+		return time.Since(t0), stale, errors.Join(errs...)
+	}
+	// ready waits until the page answers current, and says how long that took
+	ready := func(h *findings.FindingHandlers) time.Duration {
+		t0 := time.Now()
+		for {
+			if _, stale, err := page(h); err == nil && !stale {
+				return time.Since(t0)
+			}
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if err := db.Write(ctx, func(tx *sql.Tx) error { _, err := tx.ExecContext(ctx, q, args...); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`DELETE FROM fnd_reads_kept`)
+	h, feed := process()
+	t0 := time.Now()
+	if err := (&readWarmer{}).run(ctx, feed, nil, h); err != nil { // the job's start: reads the feeds, starts the kept lists
+		t.Fatal(err)
+	}
+	_, _, err = page(h)
+	t.Logf("first start: the page right away: %v (%v after the job's first run); lists ready after %v", err, time.Since(t0).Round(time.Millisecond), ready(h).Round(time.Millisecond))
+	for i := range 3 {
+		took, stale, err := page(h)
+		t.Logf("normal use, call %d: %v stale=%v %v", i+1, took.Round(time.Millisecond), stale, err)
+	}
+	h2, _ := process() // a restart: nothing in memory
+	took, stale, err := page(h2)
+	t.Logf("right after a restart: %v stale=%v %v; current after %v", took.Round(time.Millisecond), stale, err, ready(h2).Round(time.Millisecond))
+	exec(`UPDATE feeds_source SET last_fetch = ? WHERE id = 'cisa-kev'`, store.FormatTS(time.Now()))
+	t1 := time.Now()
+	h2.FeedsMoved(ctx) // the warm-reads job after a pull nobody looked at
+	for {
+		if took, stale, err := page(h2); err != nil || !stale {
+			t.Logf("after a pull nobody looked at: the page %v stale=%v %v, %v after the pull", took.Round(time.Millisecond), stale, err, time.Since(t1).Round(time.Millisecond))
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	time.Sleep(20 * time.Second) // the background pass ends
+	for i := range 2 {
+		took, stale, err := page(h2)
+		t.Logf("after the pull, call %d: %v stale=%v %v", i+1, took.Round(time.Millisecond), stale, err)
 	}
 }

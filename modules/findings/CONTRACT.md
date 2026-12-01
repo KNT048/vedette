@@ -950,6 +950,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   notify is off (a kept answer counted while notify was on included). A request never waits for the counting once one answer exists:
   the last one is kept across a restart and served at once; after a change of the findings it is `stale` while the next is counted in
   the background (only while Home was asked for in the last 5 minutes); after 3 failed countings in a row a request gets the error.
+- **INV-45** The lists (`GET /findings/devices`, `/fixes`, `/input`, `/possible`, `/review`) and a finding's `/view` answer from kept
+  answers, never computing on a person's request once the list state (list, filter, page) has one: every list state asked for in the
+  last hour, and the Findings page's first lists, is computed again in the background after every change of the findings and after
+  every pull that moved the feeds, whether or not anyone looks, and replaces the kept answer when it is done (keptreads.go,
+  `fnd_reads_kept`, across a restart). A request after a change waits up to a second for the new answer, then gets the kept one with
+  `stale` true; an answer older than a minute is renewed silently. Before the first background pass of a start ends, a list state
+  nothing kept answers 503 `findings_preparing` with `done` and `total`; after it, a new list state is computed on the request. The
+  answers are those of the same functions on the request path.
 - **INV-30** Findings of a device not yet added show, marked; an ignored device's findings are listed only under Ignored, and readers
   of one finding outside its page answer "not found" for them.
 

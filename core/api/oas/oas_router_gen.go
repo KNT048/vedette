@@ -17623,7 +17623,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = FindingsGetFindingsDevicesOperation
-									r.summary = "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs"
+									r.summary = "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)"
 									r.operationID = "findings_get_findings_devices"
 									r.operationGroup = ""
 									r.pathPattern = "/findings/devices"
@@ -17649,7 +17649,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = FindingsGetFindingsFixesOperation
-									r.summary = "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to"
+									r.summary = "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)"
 									r.operationID = "findings_get_findings_fixes"
 									r.operationGroup = ""
 									r.pathPattern = "/findings/fixes"
@@ -17727,7 +17727,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = FindingsGetFindingsInputOperation
-									r.summary = "Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue"
+									r.summary = "Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)"
 									r.operationID = "findings_get_findings_input"
 									r.operationGroup = ""
 									r.pathPattern = "/findings/input"
@@ -17778,7 +17778,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = FindingsGetFindingsPossibleOperation
-									r.summary = "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins"
+									r.summary = "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)"
 									r.operationID = "findings_get_findings_possible"
 									r.operationGroup = ""
 									r.pathPattern = "/findings/possible"
@@ -18191,7 +18191,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = FindingsGetFindingsReviewOperation
-									r.summary = "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each"
+									r.summary = "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)"
 									r.operationID = "findings_get_findings_review"
 									r.operationGroup = ""
 									r.pathPattern = "/findings/review"
@@ -18458,7 +18458,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = FindingsGetFindingsIDViewOperation
-											r.summary = "One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history"
+											r.summary = "One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history. Answered from a kept answer computed in the background; a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)"
 											r.operationID = "findings_get_findings_id_view"
 											r.operationGroup = ""
 											r.pathPattern = "/findings/{id}/view"

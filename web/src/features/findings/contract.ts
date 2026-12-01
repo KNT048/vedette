@@ -344,6 +344,7 @@ export const DeviceCards = z.object({
   items: z.array(DeviceCard),
   total: z.number().int().min(0).describe('Devices that match, every page'),
   findings: z.number().int().min(0).describe('Open findings of those devices, every page: equals the sum over By fix and Overview.open.findings for the same filter'),
+  stale: z.boolean().optional().describe('The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current'),
 })
 export const FixDevice = z.object({
   device: DeviceRef,
@@ -367,6 +368,7 @@ export const FixCards = z.object({
   items: z.array(FixCard),
   total: z.number().int().min(0).describe('Fixes that match, every page'),
   findings: z.number().int().min(0).describe('Open findings of those fixes, every page'),
+  stale: z.boolean().optional().describe('The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current'),
 })
 export const InputUnchecked = z.object({
   kind: z.literal('device_unchecked'),
@@ -432,6 +434,7 @@ export const InputItem = z.discriminatedUnion('kind', [
 export const InputList = z.object({
   items: z.array(InputItem).describe('Devices not added yet first, then one card per added device (what runs there, urgent findings not confirmed, its questions grouped by software line) by what waits, then the one card of the devices not added yet with no open finding; an item leaves the moment it is answered or stops being true'),
   total: z.number().int().min(0).describe('The queue length: the tab count'),
+  stale: z.boolean().optional().describe('The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current'),
 })
 export const CheckSource = z.object({
   url: z.string(), title: z.string().optional(), status: z.enum(['ok', 'failed', 'skipped']), note: z.string().optional().describe('Why it was not read'),
@@ -670,6 +673,7 @@ export const ReviewList = z.object({
   items: z.array(PossibleRow).describe('The AI\'s "not affected" answers waiting for a person (state proposal, verdict not_affected), exploited CVEs first'),
   total: z.number().int().min(0),
   exploited: z.number().int().min(0).describe('Rows of the filter whose CVE is exploited: a bulk confirmation includes them only when it names their CVE'),
+  stale: z.boolean().optional().describe('The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current'),
 })
 export const ReviewConfirmed = z.object({
   confirmed: z.number().int().min(0).describe('AI answers confirmed: each question answered not affected (listed under Handled, can be reopened)'),
@@ -679,6 +683,7 @@ export const PossibleList = z.object({
   items: z.array(PossibleRow).describe('Grouped by device, then software line, exploited CVEs first'),
   total: z.number().int().min(0).describe('Rows that match, every page'),
   counts: PossibleCounts.describe('Of the device, or of every device; not narrowed by the search or the state'),
+  stale: z.boolean().optional().describe('The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current'),
 })
 export const UndecidedGroup = z.object({
   reason: Undecided.shape.reason, count: z.number().int().min(0),
@@ -771,17 +776,17 @@ const idParams = z.object({ id: findingId })
 
 export const endpoints = defineEndpoints([
   // The findings model: lists grouped on the server, the finding's View, handling, Home.
-  { method: 'get', path: '/findings/devices', summary: 'By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs', stories: ['S-MIT-1', 'S-TIER-1'], role: 'viewer',
+  { method: 'get', path: '/findings/devices', summary: 'By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)', stories: ['S-MIT-1', 'S-TIER-1'], role: 'viewer',
     query: z.object({ q, status: statusFilter, device: deviceFilter.describe('One device: its Findings tab'),
       devices: z.string().max(PAGE_MAX * 97).regex(/^[^,]{1,96}(,[^,]{1,96})*$/).optional().describe(`Comma-separated device ids, at most ${PAGE_MAX}: only these devices (more: 400 bad_filter)`),
       cve: cve.optional().describe('Only the open findings of exactly this CVE, in the blocks the list shows without it'),
       ignored: z.enum(['true', 'false']).optional().describe('true: only ignored devices (the Ignored devices tab); default false: none of them'), offset, limit }),
     response: DeviceCards, example: { query: {} } },
-  { method: 'get', path: '/findings/fixes', summary: 'By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to', stories: ['S-MIT-1', 'S-TIER-1'], role: 'viewer',
+  { method: 'get', path: '/findings/fixes', summary: 'By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)', stories: ['S-MIT-1', 'S-TIER-1'], role: 'viewer',
     query: z.object({ q, status: statusFilter, offset, limit }), response: FixCards, example: { query: {} } },
-  { method: 'get', path: '/findings/input', summary: 'Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue', stories: ['S-MIT-1', 'S-INV-3'], role: 'viewer',
+  { method: 'get', path: '/findings/input', summary: 'Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)', stories: ['S-MIT-1', 'S-INV-3'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, offset, limit }), response: InputList, example: { query: {} } },
-  { method: 'get', path: '/findings/possible', summary: 'Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins', stories: ['S-MIT-1'], role: 'viewer',
+  { method: 'get', path: '/findings/possible', summary: 'Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)', stories: ['S-MIT-1'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, state: z.enum(['possible', 'proposal', 'settled']).optional().describe('One state; absent: every row but the settled ones'), offset, limit }),
     response: PossibleList, example: { query: {} } },
   { method: 'get', path: '/findings/possible/audit', summary: 'Every possible CVE grouped by why it is undecided, with the rows or advisory text that blocked the decision: what to teach the box to decide by itself', stories: ['S-MIT-1'], role: 'viewer',
@@ -796,7 +801,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/findings/possible/confirm', summary: 'Confirm every AI proposal of one class (verdict and confidence) at once, of one device or all, at most 500; an exploited CVE proposed not affected is never among them. affected needs an admin', stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ verdict: z.enum(['affected', 'not_affected']), confidence: z.enum(['confident', 'likely']), device: z.string().max(96).optional() }),
     response: z.object({ confirmed: z.number().int().min(0) }) },
-  { method: 'get', path: '/findings/review', summary: 'Review AI answers: the AI\'s "not affected" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each', stories: ['S-MIT-1', 'S-AI-6'], role: 'viewer',
+  { method: 'get', path: '/findings/review', summary: 'Review AI answers: the AI\'s "not affected" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)', stories: ['S-MIT-1', 'S-AI-6'], role: 'viewer',
     query: z.object({ q, device: deviceFilter, software: z.string().max(96).optional().describe('One software line'),
       confidence: z.enum(['high', 'medium', 'low']).optional().describe('The AI\'s own confidence'),
       evidence: z.enum(['checked', 'unchecked']).optional().describe('checked: the box found the quote; unchecked: it did not'), offset, limit }),
@@ -819,7 +824,7 @@ export const endpoints = defineEndpoints([
     response: HandledList, example: { query: {} } },
   { method: 'get', path: '/findings/overview', summary: 'Home: open findings and devices by status, the queue length, the fixes to do first and the 30-day trend', stories: ['S-MIT-1', 'S-UI-1'], role: 'viewer',
     response: Overview },
-  { method: 'get', path: '/findings/{id}/view', summary: 'One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history', stories: ['S-MIT-1', 'S-MIT-3'], role: 'viewer',
+  { method: 'get', path: '/findings/{id}/view', summary: 'One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history. Answered from a kept answer computed in the background; a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)', stories: ['S-MIT-1', 'S-MIT-3'], role: 'viewer',
     params: idParams, response: View, example: { params: { id: 'fv-fw01-ssh-1' } } },
   { method: 'post', path: '/findings/handle', summary: `Mark findings of one device as handled, with one note: by ids (at most ${MAX_HANDLE}) or every open finding of one fix on one device; findings that already have this handling are skipped; one history and audit row per finding, all or nothing. 409 still_reported: patched on a finding the device's latest reading still shows inside the affected versions (the message names the reading); nothing is written, and the same request with confirm keeps the mark`, stories: ['S-MIT-1'], role: 'operator',
     body: z.object({

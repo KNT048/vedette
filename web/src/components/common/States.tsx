@@ -71,10 +71,37 @@ export function Loading({ label }: { label?: string }) {
   )
 }
 
+/** The box answers 503 findings_preparing while it computes the findings lists for the first time after a start (S-MIT-1): not an
+ *  error, a short wait it says how far along it is. */
+export const isPreparing = (error: unknown): error is ApiError => error instanceof ApiError && error.code === 'findings_preparing'
+
+/** The findings are being prepared: the content area says so with how many lists are ready (its query asks again by itself, the
+ *  findings hooks' keptPoll). Only this area waits; the rest of the app works meanwhile. */
+export function PreparingState({ error }: { error: ApiError }) {
+  const { t } = useTranslation()
+  const done = Number(error.details.done ?? 0)
+  const total = Math.max(Number(error.details.total ?? 0), done)
+  return (
+    <div role="status" aria-live="polite" className="grid gap-2 rounded-md border border-rule bg-surface px-4 py-4 text-sm">
+      <p className="font-medium">{t('preparing.title')}</p>
+      <p className="text-muted">{t('preparing.body')}</p>
+      {total > 0 ? (
+        <div className="grid gap-1">
+          <div role="progressbar" aria-label={t('preparing.title')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} className="h-1.5 overflow-hidden rounded-full bg-sunken">
+            <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${Math.round((done / total) * 100)}%` }} />
+          </div>
+          <p className="text-meta text-muted">{t('preparing.progress', { done, total })}</p>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** Bundles the 3 states of a query: loading / error / has data. */
 export function QueryState<T>({ query, children }: { query: { data: T | undefined; error: unknown; isPending: boolean; refetch: () => unknown }; children: (data: T) => ReactNode }) {
   // Read all three properties now: TanStack Query only re-renders for the properties that were read (tracked props).
   const { data, error, isPending } = query
+  if (isPreparing(error)) return <PreparingState error={error} />
   if (error) return <ErrorState error={error} onRetry={() => void query.refetch()} />
   if (isPending || data === undefined) return <Loading />
   return <>{children(data)}</>

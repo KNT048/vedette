@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -69,17 +70,21 @@ const (
 func QuoteChecked(c string) bool { return c == QuoteTool || c == QuoteDigest || c == QuoteLive }
 
 // The caps of one layer: provider-side searches and page fetches (or the box's page fetches for a profile without web tools), and the
-// text of one fetched page.
+// text of one fetched page. The provider reads the whole conversation again at every step of its own tool loop, so a layer's input
+// tokens grow with the square of its tool uses: a search's results (about 15,000 tokens, which no setting caps) and every page stay in
+// the conversation for each later step. One search finds the vendor's page and one or two fetches read it and its release notes; on
+// a test box a quick layer with 3 searches and 4 pages of 6,000 tokens took up to 451,000 input tokens, these caps keep it near
+// 117,000 at the largest prompt (TestResearch_AWebLayerStaysWithinItsTokenEnvelope).
 type researchCaps struct{ searches, fetches, pageTokens int }
 
 func capsFor(mode, layer string) researchCaps {
 	switch {
 	case layer == LayerStrong:
-		return researchCaps{searches: 5, fetches: 6, pageTokens: 6000}
+		return researchCaps{searches: 2, fetches: 3, pageTokens: 6000}
 	case mode == ResearchEconomy:
-		return researchCaps{searches: 2, fetches: 3, pageTokens: 4000}
+		return researchCaps{searches: 1, fetches: 1, pageTokens: 3000}
 	}
-	return researchCaps{searches: 3, fetches: 4, pageTokens: 6000}
+	return researchCaps{searches: 1, fetches: 2, pageTokens: 4000}
 }
 
 const (
@@ -113,6 +118,10 @@ type ResearchRequest struct {
 	VendorRows, VendorPage bool
 	// Deeper is a person's "Research deeper": the strong layer now, whatever the mode.
 	Deeper bool
+	// Researched: another release line's research of this CVE went to the web already, and the pages it read are among Pages (findings
+	// shares them): this research does not search and fetch the same sources again, unless its answer rests on the line's own first
+	// release date (needsWeb).
+	Researched bool
 }
 
 // RefExcerpt is one passage findings cut from a page the box read (pagetext.Cut): Source is the page's number in Pages (1-based).
@@ -180,7 +189,8 @@ type ResearchStep struct {
 	ActivityID string `json:"activity_id"`
 	Error      string `json:"error,omitempty"`
 	// Refused are the addresses the model asked fetch_page for that the job's data did not hold (researchRun.allows): not opened.
-	Refused []string `json:"refused,omitempty"`
+	Refused []string  `json:"refused,omitempty"`
+	read    []RefPage // the pages the layer's tools read, with their text (ResearchAnswer.Read)
 }
 
 // ResearchAnswer is the final answer of a research: the verdict of the layer that stands, where its quote was found and the text it was
@@ -198,6 +208,9 @@ type ResearchAnswer struct {
 	// Fallback: a call with web tools ran (the excerpts named nothing and the record has no vendor rows, or the answer was unsure and no
 	// vendor page was read).
 	Fallback bool
+	// Read are the pages the research's tools read, each with its text as the model read it (the provider's web_fetch, or the box's
+	// fetch_page after the customer's hooks): findings hands them to the research of the CVE's other release lines (Researched).
+	Read []RefPage
 }
 
 // needsWeb says a research goes to the web after an answer from the excerpts (v; zero before any; releaseCheck where the box found its
@@ -208,7 +221,7 @@ func needsWeb(req ResearchRequest, v ResearchVerdict, releaseCheck string) bool 
 	if v.Ground == GroundReleasedAfterFix && v.Verdict != "affected" && !QuoteChecked(releaseCheck) {
 		return true
 	}
-	if req.VendorRows { // the record holds the vendor's own word: the web adds a third party's, at many times the tokens
+	if req.VendorRows || req.Researched { // the vendor's own word, or the web already read for this CVE: more web is many times the tokens
 		return false
 	}
 	return len(req.Excerpts) == 0 || v.Verdict == "unsure" && !req.VendorPage
@@ -333,6 +346,11 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 	if !cveRE.MatchString(req.CVE) || strings.TrimSpace(req.Product) == "" {
 		return ResearchAnswer{}, errors.New("ai: research: invalid request")
 	}
+	if actor == "system" { // the automatic research's share of the hour, checked once: a research that starts runs whole
+		if err := s.researchHourAllowed(ctx); err != nil {
+			return ResearchAnswer{}, err
+		}
+	}
 	// one research of a CVE is one run for the run limit (guards.go): its layers share one meter, so a research that escalates cannot
 	// spend the limit once per layer; a person's "Research deeper" too
 	ctx = withRunMeter(ctx, s.snap.Load().cfg.RunLimit)
@@ -409,6 +427,12 @@ func stopsResearch(err error) bool {
 }
 
 func (a *ResearchAnswer) add(st ResearchStep) {
+	for _, p := range st.read {
+		if !slices.ContainsFunc(a.Read, func(q RefPage) bool { return q.URL == p.URL }) {
+			a.Read = append(a.Read, p)
+		}
+	}
+	st.read = nil
 	a.Steps = append(a.Steps, st)
 	a.TokensIn += st.TokensIn
 	a.TokensOut += st.TokensOut
@@ -438,6 +462,9 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	}
 	caps := capsFor(mode, layer)
 	web := tools && p.APIStyle == provider.StyleAnthropic
+	if tools && !web { // the box's fetch tool has no search: the layer's searches are pages it may read instead
+		caps.fetches, caps.searches = caps.fetches+caps.searches, 0
+	}
 	var task Instruction = researchTaskExcerpts + researchTraps
 	switch {
 	case !tools:
@@ -476,7 +503,7 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	})
 	step.Model, step.Profile = cmpStr(run.model, p.Model), cmpStr(run.profile, p.Name)
 	step.TokensIn, step.TokensOut, step.Searches, step.Pages = run.usage.InputTokens, run.usage.OutputTokens, run.searches, run.pages
-	step.Refused = run.refused
+	step.Refused, step.read = run.refused, run.read
 	if err != nil {
 		step.Error = researchError(err)
 		return v, step, "", err
@@ -698,6 +725,7 @@ type researchRun struct {
 	// excerpts); hop the links on a page read from one of them. fetch_page opens nothing else (refused, listed in the step).
 	given, hop map[string]bool
 	refused    []string
+	read       []RefPage // the pages the tools read, with their text
 }
 
 // converse runs the layer's conversation through the router's slot of the layer. With provider-side web tools: one request, sent again
@@ -763,6 +791,9 @@ func (r *researchRun) converse(parent context.Context, hooks *HookRunner, prompt
 			fetches -= len(res.Response.Web.Fetched)
 			r.pages = appendPages(r.pages, res.Response.Web.Fetched...)
 			r.texts = append(r.texts, res.Response.Web.Texts...)
+			for _, d := range res.Response.Web.Docs {
+				r.read = append(r.read, RefPage{URL: d.URL, Title: d.Title, Status: "ok", Text: d.Text})
+			}
 			if res.Response.Stop != provider.StopPause {
 				last.Response.Text = answerJSON(res.Response.Text)
 				return merged(), nil
@@ -847,6 +878,7 @@ func (r *researchRun) fetch(ctx context.Context, hooks *HookRunner, prompt Promp
 		r.byURL = map[string]string{}
 	}
 	r.byURL[pg.URL] = sent
+	r.read = append(r.read, RefPage{URL: pg.URL, Title: pg.Title, Status: "ok", Text: sent})
 	return wrapped, false
 }
 
@@ -1040,6 +1072,75 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 	}
 	return nil
 }
+
+// researchHourShare is the percent of the hourly limit (Settings.HourlyLimit) the automatic research may use in any hour. After a
+// restart its whole queue is due at once: without a share of its own it would spend the hour's limit within minutes and pause every
+// background job (checkHourly). The rest of the hour stays for questions and the other jobs; a person's research is not held by it.
+const researchHourShare = 40
+
+// researchHourAllowed holds the automatic research once the research job's tokens of the last hour reach its share of the hourly limit:
+// 429 rate_limited with retry_after, the seconds until the oldest of them leave the hour and what stays is below the share. The research
+// that starts below the share runs whole, so one hour may pass the share by at most one research. No hourly limit: no share.
+func (s *Service) researchHourAllowed(ctx context.Context) error {
+	limit := s.snap.Load().cfg.HourlyLimit
+	if limit <= 0 {
+		return nil
+	}
+	share := max(limit/100*researchHourShare+limit%100*researchHourShare/100, 1)
+	now := s.cfg.Clock()
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT ts, tokens_in + tokens_out FROM ai_activity WHERE job = ? AND ts >= ? ORDER BY ts`,
+		string(JobResearchCVEs), store.FormatTS(now.Add(-time.Hour)))
+	if err != nil {
+		return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	type spent struct {
+		at     time.Time
+		tokens int
+	}
+	var (
+		window []spent
+		used   int
+	)
+	for rows.Next() {
+		var ts string
+		var n int
+		if err := rows.Scan(&ts, &n); err != nil {
+			return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
+		}
+		at, err := time.Parse("2006-01-02T15:04:05.000Z", ts)
+		if err != nil {
+			at = now // a time that cannot be read leaves the hour last
+		}
+		window = append(window, spent{at, n})
+		used = satAdd(used, max(n, 0))
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("ai: read the research tokens of the last hour: %w", err)
+	}
+	if used < share {
+		return nil
+	}
+	free := now.Add(time.Hour)
+	for _, w := range window {
+		if used -= max(w.tokens, 0); used < share {
+			free = w.at.Add(time.Hour)
+			break
+		}
+	}
+	wait := max(int(math.Ceil(free.Sub(now).Seconds())), 1)
+	return researchHourError{apierr.New(http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("The automatic research of CVEs used its share of the hourly AI limit (%d %% of %s tokens), so it waits about %d minutes and leaves the rest of the hour to questions and the other AI jobs. The CVEs waiting for research stay queued.",
+		researchHourShare, number(limit), max(wait/60, 1))).With("retry_after", wait)}
+}
+
+// ErrResearchHour marks the refusal of an automatic research whose share of the hour is used (researchHourAllowed): a 429 rate_limited
+// whose retry_after is the time the research can go on, which the research worker waits instead of its usual rest.
+var ErrResearchHour = errors.New("ai: the automatic research used its share of the hour")
+
+type researchHourError struct{ api *apierr.Error }
+
+func (e researchHourError) Error() string   { return e.api.Error() }
+func (e researchHourError) Unwrap() []error { return []error{e.api, ErrResearchHour} }
 
 // ResearchEstimate is the tokens one research takes in a mode: measured on this box from its last researches when there are enough,
 // else the figure of a trial on real office software.

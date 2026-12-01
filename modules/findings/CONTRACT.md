@@ -574,7 +574,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   product and carries no path, address or name of one of its devices (`shownNames`, `TestResearch_TheShownNameGoesWithTheVersion`, `TestResearch_AShownNameWithAPathOrADeviceStaysHome`) and cuts from their full text the passages naming the CVE or an advisory the record
   cites (a table row with its header rows and section, a heading's section, a paragraph with its heading, a short page whole, the head of
   a page about the CVE and its rows naming the product), each once, at most 24,000 characters, each with its page's number; the request
-  says whether the record has rows its vendor wrote (`VendorRows`) and whether a vendor page was read (`VendorPage`). The research detail
+  says whether the record has rows its vendor wrote (`VendorRows`) and whether a vendor page was read (`VendorPage`). **The lines of a CVE share
+  its research** (`checkCVE`, `sharePages`): the pages a line's research read (`ResearchAnswer.Read`, at most 8 per vendor) join the pages of the
+  CVE's next lines of that vendor's products (excerpts cut from them, a vendor's page marked, the quote checked against them), and once a
+  line's research went to the web the next ones are `Researched` and do not search and fetch the same sources again; a person's
+  Research deeper still may (`TestResearch_TheLinesOfOneCVEShareItsWebResearch`). The research detail
   records `reader` (3), `fallback` and `fetch` (pages, bytes, excerpt characters); a line read by an older research version is researched
   once again (`toResearch`; `TestResearch_TheBoxCutsExcerptsFromTheFullPages`, `TestResearch_AnOlderResearchIsRedoneOnce`). **The research worker** (`ResearchWorker`, the module's `research` job, runs while the module is
   on): it works through the possible CVEs as soon as they are due, not once an hour: `researchParallel` (2) CVEs at once, each CVE's
@@ -584,7 +588,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   once; a person's check or "Research deeper" goes in front of the queue (`push`), never queued twice for one key nor while that key is
   being checked, and no two calls of one CVE run together (`drain`). It rests (nothing taken) while the AI is not ready (module off, no
   profile routed), the automatic reading is off, today's reads or the research share of the month are used up (the possible CVEs show
-  `ai_budget`), and for `researchPause` (1 h) after a pass that stopped (a stop also ends a person's queue at once, said once in the
+  `ai_budget`), and for `researchPause` (1 h) after a pass that stopped, or until the stop's `CheckStop.RetryAfter` when that is sooner (the automatic research's share of the hour: `TestResearchWorker_AStopWithARetryTimeRestsOnlyThatLong`; the lines stay due) (a stop also ends a person's queue at once, said once in the
   check's state: `TestResearchWorker_APersonsQueueStopsAtTheBudget`), unless a person's request arrives or the AI settings change
   (a budget raised, the research share, the automatic reading turned on, a profile or routing: `ResumeResearch`, run by the ai
   module's `OnSettingsChanged`; the next pass rests again only if it would still stop, `TestResearchWorker_ARaisedBudgetResumesAtOnce`); a key it took is left for `researchSettle` (15 min), so nothing

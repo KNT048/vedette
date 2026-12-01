@@ -65,8 +65,12 @@ type ReadBudget struct {
 }
 
 // CheckStop is a Propose error that stops the whole check (the AI unavailable, this month's budget reached): Reason is the sentence
-// a person reads.
-type CheckStop struct{ Reason string }
+// a person reads. RetryAfter, when set, is when the AI can be asked again (the automatic research's share of the hour): the research
+// worker rests that long instead of researchPause when it is shorter.
+type CheckStop struct {
+	Reason     string
+	RetryAfter time.Duration
+}
 
 func (e *CheckStop) Error() string { return e.Reason }
 
@@ -1001,7 +1005,11 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 		r.Readings += len(readings)
 		if res.stop != "" && stopped == "" {
 			stopped = res.stop
-			s.check.rq.pause = s.now().Add(researchPause)
+			rest := researchPause
+			if res.stopAfter > 0 { // the AI can be asked again sooner (the automatic research's share of the hour): rest only that long
+				rest = min(rest, res.stopAfter)
+			}
+			s.check.rq.pause = s.now().Add(rest)
 			// a person's queue ends with the stop (a budget, the AI unavailable): said once, in the check's state; its lines stay due
 			s.check.rq.pushed = nil
 		}
@@ -1060,6 +1068,8 @@ type cveCheck struct {
 	failed   int
 	left     int // units not started or cut short because the box is stopping (due again, not failed)
 	stop     string
+	// stopAfter is when the AI can be asked again after the stop (CheckStop.RetryAfter); 0 when the stop does not say
+	stopAfter time.Duration
 }
 
 // rehash is a reading kept across a re-read of the CVE record: its key and the record's new identity.
@@ -1143,6 +1153,12 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		return "", false
 	}
+	// The research of the CVE is shared by its lines of one vendor's products: the pages an earlier line's research read on the web are
+	// handed to the next line's as pages the box holds (excerpts cut from them, the quote checked against them), and once one line's
+	// research went to the web the next one does not search and fetch the same sources again (Researched; a person's "Research deeper"
+	// still may).
+	shared := map[string][]FetchedPage{} // by vendor: the pages the research read for an earlier line
+	webRead := map[string]bool{}         // by vendor: an earlier line's research went to the web
 	asks := lines[:0]
 	for _, l := range lines {
 		id := l.units[0].id
@@ -1207,13 +1223,17 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 				continue
 			}
 		}
+		linePages := okPages
+		if more := shared[vendor]; len(more) > 0 {
+			linePages = append(slices.Clone(okPages), more...)
+		}
 		views := s.lineAssets(ctx, l.units)
 		item := ProposeItem{Vendor: vendor, Product: catalogueName(id.Product, product), Version: strings.Join(versions, ", "), Line: id.Line, Edition: edition(l.units[0].q),
 			Shown: shownNames(qs, id.Product, views)}
 		req := ResearchRequest{CVE: cve, Description: recordText(CVERecordText{Description: rec.Description, Solution: rec.Solution}, nil), Rows: rows, Item: item,
-			Pages: okPages, Digest: researchDigest(cve, rec, rows), Platforms: platformsOf(views), Deeper: l.units[0].deeper,
-			Excerpts: researchExcerpts(cve, rec, okPages, id.Product), VendorRows: slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return r.VendorCNA }),
-			VendorPage: slices.ContainsFunc(okPages, func(p FetchedPage) bool { return p.Vendor })}
+			Pages: linePages, Digest: researchDigest(cve, rec, rows), Platforms: platformsOf(views), Deeper: l.units[0].deeper,
+			Excerpts: researchExcerpts(cve, rec, linePages, id.Product), VendorRows: slices.ContainsFunc(rec.Rows, func(r RecordRow) bool { return r.VendorCNA }),
+			VendorPage: slices.ContainsFunc(linePages, func(p FetchedPage) bool { return p.Vendor }), Researched: webRead[vendor] && !l.units[0].deeper}
 		ans, err := s.cfg.Checker.Research(ctx, actor, req)
 		if err != nil {
 			n := 0
@@ -1227,7 +1247,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 			var stopErr *CheckStop
 			if errors.As(err, &stopErr) {
 				res.failed += n
-				res.stop = stopErr.Reason
+				res.stop, res.stopAfter = stopErr.Reason, stopErr.RetryAfter
 				return res
 			}
 			// only this line's items: noted with the reason and a retry time, and the check goes on with the next line
@@ -1255,9 +1275,13 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		streak.Store(0)
 		s.hold(keys, time.Time{}, "", "")
-		v, pages := researchVerdict(ans, okPages)
-		if len(pages) > len(okPages) { // the research's own page: the vendor's when the record tags it so or it is on the vendor's host
-			markVendorPages(pages[len(okPages):], rec.Refs, id.Product)
+		if slices.ContainsFunc(ans.Steps, func(st ResearchStep) bool { return st.Web != "" && st.Web != "none" && st.Error == "" }) {
+			webRead[vendor] = true
+		}
+		shared[vendor] = sharePages(shared[vendor], linePages, ans.Read, rec.Refs, id.Product)
+		v, pages := researchVerdict(ans, linePages)
+		if len(pages) > len(linePages) { // the research's own page: the vendor's when the record tags it so or it is on the vendor's host
+			markVendorPages(pages[len(linePages):], rec.Refs, id.Product)
 		}
 		if v.InferredFrom == "" && (v.Source < 1 || v.Source > len(pages)) {
 			v.InferredFrom = otherProductsRow(rec, id.Product, v.Quote, edition(l.units[0].q)) // another product's or build's row is its statement
@@ -1323,6 +1347,28 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		res.readings = append(res.readings, st)
 	}
 	return res
+}
+
+// sharedPagesMax bounds the pages one CVE's research hands from line to line, per vendor.
+const sharedPagesMax = 8
+
+// sharePages adds to shared the pages a line's research read (read), as pages the box holds for the next line's research: their text
+// as the model read it, cut into blocks so excerpts can be cut from them, a vendor's page marked so. A page the line already had
+// (have) or that has no text is not added again.
+func sharePages(shared, have, read []FetchedPage, refs []RefLink, product string) []FetchedPage {
+	for _, p := range read {
+		if len(shared) >= sharedPagesMax {
+			break
+		}
+		same := func(q FetchedPage) bool { return q.URL == p.URL }
+		if p.Status != "ok" || strings.TrimSpace(p.Text) == "" || slices.ContainsFunc(have, same) || slices.ContainsFunc(shared, same) {
+			continue
+		}
+		pg := []FetchedPage{{URL: p.URL, Title: p.Title, Status: "ok", Text: p.Text, Blocks: pagetext.Plain(p.Text, true), Bytes: len(p.Text)}}
+		markVendorPages(pg, refs, product)
+		shared = append(shared, pg[0])
+	}
+	return shared
 }
 
 // edition is the build's edition as a CPE sw_edition the reading tells the AI (ProposeItem.Edition), "" when none.

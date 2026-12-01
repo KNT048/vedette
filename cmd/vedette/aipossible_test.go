@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -302,5 +303,24 @@ func TestPossibleCheckerRecord_ModifiedIsTheRecordsDateUpdated(t *testing.T) {
 	s.exec(`UPDATE feeds_cve SET record_updated = ? WHERE cve = ?`, time.Now().UTC().Add(72*time.Hour).Format("2006-01-02T15:04:05.000Z"), cve)
 	if rec, err = c.Record(ctx, cve); err != nil || !rec.Modified.IsZero() {
 		t.Fatalf("record dated in the future: modified %v %v, want zero", rec.Modified, err)
+	}
+}
+
+// A stop that says when the AI can be asked again (the hour's research share) carries that time to the research worker, which rests
+// that long instead of its usual rest.
+func TestAICallError_AStopKeepsItsRetryTime(t *testing.T) {
+	t.Parallel()
+	var s *findings.CheckStop
+	hour := fmt.Errorf("%w: %w", ai.ErrResearchHour, apierr.New(http.StatusTooManyRequests, "rate_limited", "the hour's share").With("retry_after", 600))
+	if err := aiCallError(t.Context(), hour); !errors.As(err, &s) || s.RetryAfter != 10*time.Minute {
+		t.Fatalf("%#v, want a stop with a retry time of 10 minutes", err)
+	}
+	// the loop fuse also says when its minute ends: the worker still takes its whole rest after it
+	fuse := apierr.New(http.StatusTooManyRequests, "rate_limited", "fuse").With("retry_after", 40)
+	if err := aiCallError(t.Context(), fuse); !errors.As(err, &s) || s.RetryAfter != 0 {
+		t.Fatalf("%#v, want a stop with no retry time", err)
+	}
+	if err := aiCallError(t.Context(), apierr.New(http.StatusConflict, "ai_unavailable", "no profile")); !errors.As(err, &s) || s.RetryAfter != 0 {
+		t.Fatalf("%#v, want a stop with no retry time", err)
 	}
 }

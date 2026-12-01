@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/ai/provider"
 )
@@ -219,15 +220,16 @@ func TestResearch_FetchPageRefusesPrivateAddresses(t *testing.T) {
 	if len(results) != 7 {
 		t.Fatalf("%d results", len(results))
 	}
-	// economy is not set: balanced; the quick layer may read 4 pages, so the last calls hit the cap
-	for i, r := range results[:4] {
+	// economy is not set: balanced; the quick layer's box tool may read 3 pages (its 2 pages and its 1 search), so the last calls hit
+	// the cap
+	for i, r := range results[:3] {
 		if !r.IsError || !strings.Contains(r.Content, "public internet address") {
 			t.Errorf("call %d: %v %q, want a refused private address", i, r.IsError, r.Content)
 		}
 	}
-	for i, r := range results[4:] {
+	for i, r := range results[3:] {
 		if !r.IsError || strings.Contains(r.Content, vendorSentence) {
-			t.Errorf("call %d past the cap or refused: %v %q", i+4, r.IsError, r.Content)
+			t.Errorf("call %d past the cap or refused: %v %q", i+3, r.IsError, r.Content)
 		}
 	}
 	// every fetch was refused or past the cap: the page the answer cites was never read, so it is neither fetched nor kept
@@ -431,7 +433,7 @@ func TestResearch_QuoteCannotHideWordsInMarkup(t *testing.T) {
 // A turn the provider pauses is sent again with the whole assistant content so far (earlier searches and results kept), and the
 // layer's caps hold across the continuations: each resend offers only the searches and fetches left, none once a cap is used up.
 func TestResearch_PausedTurnKeepsResultsAndCaps(t *testing.T) {
-	a := researchSetup(t, ai.ResearchEconomy, false) // economy quick: 2 searches, 3 fetches
+	a := researchSetup(t, ai.ResearchThorough, true) // the strong layer: 2 searches, 3 fetches
 	turn := 0
 	var seen []provider.Request
 	a.fake.research = func(_ context.Context, _ ai.Profile, req provider.Request) (provider.Response, error) {
@@ -494,8 +496,12 @@ func TestResearch_FetchPageSendsAPlainGET(t *testing.T) {
 		}
 		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 10, OutputTokens: 5}, Stop: provider.StopEnd}, nil
 	}
-	if _, err := a.svc.Research(a.ctx(), "it@acme.example", fetchReq); err != nil {
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", fetchReq)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(ans.Read) != 1 || ans.Read[0].URL != "https://example.com/sa?product=widget" || !strings.Contains(ans.Read[0].Text, vendorSentence) {
+		t.Errorf("pages read %+v, want the page the box fetched with its text", ans.Read)
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -514,14 +520,14 @@ func TestResearch_FetchPageSendsAPlainGET(t *testing.T) {
 // row records what was offered and used.
 func TestResearch_TheWebToolsAndTheTaskAsTheModelSeesThem(t *testing.T) {
 	for _, tc := range []struct {
-		mode              string
-		searches, fetches int
-		strong            bool
-		wantLayers        int
+		mode                         string
+		searches, fetches, pageToken int
+		strong                       bool
+		wantLayers                   int
 	}{
-		{ai.ResearchEconomy, 2, 3, false, 1},
-		{ai.ResearchBalanced, 3, 4, false, 1},
-		{ai.ResearchThorough, 5, 6, true, 1},
+		{ai.ResearchEconomy, 1, 1, 3000, false, 1},
+		{ai.ResearchBalanced, 1, 2, 4000, false, 1},
+		{ai.ResearchThorough, 2, 3, 6000, true, 1},
 	} {
 		t.Run(tc.mode, func(t *testing.T) {
 			a := researchSetup(t, tc.mode, tc.strong)
@@ -532,8 +538,8 @@ func TestResearch_TheWebToolsAndTheTaskAsTheModelSeesThem(t *testing.T) {
 				t.Fatal(err)
 			}
 			req := a.fake.reqs[len(a.fake.reqs)-1]
-			if req.Web == nil || req.Web.Searches != tc.searches || req.Web.Fetches != tc.fetches || req.Effort != "high" {
-				t.Errorf("web %+v effort %q, want %d searches and %d fetches, high", req.Web, req.Effort, tc.searches, tc.fetches)
+			if req.Web == nil || req.Web.Searches != tc.searches || req.Web.Fetches != tc.fetches || req.Web.PageTokens != tc.pageToken || req.Effort != "high" {
+				t.Errorf("web %+v effort %q, want %d searches, %d fetches of %d tokens, high", req.Web, req.Effort, tc.searches, tc.fetches, tc.pageToken)
 			}
 			for _, want := range []string{"VERIFY with primary sources", "later train than every stated fix", "failure to research", "never copy a label"} {
 				if !strings.Contains(req.System, want) {
@@ -718,5 +724,98 @@ func TestResearch_AQuoteNeverSpansTwoRows(t *testing.T) {
 				t.Errorf("quote %q: %s, want %s", c.quote, ans.QuoteCheck, c.want)
 			}
 		})
+	}
+}
+
+// The pages a research's web tools read come back with its answer (Read), so the research of another release line of the same CVE
+// reads them from the box instead of fetching them again; a research whose request says so (Researched) stays off the web, unsure or
+// not, unless its answer rests on the line's own first release date, which only that line's release history states.
+func TestResearch_ASharedResearchStaysOffTheWeb(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	answer := verdict("affected", "high", vendorSentence)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		res := provider.Response{Text: answer, Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}
+		if r.Web != nil {
+			res.Web = provider.WebUse{Searches: 1, Fetched: []string{"https://example.com/sa"}, Texts: []string{vendorSentence},
+				Docs: []provider.WebDoc{{URL: "https://example.com/sa", Title: "Acme SA", Text: "Acme advisory SA-1. " + vendorSentence}}}
+		}
+		return res, nil
+	}
+	ans, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq) // no excerpts, no vendor rows: the web at once
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reqs) != 1 || reqs[0].Web == nil || !ans.Fallback {
+		t.Fatalf("%d calls, web %+v: want one call with web tools", len(reqs), reqs[0].Web)
+	}
+	if len(ans.Read) != 1 || ans.Read[0].URL != "https://example.com/sa" || ans.Read[0].Title != "Acme SA" || ans.Read[0].Status != "ok" ||
+		!strings.Contains(ans.Read[0].Text, vendorSentence) {
+		t.Fatalf("pages read %+v, want the page the provider fetched with its text", ans.Read)
+	}
+	// the next line of the CVE: the page comes as the box's own, its excerpt cut from it
+	next := researchReq
+	next.Line, next.Versions = "3", "3.9.2"
+	next.Pages = ans.Read
+	next.Excerpts = []ai.RefExcerpt{{Source: 1, URL: ans.Read[0].URL, Text: vendorSentence}}
+	next.Researched = true
+	for _, v := range []string{verdict("affected", "high", vendorSentence), verdict("unsure", "low", "")} {
+		reqs, answer = nil, v
+		got, err := a.svc.Research(a.ctx(), "it@acme.example", next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reqs) != 1 || reqs[0].Web != nil || got.Fallback {
+			t.Errorf("answer %s: %d calls, fallback %v: a line whose CVE was researched on the web went there again", v, len(reqs), got.Fallback)
+		}
+		if strings.Contains(v, `"affected"`) && (!ai.QuoteChecked(got.QuoteCheck) || !strings.Contains(got.QuotedText, "Acme advisory SA-1")) {
+			t.Errorf("quote check %s in %q, want found on the shared page", got.QuoteCheck, got.QuotedText)
+		}
+	}
+}
+
+// After a restart the automatic research works through its queue at once; it keeps to its share of the hourly limit so the rest of
+// the hour stays for questions and the other jobs: past the share an automatic research is refused before anything is sent
+// (rate_limited, with the seconds until the last hour's research tokens fall below the share), a person's research still runs, the
+// pause of background jobs does not start, and once the hour moves on the automatic research runs again.
+func TestResearch_AutomaticKeepsToItsShareOfTheHour(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	calls := 0
+	a.fake.research = func(_ context.Context, _ ai.Profile, _ provider.Request) (provider.Response, error) {
+		calls++
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 9000, OutputTokens: 1000}, Stop: provider.StopEnd}, nil
+	}
+	// a limit of 100,000 tokens an hour: the automatic research may use 40 % of it, four researches of 10,000 tokens
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":150000000,"redact_pii":true,"repeat_limit":null,"hourly_limit":100000}`, 200, "")
+	start := a.clock.Now()
+	for i := range 4 {
+		if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+			t.Fatalf("automatic research %d: %v", i+1, err)
+		}
+	}
+	n := calls
+	_, err := a.svc.Research(a.ctx(), "system", researchReq)
+	e, ok := apierr.As(err)
+	if !ok || e.Code != "rate_limited" || !strings.Contains(e.Message, "hourly") {
+		t.Fatalf("past the hour's share: %v", err)
+	}
+	// the first research leaves the hour at start+1h: then the last hour's research is below the share
+	want := int(start.Add(time.Hour).Sub(a.clock.Now()).Seconds())
+	if ra, _ := e.Extra["retry_after"].(int); ra < want-5 || ra > want+5 {
+		t.Errorf("retry_after %v, want about %d", e.Extra["retry_after"], want)
+	}
+	if calls != n {
+		t.Error("an automatic research past the hour's share was sent")
+	}
+	if _, err := a.svc.Research(a.ctx(), "it@acme.example", researchReq); err != nil {
+		t.Errorf("a person's research was refused: %v", err)
+	}
+	if m := a.want("GET", "/ai/config", "viewer", "", 200, ""); m["paused"] != nil {
+		t.Errorf("background jobs paused: %v", m["paused"])
+	}
+	a.clock.Add(time.Hour)
+	if _, err := a.svc.Research(a.ctx(), "system", researchReq); err != nil {
+		t.Errorf("an hour later the automatic research is still refused: %v", err)
 	}
 }

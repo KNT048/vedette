@@ -758,3 +758,43 @@ func TestResearch_AShownNameWithAPathOrADeviceStaysHome(t *testing.T) {
 		t.Errorf("shown names %v while the devices are not known, want none", got)
 	}
 }
+
+// The research of one CVE for one vendor's product is shared by its release lines: the pages the first line's research read on the
+// web come to the next line's research as pages the box holds (excerpts cut from them, a vendor's page marked so), and that research
+// is told the web was searched already (Researched), so the same sources are not fetched again minutes later.
+func TestResearch_TheLinesOfOneCVEShareItsWebResearch(t *testing.T) {
+	t.Parallel()
+	e, fc := quillWorld(t, "115.9.0")
+	a := e.inv.match["pc-01"]
+	sw := a.Software[0]
+	sw.ID, sw.Version = "s-quill-128", "128.1.0"
+	a.Software = append(a.Software, sw)
+	e.inv.match["pc-01"] = a
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	read := []FetchedPage{{URL: quillSA, Title: "Quillfeather Security Advisory QSA-2026-17", Status: "ok", Text: quillSAText}}
+	first := quillResearch(StatementAffected, QuoteTool, quillAffected, quillSAText)
+	first.Fallback, first.Read = true, read
+	other := quillResearch(StatementUnsure, QuoteNone, "", "")
+	other.Fallback, other.Read = true, read
+	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.9.0": first, cveQuill + "|128.1.0": other}
+	runCheck(t, e)
+	if len(fc.research) != 2 {
+		t.Fatalf("%d researches, want one per line", len(fc.research))
+	}
+	one, two := fc.research[0], fc.research[1]
+	if one.Researched || slices.ContainsFunc(one.Pages, func(p FetchedPage) bool { return p.URL == quillSA }) {
+		t.Errorf("the first line's research was told of a page it had not read: researched %v", one.Researched)
+	}
+	if !two.Researched || !two.VendorPage {
+		t.Errorf("the second line's research: researched %v vendor page %v, want both", two.Researched, two.VendorPage)
+	}
+	i := slices.IndexFunc(two.Pages, func(p FetchedPage) bool { return p.URL == quillSA })
+	if i < 0 || two.Pages[i].Text != quillSAText {
+		t.Fatalf("the second line's research lacks the page the first one read: %+v", two.Pages)
+	}
+	if !slices.ContainsFunc(two.Excerpts, func(x Excerpt) bool { return x.Source == i+1 && strings.Contains(x.Text, "115.0 through 115.11") }) {
+		t.Errorf("no excerpt cut from the shared page: %+v", two.Excerpts)
+	}
+}

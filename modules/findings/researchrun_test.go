@@ -372,3 +372,37 @@ func TestResearchWorker_APersonsQueueStopsAtTheBudget(t *testing.T) {
 		}
 	})
 }
+
+// A stop that names when the AI can be asked again (the automatic research's share of the hour used up) rests the worker only that
+// long, not the whole researchPause: no line is dropped, the queue goes on once the time comes.
+func TestResearchWorker_AStopWithARetryTimeRestsOnlyThatLong(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fc, cves := manyQuill(t, 5)
+		fc.stop = &CheckStop{Reason: "The automatic research used its share of the hourly AI limit.", RetryAfter: 10 * time.Minute}
+		stop := startWorker(t, e)
+		defer stop()
+		synctest.Wait()
+		calls := len(researchedCVEs(fc))
+		if calls == 0 || calls > researchParallel {
+			t.Fatalf("%d calls, want at most the %d in flight", calls, researchParallel)
+		}
+		fc.mu.Lock()
+		fc.stop = nil
+		fc.mu.Unlock()
+		*e.clock = e.clock.Add(9 * time.Minute)
+		e.svc.wakeResearch()
+		synctest.Wait()
+		if n := len(researchedCVEs(fc)); n != calls {
+			t.Fatalf("%d calls before the retry time, want %d", n, calls)
+		}
+		*e.clock = e.clock.Add(2 * time.Minute)
+		e.svc.wakeResearch()
+		synctest.Wait()
+		got := researchedCVEs(fc)
+		for _, c := range cves {
+			if !slices.Contains(got, c) {
+				t.Errorf("%s was not researched after the retry time: %v", c, got)
+			}
+		}
+	})
+}

@@ -44,6 +44,9 @@ type ResearchRequest struct {
 	// rows its writer, the vendor, states; VendorPage: a page of the vendor was read.
 	Excerpts               []Excerpt
 	VendorRows, VendorPage bool
+	// Researched: an earlier line's research of this CVE (a product of the same vendor) went to the web, and the pages it read are among
+	// Pages: this one does not search and fetch the same sources again (checkCVE).
+	Researched bool
 }
 
 // Excerpt is one passage cut from a page the box read: Source is the page's number in ResearchRequest.Pages (1-based).
@@ -133,6 +136,8 @@ type ResearchAnswer struct {
 	FixQuote, FixURL, FixCheck string
 	// Fetch is what the box read for the research (set by findings): the pages, their bytes, and the excerpts' characters.
 	Fetch ResearchFetch
+	// Read are the pages the research's tools read with their text (Status ok): handed to the research of the CVE's next line.
+	Read []FetchedPage
 }
 
 // ResearchFetch is what the box read for one research: the reference pages read, their bytes as received, and the excerpts cut.

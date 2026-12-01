@@ -362,3 +362,54 @@ func TestComparePatch_Java(t *testing.T) {
 		t.Errorf("Compare read the patch build: %d", c)
 	}
 }
+
+// NVD names an old Java release by its train in the CPE's version and its update in the update field ("1.8.0:update45", also
+// "update_45", "1.7.0:update80", "1.6.0:update_45", Oracle's patch build "update471_b50", "-" for the train's first release); the
+// scheme reads it as the same place every other spelling of that release takes ("8u45", "1.8.0_45"), so it orders against what a
+// device reports. A field that names no single release (every update of a train, a train alone, another word) is not read.
+func TestJava_CPERelease(t *testing.T) {
+	t.Parallel()
+	read := func(s string) Version {
+		v, ok := Java.Parse(s)
+		if !ok {
+			t.Fatalf("%q not read", s)
+		}
+		return v
+	}
+	for _, tc := range []struct {
+		version, update, same string
+		patch                 int
+	}{
+		{"1.8.0", "update45", "8u45", 0}, {"1.8.0", "update_45", "1.8.0_45", 0}, {"1.8.0", "UPDATE_45", "8u45", 0},
+		{"1.7.0", "update80", "7u80", 0}, {"1.6.0", "update_45", "1.6.0_45", 0}, {"1.8", "update_111", "8u111", 0},
+		{"1.8.0", "update471_b50", "8u471", 50}, {"1.7.0", "-", "1.7.0_0", 0}, {"1.8.0_202", "*", "8u202", 0},
+		{"1.8.0_202", "", "1.8.0_202", 0}, {"11.0.31", "*", "11.0.31", 0}, {"21.0.7", "-", "21.0.7", 0},
+	} {
+		got, ok := Java.CPERelease(tc.version, tc.update)
+		if !ok {
+			t.Errorf("%s:%s not read", tc.version, tc.update)
+			continue
+		}
+		if c, ok := Compare(got, read(tc.same)); !ok || c != 0 || got.Patch != tc.patch || got.LineStart {
+			t.Errorf("%s:%s = %+v, want the place of %s (patch %d)", tc.version, tc.update, got, tc.same, tc.patch)
+		}
+	}
+	for _, tc := range [][2]string{
+		{"1.8.0", "*"}, {"1.8.0", ""}, {"1.8.0", "update"}, {"1.8.0", "beta"}, {"1.8.0", "update45x"}, {"8", "*"}, {"11.0", "*"},
+		{"1.4.2_25", "*"}, {"1.9.0", "*"}, {"1.8.0_202", "update45"}, {"8.0.4910.10", "*"}, {"", "update45"},
+	} {
+		if v, ok := Java.CPERelease(tc[0], tc[1]); ok {
+			t.Errorf("%s:%s read as %+v, want not read", tc[0], tc[1], v)
+		}
+	}
+	if _, ok := NetScaler.CPERelease("14.1", "*"); ok {
+		t.Error("a scheme with no CPE reading read a CPE release")
+	}
+	// the release NVD names orders against the device's: 8u491 is after 1.8.0:update45 and 1.7.0:update80, 8u40 before 1.8.0:update45
+	u45, _ := Java.CPERelease("1.8.0", "update45")
+	for v, want := range map[string]int{"1.8.0_491-b10": 1, "8u491": 1, "1.8.0_40": -1, "8u45": 0, "1.7.0_80": -1} {
+		if c, ok := Compare(read(v), u45); !ok || c != want {
+			t.Errorf("Compare(%s, 1.8.0:update45) = %d %v, want %d", v, c, ok, want)
+		}
+	}
+}

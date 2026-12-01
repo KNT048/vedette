@@ -545,8 +545,8 @@ type MatchResult struct {
 	// the entry lists), none needs a version, none matches. Evidence.Summary is the sentence that closes the finding.
 	NotAffected []Match
 	// Unlisted lists the CVEs the device has a finding for whose "Multiple Products" entry NVD lists only other products
-	//: no finding, and no proof either (NVD's list can lag the vendor's advisory), so the finding stays open for a
-	// person. Evidence.Summary is the sentence of its no_longer_matches history row.
+	//: no finding, and no proof either, so the finding stays open for a person, unless the rows state the products and the line's
+	// product is none of them (othersNamed): an identity exit, which ends the finding (gateGoneOf). Evidence.Summary says why.
 	Unlisted []Match
 	// Retired lists the Unlisted CVEs that are settled: NVD names none of the device's software of that vendor and
 	// CISA added the entry at least SettledKEV ago, so NVD's list has had a year to follow the advisory. The current
@@ -1321,7 +1321,7 @@ const (
 	outNone        outcome = iota // not this product, or a version outside every range
 	outMatch                      // a finding
 	outNeedVersion                // this product, but only a version would tell
-	outRuledOut                   // this product, ruled out without a proof about the version (keeps a finding open)
+	outRuledOut                   // this product, ruled out without a proof about the version (keeps a finding open, unless its step is an identity exit the record states: othersNamed)
 	outNotAffected                // this product, and its version is proved outside every range
 	outQuestion                   // a platform-limited CVE only a person's answer decides (Match.ask)
 )
@@ -1905,7 +1905,12 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: vendorNote, CheckedAt: now},
 			provedOn: strings.TrimSpace(in.ver), gate: shadowSchemed(v, in, lined, schemeRd)}, outNotAffected
 	case tri == No && proof == proofNone:
-		if multi && listsOthersOnly(in, v) { // No proof (NVD's list can lag the advisory); the person reads why
+		if multi && listsOthersOnly(in, v) {
+			if named, ok := othersNamed(s, in, v); ok { // the record states the CVE's products, and this is none of them: an identity exit
+				note := "Not this product: " + othersNamedWhy(v, named, clean(s.Display)) + " Vedette reopens this if a later list names it."
+				return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowOthersNamed(in, named)}, outRuledOut
+			}
+			// No proof: the line's names do not settle which product it is (NVD's list can lag the advisory); the person reads why
 			note := fmt.Sprintf("NVD lists %s for %s, not %s; check the vendor advisory and close it if it does not apply.", nvdProducts(v.Vendor, v.Affected), v.CVE, clean(s.Display))
 			return Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Evidence: Evidence{Summary: note, CheckedAt: now}, gate: shadowStop(in, prodOthersOnly)}, outRuledOut
 		}
@@ -2317,6 +2322,32 @@ func nvdOthersOnly(in swInfo, v Vuln) string {
 		}
 	}
 	return nvdProducts(v.Vendor, v.Affected)
+}
+
+// othersNamed is the identity exit of a vendor's "Multiple Products" entry for row s: the products the entry's rows name (nvdProducts)
+// when the rows state which products the CVE is about and none of them is the row's. Only when the row's product has a stated identity
+// whose NVD names are known (its own CPE, or the catalogue's CPE names for its vendor and product: cpeAliases), so that "another
+// product" is a fact and not a name the box cannot place, and only as nvdOthersOnly reads the rows: at least one row (no rows is no
+// statement), every one readable and naming a product that is not the row's by its CPE, its names, its aliases, its chosen product,
+// a later name of it (a product whose name starts with the row's) or the device's own operating system. A row the record reader could
+// not keep (Affected.Lost) may name anything: no exit. It reads the record's rows beside NVD's too, so a CVE record that names the
+// product blocks the exit as NVD's own row does. The exit is re-read at every match: a row that names the product later reopens the
+// pair as any match does.
+func othersNamed(s Software, in swInfo, v Vuln) (string, bool) {
+	if !in.hasCPE && len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) == 0 {
+		return "", false
+	}
+	if slices.ContainsFunc(v.Affected, func(af Affected) bool { return af.Lost }) {
+		return "", false
+	}
+	named := nvdOthersOnly(in, v)
+	return named, named != ""
+}
+
+// othersNamedWhy says why an identity exit (othersNamed) holds: which products the rows name for the CVE, and that the software is none
+// of them. It names the products, so the finding's history says what the exit rests on.
+func othersNamedWhy(v Vuln, named, display string) string {
+	return fmt.Sprintf("%s lists %s for %s, and %s is not one of them.", v.rangesBy(false), named, v.CVE, display)
 }
 
 // listsOthersOnly reports whether every NVD entry of v is readable and names another product than the software.

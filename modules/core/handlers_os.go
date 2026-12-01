@@ -332,11 +332,12 @@ type privacySetting struct {
 	// Telemetry is the switch of the anonymous signal (PRIVACY.md flow 2); it is never read: nothing is sent whatever it says, and telemetry() answers off for any stored value.
 	Telemetry *bool `json:"telemetry,omitempty"`
 	// CommunityShare is the switch of sharing research results with other boxes (flow 17, community.go); nil means on, the default
-	// shown ticked at first-run setup. Nothing is sent while CommunityRelay is empty.
+	// shown ticked at first-run setup. It sends to CommunityRelay, else to DefaultRelayURL (relayOf); with neither nothing is sent.
 	CommunityShare *bool `json:"community_share,omitempty"`
 	// CommunityFeed is the switch of receiving the shared feed (flow 17); nil means on.
 	CommunityFeed *bool `json:"community_feed,omitempty"`
-	// CommunityRelay is the relay's address an administrator set (RelayURL); "" (the default): nothing is sent.
+	// CommunityRelay is the relay's address an administrator set (RelayURL); "" (the default): the address built into the running
+	// version, DefaultRelayURL. No migration writes it: a box installed before a built-in address shipped follows its own switch.
 	CommunityRelay string `json:"community_relay,omitempty"`
 }
 

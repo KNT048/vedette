@@ -31,16 +31,20 @@ import (
 //
 //   - share: at most once a day, the research readings findings may share (findings.SharedReadings: product facts with a checked
 //     quote) and the questions it could not settle from public evidence (findings.SharedQuestions: a CVE, a product's standard id, a
-//     release line and why) go to the relay the administrator set, as one vedette.research.v1 submission (communityfeed) under a random
-//     contributor id that rotates on the first of each month. No relay set (the default): nothing is sent. Off under Privacy: nothing is
-//     sent. A network error, a 5xx or a 429 is tried again the next day; items the relay rejects are dropped. One audit row per
-//     submission, with its counts only.
+//     release line and why) go to the relay (relayOf: the address an administrator set, else the one built into this version,
+//     DefaultRelayURL), as one vedette.research.v1 submission (communityfeed) under a random contributor id that rotates on the first of
+//     each month. No relay address at all: nothing is sent. Off under Privacy: nothing is sent. A network error, a 5xx or a 429 is
+//     tried again the next day; items the relay rejects are dropped. One audit row per submission, with its counts only.
 //   - feed: the signed feed (research.json and its minisign signature, release assets of the feed repository) is downloaded, its
 //     signature checked with the release keys over communityfeed.FeedStatement, and handed to findings, which reads the due lines it
 //     covers. An older feed than the one seen is refused. Off under Privacy: findings holds no feed.
 
 // DefaultFeedBase is where the signed feed is downloaded from (PRIVACY.md flow 17): <base>/research.json and <base>/research.json.minisig.
 const DefaultFeedBase = "https://github.com/KNT048/vedette-feed/releases/latest/download"
+
+// DefaultRelayURL is the relay built into this version (PRIVACY.md flow 17): where a box whose sharing switch is on sends while no
+// administrator has set another address. "" ships none, and then nothing is sent. It must be RelayURL's canonical form (a test checks).
+const DefaultRelayURL = ""
 
 // keyCommunity is the core_setting key of the feed's state: the contributor id, what was sent, the last submission and the last feed.
 const keyCommunity = "core_community"
@@ -121,8 +125,9 @@ type CommunityConfig struct {
 
 // Community runs the two halves.
 type Community struct {
-	c  CommunityConfig
-	mu sync.Mutex // one run at a time touches keyCommunity
+	c       CommunityConfig
+	builtIn string     // DefaultRelayURL; tests set another
+	mu      sync.Mutex // one run at a time touches keyCommunity
 }
 
 // NewCommunity checks the config.
@@ -148,7 +153,7 @@ func NewCommunity(c CommunityConfig) (*Community, error) {
 	if c.Rand == nil {
 		c.Rand = rand.Reader
 	}
-	return &Community{c: c}, nil
+	return &Community{c: c, builtIn: DefaultRelayURL}, nil
 }
 
 // errRelayAddress: the relay's name resolved to an address that is not public, or a port other than 443.
@@ -205,6 +210,17 @@ func RelayURL(raw string) (string, bool) {
 	return "https://" + strings.ToLower(u.Hostname()) + strings.TrimRight(u.EscapedPath(), "/"), true
 }
 
+// relayOf is where the share run sends: the address an administrator set, when there is one, else builtIn (DefaultRelayURL);
+// isBuiltIn says which. "": nothing is sent (no address at all, or a stored one RelayURL refuses: never the built-in one instead).
+func relayOf(p privacySetting, builtIn string) (relay string, isBuiltIn bool) {
+	if strings.TrimSpace(p.CommunityRelay) != "" {
+		relay, _ = RelayURL(p.CommunityRelay)
+		return relay, false
+	}
+	relay, _ = RelayURL(builtIn)
+	return relay, true
+}
+
 func (m *Community) privacy(ctx context.Context) (privacySetting, error) {
 	var p privacySetting
 	return p, loadSettingJSON(ctx, m.c.DB, keyPrivacy, &p)
@@ -245,7 +261,8 @@ func (m *Community) save(ctx context.Context, s communityState, entry *audit.Ent
 	})
 }
 
-// Share is one run of the share job: it sends when sharing is on, a relay is set and a day has passed since the last submission.
+// Share is one run of the share job: it sends when sharing is on, there is a relay address (relayOf) and a day has passed since the
+// last submission.
 func (m *Community) Share(ctx context.Context) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -253,8 +270,8 @@ func (m *Community) Share(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	relay, ok := RelayURL(p.CommunityRelay)
-	if !p.communityShare() || !ok || relay == "" {
+	relay, _ := relayOf(p, m.builtIn)
+	if !p.communityShare() || relay == "" {
 		return nil
 	}
 	s, err := m.state(ctx)
@@ -499,11 +516,12 @@ func (m *Community) get(ctx context.Context, u string, limit int) ([]byte, error
 
 // communityView is the Privacy page's part of the feed: the switches, the relay, the last submission and the last feed.
 type communityView struct {
-	Share, Feed bool
-	Relay       string
-	Last        *submitRecord
-	NextDue     time.Time
-	FeedRec     *feedRecord
+	Share, Feed  bool
+	Relay        string // where sharing sends (relayOf); "": nothing is sent
+	RelayBuiltIn bool   // Relay is the built-in address: no administrator set one
+	Last         *submitRecord
+	NextDue      time.Time
+	FeedRec      *feedRecord
 }
 
 func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (communityView, error) {
@@ -511,8 +529,8 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 	if err := loadSettingJSON(ctx, db, keyCommunity, &s); err != nil {
 		return communityView{}, err
 	}
-	relay, _ := RelayURL(p.CommunityRelay)
-	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, Last: s.Last, FeedRec: s.Feed}
+	relay, builtIn := relayOf(p, DefaultRelayURL)
+	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, RelayBuiltIn: builtIn, Last: s.Last, FeedRec: s.Feed}
 	if !s.LastAttempt.IsZero() {
 		v.NextDue = s.LastAttempt.Add(shareEvery)
 	}

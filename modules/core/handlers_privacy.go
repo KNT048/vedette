@@ -60,6 +60,7 @@ func (h *APIHandlers) privacyFlows(ctx context.Context, p privacySetting) []oas.
 		aiConf, ntpPub, oidcConf, connConf = h.facts.AIConfigured(ctx), h.facts.NTPPublic(ctx), h.facts.OIDCConfigured(ctx), h.facts.ConnectionsConfigured(ctx)
 		wazuh = h.facts.WazuhConnected(ctx)
 	}
+	relay, _ := relayOf(p, DefaultRelayURL)
 	state := func(on bool) oas.CoreGetCorePrivacyOKFlowsItemState {
 		if on {
 			return oas.CoreGetCorePrivacyOKFlowsItemStateOn
@@ -98,9 +99,9 @@ func (h *APIHandlers) privacyFlows(ctx context.Context, p privacySetting) []oas.
 		// Greenbone's own containers download its images and feed only while an administrator has it enabled in External
 		// exposure, whether the module is on or not; the binary answers through an optional GreenboneEnabled on PrivacyFacts (no answer: off)
 		{ID: 16, State: state(greenboneOn(ctx, h.facts)), Control: rs},
-		// Shared research (community.go): sending needs the switch and a relay address an administrator set (none ships), receiving
-		// its own switch; both run only while findings is on
-		{ID: 17, State: state(h.reg.Enabled("findings") && (p.communityShare() && p.CommunityRelay != "" || p.communityFeed())), Control: sw},
+		// Shared research (community.go): sending needs the switch and a relay address (relayOf: an administrator's, else the built-in
+		// one), receiving its own switch; both run only while findings is on
+		{ID: 17, State: state(h.reg.Enabled("findings") && (p.communityShare() && relay != "" || p.communityFeed())), Control: sw},
 	}
 }
 
@@ -110,7 +111,8 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 	if err != nil {
 		return oas.CoreGetCorePrivacyOKCommunity{}, err
 	}
-	out := oas.CoreGetCorePrivacyOKCommunity{Share: v.Share, Feed: v.Feed, RelayURL: v.Relay, NextDue: oas.NilDateTime{Null: true},
+	out := oas.CoreGetCorePrivacyOKCommunity{Share: v.Share, Feed: v.Feed, RelayURL: v.Relay, RelayDefault: v.RelayBuiltIn, RelayBuiltin: DefaultRelayURL,
+		NextDue:        oas.NilDateTime{Null: true},
 		LastSubmission: oas.NilCoreGetCorePrivacyOKCommunityLastSubmission{Null: true}, LastFeed: oas.NilCoreGetCorePrivacyOKCommunityLastFeed{Null: true},
 		Example: oas.CoreGetCorePrivacyOKCommunityExample{}}
 	if !v.NextDue.IsZero() {

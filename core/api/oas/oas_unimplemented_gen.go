@@ -691,8 +691,9 @@ func (UnimplementedHandler) CoreGetCorePrivacy(ctx context.Context) (r *CoreGetC
 
 // CoreGetCoreSetupModules implements core_get_core_setup_modules operation.
 //
-// Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for
-// the setup code hint and the modules this install cannot run.
+// Modules and dependencies for the bundle step (does not reveal what is on), the install kind for the
+// setup code hint and the modules this install cannot run, and the built-in shared research relay
+// address.
 //
 // GET /core/setup/modules
 func (UnimplementedHandler) CoreGetCoreSetupModules(ctx context.Context) (r *CoreGetCoreSetupModulesOK, _ error) {

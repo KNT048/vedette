@@ -467,8 +467,9 @@ type Handler interface {
 	CoreGetCorePrivacy(ctx context.Context) (*CoreGetCorePrivacyOK, error)
 	// CoreGetCoreSetupModules implements core_get_core_setup_modules operation.
 	//
-	// Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for
-	// the setup code hint and the modules this install cannot run.
+	// Modules and dependencies for the bundle step (does not reveal what is on), the install kind for the
+	// setup code hint and the modules this install cannot run, and the built-in shared research relay
+	// address.
 	//
 	// GET /core/setup/modules
 	CoreGetCoreSetupModules(ctx context.Context) (*CoreGetCoreSetupModulesOK, error)

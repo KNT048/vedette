@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Section } from '@/components/common/PageHeader'
 import { InfoLine } from '@/components/common/InfoLine'
+import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Input } from '@/components/ui/input'
@@ -26,8 +27,19 @@ export function CommunityExample({ example }: { example: Record<string, unknown>
   )
 }
 
-/** Shared research (Privacy flow 17): the two switches, the relay address (an administrator sets it in a dialog), what was last sent and
- *  the last feed. With no relay address nothing is sent, and the page says so. */
+/** Where the ticked shared research box of first-run setup sends: the relay built into this version, or a line that none is. */
+export function ShareDestination({ relay }: { relay: string }) {
+  const { t } = useTranslation('core')
+  return (
+    <p className="text-meta text-muted" data-testid="setup-share-to">
+      {relay ? t('setup.share.to', { relay }) : t('setup.share.toNone')}
+    </p>
+  )
+}
+
+/** Shared research (Privacy flow 17): the two switches, the relay address it sends to and whether it is the one built into Vedette (an
+ *  administrator sets another in a dialog), what was last sent and the last feed. With no relay address nothing is sent, and the page
+ *  says so. */
 export function CommunitySection({ c }: { c: Community }) {
   const { t } = useTranslation('core')
   const gate = useGate('admin')
@@ -62,7 +74,10 @@ export function CommunitySection({ c }: { c: Community }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{t('privacy.community.relay')}:</span>
           {c.relay_url ? <span className="font-mono text-meta" data-testid="community-relay">{c.relay_url}</span> : <span className="text-meta text-muted" data-testid="community-relay">{t('privacy.community.noRelay')}</span>}
-          <Button size="sm" disabled={gate.disabled} title={gate.title} onClick={() => { setRelay(c.relay_url); setErr(null); setEditing(true) }}>{t(c.relay_url ? 'privacy.community.changeRelay' : 'privacy.community.setRelay')}</Button>
+          {c.relay_url ? <span data-testid="community-relay-origin"><Chip tone="off">{t(c.relay_default ? 'privacy.community.relayBuiltIn' : 'privacy.community.relayByAdmin')}</Chip></span> : null}
+          <Button size="sm" disabled={gate.disabled} title={gate.title} onClick={() => { setRelay(c.relay_default ? '' : c.relay_url); setErr(null); setEditing(true) }}>
+            {t(!c.relay_default ? 'privacy.community.changeRelay' : c.relay_url ? 'privacy.community.otherRelay' : 'privacy.community.setRelay')}
+          </Button>
         </div>
         <p className="text-meta" data-testid="community-last">
           {!c.share ? t('privacy.community.lastOff')
@@ -82,11 +97,12 @@ export function CommunitySection({ c }: { c: Community }) {
       </div>
       <Dialog open={editing} onOpenChange={setEditing}>
         <DialogContent title={t('privacy.community.relayDialog')} description={t('privacy.community.relayDialogDesc')}>
+          {c.relay_builtin ? <p className="text-meta text-muted" data-testid="community-relay-builtin">{t('privacy.community.relayDialogBuiltIn', { builtin: c.relay_builtin })}</p> : null}
           <Field label={t('privacy.community.relay')} htmlFor="community-relay-url" hint={t('privacy.community.relayHint')} error={err ?? undefined}>
             <Input id="community-relay-url" type="url" inputMode="url" placeholder="https://" value={relay} aria-invalid={!!err} onChange={(e) => { setRelay(e.target.value); setErr(null) }} />
           </Field>
           <DialogFooter>
-            {c.relay_url ? <Button variant="danger" busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => void set({ community_relay_url: '' }).then((ok) => ok && setEditing(false))}>{t('privacy.community.clearRelay')}</Button> : null}
+            {!c.relay_default ? <Button variant={c.relay_builtin ? 'secondary' : 'danger'} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => void set({ community_relay_url: '' }).then((ok) => ok && setEditing(false))}>{t(c.relay_builtin ? 'privacy.community.useBuiltIn' : 'privacy.community.clearRelay')}</Button> : null}
             <Button onClick={() => setEditing(false)}>{t('common:cancel')}</Button>
             <Button variant="primary" disabled={!relay.trim()} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => void set({ community_relay_url: relay.trim() }).then((ok) => ok && setEditing(false))}>{t('common:save')}</Button>
           </DialogFooter>

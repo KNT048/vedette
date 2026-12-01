@@ -16247,7 +16247,15 @@
                         },
                         "relay_url": {
                           "type": "string",
-                          "description": "The relay address an administrator set; empty: nothing is sent (\"No relay configured yet\")"
+                          "description": "Where sharing sends: the relay address an administrator set, else the one built into this version (relay_builtin); empty: nothing is sent (\"No relay configured yet\")"
+                        },
+                        "relay_default": {
+                          "type": "boolean",
+                          "description": "true: no administrator set an address, so relay_url is the built-in one (empty when this version ships none)"
+                        },
+                        "relay_builtin": {
+                          "type": "string",
+                          "description": "The relay address built into this version; empty: it ships none"
                         },
                         "last_submission": {
                           "anyOf": [
@@ -16388,6 +16396,8 @@
                         "share",
                         "feed",
                         "relay_url",
+                        "relay_default",
+                        "relay_builtin",
                         "last_submission",
                         "next_due",
                         "last_feed",
@@ -16449,7 +16459,7 @@
                     "type": "boolean"
                   },
                   "community_relay_url": {
-                    "description": "https on a public name, port 443; empty clears it. Anything else: 400 invalid_relay_url",
+                    "description": "https on a public name, port 443; empty clears it, so the built-in address (relay_builtin) is used again. Anything else: 400 invalid_relay_url",
                     "type": "string"
                   }
                 },
@@ -16554,7 +16564,15 @@
                         },
                         "relay_url": {
                           "type": "string",
-                          "description": "The relay address an administrator set; empty: nothing is sent (\"No relay configured yet\")"
+                          "description": "Where sharing sends: the relay address an administrator set, else the one built into this version (relay_builtin); empty: nothing is sent (\"No relay configured yet\")"
+                        },
+                        "relay_default": {
+                          "type": "boolean",
+                          "description": "true: no administrator set an address, so relay_url is the built-in one (empty when this version ships none)"
+                        },
+                        "relay_builtin": {
+                          "type": "string",
+                          "description": "The relay address built into this version; empty: it ships none"
                         },
                         "last_submission": {
                           "anyOf": [
@@ -16695,6 +16713,8 @@
                         "share",
                         "feed",
                         "relay_url",
+                        "relay_default",
+                        "relay_builtin",
                         "last_submission",
                         "next_due",
                         "last_feed",
@@ -16832,7 +16852,7 @@
                     "type": "boolean"
                   },
                   "community_share": {
-                    "description": "Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked box of the setup form. Nothing is sent until a relay address is set",
+                    "description": "Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked box of the setup form. It sends to the built-in relay address (GET /core/setup/modules community_relay) or one an administrator sets later; with neither, nothing is sent",
                     "type": "boolean"
                   }
                 },
@@ -16878,7 +16898,7 @@
     "/core/setup/modules": {
       "get": {
         "operationId": "core_get_core_setup_modules",
-        "summary": "Modules and dependencies for the bundle step (does not reveal what is on), and the install kind for the setup code hint and the modules this install cannot run",
+        "summary": "Modules and dependencies for the bundle step (does not reveal what is on), the install kind for the setup code hint and the modules this install cannot run, and the built-in shared research relay address",
         "tags": [
           "core"
         ],
@@ -16989,12 +17009,17 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "community_relay": {
+                      "type": "string",
+                      "description": "The relay address built into this version that the shared research box of the setup form sends to (Privacy flow 17); empty: it ships none, so nothing is sent until an administrator sets one"
                     }
                   },
                   "required": [
                     "modules",
                     "install",
-                    "lan"
+                    "lan",
+                    "community_relay"
                   ],
                   "additionalProperties": false
                 }

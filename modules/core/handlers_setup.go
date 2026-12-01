@@ -124,9 +124,9 @@ func (h *APIHandlers) CoreGetSetup(ctx context.Context) (*oas.CoreGetSetupOK, er
 }
 
 // CoreGetCoreSetupModules implements GET /core/setup/modules (public): module ids, tiers and dependencies
-// for the bundle step. It does not say which modules are on. While setup is open it offers the box's own network
-// (lan) as the first range of the network step; once setup is done lan is null, so the public page tells
-// nobody the box's network afterwards.
+// for the bundle step, and the built-in relay address the shared research box of that step names. It does not say
+// which modules are on. While setup is open it offers the box's own network (lan) as the first range of the network
+// step; once setup is done lan is null, so the public page tells nobody the box's network afterwards.
 func (h *APIHandlers) CoreGetCoreSetupModules(ctx context.Context) (*oas.CoreGetCoreSetupModulesOK, error) {
 	states := h.reg.List()
 	out := &oas.CoreGetCoreSetupModulesOK{Modules: make([]oas.CoreGetCoreSetupModulesOKModulesItem, 0, len(states))}
@@ -143,6 +143,7 @@ func (h *APIHandlers) CoreGetCoreSetupModules(ctx context.Context) (*oas.CoreGet
 		out.Modules = append(out.Modules, it)
 	}
 	out.Install = oas.CoreGetCoreSetupModulesOKInstall(installKind(h.reg))
+	out.CommunityRelay = DefaultRelayURL // where the ticked shared research box sends (flow 17); public in the source anyway
 	out.Lan = oas.NilString{Null: true}
 	if h.boxLAN != nil {
 		if done, err := h.setupDone(ctx); err == nil && !done {

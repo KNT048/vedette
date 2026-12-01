@@ -2,6 +2,7 @@ package findings
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -249,6 +250,25 @@ func TestConfirmIdentity_MetaHashCoversWhatTheIdentityRestsOn(t *testing.T) {
 		change(&q2, &p2)
 		if metaHash(q2, &p2) == base {
 			t.Errorf("changing the %s keeps the hash", name)
+		}
+	}
+}
+
+// The closing gate reads a confirmed product as the line's own (Installation.Product), and never a product that is only chosen.
+func TestConfirmIdentity_TheGateReadsTheConfirmedProduct(t *testing.T) {
+	t.Parallel()
+	a := Asset{ID: "srv-01", OS: "Ubuntu 24.04.1 LTS", AgentOS: "Ubuntu 24.04.1 LTS"}
+	product := ProductRef{Vendor: "acme", Product: "widgetserver"}
+	for _, confirmed := range []bool{false, true} {
+		s := acmeDeb("sw-server", "acme-widget-server", "2.1.0", acmeMeta)
+		s.AIProduct = &AIProduct{Method: IdentityMetadata, Vendor: "acme", Product: "widgetserver", Record: true, Publisher: metaPublisher("acme"), Name: "acme-widget-server"}
+		if confirmed {
+			s.AIProduct.Confirmed = &IdentityConfirmation{By: "it@acme.example", At: t0}
+		}
+		in := rowInfo(s, a)
+		got := slices.Contains(installationOf(a, s, in, nil).Product, product)
+		if got != confirmed {
+			t.Errorf("confirmed %t: the gate reads the product %t, want %t", confirmed, got, confirmed)
 		}
 	}
 }

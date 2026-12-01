@@ -266,8 +266,9 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
           <>
             <IUpdatedFinding f={f} />
             {view.data?.ai_check ? <AiReadReject check={view.data.ai_check} /> : null}
-            {view.data?.identity && open_ ? <AiIdentityConfirm findingId={f.id} identity={view.data.identity} /> : null}
-            {view.data?.identity && open_ ? <AiIdentityReject findingId={f.id} identity={view.data.identity} /> : null}
+            {/* a confirmed product outlives the finding (it is the line's): Undo and Not this product stay offered once it closed */}
+            {view.data?.identity && (open_ || view.data.identity.confirmed) ? <AiIdentityConfirm findingId={f.id} identity={view.data.identity} /> : null}
+            {view.data?.identity && (open_ || view.data.identity.confirmed) ? <AiIdentityReject findingId={f.id} identity={view.data.identity} /> : null}
             {canConfirm(f) && !f.asset ? <ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} /> : null}
             {canUndo(f) ? <UndoButton f={f} /> : null}
             {open_ ? <Button ref={opener} variant="primary" disabled={!can} title={needRole} onClick={() => setOpen(true)}>{t('status.mark')}</Button> : null}

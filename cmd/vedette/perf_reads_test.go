@@ -301,6 +301,16 @@ func TestPerfKeptReads(t *testing.T) {
 		took, stale, err := page(h)
 		t.Logf("normal use, call %d: %v stale=%v %v", i+1, took.Round(time.Millisecond), stale, err)
 	}
+	for { // a restart comes after the first process kept its answers on disk
+		var n int
+		if err := db.Reader().QueryRowContext(ctx, `SELECT count(*) FROM fnd_reads_kept`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n >= 6 {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 	h2, _ := process() // a restart: nothing in memory
 	took, stale, err := page(h2)
 	t.Logf("right after a restart: %v stale=%v %v; current after %v", took.Round(time.Millisecond), stale, err, ready(h2).Round(time.Millisecond))

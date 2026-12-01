@@ -121060,9 +121060,6 @@ type FindingsGetFindingsInputOK struct {
 	// confirmed, its questions grouped by software line) by what waits, then the one card of the devices
 	// not added yet with no open finding; an item leaves the moment it is answered or stops being true.
 	Items []FindingsGetFindingsInputOKItemsItem `json:"items"`
-	// The findings or the feeds changed since this answer was computed and a newer one is being computed
-	// in the background: ask again in a few seconds. Absent: current.
-	Stale OptBool `json:"stale"`
 	// The queue length: the tab count.
 	Total int `json:"total"`
 }
@@ -121070,11 +121067,6 @@ type FindingsGetFindingsInputOK struct {
 // GetItems returns the value of Items.
 func (s *FindingsGetFindingsInputOK) GetItems() []FindingsGetFindingsInputOKItemsItem {
 	return s.Items
-}
-
-// GetStale returns the value of Stale.
-func (s *FindingsGetFindingsInputOK) GetStale() OptBool {
-	return s.Stale
 }
 
 // GetTotal returns the value of Total.
@@ -121085,11 +121077,6 @@ func (s *FindingsGetFindingsInputOK) GetTotal() int {
 // SetItems sets the value of Items.
 func (s *FindingsGetFindingsInputOK) SetItems(val []FindingsGetFindingsInputOKItemsItem) {
 	s.Items = val
-}
-
-// SetStale sets the value of Stale.
-func (s *FindingsGetFindingsInputOK) SetStale(val OptBool) {
-	s.Stale = val
 }
 
 // SetTotal sets the value of Total.

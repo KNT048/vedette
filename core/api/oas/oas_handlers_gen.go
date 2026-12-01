@@ -27770,10 +27770,11 @@ func (s *Server) handleFindingsGetFindingsCoverageRequest(args [0]string, argsEs
 // handleFindingsGetFindingsDevicesRequest handles findings_get_findings_devices operation.
 //
 // By device: one card per device with open findings (devices not added yet included, ignored ones only
-// with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a
-// kept answer computed in the background (stale while a newer one is computed); a list state the box
-// has not computed yet while it prepares the findings after a start: 503 findings_preparing with
-// error.done and error.total (lists ready).
+// with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page
+// with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a
+// kept answer computed in the background: stale while a newer one is computed; on a box that never
+// computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list
+// state is computed on the request.
 //
 // GET /findings/devices
 func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27852,7 +27853,7 @@ func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsDevicesOperation,
-			OperationSummary: "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+			OperationSummary: "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
 			OperationID:      "findings_get_findings_devices",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -27943,9 +27944,10 @@ func (s *Server) handleFindingsGetFindingsDevicesRequest(args [0]string, argsEsc
 // handleFindingsGetFindingsFixesRequest handles findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
-// the devices it applies to. Answered from a kept answer computed in the background (stale while a
-// newer one is computed); a list state the box has not computed yet while it prepares the findings
-// after a start: 503 findings_preparing with error.done and error.total (lists ready).
+// the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided
+// and Review read whole) is answered from a kept answer computed in the background: stale while a
+// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
+// error.total (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/fixes
 func (s *Server) handleFindingsGetFindingsFixesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28024,7 +28026,7 @@ func (s *Server) handleFindingsGetFindingsFixesRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsFixesOperation,
-			OperationSummary: "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+			OperationSummary: "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
 			OperationID:      "findings_get_findings_fixes",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28409,9 +28411,7 @@ func (s *Server) handleFindingsGetFindingsIDRequest(args [1]string, argsEscaped 
 // handleFindingsGetFindingsIDViewRequest handles findings_get_findings_id_view operation.
 //
 // One finding as every place shows it: status, urgency with reasons, severity, verification, handling,
-// fix and history. Answered from a kept answer computed in the background; a list state the box has
-// not computed yet while it prepares the findings after a start: 503 findings_preparing with
-// error.done and error.total (lists ready).
+// fix and history.
 //
 // GET /findings/{id}/view
 func (s *Server) handleFindingsGetFindingsIDViewRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28490,7 +28490,7 @@ func (s *Server) handleFindingsGetFindingsIDViewRequest(args [1]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsIDViewOperation,
-			OperationSummary: "One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history. Answered from a kept answer computed in the background; a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+			OperationSummary: "One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history",
 			OperationID:      "findings_get_findings_id_view",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28553,10 +28553,7 @@ func (s *Server) handleFindingsGetFindingsIDViewRequest(args [1]string, argsEsca
 // handleFindingsGetFindingsInputRequest handles findings_get_findings_input operation.
 //
 // Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and
-// questions only a person can answer; one queue. Answered from a kept answer computed in the
-// background (stale while a newer one is computed); a list state the box has not computed yet while it
-// prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists
-// ready).
+// questions only a person can answer; one queue.
 //
 // GET /findings/input
 func (s *Server) handleFindingsGetFindingsInputRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28635,7 +28632,7 @@ func (s *Server) handleFindingsGetFindingsInputRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsInputOperation,
-			OperationSummary: "Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+			OperationSummary: "Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue",
 			OperationID:      "findings_get_findings_input",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -28838,10 +28835,11 @@ func (s *Server) handleFindingsGetFindingsOverviewRequest(args [0]string, argsEs
 //
 // Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left
 // out), each with why it is undecided and any check of its advisories; never part of the open totals.
-// A finding of the same device, CVE and line wins. Answered from a kept answer computed in the
-// background (stale while a newer one is computed); a list state the box has not computed yet while it
-// prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists
-// ready).
+// A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1
+// counts, and Not decided and Review read whole) is answered from a kept answer computed in the
+// background: stale while a newer one is computed; on a box that never computed it, 503
+// findings_preparing with error.done and error.total (lists ready). Any other list state is computed
+// on the request.
 //
 // GET /findings/possible
 func (s *Server) handleFindingsGetFindingsPossibleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -28920,7 +28918,7 @@ func (s *Server) handleFindingsGetFindingsPossibleRequest(args [0]string, argsEs
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsPossibleOperation,
-			OperationSummary: "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+			OperationSummary: "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
 			OperationID:      "findings_get_findings_possible",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29253,9 +29251,10 @@ func (s *Server) handleFindingsGetFindingsPossibleCheckRequest(args [0]string, a
 //
 // Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by
 // themselves and wait for a person (ignored devices left out), exploited first, with how the AI
-// researched each. Answered from a kept answer computed in the background (stale while a newer one is
-// computed); a list state the box has not computed yet while it prepares the findings after a start:
-// 503 findings_preparing with error.done and error.total (lists ready).
+// researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review
+// read whole) is answered from a kept answer computed in the background: stale while a newer one is
+// computed; on a box that never computed it, 503 findings_preparing with error.done and error.total
+// (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/review
 func (s *Server) handleFindingsGetFindingsReviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29334,7 +29333,7 @@ func (s *Server) handleFindingsGetFindingsReviewRequest(args [0]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    FindingsGetFindingsReviewOperation,
-			OperationSummary: "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+			OperationSummary: "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
 			OperationID:      "findings_get_findings_review",
 			Body:             nil,
 			RawBody:          rawBody,

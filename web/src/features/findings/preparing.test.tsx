@@ -1,8 +1,8 @@
 // The findings lists answer from kept answers the box computes in the background: while it prepares them after a start the content
 // area says so with the progress and asks again by itself; a kept answer a newer one is computed for (stale) is asked again too.
 import type { ReactNode } from 'react'
-import { describe, expect, it } from 'vitest'
-import { render, renderHook, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import '@/lib/i18n'
@@ -24,6 +24,11 @@ function Devices() {
 }
 
 describe('kept findings lists', () => {
+  // the page asks again after a few seconds: the clock is moved on, nothing waits for it
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+  afterEach(() => { vi.useRealTimers() })
+  const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
   it('says the findings are being prepared, with the progress, then shows the list by itself', async () => {
     sessionStore.set({ userId: 'u-admin' })
     let calls = 0
@@ -32,7 +37,8 @@ describe('kept findings lists', () => {
     expect(await screen.findByText('Preparing findings…')).toBeInTheDocument()
     expect(screen.getByText('2 of 6 lists ready')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
-    expect(await screen.findByText('3 open findings', {}, { timeout: 5_000 })).toBeInTheDocument()
+    await later(2_000)
+    expect(await screen.findByText('3 open findings')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -44,7 +50,8 @@ describe('kept findings lists', () => {
       : HttpResponse.json({ items: [], total: 0, findings: 0 }))))
     const { result } = renderHook(() => useDeviceCards({}, { offset: 0, limit: 20 }), { wrapper })
     await waitFor(() => expect(result.current.data?.stale).toBe(true))
-    await waitFor(() => expect(result.current.data?.findings).toBe(0), { timeout: 5_000 })
+    await later(3_000)
+    await waitFor(() => expect(result.current.data?.findings).toBe(0))
     expect(result.current.data?.stale).toBeUndefined()
   })
 })

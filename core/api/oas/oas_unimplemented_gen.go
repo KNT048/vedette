@@ -2116,10 +2116,11 @@ func (UnimplementedHandler) FindingsGetFindingsCoverage(ctx context.Context) (r 
 // FindingsGetFindingsDevices implements findings_get_findings_devices operation.
 //
 // By device: one card per device with open findings (devices not added yet included, ignored ones only
-// with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a
-// kept answer computed in the background (stale while a newer one is computed); a list state the box
-// has not computed yet while it prepares the findings after a start: 503 findings_preparing with
-// error.done and error.total (lists ready).
+// with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page
+// with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a
+// kept answer computed in the background: stale while a newer one is computed; on a box that never
+// computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list
+// state is computed on the request.
 //
 // GET /findings/devices
 func (UnimplementedHandler) FindingsGetFindingsDevices(ctx context.Context, params FindingsGetFindingsDevicesParams) (r *FindingsGetFindingsDevicesOK, _ error) {
@@ -2129,9 +2130,10 @@ func (UnimplementedHandler) FindingsGetFindingsDevices(ctx context.Context, para
 // FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
-// the devices it applies to. Answered from a kept answer computed in the background (stale while a
-// newer one is computed); a list state the box has not computed yet while it prepares the findings
-// after a start: 503 findings_preparing with error.done and error.total (lists ready).
+// the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided
+// and Review read whole) is answered from a kept answer computed in the background: stale while a
+// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
+// error.total (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/fixes
 func (UnimplementedHandler) FindingsGetFindingsFixes(ctx context.Context, params FindingsGetFindingsFixesParams) (r *FindingsGetFindingsFixesOK, _ error) {
@@ -2159,9 +2161,7 @@ func (UnimplementedHandler) FindingsGetFindingsID(ctx context.Context, params Fi
 // FindingsGetFindingsIDView implements findings_get_findings_id_view operation.
 //
 // One finding as every place shows it: status, urgency with reasons, severity, verification, handling,
-// fix and history. Answered from a kept answer computed in the background; a list state the box has
-// not computed yet while it prepares the findings after a start: 503 findings_preparing with
-// error.done and error.total (lists ready).
+// fix and history.
 //
 // GET /findings/{id}/view
 func (UnimplementedHandler) FindingsGetFindingsIDView(ctx context.Context, params FindingsGetFindingsIDViewParams) (r *FindingsGetFindingsIDViewOK, _ error) {
@@ -2171,10 +2171,7 @@ func (UnimplementedHandler) FindingsGetFindingsIDView(ctx context.Context, param
 // FindingsGetFindingsInput implements findings_get_findings_input operation.
 //
 // Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and
-// questions only a person can answer; one queue. Answered from a kept answer computed in the
-// background (stale while a newer one is computed); a list state the box has not computed yet while it
-// prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists
-// ready).
+// questions only a person can answer; one queue.
 //
 // GET /findings/input
 func (UnimplementedHandler) FindingsGetFindingsInput(ctx context.Context, params FindingsGetFindingsInputParams) (r *FindingsGetFindingsInputOK, _ error) {
@@ -2195,10 +2192,11 @@ func (UnimplementedHandler) FindingsGetFindingsOverview(ctx context.Context) (r 
 //
 // Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left
 // out), each with why it is undecided and any check of its advisories; never part of the open totals.
-// A finding of the same device, CVE and line wins. Answered from a kept answer computed in the
-// background (stale while a newer one is computed); a list state the box has not computed yet while it
-// prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists
-// ready).
+// A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1
+// counts, and Not decided and Review read whole) is answered from a kept answer computed in the
+// background: stale while a newer one is computed; on a box that never computed it, 503
+// findings_preparing with error.done and error.total (lists ready). Any other list state is computed
+// on the request.
 //
 // GET /findings/possible
 func (UnimplementedHandler) FindingsGetFindingsPossible(ctx context.Context, params FindingsGetFindingsPossibleParams) (r *FindingsGetFindingsPossibleOK, _ error) {
@@ -2228,9 +2226,10 @@ func (UnimplementedHandler) FindingsGetFindingsPossibleCheck(ctx context.Context
 //
 // Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by
 // themselves and wait for a person (ignored devices left out), exploited first, with how the AI
-// researched each. Answered from a kept answer computed in the background (stale while a newer one is
-// computed); a list state the box has not computed yet while it prepares the findings after a start:
-// 503 findings_preparing with error.done and error.total (lists ready).
+// researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review
+// read whole) is answered from a kept answer computed in the background: stale while a newer one is
+// computed; on a box that never computed it, 503 findings_preparing with error.done and error.total
+// (lists ready). Any other list state is computed on the request.
 //
 // GET /findings/review
 func (UnimplementedHandler) FindingsGetFindingsReview(ctx context.Context, params FindingsGetFindingsReviewParams) (r *FindingsGetFindingsReviewOK, _ error) {

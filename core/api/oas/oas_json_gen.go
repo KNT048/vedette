@@ -218618,21 +218618,14 @@ func (s *FindingsGetFindingsInputOK) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
-		if s.Stale.Set {
-			e.FieldStart("stale")
-			s.Stale.Encode(e)
-		}
-	}
-	{
 		e.FieldStart("total")
 		e.Int(s.Total)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsInputOK = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsInputOK = [2]string{
 	0: "items",
-	1: "stale",
-	2: "total",
+	1: "total",
 }
 
 // Decode decodes FindingsGetFindingsInputOK from json.
@@ -218662,18 +218655,8 @@ func (s *FindingsGetFindingsInputOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
-		case "stale":
-			if err := func() error {
-				s.Stale.Reset()
-				if err := s.Stale.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"stale\"")
-			}
 		case "total":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Total = int(v)
@@ -218694,7 +218677,7 @@ func (s *FindingsGetFindingsInputOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000101,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

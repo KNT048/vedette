@@ -1505,19 +1505,21 @@ type Handler interface {
 	// FindingsGetFindingsDevices implements findings_get_findings_devices operation.
 	//
 	// By device: one card per device with open findings (devices not added yet included, ignored ones only
-	// with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a
-	// kept answer computed in the background (stale while a newer one is computed); a list state the box
-	// has not computed yet while it prepares the findings after a start: 503 findings_preparing with
-	// error.done and error.total (lists ready).
+	// with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page
+	// with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a
+	// kept answer computed in the background: stale while a newer one is computed; on a box that never
+	// computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list
+	// state is computed on the request.
 	//
 	// GET /findings/devices
 	FindingsGetFindingsDevices(ctx context.Context, params FindingsGetFindingsDevicesParams) (*FindingsGetFindingsDevicesOK, error)
 	// FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 	//
 	// By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with
-	// the devices it applies to. Answered from a kept answer computed in the background (stale while a
-	// newer one is computed); a list state the box has not computed yet while it prepares the findings
-	// after a start: 503 findings_preparing with error.done and error.total (lists ready).
+	// the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided
+	// and Review read whole) is answered from a kept answer computed in the background: stale while a
+	// newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and
+	// error.total (lists ready). Any other list state is computed on the request.
 	//
 	// GET /findings/fixes
 	FindingsGetFindingsFixes(ctx context.Context, params FindingsGetFindingsFixesParams) (*FindingsGetFindingsFixesOK, error)
@@ -1536,19 +1538,14 @@ type Handler interface {
 	// FindingsGetFindingsIDView implements findings_get_findings_id_view operation.
 	//
 	// One finding as every place shows it: status, urgency with reasons, severity, verification, handling,
-	// fix and history. Answered from a kept answer computed in the background; a list state the box has
-	// not computed yet while it prepares the findings after a start: 503 findings_preparing with
-	// error.done and error.total (lists ready).
+	// fix and history.
 	//
 	// GET /findings/{id}/view
 	FindingsGetFindingsIDView(ctx context.Context, params FindingsGetFindingsIDViewParams) (*FindingsGetFindingsIDViewOK, error)
 	// FindingsGetFindingsInput implements findings_get_findings_input operation.
 	//
 	// Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and
-	// questions only a person can answer; one queue. Answered from a kept answer computed in the
-	// background (stale while a newer one is computed); a list state the box has not computed yet while it
-	// prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists
-	// ready).
+	// questions only a person can answer; one queue.
 	//
 	// GET /findings/input
 	FindingsGetFindingsInput(ctx context.Context, params FindingsGetFindingsInputParams) (*FindingsGetFindingsInputOK, error)
@@ -1563,10 +1560,11 @@ type Handler interface {
 	//
 	// Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left
 	// out), each with why it is undecided and any check of its advisories; never part of the open totals.
-	// A finding of the same device, CVE and line wins. Answered from a kept answer computed in the
-	// background (stale while a newer one is computed); a list state the box has not computed yet while it
-	// prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists
-	// ready).
+	// A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1
+	// counts, and Not decided and Review read whole) is answered from a kept answer computed in the
+	// background: stale while a newer one is computed; on a box that never computed it, 503
+	// findings_preparing with error.done and error.total (lists ready). Any other list state is computed
+	// on the request.
 	//
 	// GET /findings/possible
 	FindingsGetFindingsPossible(ctx context.Context, params FindingsGetFindingsPossibleParams) (*FindingsGetFindingsPossibleOK, error)
@@ -1587,9 +1585,10 @@ type Handler interface {
 	//
 	// Review AI answers: the AI's "not affected" answers for possible CVEs, which never close anything by
 	// themselves and wait for a person (ignored devices left out), exploited first, with how the AI
-	// researched each. Answered from a kept answer computed in the background (stale while a newer one is
-	// computed); a list state the box has not computed yet while it prepares the findings after a start:
-	// 503 findings_preparing with error.done and error.total (lists ready).
+	// researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review
+	// read whole) is answered from a kept answer computed in the background: stale while a newer one is
+	// computed; on a box that never computed it, 503 findings_preparing with error.done and error.total
+	// (lists ready). Any other list state is computed on the request.
 	//
 	// GET /findings/review
 	FindingsGetFindingsReview(ctx context.Context, params FindingsGetFindingsReviewParams) (*FindingsGetFindingsReviewOK, error)

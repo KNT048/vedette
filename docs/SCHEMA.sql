@@ -1403,8 +1403,7 @@ CREATE TABLE fnd_reads_kept (
     key TEXT NOT NULL PRIMARY KEY,
     shape TEXT NOT NULL,
     body TEXT NOT NULL CHECK (json_valid(body)),
-    generated_at TEXT NOT NULL,
-    asked_at TEXT NOT NULL);
+    generated_at TEXT NOT NULL);
 
 -- module mitigation
 

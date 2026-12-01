@@ -1,19 +1,21 @@
 package findings
 
 import (
+	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
+	"github.com/knt048/vedette/core/api/routes"
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/server"
 )
 
-// byDevice is By device's open findings (the first page, no filter) as a person's request gets them, and whether the answer is a
-// kept one while a newer is computed.
+// byDevice is By device's open findings as a person's request gets them (the first page with no filter, a kept list, or a search for
+// q, computed on the request), and whether the answer is a kept one while a newer is computed.
 func byDevice(t *testing.T, fh *FindingHandlers, q string) (int, bool, error) {
 	t.Helper()
 	p := oas.FindingsGetFindingsDevicesParams{}
@@ -36,7 +38,12 @@ func mustByDevice(t *testing.T, fh *FindingHandlers) (int, bool) {
 	return n, stale
 }
 
-// keptListsEnv is one open finding (on a-1) and handlers that answer the lists from kept answers.
+func preparing(err error) bool {
+	var ae *apierr.Error
+	return errors.As(err, &ae) && ae.Status == 503 && ae.Code == keptPreparingID
+}
+
+// keptListsEnv is one open finding (on a-1) and handlers that answer the Findings page's first lists from kept answers.
 func keptListsEnv(t *testing.T) (*httpEnv, *FindingHandlers) {
 	t.Helper()
 	e := newHTTPEnv(t)
@@ -44,108 +51,126 @@ func keptListsEnv(t *testing.T) (*httpEnv, *FindingHandlers) {
 	return e, NewFindingHandlers(e.svc, e.inv, e.feeds, nil)
 }
 
-// The first start of a box: a list it has not computed yet says the findings are being prepared, with how many lists are ready,
-// while the background computes them; then the list answers from its kept answer. Once the first pass ended, a list state nobody
-// asked for before is computed on the request.
-func TestKeptLists_PreparingThenTheKeptAnswer(t *testing.T) {
+// personCtx is a person's request: what a write made in it shows at once.
+func personCtx(t *testing.T) context.Context {
+	return server.WithPrincipal(t.Context(), server.Principal{ID: "u-1", Email: "it@acme.example", Role: routes.Operator})
+}
+
+// The first start of a box: a kept list it never computed says the findings are being prepared, with how many lists are ready,
+// while it is computed; then it answers from its kept answer. A list state that is not kept (a search) is computed on the request,
+// before as after.
+func TestKeptLists_PreparingOnlyForAListNeverKept(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, fh := keptListsEnv(t)
 		_, _, err := byDevice(t, fh, "")
 		var ae *apierr.Error
-		if !errors.As(err, &ae) || ae.Status != 503 || ae.Code != "findings_preparing" || ae.Extra["total"] == nil || ae.Extra["retry_after"] != keptRetry {
+		if !preparing(err) || !errors.As(err, &ae) || ae.Extra["total"] != len(keptDefaults) || ae.Extra["retry_after"] != keptRetry {
 			t.Fatalf("the first request of a first start: %v, want 503 findings_preparing with the progress", err)
+		}
+		if n, stale, err := byDevice(t, fh, "CVE-2022-27593"); err != nil || n != 1 || stale {
+			t.Fatalf("a search on a first start: open %d stale %v %v, want it computed on the request", n, stale, err)
 		}
 		synctest.Wait()
 		if n, stale := mustByDevice(t, fh); n != 1 || stale {
-			t.Fatalf("after the first pass: open %d stale %v, want 1 from the kept answer", n, stale)
-		}
-		if n, stale, err := byDevice(t, fh, "CVE-2022-27593"); err != nil || n != 1 || stale {
-			t.Fatalf("a list state never asked for: open %d stale %v %v, want it computed on the request", n, stale, err)
+			t.Fatalf("once computed: open %d stale %v, want 1 from the kept answer", n, stale)
 		}
 		synctest.Wait()
 	})
 }
 
-// A change of the findings (a person's action, a match pass) shows at the next request: it waits a little for the new answer the
-// background computes at once. When that answer is not ready within keptFreshWait the request gets the kept answer, stale, and the
-// next one has the new answer.
-func TestKeptLists_AChangeShowsAtTheNextRequest(t *testing.T) {
+// A change the system made (a match pass) gives the kept answer at once, marked stale, and the new one once the writes are quiet;
+// asking again meanwhile does not hurry it. A person's own action shows at the next request: it computes the answer (or waits for the
+// computation started after the action), whatever the background is doing.
+func TestKeptLists_APersonsActionShowsAtOnceTheSystemsInTheBackground(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
 		fh.StartKept(t.Context())
 		synctest.Wait()
-		if n, stale := mustByDevice(t, fh); n != 1 || stale {
-			t.Fatalf("kept answer: open %d stale %v", n, stale)
-		}
 		ignoreSeeded(e)
-		e.svc.changed(t.Context()) // as every committed write of the service does
-		if n, stale := mustByDevice(t, fh); n != 0 || stale {
-			t.Fatalf("right after the change: open %d stale %v, want the new 0", n, stale)
+		e.svc.changed(t.Context()) // a match pass's write: no person
+		start := time.Now()
+		for range 3 { // the page asks again every few seconds
+			if n, stale := mustByDevice(t, fh); n != 1 || !stale || time.Since(start) != 0 {
+				t.Fatalf("after the system's change: open %d stale %v after %v, want the kept 1, stale, at once", n, stale, time.Since(start))
+			}
+			synctest.Wait()
 		}
+		<-time.After(overviewQuiet) // the writes are quiet: the background computes it
 		synctest.Wait()
+		if n, stale := mustByDevice(t, fh); n != 0 || stale {
+			t.Fatalf("after the background pass: open %d stale %v, want 0", n, stale)
+		}
 
 		e.inv.mu.Lock()
 		e.inv.ignored = nil
 		e.inv.mu.Unlock()
-		fh.kept.running.Store(true) // a pass that is still busy elsewhere: the new answer is not ready within keptFreshWait
-		e.svc.changed(t.Context())
-		start := time.Now()
-		if n, stale := mustByDevice(t, fh); n != 0 || !stale {
-			t.Fatalf("the new answer not ready: open %d stale %v, want the kept 0, stale", n, stale)
+		e.svc.changed(personCtx(t)) // the person's own action (a handling, a device back in the lists)
+		start = time.Now()
+		if n, stale := mustByDevice(t, fh); n != 1 || stale || time.Since(start) != 0 {
+			t.Fatalf("after the person's action: open %d stale %v after %v, want the new 1 at once", n, stale, time.Since(start))
 		}
-		if waited := time.Since(start); waited != keptFreshWait {
-			t.Fatalf("the request waited %v, want %v", waited, keptFreshWait)
-		}
-		fh.kept.running.Store(false)
-		fh.kept.wake(t.Context(), true)
+		<-time.After(overviewQuiet)
 		synctest.Wait()
-		if n, stale := mustByDevice(t, fh); n != 1 || stale {
-			t.Fatalf("after the background pass: open %d stale %v, want 1", n, stale)
+	})
+}
+
+// What the AI reads allow (ReadState: the AI module on, its budget) changes what Possible and Review say: the next request computes
+// the answer under the new state.
+func TestKeptLists_AChangeOfWhatTheAIReadsAllowShowsAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		e.svc.SetChecker(&fakeChecker{}) // the AI module turned on: a reading can run
+		mustByDevice(t, fh)
+		fh.kept.mu.Lock()
+		rs := fh.kept.order[0].state.rs
+		fh.kept.mu.Unlock()
+		if !rs.Ready {
+			t.Fatalf("after the AI module was turned on the kept answer is still the one computed without it: %+v", rs)
 		}
 		synctest.Wait()
 	})
 }
 
-// A pull that moved the feeds (FeedsMoved), or a change of a device the lists show (DevicesChanged), has every kept list computed
-// again in the background, with no request: the next request finds the new answer current.
+// A pull that moved the feeds (FeedsMoved) has every kept list computed again at once, with no request; a change of a device the lists
+// show (DevicesChanged) once such changes are quiet.
 func TestKeptLists_APullOrADeviceChangeComputesThemAgainUnasked(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
 		fh.StartKept(t.Context())
 		synctest.Wait()
+		current := func() bool {
+			fh.kept.mu.Lock()
+			defer fh.kept.mu.Unlock()
+			for _, d := range fh.kept.order {
+				if d.state.outside != fh.kept.outside || d.state.gen != e.svc.gen.Load() {
+					return false
+				}
+			}
+			return true
+		}
 		ignoreSeeded(e) // read by the lists, no write of the findings
 		fh.FeedsMoved(t.Context())
 		synctest.Wait()
-		raw, _ := json.Marshal(listArgs{P: Page{Limit: PageDefault}})
-		fh.kept.mu.Lock()
-		kept := fh.kept.m[keptKey(keptDevices, raw)]
-		current := kept != nil && kept.current(e.svc.gen.Load(), fh.kept.outside)
-		fh.kept.mu.Unlock()
-		if !current {
-			t.Fatal("after a pull the kept By device answer was not computed again")
+		if !current() {
+			t.Fatal("after a pull the kept lists were not computed again")
 		}
 		if n, stale := mustByDevice(t, fh); n != 0 || stale {
 			t.Fatalf("after a pull: open %d stale %v, want the new 0", n, stale)
 		}
-
 		e.inv.mu.Lock()
-		e.inv.ignored = nil // a person stops ignoring the device: inventory's event, no write of the findings
+		e.inv.ignored = nil // a scan's device change: inventory's event, no write of the findings, no person
 		e.inv.mu.Unlock()
 		fh.DevicesChanged(t.Context())
 		synctest.Wait()
-		fh.kept.mu.Lock()
-		current = kept.current(e.svc.gen.Load(), fh.kept.outside)
-		fh.kept.mu.Unlock()
-		if current {
+		if current() {
 			t.Fatal("a device's change computed the lists before the changes were quiet")
 		}
-		<-time.After(overviewQuiet) // no other change came: the pass runs
+		<-time.After(overviewQuiet)
 		synctest.Wait()
-		fh.kept.mu.Lock()
-		current = kept.current(e.svc.gen.Load(), fh.kept.outside)
-		fh.kept.mu.Unlock()
-		if !current {
-			t.Fatal("after a device's change the kept By device answer was not computed again")
+		if !current() {
+			t.Fatal("after a device's change the kept lists were not computed again")
 		}
 		if n, stale := mustByDevice(t, fh); n != 1 || stale {
 			t.Fatalf("after a device's change: open %d stale %v, want the new 1", n, stale)
@@ -154,14 +179,12 @@ func TestKeptLists_APullOrADeviceChangeComputesThemAgainUnasked(t *testing.T) {
 }
 
 // The kept answers survive a restart (fnd_reads_kept): the first request of a new process gets the kept answer at once, stale, and
-// the new one follows. A body written with another shape of the answer is not read; a list state nobody asked for in keptRecent is
-// left out of the kept set (a default one stays).
+// the new one follows; a list state that is not kept is computed on the request at once, never "being prepared". A body written with
+// another shape of the answer is not read: that list is prepared again.
 func TestKeptLists_KeptAcrossARestart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e, fh := keptListsEnv(t)
-		if _, _, err := byDevice(t, fh, "CVE-2022-27593"); err == nil {
-			t.Fatal("a list state of a first start was not prepared")
-		}
+		fh.StartKept(t.Context())
 		synctest.Wait()
 		ignoreSeeded(e)
 		restarted := NewFindingHandlers(e.svc, e.inv, e.feeds, nil) // nothing kept in memory
@@ -169,73 +192,125 @@ func TestKeptLists_KeptAcrossARestart(t *testing.T) {
 		if n, stale := mustByDevice(t, restarted); n != 1 || !stale || time.Since(start) != 0 {
 			t.Fatalf("after a restart: open %d stale %v after %v, want the kept 1, stale, at once", n, stale, time.Since(start))
 		}
+		if n, stale, err := byDevice(t, restarted, "CVE-2022-27593"); err != nil || n != 0 || stale {
+			t.Fatalf("a search right after a restart: open %d stale %v %v, want it computed on the request", n, stale, err)
+		}
 		synctest.Wait()
 		if n, stale := mustByDevice(t, restarted); n != 0 || stale {
 			t.Fatalf("after the background pass: open %d stale %v, want 0", n, stale)
 		}
-		e.advance(keptRecent + time.Minute) // nobody asks for the searched list, or for the first page
-		restarted.FeedsMoved(t.Context())
-		synctest.Wait()
-		var keys []string
-		rows, err := e.db.Reader().QueryContext(t.Context(), `SELECT key FROM fnd_reads_kept`)
-		if err != nil {
-			t.Fatal(err)
+		if got := e.count(`SELECT count(*) FROM fnd_reads_kept`); got != len(keptDefaults) {
+			t.Fatalf("%d kept rows, want one per kept list (%d)", got, len(keptDefaults))
 		}
-		for rows.Next() {
-			var k string
-			if err := rows.Scan(&k); err != nil {
-				t.Fatal(err)
-			}
-			keys = append(keys, k)
-		}
-		if err := rows.Close(); err != nil {
-			t.Fatal(err)
-		}
-		searched, _ := json.Marshal(listArgs{F: ListFilter{Q: "CVE-2022-27593"}, P: Page{Limit: PageDefault}})
-		first, _ := json.Marshal(listArgs{P: Page{Limit: PageDefault}})
-		has := func(key string) bool {
-			for _, k := range keys {
-				if k == key {
-					return true
-				}
-			}
-			return false
-		}
-		if has(keptKey(keptDevices, searched)) || !has(keptKey(keptDevices, first)) || len(keys) != len(keptDefaults) {
-			t.Fatalf("kept after keptRecent without a request: %v, want the defaults alone", keys)
-		}
-
 		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
 			_, err := tx.ExecContext(t.Context(), `UPDATE fnd_reads_kept SET shape = 'another build'`)
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
-		var ae *apierr.Error
-		if _, _, err := byDevice(t, NewFindingHandlers(e.svc, e.inv, e.feeds, nil), ""); !errors.As(err, &ae) || ae.Code != "findings_preparing" {
+		if _, _, err := byDevice(t, NewFindingHandlers(e.svc, e.inv, e.feeds, nil), ""); !preparing(err) {
 			t.Fatalf("a kept body of another shape: %v, want the list prepared again", err)
 		}
 		synctest.Wait()
 	})
 }
 
-// A finding's view whose finding is gone says so, and leaves the kept set at the next pass.
-func TestKeptLists_AViewOfAFindingThatIsGone(t *testing.T) {
+// A failed computation is tried again after a growing wait, not at every write; after keptFailures in a row a request gets the error,
+// as Home does; a success clears it.
+func TestKeptLists_FailuresWaitLongerThenSaySo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		_, fh := keptListsEnv(t)
+		e, fh := keptListsEnv(t)
 		fh.StartKept(t.Context())
 		synctest.Wait()
-		_, err := fh.FindingsGetFindingsIDView(t.Context(), oas.FindingsGetFindingsIDViewParams{ID: "f-gone"})
-		var ae *apierr.Error
-		if !errors.As(err, &ae) || ae.Status != 404 {
-			t.Fatalf("the view of no finding: %v, want 404", err)
+		entry := fh.kept.order[0]
+		failures := func() int {
+			fh.kept.mu.Lock()
+			defer fh.kept.mu.Unlock()
+			return entry.failures
 		}
-		raw, _ := json.Marshal("f-gone")
+		write := func() { // a write of the system, then the quiet the background waits for (a refresher already waiting counts it once more)
+			e.svc.changed(t.Context())
+			<-time.After(2 * overviewQuiet)
+			synctest.Wait()
+		}
+		e.inv.mu.Lock()
+		e.inv.ignoredErr = errors.New("the inventory cannot be read")
+		e.inv.mu.Unlock()
+		write()
+		if n := failures(); n != 1 {
+			t.Fatalf("after one pass: %d failures, want 1", n)
+		}
+		if n, stale := mustByDevice(t, fh); n != 1 || !stale {
+			t.Fatalf("one failure: open %d stale %v, want the kept 1, stale", n, stale)
+		}
+		write() // within the backoff: not tried again
+		if n := failures(); n != 1 {
+			t.Fatalf("within the backoff: %d failures, want still 1", n)
+		}
+		for range keptFailures - 1 {
+			e.advance(keptBackoffMax) // the service clock: the wait counts on it
+			write()
+		}
+		if n := failures(); n != keptFailures {
+			t.Fatalf("after the backoffs: %d failures, want %d", n, keptFailures)
+		}
+		if _, _, err := byDevice(t, fh, ""); err == nil {
+			t.Fatalf("after %d failures in a row a request still gets the kept answer, want the error", keptFailures)
+		}
+		e.inv.mu.Lock()
+		e.inv.ignoredErr = nil
+		e.inv.mu.Unlock()
+		e.advance(keptBackoffMax)
+		write()
+		if n, stale := mustByDevice(t, fh); n != 1 || stale || failures() != 0 {
+			t.Fatalf("after a success: open %d stale %v failures %d, want 1, current, none", n, stale, failures())
+		}
+	})
+}
+
+// holdInv holds the first read of the ignored devices until hold closes, with what it read before: a computation that started first,
+// on the older state, ends last.
+type holdInv struct {
+	*fakeInv
+	hold  chan struct{}
+	first bool
+}
+
+func (h *holdInv) IgnoredIDs(ctx context.Context) ([]string, error) {
+	h.mu.Lock()
+	wait := h.first
+	h.first = false
+	h.mu.Unlock()
+	ids, err := h.fakeInv.IgnoredIDs(ctx)
+	if wait {
+		<-h.hold
+	}
+	return ids, err
+}
+
+// A computation that started earlier and ends later never replaces the answer of one that started after it.
+func TestKeptLists_AnOlderComputationNeverReplacesANewerAnswer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fh := keptListsEnv(t)
+		fh.StartKept(t.Context())
+		synctest.Wait()
+		hold := make(chan struct{})
+		e.svc.cfg.Inventory = &holdInv{fakeInv: e.inv, hold: hold, first: true}
 		fh.kept.mu.Lock()
-		_, kept := fh.kept.m[keptKey(keptView, raw)]
+		older := fh.kept.flightLocked(t.Context(), fh.kept.order[0], fh.kept.stateNow(ReadState{}))
 		fh.kept.mu.Unlock()
-		if kept {
-			t.Fatal("the view of no finding is kept, to be computed again at every pass")
+		synctest.Wait() // it waits in the inventory, having read the findings as they were
+		ignoreSeeded(e)
+		e.svc.changed(personCtx(t))
+		if n, stale := mustByDevice(t, fh); n != 0 || stale {
+			t.Fatalf("the newer computation: open %d stale %v, want 0", n, stale)
 		}
+		close(hold)
+		<-older.done
+		if n, stale := mustByDevice(t, fh); n != 0 || stale {
+			t.Fatalf("after the older computation ended: open %d stale %v, want the newer 0 kept", n, stale)
+		}
+		<-time.After(overviewQuiet)
+		synctest.Wait()
 	})
 }

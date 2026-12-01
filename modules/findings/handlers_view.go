@@ -61,11 +61,11 @@ func (h *FindingHandlers) FindingsGetFindingsFixes(ctx context.Context, p oas.Fi
 
 // FindingsGetFindingsInput implements findings_get_findings_input (Needs your input).
 func (h *FindingHandlers) FindingsGetFindingsInput(ctx context.Context, p oas.FindingsGetFindingsInputParams) (*oas.FindingsGetFindingsInputOK, error) {
-	out, stale, err := keptRead[oas.FindingsGetFindingsInputOK](ctx, h, keptInput, inputArgs{Device: p.Device.Or(""), Q: p.Q.Or(""), P: ParsePage(p.Offset.Or(""), p.Limit.Or(""))})
-	if stale {
-		out.Stale = oas.NewOptBool(true)
+	out, err := h.svc.Input(ctx, p.Device.Or(""), p.Q.Or(""), ParsePage(p.Offset.Or(""), p.Limit.Or("")))
+	if err != nil {
+		return nil, ToAPIError(err)
 	}
-	return out, err
+	return Into[oas.FindingsGetFindingsInputOK](out)
 }
 
 // FindingsGetFindingsHandled implements findings_get_findings_handled (Handled).
@@ -94,8 +94,11 @@ func (h *FindingHandlers) FindingsGetFindingsOverview(ctx context.Context) (*oas
 
 // FindingsGetFindingsIDView implements findings_get_findings_id_view.
 func (h *FindingHandlers) FindingsGetFindingsIDView(ctx context.Context, p oas.FindingsGetFindingsIDViewParams) (*oas.FindingsGetFindingsIDViewOK, error) {
-	out, _, err := keptRead[oas.FindingsGetFindingsIDViewOK](ctx, h, keptView, p.ID)
-	return out, err
+	v, err := h.svc.View(ctx, p.ID)
+	if err != nil {
+		return nil, ToAPIError(err)
+	}
+	return Into[oas.FindingsGetFindingsIDViewOK](v.JSON())
 }
 
 // cleanNote refuses a note with a NUL or a control character other than a newline or a tab.

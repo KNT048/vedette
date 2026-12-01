@@ -57389,7 +57389,7 @@
     "/findings/{id}/view": {
       "get": {
         "operationId": "findings_get_findings_id_view",
-        "summary": "One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history. Answered from a kept answer computed in the background; a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+        "summary": "One finding as every place shows it: status, urgency with reasons, severity, verification, handling, fix and history",
         "tags": [
           "findings"
         ],
@@ -60114,7 +60114,7 @@
     "/findings/devices": {
       "get": {
         "operationId": "findings_get_findings_devices",
-        "summary": "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+        "summary": "By device: one card per device with open findings (devices not added yet included, ignored ones only with ignored=true), the most urgent first; inside, one block per fix with its CVEs. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -61031,7 +61031,7 @@
     "/findings/fixes": {
       "get": {
         "operationId": "findings_get_findings_fixes",
-        "summary": "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+        "summary": "By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with the devices it applies to. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -62220,7 +62220,7 @@
     "/findings/input": {
       "get": {
         "operationId": "findings_get_findings_input",
-        "summary": "Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+        "summary": "Needs your input: devices not added yet that have findings, urgent findings not confirmed yet, and questions only a person can answer; one queue",
         "tags": [
           "findings"
         ],
@@ -63486,10 +63486,6 @@
                       "minimum": 0,
                       "maximum": 9007199254740991,
                       "description": "The queue length: the tab count"
-                    },
-                    "stale": {
-                      "description": "The findings or the feeds changed since this answer was computed and a newer one is being computed in the background: ask again in a few seconds. Absent: current",
-                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -64819,7 +64815,7 @@
     "/findings/possible": {
       "get": {
         "operationId": "findings_get_findings_possible",
-        "summary": "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+        "summary": "Possible findings: CVEs of software the devices run that Vedette cannot decide (ignored devices left out), each with why it is undecided and any check of its advisories; never part of the open totals. A finding of the same device, CVE and line wins. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],
@@ -67205,7 +67201,7 @@
     "/findings/review": {
       "get": {
         "operationId": "findings_get_findings_review",
-        "summary": "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. Answered from a kept answer computed in the background (stale while a newer one is computed); a list state the box has not computed yet while it prepares the findings after a start: 503 findings_preparing with error.done and error.total (lists ready)",
+        "summary": "Review AI answers: the AI's \"not affected\" answers for possible CVEs, which never close anything by themselves and wait for a person (ignored devices left out), exploited first, with how the AI researched each. The first page with no filter (and the limit=1 counts, and Not decided and Review read whole) is answered from a kept answer computed in the background: stale while a newer one is computed; on a box that never computed it, 503 findings_preparing with error.done and error.total (lists ready). Any other list state is computed on the request",
         "tags": [
           "findings"
         ],

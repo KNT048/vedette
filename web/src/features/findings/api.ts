@@ -43,8 +43,9 @@ function qs(p: Record<string, string | number | undefined | null>): string {
 export type Page = { offset: number; limit: number }
 const model = (...k: unknown[]) => ['findings', 'model', ...k]
 
-/** The lists answer from kept answers the box computes in the background: a list is asked again every few seconds while its answer
- *  is a kept one a newer is computed for (stale), or while the box prepares the findings after a start (503 findings_preparing). */
+/** The Findings page's first lists answer from kept answers the box computes in the background: such a list is asked again every few
+ *  seconds while its answer is a kept one a newer is computed for (stale), or while a box that never computed it prepares it (503
+ *  findings_preparing). Any other list state answers computed, never stale. */
 const PREPARING_MS = 2_000
 const STALE_MS = 3_000
 const keptPoll = (q: { state: { data?: unknown; error: unknown } }): number | false =>
@@ -136,7 +137,7 @@ export const useAcceptRiskQuestions = () => useModelWrite((v: { device: string; 
 export const useUnanswer = () => useModelWrite((v: { id: string }) => api.post<{ id: string }>(`/findings/questions/${encodeURIComponent(v.id)}/unanswer`, {}))
 /** A view of one finding: its status, the reasons of its urgency and how it is known, as every list row says them. */
 export const useView = (id: string, enabled = true) =>
-  useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false, refetchInterval: keptPoll })
+  useQuery({ queryKey: model('view', id), queryFn: () => api.get<View>(`/findings/${encodeURIComponent(id)}/view`), enabled, retry: false })
 
 // ---- Possible findings: the CVEs Vedette cannot decide, counted apart from the open findings (GET /findings/possible).
 

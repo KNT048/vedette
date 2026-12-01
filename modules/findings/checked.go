@@ -277,24 +277,33 @@ func lineDetection(a Asset, lines map[string]line, sw string, v Vuln, origin str
 // AI's reading of the vendor's statement for the line places inside the affected releases (range origin ai_read); a finding a
 // person confirmed from an AI proposal stays detected while the person's answer applies (range origin ai_confirmed). A check that says
 // "not affected" leaves the question in place: the lists show it settled, with the reason, and a person can still answer it.
-// personSaid holds, by lineKey, the lines whose question detects nothing because of a person's word, with that person: they answered it
+// said.person holds, by lineKey, the lines whose question detects nothing because of a person's word, with that person: they answered it
 // not affected,
 // or they rejected the AI's reading of the line (its newest reading is the rejected one). A finding the AI's reading opened goes away for that reason
-// without the closing gate; for any other reason it goes through the gate like every finding (gateGoneOf).
+// without the closing gate; for any other reason it goes through the gate like every finding (gateGoneOf). said.withdrawn holds the
+// lines whose question detects nothing because the shared feed withdrew the reading that called the version affected (goneVia).
+// Every line whose finding stands on a reading of the shared feed is noted for the feed's next pass (noteShared).
 func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, lines map[string]line, byCVE map[string]Vuln, qs []Question,
-	existing []Finding, now time.Time) (dets map[string]Detection, keep []Question, personSaid map[string]string, err error) {
-	dets, personSaid = map[string]Detection{}, map[string]string{}
+	existing []Finding, now time.Time) (dets map[string]Detection, keep []Question, said lineWords, err error) {
+	dets, personSaid := map[string]Detection{}, map[string]string{}
+	said = lineWords{person: personSaid, withdrawn: map[string]bool{}}
+	var shared []checkUnit
+	defer func() {
+		if err == nil {
+			s.noteShared(a.ID, qs, shared)
+		}
+	}()
 	checks, err := checksFor(ctx, tx, qs)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, lineWords{}, err
 	}
 	readings, err := readingsFor(ctx, tx, qs)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, lineWords{}, err
 	}
 	old, err := questionsOf(ctx, tx, a.ID)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, lineWords{}, err
 	}
 	confirmed := map[string]bool{}
 	for _, f := range existing {
@@ -339,6 +348,9 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 				if d, ok := lineDetection(a, lines, q.SoftwareID, v, RangeAIRead, ev); ok {
 					d.Fix = by.fix(*q.Detail.Check) // the fix the quote names, never one the AI only proposed
 					dets[k] = d
+					if by.IsCommunity() {
+						shared = append(shared, checkUnit{key: q.CheckKey, cve: q.CVE, id: *q.Detail.Check, q: q, devs: []string{a.ID}})
+					}
 					if review {
 						q.Detail.Review = true
 						keep = append(keep, q)
@@ -350,11 +362,20 @@ func (s *Service) checkedDetections(ctx context.Context, tx *sql.Tx, a Asset, li
 			}
 			if r.rejected != nil && r.newest() == r.rejected {
 				personSaid[k] = cmp.Or(r.rejected.RejectedBy, SystemUser) // a person rejected the newest reading of the line
+			} else if r.withdrawn != nil {
+				said.withdrawn[k] = true // the feed withdrew the reading that called it affected, and nothing else here does
 			}
 		}
 		keep = append(keep, q)
 	}
-	return dets, keep, personSaid, nil
+	return dets, keep, said, nil
+}
+
+// lineWords is why a line's question detects nothing, by lineKey (checkedDetections): the person whose word ended it, or the shared
+// feed's withdrawal of the reading that opened it.
+type lineWords struct {
+	person    map[string]string
+	withdrawn map[string]bool
 }
 
 // advisoryNote is the evidence of a finding the vendor's advisory decided: the release, the advisory's sentence and its page.

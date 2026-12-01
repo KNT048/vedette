@@ -289,6 +289,8 @@ func viaWords(d EventDetail) string {
 		return "Vedette corrected its match; nothing changed on the device"
 	case ViaOutsideWindow:
 		return "the CVE is outside the reporting window: older than 12 months and not exploited in the wild; nothing changed on the device"
+	case ViaSharedWithdrawn:
+		return "the shared research that alone found it was corrected or removed; the CVE is undecided again on this line"
 	case ViaNotInstalled:
 		return "a person said the software is not installed"
 	}

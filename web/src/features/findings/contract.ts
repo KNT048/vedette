@@ -201,8 +201,8 @@ export const StatusCode = z.enum(FINDING_STATUSES).describe('under_attack = some
 export const OpenStatus = z.enum(OPEN_FINDING_STATUSES).describe('The open statuses: OPEN_FINDING_STATUSES[layer - 1]')
 export const Resolution = z.enum(FINDING_RESOLUTIONS)
   .describe('patched = the fixed version is installed or the software is gone; mitigated = a workaround is in place, the flaw is still in the software; accepted = a person decided to live with it until a day; not_relevant = it does not apply to this device; false_positive = the match was wrong')
-export const Via = z.enum(['person', 'version_moved', 'software_removed', 'distro_fixed', 'scan_clear', 'data_corrected', 'not_installed', 'outside_window'])
-  .describe('How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)')
+export const Via = z.enum(['person', 'version_moved', 'software_removed', 'distro_fixed', 'scan_clear', 'data_corrected', 'not_installed', 'outside_window', 'shared_research_withdrawn'])
+  .describe('How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit')
 export const Verified = z.enum(['no', 'device', 'scan', 'person'])
   .describe('no = not confirmed yet; device = the device itself reports the affected version (agent, SNMP, package list); scan = a safe check confirmed it; person = a person confirmed it')
 export const Basis = z.enum(['scan', 'device_version', 'package', 'banner_version', 'statement', 'person'])
@@ -549,7 +549,7 @@ export const HandledRow = z.object({
 export const HandledList = z.object({
   items: z.array(HandledRow).describe('The newest handling first'),
   total: z.number().int().min(0),
-  corrections: z.number().int().min(0).describe('Findings Vedette closed itself because it corrected its own match (via data_corrected, by Vedette) that the same filters select: left out unless corrections=true, counted here either way'),
+  corrections: z.number().int().min(0).describe('Findings Vedette closed itself because it corrected its own match (via data_corrected or shared_research_withdrawn, by Vedette) that the same filters select: left out unless corrections=true, counted here either way'),
 })
 export const FindingEvent = z.object({
   ts: iso,

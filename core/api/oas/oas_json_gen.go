@@ -197718,6 +197718,8 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledVia) Decode(d *jx.Decoder) 
 		*s = FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled
 	case FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow:
 		*s = FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow
+	case FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn:
+		*s = FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn
 	default:
 		*s = FindingsGetFindingsHandledOKItemsItemHandledVia(v)
 	}
@@ -211287,6 +211289,8 @@ func (s *FindingsGetFindingsIDViewOKEventsItemVia) Decode(d *jx.Decoder) error {
 		*s = FindingsGetFindingsIDViewOKEventsItemViaNotInstalled
 	case FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow:
 		*s = FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow
+	case FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn
 	default:
 		*s = FindingsGetFindingsIDViewOKEventsItemVia(v)
 	}
@@ -211868,6 +211872,8 @@ func (s *FindingsGetFindingsIDViewOKHandledVia) Decode(d *jx.Decoder) error {
 		*s = FindingsGetFindingsIDViewOKHandledViaNotInstalled
 	case FindingsGetFindingsIDViewOKHandledViaOutsideWindow:
 		*s = FindingsGetFindingsIDViewOKHandledViaOutsideWindow
+	case FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn
 	default:
 		*s = FindingsGetFindingsIDViewOKHandledVia(v)
 	}
@@ -260435,6 +260441,8 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemVia) Decode(d *jx.Decoder) erro
 		*s = FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled
 	case FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow:
 		*s = FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow
+	case FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn
 	default:
 		*s = FindingsPostFindingsIDReopenOKEventsItemVia(v)
 	}
@@ -261016,6 +261024,8 @@ func (s *FindingsPostFindingsIDReopenOKHandledVia) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDReopenOKHandledViaNotInstalled
 	case FindingsPostFindingsIDReopenOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDReopenOKHandledViaOutsideWindow
+	case FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn
 	default:
 		*s = FindingsPostFindingsIDReopenOKHandledVia(v)
 	}
@@ -266744,6 +266754,8 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemVia) Decode(d *jx.Decoder) er
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow
+	case FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn
 	default:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemVia(v)
 	}
@@ -267325,6 +267337,8 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledVia) Decode(d *jx.Decoder) error
 		*s = FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled
 	case FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow
+	case FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn
 	default:
 		*s = FindingsPostFindingsIDUnverifyOKHandledVia(v)
 	}
@@ -272957,6 +272971,8 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemVia) Decode(d *jx.Decoder) erro
 		*s = FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled
 	case FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow
+	case FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn
 	default:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemVia(v)
 	}
@@ -273538,6 +273554,8 @@ func (s *FindingsPostFindingsIDVerifyOKHandledVia) Decode(d *jx.Decoder) error {
 		*s = FindingsPostFindingsIDVerifyOKHandledViaNotInstalled
 	case FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow
+	case FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn
 	default:
 		*s = FindingsPostFindingsIDVerifyOKHandledVia(v)
 	}
@@ -385884,6 +385902,8 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) Decod
 		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow:
 		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow
+	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn
 	default:
 		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia(v)
 	}
@@ -386341,6 +386361,8 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemVia) Decode(d *jx.Decoder) 
 		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow:
 		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow
+	case ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn
 	default:
 		*s = ReportsGetReportsDocumentOKHandledTotalsItemVia(v)
 	}
@@ -395528,6 +395550,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledV
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow
+	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn
 	default:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia(v)
 	}
@@ -395985,6 +396009,8 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) Decode(d *jx.
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow
+	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn
 	default:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia(v)
 	}

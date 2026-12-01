@@ -105106,8 +105106,9 @@ func (s *FindingsGetFindingsHandledCorrections) UnmarshalText(data []byte) error
 }
 
 type FindingsGetFindingsHandledOK struct {
-	// Findings Vedette closed itself because it corrected its own match (via data_corrected, by Vedette)
-	// that the same filters select: left out unless corrections=true, counted here either way.
+	// Findings Vedette closed itself because it corrected its own match (via data_corrected or
+	// shared_research_withdrawn, by Vedette) that the same filters select: left out unless
+	// corrections=true, counted here either way.
 	Corrections int `json:"corrections"`
 	// The newest handling first.
 	Items []FindingsGetFindingsHandledOKItemsItem `json:"items"`
@@ -105977,7 +105978,10 @@ type FindingsGetFindingsHandledOKItemsItemHandled struct {
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it).
+	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+	// it is not affected, never patch credit.
 	Via FindingsGetFindingsHandledOKItemsItemHandledVia `json:"via"`
 }
 
@@ -106132,18 +106136,22 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledResolution) UnmarshalText(d
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsGetFindingsHandledOKItemsItemHandledVia string
 
 const (
-	FindingsGetFindingsHandledOKItemsItemHandledViaPerson          FindingsGetFindingsHandledOKItemsItemHandledVia = "person"
-	FindingsGetFindingsHandledOKItemsItemHandledViaVersionMoved    FindingsGetFindingsHandledOKItemsItemHandledVia = "version_moved"
-	FindingsGetFindingsHandledOKItemsItemHandledViaSoftwareRemoved FindingsGetFindingsHandledOKItemsItemHandledVia = "software_removed"
-	FindingsGetFindingsHandledOKItemsItemHandledViaDistroFixed     FindingsGetFindingsHandledOKItemsItemHandledVia = "distro_fixed"
-	FindingsGetFindingsHandledOKItemsItemHandledViaScanClear       FindingsGetFindingsHandledOKItemsItemHandledVia = "scan_clear"
-	FindingsGetFindingsHandledOKItemsItemHandledViaDataCorrected   FindingsGetFindingsHandledOKItemsItemHandledVia = "data_corrected"
-	FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled    FindingsGetFindingsHandledOKItemsItemHandledVia = "not_installed"
-	FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow   FindingsGetFindingsHandledOKItemsItemHandledVia = "outside_window"
+	FindingsGetFindingsHandledOKItemsItemHandledViaPerson                  FindingsGetFindingsHandledOKItemsItemHandledVia = "person"
+	FindingsGetFindingsHandledOKItemsItemHandledViaVersionMoved            FindingsGetFindingsHandledOKItemsItemHandledVia = "version_moved"
+	FindingsGetFindingsHandledOKItemsItemHandledViaSoftwareRemoved         FindingsGetFindingsHandledOKItemsItemHandledVia = "software_removed"
+	FindingsGetFindingsHandledOKItemsItemHandledViaDistroFixed             FindingsGetFindingsHandledOKItemsItemHandledVia = "distro_fixed"
+	FindingsGetFindingsHandledOKItemsItemHandledViaScanClear               FindingsGetFindingsHandledOKItemsItemHandledVia = "scan_clear"
+	FindingsGetFindingsHandledOKItemsItemHandledViaDataCorrected           FindingsGetFindingsHandledOKItemsItemHandledVia = "data_corrected"
+	FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled            FindingsGetFindingsHandledOKItemsItemHandledVia = "not_installed"
+	FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow           FindingsGetFindingsHandledOKItemsItemHandledVia = "outside_window"
+	FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn FindingsGetFindingsHandledOKItemsItemHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsGetFindingsHandledOKItemsItemHandledVia values.
@@ -106157,6 +106165,7 @@ func (FindingsGetFindingsHandledOKItemsItemHandledVia) AllValues() []FindingsGet
 		FindingsGetFindingsHandledOKItemsItemHandledViaDataCorrected,
 		FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled,
 		FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow,
+		FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -106178,6 +106187,8 @@ func (s FindingsGetFindingsHandledOKItemsItemHandledVia) MarshalText() ([]byte, 
 	case FindingsGetFindingsHandledOKItemsItemHandledViaNotInstalled:
 		return []byte(s), nil
 	case FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -106210,6 +106221,9 @@ func (s *FindingsGetFindingsHandledOKItemsItemHandledVia) UnmarshalText(data []b
 		return nil
 	case FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow:
 		*s = FindingsGetFindingsHandledOKItemsItemHandledViaOutsideWindow
+		return nil
+	case FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn:
+		*s = FindingsGetFindingsHandledOKItemsItemHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -114220,18 +114234,22 @@ func (s *FindingsGetFindingsIDViewOKEventsItemResolution) UnmarshalText(data []b
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsGetFindingsIDViewOKEventsItemVia string
 
 const (
-	FindingsGetFindingsIDViewOKEventsItemViaPerson          FindingsGetFindingsIDViewOKEventsItemVia = "person"
-	FindingsGetFindingsIDViewOKEventsItemViaVersionMoved    FindingsGetFindingsIDViewOKEventsItemVia = "version_moved"
-	FindingsGetFindingsIDViewOKEventsItemViaSoftwareRemoved FindingsGetFindingsIDViewOKEventsItemVia = "software_removed"
-	FindingsGetFindingsIDViewOKEventsItemViaDistroFixed     FindingsGetFindingsIDViewOKEventsItemVia = "distro_fixed"
-	FindingsGetFindingsIDViewOKEventsItemViaScanClear       FindingsGetFindingsIDViewOKEventsItemVia = "scan_clear"
-	FindingsGetFindingsIDViewOKEventsItemViaDataCorrected   FindingsGetFindingsIDViewOKEventsItemVia = "data_corrected"
-	FindingsGetFindingsIDViewOKEventsItemViaNotInstalled    FindingsGetFindingsIDViewOKEventsItemVia = "not_installed"
-	FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow   FindingsGetFindingsIDViewOKEventsItemVia = "outside_window"
+	FindingsGetFindingsIDViewOKEventsItemViaPerson                  FindingsGetFindingsIDViewOKEventsItemVia = "person"
+	FindingsGetFindingsIDViewOKEventsItemViaVersionMoved            FindingsGetFindingsIDViewOKEventsItemVia = "version_moved"
+	FindingsGetFindingsIDViewOKEventsItemViaSoftwareRemoved         FindingsGetFindingsIDViewOKEventsItemVia = "software_removed"
+	FindingsGetFindingsIDViewOKEventsItemViaDistroFixed             FindingsGetFindingsIDViewOKEventsItemVia = "distro_fixed"
+	FindingsGetFindingsIDViewOKEventsItemViaScanClear               FindingsGetFindingsIDViewOKEventsItemVia = "scan_clear"
+	FindingsGetFindingsIDViewOKEventsItemViaDataCorrected           FindingsGetFindingsIDViewOKEventsItemVia = "data_corrected"
+	FindingsGetFindingsIDViewOKEventsItemViaNotInstalled            FindingsGetFindingsIDViewOKEventsItemVia = "not_installed"
+	FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow           FindingsGetFindingsIDViewOKEventsItemVia = "outside_window"
+	FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn FindingsGetFindingsIDViewOKEventsItemVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKEventsItemVia values.
@@ -114245,6 +114263,7 @@ func (FindingsGetFindingsIDViewOKEventsItemVia) AllValues() []FindingsGetFinding
 		FindingsGetFindingsIDViewOKEventsItemViaDataCorrected,
 		FindingsGetFindingsIDViewOKEventsItemViaNotInstalled,
 		FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow,
+		FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn,
 	}
 }
 
@@ -114266,6 +114285,8 @@ func (s FindingsGetFindingsIDViewOKEventsItemVia) MarshalText() ([]byte, error) 
 	case FindingsGetFindingsIDViewOKEventsItemViaNotInstalled:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -114298,6 +114319,9 @@ func (s *FindingsGetFindingsIDViewOKEventsItemVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow:
 		*s = FindingsGetFindingsIDViewOKEventsItemViaOutsideWindow
+		return nil
+	case FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsGetFindingsIDViewOKEventsItemViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -114558,7 +114582,10 @@ type FindingsGetFindingsIDViewOKHandled struct {
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it).
+	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+	// it is not affected, never patch credit.
 	Via FindingsGetFindingsIDViewOKHandledVia `json:"via"`
 }
 
@@ -114713,18 +114740,22 @@ func (s *FindingsGetFindingsIDViewOKHandledResolution) UnmarshalText(data []byte
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsGetFindingsIDViewOKHandledVia string
 
 const (
-	FindingsGetFindingsIDViewOKHandledViaPerson          FindingsGetFindingsIDViewOKHandledVia = "person"
-	FindingsGetFindingsIDViewOKHandledViaVersionMoved    FindingsGetFindingsIDViewOKHandledVia = "version_moved"
-	FindingsGetFindingsIDViewOKHandledViaSoftwareRemoved FindingsGetFindingsIDViewOKHandledVia = "software_removed"
-	FindingsGetFindingsIDViewOKHandledViaDistroFixed     FindingsGetFindingsIDViewOKHandledVia = "distro_fixed"
-	FindingsGetFindingsIDViewOKHandledViaScanClear       FindingsGetFindingsIDViewOKHandledVia = "scan_clear"
-	FindingsGetFindingsIDViewOKHandledViaDataCorrected   FindingsGetFindingsIDViewOKHandledVia = "data_corrected"
-	FindingsGetFindingsIDViewOKHandledViaNotInstalled    FindingsGetFindingsIDViewOKHandledVia = "not_installed"
-	FindingsGetFindingsIDViewOKHandledViaOutsideWindow   FindingsGetFindingsIDViewOKHandledVia = "outside_window"
+	FindingsGetFindingsIDViewOKHandledViaPerson                  FindingsGetFindingsIDViewOKHandledVia = "person"
+	FindingsGetFindingsIDViewOKHandledViaVersionMoved            FindingsGetFindingsIDViewOKHandledVia = "version_moved"
+	FindingsGetFindingsIDViewOKHandledViaSoftwareRemoved         FindingsGetFindingsIDViewOKHandledVia = "software_removed"
+	FindingsGetFindingsIDViewOKHandledViaDistroFixed             FindingsGetFindingsIDViewOKHandledVia = "distro_fixed"
+	FindingsGetFindingsIDViewOKHandledViaScanClear               FindingsGetFindingsIDViewOKHandledVia = "scan_clear"
+	FindingsGetFindingsIDViewOKHandledViaDataCorrected           FindingsGetFindingsIDViewOKHandledVia = "data_corrected"
+	FindingsGetFindingsIDViewOKHandledViaNotInstalled            FindingsGetFindingsIDViewOKHandledVia = "not_installed"
+	FindingsGetFindingsIDViewOKHandledViaOutsideWindow           FindingsGetFindingsIDViewOKHandledVia = "outside_window"
+	FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn FindingsGetFindingsIDViewOKHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsGetFindingsIDViewOKHandledVia values.
@@ -114738,6 +114769,7 @@ func (FindingsGetFindingsIDViewOKHandledVia) AllValues() []FindingsGetFindingsID
 		FindingsGetFindingsIDViewOKHandledViaDataCorrected,
 		FindingsGetFindingsIDViewOKHandledViaNotInstalled,
 		FindingsGetFindingsIDViewOKHandledViaOutsideWindow,
+		FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -114759,6 +114791,8 @@ func (s FindingsGetFindingsIDViewOKHandledVia) MarshalText() ([]byte, error) {
 	case FindingsGetFindingsIDViewOKHandledViaNotInstalled:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKHandledViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -114791,6 +114825,9 @@ func (s *FindingsGetFindingsIDViewOKHandledVia) UnmarshalText(data []byte) error
 		return nil
 	case FindingsGetFindingsIDViewOKHandledViaOutsideWindow:
 		*s = FindingsGetFindingsIDViewOKHandledViaOutsideWindow
+		return nil
+	case FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsGetFindingsIDViewOKHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -147705,18 +147742,22 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemResolution) UnmarshalText(data 
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsPostFindingsIDReopenOKEventsItemVia string
 
 const (
-	FindingsPostFindingsIDReopenOKEventsItemViaPerson          FindingsPostFindingsIDReopenOKEventsItemVia = "person"
-	FindingsPostFindingsIDReopenOKEventsItemViaVersionMoved    FindingsPostFindingsIDReopenOKEventsItemVia = "version_moved"
-	FindingsPostFindingsIDReopenOKEventsItemViaSoftwareRemoved FindingsPostFindingsIDReopenOKEventsItemVia = "software_removed"
-	FindingsPostFindingsIDReopenOKEventsItemViaDistroFixed     FindingsPostFindingsIDReopenOKEventsItemVia = "distro_fixed"
-	FindingsPostFindingsIDReopenOKEventsItemViaScanClear       FindingsPostFindingsIDReopenOKEventsItemVia = "scan_clear"
-	FindingsPostFindingsIDReopenOKEventsItemViaDataCorrected   FindingsPostFindingsIDReopenOKEventsItemVia = "data_corrected"
-	FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled    FindingsPostFindingsIDReopenOKEventsItemVia = "not_installed"
-	FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow   FindingsPostFindingsIDReopenOKEventsItemVia = "outside_window"
+	FindingsPostFindingsIDReopenOKEventsItemViaPerson                  FindingsPostFindingsIDReopenOKEventsItemVia = "person"
+	FindingsPostFindingsIDReopenOKEventsItemViaVersionMoved            FindingsPostFindingsIDReopenOKEventsItemVia = "version_moved"
+	FindingsPostFindingsIDReopenOKEventsItemViaSoftwareRemoved         FindingsPostFindingsIDReopenOKEventsItemVia = "software_removed"
+	FindingsPostFindingsIDReopenOKEventsItemViaDistroFixed             FindingsPostFindingsIDReopenOKEventsItemVia = "distro_fixed"
+	FindingsPostFindingsIDReopenOKEventsItemViaScanClear               FindingsPostFindingsIDReopenOKEventsItemVia = "scan_clear"
+	FindingsPostFindingsIDReopenOKEventsItemViaDataCorrected           FindingsPostFindingsIDReopenOKEventsItemVia = "data_corrected"
+	FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled            FindingsPostFindingsIDReopenOKEventsItemVia = "not_installed"
+	FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow           FindingsPostFindingsIDReopenOKEventsItemVia = "outside_window"
+	FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn FindingsPostFindingsIDReopenOKEventsItemVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKEventsItemVia values.
@@ -147730,6 +147771,7 @@ func (FindingsPostFindingsIDReopenOKEventsItemVia) AllValues() []FindingsPostFin
 		FindingsPostFindingsIDReopenOKEventsItemViaDataCorrected,
 		FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled,
 		FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow,
+		FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn,
 	}
 }
 
@@ -147751,6 +147793,8 @@ func (s FindingsPostFindingsIDReopenOKEventsItemVia) MarshalText() ([]byte, erro
 	case FindingsPostFindingsIDReopenOKEventsItemViaNotInstalled:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -147783,6 +147827,9 @@ func (s *FindingsPostFindingsIDReopenOKEventsItemVia) UnmarshalText(data []byte)
 		return nil
 	case FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow:
 		*s = FindingsPostFindingsIDReopenOKEventsItemViaOutsideWindow
+		return nil
+	case FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDReopenOKEventsItemViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -148043,7 +148090,10 @@ type FindingsPostFindingsIDReopenOKHandled struct {
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it).
+	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+	// it is not affected, never patch credit.
 	Via FindingsPostFindingsIDReopenOKHandledVia `json:"via"`
 }
 
@@ -148198,18 +148248,22 @@ func (s *FindingsPostFindingsIDReopenOKHandledResolution) UnmarshalText(data []b
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsPostFindingsIDReopenOKHandledVia string
 
 const (
-	FindingsPostFindingsIDReopenOKHandledViaPerson          FindingsPostFindingsIDReopenOKHandledVia = "person"
-	FindingsPostFindingsIDReopenOKHandledViaVersionMoved    FindingsPostFindingsIDReopenOKHandledVia = "version_moved"
-	FindingsPostFindingsIDReopenOKHandledViaSoftwareRemoved FindingsPostFindingsIDReopenOKHandledVia = "software_removed"
-	FindingsPostFindingsIDReopenOKHandledViaDistroFixed     FindingsPostFindingsIDReopenOKHandledVia = "distro_fixed"
-	FindingsPostFindingsIDReopenOKHandledViaScanClear       FindingsPostFindingsIDReopenOKHandledVia = "scan_clear"
-	FindingsPostFindingsIDReopenOKHandledViaDataCorrected   FindingsPostFindingsIDReopenOKHandledVia = "data_corrected"
-	FindingsPostFindingsIDReopenOKHandledViaNotInstalled    FindingsPostFindingsIDReopenOKHandledVia = "not_installed"
-	FindingsPostFindingsIDReopenOKHandledViaOutsideWindow   FindingsPostFindingsIDReopenOKHandledVia = "outside_window"
+	FindingsPostFindingsIDReopenOKHandledViaPerson                  FindingsPostFindingsIDReopenOKHandledVia = "person"
+	FindingsPostFindingsIDReopenOKHandledViaVersionMoved            FindingsPostFindingsIDReopenOKHandledVia = "version_moved"
+	FindingsPostFindingsIDReopenOKHandledViaSoftwareRemoved         FindingsPostFindingsIDReopenOKHandledVia = "software_removed"
+	FindingsPostFindingsIDReopenOKHandledViaDistroFixed             FindingsPostFindingsIDReopenOKHandledVia = "distro_fixed"
+	FindingsPostFindingsIDReopenOKHandledViaScanClear               FindingsPostFindingsIDReopenOKHandledVia = "scan_clear"
+	FindingsPostFindingsIDReopenOKHandledViaDataCorrected           FindingsPostFindingsIDReopenOKHandledVia = "data_corrected"
+	FindingsPostFindingsIDReopenOKHandledViaNotInstalled            FindingsPostFindingsIDReopenOKHandledVia = "not_installed"
+	FindingsPostFindingsIDReopenOKHandledViaOutsideWindow           FindingsPostFindingsIDReopenOKHandledVia = "outside_window"
+	FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn FindingsPostFindingsIDReopenOKHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsPostFindingsIDReopenOKHandledVia values.
@@ -148223,6 +148277,7 @@ func (FindingsPostFindingsIDReopenOKHandledVia) AllValues() []FindingsPostFindin
 		FindingsPostFindingsIDReopenOKHandledViaDataCorrected,
 		FindingsPostFindingsIDReopenOKHandledViaNotInstalled,
 		FindingsPostFindingsIDReopenOKHandledViaOutsideWindow,
+		FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -148244,6 +148299,8 @@ func (s FindingsPostFindingsIDReopenOKHandledVia) MarshalText() ([]byte, error) 
 	case FindingsPostFindingsIDReopenOKHandledViaNotInstalled:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKHandledViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -148276,6 +148333,9 @@ func (s *FindingsPostFindingsIDReopenOKHandledVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDReopenOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDReopenOKHandledViaOutsideWindow
+		return nil
+	case FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDReopenOKHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -152338,18 +152398,22 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemResolution) UnmarshalText(dat
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsPostFindingsIDUnverifyOKEventsItemVia string
 
 const (
-	FindingsPostFindingsIDUnverifyOKEventsItemViaPerson          FindingsPostFindingsIDUnverifyOKEventsItemVia = "person"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaVersionMoved    FindingsPostFindingsIDUnverifyOKEventsItemVia = "version_moved"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaSoftwareRemoved FindingsPostFindingsIDUnverifyOKEventsItemVia = "software_removed"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaDistroFixed     FindingsPostFindingsIDUnverifyOKEventsItemVia = "distro_fixed"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaScanClear       FindingsPostFindingsIDUnverifyOKEventsItemVia = "scan_clear"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaDataCorrected   FindingsPostFindingsIDUnverifyOKEventsItemVia = "data_corrected"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled    FindingsPostFindingsIDUnverifyOKEventsItemVia = "not_installed"
-	FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow   FindingsPostFindingsIDUnverifyOKEventsItemVia = "outside_window"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaPerson                  FindingsPostFindingsIDUnverifyOKEventsItemVia = "person"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaVersionMoved            FindingsPostFindingsIDUnverifyOKEventsItemVia = "version_moved"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaSoftwareRemoved         FindingsPostFindingsIDUnverifyOKEventsItemVia = "software_removed"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaDistroFixed             FindingsPostFindingsIDUnverifyOKEventsItemVia = "distro_fixed"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaScanClear               FindingsPostFindingsIDUnverifyOKEventsItemVia = "scan_clear"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaDataCorrected           FindingsPostFindingsIDUnverifyOKEventsItemVia = "data_corrected"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled            FindingsPostFindingsIDUnverifyOKEventsItemVia = "not_installed"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow           FindingsPostFindingsIDUnverifyOKEventsItemVia = "outside_window"
+	FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn FindingsPostFindingsIDUnverifyOKEventsItemVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKEventsItemVia values.
@@ -152363,6 +152427,7 @@ func (FindingsPostFindingsIDUnverifyOKEventsItemVia) AllValues() []FindingsPostF
 		FindingsPostFindingsIDUnverifyOKEventsItemViaDataCorrected,
 		FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled,
 		FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow,
+		FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn,
 	}
 }
 
@@ -152384,6 +152449,8 @@ func (s FindingsPostFindingsIDUnverifyOKEventsItemVia) MarshalText() ([]byte, er
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaNotInstalled:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -152416,6 +152483,9 @@ func (s *FindingsPostFindingsIDUnverifyOKEventsItemVia) UnmarshalText(data []byt
 		return nil
 	case FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow:
 		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaOutsideWindow
+		return nil
+	case FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDUnverifyOKEventsItemViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -152676,7 +152746,10 @@ type FindingsPostFindingsIDUnverifyOKHandled struct {
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it).
+	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+	// it is not affected, never patch credit.
 	Via FindingsPostFindingsIDUnverifyOKHandledVia `json:"via"`
 }
 
@@ -152831,18 +152904,22 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledResolution) UnmarshalText(data [
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsPostFindingsIDUnverifyOKHandledVia string
 
 const (
-	FindingsPostFindingsIDUnverifyOKHandledViaPerson          FindingsPostFindingsIDUnverifyOKHandledVia = "person"
-	FindingsPostFindingsIDUnverifyOKHandledViaVersionMoved    FindingsPostFindingsIDUnverifyOKHandledVia = "version_moved"
-	FindingsPostFindingsIDUnverifyOKHandledViaSoftwareRemoved FindingsPostFindingsIDUnverifyOKHandledVia = "software_removed"
-	FindingsPostFindingsIDUnverifyOKHandledViaDistroFixed     FindingsPostFindingsIDUnverifyOKHandledVia = "distro_fixed"
-	FindingsPostFindingsIDUnverifyOKHandledViaScanClear       FindingsPostFindingsIDUnverifyOKHandledVia = "scan_clear"
-	FindingsPostFindingsIDUnverifyOKHandledViaDataCorrected   FindingsPostFindingsIDUnverifyOKHandledVia = "data_corrected"
-	FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled    FindingsPostFindingsIDUnverifyOKHandledVia = "not_installed"
-	FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow   FindingsPostFindingsIDUnverifyOKHandledVia = "outside_window"
+	FindingsPostFindingsIDUnverifyOKHandledViaPerson                  FindingsPostFindingsIDUnverifyOKHandledVia = "person"
+	FindingsPostFindingsIDUnverifyOKHandledViaVersionMoved            FindingsPostFindingsIDUnverifyOKHandledVia = "version_moved"
+	FindingsPostFindingsIDUnverifyOKHandledViaSoftwareRemoved         FindingsPostFindingsIDUnverifyOKHandledVia = "software_removed"
+	FindingsPostFindingsIDUnverifyOKHandledViaDistroFixed             FindingsPostFindingsIDUnverifyOKHandledVia = "distro_fixed"
+	FindingsPostFindingsIDUnverifyOKHandledViaScanClear               FindingsPostFindingsIDUnverifyOKHandledVia = "scan_clear"
+	FindingsPostFindingsIDUnverifyOKHandledViaDataCorrected           FindingsPostFindingsIDUnverifyOKHandledVia = "data_corrected"
+	FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled            FindingsPostFindingsIDUnverifyOKHandledVia = "not_installed"
+	FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow           FindingsPostFindingsIDUnverifyOKHandledVia = "outside_window"
+	FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn FindingsPostFindingsIDUnverifyOKHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsPostFindingsIDUnverifyOKHandledVia values.
@@ -152856,6 +152933,7 @@ func (FindingsPostFindingsIDUnverifyOKHandledVia) AllValues() []FindingsPostFind
 		FindingsPostFindingsIDUnverifyOKHandledViaDataCorrected,
 		FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled,
 		FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow,
+		FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -152877,6 +152955,8 @@ func (s FindingsPostFindingsIDUnverifyOKHandledVia) MarshalText() ([]byte, error
 	case FindingsPostFindingsIDUnverifyOKHandledViaNotInstalled:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -152909,6 +152989,9 @@ func (s *FindingsPostFindingsIDUnverifyOKHandledVia) UnmarshalText(data []byte) 
 		return nil
 	case FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDUnverifyOKHandledViaOutsideWindow
+		return nil
+	case FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDUnverifyOKHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -156957,18 +157040,22 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemResolution) UnmarshalText(data 
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsPostFindingsIDVerifyOKEventsItemVia string
 
 const (
-	FindingsPostFindingsIDVerifyOKEventsItemViaPerson          FindingsPostFindingsIDVerifyOKEventsItemVia = "person"
-	FindingsPostFindingsIDVerifyOKEventsItemViaVersionMoved    FindingsPostFindingsIDVerifyOKEventsItemVia = "version_moved"
-	FindingsPostFindingsIDVerifyOKEventsItemViaSoftwareRemoved FindingsPostFindingsIDVerifyOKEventsItemVia = "software_removed"
-	FindingsPostFindingsIDVerifyOKEventsItemViaDistroFixed     FindingsPostFindingsIDVerifyOKEventsItemVia = "distro_fixed"
-	FindingsPostFindingsIDVerifyOKEventsItemViaScanClear       FindingsPostFindingsIDVerifyOKEventsItemVia = "scan_clear"
-	FindingsPostFindingsIDVerifyOKEventsItemViaDataCorrected   FindingsPostFindingsIDVerifyOKEventsItemVia = "data_corrected"
-	FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled    FindingsPostFindingsIDVerifyOKEventsItemVia = "not_installed"
-	FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow   FindingsPostFindingsIDVerifyOKEventsItemVia = "outside_window"
+	FindingsPostFindingsIDVerifyOKEventsItemViaPerson                  FindingsPostFindingsIDVerifyOKEventsItemVia = "person"
+	FindingsPostFindingsIDVerifyOKEventsItemViaVersionMoved            FindingsPostFindingsIDVerifyOKEventsItemVia = "version_moved"
+	FindingsPostFindingsIDVerifyOKEventsItemViaSoftwareRemoved         FindingsPostFindingsIDVerifyOKEventsItemVia = "software_removed"
+	FindingsPostFindingsIDVerifyOKEventsItemViaDistroFixed             FindingsPostFindingsIDVerifyOKEventsItemVia = "distro_fixed"
+	FindingsPostFindingsIDVerifyOKEventsItemViaScanClear               FindingsPostFindingsIDVerifyOKEventsItemVia = "scan_clear"
+	FindingsPostFindingsIDVerifyOKEventsItemViaDataCorrected           FindingsPostFindingsIDVerifyOKEventsItemVia = "data_corrected"
+	FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled            FindingsPostFindingsIDVerifyOKEventsItemVia = "not_installed"
+	FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow           FindingsPostFindingsIDVerifyOKEventsItemVia = "outside_window"
+	FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn FindingsPostFindingsIDVerifyOKEventsItemVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKEventsItemVia values.
@@ -156982,6 +157069,7 @@ func (FindingsPostFindingsIDVerifyOKEventsItemVia) AllValues() []FindingsPostFin
 		FindingsPostFindingsIDVerifyOKEventsItemViaDataCorrected,
 		FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled,
 		FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow,
+		FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn,
 	}
 }
 
@@ -157003,6 +157091,8 @@ func (s FindingsPostFindingsIDVerifyOKEventsItemVia) MarshalText() ([]byte, erro
 	case FindingsPostFindingsIDVerifyOKEventsItemViaNotInstalled:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -157035,6 +157125,9 @@ func (s *FindingsPostFindingsIDVerifyOKEventsItemVia) UnmarshalText(data []byte)
 		return nil
 	case FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow:
 		*s = FindingsPostFindingsIDVerifyOKEventsItemViaOutsideWindow
+		return nil
+	case FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDVerifyOKEventsItemViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -157295,7 +157388,10 @@ type FindingsPostFindingsIDVerifyOKHandled struct {
 	// came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 	// was corrected: never patch credit); not_installed = a person said the software is not installed;
 	// outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-	// never patch credit; it opens again when the CVE is back inside it).
+	// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+	// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+	// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+	// it is not affected, never patch credit.
 	Via FindingsPostFindingsIDVerifyOKHandledVia `json:"via"`
 }
 
@@ -157450,18 +157546,22 @@ func (s *FindingsPostFindingsIDVerifyOKHandledResolution) UnmarshalText(data []b
 // came back clear; data_corrected = no longer detected while nothing on the device changed (the match
 // was corrected: never patch credit); not_installed = a person said the software is not installed;
 // outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild:
-// never patch credit; it opens again when the CVE is back inside it).
+// never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only
+// research other Vedette boxes shared found it, and a later shared feed corrected or removed that
+// research (or the feed was switched off): the CVE is undecided again on the line, never a claim that
+// it is not affected, never patch credit.
 type FindingsPostFindingsIDVerifyOKHandledVia string
 
 const (
-	FindingsPostFindingsIDVerifyOKHandledViaPerson          FindingsPostFindingsIDVerifyOKHandledVia = "person"
-	FindingsPostFindingsIDVerifyOKHandledViaVersionMoved    FindingsPostFindingsIDVerifyOKHandledVia = "version_moved"
-	FindingsPostFindingsIDVerifyOKHandledViaSoftwareRemoved FindingsPostFindingsIDVerifyOKHandledVia = "software_removed"
-	FindingsPostFindingsIDVerifyOKHandledViaDistroFixed     FindingsPostFindingsIDVerifyOKHandledVia = "distro_fixed"
-	FindingsPostFindingsIDVerifyOKHandledViaScanClear       FindingsPostFindingsIDVerifyOKHandledVia = "scan_clear"
-	FindingsPostFindingsIDVerifyOKHandledViaDataCorrected   FindingsPostFindingsIDVerifyOKHandledVia = "data_corrected"
-	FindingsPostFindingsIDVerifyOKHandledViaNotInstalled    FindingsPostFindingsIDVerifyOKHandledVia = "not_installed"
-	FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow   FindingsPostFindingsIDVerifyOKHandledVia = "outside_window"
+	FindingsPostFindingsIDVerifyOKHandledViaPerson                  FindingsPostFindingsIDVerifyOKHandledVia = "person"
+	FindingsPostFindingsIDVerifyOKHandledViaVersionMoved            FindingsPostFindingsIDVerifyOKHandledVia = "version_moved"
+	FindingsPostFindingsIDVerifyOKHandledViaSoftwareRemoved         FindingsPostFindingsIDVerifyOKHandledVia = "software_removed"
+	FindingsPostFindingsIDVerifyOKHandledViaDistroFixed             FindingsPostFindingsIDVerifyOKHandledVia = "distro_fixed"
+	FindingsPostFindingsIDVerifyOKHandledViaScanClear               FindingsPostFindingsIDVerifyOKHandledVia = "scan_clear"
+	FindingsPostFindingsIDVerifyOKHandledViaDataCorrected           FindingsPostFindingsIDVerifyOKHandledVia = "data_corrected"
+	FindingsPostFindingsIDVerifyOKHandledViaNotInstalled            FindingsPostFindingsIDVerifyOKHandledVia = "not_installed"
+	FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow           FindingsPostFindingsIDVerifyOKHandledVia = "outside_window"
+	FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn FindingsPostFindingsIDVerifyOKHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all FindingsPostFindingsIDVerifyOKHandledVia values.
@@ -157475,6 +157575,7 @@ func (FindingsPostFindingsIDVerifyOKHandledVia) AllValues() []FindingsPostFindin
 		FindingsPostFindingsIDVerifyOKHandledViaDataCorrected,
 		FindingsPostFindingsIDVerifyOKHandledViaNotInstalled,
 		FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow,
+		FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -157496,6 +157597,8 @@ func (s FindingsPostFindingsIDVerifyOKHandledVia) MarshalText() ([]byte, error) 
 	case FindingsPostFindingsIDVerifyOKHandledViaNotInstalled:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -157528,6 +157631,9 @@ func (s *FindingsPostFindingsIDVerifyOKHandledVia) UnmarshalText(data []byte) er
 		return nil
 	case FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow:
 		*s = FindingsPostFindingsIDVerifyOKHandledViaOutsideWindow
+		return nil
+	case FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn:
+		*s = FindingsPostFindingsIDVerifyOKHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -249492,7 +249598,9 @@ type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandled struct {
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+	// the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -249644,18 +249752,21 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledResolution
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+// the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia string
 
 const (
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaPerson          ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "person"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaVersionMoved    ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "version_moved"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSoftwareRemoved ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "software_removed"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaDistroFixed     ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "distro_fixed"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaScanClear       ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "scan_clear"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaDataCorrected   ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "data_corrected"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled    ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "not_installed"
-	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow   ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "outside_window"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaPerson                  ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "person"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaVersionMoved            ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "version_moved"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSoftwareRemoved         ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "software_removed"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaDistroFixed             ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "distro_fixed"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaScanClear               ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "scan_clear"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaDataCorrected           ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "data_corrected"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled            ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "not_installed"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow           ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "outside_window"
+	ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia values.
@@ -249669,6 +249780,7 @@ func (ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) AllValue
 		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaDataCorrected,
 		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled,
 		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow,
+		ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -249690,6 +249802,8 @@ func (s ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) Marsha
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaNotInstalled:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -249722,6 +249836,9 @@ func (s *ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledVia) Unmar
 		return nil
 	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow:
 		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaOutsideWindow
+		return nil
+	case ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsDocumentOKHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -249903,7 +250020,9 @@ type ReportsGetReportsDocumentOKHandledTotalsItem struct {
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+	// the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsDocumentOKHandledTotalsItemVia `json:"via"`
 }
 
@@ -250005,18 +250124,21 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemResolution) UnmarshalText(d
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+// the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsDocumentOKHandledTotalsItemVia string
 
 const (
-	ReportsGetReportsDocumentOKHandledTotalsItemViaPerson          ReportsGetReportsDocumentOKHandledTotalsItemVia = "person"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaVersionMoved    ReportsGetReportsDocumentOKHandledTotalsItemVia = "version_moved"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaSoftwareRemoved ReportsGetReportsDocumentOKHandledTotalsItemVia = "software_removed"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaDistroFixed     ReportsGetReportsDocumentOKHandledTotalsItemVia = "distro_fixed"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaScanClear       ReportsGetReportsDocumentOKHandledTotalsItemVia = "scan_clear"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaDataCorrected   ReportsGetReportsDocumentOKHandledTotalsItemVia = "data_corrected"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled    ReportsGetReportsDocumentOKHandledTotalsItemVia = "not_installed"
-	ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow   ReportsGetReportsDocumentOKHandledTotalsItemVia = "outside_window"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaPerson                  ReportsGetReportsDocumentOKHandledTotalsItemVia = "person"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaVersionMoved            ReportsGetReportsDocumentOKHandledTotalsItemVia = "version_moved"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaSoftwareRemoved         ReportsGetReportsDocumentOKHandledTotalsItemVia = "software_removed"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaDistroFixed             ReportsGetReportsDocumentOKHandledTotalsItemVia = "distro_fixed"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaScanClear               ReportsGetReportsDocumentOKHandledTotalsItemVia = "scan_clear"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaDataCorrected           ReportsGetReportsDocumentOKHandledTotalsItemVia = "data_corrected"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled            ReportsGetReportsDocumentOKHandledTotalsItemVia = "not_installed"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow           ReportsGetReportsDocumentOKHandledTotalsItemVia = "outside_window"
+	ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn ReportsGetReportsDocumentOKHandledTotalsItemVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all ReportsGetReportsDocumentOKHandledTotalsItemVia values.
@@ -250030,6 +250152,7 @@ func (ReportsGetReportsDocumentOKHandledTotalsItemVia) AllValues() []ReportsGetR
 		ReportsGetReportsDocumentOKHandledTotalsItemViaDataCorrected,
 		ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled,
 		ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow,
+		ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn,
 	}
 }
 
@@ -250051,6 +250174,8 @@ func (s ReportsGetReportsDocumentOKHandledTotalsItemVia) MarshalText() ([]byte, 
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaNotInstalled:
 		return []byte(s), nil
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow:
+		return []byte(s), nil
+	case ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -250083,6 +250208,9 @@ func (s *ReportsGetReportsDocumentOKHandledTotalsItemVia) UnmarshalText(data []b
 		return nil
 	case ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow:
 		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaOutsideWindow
+		return nil
+	case ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsDocumentOKHandledTotalsItemViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -254939,7 +255067,9 @@ type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandled stru
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+	// the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia `json:"via"`
 }
 
@@ -255091,18 +255221,21 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledR
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+// the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia string
 
 const (
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaPerson          ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "person"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaVersionMoved    ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "version_moved"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSoftwareRemoved ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "software_removed"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaDistroFixed     ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "distro_fixed"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaScanClear       ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "scan_clear"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaDataCorrected   ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "data_corrected"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled    ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "not_installed"
-	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow   ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "outside_window"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaPerson                  ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "person"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaVersionMoved            ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "version_moved"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSoftwareRemoved         ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "software_removed"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaDistroFixed             ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "distro_fixed"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaScanClear               ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "scan_clear"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaDataCorrected           ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "data_corrected"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled            ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "not_installed"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow           ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "outside_window"
+	ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia values.
@@ -255116,6 +255249,7 @@ func (ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVia)
 		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaDataCorrected,
 		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled,
 		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow,
+		ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn,
 	}
 }
 
@@ -255137,6 +255271,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledVi
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaNotInstalled:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -255169,6 +255305,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledV
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaOutsideWindow
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsHistoryIDOKDocumentHandledDevicesItemItemsItemHandledViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -255350,7 +255489,9 @@ type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItem struct {
 	// installed package is fixed; scan_clear = a safe check that had matched came back clear;
 	// data_corrected = no longer detected while nothing on the device changed (never patch credit);
 	// not_installed = a person said the software is not installed; outside_window = the CVE left the
-	// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+	// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+	// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+	// the shared feed (the CVE is undecided again; never patch credit).
 	Via ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia `json:"via"`
 }
 
@@ -255452,18 +255593,21 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemResolution) Unmars
 // installed package is fixed; scan_clear = a safe check that had matched came back clear;
 // data_corrected = no longer detected while nothing on the device changed (never patch credit);
 // not_installed = a person said the software is not installed; outside_window = the CVE left the
-// reporting window (older than 12 months, not exploited in the wild; never patch credit).
+// reporting window (older than 12 months, not exploited in the wild; never patch credit);
+// shared_research_withdrawn = the shared research that alone found it was corrected or removed from
+// the shared feed (the CVE is undecided again; never patch credit).
 type ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia string
 
 const (
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaPerson          ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "person"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaVersionMoved    ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "version_moved"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSoftwareRemoved ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "software_removed"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaDistroFixed     ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "distro_fixed"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaScanClear       ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "scan_clear"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaDataCorrected   ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "data_corrected"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled    ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "not_installed"
-	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow   ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "outside_window"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaPerson                  ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "person"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaVersionMoved            ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "version_moved"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSoftwareRemoved         ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "software_removed"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaDistroFixed             ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "distro_fixed"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaScanClear               ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "scan_clear"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaDataCorrected           ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "data_corrected"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled            ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "not_installed"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow           ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "outside_window"
+	ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia = "shared_research_withdrawn"
 )
 
 // AllValues returns all ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia values.
@@ -255477,6 +255621,7 @@ func (ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) AllValues() []Re
 		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaDataCorrected,
 		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled,
 		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow,
+		ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn,
 	}
 }
 
@@ -255498,6 +255643,8 @@ func (s ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) MarshalText() 
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaNotInstalled:
 		return []byte(s), nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow:
+		return []byte(s), nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -255530,6 +255677,9 @@ func (s *ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemVia) UnmarshalText
 		return nil
 	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow:
 		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaOutsideWindow
+		return nil
+	case ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn:
+		*s = ReportsGetReportsHistoryIDOKDocumentHandledTotalsItemViaSharedResearchWithdrawn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

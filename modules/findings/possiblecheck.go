@@ -1166,7 +1166,7 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		return res
 	}
 	okPages := slices.DeleteFunc(slices.Clone(pages), func(p FetchedPage) bool { return p.Status != "ok" })
-	lines, err := s.linesToAsk(ctx, cve, ask)
+	lines, err := s.linesToAsk(ctx, cve, ask, nil)
 	if err != nil {
 		res.failed = len(ask)
 		return res
@@ -1536,11 +1536,15 @@ func namedWithThisProduct(quote string, names, editions, vendors []string) bool 
 	return true
 }
 
-// linesToAsk groups the units by release line (product and line), with the newest stored reading of each line.
-func (s *Service) linesToAsk(ctx context.Context, cve string, units []checkUnit) ([]lineAsk, error) {
+// linesToAsk groups the units by release line (product and line), with the newest stored reading of each line; the readings whose key
+// is in gone are left out (shared readings about to be withdrawn: applyCommunity).
+func (s *Service) linesToAsk(ctx context.Context, cve string, units []checkUnit, gone map[string]bool) ([]lineAsk, error) {
 	sts, err := statementsOf(ctx, s.rd(ctx), []string{cve})
 	if err != nil {
 		return nil, err
+	}
+	if len(gone) > 0 {
+		sts = slices.DeleteFunc(sts, func(st LineStatement) bool { return gone[st.Key] })
 	}
 	var out []lineAsk
 	at := map[string]int{}

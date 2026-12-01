@@ -203,6 +203,9 @@ type lineReading struct {
 	// held is an older reading of the line that called the version affected while the newer applied one does not: the AI never closes
 	// its own finding, so the finding stands on it until a person confirms the newer answer (P-12).
 	held *LineStatement
+	// withdrawn is the newest reading of the shared feed that said the version is affected and that a later feed withdrew (nil when
+	// none): it opens nothing, but it tells why a finding it alone opened went away (goneVia).
+	withdrawn *LineStatement
 }
 
 // newest is the newest of the two.
@@ -240,6 +243,12 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 		if !own && !st.coversLine(id) {
 			continue
 		}
+		if st.withdrawn() { // as if never stored: no opener, no proposal, the line due for research
+			if r.withdrawn == nil && st.says(id) == VerdictAffected {
+				r.withdrawn = st
+			}
+			continue
+		}
 		switch {
 		case st.RejectedBy != "":
 			if own && r.rejected == nil {
@@ -259,7 +268,8 @@ func readingFor(sts []LineStatement, cve string, id CheckID) lineReading {
 				older = true
 				continue
 			}
-			if older && st.CVE == cve && st.Product == id.Product && st.Line == id.Line && st.RejectedBy == "" && st.verdictFor(id) == VerdictAffected {
+			if older && st.CVE == cve && st.Product == id.Product && st.Line == id.Line && st.RejectedBy == "" && !st.withdrawn() &&
+				st.verdictFor(id) == VerdictAffected {
 				r.held = st
 				break
 			}
@@ -680,7 +690,7 @@ func readingsFor(ctx context.Context, q querier, qs []Question) (map[string]line
 		if x.CheckKey == "" || x.Detail.Check == nil {
 			continue
 		}
-		if r := readingFor(sts, x.CVE, *x.Detail.Check); r.applied != nil || r.rejected != nil {
+		if r := readingFor(sts, x.CVE, *x.Detail.Check); r.applied != nil || r.rejected != nil || r.withdrawn != nil {
 			out[x.CheckKey] = r
 		}
 	}
@@ -853,11 +863,12 @@ func statementsWhere(ctx context.Context, q querier, where string, args ...any) 
 // lineStore is what storing reading st does to the line's readings (every one, rejected ones included, newest first): the keys deleted
 // before st is written. A newer reading keeps the older ones that called the line affected with a found quote (the finding they opened
 // stays until a person confirms the newer answer: lineReading.held), also behind a newer "affected" whose bounds may leave a version
-// out; only a newer one stating the same status and bounds with a quote the box found replaces them. Rejected readings stay: a person's
+// out; only a newer one stating the same status and bounds with a quote the box found replaces them. A reading the shared feed
+// withdrew holds nothing open and goes. Rejected readings stay: a person's
 // rejection covers the readings that say the same (coveredBy).
 func lineStore(line []LineStatement, st LineStatement) (drop []string) {
 	for _, o := range line {
-		keep := o.RejectedBy != "" || o.Key == st.Key || statusSide(o.Status) == StatementAffected && o.QuoteFound &&
+		keep := o.RejectedBy != "" || o.Key == st.Key || statusSide(o.Status) == StatementAffected && o.QuoteFound && !o.withdrawn() &&
 			(!st.QuoteFound || o.Status != st.Status || o.FixedIn != st.FixedIn || o.Last != st.Last || o.Introduced != st.Introduced)
 		if !keep {
 			drop = append(drop, o.Key)

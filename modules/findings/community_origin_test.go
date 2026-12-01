@@ -2,6 +2,7 @@ package findings
 
 import (
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/core/communityfeed"
 )
@@ -155,13 +156,12 @@ func TestLists_CommunityCountedApart(t *testing.T) {
 func TestCommunity_AFindingOnTheOlderSharedReadingStaysCommunityWhileANewerOwnAnswerWaits(t *testing.T) {
 	t.Parallel()
 	b, fc := communityFinding(t)
-	b.svc.SetCommunityFeed(t.Context(), "2", nil)
 	notAffected := quillResearch(StatementNotAffected, QuoteTool, "Quillfeather Mail 115.3.0 is not affected by this issue", "QSA-2026-17 (CVE-2026-991001): Quillfeather Mail 115.3.0 is not affected by this issue.")
 	notAffected.Verdict.Introduced, notAffected.Verdict.FixedIn = "", ""
 	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.3.0": notAffected}
 	fc.pages["elsewhere"][0].Text = "QSA-2026-17 was revised."
 	rec := fc.records[cveQuill]
-	rec.Stamp = "stamp-2"
+	rec.Stamp, rec.Modified = "stamp-2", quillModified.Add(time.Hour) // the record changed since the item was researched: not used
 	fc.records[cveQuill] = rec
 	b.feeds.vulns[0].Stamp = "revised"
 	if _, err := b.svc.Reconcile(t.Context()); err != nil {

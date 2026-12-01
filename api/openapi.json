@@ -53225,9 +53225,10 @@
                                 "scan_clear",
                                 "data_corrected",
                                 "not_installed",
-                                "outside_window"
+                                "outside_window",
+                                "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -53608,9 +53609,10 @@
                                   "scan_clear",
                                   "data_corrected",
                                   "not_installed",
-                                  "outside_window"
+                                  "outside_window",
+                                  "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -54768,9 +54770,10 @@
                                 "scan_clear",
                                 "data_corrected",
                                 "not_installed",
-                                "outside_window"
+                                "outside_window",
+                                "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -55151,9 +55154,10 @@
                                   "scan_clear",
                                   "data_corrected",
                                   "not_installed",
-                                  "outside_window"
+                                  "outside_window",
+                                  "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -56332,9 +56336,10 @@
                                 "scan_clear",
                                 "data_corrected",
                                 "not_installed",
-                                "outside_window"
+                                "outside_window",
+                                "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -56715,9 +56720,10 @@
                                   "scan_clear",
                                   "data_corrected",
                                   "not_installed",
-                                  "outside_window"
+                                  "outside_window",
+                                  "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -57876,9 +57882,10 @@
                                 "scan_clear",
                                 "data_corrected",
                                 "not_installed",
-                                "outside_window"
+                                "outside_window",
+                                "shared_research_withdrawn"
                               ],
-                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                             },
                             "by": {
                               "type": "string",
@@ -58259,9 +58266,10 @@
                                   "scan_clear",
                                   "data_corrected",
                                   "not_installed",
-                                  "outside_window"
+                                  "outside_window",
+                                  "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               {
                                 "type": "null"
@@ -62225,9 +62233,10 @@
                                   "scan_clear",
                                   "data_corrected",
                                   "not_installed",
-                                  "outside_window"
+                                  "outside_window",
+                                  "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version (from_version, to_version); software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (the match was corrected: never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild: never patch credit; it opens again when the CVE is back inside it); shared_research_withdrawn = only research other Vedette boxes shared found it, and a later shared feed corrected or removed that research (or the feed was switched off): the CVE is undecided again on the line, never a claim that it is not affected, never patch credit"
                               },
                               "by": {
                                 "type": "string",
@@ -62308,7 +62317,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "Findings Vedette closed itself because it corrected its own match (via data_corrected, by Vedette) that the same filters select: left out unless corrections=true, counted here either way"
+                      "description": "Findings Vedette closed itself because it corrected its own match (via data_corrected or shared_research_withdrawn, by Vedette) that the same filters select: left out unless corrections=true, counted here either way"
                     }
                   },
                   "required": [
@@ -89975,9 +89984,10 @@
                                   "scan_clear",
                                   "data_corrected",
                                   "not_installed",
-                                  "outside_window"
+                                  "outside_window",
+                                  "shared_research_withdrawn"
                                 ],
-                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit)"
+                                "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                               },
                               "n": {
                                 "type": "integer",
@@ -90110,9 +90120,10 @@
                                             "scan_clear",
                                             "data_corrected",
                                             "not_installed",
-                                            "outside_window"
+                                            "outside_window",
+                                            "shared_research_withdrawn"
                                           ],
-                                          "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit)"
+                                          "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                                         },
                                         "by": {
                                           "type": "string",
@@ -92195,9 +92206,10 @@
                                       "scan_clear",
                                       "data_corrected",
                                       "not_installed",
-                                      "outside_window"
+                                      "outside_window",
+                                      "shared_research_withdrawn"
                                     ],
-                                    "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit)"
+                                    "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                                   },
                                   "n": {
                                     "type": "integer",
@@ -92330,9 +92342,10 @@
                                                 "scan_clear",
                                                 "data_corrected",
                                                 "not_installed",
-                                                "outside_window"
+                                                "outside_window",
+                                                "shared_research_withdrawn"
                                               ],
-                                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit)"
+                                              "description": "How it was handled: person = a person marked it; version_moved = the software moved past the affected version; software_removed = the software is gone; distro_fixed = the distribution says the installed package is fixed; scan_clear = a safe check that had matched came back clear; data_corrected = no longer detected while nothing on the device changed (never patch credit); not_installed = a person said the software is not installed; outside_window = the CVE left the reporting window (older than 12 months, not exploited in the wild; never patch credit); shared_research_withdrawn = the shared research that alone found it was corrected or removed from the shared feed (the CVE is undecided again; never patch credit)"
                                             },
                                             "by": {
                                               "type": "string",

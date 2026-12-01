@@ -570,8 +570,9 @@ type HandledFilter struct {
 	Resolutions []Resolution
 	Device      string
 	From, To    time.Time // zero: no bound
-	// Corrections lists the findings Vedette closed itself because it corrected its own match (via data_corrected, by Vedette): a
-	// match that was wrong, never a flaw someone handled. Left out by default, as the report leaves out what was not relevant, so a
+	// Corrections lists the findings Vedette closed itself because it corrected its own match (via data_corrected, or
+	// shared_research_withdrawn: the shared research that alone found it was withdrawn; by Vedette): a match that was wrong, never a
+	// flaw someone handled. Left out by default, as the report leaves out what was not relevant, so a
 	// correction of hundreds of rows (a kernel's package lines) does not bury the people's decisions; HandledList.Corrections counts them.
 	Corrections bool
 }
@@ -627,14 +628,14 @@ func (s *Service) handled(ctx context.Context, f HandledFilter, p Page) (Handled
 		w, args = w+` AND resolved_at <= ?`, append(args, store.FormatTS(f.To))
 	}
 	out := HandledList{Items: []HandledRowJS{}}
-	correction := `(via = ? AND ifnull(resolved_by, '') = ?)`
+	correction := `(via IN (?, ?) AND ifnull(resolved_by, '') = ?)`
 	if err := s.rd(ctx).QueryRowContext(ctx, `SELECT count(*), ifnull(sum(CASE WHEN `+correction+` THEN 1 ELSE 0 END), 0) FROM fnd_finding WHERE `+w,
-		append([]any{string(ViaDataCorrected), SystemUser}, args...)...).Scan(&out.Total, &out.Corrections); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		append([]any{string(ViaDataCorrected), string(ViaSharedWithdrawn), SystemUser}, args...)...).Scan(&out.Total, &out.Corrections); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return HandledList{}, fmt.Errorf("findings: counting handled findings: %w", err)
 	}
 	if !f.Corrections {
 		out.Total -= out.Corrections
-		w, args = w+` AND NOT `+correction, append(args, string(ViaDataCorrected), SystemUser)
+		w, args = w+` AND NOT `+correction, append(args, string(ViaDataCorrected), string(ViaSharedWithdrawn), SystemUser)
 	}
 	fs, err := selectFindings(ctx, s.rd(ctx), w+` ORDER BY resolved_at DESC, id LIMIT ? OFFSET ?`, append(args, p.Limit, p.Offset)...)
 	if err != nil {

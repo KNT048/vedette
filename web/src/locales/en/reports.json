@@ -489,7 +489,9 @@
       "not_installed_one": "{{count}} software not installed",
       "not_installed_other": "{{count}} software not installed",
       "outside_window_one": "{{count}} outside the reporting window",
-      "outside_window_other": "{{count}} outside the reporting window"
+      "outside_window_other": "{{count}} outside the reporting window",
+      "shared_research_withdrawn_one": "{{count}} shared research withdrawn",
+      "shared_research_withdrawn_other": "{{count}} shared research withdrawn"
     },
     "handledFound": "Vedette saw {{count}} of them itself, without anyone telling it.",
     "moreHandled_one": "{{count}} more handled finding is not listed.",

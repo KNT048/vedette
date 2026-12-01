@@ -509,6 +509,39 @@ func ModelFamily(model string) string {
 	return "other"
 }
 
+// ItemKey is the identity of what an item claims: the CVE, the product, the line and the rule it is read by, the verdict, the scheme,
+// what it applies to, its ranges and scope bounds, the basis and reason, the cited page and quote, and the record it was read from. A
+// later feed that corrects any of them (or drops the item) no longer carries the key, so a box can tell the claim it applied is gone.
+// The dates of the research and of the page, the model, the quote check, the scope's note and the count of contributors are left
+// out: they change nothing the item says about the product.
+func ItemKey(it Item) string {
+	claim := struct {
+		CVE            string  `json:"cve"`
+		Product        Product `json:"product"`
+		Line           string  `json:"line"`
+		LineRule       int     `json:"line_rule"`
+		Verdict        string  `json:"verdict"`
+		Scheme         string  `json:"scheme"`
+		AppliesTo      string  `json:"applies_to"`
+		Ranges         []Range `json:"ranges"`
+		FixedIn        string  `json:"fixed_in"`
+		Introduced     string  `json:"introduced"`
+		LastAffected   string  `json:"last_affected"`
+		Basis          string  `json:"basis"`
+		Reason         string  `json:"reason"`
+		URL            string  `json:"url"`
+		Quote          string  `json:"quote"`
+		RecordModified string  `json:"record_modified"`
+	}{it.CVE, it.Product, it.Line, it.LineRule, it.Verdict, it.Scheme, it.AppliesTo, it.Ranges, it.Scope.FixedIn, it.Scope.Introduced,
+		it.Scope.LastAffected, it.Basis, it.Reason, it.URL, it.Quote, it.RecordModified}
+	if claim.Ranges == nil {
+		claim.Ranges = []Range{} // no ranges and an empty list are the same claim
+	}
+	b, _ := json.Marshal(claim) // strings, ints and slices of them: never fails
+	h := sha256.Sum256(append([]byte("item1\x1f"), b...))
+	return hex.EncodeToString(h[:])
+}
+
 // ---- contributor ----
 
 var b32 = base32.StdEncoding.WithPadding(base32.NoPadding)

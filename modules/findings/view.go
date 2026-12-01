@@ -114,7 +114,7 @@ func aiReadCheck(ctx context.Context, q querier, f Finding) (*Check, error) {
 		return nil, err
 	}
 	for _, st := range sts {
-		if st.RejectedBy != "" || !strings.HasPrefix(f.FixKey, st.Product+"|") {
+		if st.RejectedBy != "" || st.withdrawn() || !strings.HasPrefix(f.FixKey, st.Product+"|") {
 			continue
 		}
 		id := CheckID{Product: st.Product, Version: f.MatchedVersion, Line: releaseLine(st.Product, f.MatchedVersion, "")}

@@ -309,8 +309,8 @@ func briefRanges(rows []Range) (out []BriefRange, from string, complete bool) {
 	complete = from != "" && from != OriginNVD
 	out = make([]BriefRange, 0, len(rows))
 	for _, r := range rows {
-		if r.Unaffected() { // the versions a vendor states NOT affected are no row of the affected versions (StatementScheme reads them)
-			continue
+		if r.Unaffected() || r.Unread() { // the versions a vendor states NOT affected are no row of the affected versions (StatementScheme
+			continue // reads them); the mark of a list left incomplete states no version
 		}
 		// rangeOrigin: NVD's rows when there are any, else every row the generic comparison reads
 		counts := r.Generic() && (from != OriginNVD || r.Origin == OriginNVD)

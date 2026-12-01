@@ -895,7 +895,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   never turns it into "not affected"; the coverage counts it decided affected (`distro_no_fix`) and by the distribution's reason, the
   running kernel's apart (`Coverage.NoFix`, `NoFixReasons`: the lowest priorities last). Another builder's package of the same source is
   never decided by these statements (a vendor's or PPA's build is its upstream product; a build of a builder Vedette cannot tell stays
-  `distro_other_build`). `TestDistroNoFix_EveryStatementDecidesItsPair`, `TestDistroNoFix_NeverBecomesNotAffected`. The rows of a package's release rank fixed, then not affected, then being triaged, then
+  `distro_other_build`). An exploited-list entry carries the distributions' rows of its CVE whichever list it comes from (the CISA list
+  or VulnCheck KEV: feeds' `DistroFixes`), and the identity of such a row is the (distribution, release, source package) it names, never
+  the list's or the record's product names, nor the upstream release the record's ranges or the distribution's later fix name.
+  `TestDistroNoFix_EveryStatementDecidesItsPair`, `TestDistroNoFix_NeverBecomesNotAffected`,
+  `TestDistroListedEntry_DecidedByTheDistributionsRowOfItsOwnPackage`, cmd/vedette `TestDistroWordReachesFindingsOfEveryExploitedList`. The rows of a package's release rank fixed, then not affected, then being triaged, then
   "affected, no fix yet" (`chooseInRelease`): a stated triage outranks an OSV record without a fixed event, which mixes "needed" and
   "needs triage"; a "not affected" stated only for an Ubuntu Pro pocket never outranks the public release's own "affected, no fix
   yet" (`TestDistroStatus_ProPocketNotAffectedNeverOutranksThePublicReleasesAffected`). An exploited CVE being triaged is the suspected upstream finding of a package the distribution has not answered for

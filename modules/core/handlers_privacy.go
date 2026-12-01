@@ -124,7 +124,7 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 	}
 	if l := v.Last; l != nil {
 		out.LastSubmission = oas.NewNilCoreGetCorePrivacyOKCommunityLastSubmission(oas.CoreGetCorePrivacyOKCommunityLastSubmission{At: l.At,
-			Status: oas.CoreGetCorePrivacyOKCommunityLastSubmissionStatus(l.Status), Items: l.Items, Accepted: l.Accepted, Rejected: l.Rejected, Message: nilText(l.Message)})
+			Status: oas.CoreGetCorePrivacyOKCommunityLastSubmissionStatus(l.Status), Items: l.Items, Questions: l.Questions, Accepted: l.Accepted, Rejected: l.Rejected, Message: nilText(l.Message)})
 	}
 	if f := v.FeedRec; f != nil {
 		out.LastFeed = oas.NewNilCoreGetCorePrivacyOKCommunityLastFeed(oas.CoreGetCorePrivacyOKCommunityLastFeed{At: f.At, Version: nilText(f.Version),

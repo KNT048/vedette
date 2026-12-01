@@ -33,7 +33,9 @@ export function EvidenceLine({ row }: { row: PossibleRow }) {
   const { t } = useTranslation('findings')
   const r = researchOf(row.check)
   if (!r) return <span>{t('review.evidence.none')}</span>
-  const quote = row.check?.quote ? (quoteChecked(r) ? t('review.evidence.quoteChecked') : t('review.evidence.quoteNotFound')) : t('review.evidence.noQuote')
+  const quote = !row.check?.quote ? t('review.evidence.noQuote')
+    : r.quote_check === 'person' ? t('review.evidence.quoteByPerson')
+    : quoteChecked(r) ? t('review.evidence.quoteChecked') : t('review.evidence.quoteNotFound')
   const model = modelOf(r)
   return <span data-testid="review-evidence">{[t('review.evidence.pages', { count: pagesRead(r) }), quote, t('review.evidence.tokens', { count: r.tokens, formatted: tokens(r.tokens) }), model].filter(Boolean).join(' · ')}</span>
 }

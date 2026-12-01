@@ -107,6 +107,7 @@ var jsonColumnAllowList = []string{
 var longValueListAllowList = []string{
 	"ai_assignment.job",
 	"ai_result.kind",
+	"fnd_line_research.quote_check", // how a reading's quote was checked; a feed item may carry the maintainer's own reading (person)
 	"hp_hits.service",
 	"hp_trap_ips.preset",
 	"inv_observation.field",

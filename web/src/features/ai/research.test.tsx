@@ -137,6 +137,14 @@ describe('ai: research panel on the CVE page', () => {
     renderApp('/cve/CVE-2022-27593')
     expect(await screen.findByText('Quote not found on any page: this answer decides nothing', undefined, { timeout: 5000 })).toBeInTheDocument()
   })
+
+  it('a shared quote the feed\'s maintainer read on the page says so', async () => {
+    const shared = structuredClone(ROW)
+    shared.check.reading.research.quote_check = 'person'
+    server.use(http.get('*/api/v1/findings/possible', () => HttpResponse.json({ items: [shared], total: 1, counts: {} })))
+    renderApp('/cve/CVE-2022-27593')
+    expect(await screen.findByText("The feed's maintainer read this quote on the page", undefined, { timeout: 5000 })).toBeInTheDocument()
+  })
 })
 
 describe('ai: research verdict in customer words', () => {

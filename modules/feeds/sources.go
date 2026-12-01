@@ -19,6 +19,8 @@ const (
 	// The data of CVE tiers 2 and 3.
 	DecoderEPSSAll   Decoder = "epss-all"   // ParseEPSSCSV: FIRST's daily file of every EPSS score
 	DecoderNVDRecent Decoder = "nvd-recent" // RecentPageURL, WalkPageURL and ParseNVD: the catalogue's NVD records
+	// HistoryURL and parseCVEHistory: NVD's change history of the CVEs whose fix bound it may move (the day NVD first stated a fix).
+	DecoderNVDHistory Decoder = "nvd-fix-history"
 	// Microsoft's Windows release information pages (parseWinRelPage): the releases core/winrel learns.
 	DecoderWinRel Decoder = "windows-releases"
 	// ParseSpamhausDROP: the networks of the Spamhaus DROP list.
@@ -144,6 +146,7 @@ var builtinSources = []Source{
 	{ID: nodeLineFeedID, Name: "Node.js release lines", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/nodejs/security-wg/main/vuln/core/index.json", License: nodeLineNotice, IntervalHours: 24, Decoder: DecoderNodeLines},
 	{ID: cnaFeedID, Name: "CVE Program CNA list", Kind: KindVulnerabilities, Format: FormatJSON, URL: cnaListURL, License: cnaNotice, IntervalHours: 168, Decoder: DecoderCNAList},
 	{ID: eolFeedID, Name: "endoflife.date release support", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://endoflife.date/api/v1/products/full", License: eolNotice, IntervalHours: 24, Decoder: DecoderEOL},
+	{ID: fixHistoryFeedID, Name: "NVD fix dates", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://services.nvd.nist.gov/rest/json/cvehistory/2.0", License: nvdNotice, IntervalHours: 1, Decoder: DecoderNVDHistory},
 	{ID: "nuclei-templates", Name: "nuclei-templates", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/projectdiscovery/nuclei-templates/main/cves.json", License: "MIT", IntervalHours: 24, Decoder: DecoderNuclei},
 	{ID: metasploitFeedID, Name: "Metasploit modules", Kind: KindVulnerabilities, Format: FormatJSON, URL: "https://raw.githubusercontent.com/rapid7/metasploit-framework/master/db/modules_metadata_base.json", License: metasploitNotice, IntervalHours: 24, Decoder: DecoderMetasploit},
 	{ID: exploitDBFeedID, Name: "Exploit-DB", Kind: KindVulnerabilities, Format: FormatCSV, URL: "https://gitlab.com/exploit-database/exploitdb/-/raw/main/files_exploits.csv", License: exploitDBNotice, IntervalHours: 24, Decoder: DecoderExploitDB},

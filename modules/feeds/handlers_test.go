@@ -617,7 +617,7 @@ func TestStatusAndSourcesListing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	c, b := e.get("/feeds/sources")
-	if c != 200 || at(b, "items", 30, "id") != "hagezi-tif" || at(b, "items", 31, "id") != "spamhaus-drop" || at(b, "items", 31, "enabled") != false || at(b, "items", 32) != nil {
+	if c != 200 || at(b, "items", 31, "id") != "hagezi-tif" || at(b, "items", 32, "id") != "spamhaus-drop" || at(b, "items", 32, "enabled") != false || at(b, "items", 33) != nil {
 		t.Fatalf("%d %v", c, b)
 	}
 	f := at(b, "items", 0)

@@ -177,6 +177,9 @@ type pullPlan struct {
 	releases   []releaseLine // endoflife-date: the release lines of every product it names by CPE, replaced whole (applyReleaseLines)
 	hasSupport bool
 
+	history    []historyRead // nvd-fix-history: the change histories read, each CVE's rows replaced (applyFixHistory)
+	hasHistory bool
+
 	cnas       []cnaRow    // cve-cna-list: the CVE Program's CNAs, replaced whole (applyCNAList)
 	cnaDomains []cnaDomain // and the identity index's contact rows of those that may be a vendor (applyIdentityContacts)
 	hasCNAs    bool
@@ -331,6 +334,8 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildWinRel(ctx, src, p)
 	case DecoderCNAList:
 		return s.buildCNAList(ctx, src, p)
+	case DecoderNVDHistory:
+		return s.buildFixHistory(ctx, src, p)
 	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF:
 		return s.buildLines(ctx, src, p, dec)
 	case DecoderMetasploit, DecoderExploitDB, DecoderPoCGitHub:
@@ -673,6 +678,13 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 					return err
 				}
 				catalogue = catalogue || released
+			case p.hasHistory: // the days NVD first stated the fixes date the fix bounds findings' closing gate reads
+				if catalogue, err = applyFixHistory(ctx, tx, p.history); err != nil {
+					return err
+				}
+				if p.out.Records, err = historyHeldTx(ctx, tx); err != nil {
+					return err
+				}
 			case p.hasCNAs: // which CNA is a vendor's own decides how record rows are read (trustRow): findings matches every CVE again
 				if catalogue, err = applyCNAList(ctx, tx, src.ID, p.cnas); err != nil {
 					return err

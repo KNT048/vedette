@@ -73,8 +73,8 @@ func TestCommunityProofs_InferredStaleRejectedWithdrawnGiveNone(t *testing.T) {
 	t.Parallel()
 	st, id := sharedQuill("115.14.0")
 	st.Basis = BasisUnpaired
-	if ps, _, _, _ := communityProofs(st, id); len(ps) != 1 || ps[0].Says != SaysNotAffected {
-		t.Errorf("unpaired: %+v, want its not affected", ps)
+	if ps, _, _, _ := communityProofs(st, id); len(ps) != 1 || ps[0].Says != SaysNotAffected || ps[0].Src.Community.Stated {
+		t.Errorf("unpaired: %+v, want its not affected, marked not stated", ps)
 	}
 	for name, change := range map[string]func(*LineStatement, *CheckID){
 		"inferred":           func(st *LineStatement, _ *CheckID) { st.Basis = BasisInferred },
@@ -187,6 +187,7 @@ func TestGate_CommunityVendorQuoteAffectedBlocks(t *testing.T) {
 		{"the feed says it found the quote on the page, this box did not read it", func(st *LineStatement, _ *Installation) {
 			st.Research.Detail.Community.Verified = false
 		}, false},
+		{"an unpaired reading: its bounds are not paired with the product", func(st *LineStatement, _ *Installation) { st.Basis = BasisUnpaired }, false},
 		{"the feed's tool found the quote", func(st *LineStatement, _ *Installation) {
 			st.Research.QuoteCheck, st.Research.Detail.Community.Verified = QuoteTool, false
 		}, false},
@@ -423,13 +424,17 @@ func TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose(t *testing.T) {
 			if quillFindings(t, b) != 1 {
 				t.Fatal("setup: the shared affected item opened no finding")
 			}
-			var check string
+			// the reading stated for the product (this quote leaves the line's "115" unpaired, and an unpaired reading never blocks:
+			// TestGate_CommunityVendorQuoteAffectedBlocks)
+			b.exec(`UPDATE fnd_line_statement SET basis = 'stated'`)
+			var check, basis string
 			var vendor bool
-			if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT quote_check, json_extract(detail, '$.community.vendor_domain') FROM fnd_line_research`).Scan(&check, &vendor); err != nil {
+			if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT r.quote_check, json_extract(r.detail, '$.community.vendor_domain'), s.basis
+				FROM fnd_line_research r JOIN fnd_line_statement s USING (statement_key)`).Scan(&check, &vendor, &basis); err != nil {
 				t.Fatal(err)
 			}
-			if want := map[bool]string{true: QuoteLive, false: c.check}[live]; check != want || !vendor {
-				t.Fatalf("setup: quote check %s, vendor domain %v", check, vendor)
+			if want := map[bool]string{true: QuoteLive, false: c.check}[live]; check != want || !vendor || basis != BasisStated {
+				t.Fatalf("setup: quote check %s, vendor domain %v, basis %s", check, vendor, basis)
 			}
 			// NVD now states a fix on the 115.3 line the version is past: the data alone proves it gone
 			v := b.feeds.vulns[0]

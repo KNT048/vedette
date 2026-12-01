@@ -834,19 +834,21 @@ func communityRef(st LineStatement) *CommunityRef {
 		c = &CommunityResearch{}
 	}
 	return &CommunityRef{Feed: c.Feed, Item: c.Item, Contributors: c.Contributors, VendorDomain: c.VendorDomain, QuoteCheck: st.Research.QuoteCheck,
-		Verified: c.Verified}
+		Verified: c.Verified, Stated: cmpNonEmpty(st.Basis, BasisStated) == BasisStated}
 }
 
 // communityClash is the one case where research other boxes shared holds a pair: an affected statement of format community whose
 // quote this box found itself (CommunityRef.Verified: on the page it read, never the feed's own check, whatever it says) on the
-// vendor's own registrable domain (CommunityRef.VendorDomain, computed here), and whose scope contains installation in. The vendor then
+// vendor's own registrable domain (CommunityRef.VendorDomain, computed here), stated for this product (CommunityRef.Stated: an unpaired
+// reading's bounds are not the quote's word on this product, so it names a cause but never blocks), and whose scope contains
+// installation in. The vendor then
 // says this version is affected on its own site, which a "not affected" from other data contradicts: a record conflict (Blocker),
 // which holds and never closes. The feed's word alone (a quote it checked, a page the box did not read) or a page on another site
 // never blocks.
 func communityClash(cve string, in Installation, ps []Proof) []Blocker {
 	for _, p := range ps {
 		c := p.Src.Community
-		if p.Src.Format != FormatCommunity || p.Says != SaysAffected || c == nil || !c.VendorDomain || !c.Verified {
+		if p.Src.Format != FormatCommunity || p.Says != SaysAffected || c == nil || !c.VendorDomain || !c.Verified || !c.Stated {
 			continue
 		}
 		if t, _ := p.Scope.Contains(in); t == Yes {

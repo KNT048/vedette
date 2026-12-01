@@ -103,6 +103,9 @@ type CommunityRef struct {
 	// Verified: this box found the quote itself (in the CVE record or on the page it read); false when only the feed's check stands,
 	// even one that says live or digest
 	Verified bool
+	// Stated: every version of the quote follows the product's own name (BasisStated, decided here); false for an unpaired reading,
+	// whose bounds this box did not pair with the product
+	Stated bool
 }
 
 // The version schemes a VersionSet and an installation's version are read in.

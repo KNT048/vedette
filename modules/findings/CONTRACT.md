@@ -91,7 +91,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   steps (`communityShadow`: the line's reading of the shared feed that applies now, and an older one it holds open) and never closes:
   when only it says the version is not affected the finding is held by `community_only` (a person decides;
   `TestCommunity_AFindingOnlySharedResearchCallsNotAffectedStaysHeld`), and the vendor's own page saying the version is affected, its
-  quote found there by this box (`detail.community.verified`, never the feed's own check), holds a close the data would make
+  quote found there by this box (`detail.community.verified`, never the feed's own check) and stated for the product (an unpaired
+  reading names a cause, never blocks), holds a close the data would make
   (`record_conflict`, `communityClash`; `TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose`). The line and version the shared reading
   reads are the installation's only when no step states a proof, so it never changes how a step's proof reads the installation
   (`TestGateAsk_SharedResearchNeverMovesTheSteps`). Closes Vedette made as `data_corrected` before this rule

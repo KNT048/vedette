@@ -23,9 +23,9 @@ import (
 // the possible CVEs that have a check identity and no stored check, at most possibleCheckMax of them, one CVE at a time:
 //
 //  1. the box's own data already ran (the match pass made the question because it decided nothing);
-//  2. the box fetches the CVE's reference pages (https, chosen by their tags) and reads them itself (readAdvisory): a CSAF advisory or
-//     a vendor's plain-text ranges that decide the version are the box's own verdict (decided by advisory), applied by the next match
-//     like any range data, with the sentence quoted;
+//  2. the box fetches the CVE's reference pages (https, chosen by their tags) and reads them itself (readAdvisory): a CSAF or OpenVEX
+//     status the closing gate proves for this product and version, or a stated affected range (a vendor's plain text only opens), is the
+//     box's own verdict (decided by advisory), applied by the next match like any range data, with the statement quoted;
 //  3. only what that leaves undecided goes to the AI (PossibleChecker.Propose): its verdict is a proposal a person confirms or rejects,
 //     rated confident (its quote is in the page word for word and names a range of the version's line) or likely (the rest); unsure
 //     decides nothing and keeps the AI's reason.
@@ -48,6 +48,9 @@ type PossibleChecker interface {
 	Record(ctx context.Context, cve string) (CVERecordText, error)
 	// Fetch reads public reference pages over HTTPS (the box's own requests, no AI).
 	Fetch(ctx context.Context, urls []string) []FetchedPage
+	// VendorDomains is the registrable domains the CVE Program's CNA list gives for these vendors' own CNAs (feeds' VendorDomains):
+	// where a product vendor's own CSAF or OpenVEX document may come from (ownDocument). Empty when the list holds none of them.
+	VendorDomains(ctx context.Context, vendors []string) ([]string, error)
 	// Research asks the customer's AI to research one CVE for one release line (P-12: the research job, its quick and strong
 	// profiles, its mode and budget; actor SystemUser is the automatic research, held to the daily number of automatic AI calls and its
 	// share of the month's tokens).
@@ -1120,8 +1123,18 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 	s.markUnread(keys, !read && len(urls) > 0 && slices.ContainsFunc(pages, func(p FetchedPage) bool { return !p.Empty }), now)
 	var ask []checkUnit
 	var unparsed = map[string]*Undecided{}
+	doc := slices.ContainsFunc(pages, func(p FetchedPage) bool { return p.Status == "ok" && p.JSON })
+	domains := map[string][]string{} // the product vendor's registrable domains, by product (read only when a document was fetched)
 	for _, u := range group {
-		v, ok, why := readAdvisory(pages, u.id, cve)
+		d, seen := domains[u.id.Product]
+		if doc && !seen {
+			var err error
+			if d, err = s.cfg.Checker.VendorDomains(ctx, ownVendors(u.id.Product)); err != nil {
+				d = nil // unread: no document is the vendor's own (fail closed)
+			}
+			domains[u.id.Product] = d
+		}
+		v, ok, why := readAdvisory(pages, u.id, cve, d)
 		if ok {
 			c := Check{Key: u.key, CVE: cve, ID: u.id, DecidedBy: DecidedAdvisory, Verdict: v.verdict, Quote: v.quote, Sources: citeSource(sources, v.url),
 				Reason: advisoryReason(v), CheckedBy: actor, CheckedAt: now}
@@ -1634,7 +1647,7 @@ func emptyPages(pages []FetchedPage, cve string, group []checkUnit) {
 		if p.Status != "ok" {
 			continue
 		}
-		if names, _ := cveMentions(p.Text, cve); names || slices.ContainsFunc(group, func(u checkUnit) bool { return mentionsProduct(p.Text, u.id) }) {
+		if cveMentions(p.Text, cve) || slices.ContainsFunc(group, func(u checkUnit) bool { return mentionsProduct(p.Text, u.id) }) {
 			continue
 		}
 		p.Status, p.Empty, p.Text = "failed", true, ""
@@ -1661,6 +1674,8 @@ func markVendorPages(pages []FetchedPage, refs []RefLink, product string) {
 // vendorHost says host is the vendor's own: the label before its top-level domain (or before a country's second level, as in
 // juniper.co.jp) is the vendor's name in letters and digits ("paloaltonetworks.com" for Palo Alto Networks). A host that carries the
 // vendor's word elsewhere (juniper.example.com) is not.
+// It only marks a page for reading (the AI, the cut of its text) and never makes a document the vendor's own word: the closing gate
+// asks the vendor's registrable domains instead (ownDocument).
 func vendorHost(host, vendor string) bool {
 	v := productid.Norm(vendor)
 	labels := strings.Split(strings.TrimSuffix(strings.ToLower(host), "."), ".")

@@ -10,10 +10,10 @@ are gates.
 
 | Route | Minimum role |
 |---|---|
-| `GET /exposure/targets`, `/exposure/targets/{id}`, `/exposure/targets/{id}/outside`, `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/scan`, `/exposure/greenbone` | viewer |
+| `GET /exposure/targets`, `/exposure/targets/{id}`, `/exposure/tree`, `/exposure/tree/{id}`, `/exposure/tree/{id}/hosts`, `…/addresses`, `…/services`, `…/issues`, `…/scans`, `/exposure/scan`, `/exposure/greenbone` | viewer |
 | `GET /exposure/targets/{id}/snapshots`, `…/snapshots/{date}`, `…/diff` | viewer (answer 501: results are rows, INV-8) |
 | `POST /exposure/targets/{id}/verify`, `…/scan`, `…/openvas`, `DELETE /exposure/targets/{id}/queue`, `POST /exposure/tree/{id}/verify`, `…/scan`, `POST /exposure/scan/stop`, `POST /exposure/issues/handle`, `…/reopen` | operator |
-| `POST /exposure/targets`, `DELETE /exposure/targets/{id}`, `PUT`/`DELETE /exposure/targets/{id}/terms`, `POST /exposure/targets/{id}/outside`, `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT`/`DELETE /exposure/tree/{id}/terms`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
+| `POST /exposure/targets`, `DELETE /exposure/targets/{id}`, `PUT`/`DELETE /exposure/targets/{id}/terms`, `POST /exposure/tree`, `PATCH`/`DELETE /exposure/tree/{id}`, `PUT`/`DELETE /exposure/tree/{id}/terms`, `PUT /exposure/tree/{id}/deep-settings`, `POST /exposure/box-ip/verify`, `PUT /exposure/box-ip/settings`, `DELETE /exposure/box-ip/ignored/{ip}`, `PUT /exposure/greenbone` | admin |
 
 Shapes: `web/src/features/exposure/contract.ts`.
 
@@ -50,7 +50,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `proof.replaced` says by which address and since when (the Ownership tab shows one line). Seen again later, it is not replaced. When
   the current egress cannot be told (no datable sighting, one stored ahead of the clock) no proof is sent (fail closed). An address that
   comes back after its proof expired, its target kept, counts from its first sighting ever. OpenVAS's own-IP check (`gbOwnNow`) is the same gate
-  (`TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow`). The Shodan check needs it current (INV-21).
+  (`TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow`).
 - **INV-32** A domain is proved by its own TXT token (`vedette-verify=<token>`) on the name, on `_vedette-verify.<name>`, on a
   parent name up to the registered domain, or by a verified ancestor target (`core/domainfence`). Proof is checked with
   `proof.go` only. The record is read through the box's resolver; when that answer (records or no such name, never a failed lookup)
@@ -60,7 +60,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   the same rule and still needs the record now for every deep step to an address that is not the box's own.
 - **INV-35** A public IP the customer types is listed at once but never scanned before its proof is found: its token file
   `/.well-known/vedette-verify.txt` served on the IP, or forward-confirmed reverse DNS to a name under a domain the box proves. Then
-  it holds 90 days from its last pass (INV-4); it is sent to Shodan, and its deep steps run, only with the proof found at that moment.
+  it holds 90 days from its last pass (INV-4); its deep steps run only with the proof found at that moment.
 - **INV-6** A domain target is a bare domain name and never a public suffix.
 - **INV-12** `CheckScannable` and `ScannableIP` are the only way the scan module asks whether an external target may be scanned.
 - **INV-31** Scan speed and exclusions come from the shared safety block (`ScanSafety` port), the same one LAN scans use.
@@ -94,13 +94,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 **Rate limits and outbound data**
 - **INV-5** Verification by a person is rate limited (429): a domain check every 30 seconds per target; Detect now and IP checks,
   which ask public services, share 10 attempts per hour per box.
-- **INV-9** What leaves the box: the box's own IP to Shodan InternetDB only on an admin's press (INV-21), a proved domain to the CT
-  log (`crt.sh`), the scans themselves to proved targets, and the "my IP" checks (INV-2). Each flow is in `PRIVACY.md`.
+- **INV-9** What leaves the box: a proved domain to the CT log (`crt.sh`), the scans themselves to proved targets, and the "my IP"
+  checks (INV-2). Each flow is in `PRIVACY.md`.
 - **INV-10** Banners, page titles and service answers are untrusted: size-limited, stored as text, parsed fail-closed.
 - **INV-11** Public-IP detection runs on the shared schedule `exposure.public_ip` (every 5 to 1,440 minutes, default 60); only an
   admin changes it, and changing it never deletes the IP list.
-- **INV-21** Shodan InternetDB is asked only when an admin presses, only for an IP target that is proved, current and still the
-  box's egress address. Reading the last answer sends nothing.
 
 **Scans and results**
 - **INV-38** A scan is a `core/run` run (kind `exposure_scan`, lane `exposure`): queued in the database, one at a time, the queue
@@ -473,7 +471,6 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **FORBID-4** Relying on inventory's LAN scope confirmation for an external target.
 - **FORBID-5** Sending internal data (devices, logs) to the CT log or the "my IP" services.
 - **FORBID-6** Recording a commitment with a sentence the person did not see, or by anyone but an admin with two-step.
-- **FORBID-7** Sending Shodan anything but one proved IP of the box, or sending without an admin's press.
 - **FORBID-8** Running a nuclei template on anything but an identified port of a proved target with a matching exploited CVE, or
   sending a probe before its probe log row is written.
 - **FORBID-9** Sending ZAP anything but GET requests to the web pages of a target that passed this run's gate.
@@ -496,7 +493,7 @@ New findings of a scan are announced through `Config.Alert`, which `cmd/vedette`
 
 - **Depends on**: `core` (runs, schedules, audit, domain fence, progress), `inventory` (the gateway device). Wired ports
   (`cmd/vedette/exposure*.go`): the scan module's runner and probe log, findings' matcher, nuclei templates, ZAP, Greenbone through
-  `vedette-host`, the outside view, notify for alerts.
+  `vedette-host`, notify for alerts.
 - **Used by**: the scan module (`CheckScannable`, `ScannableIP`), response (`exposure.scan.written`), reports (the exposure
   section).
 

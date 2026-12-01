@@ -395,7 +395,7 @@ test('English only and dark mode: no Vietnamese in any exposure page, no console
   await sampleStart(page)
   await page.emulateMedia({ colorScheme: 'dark' })
   const paths = ['/exposure', '/exposure?tab=settings', '/exposure/xt-11', '/exposure/xt-11?tab=names', '/exposure/xt-12?tab=services', '/exposure/xt-13?tab=ownership',
-    '/exposure/xt-14?tab=scans', '/exposure/xt-14?tab=ownership', '/exposure/xt-14?tab=outside', '/exposure/xt-15?tab=ownership']
+    '/exposure/xt-14?tab=scans', '/exposure/xt-14?tab=ownership', '/exposure/xt-15?tab=ownership']
   for (const path of paths) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

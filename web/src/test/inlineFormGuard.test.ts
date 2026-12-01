@@ -35,7 +35,6 @@ const ALLOWED: { file: string; count: number; why: string }[] = [
   { file: 'features/core/SetupPage.tsx', count: 1, why: 'is the first-run wizard: a page of steps, not a form among list rows' },
   { file: 'features/core/SpanCard.tsx', count: 1, why: SETTINGS },
   { file: 'features/core/UsersSection.tsx', count: 1, why: SETTINGS },
-  { file: 'features/feeds/HomePage.tsx', count: 1, why: SEARCH },
   { file: 'features/feeds/LookupPage.tsx', count: 1, why: SEARCH },
   { file: 'features/logs/SiemSettings.tsx', count: 1, why: SETTINGS },
   { file: 'features/notify/AlertSettings.tsx', count: 1, why: SETTINGS },

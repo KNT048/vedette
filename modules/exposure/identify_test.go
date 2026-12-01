@@ -318,7 +318,7 @@ func TestContract_INV20_RuledOutByPlatformIsACheckLine(t *testing.T) {
 }
 
 // A port that only service identification found (the deep scan's nmap probes every TCP port; the runner a fixed list) is an
-// open port of the snapshot, so the counts, the first sentence and the outside view (INV-21 scan_ports) name it.
+// open port of the snapshot, so the counts and the first sentence name it.
 func TestServicePortsAreOpenPorts(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

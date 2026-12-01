@@ -111,7 +111,6 @@ function TargetTree({ items }: { items: TargetNode[] }) {
   const columns: ColumnDef<TargetNode>[] = [
     { id: 'value', header: t('tree.col.target'), enableSorting: false, accessorFn: (r) => r.value, cell: ({ row }) => <NodeName n={row.original} depth={depth.get(row.original.id) ?? 0} parent={parentOf(row.original)} /> },
     { id: 'proof', header: t('tree.col.proof'), enableSorting: false, cell: ({ row }) => <ProofChip node={row.original} linkParent={false} /> },
-    { id: 'scope', header: t('tree.col.scope'), enableSorting: false, cell: ({ row }) => <span className="text-meta">{row.original.scope_mode ? t(`scope.short.${row.original.scope_mode}`) : '—'}</span> },
     { id: 'scan', header: t('tree.col.scan'), enableSorting: false, cell: ({ row }) => <ScanCell node={row.original} /> },
     { id: 'services', header: t('tree.col.services'), enableSorting: false, cell: ({ row }) => <ServicesCell node={row.original} /> },
     { id: 'issues', header: t('tree.col.issues'), enableSorting: false, cell: ({ row }) => <IssuesCell node={row.original} /> },

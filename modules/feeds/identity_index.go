@@ -40,6 +40,8 @@ import (
 // "affected" pair from it, it must never decide "not affected" from it (a person confirms such an identity before it can close
 // anything), and it must not use it for a package its distribution built (core/observe OriginDistribution), whose distribution's
 // own data speaks for it. Several vendors or products for one package are a tie the caller resolves (or asks about), never the index.
+// The contact rows alone are the CNA list's own word on its CNAs' domains, not a package's: VendorDomains reads them the other way,
+// from a vendor to its domains.
 
 const (
 	// identityMaxDomains bounds the domains kept of one CNA of the list (the list's most: 7).
@@ -664,6 +666,44 @@ func (s *Store) IdentityStamp(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("feeds: identity index stamp: %w", err)
 	}
 	return stamp, nil
+}
+
+// VendorDomains is the registrable domains (Public Suffix List, both sections) the CVE Program's CNA list gives for the vendors' own
+// CNAs: the contact rows of each CNA that may be a vendor (feeds_cna may_be_vendor) whose short name or organization name is one of the
+// vendors' names (ownCNA's first and third rules), without the domains of services many organizations use (sharedDomains). Sorted,
+// each once; empty when the list holds no CNA of theirs (not pulled yet, or the vendor is no CNA). The domains come from the CNA list
+// only, never from package metadata: a consumer may read them as where the vendor publishes its own documents.
+func (s *Store) VendorDomains(ctx context.Context, vendors []string) ([]string, error) {
+	orgs, err := identityOrgs(ctx, s.db.Reader(), true)
+	if err != nil {
+		return nil, err
+	}
+	var cnas []string
+	for short, org := range orgs {
+		if slices.ContainsFunc(vendors, func(v string) bool {
+			n := productid.NormVendor(v)
+			return n != "" && productid.NormVendor(short) == n || orgNamesVendor(org, v)
+		}) {
+			cnas = append(cnas, short)
+		}
+	}
+	if len(cnas) == 0 {
+		return nil, nil
+	}
+	list, _ := json.Marshal(cnas)
+	var out []string
+	err = eachRow(ctx, s.db.Reader(), `SELECT DISTINCT domain FROM feeds_identity WHERE kind = 'contact' AND cna IN (SELECT value FROM json_each(?))
+	ORDER BY domain`, []any{string(list)}, func(scan func(...any) error) error {
+		var d string
+		if err := scan(&d); err != nil {
+			return err
+		}
+		if !sharedDomains[d] {
+			out = append(out, d)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // eachRow runs a query and calls each with every row's Scan.

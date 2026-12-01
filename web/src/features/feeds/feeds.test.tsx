@@ -17,10 +17,10 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
 
   it('shows the answer line and the hot board from real KEV data, a11y clean', async () => {
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today: / })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'CVE, product, IP or domain' })).toBeNull() // Home has no search box; Lookup has
     const table = await screen.findByRole('table', { name: 'Newly exploited' })
     expect(within(table).getAllByRole('row').length).toBeGreaterThan(1)
-    expect(await screen.findByText(/Sources: CISA KEV/)).toBeInTheDocument()
     await expectNoA11yViolations()
   })
 
@@ -28,7 +28,6 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     const seen: string[] = []
     server.events.on('request:start', ({ request }) => { seen.push(new URL(request.url).pathname) })
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today: \d+ of your devices runs? software being exploited$/ })).toBeInTheDocument()
     const strip = await screen.findByRole('list', { name: 'Today at a glance' })
     const tiles = within(strip).getAllByRole('listitem')
     expect(tiles).toHaveLength(4)
@@ -98,7 +97,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     expect(screen.queryByRole('img', { name: /^Open findings over/ })).toBeNull()
   })
 
-  it('the open findings tile and the headline count the box: 3 findings on the box are "on 1 device", never "on 0 devices"', async () => {
+  it('the open findings tile counts the box: 3 findings on the box are "on 1 device", never "on 0 devices"', async () => {
     const { overview } = await import('@/features/findings/modelMocks')
     server.use(http.get('*/api/v1/findings/overview', () => {
       const v = overview()
@@ -108,7 +107,6 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     }))
     renderApp('/')
     expect(await screen.findByText('open findings on 1 device')).toBeInTheDocument()
-    expect(screen.getByText('Today: 1 of your devices has updates to install')).toBeInTheDocument()
   })
 
   it('the trend reads day by day from the keyboard (#825)', async () => {
@@ -132,7 +130,6 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
   it('nothing open: the good-news state, no Fix first list (#825)', async () => {
     modelRecords.set([])
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today: nothing you run is being exploited' })).toBeInTheDocument()
     expect(await screen.findByText('No open findings')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Fix first' })).toBeNull()
   })
@@ -141,7 +138,6 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     modelRecords.set([])
     assetsStore.set([])
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today: add your devices so Vedette can check them' })).toBeInTheDocument()
     const card = await screen.findByRole('region', { name: 'Get started' })
     expect(screen.queryByRole('list', { name: 'Today at a glance' })).toBeNull()
     // No device known yet: "In your network?" cannot say No, it says why it does not know.
@@ -268,7 +264,6 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     modelRecords.set([])
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '1970-01-01T00:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true })))
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today: no data yet' })).toBeInTheDocument()
     const glance = await screen.findByRole('list', { name: 'Today at a glance' })
     expect(await screen.findByText(/No exploited list has been fetched yet, so Vedette cannot say whether anything you run is exploited\./)).toBeInTheDocument()
     expect(screen.queryByText('No open findings')).toBeNull()
@@ -465,9 +460,11 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
   it('a box that has never fetched (generated_at 1970) says so instead of showing the date', async () => {
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '1970-01-01T00:00:00Z', kev_catalog_version: '', sources: [], inventory_on: false })))
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
+    // nothing to fix first, so the dashboard has room for the "no data yet" sentence instead of a green "nothing exploited"
+    const { overview } = await import('@/features/findings/modelMocks')
+    server.use(http.get('*/api/v1/findings/overview', () => HttpResponse.json({ ...overview(), first: [] })))
     renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today: no data yet' })).toBeInTheDocument()
-    expect(screen.getByText(/No data has been fetched yet/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/No exploited list has been fetched yet/)).length).toBeGreaterThan(0)
     expect(document.body.textContent).not.toMatch(/1970/)
   })
 
@@ -476,28 +473,29 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
     status({ state: 'never_loaded', error: 'cisa.gov answered HTTP 403' })
     renderApp('/')
-    const h1 = await screen.findByRole('heading', { level: 1, name: /The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\./ })
-    expect(within(h1).getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
-    expect(h1.textContent).not.toMatch(/\b0 vulnerabilit/)
+    const notice = (await screen.findAllByText(/The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\./))[0]!.closest('p')!
+    expect(within(notice).getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
+    expect(notice.textContent).not.toMatch(/\b0 vulnerabilit/)
   })
 
   it('a turned-off CISA list says so; a loaded one keeps its count even when the last pull failed', async () => {
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '2026-11-09T10:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true, kev: { state: 'off', error: null } })))
     const first = renderApp('/')
-    expect(await screen.findByRole('heading', { level: 1, name: /The CISA list is turned off\. See Settings → Feeds\./ })).toBeInTheDocument()
+    expect((await screen.findAllByText(/The CISA list is turned off\./)).length).toBeGreaterThan(0)
     first.unmount()
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '2026-11-09T10:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true, kev: { state: 'loaded', error: null } })))
     renderApp('/')
-    // Loaded: the headline is the answer from the findings overview, not the CISA notice.
-    expect(await screen.findByRole('heading', { level: 1, name: /^Today: \d+ of your devices runs? software being exploited$/ })).toBeInTheDocument()
+    // Loaded: no CISA notice anywhere, the dashboard shows the answer from the findings overview.
+    await screen.findByRole('list', { name: 'Today at a glance' })
+    expect(screen.queryByText(/The CISA list is turned off/)).toBeNull()
   })
 
   it('the hot board does not read as "none" when the CISA list never loaded; it says why and links to Settings, Feeds', async () => {
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '2026-11-09T10:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true, kev: { state: 'never_loaded', error: 'cisa.gov answered HTTP 403' } })))
     renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: /The CISA list could not be fetched yet/ })
+    await waitFor(() => expect(document.getElementById('hot')).not.toBeNull())
     const hot = within(document.getElementById('hot')!)
     expect(await hot.findByText(/The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\./)).toBeInTheDocument()
     expect(hot.getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
@@ -508,7 +506,7 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
     server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null })))
     server.use(http.get('*/api/v1/feeds/status', () => HttpResponse.json({ generated_at: '2026-11-09T10:00:00Z', kev_catalog_version: '', sources: [], inventory_on: true, kev: { state: 'off', error: null } })))
     const first = renderApp('/')
-    await screen.findByRole('heading', { level: 1, name: /The CISA list is turned off/ })
+    await waitFor(() => expect(document.getElementById('hot')).not.toBeNull())
     const hot = within(document.getElementById('hot')!)
     expect(await hot.findByText(/The CISA list is turned off\./)).toBeInTheDocument()
     expect(hot.getByRole('link', { name: 'See Settings → Feeds.' })).toHaveAttribute('href', '/settings/feeds')
@@ -520,7 +518,7 @@ describe('feeds: what the real backend needs from the GUI (mock → real)', () =
   })
 
   it('the search boxes stop at 200 characters, the most the API accepts', async () => {
-    renderApp('/')
+    renderApp('/lookup')
     expect(await screen.findByRole('textbox', { name: 'CVE, product, IP or domain' })).toHaveAttribute('maxlength', '200')
   })
 })

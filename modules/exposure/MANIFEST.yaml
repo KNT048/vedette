@@ -4,7 +4,7 @@ summary: { en: "Proves you own a domain or the box's public IP, then lists subdo
 tier: optional
 default: false
 depends: [core, inventory]
-permissions: [outbound:https]   # subdomain discovery (CT, crt.sh), the runs of `scan`, three public "my IP" services (AWS, Cloudflare, Google Cloud) so the box sees its own public IP, and Shodan InternetDB when the admin clicks; Greenbone is an optional separate container that talks over the gvmd socket; no project-run server
+permissions: [outbound:https]   # subdomain discovery (CT, crt.sh), the runs of `scan`, three public "my IP" services (AWS, Cloudflare, Google Cloud) so the box sees its own public IP; Greenbone is an optional separate container that talks over the gvmd socket; no project-run server
 ports: []
 container: [core]               # API and data live in `core`; the external-surface scanner of `scan` (pure Go, TCP connections) also runs inside `core`
 tables_prefix: exp_

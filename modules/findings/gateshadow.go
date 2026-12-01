@@ -443,9 +443,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		src ProofSource
 	}
 	var rows []row
-	var apart []ProductRef            // the products of the rows platformApart rules out, when every row is one
-	var apartOS, apartArch []string   // the platforms those rows pin
-	everyApart := f == FormatNVDCPE // NVD's rows only; a CVE record states its platforms itself
+	var apart []ProductRef              // the products of the rows platformApart rules out, when every row is one
+	var apartOS, apartArch []string     // the platforms those rows pin
+	everyApart := f == FormatNVDCPE     // NVD's rows only; a CVE record states its platforms itself
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)

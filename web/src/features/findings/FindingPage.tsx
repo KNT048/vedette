@@ -19,7 +19,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { FindingStatus, legacySeverity } from './legacyStatus'
 import { overdue } from './accept'
 import { useFinding, useReopen, useView } from './api'
-import { AiCheckedBadge, AiIdentityBadge, AiIdentityReject, AiReadReject } from './Possible'
+import { AiCheckedBadge, AiIdentityBadge, AiIdentityConfirm, AiIdentityReject, AiReadReject } from './Possible'
 import { useFindingAgentGone } from './agentNow'
 import { basisLabel, deviceName, hasIp, isOpen, unverified } from './basis'
 import { errMsg } from './errors'
@@ -266,6 +266,7 @@ function Detail({ f, crumbs }: { f: FindingDetail; crumbs: { label: string; to: 
           <>
             <IUpdatedFinding f={f} />
             {view.data?.ai_check ? <AiReadReject check={view.data.ai_check} /> : null}
+            {view.data?.identity && open_ ? <AiIdentityConfirm findingId={f.id} identity={view.data.identity} /> : null}
             {view.data?.identity && open_ ? <AiIdentityReject findingId={f.id} identity={view.data.identity} /> : null}
             {canConfirm(f) && !f.asset ? <ConfirmButton f={f} buttonRef={confirmOpener} onClick={() => setConfirming(true)} /> : null}
             {canUndo(f) ? <UndoButton f={f} /> : null}

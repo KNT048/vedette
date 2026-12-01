@@ -172,6 +172,10 @@ export const useConfirmProposals = () => useModelWrite((v: { verdict: 'affected'
 export const useRejectProposal = () => useModelWrite((v: { key: string }) => api.post<{ ok: true }>(`/findings/possible/checks/${encodeURIComponent(v.key)}/reject`, {}))
 /** Not this product: the AI's identification of a finding's software was wrong (every device with the software, audited). */
 export const useRejectIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/reject`, {}))
+/** Confirm product: this software line is the product its package metadata names (this line only, audited). */
+export const useConfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/confirm`, {}))
+/** Undo of Confirm product. */
+export const useUnconfirmIdentity = () => useModelWrite((v: { id: string }) => api.post<{ ok: true }>(`/findings/${encodeURIComponent(v.id)}/identity/unconfirm`, {}))
 
 // ---- Review AI answers: the AI's "not affected" answers, which close nothing until a person confirms them.
 

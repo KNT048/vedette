@@ -2825,7 +2825,8 @@ type identity struct {
 	// recordIdentity); it names only a record's range (part ANY), never an NVD CPE.
 	record bool
 	// weak: a product chosen for the line (Software.AIProduct: the customer's AI's choice, or its package metadata's), not a name the
-	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product.
+	// line or the catalogue gives it; it only opens (devMatch.aiGuard) and the closing gate never reads it as the line's product. A
+	// metadata product a person confirmed for the line (AIProduct.Confirmed) is not weak.
 	weak bool
 }
 

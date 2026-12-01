@@ -27,11 +27,12 @@ func confirmWorld(t *testing.T) *env {
 	return e
 }
 
-func findingOn(t *testing.T, e *env, line, cve string) string {
+// serverFinding is the finding of the CVE whose range holds the version on the first server's package.
+func serverFinding(t *testing.T, e *env) string {
 	t.Helper()
 	var id string
-	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE software_id = ? AND cve = ?`, line, cve).Scan(&id); err != nil {
-		t.Fatalf("the finding of %s on %s: %v", cve, line, err)
+	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE software_id = 'sw-server' AND cve = ?`, cveAcmeIn).Scan(&id); err != nil {
+		t.Fatalf("the finding of %s on the server package: %v", cveAcmeIn, err)
 	}
 	return id
 }
@@ -73,7 +74,7 @@ func TestConfirmIdentity_TheVendorsDataDecidesTheConfirmedLine(t *testing.T) {
 	if na, un := pairCounts(t, e); na != 0 || un != 4 {
 		t.Fatalf("before: %d not affected and %d identity_unproven, want 0 and 4 (two CVEs on each server)", na, un)
 	}
-	id := findingOn(t, e, "sw-server", cveAcmeIn)
+	id := serverFinding(t, e)
 	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestConfirmIdentity_TheVendorsDataDecidesTheConfirmedLine(t *testing.T) {
 func TestConfirmIdentity_ItLapsesWhenTheMetadataChanges(t *testing.T) {
 	t.Parallel()
 	e := confirmWorld(t)
-	if err := e.svc.ConfirmIdentity(t.Context(), findingOn(t, e, "sw-server", cveAcmeIn), "it@acme.example"); err != nil {
+	if err := e.svc.ConfirmIdentity(t.Context(), serverFinding(t, e), "it@acme.example"); err != nil {
 		t.Fatal(err)
 	}
 	a := e.inv.match["srv-01"]
@@ -153,7 +154,7 @@ func TestConfirmIdentity_ItLapsesWhenTheMetadataChanges(t *testing.T) {
 func TestConfirmIdentity_UndoAndNotThisProduct(t *testing.T) {
 	t.Parallel()
 	e := confirmWorld(t)
-	id := findingOn(t, e, "sw-server", cveAcmeIn)
+	id := serverFinding(t, e)
 	if err := e.svc.ConfirmIdentity(t.Context(), id, "it@acme.example"); err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +207,7 @@ func TestConfirmIdentity_OnlyTheMetadataIdentityTheBoxStillReads(t *testing.T) {
 		t.Errorf("confirming no finding: %v, want %v", err, ErrNotFound)
 	}
 	e := confirmWorld(t)
-	id := findingOn(t, e, "sw-server", cveAcmeIn)
+	id := serverFinding(t, e)
 	a := e.inv.match["srv-01"]
 	bare := acmeMeta // the package states nothing about who made it any more
 	bare.Maint, bare.Home, bare.Repo, bare.Archive = "", "", "", ""

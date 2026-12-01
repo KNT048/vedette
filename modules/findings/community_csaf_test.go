@@ -35,8 +35,8 @@ func pyDocBox(t *testing.T, version, url, doc string) (*env, *fakeChecker) {
 }
 
 // pyBox is that workstation with the pages the box can fetch, and one item per change (each a valid shared item about Python's 3.12
-// line, fixed in 3.12.5, changed so). The CVE record references python.example, python-security.example, security.python.example and
-// python.example.evil.example.
+// line, fixed in 3.12.5, changed so). The CVE record references a page of python.example and the document at pyDocURL, and one
+// document each on python-security.example, security.python.example and python.example.evil.example.
 func pyBox(t *testing.T, version string, pages []FetchedPage, changes ...func(*communityfeed.FeedItem)) (*env, *fakeChecker) {
 	t.Helper()
 	e := newEnv(t)
@@ -51,8 +51,8 @@ func pyBox(t *testing.T, version string, pages []FetchedPage, changes ...func(*c
 	}
 	fc := &fakeChecker{budget: ReadBudget{Auto: true}, pages: map[string][]FetchedPage{"elsewhere": pages},
 		records: map[string]CVERecordText{cveQuill: {Description: "A flaw in the tarfile module of Python.", Stamp: "stamp-1", Modified: quillModified,
-			Refs: []RefLink{{URL: "https://python.example/security/"}, {URL: "https://python-security.example/notes/"},
-				{URL: "https://security.python.example/advisories/"}, {URL: "https://python.example.evil.example/mirror/"}}}}}
+			Refs: []RefLink{{URL: "https://python.example/security/"}, {URL: pyDocURL}, {URL: "https://python-security.example/notes/psf-2026-17.json"},
+				{URL: "https://security.python.example/advisories/psf-2026-17.json"}, {URL: "https://python.example.evil.example/mirror/psf-2026-17.json"}}}}}
 	e.svc.SetChecker(fc)
 	base := quillFeedItem(t, mustShared(t)) // a valid shared item, then made about Python
 	base.Product.CPE, base.URL, base.Quote, base.Line = "cpe:2.3:a:python:python", pyDocURL, "Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5.", "3.12"
@@ -126,7 +126,7 @@ func TestCommunity_ItemCitingVendorCSAFSettlesThroughTheDocument(t *testing.T) {
 	}
 	t.Run("not affected on a site that is not the vendor's: not settled", func(t *testing.T) {
 		t.Parallel()
-		const elsewhere = "https://python-security.example/notes/psf-2026-17.json"
+		const elsewhere = "https://python-security.example/notes/psf-2026-17.json" // a reference of the record, on another site
 		b, _ := pyDocBox(t, "3.12.7", elsewhere, pyCSAF("https://python-security.example", "3.12.7", "known_not_affected"))
 		apply(t, b)
 		if by, v, _ := quillCheck(t, b); by == DecidedAdvisory {
@@ -343,5 +343,37 @@ func TestCommunity_APersonsAnswerIsNotAskedAgainByAPointedDocument(t *testing.T)
 	}
 	if n := b.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open'`); n != 0 {
 		t.Errorf("%d open findings: the pointed document overrode the person's answer", n)
+	}
+}
+
+// A host the record references can serve other paths whose content anyone writes (a code host's raw files, a forum's attachments): a
+// document at a path the feed chose is never read as the vendor's, either way, and the item is read as before. Its "affected" stays a
+// finding marked as the community's (withdrawn with the item), never one of the vendor's advisory; a "not affected" there settles
+// nothing and the item's own affected finding stays open.
+func TestCommunity_APathTheFeedChoseIsNoVendorDocument(t *testing.T) {
+	t.Parallel()
+	const upload = "https://python.example/uploads/someone/psf-2026-17.json" // the vendor's host, not a reference of the record
+	for _, c := range []struct {
+		name, version, status string
+		finding               bool // the item's own reading opens a finding of the community's
+	}{
+		{"not affected at the feed's path, item affected", "3.12.3", "known_not_affected", true},
+		{"affected at the feed's path", "3.12.3", "known_affected", true},
+	} {
+		// the page carries the item's quote too, so the item's own reading stands on it (a quote this box found there)
+		doc := strings.Replace(pyCSAF("https://python.example", c.version, c.status), `"category":"csaf_vex",`,
+			`"category":"csaf_vex","notes":[{"text":"Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5."}],`, 1)
+		b, _ := pyBox(t, c.version, []FetchedPage{{URL: upload, Status: "ok", Text: doc, JSON: true}}, func(it *communityfeed.FeedItem) { it.URL = upload })
+		pyApply(t, b)
+		if by, v, _ := quillCheck(t, b); by != "" {
+			t.Errorf("%s: check %s %s from a path the feed chose", c.name, by, v)
+		}
+		if n := b.count(`SELECT count(*) FROM fnd_finding WHERE range_origin = 'advisory'`); n != 0 {
+			t.Errorf("%s: %d findings of the vendor's advisory", c.name, n)
+		}
+		open := b.count(`SELECT count(*) FROM fnd_finding WHERE state = 'open' AND range_origin = 'ai_read' AND json_extract(evidence, '$.community') = 1`)
+		if c.finding && open != 1 {
+			t.Errorf("%s: %d open community findings, want the item's own finding open", c.name, open)
+		}
 	}
 }

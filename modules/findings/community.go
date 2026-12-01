@@ -735,6 +735,11 @@ func (s *Service) pageFetcher(ctx context.Context) func(u string) (FetchedPage, 
 	}
 }
 
+// recordReference says u is itself one of the CVE record's references (as typed or in its https form), not only on a site one is on.
+func recordReference(refs []RefLink, u string) bool {
+	return u != "" && slices.ContainsFunc(refs, func(r RefLink) bool { return r.URL == u || httpsForm(r.URL) == u })
+}
+
 // sharedPage is fetch for a page a shared item points to: read only when it stays on the host asked for (a redirect to another site,
 // an open redirect on a vendor's site included, would let the feed choose the page the box reads).
 func sharedPage(fetch func(string) (FetchedPage, bool)) func(string) (FetchedPage, bool) {
@@ -748,16 +753,19 @@ func sharedPage(fetch func(string) (FetchedPage, bool)) func(string) (FetchedPag
 }
 
 // communityDocuments are the checks of units (one release line of the product) that a vendor's CSAF or OpenVEX document settles when an
-// item of the shared feed idx about the CVE and the product cites it: the item is only the pointer. The document is read by this box
-// (one of pages, else fetched only when its site is one the CVE record references, referenceHost as for a quote, and only when it
-// stays on that host: sharedPage) and decided exactly as a document the box found itself (readAdvisory: its affected versions from any
-// page; its "not affected" only through the closing gate, only from the product vendor's own domain, ownDocument with domains). Every
-// page is read beside the others, the CVE record's own reference pages included (pages, the ones a check read now; recordPages, read
-// when a document was found and pages is nil): "affected" from any of them wins, whatever their order, and "not affected" settles only
-// when none says affected. A version so decided is settled by the vendor's word (DecidedAdvisory, actor's check); the item's own
-// verdict, quote and dates are never read, so its record date does not matter either: the document is read as it is now. None when no
-// item points to a document this box can read, or nothing decides a version of the line; a person's answer is never asked again (an
-// answered question is no unit).
+// item of the shared feed idx about the CVE and the product cites it: the item only says which of the CVE record's own references to
+// read. Only a document whose address is itself a reference of the record (recordReference; and, when the page was read after a
+// redirect, the address it was read from too) is read: a host the record references can serve other paths (a code host's raw files, a
+// forum's attachments) whose content anyone writes, so a path the feed chose is never a document of the vendor's here, either way; the
+// item is then read as before (communityReading), its "affected" a finding marked as the community's and its "not affected" a proposal
+// for a person. The document is a page the box read (pages) or fetched now, and decided exactly as a document the box found itself
+// (readAdvisory: its affected versions from any page; its "not affected" only through the closing gate, only from the product vendor's
+// own domain, ownDocument with domains). Every page is read beside the others, the record's other reference pages included (pages, the
+// ones a check read now; recordPages, read when a document was found and pages is nil): "affected" from any of them wins, whatever their
+// order, and "not affected" settles only when none says affected. A version so decided is settled by the vendor's word on the record's
+// own reference (DecidedAdvisory, actor's check), never the item's: its verdict, quote and dates are never read, and its withdrawal
+// leaves the check, which is the box's own reading of the record's reference. None when no item points to such a document this box can
+// read, or nothing decides a version of the line; a person's answer is never asked again (an answered question is no unit).
 func communityDocuments(idx *communityIndex, cve string, units []checkUnit, rec CVERecordText, pages []FetchedPage, recordPages func() []FetchedPage,
 	fetch func(string) (FetchedPage, bool), domains func(product string) []string, actor string, now time.Time) []Check {
 	if idx == nil || len(units) == 0 {
@@ -778,8 +786,14 @@ func communityDocuments(idx *communityIndex, cve string, units []checkUnit, rec 
 				p, ok = x, true
 			}
 		}
-		if !ok && fetch != nil && referenceHost(rec.Refs, it.URL) {
-			p, ok = sharedPage(fetch)(it.URL)
+		if !recordReference(rec.Refs, it.URL) {
+			continue // a path the feed chose on a referenced site: never a document of the vendor's here
+		}
+		if !ok && fetch != nil {
+			p, ok = fetch(it.URL)
+		}
+		if ok && p.Final != "" && p.Final != it.URL && !recordReference(rec.Refs, p.Final) {
+			continue // redirected to an address the record does not reference
 		}
 		if ok && p.JSON && p.Text != "" {
 			docs = append(docs, p)

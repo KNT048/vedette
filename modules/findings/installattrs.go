@@ -34,6 +34,10 @@ type installAttrs struct {
 	arch     string // "x64", "x86", "arm64"
 	// what says so, for the evidence: "Mozilla numbers ESR builds M.N.x", "its name says 64-bit"
 	editionWhy, platformWhy, archWhy string
+	// osReported, archReported: platform and arch are what the device's own agent reports (the system it runs, the name it lists the
+	// line by, its 32-bit system), not a person's word or a product's release practice. Only such a platform proves a pair not affected
+	// by NVD's rows for other platforms (platformApart).
+	osReported, archReported bool
 }
 
 // The editions Mozilla builds Firefox and Thunderbird in, as NVD writes them in sw_edition.
@@ -222,17 +226,31 @@ func installOf(s Software, a Asset) installAttrs {
 	}
 	if n := archOfName(s.Display); n != "" {
 		at.arch, at.archWhy = n, "its name says "+n // the name the device reports wins over the product's rule
+		at.archReported = s.Source == "agent"
 	}
 	if at.arch == "" && deviceArch(a) == "x86" {
 		// a 32-bit system runs only 32-bit programs; a 64-bit one runs both, so it says nothing
 		at.arch, at.archWhy = "x86", "the device runs a 32-bit system"
+		at.archReported = s.Source == "agent" && agentArch(a) == "x86"
 	}
 	if os := platformOS(s, a); os != "" {
 		if at.platform = familyOf(os); at.platform != "" {
 			at.platformWhy = "the device runs " + clean(os)
+			at.osReported = s.builtBy() == "agent" && familyOf(a.AgentOS) == at.platform
 		}
 	}
 	return at
+}
+
+// agentArch is deviceArch read from the rows the device's agent reported alone.
+func agentArch(a Asset) string {
+	var own Asset
+	for _, s := range a.Software {
+		if s.Source == "agent" {
+			own.Software = append(own.Software, s)
+		}
+	}
+	return deviceArch(own)
 }
 
 // atLeastMajor says whether the first number of ver is at least floor for a build (16.0.1000.6), or at least floorYear for a release
@@ -450,6 +468,36 @@ func (at installAttrs) judge(c CPE, sw CPE, hasSW bool, sib *siblings) (CPE, boo
 		}
 	}
 	return c, true
+}
+
+// gateFamilies are the operating system families of osFamilies, in a fixed order.
+var gateFamilies = []string{"windows", "macos", "linux", "ios", "android"}
+
+// platformApart is how NVD row c is about builds for another platform than the line's, as the device's own agent reports it
+// (osReported, archReported): the operating system families (target_sw, with every family its builds also run on: an iOS build runs on
+// a Mac) and the architectures (target_hw) the row pins that the line's are not. ok is false when the row pins no platform ("*", "-"
+// or a host application's word), when every platform it pins may be the line's, when the device's agent does not report the one it
+// pins, and for an attribute the line's own CPE states (pinnedAttrs reads that).
+func (at installAttrs) platformApart(c CPE, sw CPE, hasSW bool) (os, arch []string, ok bool) {
+	f := c.fields()
+	stated := func(i int) bool { return hasSW && sw.fields()[i].Kind != Any }
+	if a := f[attrTargetSW]; a.Kind == Value && at.osReported && at.platform != "" && !stated(attrTargetSW) {
+		lit, _ := a.Literal()
+		if w := osFamilies[strings.ToLower(lit)]; w != "" && !platformsMeet(at.platform, w) {
+			for _, fam := range gateFamilies {
+				if platformsMeet(fam, w) {
+					os = append(os, fam)
+				}
+			}
+		}
+	}
+	if a := f[attrTargetHW]; a.Kind == Value && at.archReported && at.arch != "" && !stated(attrTargetHW) {
+		lit, _ := a.Literal()
+		if w := normArch(lit); w != "" && w != at.arch {
+			arch = append(arch, w)
+		}
+	}
+	return os, arch, len(os)+len(arch) > 0
 }
 
 // eval is evalAffected of NVD row c for the line, after its install attributes judged the row (judge): a row about another build is No,

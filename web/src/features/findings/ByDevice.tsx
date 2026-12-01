@@ -127,7 +127,10 @@ export function ByDevice({ status, device, onDevice }: { status: string; device:
   // the possible findings are not searched or filtered by status here: their count is said only with the whole list
   const possibleCounts = usePossibleCounts(device || undefined, !narrowed).data
   // AI answers that wait for review are listed in Review AI answers, not in Not decided
-  const possible = Math.max(0, (possibleCounts?.possible ?? 0) - (useReviewTotal(!device && !narrowed).data ?? 0))
+  const reviewOn = !device && !narrowed
+  const review = useReviewTotal(reviewOn).data
+  // no count until both are there (a box preparing its findings): never the possible count with the review answers not taken out
+  const possible = reviewOn && review === undefined ? 0 : Math.max(0, (possibleCounts?.possible ?? 0) - (review ?? 0))
   const older = possibleCounts?.older_build ?? 0
   const distro = possibleCounts?.distro_pending ?? 0
   return (

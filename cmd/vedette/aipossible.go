@@ -78,13 +78,9 @@ func (c possibleChecker) refreshRecords(ctx context.Context, stamp string, now t
 	if len(cves) == 0 {
 		return nil
 	}
-	fresh := make(map[string]findings.CVERecordText, len(cves))
-	for _, cve := range cves {
-		r, err := c.readRecord(ctx, cve)
-		if err != nil {
-			return err
-		}
-		fresh[cve] = cloneRecord(r)
+	fresh, err := c.readRecords(ctx, cves)
+	if err != nil {
+		return err
 	}
 	if moved, err := feedsStamps(ctx, c.feeds); err != nil || moved != stamp {
 		return err
@@ -186,32 +182,40 @@ func (c possibleChecker) readRecord(ctx context.Context, cve string) (findings.C
 	return got[cve], err
 }
 
-// readRecords is readRecord of each of these CVEs, with one reading of the window and of the record stamps for all of them; a CVE
-// the catalogue does not hold has the zero record, as readRecord gives.
+// readRecords is readRecord of each of these CVEs: the brief of each, then one reading of the window and of the record stamps for
+// the CVEs the catalogue holds. A CVE it does not hold has the zero record, as readRecord gives, without reading the window.
 func (c possibleChecker) readRecords(ctx context.Context, cves []string) (map[string]findings.CVERecordText, error) {
 	out := make(map[string]findings.CVERecordText, len(cves))
-	if len(cves) == 0 {
-		return out, nil
-	}
-	now := time.Now()
-	kept, err := c.feeds.Kept(ctx, cves, now)
-	if err != nil {
-		return nil, err
-	}
-	stamps, err := c.feeds.RecordStamps(ctx, cves)
-	if err != nil {
-		return nil, err
-	}
+	briefs := make(map[string]feeds.Brief, len(cves))
+	var held []string
 	for _, cve := range cves {
+		if _, done := out[cve]; done {
+			continue
+		}
 		b, ok, err := c.feeds.Brief(ctx, cve)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			out[cve] = findings.CVERecordText{}
-			continue
+		out[cve] = findings.CVERecordText{}
+		if ok {
+			briefs[cve] = b
+			held = append(held, cve)
 		}
-		out[cve] = recordText(b, kept[cve], stamps[cve], now)
+	}
+	if len(held) == 0 {
+		return out, nil
+	}
+	now := time.Now()
+	kept, err := c.feeds.Kept(ctx, held, now)
+	if err != nil {
+		return nil, err
+	}
+	stamps, err := c.feeds.RecordStamps(ctx, held)
+	if err != nil {
+		return nil, err
+	}
+	for _, cve := range held {
+		out[cve] = recordText(briefs[cve], kept[cve], stamps[cve], now)
 	}
 	return out, nil
 }

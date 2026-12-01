@@ -1462,6 +1462,7 @@ func buildServices(ctx context.Context, d *deps) error {
 		gate = d.Reg
 	}
 	d.FindingHandlers = findings.NewFindingHandlers(d.Findings, inv, feed, gate)
+	d.FindingHandlers.SetServiceContext(ctx) // the kept lists' background ends with the service
 	// Home's one read (GET /findings/overview; also the shell's nav badges) carries inventory's device counts and notify's sent
 	// messages, open incidents and first-run summary; findings imports neither.
 	home := findings.HomeSources{Alerts: notifySvc.SentSince, Incidents: notifySvc.OpenIncidents, FirstRun: homeFirstRun(notifySvc)}
@@ -1560,6 +1561,15 @@ func subscribe(d deps) {
 				return nil // the device was deleted after the event went out
 			}
 			return err
+		}))
+	}
+	// The findings lists show devices (their names, whether they are added, ignored): a change of a device has the kept lists computed
+	// again, once such changes are quiet, though no finding changed.
+	for _, name := range []string{inventory.EventAssetDiscovered, inventory.EventAssetUpdated, inventory.EventAssetDeleted, inventory.EventAssetApproved,
+		inventory.EventAssetIgnored, inventory.EventAssetUnignored, inventory.EventSoftwareChanged} {
+		d.Bus.Subscribe(name, on("findings", func(ctx context.Context, _ any) error {
+			d.FindingHandlers.DevicesChanged(ctx)
+			return nil
 		}))
 	}
 	// #910, #920: a software change that keeps the exploited-list keys (an agent's version upgrade, a removed row)

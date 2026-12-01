@@ -29,8 +29,7 @@ const (
 	prodDistroNot        = "distro_not_affected"       // the distribution's word that its package is not affected
 	prodDistroAfterFix   = "distro_released_after_fix" // the release was published after every fix the distribution's data lists
 	prodPlatformFixed    = "platform_distro_fixed"     // the platform list's step that reads the distribution's fix
-	prodPlatformList     = "platform_list"             // the platform list (hand data)
-	prodEdgeLegacy       = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule)
+	prodEdgeLegacy       = "edge_legacy"               // an Edge Legacy CVE on Chromium Edge (an identity rule: held, never a proof)
 	prodLineFixed        = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
 	prodLineUnaffected   = "line_unaffected"           // a vendor's line statement: the line is not affected
 	prodLineConvention   = "line_convention"           // a line source's convention for lines it does not list
@@ -101,7 +100,7 @@ func (d *devMatch) shadowGate() {
 // The shadows of the steps that state nothing are the same for every pair.
 var stopShadows = func() map[string]*gateShadow {
 	m := map[string]*gateShadow{}
-	for _, p := range []string{prodOtherSeries, prodPlatformList, prodOthersOnly, prodRuledOutNoProof, prodEveryReading} {
+	for _, p := range []string{prodOtherSeries, prodOthersOnly, prodRuledOutNoProof, prodEveryReading} {
 		m[p] = &gateShadow{producer: p}
 	}
 	m[prodEdgeLegacy] = &gateShadow{producer: prodEdgeLegacy, identity: true}
@@ -111,14 +110,6 @@ var stopShadows = func() map[string]*gateShadow {
 // shadowStop is a step the gate takes no proof from: whatever it decides, the gate leaves the pair undecided (no_proof). nil when the
 // row records no shadow.
 func shadowStop(in swInfo, producer string) *gateShadow {
-	if !in.shadow {
-		return nil
-	}
-	return stopShadows[producer]
-}
-
-// shadowIdentity is a step that is an identity rule (not a decision about this product); nil when the row records no shadow.
-func shadowIdentity(in swInfo, producer string) *gateShadow {
 	if !in.shadow {
 		return nil
 	}
@@ -1435,7 +1426,8 @@ func aiOpened(f Finding) bool {
 // alone, so it is the pass's own decision). Read from the entry's proof of each row, so a line the CVE left is judged also while another
 // line of the device still has it (the match's NotAffected then says nothing). The steps that name other products (othersNamed) come
 // after them, only when every row of the line the entry reached is proved not affected or such a step: a row of the line ruled out
-// with nothing, matched or asked about keeps them out. None when nothing proves the line not affected.
+// with nothing, matched or asked about keeps them out. A line the entry reached only on a row an identity rule says is another product
+// (Match.otherProduct) has that rule's step alone. None when nothing proves the line not affected.
 func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []*gateShadow {
 	if a.winList == nil {
 		a.winList = winList
@@ -1458,6 +1450,9 @@ func gateStepsOf(a Asset, v Vuln, winList []Vuln, line string, now time.Time) []
 		default:
 			return gs
 		}
+	}
+	if len(gs)+len(exits) == 0 && slices.ContainsFunc(e.apart, func(i int) bool { return storedLine(dm.sws[i].ID) == line }) {
+		return []*gateShadow{stopShadows[prodEdgeLegacy]} // the entry is about another product: an identity rule, held with its cause
 	}
 	return append(gs, exits...)
 }

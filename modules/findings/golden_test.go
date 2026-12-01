@@ -181,8 +181,9 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	// other one is proved outside its ranges and closes by itself, except where the rows say nothing of the version: a list of exact
 	// releases never says what an unlisted release is (CVE-2014-6278: NVD enumerates bash 1.14.0 to 4.3, nothing of 5.x; CVE-2026-31431:
 	// NVD lists 7.0 rc1 to rc6 of the kernel's 7.0 line), and a list of the distribution releases a kernel flaw affected says nothing of
-	// a later release (CVE-2021-3493 lists Ubuntu releases before 20.10; Ubuntu's own data decides 26.04). They stay open, neither kept
-	// as a finding nor closed.
+	// a later release (CVE-2021-3493 lists Ubuntu releases before 20.10; Ubuntu's own data decides 26.04), and the platform list kept by
+	// hand states nothing (CVE-2026-123158, which it limits to Alpine's OpenSSH: asked). They stay open, neither kept as a finding nor
+	// closed.
 	srv01 := Asset{ID: "a", Name: "srv01", OS: "Ubuntu 26.04.1 LTS", AgentOS: "Ubuntu 26.04.1 LTS", Software: ubuntuServer()}
 	flood := map[string]bool{}
 	for _, v := range vulns {
@@ -202,7 +203,7 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	}
 	slices.Sort(kept)
 	open := 0
-	for _, c := range cves("CVE-2014-6278 CVE-2026-31431 CVE-2021-3493") {
+	for _, c := range cves("CVE-2014-6278 CVE-2026-31431 CVE-2021-3493 CVE-2026-123158") {
 		if flood[c] && !slices.Contains(closed, c) {
 			open++
 		}
@@ -210,7 +211,7 @@ func TestGolden_PatchedUbuntuServer(t *testing.T) {
 	if !slices.Equal(kept, want) || len(res.New) != 0 || len(kept)+len(closed)+open != len(flood) {
 		t.Fatalf("kept %v, closed %d of %d flood findings; want %v kept, the rest closed", kept, len(closed), len(flood), want)
 	}
-	for _, c := range cves("CVE-2014-0160 CVE-2014-6271 CVE-2021-4034 CVE-2021-3156 CVE-2023-4911 CVE-2016-5195 CVE-2022-0847 CVE-2026-123158") {
+	for _, c := range cves("CVE-2014-0160 CVE-2014-6271 CVE-2021-4034 CVE-2021-3156 CVE-2023-4911 CVE-2016-5195 CVE-2022-0847") {
 		if flood[c] && !slices.Contains(closed, c) {
 			t.Errorf("%s is not closed", c)
 		}

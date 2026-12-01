@@ -572,3 +572,63 @@ func TestCommunity_AnItemAPersonCheckedIsAppliedAndAStoreErrorHoldsNothingBack(t
 		t.Error("the affected item a person checked opened no finding")
 	}
 }
+
+// A reading's line goes with the item when the product's scheme names that line by the same label, a line start or not (Java 17, the
+// kernel's 6.1); never a release (the kernel's 6.8.0-45-generic, ESXi's 8.0.3 read without its build).
+func TestCommunity_AReadingsLineIsSentAsTheSchemeNamesIt(t *testing.T) {
+	t.Parallel()
+	java, kernel := productid.Key("Oracle", "Java SE"), productid.Key("Linux", "Kernel")
+	for _, c := range []struct{ product, line, want string }{
+		{java, "17", "17"},
+		{kernel, "6.1", "6.1"},
+		{productid.Key("Synology", "DiskStation Manager"), "7.2.1", "7.2.1"},
+		{kernel, "6.8.0-45-generic", ""},
+		{productid.Key("VMware", "ESXi"), "8.0.3", ""},
+	} {
+		if got := readingLine(c.product, c.line); got != c.want {
+			t.Errorf("%s %q: %q, want %q", c.product, c.line, got, c.want)
+		}
+	}
+	for _, c := range []struct{ product, line string }{{java, "17"}, {kernel, "6.1"}} {
+		st := LineStatement{CVE: "CVE-2026-82002", Product: c.product, Line: c.line, Status: StatementNotAffected, Quote: "Release " + c.line + " is not affected.",
+			Research: &LineResearch{QuoteCheck: communityfeed.QuoteTool}, AskedAt: quillModified, SeenAt: quillModified, Basis: BasisStated}
+		it, ok := shareItem(st, CVERecordText{Modified: quillModified}, nil)
+		if !ok || it.Line != c.line || it.AppliesTo != communityfeed.AppliesLine || it.Validate() != nil {
+			t.Errorf("%s not affected on %s: %+v %v", c.product, c.line, it, ok)
+		}
+	}
+}
+
+// The reading the feed gives is of the record as it is now, though the line's question was keyed by the record the last match read: it
+// stands, and the next pass reads nothing again.
+func TestCommunity_AReadingFromTheFeedIsOfTheRecordAsItIsNow(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a)
+	b, fc := quillWorld(t, "115.3.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-after-the-match", quillModified // changed since the match keyed the question
+	fc.records[cveQuill] = rec
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
+		t.Fatalf("applied %d (%v)", n, err)
+	}
+	if n := b.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cveQuill + `' AND record_hash = '` + recordHash("stamp-after-the-match") + `'`); n != 1 {
+		t.Errorf("%d readings of the record as it is now", n)
+	}
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 0 {
+		t.Errorf("the next pass applied %d again (%v): the reading should stand", n, err)
+	}
+}
+
+// A device reporting DSM 7.2.0-… is on the line 7.2 that a shared item names.
+func TestCommunity_ADSMLineWrittenWithAZeroMeetsTheItemsLine(t *testing.T) {
+	t.Parallel()
+	dsm := productid.Key("Synology", "DiskStation Manager")
+	id := CheckID{Product: dsm, Version: "7.2.0-64570-4", Line: releaseLine(dsm, "7.2.0-64570-4", "")}
+	it := communityfeed.FeedItem{Item: communityfeed.Item{Verdict: communityfeed.VerdictNotAffected, Line: "7.2", AppliesTo: communityfeed.AppliesLine,
+		LineRule: communityfeed.LineRule}, Contributors: 2}
+	if id.Line != "7.2" || len(communityCandidates(it, id)) != 1 {
+		t.Errorf("line %q: %d candidates, want the item's line 7.2", id.Line, len(communityCandidates(it, id)))
+	}
+}

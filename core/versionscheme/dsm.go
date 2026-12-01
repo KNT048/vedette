@@ -55,9 +55,11 @@ func dsmParse(s string) (Version, bool) {
 	return Version{Line: line, Build: []int{build, update}, Train: lineName(line), Label: label, Display: label}, true
 }
 
+// dsmLineOf is a line's numbers. "7.2.0" is the line 7.2 (Synology names it DSM 7.2, its releases 7.2-64570): one line, whichever way
+// a device, a page or NVD writes it.
 func dsmLineOf(major, minor, patch string) []int {
 	line := []int{atoi(major), atoi(minor)}
-	if patch != "" {
+	if patch != "" && atoi(patch) != 0 {
 		line = append(line, atoi(patch))
 	}
 	return line

@@ -169,26 +169,15 @@ func canonicalNamed(s *versionscheme.Scheme, v string) (string, bool) {
 			return "", false
 		}
 	}
-	ver = oneSpelling(s.Name, ver)
 	out, ok := writeNamed(s.Name, ver)
 	if !ok {
 		return "", false
 	}
 	back, ok := s.Parse(out)
-	back = oneSpelling(s.Name, back)
 	if !ok || !sameRelease(back, ver) {
 		return "", false
 	}
 	return out, true
-}
-
-// oneSpelling is a release of a scheme the vendor writes two ways reduced to one: DSM's line "7.2.0" is the line "7.2" (Synology's own
-// name; "7.2.0-64570" is "7.2-64570").
-func oneSpelling(name string, v versionscheme.Version) versionscheme.Version {
-	if name == "synology-dsm" && len(v.Line) == 3 && v.Line[2] == 0 {
-		v.Line = slices.Clone(v.Line[:2])
-	}
-	return v
 }
 
 func sameRelease(a, b versionscheme.Version) bool {

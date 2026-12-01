@@ -215,7 +215,9 @@ func (s *Service) communityReading(cve string, id CheckID, units []checkUnit, re
 	if len(ids) == 0 {
 		return LineStatement{}, false
 	}
-	id = ids[0]
+	first := ids[0]
+	first.Record = id.Record // the record as it is now, never the one the last match read
+	id = first
 	for _, it := range idx.byCVE[cve] {
 		if !cpeNames(it.Product.CPE, id.Product) {
 			continue
@@ -692,16 +694,16 @@ func schemeLine(product, line, version, build string) string {
 	return line
 }
 
-// readingLine is a stored reading's line when the product's scheme reads it as a line (its line start, by its own label), else "": the
-// line of a version the scheme did not read is the version itself and never sent.
+// readingLine is a stored reading's line when the product's scheme reads it and names that release's line by the same label (DSM
+// "7.2.1", Java "17", the kernel's "6.1"), else "": the line of a version the scheme did not read is the version itself and never sent.
 func readingLine(product, line string) string {
 	sc := productScheme(product)
 	if sc == nil || line == "" {
 		return ""
 	}
 	v, ok := sc.Parse(line)
-	if !ok || !v.LineStart || versionscheme.LineStart(v).Label != line {
-		return ""
+	if !ok || versionscheme.LineStart(v).Label != line {
+		return "" // a release, not its line ("6.8.0-45-generic", ESXi's "8.0.3" read without its build)
 	}
 	return line
 }

@@ -92,6 +92,9 @@ type Product struct {
 	// VersionPrefix are words a vendor writes before the release in the version a program reports ("ad " of AnyDesk's "ad 9.7.6"),
 	// lower case; OwnVersion drops them.
 	VersionPrefix []string
+	// Builds are the distributions whose builds of the product the catalogue's patterns name ("Temurin", "Zulu"), each once, in the
+	// catalogue's order: more than one says a version alone does not say whose build a device runs.
+	Builds []string
 
 	// Set by Resolve:
 	Distribution string // the runtime family's distribution a name stated ("Temurin"); "" when none
@@ -329,6 +332,9 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 			return nil, fmt.Errorf("pattern %q must compile and start with (?i)^", fp.Re)
 		}
 		e.patterns = append(e.patterns, pattern{re: re, distribution: fp.Distribution, version: fp.Version})
+		if fp.Distribution != "" && !slices.Contains(e.p.Builds, fp.Distribution) {
+			e.p.Builds = append(e.p.Builds, fp.Distribution)
+		}
 	}
 	names := slices.Concat(fe.Linux, fe.LinuxPrefix, fe.LinuxUpstream, fe.Windows, fe.WindowsPrefix)
 	for _, n := range names {

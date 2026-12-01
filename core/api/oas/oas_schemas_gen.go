@@ -1014,8 +1014,8 @@ type AiGetAiConfigOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
-	// is no share: the automatic research is held by daily_reads only.
+	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
 	ResearchUsedMonth int `json:"research_used_month"`
@@ -10349,8 +10349,8 @@ type AiPutAiConfigOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Research deeper" is held only by the budget itself. With an unlimited budget there
-	// is no share: the automatic research is held by daily_reads only.
+	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
 	ResearchUsedMonth int `json:"research_used_month"`
@@ -98180,8 +98180,8 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                  `json:"fallback"`
 	Fetch    FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                                `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -98642,7 +98642,7 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItem s
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                         `json:"model"`
 	// The pages the layer read.
@@ -98806,7 +98806,7 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsIt
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -112171,8 +112171,8 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                         `json:"fallback"`
 	Fetch    FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                       `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -112633,7 +112633,7 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItem struct {
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                `json:"model"`
 	// The pages the layer read.
@@ -112797,7 +112797,7 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItem) SetWe
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -127978,8 +127978,8 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                  `json:"fallback"`
 	Fetch    FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                                `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -128440,7 +128440,7 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItem s
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                         `json:"model"`
 	// The pages the layer read.
@@ -128604,7 +128604,7 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsIt
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -129022,9 +129022,8 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckVerdict) UnmarshalText(data 
 // An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal
 // of any age names it, and no range it states for the line holds the target, so it is grouped under
 // that action instead of being checked one by one. It stays undecided (never closed or proved not
-// affected) and is not researched by the automatic AI research; "Research deeper" still runs on it.
-// Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again
-// and research resumes by itself.
+// affected) and is not researched by the automatic AI research. Once the anchor closes (the version
+// moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself.
 type FindingsGetFindingsPossibleOKItemsItemDeferred struct {
 	// Anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible
 	// CVE (PossibleRow.id) whose record states the line unsupported.
@@ -131652,8 +131651,8 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail struct {
 	Fallback bool                                                                `json:"fallback"`
 	Fetch    FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                              `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -132114,7 +132113,7 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItem str
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                       `json:"model"`
 	// The pages the layer read.
@@ -132278,7 +132277,7 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItem
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -132696,9 +132695,8 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckVerdict) UnmarshalText(data []
 // An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal
 // of any age names it, and no range it states for the line holds the target, so it is grouped under
 // that action instead of being checked one by one. It stays undecided (never closed or proved not
-// affected) and is not researched by the automatic AI research; "Research deeper" still runs on it.
-// Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again
-// and research resumes by itself.
+// affected) and is not researched by the automatic AI research. Once the anchor closes (the version
+// moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself.
 type FindingsGetFindingsReviewOKItemsItemDeferred struct {
 	// Anchor_kind finding: the open finding whose fix the row waits behind; unsupported_line: the possible
 	// CVE (PossibleRow.id) whose record states the line unsupported.
@@ -145339,8 +145337,8 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                            `json:"fallback"`
 	Fetch    FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                          `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -145801,7 +145799,7 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItem struct 
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                   `json:"model"`
 	// The pages the layer read.
@@ -145965,7 +145963,7 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItem) Se
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -149866,8 +149864,8 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                              `json:"fallback"`
 	Fetch    FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                            `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -150328,7 +150326,7 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItem struc
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                     `json:"model"`
 	// The pages the layer read.
@@ -150492,7 +150490,7 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItem) 
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -154379,8 +154377,8 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail struct {
 	Fallback bool                                                            `json:"fallback"`
 	Fetch    FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch `json:"fetch"`
 	FixedIn  string                                                          `json:"fixed_in"`
-	// Economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the
-	// shared research feed of other boxes, labelled "From the community".
+	// Economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer);
+	// community: read from the shared research feed of other boxes, labelled "From the community".
 	Mode string `json:"mode"`
 	// What the research could not do ("" when nothing): escalation needs a second AI profile.
 	Note string `json:"note"`
@@ -154841,7 +154839,7 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItem struct 
 	// Characters of excerpts the call carried.
 	ExcerptChars int `json:"excerpt_chars"`
 	// Quick: the research job's first profile; strong: its second profile, which the quick answer
-	// escalated to (or the only layer in thorough mode and for Research deeper).
+	// escalated to (or the only layer in thorough mode).
 	Layer FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItemLayer `json:"layer"`
 	Model string                                                                   `json:"model"`
 	// The pages the layer read.
@@ -155005,7 +155003,7 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItem) Se
 }
 
 // Quick: the research job's first profile; strong: its second profile, which the quick answer
-// escalated to (or the only layer in thorough mode and for Research deeper).
+// escalated to (or the only layer in thorough mode).
 type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailStepsItemLayer string
 
 const (
@@ -158588,171 +158586,6 @@ func (s *FindingsPostFindingsPossibleIDConfirmOK) GetFinding() NilString {
 // SetFinding sets the value of Finding.
 func (s *FindingsPostFindingsPossibleIDConfirmOK) SetFinding(val NilString) {
 	s.Finding = val
-}
-
-type FindingsPostFindingsPossibleIDResearchOK struct {
-	// Decided by the box from a vendor's advisory, no AI.
-	Advisory int    `json:"advisory"`
-	By       string `json:"by"`
-	Done     int    `json:"done"`
-	// Not checked: a page or AI call failed; the next check asks again.
-	Failed     int         `json:"failed"`
-	FinishedAt NilDateTime `json:"finished_at"`
-	// Of them, the lines with an answer, read by an earlier run or by this one; a pass that stopped leaves
-	// the rest to the next one.
-	LinesDone int `json:"lines_done"`
-	// Release lines of the possible CVEs the AI may research.
-	LinesTotal int `json:"lines_total"`
-	// AI proposals made.
-	Proposals int `json:"proposals"`
-	// AI readings of a vendor's statement stored, one per release line.
-	Readings  int       `json:"readings"`
-	Running   bool      `json:"running"`
-	StartedAt time.Time `json:"started_at"`
-	// Why the check stopped before the end (the AI unavailable, the budget reached).
-	Stopped   NilString `json:"stopped"`
-	Total     int       `json:"total"`
-	Undecided int       `json:"undecided"`
-}
-
-// GetAdvisory returns the value of Advisory.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetAdvisory() int {
-	return s.Advisory
-}
-
-// GetBy returns the value of By.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetBy() string {
-	return s.By
-}
-
-// GetDone returns the value of Done.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetDone() int {
-	return s.Done
-}
-
-// GetFailed returns the value of Failed.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetFailed() int {
-	return s.Failed
-}
-
-// GetFinishedAt returns the value of FinishedAt.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetFinishedAt() NilDateTime {
-	return s.FinishedAt
-}
-
-// GetLinesDone returns the value of LinesDone.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetLinesDone() int {
-	return s.LinesDone
-}
-
-// GetLinesTotal returns the value of LinesTotal.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetLinesTotal() int {
-	return s.LinesTotal
-}
-
-// GetProposals returns the value of Proposals.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetProposals() int {
-	return s.Proposals
-}
-
-// GetReadings returns the value of Readings.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetReadings() int {
-	return s.Readings
-}
-
-// GetRunning returns the value of Running.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetRunning() bool {
-	return s.Running
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetStartedAt() time.Time {
-	return s.StartedAt
-}
-
-// GetStopped returns the value of Stopped.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetStopped() NilString {
-	return s.Stopped
-}
-
-// GetTotal returns the value of Total.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetTotal() int {
-	return s.Total
-}
-
-// GetUndecided returns the value of Undecided.
-func (s *FindingsPostFindingsPossibleIDResearchOK) GetUndecided() int {
-	return s.Undecided
-}
-
-// SetAdvisory sets the value of Advisory.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetAdvisory(val int) {
-	s.Advisory = val
-}
-
-// SetBy sets the value of By.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetBy(val string) {
-	s.By = val
-}
-
-// SetDone sets the value of Done.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetDone(val int) {
-	s.Done = val
-}
-
-// SetFailed sets the value of Failed.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetFailed(val int) {
-	s.Failed = val
-}
-
-// SetFinishedAt sets the value of FinishedAt.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetFinishedAt(val NilDateTime) {
-	s.FinishedAt = val
-}
-
-// SetLinesDone sets the value of LinesDone.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetLinesDone(val int) {
-	s.LinesDone = val
-}
-
-// SetLinesTotal sets the value of LinesTotal.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetLinesTotal(val int) {
-	s.LinesTotal = val
-}
-
-// SetProposals sets the value of Proposals.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetProposals(val int) {
-	s.Proposals = val
-}
-
-// SetReadings sets the value of Readings.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetReadings(val int) {
-	s.Readings = val
-}
-
-// SetRunning sets the value of Running.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetRunning(val bool) {
-	s.Running = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetStartedAt(val time.Time) {
-	s.StartedAt = val
-}
-
-// SetStopped sets the value of Stopped.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetStopped(val NilString) {
-	s.Stopped = val
-}
-
-// SetTotal sets the value of Total.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetTotal(val int) {
-	s.Total = val
-}
-
-// SetUndecided sets the value of Undecided.
-func (s *FindingsPostFindingsPossibleIDResearchOK) SetUndecided(val int) {
-	s.Undecided = val
 }
 
 type FindingsPostFindingsQuestionsAcceptRiskOK struct {

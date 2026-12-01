@@ -2343,19 +2343,6 @@ func (UnimplementedHandler) FindingsPostFindingsPossibleIDConfirm(ctx context.Co
 	return r, ht.ErrNotImplemented
 }
 
-// FindingsPostFindingsPossibleIDResearch implements findings_post_findings_possible_id_research operation.
-//
-// Research deeper: the customer's AI researches the release line of this possible CVE again now with
-// its strong profile (the research job's second profile; the first when there is none), queued in
-// front of the research worker (never twice for a line queued or being researched); the answer
-// replaces the line's reading. Costs tokens (GET /ai/config research_estimates.thorough), never money.
-// 409 ai_unavailable; 404 not_found when the CVE cannot be researched.
-//
-// POST /findings/possible/{id}/research
-func (UnimplementedHandler) FindingsPostFindingsPossibleIDResearch(ctx context.Context, params FindingsPostFindingsPossibleIDResearchParams) (r *FindingsPostFindingsPossibleIDResearchOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // FindingsPostFindingsQuestionsAcceptRisk implements findings_post_findings_questions_accept_risk operation.
 //
 // Accept the risk of one device, or of one software line of it, until a day, on your word: every open

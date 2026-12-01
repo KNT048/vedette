@@ -1013,8 +1013,12 @@ func (s *Service) runPossibleCheck(ctx context.Context, units []checkUnit, actor
 				rest = min(rest, res.stopAfter)
 			}
 			s.check.rq.pause = s.now().Add(rest)
-			// a person's queue ends with the stop (a budget, the AI unavailable): said once, in the check's state; its lines stay due
-			s.check.rq.pushed = nil
+			// a person's queue ends with the stop (a budget, the AI unavailable): said once, in the check's state; its lines stay due.
+			// A stop with a retry time (the automatic research's share of the hour) holds the automatic research only: the queue stays
+			// and runs while the automatic research rests.
+			if res.stopAfter == 0 {
+				s.check.rq.pushed = nil
+			}
 		}
 	}
 	drain(take, check)
@@ -1168,9 +1172,9 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 	// an old CVE researched from the box's own data only: a line an earlier research version read on the web is researched once again
 	// under that rule (researchReader 5), from the box's data alone
 	var boxOnly bool
-	if !rec.Published.IsZero() {
-		before := s.cfg.Checker.Budget(ctx).OldBefore
-		boxOnly = !before.IsZero() && rec.Published.Before(before)
+	if before := s.cfg.Checker.Budget(ctx).OldBefore; !before.IsZero() {
+		at := publishedOrIDYear(cve, rec.Published)
+		boxOnly = !at.IsZero() && at.Before(before)
 	}
 	asks := lines[:0]
 	for _, l := range lines {
@@ -1180,8 +1184,9 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		}
 		st := l.last
 		unsureAgain := st != nil && st.RejectedBy == "" && st.Status == StatementUnsure && st.Research == nil && now.Sub(st.AskedAt) >= statementRecheck
-		redoOld := boxOnly && st != nil && st.webBeforeOldRule()
-		if st != nil && st.webBeforeOldRule() && !boxOnly {
+		// only a reading that decides nothing is redone: a decided answer (a quote the box found) is kept, its version moved on
+		redoOld := boxOnly && st != nil && st.webBeforeOldRule() && (st.Status == StatementUnsure || !st.QuoteFound)
+		if st != nil && st.webBeforeOldRule() && !redoOld {
 			res.promote = append(res.promote, st.Key)
 		}
 		if st != nil && !unsureAgain && !l.units[0].deeper && !st.toResearch() && !redoOld {
@@ -1365,6 +1370,19 @@ func (s *Service) checkCVE(ctx context.Context, group []checkUnit, actor string,
 		res.readings = append(res.readings, st)
 	}
 	return res
+}
+
+// publishedOrIDYear is the day a CVE was published, or, when the box does not know it, the end of the year its id names (CVE-2015-2590:
+// the end of 2015): a CVE whose id year ended before the old-CVE day counts as old. Zero when neither is known.
+func publishedOrIDYear(cve string, published time.Time) time.Time {
+	if !published.IsZero() {
+		return published
+	}
+	var y int
+	if _, err := fmt.Sscanf(cve, "CVE-%d-", &y); err != nil || y < 1999 {
+		return time.Time{}
+	}
+	return time.Date(y+1, 1, 1, 0, 0, 0, 0, time.UTC)
 }
 
 // sharedPagesMax bounds the pages one CVE's research hands from line to line, per vendor.

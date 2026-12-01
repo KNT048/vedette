@@ -878,10 +878,6 @@ func lineOutcome(r lineReading, id CheckID) (by *LineStatement, review bool) {
 	return nil, false
 }
 
-// toResearch says the reading is one the previous reader made from the record's first references (no research behind it) that decides
-// nothing: unsure, or its quote was not found. The research engine researches such a line once, by itself (P-12); a previous reading
-// that decides is kept, and a line with a research reading is researched again only when the record or a cited page changes (an unsure
-// research is not asked again by age alone).
 // webBeforeOldRule says the reading stands on a research of version 4 that went to the web: under version 5 its line is looked at
 // once more, and researched again from the box's own data when its CVE is old and the AI setting keeps old CVEs off the web (checkCVE),
 // else its research version moves on with no call.
@@ -889,6 +885,10 @@ func (st LineStatement) webBeforeOldRule() bool {
 	return st.RejectedBy == "" && st.Research != nil && st.Research.Detail.Reader == 4 && st.Research.Detail.Fallback
 }
 
+// toResearch says the reading is one the previous reader made from the record's first references (no research behind it) that decides
+// nothing: unsure, or its quote was not found. The research engine researches such a line once, by itself (P-12); a previous reading
+// that decides is kept, and a line with a research reading is researched again only when the record or a cited page changes (an unsure
+// research is not asked again by age alone).
 func (st LineStatement) toResearch() bool {
 	if st.RejectedBy != "" {
 		return false

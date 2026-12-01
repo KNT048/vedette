@@ -406,3 +406,39 @@ func TestResearchWorker_AStopWithARetryTimeRestsOnlyThatLong(t *testing.T) {
 		}
 	})
 }
+
+// The automatic research's share of the hour holds the automatic research only: a person's request queued while it stops (Check with
+// AI pressed while both slots were busy) is kept and runs at once, while the automatic research rests.
+func TestResearchWorker_TheHoursShareKeepsAPersonsQueue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, fc, cves := manyQuill(t, 5)
+		items, err := e.svc.possibleItems(t.Context(), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var mine []checkUnit
+		for _, u := range e.svc.unitsToCheck(t.Context(), items) {
+			if u.cve == cves[4] {
+				mine = append(mine, u)
+			}
+		}
+		if len(mine) == 0 {
+			t.Fatal("no unit of the last CVE")
+		}
+		var once sync.Once
+		fc.tick = func(context.Context, ResearchRequest) error { // a person asks while the automatic calls are in flight
+			once.Do(func() { e.svc.push(mine, "ana@example.com") })
+			return nil
+		}
+		fc.stopAuto = &CheckStop{Reason: "The automatic research used its share of the hourly AI limit.", RetryAfter: 30 * time.Minute}
+		stop := startWorker(t, e)
+		defer stop()
+		synctest.Wait()
+		if got := researchedCVEs(fc); !slices.Contains(got, cves[4]) {
+			t.Errorf("the person's request was dropped at the hour's stop: researched %v", got)
+		}
+		if n := e.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cves[4] + `'`); n != 1 {
+			t.Errorf("%d readings of the person's line, want 1", n)
+		}
+	})
+}

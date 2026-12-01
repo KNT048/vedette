@@ -890,3 +890,33 @@ func TestResearch_AnOldCVEStaysOnTheBoxsOwnData(t *testing.T) {
 		t.Errorf("a save without the field changed it: %v", m["research_old_box_only"])
 	}
 }
+
+// A CVE whose publication day the box does not know is placed by the year in its id: an id whose year ended more than 24 months ago
+// is old (researched from the box's own data only), a recent year is not.
+func TestResearch_AnUnknownPublicationDayFallsBackToTheIDsYear(t *testing.T) {
+	a := researchSetup(t, ai.ResearchEconomy, false)
+	var reqs []provider.Request
+	a.fake.research = func(_ context.Context, _ ai.Profile, r provider.Request) (provider.Response, error) {
+		reqs = append(reqs, r)
+		return provider.Response{Text: verdict("unsure", "low", ""), Usage: provider.Usage{InputTokens: 900, OutputTokens: 90}, Stop: provider.StopEnd}, nil
+	}
+	year := a.clock.Now().Year()
+	for _, c := range []struct {
+		cve string
+		web bool
+	}{
+		{fmt.Sprintf("CVE-%d-81001", year-3), false},
+		{fmt.Sprintf("CVE-%d-81001", year), true},
+	} {
+		reqs = nil
+		req := researchReq
+		req.CVE = c.cve // no Published
+		ans, err := a.svc.Research(a.ctx(), "it@acme.example", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.ContainsFunc(reqs, func(r provider.Request) bool { return r.Web != nil }); got != c.web || ans.Fallback != c.web {
+			t.Errorf("%s with no publication day: web %v, want %v", c.cve, got, c.web)
+		}
+	}
+}

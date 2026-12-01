@@ -44,7 +44,7 @@ describe('ai: research settings', () => {
     const form = await settings()
     const old = within(form).getByRole('switch', { name: "Research CVEs older than 24 months from Vedette's own data only" })
     expect(old).toBeChecked()
-    expect(within(form).getByText(/No web search or page fetch for a CVE published more than 24 months ago/)).toBeInTheDocument()
+    expect(within(form).getByText('No web search or page fetch for CVEs published over 24 months ago.')).toBeInTheDocument()
     const bodies = captured()
     await userEvent.click(old)
     await userEvent.click(within(form).getByRole('button', { name: 'Save' }))

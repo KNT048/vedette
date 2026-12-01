@@ -18,6 +18,8 @@ type fakeChecker struct {
 	pages    map[string][]FetchedPage  // by CVE
 	verdicts map[string]ProposeVerdict // by CVE + "|" + version: what the AI answers
 	stop     *CheckStop
+	// stopAuto, when set, is what the automatic research's calls (SystemUser) answer: a stop that holds the automatic research only
+	stopAuto *CheckStop
 	refuse   map[string]error // by CVE: what Propose answers for that CVE's call instead (a refused or failed call)
 	sent     []ProposeRequest
 	tags     map[string][]string // a reference's tags by its address; unset: vendor-advisory (the catalogue's words)
@@ -71,7 +73,7 @@ func (f *fakeChecker) Fetch(_ context.Context, urls []string) []FetchedPage {
 // Research answers like a careful reader of the box's pages: the verdict set for the CVE and version (unsure otherwise), its quote
 // looked up word for word in the cited page or the record (research overrides it per CVE and version). The call is recorded as the
 // request of one release line.
-func (f *fakeChecker) Research(ctx context.Context, _ string, req ResearchRequest) (ResearchAnswer, error) {
+func (f *fakeChecker) Research(ctx context.Context, actor string, req ResearchRequest) (ResearchAnswer, error) {
 	f.mu.Lock()
 	f.sent = append(f.sent, ProposeRequest{CVE: req.CVE, Description: req.Description, Rows: req.Rows, Items: []ProposeItem{req.Item}, Pages: req.Pages})
 	f.research = append(f.research, req)
@@ -86,6 +88,9 @@ func (f *fakeChecker) Research(ctx context.Context, _ string, req ResearchReques
 	defer f.mu.Unlock()
 	if f.stop != nil {
 		return ResearchAnswer{}, f.stop
+	}
+	if f.stopAuto != nil && actor == SystemUser {
+		return ResearchAnswer{}, f.stopAuto
 	}
 	if err := f.refuse[req.CVE]; err != nil {
 		return ResearchAnswer{}, err

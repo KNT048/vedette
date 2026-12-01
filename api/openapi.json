@@ -1519,7 +1519,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -1970,7 +1970,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Research deeper\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -53977,7 +53977,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                  "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -54013,7 +54013,7 @@
                                                           "quick",
                                                           "strong"
                                                         ],
-                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                       },
                                                       "model": {
                                                         "type": "string"
@@ -55470,7 +55470,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                  "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -55506,7 +55506,7 @@
                                                           "quick",
                                                           "strong"
                                                         ],
-                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                       },
                                                       "model": {
                                                         "type": "string"
@@ -56984,7 +56984,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                  "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -57020,7 +57020,7 @@
                                                           "quick",
                                                           "strong"
                                                         ],
-                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                       },
                                                       "model": {
                                                         "type": "string"
@@ -58478,7 +58478,7 @@
                                               "properties": {
                                                 "mode": {
                                                   "type": "string",
-                                                  "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                  "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                 },
                                                 "verdict": {
                                                   "type": "string",
@@ -58514,7 +58514,7 @@
                                                           "quick",
                                                           "strong"
                                                         ],
-                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                        "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                       },
                                                       "model": {
                                                         "type": "string"
@@ -59358,7 +59358,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                        "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -59394,7 +59394,7 @@
                                                                 "quick",
                                                                 "strong"
                                                               ],
-                                                              "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                              "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                             },
                                                             "model": {
                                                               "type": "string"
@@ -65413,7 +65413,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                        "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -65449,7 +65449,7 @@
                                                                 "quick",
                                                                 "strong"
                                                               ],
-                                                              "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                              "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                             },
                                                             "model": {
                                                               "type": "string"
@@ -65914,7 +65914,7 @@
                                   "raised"
                                 ],
                                 "additionalProperties": false,
-                                "description": "An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research; \"Research deeper\" still runs on it. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself"
+                                "description": "An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself"
                               },
                               {
                                 "type": "null"
@@ -66162,154 +66162,6 @@
                   },
                   "required": [
                     "finding"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/findings/possible/{id}/research": {
-      "post": {
-        "operationId": "findings_post_findings_possible_id_research",
-        "summary": "Research deeper: the customer's AI researches the release line of this possible CVE again now with its strong profile (the research job's second profile; the first when there is none), queued in front of the research worker (never twice for a line queued or being researched); the answer replaces the line's reading. Costs tokens (GET /ai/config research_estimates.thorough), never money. 409 ai_unavailable; 404 not_found when the CVE cannot be researched",
-        "tags": [
-          "findings"
-        ],
-        "x-stories": [
-          "S-MIT-1",
-          "S-AI-6"
-        ],
-        "x-min-role": "operator",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 96
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "running": {
-                      "type": "boolean"
-                    },
-                    "total": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "done": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "lines_total": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "Release lines of the possible CVEs the AI may research"
-                    },
-                    "lines_done": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "Of them, the lines with an answer, read by an earlier run or by this one; a pass that stopped leaves the rest to the next one"
-                    },
-                    "advisory": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "Decided by the box from a vendor's advisory, no AI"
-                    },
-                    "proposals": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "AI proposals made"
-                    },
-                    "readings": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "AI readings of a vendor's statement stored, one per release line"
-                    },
-                    "undecided": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "failed": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991,
-                      "description": "Not checked: a page or AI call failed; the next check asks again"
-                    },
-                    "stopped": {
-                      "description": "Why the check stopped before the end (the AI unavailable, the budget reached)",
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "by": {
-                      "type": "string"
-                    },
-                    "started_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                    },
-                    "finished_at": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "date-time",
-                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    }
-                  },
-                  "required": [
-                    "running",
-                    "total",
-                    "done",
-                    "lines_total",
-                    "lines_done",
-                    "advisory",
-                    "proposals",
-                    "readings",
-                    "undecided",
-                    "failed",
-                    "stopped",
-                    "by",
-                    "started_at",
-                    "finished_at"
                   ],
                   "additionalProperties": false
                 }
@@ -67819,7 +67671,7 @@
                                                     "properties": {
                                                       "mode": {
                                                         "type": "string",
-                                                        "description": "economy, balanced, thorough, or deeper (a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
+                                                        "description": "economy, balanced, thorough, or deeper (kept on older records: a person asked the strong layer); community: read from the shared research feed of other boxes, labelled \"From the community\""
                                                       },
                                                       "verdict": {
                                                         "type": "string",
@@ -67855,7 +67707,7 @@
                                                                 "quick",
                                                                 "strong"
                                                               ],
-                                                              "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode and for Research deeper)"
+                                                              "description": "quick: the research job's first profile; strong: its second profile, which the quick answer escalated to (or the only layer in thorough mode)"
                                                             },
                                                             "model": {
                                                               "type": "string"
@@ -68320,7 +68172,7 @@
                                   "raised"
                                 ],
                                 "additionalProperties": false,
-                                "description": "An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research; \"Research deeper\" still runs on it. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself"
+                                "description": "An update the line already needs covers this CVE: it is on no exploited list, no exploitation signal of any age names it, and no range it states for the line holds the target, so it is grouped under that action instead of being checked one by one. It stays undecided (never closed or proved not affected) and is not researched by the automatic AI research. Once the anchor closes (the version moved, a person handled it) it is an ordinary possible CVE again and research resumes by itself"
                               },
                               {
                                 "type": "null"

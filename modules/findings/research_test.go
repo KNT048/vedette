@@ -799,6 +799,42 @@ func TestResearch_TheLinesOfOneCVEShareItsWebResearch(t *testing.T) {
 	}
 }
 
+// Research version 5 never loses a decided answer: a version-4 web research of an old CVE that decided (a not-affected proposal on the
+// vendor's quote the box found) is kept as it is, its version moved on with no call.
+func TestResearch_AnOldCVEsDecidedWebAnswerSurvivesVersion5(t *testing.T) {
+	t.Parallel()
+	e, fc := quillWorld(t, "115.12.0")
+	rec := fc.records[cveQuill]
+	rec.Published = e.svc.now().AddDate(-3, 0, 0)
+	fc.records[cveQuill] = rec
+	fc.budget.OldBefore = e.svc.now().AddDate(-2, 0, 0)
+	decided := quillResearch(StatementNotAffected, QuoteTool, "the 115 line is fixed in Quillfeather Mail 115.12", quillSAText)
+	decided.Fallback = true
+	fc.answers = map[string]ResearchAnswer{cveQuill + "|115.12.0": decided}
+	runCheck(t, e)
+	if it := quillItem(t, e); it.State != PossibleProposal || it.Check == nil || it.Check.Verdict != VerdictNotAffected {
+		t.Fatalf("item %+v: want a not-affected proposal", it)
+	}
+	if err := e.db.Write(t.Context(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(t.Context(), `UPDATE fnd_line_research SET detail = json_set(detail, '$.reader', 4)`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	fc.answers = nil // a call now would answer unsure
+	runCheck(t, e)
+	runCheck(t, e)
+	if len(fc.research) != 1 {
+		t.Errorf("%d researches: a decided answer was researched again", len(fc.research))
+	}
+	if it := quillItem(t, e); it.State != PossibleProposal || it.Check == nil || it.Check.Verdict != VerdictNotAffected {
+		t.Errorf("item %+v: the not-affected proposal was lost", it)
+	}
+	if n := e.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.reader') = 4`); n != 0 {
+		t.Errorf("%d researches still of version 4", n)
+	}
+}
+
 // Research version 5: a CVE published before the AI setting's day (more than 24 months ago, ReadBudget.OldBefore) is researched from
 // the box's own data only. A line of such a CVE whose earlier research went to the web and still stands as a possible CVE is researched
 // once more under that rule, with the CVE's publication day in the request; the same line of a recent CVE, or with the setting off, is

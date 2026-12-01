@@ -69,7 +69,10 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
         <div className="mt-4 flex items-start gap-3">
           <Switch id="ai-research-old" checked={oldBoxOnly} onCheckedChange={setOldBoxOnly} disabled={!admin} />
           <div className="grid gap-0.5">
-            <Label htmlFor="ai-research-old">{t('settings.research.oldBoxOnly')}</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="ai-research-old">{t('settings.research.oldBoxOnly')}</Label>
+              <InfoTip topic={t('settings.research.oldBoxOnly')}>{t('settings.research.oldBoxOnlyInfo')}</InfoTip>
+            </div>
             <p className="text-meta text-muted">{t('settings.research.oldBoxOnlyHint')}</p>
           </div>
         </div>

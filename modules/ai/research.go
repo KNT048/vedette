@@ -367,7 +367,7 @@ func (s *Service) Research(ctx context.Context, actor string, req ResearchReques
 		mode = "deeper"
 	}
 	ans := ResearchAnswer{Mode: mode}
-	if before := s.ResearchBoxOnlyBefore(); !before.IsZero() && !req.Published.IsZero() && req.Published.Before(before) {
+	if before, at := s.ResearchBoxOnlyBefore(), publishedOrIDYear(req.CVE, req.Published); !before.IsZero() && !at.IsZero() && at.Before(before) {
 		req.boxOnly = true
 		ans.Note = "The CVE was published more than 24 months ago, so it was researched from the box's own data only, with no web search or fetch (Settings, AI assistant)."
 	}
@@ -1089,6 +1089,19 @@ func (s *Service) autoResearchAllowed(ctx context.Context) error {
 // the lines of such CVEs took 5.50M of 7.95M research tokens, 5.22M of it through the web (old advisory pages of 200,000 to 450,000
 // tokens a call), for one decision the box's data could not give.
 const researchOldMonths = 24
+
+// publishedOrIDYear is the day a CVE was published, or, when it is not known, the end of the year its id names (CVE-2015-2590: the end
+// of 2015), so an id whose year ended before the old-CVE day counts as old; zero when neither is known.
+func publishedOrIDYear(cve string, published time.Time) time.Time {
+	if !published.IsZero() {
+		return published
+	}
+	var y int
+	if _, err := fmt.Sscanf(cve, "CVE-%d-", &y); err != nil || y < 1999 {
+		return time.Time{}
+	}
+	return time.Date(y+1, 1, 1, 0, 0, 0, 0, time.UTC)
+}
 
 // ResearchBoxOnlyBefore is the publication day before which a CVE is researched from the box's own digest and excerpts only, with no
 // web tools; zero when the setting lets every CVE use them.

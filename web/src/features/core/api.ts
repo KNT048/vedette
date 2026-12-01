@@ -17,7 +17,7 @@ const qs = (q: Partial<AuditQuery> & { offset?: string; limit?: string }) => {
 }
 
 // ---- initial setup ----
-export const useSetupModules = () => useQuery({ queryKey: ['core', 'setup-modules'], queryFn: () => api.get<{ modules: SetupModule[]; install: InstallKind; lan: string | null }>('/core/setup/modules'), retry: false })
+export const useSetupModules = () => useQuery({ queryKey: ['core', 'setup-modules'], queryFn: () => api.get<{ modules: SetupModule[]; install: InstallKind; lan: string | null; community_relay: string }>('/core/setup/modules'), retry: false })
 export const useSetupStatus = () => useQuery({ queryKey: ['setup'], queryFn: () => api.get<SetupStatus>('/setup') })
 export function useSubmitSetup() {
   const qc = useQueryClient()

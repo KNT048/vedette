@@ -101,6 +101,7 @@ type relay struct {
 	srv    *httptest.Server
 	mu     sync.Mutex
 	bodies [][]byte
+	hosts  []string // the Host of each submission: which address the box sent to
 	status int
 }
 
@@ -115,6 +116,7 @@ func newRelay(t *testing.T) *relay {
 			return
 		}
 		r.bodies = append(r.bodies, b)
+		r.hosts = append(r.hosts, req.Host)
 		w.WriteHeader(r.status)
 		_, _ = w.Write([]byte(`{"accepted":1,"rejected":[]}`))
 	}))
@@ -172,17 +174,58 @@ func putPrivacy(t *testing.T, db *store.DB, value string) {
 
 const relayOn = `{"community_relay":"https://example.com"}`
 
-// No relay set (the shipped default): nothing is sent, whatever the switch says.
+// No relay address (none set, none built in: the test release): nothing is sent, whatever the switch says.
 func TestCommunity_NoRelayNothingIsSent(t *testing.T) {
 	t.Parallel()
 	for _, p := range []string{"", `{"community_share":true}`, `{"community_share":false,"community_relay":"https://example.com"}`} {
 		e := newCommunityEnv(t, p)
+		e.m.ExportSetBuiltInRelay("") // a release with no relay built in
 		if err := e.m.Share(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		if len(e.relay.bodies) != 0 || len(e.src.since) != 0 {
 			t.Errorf("privacy %s: %d submissions", p, len(e.relay.bodies))
 		}
+	}
+}
+
+// Where sharing sends: the address an administrator set, else the one built into the release; nothing without either or with the
+// switch off. A box set up before a release with a built-in address (no privacy row, or only its switch) follows its own switch.
+func TestCommunity_TheRelayIsTheAdministratorsElseTheBuiltInOne(t *testing.T) {
+	t.Parallel()
+	const builtIn = "https://relay.example.net"
+	for _, c := range []struct {
+		name, privacy, builtIn, want string // want: the Host sent to, "" nothing sent
+	}{
+		{"upgraded box, sharing on by default", "", builtIn, "relay.example.net"},
+		{"sharing on", `{"community_share":true}`, builtIn, "relay.example.net"},
+		{"sharing off stays off", `{"community_share":false}`, builtIn, ""},
+		{"no built-in address", "", "", ""},
+		{"no built-in address, sharing on", `{"community_share":true}`, "", ""},
+		{"the administrator's address wins", `{"community_relay":"https://relay.example.org"}`, builtIn, "relay.example.org"},
+		{"the administrator's address without a built-in one", `{"community_relay":"https://relay.example.org"}`, "", "relay.example.org"},
+		{"off with the administrator's address", `{"community_share":false,"community_relay":"https://relay.example.org"}`, builtIn, ""},
+		{"a stored address that is not valid never falls back", `{"community_relay":"http://relay.example.org"}`, builtIn, ""},
+	} {
+		e := newCommunityEnv(t, c.privacy)
+		e.m.ExportSetBuiltInRelay(c.builtIn)
+		if err := e.m.Share(t.Context()); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		switch {
+		case c.want == "" && len(e.relay.hosts) != 0:
+			t.Errorf("%s: sent to %v, want nothing sent", c.name, e.relay.hosts)
+		case c.want != "" && (len(e.relay.hosts) != 1 || e.relay.hosts[0] != c.want):
+			t.Errorf("%s: sent to %v, want %s", c.name, e.relay.hosts, c.want)
+		}
+	}
+}
+
+// The built-in address is in RelayURL's canonical form, as the share run and the Privacy page read it.
+func TestCommunity_TheBuiltInRelayIsCanonical(t *testing.T) {
+	t.Parallel()
+	if got, ok := core.RelayURL(core.DefaultRelayURL); !ok || got != core.DefaultRelayURL {
+		t.Fatalf("RelayURL(DefaultRelayURL %q) = %q, %v", core.DefaultRelayURL, got, ok)
 	}
 }
 
@@ -515,8 +558,12 @@ func TestCommunity_PrivacyPatchSetsTheRelayAndTheSwitches(t *testing.T) {
 	admin := w.setupAdmin()
 	g := admin.get("/core/privacy")
 	c, _ := g.JSON["community"].(map[string]any)
-	if c["relay_url"] != "" || c["share"] != true || c["feed"] != true || c["last_submission"] != nil || c["example"] == nil {
+	if c["relay_url"] != core.DefaultRelayURL || c["relay_default"] != true || c["relay_builtin"] != core.DefaultRelayURL || c["share"] != true ||
+		c["feed"] != true || c["last_submission"] != nil || c["example"] == nil {
 		t.Fatalf("default community = %s", g.Raw)
+	}
+	if m := admin.get("/core/setup/modules"); m.JSON["community_relay"] != core.DefaultRelayURL {
+		t.Errorf("setup modules = %s, want the built-in relay address", m.Raw)
 	}
 	for _, bad := range []string{"http://relay.example.org", "https://10.0.0.5", "https://relay.local", "https://relay.example.org?k=v"} {
 		wantStatus(t, admin.patch("/core/privacy", map[string]any{"community_relay_url": bad}), 400, core.CodeRelayURL)
@@ -524,7 +571,7 @@ func TestCommunity_PrivacyPatchSetsTheRelayAndTheSwitches(t *testing.T) {
 	r := admin.patch("/core/privacy", map[string]any{"community_relay_url": "https://Relay.Example.org/", "community_share": false, "community_feed": false})
 	wantOK(t, r, 200)
 	c, _ = r.JSON["community"].(map[string]any)
-	if c["relay_url"] != "https://relay.example.org" || c["share"] != false || c["feed"] != false {
+	if c["relay_url"] != "https://relay.example.org" || c["relay_default"] != false || c["share"] != false || c["feed"] != false {
 		t.Fatalf("after PATCH = %s", r.Raw)
 	}
 	for _, a := range []string{"privacy.community_relay", "privacy.community_share", "privacy.community_feed"} {

@@ -36000,6 +36000,14 @@ func (s *CoreGetCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 		s.NextDue.Encode(e, json.EncodeDateTime)
 	}
 	{
+		e.FieldStart("relay_builtin")
+		e.Str(s.RelayBuiltin)
+	}
+	{
+		e.FieldStart("relay_default")
+		e.Bool(s.RelayDefault)
+	}
+	{
 		e.FieldStart("relay_url")
 		e.Str(s.RelayURL)
 	}
@@ -36009,14 +36017,16 @@ func (s *CoreGetCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCorePrivacyOKCommunity = [7]string{
+var jsonFieldsNameOfCoreGetCorePrivacyOKCommunity = [9]string{
 	0: "example",
 	1: "feed",
 	2: "last_feed",
 	3: "last_submission",
 	4: "next_due",
-	5: "relay_url",
-	6: "share",
+	5: "relay_builtin",
+	6: "relay_default",
+	7: "relay_url",
+	8: "share",
 }
 
 // Decode decodes CoreGetCorePrivacyOKCommunity from json.
@@ -36024,7 +36034,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CoreGetCorePrivacyOKCommunity to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -36080,8 +36090,32 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"next_due\"")
 			}
-		case "relay_url":
+		case "relay_builtin":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.RelayBuiltin = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"relay_builtin\"")
+			}
+		case "relay_default":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.RelayDefault = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"relay_default\"")
+			}
+		case "relay_url":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.RelayURL = string(v)
@@ -36093,7 +36127,7 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_url\"")
 			}
 		case "share":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Bool()
 				s.Share = bool(v)
@@ -36113,8 +36147,9 @@ func (s *CoreGetCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -37035,6 +37070,10 @@ func (s *CoreGetCoreSetupModulesOK) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CoreGetCoreSetupModulesOK) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("community_relay")
+		e.Str(s.CommunityRelay)
+	}
+	{
 		e.FieldStart("install")
 		s.Install.Encode(e)
 	}
@@ -37052,10 +37091,11 @@ func (s *CoreGetCoreSetupModulesOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCoreGetCoreSetupModulesOK = [3]string{
-	0: "install",
-	1: "lan",
-	2: "modules",
+var jsonFieldsNameOfCoreGetCoreSetupModulesOK = [4]string{
+	0: "community_relay",
+	1: "install",
+	2: "lan",
+	3: "modules",
 }
 
 // Decode decodes CoreGetCoreSetupModulesOK from json.
@@ -37067,8 +37107,20 @@ func (s *CoreGetCoreSetupModulesOK) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "install":
+		case "community_relay":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.CommunityRelay = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"community_relay\"")
+			}
+		case "install":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Install.Decode(d); err != nil {
 					return err
@@ -37078,7 +37130,7 @@ func (s *CoreGetCoreSetupModulesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"install\"")
 			}
 		case "lan":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Lan.Decode(d); err != nil {
 					return err
@@ -37088,7 +37140,7 @@ func (s *CoreGetCoreSetupModulesOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"lan\"")
 			}
 		case "modules":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				s.Modules = make([]CoreGetCoreSetupModulesOKModulesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -37115,7 +37167,7 @@ func (s *CoreGetCoreSetupModulesOK) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -45251,6 +45303,14 @@ func (s *CorePatchCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 		s.NextDue.Encode(e, json.EncodeDateTime)
 	}
 	{
+		e.FieldStart("relay_builtin")
+		e.Str(s.RelayBuiltin)
+	}
+	{
+		e.FieldStart("relay_default")
+		e.Bool(s.RelayDefault)
+	}
+	{
 		e.FieldStart("relay_url")
 		e.Str(s.RelayURL)
 	}
@@ -45260,14 +45320,16 @@ func (s *CorePatchCorePrivacyOKCommunity) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCorePatchCorePrivacyOKCommunity = [7]string{
+var jsonFieldsNameOfCorePatchCorePrivacyOKCommunity = [9]string{
 	0: "example",
 	1: "feed",
 	2: "last_feed",
 	3: "last_submission",
 	4: "next_due",
-	5: "relay_url",
-	6: "share",
+	5: "relay_builtin",
+	6: "relay_default",
+	7: "relay_url",
+	8: "share",
 }
 
 // Decode decodes CorePatchCorePrivacyOKCommunity from json.
@@ -45275,7 +45337,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode CorePatchCorePrivacyOKCommunity to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -45331,8 +45393,32 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"next_due\"")
 			}
-		case "relay_url":
+		case "relay_builtin":
 			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.RelayBuiltin = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"relay_builtin\"")
+			}
+		case "relay_default":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.RelayDefault = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"relay_default\"")
+			}
+		case "relay_url":
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := d.Str()
 				s.RelayURL = string(v)
@@ -45344,7 +45430,7 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"relay_url\"")
 			}
 		case "share":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := d.Bool()
 				s.Share = bool(v)
@@ -45364,8 +45450,9 @@ func (s *CorePatchCorePrivacyOKCommunity) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111111,
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

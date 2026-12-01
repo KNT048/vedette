@@ -38,7 +38,7 @@ const TERMS_REFUSED = 'Read the terms of use and tick that you agree to them bef
 
 const setupHandlers = [
   // Public, only id/tier/dependencies (it does not reveal which modules are on) so the bundle step can draw the list.
-  http.get(`${API}/core/setup/modules`, () => HttpResponse.json({ modules: modulesStore.get().map(({ id, tier, depends }) => ({ id, tier, depends, available: moduleAvailable(id) })), install: installStore.get().kind, lan: installStore.get().kind === 'appliance' && !orgStore.get().setup_complete ? '192.168.10.0/24' : null })),
+  http.get(`${API}/core/setup/modules`, () => HttpResponse.json({ modules: modulesStore.get().map(({ id, tier, depends }) => ({ id, tier, depends, available: moduleAvailable(id) })), install: installStore.get().kind, lan: installStore.get().kind === 'appliance' && !orgStore.get().setup_complete ? '192.168.10.0/24' : null, community_relay: builtInRelayStore.get().url })),
 
   // Restore from a backup file on a new box. Mock: any gzip file is a backup of the sample organization, a key is any
   // 32 bytes, a password-protected file carries the key (as one the box downloaded does), and the restore puts the sample
@@ -659,6 +659,8 @@ const updStore = collection<{ channel: UpdateChannel; mode: 'auto' | 'manual'; c
 type PrivacyStore = { install_id: string; telemetry: boolean; last_sent: string | null; update_check: boolean; community_share?: boolean; community_feed?: boolean; community_relay?: string }
 const privacyStore = collection<PrivacyStore>('core_privacy', () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: daysAgo(0, 0.7), update_check: true }),
   () => ({ install_id: `ins-${hex(8)}`, telemetry: false, last_sent: null, update_check: true }))
+/** The relay address built into the release (the backend's core.DefaultRelayURL): none ships yet. Tests set one to see a release with it. */
+export const builtInRelayStore = collection<{ url: string }>('core_builtin_relay', () => ({ url: 'https://vedette-feed-relay.vedette-feed.workers.dev' }))
 
 const ADVISORIES: Omit<Advisory, 'status'>[] = [
   { id: 'VSA-2026-003', title: 'Receiving an oversized syslog packet can stop the log receiver', severity: 'high', published: '2026-11-03', fixed_in: '0.9.4', summary: 'Someone on the same network sends an unusually long UDP 514 packet and the log receiver process stops. No data can be read. Update to 0.9.4, or only allow the IPs of your log-sending devices.' },
@@ -976,10 +978,14 @@ function telemetryPayload() {
   }
 }
 
+// Where sharing sends: the administrator's address, else the built-in one (the backend's relayOf).
+const effectiveRelay = (p: PrivacyStore) => p.community_relay || builtInRelayStore.get().url
+
 function communityView(p: PrivacyStore) {
-  const relay = p.community_relay ?? ''
+  const relay = effectiveRelay(p)
+  const builtin = builtInRelayStore.get().url
   return {
-    share: p.community_share ?? true, feed: p.community_feed ?? true, relay_url: relay,
+    share: p.community_share ?? true, feed: p.community_feed ?? true, relay_url: relay, relay_default: !p.community_relay, relay_builtin: builtin,
     last_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 12, questions: 3, accepted: 14, rejected: 1, message: null } : null,
     next_due: relay ? daysAgo(-1, 0.4) : null,
     last_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 1840, matched: 6, error: null },
@@ -1010,8 +1016,8 @@ function privacyView() {
     { id: 14, state: isOn('agent-intake') && peek<unknown>('intake_wazuh') ? 'on' : 'off', control: 'reason' },
     // On only while Greenbone is enabled in External exposure (the exposure mock keeps the switch)
     { id: 16, state: peek<{ enabled?: boolean }>('exp_greenbone')?.enabled ? 'on' : 'off', control: 'reason' },
-    // Shared research: sending needs a relay address (none ships), receiving its own switch; both only while findings is on
-    { id: 17, state: isOn('findings') && ((share && !!p.community_relay) || feed) ? 'on' : 'off', control: 'switch' },
+    // Shared research: sending needs a relay address (an administrator's, else the built-in one), receiving its own switch; both only while findings is on
+    { id: 17, state: isOn('findings') && ((share && !!effectiveRelay(p)) || feed) ? 'on' : 'off', control: 'switch' },
   ]
   return { flows, telemetry: { enabled: p.telemetry, last_sent: p.last_sent, payload: telemetryPayload() }, update_check: p.update_check, community: communityView(p) }
 }

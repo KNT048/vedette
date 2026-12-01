@@ -295,11 +295,11 @@ func olderLine(a Asset, s Software, in swInfo, v Vuln) (string, []versionscheme.
 	if len(v.Schemed) == 0 {
 		return "", nil
 	}
-	scheme, spans, _, _ := schemedSpans(a, s, in, v)
+	scheme, spans, _, p := schemedSpans(a, s, in, v)
 	if scheme == nil || len(spans) == 0 {
 		return "", nil
 	}
-	installed, ok := scheme.Installed(in.ver, statedBuild(s))
+	installed, ok := scheme.Installed(p.Canonical(in.ver), statedBuild(s))
 	if !ok || installed.LineStart || namesLine(spans, installed) {
 		return "", nil
 	}
@@ -577,7 +577,7 @@ func schemeReads(s Software, in swInfo) bool {
 	if !ok {
 		return false
 	}
-	_, ok = sc.Installed(in.ver, statedBuild(s))
+	_, ok = sc.Installed(p.Canonical(in.ver), statedBuild(s)) // after the product's version_map: Windows' "8.0.4910.10" is 8u491
 	return ok
 }
 

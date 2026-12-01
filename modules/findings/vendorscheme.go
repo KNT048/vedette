@@ -143,15 +143,6 @@ func vendorRows(a Asset, s Software, in swInfo, v Vuln) (*versionscheme.Scheme, 
 	return scheme, spans, origin, p, st
 }
 
-// javaOneRelease says a Java version names one release of a train: an update of Java 8 or earlier ("1.8.0_411"), or a version of three
-// numbers from Java 9 on ("17.0.11"); "11.0" or "1.8.0" names only the train.
-func javaOneRelease(ver string) bool {
-	if strings.HasPrefix(ver, "1.") {
-		return strings.Contains(ver, "_")
-	}
-	return strings.Count(ver, ".") >= 2
-}
-
 // oracleNamed says an NVD row of v names Oracle's Java SE (cpe:2.3:a:oracle:jdk or jre), read without parsing the whole name.
 func oracleNamed(v Vuln) bool {
 	return slices.ContainsFunc(v.Affected, func(af Affected) bool {
@@ -160,37 +151,51 @@ func oracleNamed(v Vuln) bool {
 }
 
 // oracleTrains reads Oracle's way of stating Java SE's affected versions: its critical patch update lists the newest affected release
-// of each supported train ("Oracle Java SE: 8u411, 17.0.11, 21.0.3"), which NVD writes as exact versions
-// (cpe:2.3:a:oracle:jdk:17.0.11, cpe:2.3:a:oracle:jre:1.8.0:update411). Every earlier release of a listed train is affected too, so
-// each listed release is the span from the start of its train to it, included; a train Oracle does not list is not read here. The
-// spans only ever say "affected" (statements.listedOnly): NVD's exact rows do not say a later release of the train is not affected.
-func oracleTrains(v Vuln) []versionscheme.Span {
-	var out []versionscheme.Span
+// of each supported train ("Oracle Java SE: 8u411, 17.0.11, 21.0.3"; before 2016 "Java SE 7 Update 21 and earlier"), which NVD writes
+// as exact versions (cpe:2.3:a:oracle:jdk:17.0.11, cpe:2.3:a:oracle:jre:1.8.0:update411, read by the Java scheme's CPERelease). Every
+// earlier release of a listed train is affected too, so the newest listed release of each train is the span from the start of its
+// train to it, included (an older one listed beside it, Java SE Embedded's 8u33 beside 8u45, is inside that span); a train Oracle
+// does not list is not read here, nor a range, a row of a whole train ("1.8.0:*") or a row that does not read. The spans only ever say
+// "affected" (statements.listedOnly): NVD's exact rows do not say a later release of the train is not affected (NVD's list can also
+// stop before the newest release Oracle states).
+func oracleTrains(v Vuln) (spans []versionscheme.Span) {
+	newest := map[string]versionscheme.Version{}
+	var trains []string
 	for _, af := range v.Affected {
-		if !af.Range.IsZero() {
-			continue
-		}
 		c, err := af.cpe()
 		if err != nil {
 			continue
 		}
 		vn, okV := c.Vendor.Literal()
 		pn, okP := c.Product.Literal()
-		ver, okVer := c.Version.Literal()
-		if !okV || !okP || !okVer || productid.Norm(vn) != "oracle" || pn != "jdk" && pn != "jre" {
+		if !okV || !okP || productid.Norm(vn) != "oracle" || pn != "jdk" && pn != "jre" {
 			continue
 		}
-		if upd, ok := c.Update.Literal(); ok && strings.HasPrefix(upd, "update") && strings.HasPrefix(ver, "1.") {
-			ver += "_" + strings.TrimPrefix(strings.TrimPrefix(upd, "update_"), "update")
+		ver, okVer := c.Version.Literal()
+		upd := "*"
+		switch {
+		case c.Update.Kind == NA:
+			upd = "-"
+		case c.Update.Kind != Any:
+			upd, _ = c.Update.Literal()
 		}
-		end, ok := versionscheme.Java.Parse(ver)
-		if !ok || end.LineStart || !javaOneRelease(ver) {
-			continue // "11.0" names the train, not its newest affected release
+		end, ok := versionscheme.Java.CPERelease(ver, upd)
+		if !af.Range.IsZero() || !okVer || !ok {
+			continue // a range, a whole train ("11.0", "1.8.0:*") or a row that does not read: not one release
 		}
-		start := versionscheme.Version{Line: end.Line, Variant: end.Variant, LineStart: true, Train: end.Train, Label: end.Train, Display: end.Train}
-		out = append(out, versionscheme.Span{Start: &start, End: &end, EndIncl: true})
+		if n, seen := newest[end.Train]; !seen {
+			trains = append(trains, end.Train)
+			newest[end.Train] = end
+		} else if d, ok := versionscheme.Compare(end, n); ok && d > 0 {
+			newest[end.Train] = end
+		}
 	}
-	return out
+	for _, t := range trains {
+		end := newest[t]
+		start := versionscheme.Version{Line: end.Line, Variant: end.Variant, LineStart: true, Train: end.Train, Label: end.Train, Display: end.Train}
+		spans = append(spans, versionscheme.Span{Start: &start, End: &end, EndIncl: true})
+	}
+	return spans
 }
 
 func cmpOr(a, b string) string {
@@ -213,7 +218,7 @@ func schemeJudge(a Asset, s Software, in swInfo, v Vuln) (schemeRead, bool) {
 	if read == nil {
 		return schemeRead{}, false
 	}
-	installed, ok := read.Installed(in.ver, statedBuild(s))
+	installed, ok := read.Installed(p.Canonical(in.ver), statedBuild(s))
 	if !ok {
 		return schemeRead{}, false
 	}

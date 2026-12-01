@@ -113,43 +113,83 @@ var (
 var Java = register(&Scheme{
 	Name:  "java",
 	About: "Java SE: train = the feature release (8, 17), place = the update (1.8.0_491, 8u491, 17.0.10)",
-	parse: func(s string) (Version, bool) {
-		mk := func(feature int, place []int) (Version, bool) {
-			line := []int{feature}
-			return Version{Line: line, Build: place, Train: strconv.Itoa(feature), Label: s, Display: s}, true
-		}
-		if len(s) == 1 && s[0] >= '1' && s[0] <= '8' { // "8": the line, as a range's lower bound
-			line := []int{atoi(s)}
-			return Version{Line: line, LineStart: true, Train: s, Label: s, Display: s}, true
-		}
-		withPatch := func(v Version, ok bool, b string) (Version, bool) { // the build after the update ("-b33"): a patch build
-			if b != "" {
-				v.Patch = atoi(b)
-			}
-			return v, ok
-		}
-		if m := javaOld.FindStringSubmatch(s); m != nil {
-			v, ok := mk(atoi(m[1]), []int{0, atoi(m[2])})
-			return withPatch(v, ok, m[3])
-		}
-		if m := javaU.FindStringSubmatch(s); m != nil {
-			v, ok := mk(atoi(m[1]), []int{0, atoi(m[2])})
-			return withPatch(v, ok, m[3])
-		}
-		if m := javaNew.FindStringSubmatch(s); m != nil && atoi(m[1]) >= 9 {
-			place := []int{0, 0}
-			if m[2] != "" {
-				n, ok := nums(strings.TrimPrefix(m[2], "."))
-				if !ok {
-					return Version{}, false
-				}
-				place = n
-			}
-			return mk(atoi(m[1]), place)
-		}
-		return Version{}, false
-	},
+	parse: javaParse,
+	cpe:   javaCPE,
 })
+
+// javaParse reads a Java SE release as Oracle and the OpenJDK builds write it: "1.8.0_491" (with "-b10" for the build), "8u491",
+// "17.0.10" (with "+7"), or "8" for the start of a train.
+func javaParse(s string) (Version, bool) {
+	mk := func(feature int, place []int) (Version, bool) {
+		line := []int{feature}
+		return Version{Line: line, Build: place, Train: strconv.Itoa(feature), Label: s, Display: s}, true
+	}
+	if len(s) == 1 && s[0] >= '1' && s[0] <= '8' { // "8": the line, as a range's lower bound
+		line := []int{atoi(s)}
+		return Version{Line: line, LineStart: true, Train: s, Label: s, Display: s}, true
+	}
+	withPatch := func(v Version, ok bool, b string) (Version, bool) { // the build after the update ("-b33"): a patch build
+		if b != "" {
+			v.Patch = atoi(b)
+		}
+		return v, ok
+	}
+	if m := javaOld.FindStringSubmatch(s); m != nil {
+		v, ok := mk(atoi(m[1]), []int{0, atoi(m[2])})
+		return withPatch(v, ok, m[3])
+	}
+	if m := javaU.FindStringSubmatch(s); m != nil {
+		v, ok := mk(atoi(m[1]), []int{0, atoi(m[2])})
+		return withPatch(v, ok, m[3])
+	}
+	if m := javaNew.FindStringSubmatch(s); m != nil && atoi(m[1]) >= 9 {
+		place := []int{0, 0}
+		if m[2] != "" {
+			n, ok := nums(strings.TrimPrefix(m[2], "."))
+			if !ok {
+				return Version{}, false
+			}
+			place = n
+		}
+		return mk(atoi(m[1]), place)
+	}
+	return Version{}, false
+}
+
+// NVD names a Java SE 8-or-earlier release by the train in the CPE's version ("1.8.0", sometimes "1.8") and the update in its update
+// field ("update45", "update_45"; "update471_b50" is Oracle's patch build 8u471b50; "-" is the train's first release, update 0), or by
+// the whole release in the version ("1.8.0_202"); from Java 9 on the version is the release ("11.0.31"). Oracle's own notation is
+// "1.8.0_<update>-b<build>" (java -version; ordered by update, https://www.oracle.com/java/technologies/javase/versioning-naming.html).
+var (
+	javaCPETrain  = regexp.MustCompile(`^1\.([1-8])(?:\.0)?$`)
+	javaCPEUpdate = regexp.MustCompile(`^update_?([0-9]{1,4})(?:_b([0-9]{1,3}))?$`)
+)
+
+// javaCPE is the Java scheme's CPERelease: the train and update fields as one release, or the release the version alone names.
+func javaCPE(version, update string) (Version, bool) {
+	if m := javaCPETrain.FindStringSubmatch(version); m != nil {
+		rel := "1." + m[1] + ".0"
+		switch u := javaCPEUpdate.FindStringSubmatch(update); {
+		case update == "-":
+			rel += "_0" // the train's first release
+		case u != nil:
+			rel += "_" + u[1]
+			if u[2] != "" {
+				rel += "-b" + u[2]
+			}
+		default:
+			return Version{}, false // "*": every update of the train; another word: not read
+		}
+		return javaParse(rel)
+	}
+	if update != "*" && update != "" && update != "-" {
+		return Version{}, false // a release in the version and an update beside it: not a form NVD gives Java
+	}
+	if !strings.HasPrefix(version, "1.") && strings.Count(version, ".") < 2 {
+		return Version{}, false // "8", "11.0": a train, not a release
+	}
+	return javaParse(version)
+}
 
 // Junos OS. A release is "<line>R<n>" with an optional service release "-S<m>" and respin ".<k>" ("21.4R3-S5.4", "15.1R7.9"), or a
 // special release of a line "<line>X<n>-D<m>" ("15.1X49-D200"); Junos OS Evolved writes "-EVO" after it. Juniper's advisories and CVE

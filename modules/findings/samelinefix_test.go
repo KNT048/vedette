@@ -98,7 +98,8 @@ func TestSameLineFix_ProvedOnTheLineTheReleaseDataNames(t *testing.T) {
 
 // A pair every reading of the record decides "not affected" is proved only by a statement the readings rest on: the record's fix on the
 // version's own release train (a later release of the train carries it), or the systems the vendor's own record limits the product to.
-// A third party's record, read with NVD's agreeing rows, states no system the gate can read (NVD's configurations never state one).
+// A third party's record states no system the gate reads; beside it, NVD's own rows that all name another system than the device's
+// prove the pair for a CVE on no exploited list (the rows' platforms, rangeProofs), never for an exploited one.
 func TestEveryReading_ProvedOnlyByAStatedProof(t *testing.T) {
 	t.Parallel()
 	partial := func(rows ...Affected) Vuln {
@@ -124,12 +125,18 @@ func TestEveryReading_ProvedOnlyByAStatedProof(t *testing.T) {
 	if out != outNotAffected || d.State != GateNotAffected || d.By == nil || d.By.Kind != ProofOtherPlatform || d.By.Src.Format != FormatCVE5 {
 		t.Errorf("the vendor's record names another system: matcher %v, gate %s (%s), by %+v", out, d.State, d.Cause, d.By)
 	}
-	// a third party's record beside NVD's agreeing rows: the matcher still decides, the gate has no stated proof
+	// a third party's record beside NVD's agreeing rows: the gate reads NVD's rows, every one for Android, and the device's agent states
+	// Windows; on an exploited list they prove nothing
 	third := Affected{CPE: app + "android:*:*", Range: VersionRange{EndExcl: "7.0.4"}, AffectedOnly: true}
 	nvd := Affected{CPE: app + "android:*:*", Range: VersionRange{EndExcl: "7.0.4"}}
-	out, d = gateOf(t, onWindows, Vuln{CVE: "CVE-2099-0503", NVDAnswered: true, Published: uncNew, Affected: []Affected{nvd, third}})
-	if d.State == GateNotAffected {
-		t.Errorf("a third party's system with NVD's rows: matcher %v, gate closes by %+v", out, d.By)
+	both := Vuln{CVE: "CVE-2099-0503", NVDAnswered: true, Published: uncNew, Affected: []Affected{nvd, third}}
+	out, d = gateOf(t, onWindows, both)
+	if d.State != GateNotAffected || d.By.Kind != ProofOtherPlatform || d.By.Src.Format != FormatNVDCPE || d.By.Producer != prodRanges {
+		t.Errorf("a third party's system with NVD's rows: matcher %v, gate %s (%s) by %+v, want NVD's rows' platform", out, d.State, d.Cause, d.By)
+	}
+	both.Vendor, both.Product, both.Source = "Acme", "Widget Server", "cisa-kev"
+	if out, d = gateOf(t, onWindows, both); d.State == GateNotAffected {
+		t.Errorf("the same, exploited: matcher %v, gate closes by %+v", out, d.By)
 	}
 }
 

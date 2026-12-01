@@ -423,7 +423,14 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // an affected statement; a row's end is a fix (an excluded end) or a last affected release (an included end) on its line: the fix holds
 // up to the next row's start, and past the last row only when the rows are one line of releases (oneReleaseLine); a record that lists
 // every affected version (VendorList) states every other version not affected. A row of a product only the exploited list's key names
-// is a statement about that product, not about the line's. A row the reader lost blocks.
+// is a statement about that product, not about the line's. A row the reader lost blocks. A row of another release of the product than
+// the version's (rowOfAnotherRelease: "sql_server_2019" for a SQL Server 2017 build) states nothing about the line.
+//
+// When every row of NVD's that names the line pins a platform the device's agent reports the line is not on (platformApart: a build
+// for Android or iOS on a Windows PC, an x86 build where the line's name says 64-bit), and none was lost, NVD states the flaw only on
+// those platforms: a ProofOtherPlatform of NVD's format, scoped to every platform but the ones the rows pin. A row with no platform
+// ("*" or "-"), a host application's word, a platform the device may be on, or one only a person or a product's practice names keeps
+// it out. The gate refuses it for an exploited CVE (allowedProof).
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
@@ -436,6 +443,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		src ProofSource
 	}
 	var rows []row
+	var apart []ProductRef            // the products of the rows platformApart rules out, when every row is one
+	var apartOS, apartArch []string   // the platforms those rows pin
+	everyApart := f == FormatNVDCPE // NVD's rows only; a CVE record states its platforms itself
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
@@ -453,6 +463,17 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		own, byKey, _ := entryFor(c, in, key)
 		if !own && !byKey {
 			continue
+		}
+		if rowOfAnotherRelease(c, af.Range, in.ver) {
+			continue // a row of another release of the product: a statement about that release
+		}
+		if os, arch, ok := in.install.platformApart(c, in.cpe, in.hasCPE); ok && !af.Lost {
+			if ref := cpeProduct(c); !slices.ContainsFunc(apart, ref.same) {
+				apart = append(apart, ref)
+			}
+			apartOS, apartArch = append(apartOS, os...), append(apartArch, arch...)
+		} else {
+			everyApart = false
 		}
 		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue // a row of another edition, system or architecture: a statement about another build
@@ -564,7 +585,36 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	}
 	after, _ := lineAfterFix(in, v, key) // a release line first released after the fix: what a fix past the last row cannot reach
 	g.proofs = append(g.proofs, after...)
+	if everyApart && len(apart) > 0 {
+		slices.Sort(apartOS)
+		slices.Sort(apartArch)
+		pl := PlatformSet{OS: slices.Compact(apartOS), Arch: slices.Compact(apartArch), Except: true}
+		for _, ref := range apart {
+			g.proofs = append(g.proofs, Proof{Kind: ProofOtherPlatform, CVE: v.CVE, Says: SaysNotAffected, Producer: prodRanges,
+				Src:   ProofSource{Format: FormatNVDCPE, Publisher: cmp.Or(v.rangeOrigin(), RangeNVD)},
+				Scope: Scope{Product: ref, Origin: OriginSet{Upstream: true}, Versions: VersionSet{Every: true}, Platform: pl},
+				Note:  "Every NVD row for the product names another platform than the one the device's agent reports."})
+		}
+	}
 	return g
+}
+
+// rowOfAnotherRelease says the matcher's release rules (releaseRule) read NVD row c with range r as about another release of its
+// product than version ver: an Office edition or a SQL Server release ("sql_server_2019 before 15.0.2190.7" for a SQL Server 2017
+// build 14.0.x). Such a row states nothing about the version, whatever its range: neither that it is affected nor a fix.
+func rowOfAnotherRelease(c CPE, r VersionRange, ver string) bool {
+	exact := false
+	if r.IsZero() {
+		lit, ok := c.Version.Literal()
+		if c.Version.Kind != Value || !ok {
+			return false
+		}
+		r, exact = VersionRange{StartIncl: lit, EndIncl: lit}, true
+	} else if c.Version.Kind != Any {
+		return false
+	}
+	t, ok := releaseRule(c, r, exact, strings.TrimSpace(ver))
+	return ok && t == No
 }
 
 // sameLineFix is a not-affected proof of kind ProofFixedAt for a row's fix (its excluded end) and the installed version on one release
@@ -894,7 +944,7 @@ func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 		if err != nil || c.Part.Kind == NA {
 			continue
 		}
-		if mine, _, _ := entryFor(c, in, key); !mine {
+		if mine, _, _ := entryFor(c, in, key); !mine || rowOfAnotherRelease(c, af.Range, in.ver) {
 			continue
 		}
 		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
@@ -1062,6 +1112,9 @@ func installationOf(a Asset, s Software, in swInfo, gs []*gateShadow) Installati
 	}
 	if in.install.platformWhy != "" { // the system the device's own agent reports
 		out.Platform.OS = in.install.platform
+	}
+	if in.install.archReported { // the architecture the device's agent reports for the line (its name, a 32-bit system)
+		out.Platform.Arch = in.install.arch
 	}
 	for _, g := range gs {
 		out.Product = append(out.Product, g.products...)

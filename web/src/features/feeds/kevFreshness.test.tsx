@@ -95,6 +95,7 @@ describe('Home: how fresh the exploited list is', () => {
 
   it('never loaded and failing: the board\'s notice says why, when it last tried and how often', async () => {
     status({ state: 'never_loaded', error: 'cisa.gov answered HTTP 403', interval_hours: 1, checked_at: '2026-11-17T04:54:00Z', last_success: null }, '1970-01-01T00:00:00Z')
+    server.use(http.get('*/api/v1/feeds/hot', () => HttpResponse.json({ window: '7d', rows: [], latest: null }))) // an empty board is where the notice shows
     renderApp('/')
     expect((await screen.findAllByText(/The CISA list could not be fetched yet: cisa\.gov answered HTTP 403\. Last tried at 11:54; it is checked every hour\./, undefined, T)).length).toBeGreaterThan(0)
   })

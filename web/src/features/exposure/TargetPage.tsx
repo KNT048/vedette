@@ -11,7 +11,7 @@ import { Chip } from '@/components/common/StatusChip'
 import { ScheduleEditor } from '@/components/schedule/ScheduleEditor'
 import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
-import { isLive, useNode, useTree } from './api'
+import { isLive, useNode, useOutside, useTree } from './api'
 import { AnchorRedirect, ScrollToHash } from './anchors'
 import { CommitmentPanel } from './CommitmentPanel'
 import { InfoLine } from '@/components/common/InfoLine'
@@ -93,6 +93,8 @@ function TargetView({ node }: { node: TargetNode }) {
     : c.services > 0 ? t('target.title.services', { value: node.value, count: c.services })
     : node.last_scan ? t('target.title.clean', { value: node.value }) : t('target.title.ready', { value: node.value })
   const domain = node.kind === 'domain'
+  // The outside view tab shows only once Shodan has answered for this IP; with no answer there is nothing to read in it
+  const outside = useOutside(node.id, node.kind === 'ip').data
   const live = isLive(node.last_scan)
   return (
     <>
@@ -131,7 +133,7 @@ function TargetView({ node }: { node: TargetNode }) {
             <TermsPanel node={node} />
           </Section>
         </> },
-        ...(node.kind === 'ip' ? [{ id: 'outside', label: t('tabs.outsideView'), panel: <OutsidePanel node={node} /> }] : []),
+        ...(node.kind === 'ip' && outside ? [{ id: 'outside', label: t('tabs.outsideView'), panel: <OutsidePanel node={node} /> }] : []),
       ]} />
       {!operator ? <InfoLine className="mt-4 max-w-3xl text-meta text-muted" topic={t('target.accessTopic')} info={t('target.viewOnlyInfo')}>{t('target.viewOnly')}</InfoLine> : null}
       {flow.settingsOpen ? <DeepSettingsDialog node={node} open onOpenChange={flow.setSettingsOpen} /> : null}

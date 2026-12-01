@@ -489,7 +489,6 @@
     "col": {
       "target": "Target",
       "proof": "Ownership",
-      "scope": "Scope",
       "scan": "Last scan",
       "services": "Open services",
       "issues": "Open issues"

@@ -125,7 +125,7 @@ export function useSaveBoxIpSettings() {
 }
 
 /** Shodan's last answer about this IP of the box (null before the first check). Reading sends nothing. */
-export const useOutside = (id: string) => useQuery({ queryKey: ['exposure', 'outside', id], queryFn: () => api.get<OutsideView | null>(`/exposure/targets/${enc(id)}/outside`) })
+export const useOutside = (id: string, enabled = true) => useQuery({ enabled, queryKey: ['exposure', 'outside', id], queryFn: () => api.get<OutsideView | null>(`/exposure/targets/${enc(id)}/outside`) })
 /** Sends this IP of the box to Shodan InternetDB (admin). Only called after the person confirmed what is sent. */
 export function useCheckOutside() {
   const qc = useQueryClient()

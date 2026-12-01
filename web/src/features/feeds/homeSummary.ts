@@ -29,9 +29,6 @@ export const isFirstRun = (o: Overview) => knownDevices(o) <= 1 && o.open.findin
  *  but "3 open findings on 0 devices" next to its three findings was wrong). */
 export const affectedDevices = (o: Overview) => OPEN_FINDING_STATUSES.reduce((n, s) => n + o.devices.affected[s], 0)
 
-/** Devices whose most urgent finding is one attackers use: under attack here, or exploited in the wild (the box included). */
-export const exploitedDevices = (o: Overview) => o.devices.affected.under_attack + o.devices.affected.exploited
-
 export const SCANNING_KEY = ['scanning'] as const
 
 /** `GET /scanning` (#850): the scope ranges, the discovery engine's next window and the runs going on. The first-run step reads it to

@@ -1,7 +1,7 @@
 # Roadmap
 
-Work is tracked in GitHub issues. Issues labelled `v1` block the v1 release; ideas and work for later are labelled `post-v1`. Released
-changes are in [CHANGELOG.md](../CHANGELOG.md).
+This page states the v1 scope: who v1 is for, what makes it done, and which modules the interface offers. Released changes are in
+[CHANGELOG.md](../CHANGELOG.md).
 
 ## v1: who it is for
 
@@ -37,18 +37,7 @@ The groups below are what the web interface offers (`web/src/lib/v1.ts`). Every 
 |---|---|---|
 | v1 | core, host (`vedette-host`), feeds, inventory, sensor-active, sensor-passive, agent-intake, findings, mitigation, notify, exposure | Covered by the v1 promise: a defect that breaks one of the journeys above blocks the release |
 | Preview | scan, honeypot, logs, ids, ai, reports | Shipped, off by default and labelled "Preview" in the interface. A defect blocks v1 only when it is a security defect, loses data or breaks a journey above |
-| After v1 | response, mcp-server, auth-oidc, scan-credentialed | Not offered in the v1 interface; the code stays. A box that already has one turned on sees it read-only with the way to turn it off |
-
-## After v1
-
-The `post-v1` issues hold the work planned after the v1 tag. The larger items:
-
-- Offer the "After v1" modules again and recheck their stories ([#838](https://github.com/KNT048/vedette/issues/838)).
-- A review of every screen against "only the action by default, details one click away" ([#1066](https://github.com/KNT048/vedette/issues/1066)).
-- Scheduled backups ([#1068](https://github.com/KNT048/vedette/issues/1068)).
-- Agentless package reads over a read-only SSH login ([#971](https://github.com/KNT048/vedette/issues/971)), and an osquery agent for macOS ([#954](https://github.com/KNT048/vedette/issues/954)).
-- Linux package matching from OSV.dev for more distributions ([#963](https://github.com/KNT048/vedette/issues/963)), and Windows matching from Microsoft's update data ([#964](https://github.com/KNT048/vedette/issues/964)).
-- More confirmed mitigation packs for the exploited CVEs that boxes match ([#895](https://github.com/KNT048/vedette/issues/895)).
+| Hidden | response, mcp-server, auth-oidc, scan-credentialed | Not offered in the v1 interface; the code stays. A box that already has one turned on sees it read-only with the way to turn it off |
 
 ## Known risks
 

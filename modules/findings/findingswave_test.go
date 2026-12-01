@@ -25,18 +25,23 @@ func TestMatchAsset_AgentBuildIsADetection(t *testing.T) {
 	}
 }
 
-// What the CVE page asks. An agent's Ubuntu reading and a Junos switch's own statement rule the
-// Alpine-only CVE out; a scan-seen OpenSSH with no platform, a guessed OS and a CVE not on the list do not.
+// What the CVE page asks. Only the distribution's own fix proves a device not affected by the Alpine-only CVE (a release a person gave
+// on a device a person says runs Alpine 3.23, at that branch's fix). The platform list alone rules nothing out: an agent's Ubuntu reading
+// and a Junos switch's own statement name another system, and the device is asked about, so the page still lists it; a scan-seen
+// OpenSSH with no platform, a guessed OS and a CVE not on the list are not ruled out either.
 func TestPlatformRuledOut(t *testing.T) {
+	fixed := sshRow("10.2", "", "manual")
+	fixed.PkgVersion, fixed.ReportedSource = "10.2_p1-r1", "nmap"
 	for _, tc := range []struct {
 		name string
 		a    Asset
 		cve  string
 		want bool
 	}{
-		{"agent row, agent says Ubuntu", Asset{ID: "a", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{sshRow("9.6p1", "", "agent")}}, "CVE-2026-123158", true},
+		{"Alpine 3.23's fixed release", Asset{ID: "a", ManualOS: "Alpine Linux 3.23", Software: []Software{fixed}}, "CVE-2026-123158", true},
+		{"agent row, agent says Ubuntu", Asset{ID: "a", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{sshRow("9.6p1", "", "agent")}}, "CVE-2026-123158", false},
 		{"agent row, only a guessed OS", Asset{ID: "a", OS: "Ubuntu 24.04.3 LTS", Software: []Software{sshRow("9.6p1", "", "agent")}}, "CVE-2026-123158", false},
-		{"Junos switch, scan-seen OpenSSH", Asset{ID: "sw", StatedOS: "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9", SNMPOS: "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9", Software: []Software{sshRow("7.5", "", "nmap")}}, "CVE-2026-123158", true},
+		{"Junos switch, scan-seen OpenSSH", Asset{ID: "sw", StatedOS: "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9", SNMPOS: "Juniper Networks, Inc. ex4200-48t Ethernet Switch, kernel JUNOS 15.1R7.9", Software: []Software{sshRow("7.5", "", "nmap")}}, "CVE-2026-123158", false},
 		{"forged LLDP Junos on an Alpine box (review r1 #3)", Asset{ID: "sw", StatedOS: "JUNOS 15.1R7.9", Software: []Software{sshRow("10.2", "", "nmap")}}, "CVE-2026-123158", false},
 		{"firewall that says nothing", Asset{ID: "fw", Software: []Software{sshRow("10.2", "protocol 2.0", "nmap")}}, "CVE-2026-123158", false},
 		{"a CVE not on the list", Asset{ID: "a", AgentOS: "Ubuntu 24.04.3 LTS", Software: []Software{sshRow("9.6p1", "", "agent")}}, "CVE-2024-6387", false},

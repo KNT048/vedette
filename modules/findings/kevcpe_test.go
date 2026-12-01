@@ -229,11 +229,13 @@ func TestMatchAsset_910_NVDPathNeedsAFixAndTheRightProduct(t *testing.T) {
 		t.Errorf("Chromium Edge 120: %+v", m)
 	}
 
-	// M2: CVE-2025-2783 (Mojo) is Chrome on Windows only; NVD's stored row names Chrome on any OS.
+	// M2: CVE-2025-2783 (Mojo) is Chrome on Windows only; NVD's stored row names Chrome on any OS. Only the platform list says the
+	// first, so Chrome on macOS is asked about (no finding, never ruled out).
 	mojo := Vuln{CVE: "CVE-2025-2783", Vendor: "Google", Product: "Chromium Mojo", DateAdded: winDay("2025-03-27"), Published: winDay("2025-03-26"),
 		Affected: []Affected{{CPE: "cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "134.0.6998.177"}}}}
 	mac := Asset{ID: "mac", Name: "mac", OS: "macOS 15.3", AgentOS: "macOS 15.3", Software: []Software{chromeRow("133.0.6943.141")}}
-	if res := MatchAsset(mac, []Vuln{mojo}, nil, t0); len(res.New) != 0 || len(res.OtherPlatform) != 1 {
+	if res := MatchAsset(mac, []Vuln{mojo}, nil, t0); len(res.New)+len(res.OtherPlatform)+len(res.NotAffected) != 0 || len(res.Asked) != 1 ||
+		!strings.Contains(res.Asked[0].AskedWhy(), "macOS 15.3") {
 		t.Errorf("Chrome on macOS: %+v", res)
 	}
 	win := Asset{ID: "w", Name: "pc", OS: "Microsoft Windows 11 Pro", AgentOS: "Microsoft Windows 11 Pro", Software: []Software{chromeRow("133.0.6943.141")}}

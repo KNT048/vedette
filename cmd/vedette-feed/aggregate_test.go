@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/modules/ai"
 )
@@ -40,7 +41,7 @@ func testItem() communityfeed.Item {
 		Basis: communityfeed.BasisInferred, URL: "https://security-tracker.example.net/bash/1147414",
 		Quote: "This parser bug was corrected upstream in bash 4.3p30.", QuoteCheck: communityfeed.QuoteTool, Model: "gpt-4o",
 		ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3.30"}}, AppliesTo: communityfeed.AppliesLine,
-		Reason: communityfeed.ReasonReleasedAfterFix, RecordModified: "2026-11-20T10:15:00Z", PageFetched: "2026-11-28", LineRule: 1,
+		Reason: communityfeed.ReasonReleasedAfterFix, RecordModified: "2026-11-20T10:15:00Z", PageFetched: "2026-11-28", LineRule: 1, Scheme: communityfeed.SchemeDotted,
 	}
 }
 
@@ -102,7 +103,7 @@ type fakeWeb struct {
 	order []string
 }
 
-func (w *fakeWeb) read(_ context.Context, u string) ai.RefPage {
+func (w *fakeWeb) read(_ context.Context, u string) evidence.Page {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.hits == nil {
@@ -112,9 +113,9 @@ func (w *fakeWeb) read(_ context.Context, u string) ai.RefPage {
 	w.order = append(w.order, u)
 	text, ok := w.pages[u]
 	if !ok {
-		return ai.RefPage{URL: u, Status: "failed", Note: "the site answered 404"}
+		return evidence.Page{Note: "the site answered 404"}
 	}
-	return ai.RefPage{URL: u, Status: "ok", Text: text}
+	return evidence.Page{OK: true, Text: text}
 }
 
 func newTestAggregator(w *fakeWeb) *aggregator {
@@ -155,9 +156,9 @@ func aggregateOnce(t *testing.T, a *aggregator, dir, out string) runResult {
 func pageWeb() *fakeWeb {
 	refs := append([]string{testItem().URL}, adpRefs...)
 	return &fakeWeb{pages: map[string]string{
-		testItem().URL:             "Bug 1147414 (CVE-2014-6278)\nThis parser bug was corrected upstream in bash 4.3p30.",
-		recordURL("CVE-2014-6278"): recordWithADP("CVE-2014-6278", refs...),
-		recordURL("CVE-2014-7169"): recordWithADP("CVE-2014-7169", refs...),
+		testItem().URL:                      "Bug 1147414 (CVE-2014-6278)\nThis parser bug was corrected upstream in bash 4.3p30.",
+		evidence.RecordURL("CVE-2014-6278"): recordWithADP("CVE-2014-6278", refs...),
+		evidence.RecordURL("CVE-2014-7169"): recordWithADP("CVE-2014-7169", refs...),
 	}}
 }
 
@@ -306,7 +307,7 @@ func TestAggregate_VendorDomain(t *testing.T) {
 				it.Quote = c.text
 			}
 			submit(t, dir, "2026/11/28", contribA, it)
-			web := &fakeWeb{pages: map[string]string{recordURL(it.CVE): record}}
+			web := &fakeWeb{pages: map[string]string{evidence.RecordURL(it.CVE): record}}
 			switch {
 			case strings.Contains(c.name, "does not name the CVE"):
 				web.pages[c.url] = "Bash update\n" + it.Quote
@@ -515,7 +516,7 @@ func TestAggregate_RealPageReader(t *testing.T) {
 	t.Cleanup(srv.Close)
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
-	reader := ai.NewPageReader(ai.PageNetwork{
+	reader := evidence.ReaderOn(ai.PageNetwork{
 		Resolve: func(context.Context, string) ([]netip.Addr, error) {
 			return []netip.Addr{netip.MustParseAddr("93.184.215.14")}, nil
 		},
@@ -524,7 +525,7 @@ func TestAggregate_RealPageReader(t *testing.T) {
 		},
 		RootCAs: pool,
 	})
-	a := &aggregator{read: reader.Read, now: func() time.Time { return testNow }, workers: 2, maxTime: time.Minute}
+	a := &aggregator{read: reader, now: func() time.Time { return testNow }, workers: 2, maxTime: time.Minute}
 
 	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
 	found := lineAffected()
@@ -659,8 +660,8 @@ func TestAggregate_PagesByDomainCappedAndInOrder(t *testing.T) {
 	ref := lineAffected()
 	ref.CVE, ref.URL = "CVE-2014-7169", "https://zz.example.org/advisory"
 	web.pages[ref.URL] = "CVE-2014-7169\n" + ref.Quote
-	web.pages[recordURL(ref.CVE)] = recordJSON(ref.CVE, ref.URL)
-	web.pages[recordURL("CVE-2014-6278")] = recordJSON("CVE-2014-6278")
+	web.pages[evidence.RecordURL(ref.CVE)] = recordJSON(ref.CVE, ref.URL)
+	web.pages[evidence.RecordURL("CVE-2014-6278")] = recordJSON("CVE-2014-6278")
 	submit(t, dir, "2026/11/28", contribB, ref)
 
 	a := newTestAggregator(web)

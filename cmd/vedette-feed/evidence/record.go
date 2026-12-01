@@ -1,4 +1,4 @@
-package main
+package evidence
 
 import (
 	"encoding/json"
@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/net/publicsuffix"
 
@@ -16,8 +17,8 @@ import (
 // recordBase is the CVE Program's public repository of CVE records (CVE JSON 5), the source the box's own "CVE records" feed reads.
 const recordBase = "https://raw.githubusercontent.com/CVEProject/cvelistV5/main/cves"
 
-// recordURL is the address of one CVE's record file: <base>/<year>/<number/1000>xxx/<CVE>.json ("CVE-2024-3400" -> 2024/3xxx).
-func recordURL(cve string) string {
+// RecordURL is the address of one CVE's record file: <base>/<year>/<number/1000>xxx/<CVE>.json ("CVE-2024-3400" -> 2024/3xxx).
+func RecordURL(cve string) string {
 	parts := strings.Split(cve, "-")
 	if len(parts) != 3 {
 		return ""
@@ -29,15 +30,16 @@ func recordURL(cve string) string {
 	return fmt.Sprintf("%s/%s/%dxxx/%s.json", recordBase, parts[1], n/1000, cve)
 }
 
-// cveRecord is what the aggregator reads of a CVE record: the text of its CNA and ADP containers (each description, solution and
+// Record is what is read of a CVE record: the text of its CNA and ADP containers (each description, solution and
 // workaround one line, as the box's own record text is), the CNA's short name and the CNA's references.
-type cveRecord struct {
+type Record struct {
 	cnaText string
 	adpText string
 	cna     string
 	refs    []string        // the CNA's references
 	hosts   map[string]bool // the hosts of every reference of the record (CNA and ADP): the sites a receiving box re-reads
 	tenants map[string]bool // host and project path ("github.com/bminor") of every reference on a site of many projects (tenant)
+	updated time.Time       // the record's dateUpdated (UTC); zero when it states none that reads
 }
 
 type rawRecord struct {
@@ -45,6 +47,7 @@ type rawRecord struct {
 		ID       string `json:"cveId"`
 		State    string `json:"state"`
 		Assigner string `json:"assignerShortName"`
+		Updated  string `json:"dateUpdated"`
 	} `json:"cveMetadata"`
 	Containers struct {
 		CNA rawContainer   `json:"cna"`
@@ -84,17 +87,18 @@ func (c rawContainer) text() string {
 	return strings.Join(lines, "\n")
 }
 
-// parseRecord reads a published CVE record of cve; ok false for anything else (another CVE, a rejected or reserved record, a file
+// ParseRecord reads a published CVE record of cve; ok false for anything else (another CVE, a rejected or reserved record, a file
 // that is not a record).
-func parseRecord(data, cve string) (cveRecord, bool) {
+func ParseRecord(data, cve string) (*Record, bool) {
 	var raw rawRecord
 	if json.Unmarshal([]byte(data), &raw) != nil || raw.Meta.ID != cve || raw.Meta.State != "PUBLISHED" {
-		return cveRecord{}, false
+		return nil, false
 	}
-	rec := cveRecord{cnaText: raw.Containers.CNA.text(), cna: raw.Containers.CNA.Provider.ShortName}
+	rec := &Record{cnaText: raw.Containers.CNA.text(), cna: raw.Containers.CNA.Provider.ShortName}
 	if rec.cna == "" {
 		rec.cna = raw.Meta.Assigner
 	}
+	rec.updated = recordTime(raw.Meta.Updated)
 	var adp []string
 	for _, c := range raw.Containers.ADP {
 		adp = append(adp, c.text())
@@ -109,7 +113,7 @@ func parseRecord(data, cve string) (cveRecord, bool) {
 	rec.tenants = map[string]bool{}
 	for _, c := range append([]rawContainer{raw.Containers.CNA}, raw.Containers.ADP...) {
 		for _, r := range c.References {
-			if h := hostOf(r.URL); h != "" && len(rec.hosts) < 1000 {
+			if h := HostOf(r.URL); h != "" && len(rec.hosts) < 1000 {
 				rec.hosts[h] = true
 			}
 			if h, p, ok := tenant(r.URL); ok && p != "" && len(rec.tenants) < 1000 {
@@ -139,7 +143,7 @@ func tenant(u string) (host, path string, ok bool) {
 	host = strings.TrimSuffix(strings.ToLower(p.Hostname()), ".")
 	n := tenantHosted[host]
 	if n == 0 {
-		n = tenantHosted[icannDomain(host)]
+		n = tenantHosted[ICANNDomain(host)]
 	}
 	if n == 0 {
 		return host, "", false
@@ -209,14 +213,14 @@ func openPage(u string) bool {
 
 // openToAnyone says anyone can publish or write on the page u: a site of openPublishing or openHosts, or an openPage.
 func openToAnyone(u string) bool {
-	host := hostOf(u)
-	return openPublishing[regDomain(host)] || openPublishing[icannDomain(host)] || openHosts[host] || openPage(u)
+	host := HostOf(u)
+	return openPublishing[regDomain(host)] || openPublishing[ICANNDomain(host)] || openHosts[host] || openPage(u)
 }
 
-// rereadable says a receiving box can re-read the page u to check a shared quote (it is on a host the CVE record references) and no
+// Rereadable says a receiving box can re-read the page u to check a shared quote (it is on a host the CVE record references) and no
 // sender can write on it: not a page anyone can publish or write on, and on a site of many projects the project of a reference.
-func rereadable(u string, rec *cveRecord) bool {
-	if rec == nil || !rec.hosts[hostOf(u)] || openToAnyone(u) {
+func Rereadable(u string, rec *Record) bool {
+	if rec == nil || !rec.hosts[HostOf(u)] || openToAnyone(u) {
 		return false
 	}
 	if h, p, ok := tenant(u); ok {
@@ -225,14 +229,14 @@ func rereadable(u string, rec *cveRecord) bool {
 	return true
 }
 
-// vendorRule says how the page u is the vendor's own domain for a not affected item, "" when it is not: the registrable domain
+// VendorRule says how the page u is the vendor's own domain for a not affected item, "" when it is not: the registrable domain
 // (public suffix list) of u is the CPE vendor's name, the CNA's name, or the registrable domain of one of the CNA's references in
 // the CVE record (rec nil: not read). On a site of many projects only the project path of a CNA reference counts; a site anyone can
 // publish on never does, nor a page anyone can write on (openPage). A name only counts on a domain registered under a public suffix
 // of the ICANN section: a subdomain of a hosting or blog service (gnu.pages.dev, gnu.blogspot.com) is anyone's to take.
-func vendorRule(u, cpe string, rec *cveRecord) string {
-	host := hostOf(u)
-	dom, own := regDomain(host), icannDomain(host)
+func VendorRule(u, cpe string, rec *Record) string {
+	host := HostOf(u)
+	dom, own := regDomain(host), ICANNDomain(host)
 	if dom == "" || own == "" || openToAnyone(u) {
 		return ""
 	}
@@ -261,15 +265,15 @@ func vendorRule(u, cpe string, rec *cveRecord) string {
 		return "the domain of the CVE record's CNA"
 	}
 	for _, r := range rec.refs {
-		if h := hostOf(r); h != "" && regDomain(h) == dom {
+		if h := HostOf(r); h != "" && regDomain(h) == dom {
 			return "the domain of a reference in the CVE record"
 		}
 	}
 	return ""
 }
 
-// hostOf is the lower-case host of an address, "" when it has none.
-func hostOf(raw string) string {
+// HostOf is the lower-case host of an address, "" when it has none.
+func HostOf(raw string) string {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil {
 		return ""
@@ -286,9 +290,9 @@ func regDomain(host string) string {
 	return d
 }
 
-// icannDomain is a host's registrable domain under the ICANN section of the public suffix list only: "gnu.pages.dev" -> "pages.dev"
+// ICANNDomain is a host's registrable domain under the ICANN section of the public suffix list only: "gnu.pages.dev" -> "pages.dev"
 // (pages.dev is a private suffix), "security.example.co.uk" -> "example.co.uk"; "" when it has none.
-func icannDomain(host string) string {
+func ICANNDomain(host string) string {
 	labels := strings.Split(host, ".")
 	for i := 1; i < len(labels); i++ {
 		suffix := strings.Join(labels[i:], ".")
@@ -313,3 +317,16 @@ func cpeVendor(cpe string) string {
 	}
 	return parts[3]
 }
+
+// recordTime reads a CVE record's date ("2024-04-12T17:15:08.123Z"; some records write it without the zone, in UTC).
+func recordTime(s string) time.Time {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999"} {
+		if t, err := time.Parse(layout, strings.TrimSpace(s)); err == nil {
+			return t.UTC()
+		}
+	}
+	return time.Time{}
+}
+
+// Updated is the record's dateUpdated, ok false when it states none.
+func (r *Record) Updated() (time.Time, bool) { return r.updated, !r.updated.IsZero() }

@@ -305,7 +305,8 @@
         "digest": "Quote found in the text Vedette read itself",
         "live": "Quote found on the cited page, fetched by Vedette",
         "not_found": "Quote not found on any page: this answer decides nothing",
-        "none": "No quote to check"
+        "none": "No quote to check",
+        "person": "The feed's maintainer read this quote on the page"
       },
       "source": "Source: {{host}}",
       "sourceRecord": "Source: the CVE record",

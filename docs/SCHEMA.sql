@@ -1403,11 +1403,6 @@ CREATE UNIQUE INDEX fnd_identity_ai_uq ON fnd_identity (publisher, name) WHERE k
 
 CREATE UNIQUE INDEX fnd_identity_rejected_uq ON fnd_identity (publisher, name, vendor, product) WHERE kind = 'rejected';
 
-CREATE TABLE fnd_line_research (
-    statement_key TEXT NOT NULL PRIMARY KEY REFERENCES fnd_line_statement (statement_key) ON DELETE CASCADE,
-    layer TEXT NOT NULL CHECK (layer IN ('quick', 'strong')), quote_check TEXT NOT NULL CHECK (quote_check IN ('tool', 'digest', 'live', 'not_found', 'none')),
-    tokens INTEGER NOT NULL CHECK (tokens >= 0), detail TEXT NOT NULL CHECK (json_valid(detail)));
-
 CREATE INDEX fnd_line_statement_line_ix ON fnd_line_statement (cve, product_key, line, record_hash, page_hash);
 
 CREATE TABLE fnd_overview_kept (
@@ -1435,6 +1430,11 @@ CREATE TABLE fnd_identity_confirmed (
 );
 
 CREATE INDEX fnd_identity_confirmed_name_ix ON fnd_identity_confirmed (publisher, name);
+
+CREATE TABLE "fnd_line_research" (
+    statement_key TEXT NOT NULL PRIMARY KEY REFERENCES fnd_line_statement (statement_key) ON DELETE CASCADE,
+    layer TEXT NOT NULL CHECK (layer IN ('quick', 'strong')), quote_check TEXT NOT NULL CHECK (quote_check IN ('tool', 'digest', 'live', 'not_found', 'none', 'person')),
+    tokens INTEGER NOT NULL CHECK (tokens >= 0), detail TEXT NOT NULL CHECK (json_valid(detail)));
 
 -- module mitigation
 

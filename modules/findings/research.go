@@ -165,6 +165,9 @@ const (
 	QuoteLive     = "live"
 	QuoteNotFound = "not_found"
 	QuoteNone     = "none"
+	// QuotePerson: a reading from the shared research feed whose quote the feed's maintainer read on the page by eye (a page no program
+	// can read); a reading of this box's own research never has it.
+	QuotePerson = "person"
 )
 
 func quoteChecked(c string) bool { return c == QuoteTool || c == QuoteDigest || c == QuoteLive }

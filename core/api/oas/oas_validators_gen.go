@@ -10817,6 +10817,27 @@ func (s *CoreGetCorePrivacyOKCommunityLastSubmission) Validate() error {
 			MultipleOfSet: false,
 			MultipleOf:    0,
 			Pattern:       nil,
+		}).Validate(int64(s.Questions)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "questions",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
 		}).Validate(int64(s.Rejected)); err != nil {
 			return errors.Wrap(err, "int")
 		}
@@ -13655,6 +13676,27 @@ func (s *CorePatchCorePrivacyOKCommunityLastSubmission) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "items",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           -9007199254740991,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Questions)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "questions",
 			Error: err,
 		})
 	}
@@ -55360,6 +55402,8 @@ func (s FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchQuoteCheck) Va
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -63677,6 +63721,8 @@ func (s FindingsGetFindingsIDViewOKAiCheckReadingResearchQuoteCheck) Validate() 
 	case "not_found":
 		return nil
 	case "none":
+		return nil
+	case "person":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -71997,6 +72043,8 @@ func (s FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchQuoteCheck) Va
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -73761,6 +73809,8 @@ func (s FindingsGetFindingsReviewOKItemsItemCheckReadingResearchQuoteCheck) Vali
 	case "not_found":
 		return nil
 	case "none":
+		return nil
+	case "person":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -81310,6 +81360,8 @@ func (s FindingsPostFindingsIDReopenOKAiCheckReadingResearchQuoteCheck) Validate
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -83473,6 +83525,8 @@ func (s FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchQuoteCheck) Valida
 		return nil
 	case "none":
 		return nil
+	case "person":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -85600,6 +85654,8 @@ func (s FindingsPostFindingsIDVerifyOKAiCheckReadingResearchQuoteCheck) Validate
 	case "not_found":
 		return nil
 	case "none":
+		return nil
+	case "person":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

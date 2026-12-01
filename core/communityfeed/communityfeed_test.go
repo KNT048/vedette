@@ -16,7 +16,7 @@ func validItem() Item {
 		Scope: Scope{FixedIn: "4.3.30", Note: "the stated fix and the releases after it are not affected"}, Basis: BasisStated,
 		URL: "https://bugzilla.example.org/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
 		QuoteCheck: QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", Ranges: []Range{{Introduced: "0", Fixed: "4.3.30"}},
-		AppliesTo: AppliesRanges, Reason: ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28", LineRule: LineRule,
+		AppliesTo: AppliesRanges, Reason: ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28", LineRule: LineRule, Scheme: SchemeDotted,
 	}
 }
 
@@ -25,31 +25,38 @@ func TestValidate_AcceptsTheExampleAndRefusesEachBadField(t *testing.T) {
 		t.Fatalf("valid item refused: %v", err)
 	}
 	bad := map[string]func(*Item){
-		"cve":                  func(i *Item) { i.CVE = "CVE-14-1" },
-		"no product id":        func(i *Item) { i.Product = Product{} },
-		"cpe with a version":   func(i *Item) { i.Product.CPE = "cpe:2.3:a:gnu:bash:5.2.21" },
-		"purl with a version":  func(i *Item) { i.Product.Purl = "pkg:deb/debian/bash@5.2" },
-		"verdict unsure":       func(i *Item) { i.Verdict = "unsure" },
-		"basis free text":      func(i *Item) { i.Basis = "the model said so" },
-		"quote unchecked":      func(i *Item) { i.QuoteCheck = "not_found" },
-		"quote too long":       func(i *Item) { i.Quote = strings.Repeat("a", 301) },
-		"quote control char":   func(i *Item) { i.Quote = "a\x00b" },
-		"note too long":        func(i *Item) { i.Scope.Note = strings.Repeat("n", 201) },
-		"line too long":        func(i *Item) { i.Line = strings.Repeat("1", 65) },
-		"url private address":  func(i *Item) { i.URL = "https://10.0.0.5/advisory" },
-		"url single label":     func(i *Item) { i.URL = "https://intranet/advisory" },
-		"url local suffix":     func(i *Item) { i.URL = "https://wiki.corp/advisory" },
-		"url with a token":     func(i *Item) { i.URL = "https://vendor.example.com/a?access_token=abc" },
-		"url with a user":      func(i *Item) { i.URL = "https://admin@vendor.example.com/a" },
-		"too many ranges":      func(i *Item) { i.Ranges = make([]Range, 9) },
-		"range without end":    func(i *Item) { i.Ranges = []Range{{Introduced: "1.0"}} },
-		"line without a line":  func(i *Item) { i.AppliesTo, i.Line = AppliesLine, "" },
-		"reason free text":     func(i *Item) { i.Reason = "because" },
-		"record date":          func(i *Item) { i.RecordModified = "yesterday" },
-		"line rule":            func(i *Item) { i.LineRule = 0 },
-		"model id not family":  func(i *Item) { i.Model = "My Company Model" },
-		"version too long":     func(i *Item) { i.Scope.FixedIn = strings.Repeat("9", 65) },
-		"hidden format letter": func(i *Item) { i.Quote = "fixed in\u202e 4.3" },
+		"cve":                   func(i *Item) { i.CVE = "CVE-14-1" },
+		"no product id":         func(i *Item) { i.Product = Product{} },
+		"cpe with a version":    func(i *Item) { i.Product.CPE = "cpe:2.3:a:gnu:bash:5.2.21" },
+		"purl with a version":   func(i *Item) { i.Product.Purl = "pkg:deb/debian/bash@5.2" },
+		"verdict unsure":        func(i *Item) { i.Verdict = "unsure" },
+		"basis free text":       func(i *Item) { i.Basis = "the model said so" },
+		"quote unchecked":       func(i *Item) { i.QuoteCheck = "not_found" },
+		"quote too long":        func(i *Item) { i.Quote = strings.Repeat("a", 301) },
+		"quote control char":    func(i *Item) { i.Quote = "a\x00b" },
+		"note too long":         func(i *Item) { i.Scope.Note = strings.Repeat("n", 201) },
+		"line too long":         func(i *Item) { i.Line = strings.Repeat("1", 65) },
+		"url private address":   func(i *Item) { i.URL = "https://10.0.0.5/advisory" },
+		"url single label":      func(i *Item) { i.URL = "https://intranet/advisory" },
+		"url local suffix":      func(i *Item) { i.URL = "https://wiki.corp/advisory" },
+		"url with a token":      func(i *Item) { i.URL = "https://vendor.example.com/a?access_token=abc" },
+		"url with a user":       func(i *Item) { i.URL = "https://admin@vendor.example.com/a" },
+		"too many ranges":       func(i *Item) { i.Ranges = make([]Range, 9) },
+		"range without end":     func(i *Item) { i.Ranges = []Range{{Introduced: "1.0"}} },
+		"line without a line":   func(i *Item) { i.AppliesTo, i.Line = AppliesLine, "" },
+		"reason free text":      func(i *Item) { i.Reason = "because" },
+		"record date":           func(i *Item) { i.RecordModified = "yesterday" },
+		"line rule":             func(i *Item) { i.LineRule = 0 },
+		"model id not family":   func(i *Item) { i.Model = "My Company Model" },
+		"version too long":      func(i *Item) { i.Scope.FixedIn = strings.Repeat("9", 65) },
+		"hidden format letter":  func(i *Item) { i.Quote = "fixed in\u202e 4.3" },
+		"scheme not known":      func(i *Item) { i.Scheme = "tomcat/1" },
+		"scheme rule not known": func(i *Item) { i.Scheme = "dotted/2" },
+		"fix not canonical":     func(i *Item) { i.Scope.FixedIn = "v4.3.30" },
+		"range not canonical":   func(i *Item) { i.Ranges = []Range{{Introduced: "0", Fixed: "4.3-p30"}} },
+		"start not canonical":   func(i *Item) { i.Ranges = []Range{{Introduced: "4.03", Fixed: "4.3.30"}} },
+		"milestone":             func(i *Item) { i.Ranges = []Range{{Introduced: "0", Fixed: "9.0.0.M1"}} },
+		"scheme of the other":   func(i *Item) { i.Scheme = "juniper-junos/1" },
 	}
 	for name, f := range bad {
 		it := validItem()
@@ -120,7 +127,7 @@ func TestEncode_DropsInvalidCapsItemsAndBytes(t *testing.T) {
 		it.Quote = strings.Repeat("q", 300)
 		items = append(items, it)
 	}
-	body, sent, dropped, err := Encode(c, "0.1.12", items)
+	body, sent, _, dropped, err := Encode(c, "0.1.12", items, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +138,7 @@ func TestEncode_DropsInvalidCapsItemsAndBytes(t *testing.T) {
 	if err := json.Unmarshal(body, &sub); err != nil || sub.Schema != Schema || sub.Contributor != c || len(sub.Items) != len(sent) {
 		t.Fatalf("body does not read back: %v", err)
 	}
-	if _, _, _, err := Encode("box-01", "0.1", items); err == nil {
+	if _, _, _, _, err := Encode("box-01", "0.1", items, nil); err == nil {
 		t.Fatal("a contributor id that is not random was accepted")
 	}
 }

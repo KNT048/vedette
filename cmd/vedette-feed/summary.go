@@ -91,11 +91,23 @@ func summaryMarkdown(r *report) string {
 		{"Held back: needs a second box or the vendor's page", strconv.Itoa(len(r.held))},
 		{"Held back: conflicts", strconv.Itoa(len(r.conflicts))},
 		{"CVE records that could not be read", strconv.Itoa(len(r.recordsFailed))},
+		{"Valid questions", strconv.Itoa(r.questions.asked)},
+		{"Questions rejected", strconv.Itoa(rejectedQuestions(r.subs.rejected))},
+		{"Open questions (feed/questions.json)", strconv.Itoa(openCount(r.questions))},
+		{"Questions the feed answers", strconv.Itoa(r.questions.answered)},
+		{"Questions whose CVE record changed since", strconv.Itoa(r.questions.changed)},
 	}
 	for _, row := range rows {
 		w("| %s | %s |\n", row[0], row[1])
 	}
 	w("\n")
+
+	if r.questions.kevFailed != "" {
+		w("The open questions are not marked exploited: %s.\n\n", md(r.questions.kevFailed, 120))
+	}
+	if r.questions.cut > 0 {
+		w("%d open questions past the first %d are not listed.\n\n", r.questions.cut, maxOpenQuestions)
+	}
 
 	w("## Held back: conflicts\n\n")
 	if len(r.conflicts) == 0 {
@@ -191,7 +203,7 @@ func summaryMarkdown(r *report) string {
 		w("CVE records that could not be read: %s.\n\n", md(strings.Join(first(r.recordsFailed, 20), ", "), 600))
 	}
 
-	w("## Rejected files and items\n\n")
+	w("## Rejected files, items and questions\n\n")
 	if len(r.subs.rejected) == 0 {
 		w("None.\n")
 	} else {
@@ -200,6 +212,9 @@ func summaryMarkdown(r *report) string {
 			item := "the whole file"
 			if x.index >= 0 {
 				item = strconv.Itoa(x.index)
+			}
+			if x.question {
+				item = "question " + item
 			}
 			return fmt.Sprintf("| %s | %s | %s |\n", md(x.file, 120), item, md(x.reason, 120))
 		})
@@ -244,11 +259,28 @@ func appliesTo(it communityfeed.Item) string {
 func rejectedItems(rs []rejection) int {
 	n := 0
 	for _, r := range rs {
-		if r.index >= 0 {
+		if r.index >= 0 && !r.question {
 			n++
 		}
 	}
 	return n
+}
+
+func rejectedQuestions(rs []rejection) int {
+	n := 0
+	for _, r := range rs {
+		if r.question {
+			n++
+		}
+	}
+	return n
+}
+
+func openCount(q questionsReport) int {
+	if q.file == nil {
+		return 0
+	}
+	return len(q.file.Questions)
 }
 
 func orNone(s string) string {

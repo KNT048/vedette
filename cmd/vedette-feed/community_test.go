@@ -192,9 +192,14 @@ func TestAggregate_CommunityAnswers(t *testing.T) {
 	if len(r.feed.Items) != 1 || r.feed.Items[0].CVE != "CVE-2024-3400" || r.feed.Items[0].Contributors != 1 {
 		t.Fatalf("feed = %+v", r.feed.Items)
 	}
-	// the ranges answer settles every line of PAN-OS; the other product is still asked
-	if qs := r.rep.questions.file.Questions; len(qs) != 1 || qs[0].Product.CPE != "cpe:2.3:a:paloaltonetworks:cloud_ngfw" || r.rep.questions.answered != 2 {
-		t.Errorf("questions = %+v, answered %d", qs, r.rep.questions.answered)
+	// the ranges answer settles the PAN-OS line on its train (10.2), not the line of another train (11.1) a box still cannot decide
+	// with it; the other product is still asked
+	var open []string
+	for _, q := range r.rep.questions.file.Questions {
+		open = append(open, q.Product.CPE+" "+q.Line)
+	}
+	if strings.Join(open, "|") != "cpe:2.3:a:paloaltonetworks:cloud_ngfw |cpe:2.3:o:paloaltonetworks:pan-os 11.1" || r.rep.questions.answered != 1 {
+		t.Errorf("open questions = %q, answered %d", open, r.rep.questions.answered)
 	}
 	s := summaryMarkdown(r.rep)
 	if !strings.Contains(s, "## Community answers") || !strings.Contains(s, "| Community items accepted this run | 1 |") ||
@@ -250,5 +255,40 @@ func TestRun_CheckCommunity(t *testing.T) {
 	}
 	if err := run(context.Background(), []string{"check-community"}, &stdout, &stderr, newTestAggregator(web)); !errors.Is(err, errUsage) {
 		t.Errorf("no directory: %v", err)
+	}
+}
+
+// A ranged item answers a release line only as a box decides it: in the scheme the box reads the product with, and with a range on
+// the line's train.
+func TestRangeAnswers(t *testing.T) {
+	t.Parallel()
+	panos := communityfeed.Product{CPE: "cpe:2.3:o:paloaltonetworks:pan-os"}
+	esxi := communityfeed.Product{CPE: "cpe:2.3:o:vmware:esxi"}
+	it := func(scheme string, rs ...communityfeed.Range) communityfeed.Item {
+		return communityfeed.Item{Scheme: scheme, Ranges: rs, AppliesTo: communityfeed.AppliesRanges, Verdict: communityfeed.VerdictAffected}
+	}
+	cases := []struct {
+		name    string
+		item    communityfeed.Item
+		product communityfeed.Product
+		line    string
+		want    bool
+	}{
+		{"the line's own train", it("dotted/1", communityfeed.Range{Introduced: "10.2", Fixed: "10.2.9"}), panos, "10.2", true},
+		{"a fix on the train from every release before it", it("dotted/1", communityfeed.Range{Introduced: "0", Fixed: "10.2.9"}), panos, "10.2", true},
+		{"the last affected release on the train", it("dotted/1", communityfeed.Range{Introduced: "0", LastAffected: "11.1.1"}), panos, "11.1", true},
+		{"another train", it("dotted/1", communityfeed.Range{Introduced: "10.2", Fixed: "10.2.9"}), panos, "11.1", false},
+		{"a longer number is another train", it("dotted/1", communityfeed.Range{Introduced: "0", Fixed: "10.20.1"}), panos, "10.2", false},
+		{"one of several ranges", it("dotted/1", communityfeed.Range{Introduced: "10.2", Fixed: "10.2.9"},
+			communityfeed.Range{Introduced: "11.1", Fixed: "11.1.2"}), panos, "11.1", true},
+		{"no line: answered by any item of the product, not here", it("dotted/1", communityfeed.Range{Introduced: "0", Fixed: "1.2"}), panos, "", false},
+		{"a dotted item of a product with its own scheme", it("dotted/1", communityfeed.Range{Introduced: "8.0", Fixed: "8.0.3"}), esxi, "8.0", false},
+		{"an item in the product's own scheme", it("vmware-esxi/1", communityfeed.Range{Introduced: "8.0", Fixed: "8.0.3"}), esxi, "8.0", true},
+		{"a product of the dotted scheme in another scheme", it("vmware-esxi/1", communityfeed.Range{Introduced: "10.2", Fixed: "10.2.9"}), panos, "10.2", false},
+	}
+	for _, c := range cases {
+		if got := rangeAnswers(c.item, c.product, c.line); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
 	}
 }

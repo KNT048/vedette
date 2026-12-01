@@ -21,7 +21,7 @@ import { useAiConfig } from '@/features/ai/api'
 import { useConfirmReview, useRejectProposal, useReview } from './api'
 import { errMsg } from './errors'
 import { DeviceLine } from './parts'
-import { Chip, ExploitedChip } from './Possible'
+import { Chip, CommunityMeta, ExploitedChip } from './Possible'
 import { confidenceOf, CONFIDENCES, evidenceUrl, isCommunity, isInferred, modelOf, pagesRead, quoteChecked, researchOf, tokens, type Confidence } from './research'
 import type { PossibleRow } from './types'
 
@@ -148,6 +148,7 @@ function ReviewRow({ r, picked, pickable, onPick, onConfirm }: RowProps) {
             <Fragment key="what"><DeviceLine device={r.device} badge={false} />{r.software ? <span className="[overflow-wrap:anywhere]">{softwareName(r)}</span> : null}</Fragment>,
             <Fragment key="why">
               <EvidenceLine row={r} />
+              <CommunityMeta check={check} />
               {later ? <span data-testid="review-later">{check.reason}</span> : null}
               {check.quote ? <span className="[overflow-wrap:anywhere]">“{check.quote}”</span> : <span>{check.reason || t('review.noQuote')}</span>}
               {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 hover:underline">{t('review.source')}<ExternalLink aria-hidden className="size-3" /></a> : null}

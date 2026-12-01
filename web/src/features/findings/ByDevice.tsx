@@ -40,14 +40,15 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
   const title = useFixTitle()
   const need = can ? undefined : t('common:needRole', { role: t('common:role.operator') })
   const rows: HandleRow[] = block.findings.map((f) => ({ id: f.id, cve: f.cve, severity: f.severity, status: f.status }))
-  const aiIds = new Set(block.findings.filter((f) => f.ai).map((f) => f.id)) // only these read their view for the AI's check
+  const aiIds = new Set(block.findings.filter((f) => f.ai).map((f) => f.id)) // only these read their view for the reading
+  const communityIds = new Set(block.findings.filter((f) => f.ai && f.community).map((f) => f.id)) // research other boxes shared
   const what = title(block.fix, block.software)
   const panel = `block-${`${device.id}-${block.fix.key}`.replace(/[^\w-]/g, '_')}`
   return (
     <ListRow label={what} rank={rank} title={what}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggleFix', { fix: what }) }}
       sub={block.fix.kind === 'none_yet' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: block.findings.length })}
-      badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} /></>}
+      badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /></>}
       meta={[block.findings.length > 1 ? t('byDevice.cause', { cve: block.cause }) : null]}
       actions={<Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
         onClick={() => onHandle({ device, rows, fix: block.fix.key, software: block.software?.id ?? null, complete: !narrowed })}>{t('byDevice.handleBlock')}</Button>}>
@@ -55,7 +56,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
         items={block.findings.map((f) => ({ cve: f.cve, id: f.id, severity: f.severity, status: f.status, urgency: f.urgency, verification: f.verification, held: f.held, to: `/findings/${encodeURIComponent(f.id)}` }))}
         action={(i) => (
           <>
-            {i.id && aiIds.has(i.id) ? <AiFoundMark id={i.id} cve={i.cve} /> : null}
+            {i.id && aiIds.has(i.id) ? <AiFoundMark id={i.id} cve={i.cve} community={communityIds.has(i.id)} /> : null}
             <Button size="sm" variant="ghost" className="h-7" disabled={!can} title={need} aria-label={t('byDevice.handleOneOf', { cve: i.cve, device: device.name })}
               onClick={() => onHandle({ device, rows: rows.filter((r) => r.id === i.id) })}>{t('byDevice.handleOne')}</Button>
           </>

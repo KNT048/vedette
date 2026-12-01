@@ -98002,6 +98002,9 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearch) SetTokens(v
 type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -98033,6 +98036,11 @@ type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) GetCommunity() OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -98095,6 +98103,11 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetBa
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetCommunity(val OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -98148,6 +98161,37 @@ func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetTr
 // SetVerdict sets the value of Verdict.
 func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailFetch struct {
@@ -100881,6 +100925,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
+	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
+	// "N found by your AI" for the rest and "From the community" for these.
+	CommunityFound int `json:"community_found"`
 	// Every open finding of the block, the most severe first (no score last), then the most urgent, then
 	// the CVE id.
 	Findings []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem `json:"findings"`
@@ -100902,6 +100949,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCause() string {
 	return s.Cause
+}
+
+// GetCommunityFound returns the value of CommunityFound.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetCommunityFound() int {
+	return s.CommunityFound
 }
 
 // GetFindings returns the value of Findings.
@@ -100939,6 +100991,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCause(val string) {
 	s.Cause = val
 }
 
+// SetCommunityFound sets the value of CommunityFound.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetCommunityFound(val int) {
+	s.CommunityFound = val
+}
+
 // SetFindings sets the value of Findings.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetFindings(val []FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) {
 	s.Findings = val
@@ -100969,8 +101026,12 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 	// The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View
 	// carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not
 	// right?". Not set for an AI proposal a person confirmed.
-	Ai  bool   `json:"ai"`
-	Cve string `json:"cve"`
+	Ai bool `json:"ai"`
+	// The reading behind this finding was shared by other Vedette boxes (research mode community), not
+	// made by this box's own AI; ai is true too. The list marks it "From the community" instead of "Found
+	// by your AI", with the source and "Not right?".
+	Community bool   `json:"community"`
+	Cve       string `json:"cve"`
 	// The same as the finding's View: the held line under the status.
 	Held NilFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemHeld `json:"held"`
 	// The finding.
@@ -100997,6 +101058,11 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem struct {
 // GetAi returns the value of Ai.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetAi() bool {
 	return s.Ai
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetCommunity() bool {
+	return s.Community
 }
 
 // GetCve returns the value of Cve.
@@ -101047,6 +101113,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) GetVerifie
 // SetAi sets the value of Ai.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetAi(val bool) {
 	s.Ai = val
+}
+
+// SetCommunity sets the value of Community.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItem) SetCommunity(val bool) {
+	s.Community = val
 }
 
 // SetCve sets the value of Cve.
@@ -103320,11 +103391,13 @@ func (s *FindingsGetFindingsFixesOK) SetTotal(val int) {
 // One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings".
 type FindingsGetFindingsFixesOKItemsItem struct {
 	// How many of its findings the AI found (CveRow.ai), on every device.
-	AiFound  int                                    `json:"ai_found"`
-	Cause    string                                 `json:"cause"`
-	Devices  int                                    `json:"devices"`
-	Findings int                                    `json:"findings"`
-	Fix      FindingsGetFindingsFixesOKItemsItemFix `json:"fix"`
+	AiFound int    `json:"ai_found"`
+	Cause   string `json:"cause"`
+	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device.
+	CommunityFound int                                    `json:"community_found"`
+	Devices        int                                    `json:"devices"`
+	Findings       int                                    `json:"findings"`
+	Fix            FindingsGetFindingsFixesOKItemsItemFix `json:"fix"`
 	// Every device the fix applies to, the most urgent first. A device's CVEs: its card in GET
 	// /findings/devices?device= (the block with the same fix key).
 	Items []FindingsGetFindingsFixesOKItemsItemItemsItem `json:"items"`
@@ -103342,6 +103415,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsFixesOKItemsItem) GetCause() string {
 	return s.Cause
+}
+
+// GetCommunityFound returns the value of CommunityFound.
+func (s *FindingsGetFindingsFixesOKItemsItem) GetCommunityFound() int {
+	return s.CommunityFound
 }
 
 // GetDevices returns the value of Devices.
@@ -103382,6 +103460,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) SetAiFound(val int) {
 // SetCause sets the value of Cause.
 func (s *FindingsGetFindingsFixesOKItemsItem) SetCause(val string) {
 	s.Cause = val
+}
+
+// SetCommunityFound sets the value of CommunityFound.
+func (s *FindingsGetFindingsFixesOKItemsItem) SetCommunityFound(val int) {
+	s.CommunityFound = val
 }
 
 // SetDevices sets the value of Devices.
@@ -112051,6 +112134,9 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearch) SetTokens(val int) {
 type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -112082,6 +112168,11 @@ type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) GetCommunity() OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -112144,6 +112235,11 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetBasis(val s
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetCommunity(val OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -112197,6 +112293,37 @@ func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetTrap(val st
 // SetVerdict sets the value of Verdict.
 func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailFetch struct {
@@ -123334,6 +123461,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	AiFound int `json:"ai_found"`
 	// The CVE that gives the block its status.
 	Cause string `json:"cause"`
+	// How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says
+	// "N found by your AI" for the rest and "From the community" for these.
+	CommunityFound int `json:"community_found"`
 	// Every open finding of the block, the most severe first (no score last), then the most urgent, then
 	// the CVE id.
 	Findings []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem `json:"findings"`
@@ -123355,6 +123485,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetAiFound() int {
 // GetCause returns the value of Cause.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCause() string {
 	return s.Cause
+}
+
+// GetCommunityFound returns the value of CommunityFound.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetCommunityFound() int {
+	return s.CommunityFound
 }
 
 // GetFindings returns the value of Findings.
@@ -123392,6 +123527,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCause(val string) {
 	s.Cause = val
 }
 
+// SetCommunityFound sets the value of CommunityFound.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetCommunityFound(val int) {
+	s.CommunityFound = val
+}
+
 // SetFindings sets the value of Findings.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetFindings(val []FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) {
 	s.Findings = val
@@ -123422,8 +123562,12 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 	// The finding rests on the AI's reading of the vendor's statement (range origin ai_read): its View
 	// carries ai_check with the reading, and the list marks it "Found by your AI" with the source and "Not
 	// right?". Not set for an AI proposal a person confirmed.
-	Ai  bool   `json:"ai"`
-	Cve string `json:"cve"`
+	Ai bool `json:"ai"`
+	// The reading behind this finding was shared by other Vedette boxes (research mode community), not
+	// made by this box's own AI; ai is true too. The list marks it "From the community" instead of "Found
+	// by your AI", with the source and "Not right?".
+	Community bool   `json:"community"`
+	Cve       string `json:"cve"`
 	// The same as the finding's View: the held line under the status.
 	Held NilFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemHeld `json:"held"`
 	// The finding.
@@ -123450,6 +123594,11 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem struct {
 // GetAi returns the value of Ai.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetAi() bool {
 	return s.Ai
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetCommunity() bool {
+	return s.Community
 }
 
 // GetCve returns the value of Cve.
@@ -123500,6 +123649,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) GetVerified() 
 // SetAi sets the value of Ai.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetAi(val bool) {
 	s.Ai = val
+}
+
+// SetCommunity sets the value of Community.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItem) SetCommunity(val bool) {
+	s.Community = val
 }
 
 // SetCve sets the value of Cve.
@@ -127955,6 +128109,9 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearch) SetTokens(v
 type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -127986,6 +128143,11 @@ type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) GetCommunity() OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -128048,6 +128210,11 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetBa
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetCommunity(val OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -128101,6 +128268,37 @@ func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetTr
 // SetVerdict sets the value of Verdict.
 func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailFetch struct {
@@ -131652,6 +131850,9 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearch) SetTokens(val
 type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -131683,6 +131884,11 @@ type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) GetCommunity() OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -131745,6 +131951,11 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetBasi
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetCommunity(val OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -131798,6 +132009,37 @@ func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetTrap
 // SetVerdict sets the value of Verdict.
 func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailFetch struct {
@@ -145377,6 +145619,9 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearch) SetTokens(val int
 type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -145408,6 +145653,11 @@ type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) GetCommunity() OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -145470,6 +145720,11 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetBasis(va
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetCommunity(val OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -145523,6 +145778,37 @@ func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetTrap(val
 // SetVerdict sets the value of Verdict.
 func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailFetch struct {
@@ -149966,6 +150252,9 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearch) SetTokens(val i
 type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -149997,6 +150286,11 @@ type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) GetCommunity() OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -150059,6 +150353,11 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetBasis(
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetCommunity(val OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -150112,6 +150411,37 @@ func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetTrap(v
 // SetVerdict sets the value of Verdict.
 func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailFetch struct {
@@ -154541,6 +154871,9 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearch) SetTokens(val int
 type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail struct {
 	// Stated: the page states it for this product; inferred: from a product sharing its code.
 	Basis string `json:"basis"`
+	// Present only on a reading of the shared research feed (mode community): who shared it and where its
+	// quote is.
+	Community OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity `json:"community"`
 	// The AI's own confidence: high, medium or low.
 	Confidence string `json:"confidence"`
 	// A call with web tools ran: the excerpts named nothing and the record has no rows by the vendor, or
@@ -154572,6 +154905,11 @@ type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail struct {
 // GetBasis returns the value of Basis.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) GetBasis() string {
 	return s.Basis
+}
+
+// GetCommunity returns the value of Community.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) GetCommunity() OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity {
+	return s.Community
 }
 
 // GetConfidence returns the value of Confidence.
@@ -154634,6 +154972,11 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetBasis(va
 	s.Basis = val
 }
 
+// SetCommunity sets the value of Community.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetCommunity(val OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) {
+	s.Community = val
+}
+
 // SetConfidence sets the value of Confidence.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetConfidence(val string) {
 	s.Confidence = val
@@ -154687,6 +155030,37 @@ func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetTrap(val
 // SetVerdict sets the value of Verdict.
 func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetail) SetVerdict(val string) {
 	s.Verdict = val
+}
+
+// Present only on a reading of the shared research feed (mode community): who shared it and where its
+// quote is.
+type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity struct {
+	// How many other Vedette boxes had shared this research at the time this box read it (the feed's
+	// count; shown, never weighed).
+	Contributors int `json:"contributors"`
+	// The quote is on a page this box marks as the vendor's own site; false for a quote from the CVE
+	// record or from another site.
+	VendorDomain bool `json:"vendor_domain"`
+}
+
+// GetContributors returns the value of Contributors.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) GetContributors() int {
+	return s.Contributors
+}
+
+// GetVendorDomain returns the value of VendorDomain.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) GetVendorDomain() bool {
+	return s.VendorDomain
+}
+
+// SetContributors sets the value of Contributors.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) SetContributors(val int) {
+	s.Contributors = val
+}
+
+// SetVendorDomain sets the value of VendorDomain.
+func (s *FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) SetVendorDomain(val bool) {
+	s.VendorDomain = val
 }
 
 type FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailFetch struct {
@@ -241346,6 +241720,54 @@ func (o OptExposurePutExposureTargetsIDTermsOKOpenPortsItemIdent) Or(d ExposureP
 	return d
 }
 
+// NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity returns new OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity {
+	return OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity is optional FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity.
+type OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity struct {
+	Value FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) SetTo(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) Get() (v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) Or(d FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity) FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailCommunity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix with value set to v.
 func NewOptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix(v FindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix) OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix {
 	return OptFindingsGetFindingsAnsweredOKItemsItemCheckReadingResearchDetailReleasedAfterFix{
@@ -241672,6 +242094,54 @@ func (o OptFindingsGetFindingsIDOKPackFirewallItemAlternative) Or(d FindingsGetF
 	return d
 }
 
+// NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity returns new OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity {
+	return OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity is optional FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity.
+type OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity struct {
+	Value FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) SetTo(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) Get() (v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) Or(d FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity) FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailCommunity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
 func NewOptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix {
 	return OptFindingsGetFindingsIDViewOKAiCheckReadingResearchDetailReleasedAfterFix{
@@ -241854,6 +242324,54 @@ func (o OptFindingsGetFindingsOKItemsItemKevSource) Get() (v FindingsGetFindings
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsGetFindingsOKItemsItemKevSource) Or(d FindingsGetFindingsOKItemsItemKevSource) FindingsGetFindingsOKItemsItemKevSource {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity returns new OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity(v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity {
+	return OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity is optional FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity.
+type OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity struct {
+	Value FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) SetTo(v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) Get() (v FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) Or(d FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity) FindingsGetFindingsPossibleOKItemsItemCheckReadingResearchDetailCommunity {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -242088,6 +242606,54 @@ func (o OptFindingsGetFindingsReviewEvidence) Get() (v FindingsGetFindingsReview
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsGetFindingsReviewEvidence) Or(d FindingsGetFindingsReviewEvidence) FindingsGetFindingsReviewEvidence {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity returns new OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity(v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity {
+	return OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity is optional FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity.
+type OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity struct {
+	Value FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) SetTo(v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) Get() (v FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) Or(d FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity) FindingsGetFindingsReviewOKItemsItemCheckReadingResearchDetailCommunity {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -242466,6 +243032,54 @@ func (o OptFindingsPostFindingsIDAppliedOKPackFirewallItemAlternative) Or(d Find
 	return d
 }
 
+// NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity returns new OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity {
+	return OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity is optional FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity.
+type OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity struct {
+	Value FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) SetTo(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) Get() (v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) Or(d FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity) FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailCommunity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
 func NewOptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix {
 	return OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAfterFix{
@@ -242562,6 +243176,54 @@ func (o OptFindingsPostFindingsIDReopenOKAiCheckReadingResearchDetailReleasedAft
 	return d
 }
 
+// NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity returns new OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity {
+	return OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity is optional FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity.
+type OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity struct {
+	Value FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) SetTo(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) Get() (v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) Or(d FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity) FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailCommunity {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix returns new OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix with value set to v.
 func NewOptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix(v FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix) OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix {
 	return OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFix{
@@ -242652,6 +243314,54 @@ func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedA
 
 // Or returns value if set, or given parameter if does not.
 func (o OptFindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) Or(d FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck) FindingsPostFindingsIDUnverifyOKAiCheckReadingResearchDetailReleasedAfterFixFixCheck {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity returns new OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity with value set to v.
+func NewOptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity(v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity {
+	return OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity is optional FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity.
+type OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity struct {
+	Value FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity
+	Set   bool
+}
+
+// IsSet returns true if OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity was set.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) IsSet() bool {
+	return o.Set
+}
+
+// Reset unsets value.
+func (o *OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) Reset() {
+	var v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) SetTo(v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) Get() (v FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptFindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) Or(d FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity) FindingsPostFindingsIDVerifyOKAiCheckReadingResearchDetailCommunity {
 	if v, ok := o.Get(); ok {
 		return v
 	}

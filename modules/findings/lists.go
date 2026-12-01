@@ -517,7 +517,9 @@ type FixBlockJS struct {
 	Severity SeverityCounts `json:"severity"`
 	Findings []cveRowJS     `json:"findings"`
 	AIFound  int            `json:"ai_found"`
-	urgency  int
+	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
+	CommunityFound int `json:"community_found"`
+	urgency        int
 }
 
 // block builds one fix block from its findings (one device, one line, one combined fix).
@@ -536,6 +538,9 @@ func block(key string, fx Fix, vs []View) FixBlockJS {
 		b.Findings = append(b.Findings, cveRow(v))
 		if foundByAI(v.Finding) {
 			b.AIFound++
+		}
+		if foundByCommunity(v.Finding) {
+			b.CommunityFound++
 		}
 	}
 	return b
@@ -771,7 +776,9 @@ type FixCardJS struct {
 	Findings int            `json:"findings"`
 	Severity SeverityCounts `json:"severity"`
 	AIFound  int            `json:"ai_found"`
-	Items    []FixDeviceJS  `json:"items"`
+	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
+	CommunityFound int           `json:"community_found"`
+	Items          []FixDeviceJS `json:"items"`
 }
 
 // FixCards is contract.ts FixCards.
@@ -883,6 +890,9 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			card.Severity.add(v)
 			if foundByAI(v.Finding) {
 				card.AIFound++
+			}
+			if foundByCommunity(v.Finding) {
+				card.CommunityFound++
 			}
 		}
 		for _, dvs := range per[a.key] {

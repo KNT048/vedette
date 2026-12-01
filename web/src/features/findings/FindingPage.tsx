@@ -34,6 +34,7 @@ import { IUpdatedFinding } from './Updated'
 import { NotAdded } from './NotAdded'
 import { HandleDialog } from './HandleDialog'
 import { CveBriefCard } from './CveBrief'
+import { isCommunity } from './research'
 
 /** What decided the finding: a scan, the distribution's own security data when it compared the device's package release (Ubuntu's,
  *  Debian's tracker), else the exploited list the CVE is on, else NVD's data. */
@@ -43,13 +44,15 @@ function evidenceSource(f: FindingDetail): string {
   return f.kev?.source === 'vulncheck-kev' ? 'vulncheck-kev' : f.kev ? 'kev' : 'catalogue'
 }
 
-/** The source of a finding the AI's reading of the vendor's statement opened: the page it read (its host, linked), never NVD's data. */
+/** The source of a finding a reading of the vendor's statement opened: the page it read (its host, linked), never NVD's data; a reading
+ *  other Vedette boxes shared says so instead of "read by AI". */
 function AiReadSource({ check, at }: { check: PossibleCheck; at?: string }) {
   const { t } = useTranslation('findings')
   const page = check.sources.find((p) => p.cited) ?? check.sources[0]
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 text-caption text-muted" data-testid="ai-read-source">
-      <span>{t(check.reading?.host ? 'evidence.aiReadSource' : 'evidence.aiReadRecord')}</span>
+      <span>{t(isCommunity(check) ? (check.reading?.host ? 'evidence.communitySource' : 'evidence.communityRecord')
+        : check.reading?.host ? 'evidence.aiReadSource' : 'evidence.aiReadRecord')}</span>
       {check.reading?.host && page ? (
         <a href={page.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-accent underline-offset-4 [overflow-wrap:anywhere] hover:underline">
           {check.reading.host}<ExternalLink className="size-3" aria-hidden />

@@ -569,6 +569,8 @@
       "every": "Showing every kind"
     },
     "notSent": "Not sent",
+    "waiting": "Waiting",
+    "settings": "Settings",
     "sentAt": "{{channel}} {{time}}",
     "sentFailed": "{{channel}} failed",
     "respond": "Respond",

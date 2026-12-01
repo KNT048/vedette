@@ -53,6 +53,7 @@ var (
 
 	softwareRE  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$`)
 	versionRE   = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]{0,31}$`)
+	cveRE       = regexp.MustCompile(`^CVE-[0-9]{4}-[0-9]{4,7}$`)
 	cveInTextRE = regexp.MustCompile(`\bCVE-(?:19|20)[0-9]{2}-[0-9]{4,7}\b`)
 	// Retire.js's sentence in ZAP's otherinfo (retire add-on, retire.rule.otherinfo): "The identified library {0}, version {1} is vulnerable."
 	retireRE = regexp.MustCompile(`The identified library ([A-Za-z0-9][A-Za-z0-9._-]{0,59}), version ([0-9][0-9A-Za-z.+-]{0,31}) is vulnerable`)

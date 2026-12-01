@@ -325,7 +325,7 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     aiRunsStore.set([])
     spend(1_000_000)
     renderApp('/')
-    expect(await screen.findByRole('search')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument()
     expect(screen.queryByText(/This month's AI budget/)).not.toBeInTheDocument()
   })
 
@@ -823,7 +823,7 @@ describe('ai: settings, token level and global cap (S-AI-4)', () => {
     await waitFor(() => expect(aiConfigStore.get().monthly_budget).toBeNull())
     v.unmount()
     renderApp('/')
-    expect(await screen.findByRole('search')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument()
     expect(screen.queryByText(/This month's AI budget/)).toBeNull()
     expect((await api('/ai/cve/CVE-2022-27593/news', { method: 'POST' })).status).toBe(200) // nothing stops it
     renderApp('/assistant?tab=usage')

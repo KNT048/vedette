@@ -202,7 +202,6 @@ func typedTarget(t *testing.T, terms bool) (*env, string) {
 		t.Fatal(err)
 	}
 	files.serve(ipC, "http", v.Token)
-	e.svc.cfg.DomainFence = omFence(v.Token)
 	e.advance(DomainCheckEvery)
 	if r, err := e.svc.Verify(e.ctx(), "operator@acme.example", v.ID); err != nil || !r.Verified {
 		t.Fatalf("verifying the typed IP: %+v %v", r, err)
@@ -256,41 +255,6 @@ func emptyScans(t *testing.T, typed bool, answered func(ip string, c *Content, s
 	return scan, open
 }
 
-// INV-22, INV-41: "nothing open" is a result when the address showed it is reachable in that scan (a TCP RST to the runner's
-// connect or to nmap): the owner of a host elsewhere closed the last open port, and the normal two-miss rule closes it. The box's own
-// IP reached through NAT loopback is different: every port flipping to resets with nothing open is the router answering for its own
-// address (it lost its loopback), so the ports are not reached, never closed by it.
-func TestCoverage_AnEmptyScanOfAnAddressThatAnsweredIsAMiss(t *testing.T) {
-	t.Parallel()
-	for name, answered := range map[string]func(ip string, c *Content, s *ServiceScan){
-		"the runner got a reset": func(ip string, c *Content, _ *ServiceScan) { c.Answered = map[string]bool{ip: true} },
-		"nmap got a reset":       func(_ string, _ *Content, s *ServiceScan) { s.Refused = true },
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			scan, open := emptyScans(t, true, answered)
-			scan(ScanEvery + time.Minute)
-			if n := open(); n != 1 {
-				t.Fatalf("after one empty scan, %d open", n)
-			}
-			scan(ScanEvery + time.Minute)
-			if n := open(); n != 0 {
-				t.Fatalf("after two empty scans of an address that answered, %d still open", n)
-			}
-		})
-		t.Run(name+"/own_ip_through_loopback", func(t *testing.T) {
-			t.Parallel()
-			scan, open := emptyScans(t, false, answered)
-			scan(ScanEvery + time.Minute)
-			scan(ScanEvery + time.Minute)
-			scan(ScanEvery + time.Minute)
-			if n := open(); n != 1 {
-				t.Fatalf("after three scans whose resets came through the box's own NAT loopback, %d open", n)
-			}
-		})
-	}
-}
-
 // Fail safe: scans to which the address replied nothing at all (no open port, no reset) are not misses, however many there are and
 // however long they last (a lost NAT loopback, a firewall dropping the box's probes): the ports are kept, not reached, until the
 // target answers again. A port last seen more than 30 days ago is no longer listed then, without counting as closed by the target.
@@ -317,7 +281,6 @@ func TestCoverage_EmptyScansWithNoReplyNeverCloseAndRetireAfterThirtyDays(t *tes
 func TestCoverage_AListPortTheRunnerDidNotProbeNeedsTwoSweeps(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.seams.extra = []ServiceRow{{IP: ipB, Port: 2222, Name: "ssh", Product: "OpenSSH"}}
 	d.scan()

@@ -152,13 +152,11 @@ func (f *domainDisruptive) ScanDisruptive(_ context.Context, _ ScanTarget, ip ne
 	return ServiceScan{}, nil
 }
 
-// A domain's deep scan in which the box's own address stops answering while the domain's other addresses still answer: the last
-// step, nmap's disruptive scripts, runs on nothing, and its note says why (the box's address stopped answering), never that no open
-// port was found or that no address is the box's own.
-func TestDisruptive_ADomainWhoseOwnAddressStoppedAnsweringSaysSo(t *testing.T) {
+// A domain's deep scan in which one address stops answering while the domain's other addresses still answer: nmap's disruptive scripts
+// run on the addresses that answer and not on that one, and the step's note says why.
+func TestDisruptive_ADomainAddressThatStoppedAnsweringGetsNoDisruptiveScripts(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, true)
 	d.allGroups(d.idOfIP(ipA)) // the box's IP target too: the address takes both targets' settings
 	svc := &domainDisruptive{deepSeams: d.seams}
@@ -166,14 +164,12 @@ func TestDisruptive_ADomainWhoseOwnAddressStoppedAnsweringSaysSo(t *testing.T) {
 	d.svc.cfg.Liveness = &fakeAlive{up: func(_ int, ip netip.Addr, _ int) bool { return ip.String() != ipA }}
 	s := d.scan()
 	run := d.runDetail(d.ctx(), s.RunID)
-	st := stepOf(t, run, stepNameDisruptive)
-	note := noteOf(st)
-	if len(svc.ran) != 0 {
+	note := noteOf(stepOf(t, run, stepNameDisruptive))
+	if len(svc.ran) == 0 || slices.Contains(svc.ran, ipA) {
 		t.Fatalf("the disruptive scripts ran on %v", svc.ran)
 	}
-	if st.Status != corerun.Skipped || !strings.Contains(note, ipA+":443 stopped answering during the scan") ||
-		strings.Contains(note, notDisruptiveNoPorts) || strings.Contains(note, notDisruptiveNoAddress) {
-		t.Fatalf("disruptive step = %s %q", st.Status, note)
+	if !strings.Contains(note, ipA+":443 stopped answering during the scan") {
+		t.Fatalf("disruptive step note %q", note)
 	}
 }
 
@@ -288,7 +284,6 @@ func TestUnanswered_NoPortOfTheBoxsOwnIPAnsweredEndsPartlyDone(t *testing.T) {
 func TestUnanswered_NoPortOfADomainAnsweredNamesTheBoxsIP(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.scan()
 	if n := d.count(`SELECT count(*) FROM exp_service WHERE target_id = ? AND state = 'open'`, d.dom.ID); n == 0 {
@@ -342,6 +337,7 @@ func TestUnanswered_OnlyRowsOfTheNetworkSayNothing(t *testing.T) {
 func TestUnanswered_PortsOfANameNotLookedUpSayNothing(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	e.svc.cfg.Services = &deepSeams{none: true}
 	dom := e.committedDomain()
 	day1 := Content{
 		Hosts: []HostRow{{Name: "acme.example", IP: ipA, Source: "dns", IPs: []HostIP{{IP: ipA, Family: "ipv4", Class: ClassPublic, Contacted: true}}},
@@ -395,36 +391,6 @@ func (f *probeRecorder) Probe(_ context.Context, ip netip.Addr, ports []int) (ma
 		out[p] = PortSilent
 	}
 	return out, nil
-}
-
-// The re-check connects only to ports this scan may probe on the address (PRIVACY flow 9): after the domain's testing terms are
-// withdrawn, a hosting address is checked by name on 80 and 443 only, so a port an earlier deep scan stored there (22) gets no
-// connect, however it is stored.
-func TestSilentPorts_TheRecheckStaysInTheScopeOfTheScan(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	d.acceptTerms(d.dom.ID, false)
-	d.seams.extra = []ServiceRow{{IP: ipB, Port: 22, Name: "ssh", Product: "OpenSSH", Version: "9.6"}}
-	d.scan()
-	if n := d.count(`SELECT count(*) FROM exp_service WHERE ip = ? AND port = 22 AND state = 'open'`, ipB); n != 1 {
-		t.Fatalf("the deep scan stored %d open rows of %s:22", n, ipB)
-	}
-	if _, err := d.svc.RevokeTerms(d.ctx(), "admin@acme.example", d.dom.ID); err != nil {
-		t.Fatal(err)
-	}
-	d.advance(ScanEvery + time.Minute)
-	d.seams.mu.Lock()
-	d.seams.extra = nil
-	d.seams.mu.Unlock()
-	rec := &probeRecorder{}
-	d.svc.cfg.Liveness = rec
-	d.scan()
-	rec.mu.Lock()
-	defer rec.mu.Unlock()
-	if slices.ContainsFunc(rec.asked[ipB], func(p int) bool { return p != 80 && p != 443 }) {
-		t.Fatalf("the re-check of a scan without testing terms connected to %s on %v", ipB, rec.asked[ipB])
-	}
 }
 
 // Each address that stopped answering gets the hint of its own vantage, in the same words as its line: the box's own IP the NAT

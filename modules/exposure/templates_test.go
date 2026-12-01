@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 )
 
 // fakeTemplates is the TemplateScanner seam with canned results per port; probes says what the probe log held when it was called.
@@ -78,15 +77,15 @@ func TestContract_INV23_TemplateOutcomesOnTheRows(t *testing.T) {
 		{Port: 80, Template: "CVE-2021-42013", CVE: "CVE-2021-42013", Outcome: OutcomeNoMatch},
 		{Port: 22, Template: "CVE-2000-0001", CVE: "CVE-2000-0001", Outcome: OutcomeMatched}} // a port without a job: dropped
 	s := e.scanIP(Content{})
-	if len(f.jobs) != 1 || len(f.jobs[0]) != 1 {
+	if len(f.jobs) != 1 || len(f.jobs[0]) != 2 { // every identified port gets a job of the deep scan
 		t.Fatalf("jobs = %+v", f.jobs)
 	}
-	j := f.jobs[0][0]
-	if j.Port != 80 || j.Scheme != "http" || j.Host != ipA || j.Scope != ScopeOwnIP || j.RPS != TemplateRPS ||
+	j := f.jobs[0][1]
+	if j.Port != 80 || j.Scheme != "http" || j.Host != ipA || j.Scope != ScopeOwnIP || j.RPS != FullTemplateRPS || j.Depth != DepthFull ||
 		!slices.Equal(j.CVEs, []string{"CVE-2021-41773", "CVE-2021-42013"}) {
 		t.Fatalf("job = %+v", j)
 	}
-	if f.logged[0] != len(j.CVEs) || !strings.Contains(f.log.rows[0].Request, ipA+":80") {
+	if f.logged[0] != 2 || !strings.Contains(f.log.rows[0].Request, ipA+":22") {
 		t.Fatalf("probe rows at the call = %d, rows = %+v", f.logged[0], f.log.rows)
 	}
 	a, b := vulnOf(s, "CVE-2021-41773"), vulnOf(s, "CVE-2021-42013")
@@ -106,7 +105,7 @@ func TestContract_INV23_TemplateOutcomesOnTheRows(t *testing.T) {
 			line = c.Text
 		}
 	}
-	if !strings.Contains(line, "2 templates sent on 1 port, 1 matched, 1 no match, 0 error") || !strings.Contains(line, "CVE-2021-41773") {
+	if !strings.Contains(line, "2 templates sent on 2 ports, 1 found something") || !strings.Contains(line, "CVE-2021-41773") {
 		t.Fatalf("checks line = %q", line)
 	}
 	if vulnOf(s, "CVE-2021-41773").Basis != "template" {
@@ -157,7 +156,7 @@ func TestContract_INV23_NothingIsSentWithoutTheProbeLog(t *testing.T) {
 	}
 }
 
-// INV-23: a port with more than 32 exploited CVEs gets jobs of at most 32; a paused target and a domain get no job.
+// INV-23: a port with more than 32 exploited CVEs gets jobs of at most 32; a domain gets no job.
 func TestContract_INV23_JobSizeAndWhoGetsOne(t *testing.T) {
 	t.Parallel()
 	ip := netip.MustParseAddr(ipA)
@@ -172,12 +171,6 @@ func TestContract_INV23_JobSizeAndWhoGetsOne(t *testing.T) {
 	}
 
 	e, f := tplEnv(t)
-	a := e.committedIP(ipA)
-	e.advance(time.Minute)
-	e.fullAs(ipB) // a full check that does not see A pauses it
-	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", a.ID); err == nil || len(f.jobs) != 0 {
-		t.Fatalf("paused target scanned: %v, calls %d", err, len(f.jobs))
-	}
 	dom := e.committedDomain()
 	e.advance(ScanEvery)
 	e.svc.SetRunner(&fakeRunner{})
@@ -259,75 +252,6 @@ func TestContract_INV23_TLSOnANonStandardPortGetsHTTPS(t *testing.T) {
 	}
 }
 
-// An address that answers on more than 40 ports (a router or SYN proxy): the default scan still asks for service
-// identification, which reads the fixed list and keeps the ports where a service named itself, so the services are stored and
-// compared and one "Not checked" line says the address answers everywhere (the surface scan saw it, or the scanner said so;
-// exactly 40 is a normal scan; ports of another address do not count; an IPv4-mapped address counts as itself). A scanner error
-// that says it (ErrAnswersEverywhere) or nmap's limit are their own lines: no template and no web page runs, and no line says
-// "no services".
-func TestContract_INV19_AnswersEverywhereAndTimedOut(t *testing.T) {
-	t.Parallel()
-	open := func(n int, ip string) []PortRow {
-		var out []PortRow
-		for p := 1; p <= n; p++ {
-			out = append(out, PortRow{IP: ip, Port: p})
-		}
-		return out
-	}
-	one := []PortRow{{IP: ipA, Port: 80}}
-	for name, tc := range map[string]struct {
-		ports      []PortRow
-		svcErr     error
-		everywhere bool     // the scanner says the address answers everywhere
-		kept       bool     // identified and checked, with the "answers everywhere" line
-		want       []string // lines that must be under "Not checked"
-	}{
-		"41 open on the surface": {ports: open(41, ipA), kept: true},
-		"60 open, IPv4-mapped":   {ports: open(60, "::ffff:"+ipA), kept: true},
-		"the scanner says it":    {ports: one, everywhere: true, kept: true},
-		"exactly 40 open":        {ports: open(40, ipA)},
-		"60 open on another IP":  {ports: append(open(60, ipB), one...)},
-		"nmap saw it (an error)": {ports: one, svcErr: ErrAnswersEverywhere, want: []string{notAnswersEverywhere, notWebTarpit}},
-		"nmap timed out":         {ports: one, svcErr: ErrServicesTimedOut, want: []string{notServicesGaveUp, notTemplatesNoIdent, notWebNoIdent}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			e, f := tplEnv(t)
-			sv := &fakeServices{scan: ServiceScan{Ports: 98, AnswersEverywhere: tc.everywhere, Services: []ServiceRow{{IP: ipA, Port: 80, Name: "http", Product: "Apache httpd", Version: "2.4.49", CPE: "cpe:/a:apache:http_server:2.4.49"}}}, err: tc.svcErr}
-			web := &fakeWeb{report: func(string) []byte { return nil }}
-			e.svc.cfg.Services, e.svc.cfg.Web = sv, web
-			s := e.scanIP(Content{Ports: tc.ports})
-			if len(sv.calls) != 1 { // the default scan always asks for service identification
-				t.Fatalf("service scanner called %d times", len(sv.calls))
-			}
-			if tc.want == nil { // identified and checked as usual
-				if len(s.Services) != 1 || len(f.jobs) != 1 || slices.Contains(notChecked(s), notAnswersEverywhere) || slices.Contains(notChecked(s), notAnswersEverywhereKept) != tc.kept {
-					t.Fatalf("services %+v, jobs %d, not checked %q", s.Services, len(f.jobs), notChecked(s))
-				}
-				return
-			}
-			for _, w := range tc.want {
-				if !slices.Contains(notChecked(s), w) {
-					t.Errorf("missing line %q in %q", w, notChecked(s))
-				}
-			}
-			if len(s.Services) != 0 || len(f.jobs) != 0 || len(web.asked) != 0 {
-				t.Fatalf("services %+v, template jobs %d, web pages %v", s.Services, len(f.jobs), web.asked)
-			}
-			for _, n := range notChecked(s) {
-				if l := strings.ToLower(n); strings.Contains(l, "no services") || strings.Contains(l, "no service was identified") || strings.Contains(l, "no web port was identified") {
-					t.Errorf("a line claims nothing is there: %q", n)
-				}
-			}
-			for _, c := range s.Checks {
-				if c.Kind == "services" || c.Kind == "templates" {
-					t.Fatalf("a %s check line for a result that says nothing: %q", c.Kind, c.Text)
-				}
-			}
-		})
-	}
-}
-
 // INV-23: a match is never dropped to the cap, and jobs over the limit are said, not hidden.
 func TestContract_INV23_MatchSurvivesTheCapAndSkippedJobsAreSaid(t *testing.T) {
 	t.Parallel()
@@ -379,20 +303,6 @@ func (f fakeServicesThen) ScanServices(ctx context.Context, t ScanTarget, ip net
 	r, err := f.ServiceScanner.ScanServices(ctx, t, ip)
 	f.after()
 	return r, err
-}
-
-// INV-23 (M1): the gate runs again right before the step: an IP whose proof ran out while nmap ran gets no probe log row and no call.
-func TestContract_INV23_GateRunsAgainBeforeTheTemplates(t *testing.T) {
-	t.Parallel()
-	e, f := tplEnv(t)
-	e.svc.cfg.Services = fakeServicesThen{ServiceScanner: e.svc.cfg.Services, after: func() {
-		e.prober.set(ipB)   // the box goes out through another IP
-		e.advance(91 * day) // and A has not been seen for 90 days: expired
-	}}
-	s := e.scanIP(Content{})
-	if len(f.jobs) != 0 || len(f.log.rows) != 0 || !slices.Contains(notChecked(s), notTemplatesGate) {
-		t.Fatalf("calls = %d, rows = %d, not checked = %q", len(f.jobs), len(f.log.rows), notChecked(s))
-	}
 }
 
 // The scanner's own "Not checked" sentences (a CVE whose template is not a read-only request, a run that did not finish) are

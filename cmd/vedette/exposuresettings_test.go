@@ -30,11 +30,11 @@ func TestExposureSettings_TheNmapJobsCarryTheSettings(t *testing.T) {
 	var got []sensoractive.DeepSettings
 	var kinds []nmapargv.Kind
 	sc := exposureServiceScan{
-		scan: func(_ context.Context, _ netip.Addr, k nmapargv.Kind, set sensoractive.DeepSettings, _ sensoractive.OwnEgress) (sensoractive.External, error) {
+		scan: func(_ context.Context, _ netip.Addr, k nmapargv.Kind, set sensoractive.DeepSettings) (sensoractive.External, error) {
 			kinds, got = append(kinds, k), append(got, set)
 			return sensoractive.External{}, nil
 		},
-		scanDisruptive: func(_ context.Context, _ netip.Addr, _ []int, set sensoractive.DeepSettings, _ sensoractive.OwnEgress) (sensoractive.External, error) {
+		scanDisruptive: func(_ context.Context, _ netip.Addr, _ []int, set sensoractive.DeepSettings) (sensoractive.External, error) {
 			kinds, got = append(kinds, nmapargv.ExternalDisruptive), append(got, set)
 			return sensoractive.External{}, nil
 		},
@@ -67,16 +67,6 @@ func TestExposureSettings_TheNmapJobsCarryTheSettings(t *testing.T) {
 			t.Errorf("job %d (%s): %+v, want %+v", i, kinds[i].Name(), got[i], want[i])
 		}
 	}
-	if k := shapeOf(logins); k != nmapargv.ExternalDisruptive {
-		t.Errorf("one disruptive group allowed: shape %s", k.Name())
-	}
-	// right before the disruptive job, the groups the target allows now
-	g := ownGate{actor: "a", id: "t1", modeNow: func(context.Context, string, string) (exposure.ScanMode, error) {
-		return exposure.ScanMode{Full: true, Disruptive: true, Change: true}, nil
-	}}
-	if now, err := g.GroupsNow(t.Context()); err != nil || now != nmapargv.GroupChange {
-		t.Fatalf("GroupsNow %d %v", now, err)
-	}
 }
 
 func TestExposureSettings_TheHostGetsTheZAPSettings(t *testing.T) {
@@ -100,9 +90,9 @@ func TestExposureSettings_TheHostGetsTheZAPSettings(t *testing.T) {
 		"both off":              {exposure.ScanMode{Full: true, Disruptive: true, Logins: true, WebActive: true}, false, &api.ZapSettings{SkipPaths: []string{"/admin"}, Gentle: true}},
 	} {
 		h := ok()
-		w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+		w := exposureWebScan{host: h}
 		ipT := webIPTarget
-		ipT.Mode, ipT.Grant, ipT.SkipPaths, ipT.Gentle = c.m, "0123456789abcdef0123456789abcdef", []string{"/admin"}, true
+		ipT.Mode, ipT.SkipPaths, ipT.Gentle = c.m, []string{"/admin"}, true
 		res, err := w.Active(t.Context(), ipT, webIPPage)
 		if err != nil || len(h.active) != 1 {
 			t.Fatalf("%s: %v", name, err)
@@ -119,7 +109,7 @@ func TestExposureSettings_TheHostGetsTheZAPSettings(t *testing.T) {
 	// the passive pass: the paths to skip; no settings at all for a target without any
 	h := ok()
 	h.run = zapRun(t, api.StatusSucceeded, "", &api.ZapBaselineResult{ReportID: "0123456789abcdef0123456789abcdef", Size: 11})
-	w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+	w := exposureWebScan{host: h}
 	ipT := webIPTarget
 	ipT.SkipPaths = []string{"/delete"}
 	if _, err := w.Baseline(t.Context(), ipT, webIPPage); err != nil || h.got.Settings == nil || !slices.Equal(h.got.Settings.SkipPaths, []string{"/delete"}) {
@@ -153,7 +143,7 @@ func TestExposureSettings_TheSurfaceScanSkipsPorts(t *testing.T) {
 func TestExposureSettings_GentleNucleiJobs(t *testing.T) {
 	t.Parallel()
 	for _, gentle := range []bool{false, true} {
-		f := &templatesFake{gateOK: true, answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
+		f := &templatesFake{answer: func(r sensoractive.NucleiRequest) nucleiout.Outcome {
 			var o nucleiout.Outcome
 			for _, id := range r.Templates {
 				o.Results = append(o.Results, nucleiout.Result{Template: id, Target: "8.8.8.8:18443"})
@@ -161,7 +151,6 @@ func TestExposureSettings_GentleNucleiJobs(t *testing.T) {
 			return o
 		}}
 		a := f.scanner()
-		a.mode = (&modes{list: []exposure.ScanMode{modeAllGroups}}).now
 		st := fullTarget(true)
 		st.Mode, st.Gentle = modeAllGroups, gentle
 		if _, err := a.ScanTemplates(t.Context(), st, ownPublicIP, []exposure.TemplateJob{fullJobOf()}); err != nil {
@@ -193,7 +182,7 @@ func TestExposureSettings_PathsTheHostRefusesSendNothing(t *testing.T) {
 	}
 	for name, paths := range map[string][]string{"every path": {"/admin", "/"}, "too many paths": many} {
 		h := &fakeZapHost{run: zapRun(t, api.StatusFailed, api.CodeInvalidArgs, nil)}
-		w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+		w := exposureWebScan{host: h}
 		ipT := webIPTarget
 		ipT.SkipPaths = paths
 		_, err := w.Baseline(t.Context(), ipT, webIPPage)
@@ -212,14 +201,14 @@ func TestExposureSettings_PathsTheHostRefusesSendNothing(t *testing.T) {
 	}
 }
 
-// A host that refuses the args of a page sent without any settings (here an active page without the disruptive rules, of a target
-// whose settings keep the denial-of-service checks off) is not an older host refusing the settings: the page fails as itself.
+// A host that refuses the args of a page sent without any settings (here an active page without the disruptive rules)
+// is not an older host refusing the settings: the page fails as itself.
 func TestExposureSettings_InvalidArgsWithoutSettingsIsNotAnOldHost(t *testing.T) {
 	t.Parallel()
 	h := &fakeZapHost{err: &hostclient.Error{Status: 400, Code: api.CodeInvalidArgs}}
-	w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+	w := exposureWebScan{host: h}
 	ipT := webIPTarget
-	ipT.Mode = exposure.ScanMode{Full: true, Disruptive: true, Logins: true, Change: true, WebActive: true, Off: exposure.GroupDoS}
+	ipT.Mode = exposure.ScanMode{Full: true, WebActive: true}
 	_, err := w.Active(t.Context(), ipT, webIPPage)
 	if len(h.active) != 1 || h.active[0].Settings != nil {
 		t.Fatalf("the page was not sent without settings: %+v", h.active)

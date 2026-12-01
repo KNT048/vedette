@@ -14,7 +14,7 @@ func node(b map[string]any) (id string, proof map[string]any) {
 	return id, proof
 }
 
-// The target tree over HTTP: add, read, edit, check, accept the terms and delete a node. Every answer goes through the generated
+// The target tree over HTTP: add, read, edit, check and delete a node. Every answer goes through the generated
 // encoder, which refuses a body that does not fit the API schema, so each 2xx here is also a check of the contract.
 func TestHandlers_TheTreeAnswersTheContract(t *testing.T) {
 	t.Parallel()
@@ -89,14 +89,6 @@ func TestHandlers_TheTreeAnswersTheContract(t *testing.T) {
 	}
 	if code, b = e.call("PATCH", "/exposure/tree/"+apex, "admin", `{"selected":[`+strings.Join(ids[:MaxSelected], ",")+`]}`); code != 400 || errCode(b) != "bad_value" {
 		t.Fatalf("299 names that are not its own: %d %v", code, b)
-	}
-	// the terms, then withdrawn
-	code, b = e.call("PUT", "/exposure/tree/"+apex+"/terms", "admin", `{"version":"`+TermsVersion+`"}`)
-	if terms, _ := b["terms"].(map[string]any); code != 200 || b["deep"] != true || terms["version"] != TermsVersion || b["commitment"] == nil {
-		t.Fatalf("accept the terms: %d %v", code, b)
-	}
-	if code, b = e.call("DELETE", "/exposure/tree/"+apex+"/terms", "admin", ""); code != 200 || b["deep"] != false || b["terms"] != nil {
-		t.Fatalf("withdraw the terms: %d %v", code, b)
 	}
 	// delete the apex: the child moves up and needs a proof of its own
 	if code, b = e.call("DELETE", "/exposure/tree/"+apex, "admin", ""); code != 204 {

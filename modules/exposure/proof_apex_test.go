@@ -3,7 +3,6 @@ package exposure
 import (
 	"context"
 	"errors"
-	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -84,11 +83,12 @@ func TestProof_TheGateAndTheScanUseTheApexRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	// ZAP is told the target itself, its own token and where its record sits, never the apex as the domain
-	if p := run.last.Proof; p == nil || p.Domain != "git.example.org" || p.ProofAt != "example.org" || p.Token != git.Token {
-		t.Fatalf("scan proof %+v", run.last.Proof)
+	if run.last.Value != "git.example.org" {
+		t.Fatalf("scan target %+v", run.last)
 	}
-	e.dns.put("example.org", "v=spf1 -all") // the record goes: a warning at the next gate, inside the 90 days of its last pass
-	if ok, why, _ := e.svc.CheckScannable(e.ctx(), "scan", git.ID); !ok || why != "" || e.target(git.ID).LastCheck.OK {
+	e.dns.put("example.org", "v=spf1 -all") // the record goes: a warning at the next check, inside the 90 days of its last pass
+	e.recheck(git.ID)
+	if ok, why := e.scannable(git.ID); !ok || why != "" || e.target(git.ID).LastCheck.OK {
 		t.Fatalf("record gone: %v %v", ok, why)
 	}
 
@@ -109,32 +109,6 @@ func TestProof_TheGateAndTheScanUseTheApexRecord(t *testing.T) {
 	}
 	if p := dd.Proof; p == nil || p.Zone != "example.ddns.net" || p.Host != "@" || p.AltHost == nil || *p.AltHost != "_vedette-verify.x" {
 		t.Fatalf("hint %+v", p)
-	}
-}
-
-// The deep step of a target proved by its own token on the apex goes out for the target itself (its box-bound token, the
-// name the host listed) with ProofAt = the apex, so the executors' fence looks for that token there.
-func TestContract_INV28_Deep_OwnTokenOnTheApexSetsProofAt(t *testing.T) {
-	t.Parallel()
-	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
-	child, err := d.svc.AddDomain(d.ctx(), "admin@acme.example", "git.acme.example")
-	if err != nil {
-		t.Fatal(err)
-	}
-	d.dns.put("acme.example", txtRecord(d.dom.Token), txtRecord(child.Token)) // the child's own token at the apex comes first
-	if r := d.verify(child.ID); !r.Verified || !strings.Contains(r.Message, "this target's own record on a parent name") {
-		t.Fatalf("%+v", r)
-	}
-	if _, err := d.commit(child.ID); err != nil {
-		t.Fatal(err)
-	}
-	d.acceptTerms(child.ID, false)
-	d.dns.point("git.acme.example", ipB)
-	st := ScanTarget{ID: child.ID, Kind: KindDomain, Value: "git.acme.example", User: "admin@acme.example", Mode: ScanMode{Full: true}}
-	out, why, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB), []string{"git.acme.example"})
-	if err != nil || why != "" || out.Domain == nil || out.Domain.Domain != "git.acme.example" || out.Domain.ProofAt != "acme.example" || out.Domain.Name != "git.acme.example" {
-		t.Fatalf("scope %+v %q %v", out.Domain, why, err)
 	}
 }
 
@@ -193,19 +167,5 @@ func TestProof_OneBudgetAndTheRestStop(t *testing.T) {
 		}
 	case <-time.After(30 * time.Second):
 		t.Fatal("the apex lookup was not stopped")
-	}
-}
-
-// A target whose stored token is older than the value the box binds to it (added by an older release, or while the
-// host gave none) keeps passing Check on its stored token, and the message names the bound value the deep steps check.
-func TestProof_AnOlderTokenNamesTheBoundValue(t *testing.T) {
-	t.Parallel()
-	e, _ := newProofEnv(t)
-	git := e.add("admin@acme.example", "git.example.org") // random token: no fence at add time
-	e.svc.cfg.DomainFence = &fakeFence{}
-	e.dns.put("example.org", txtRecord(git.Token))
-	r := e.verify(git.ID)
-	if !r.Verified || !strings.Contains(r.Message, "add the TXT record vedette-verify="+deepToken+" on example.org too, keeping the current one") {
-		t.Fatalf("%+v", r)
 	}
 }

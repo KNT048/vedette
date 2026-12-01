@@ -2,7 +2,6 @@ package exposure
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"net/netip"
@@ -307,26 +306,23 @@ func str(p *string) string {
 	return *p
 }
 
-// acceptTerms accepts the testing terms of a target as an administrator with two-step sign-in. disruptive false leaves the target
-// with what an acceptance of the previous terms without their tick left (keptTermsVersions): the deep scan without the disruptive
-// checks, the one way a target still has that level.
+// acceptTerms prepares a verified target for a deep scan the way a first Scan now does: it records the commitment when the target has
+// none. The testing terms are accepted by default, so what a scan may do is left to the target's deep-scan settings: disruptive true
+// turns every group on (the rules of these tests, not the default settings, which leave the denial-of-service checks off), false
+// leaves the deep scan with no disruptive group.
 func (e *env) acceptTerms(id string, disruptive bool) TargetView {
 	e.t.Helper()
-	if e.svc.cfg.TwoStep == nil {
-		e.svc.cfg.TwoStep = func(context.Context, string) (string, error) { return "app", nil }
-	}
-	if _, err := e.svc.AcceptTerms(e.ctx(), Actor{ID: "u-admin", Email: "admin@acme.example", Admin: true}, id, TermsVersion); err != nil {
+	if t, err := loadTarget(e.ctx(), e.db.Reader(), id); err != nil {
 		e.t.Fatal(err)
+	} else if !t.Commitment.current() {
+		if _, err := e.commit(id); err != nil {
+			e.t.Fatal(err)
+		}
 	}
-	if disruptive { // every disruptive group: the rules of these tests, not the default settings (DoS off), are what they hold
+	if disruptive {
 		e.allGroups(id)
-		return e.target(id)
-	}
-	if err := e.db.Write(e.ctx(), func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(e.ctx(), `UPDATE exp_consent SET version = ?, disruptive = 0 WHERE target_id = ? AND kind = 'terms'`, keptTermsVersions[0], id)
-		return err
-	}); err != nil {
-		e.t.Fatal(err)
+	} else {
+		e.deepRow(id, false, false, true, false, true, SpeedNormal, "[]", "[]")
 	}
 	return e.target(id)
 }

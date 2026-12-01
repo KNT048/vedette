@@ -400,15 +400,6 @@ func saveRun(ctx context.Context, tx *sql.Tx, at time.Time, ok bool, message str
 	return nil
 }
 
-// loadLastFullOK returns when the last full check that got an answer ran; the zero time when none did.
-func loadLastFullOK(ctx context.Context, q querier) (time.Time, error) {
-	var s sql.NullString
-	if err := q.QueryRowContext(ctx, `SELECT last_full_ok_at FROM exp_setting WHERE id = 1`).Scan(&s); err != nil {
-		return time.Time{}, fmt.Errorf("last answered full check: %w", err)
-	}
-	return optTS(s)
-}
-
 // loadLastDeep returns when the last full check ran; the zero time when none did.
 func loadLastDeep(ctx context.Context, q querier) (time.Time, error) {
 	var s sql.NullString

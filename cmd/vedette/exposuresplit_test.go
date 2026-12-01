@@ -25,7 +25,7 @@ func TestExposureDeepScanRunsInTwoRuns(t *testing.T) {
 	}
 	var calls []call
 	answer := sensoractive.External{Services: []sensoractive.ExternalService{{Port: 22}, {Port: 443}}, Ports: 65534, Refused: true}
-	sc := exposureServiceScan{scanOn: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, ports []int, set sensoractive.DeepSettings, _ sensoractive.OwnEgress) (sensoractive.External, error) {
+	sc := exposureServiceScan{scanOn: func(ctx context.Context, _ netip.Addr, k nmapargv.Kind, ports []int, set sensoractive.DeepSettings) (sensoractive.External, error) {
 		d, _ := ctx.Deadline()
 		calls = append(calls, call{k, slices.Clone(ports), set, time.Until(d)})
 		return answer, nil
@@ -50,12 +50,11 @@ func TestExposureDeepScanRunsInTwoRuns(t *testing.T) {
 		sc exposureServiceScan
 		t  exposure.ScanTarget
 	}{
-		"a worker that runs one run": {exposureServiceScan{scanOn: func(context.Context, netip.Addr, nmapargv.Kind, []int, sensoractive.DeepSettings, sensoractive.OwnEgress) (sensoractive.External, error) {
+		"a worker that runs one run": {exposureServiceScan{scanOn: func(context.Context, netip.Addr, nmapargv.Kind, []int, sensoractive.DeepSettings) (sensoractive.External, error) {
 			return sensoractive.External{}, sensoractive.ErrFullPortsUnsupported
 		}}, target},
-		"no two-run scanner":  {exposureServiceScan{}, target},
-		"a scan not deep":     {sc, exposure.ScanTarget{}},
-		"a domain's, no seam": {sc, exposure.ScanTarget{Mode: exposure.ScanMode{Full: true}, Domain: &exposure.DomainScope{}}},
+		"no two-run scanner": {exposureServiceScan{}, target},
+		"a scan not deep":    {sc, exposure.ScanTarget{}},
 	} {
 		if _, err := c.sc.ScanOpenPorts(t.Context(), c.t, ownPublicIP); !errors.Is(err, exposure.ErrPortsFirstUnsupported) {
 			t.Errorf("%s: err = %v", name, err)

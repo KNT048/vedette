@@ -11,11 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/knt048/vedette/core/domainfence"
 	"github.com/knt048/vedette/host/api"
 	hostclient "github.com/knt048/vedette/host/client"
 	"github.com/knt048/vedette/modules/exposure"
-	sensoractive "github.com/knt048/vedette/modules/sensor-active"
 )
 
 // exposureWebScan over a fake host: what goes to zap.baseline, and how each way a run ends reaches exposure.
@@ -96,55 +94,21 @@ func TestExposureWeb_AReportComesBack(t *testing.T) {
 	const rid = "0123456789abcdef0123456789abcdef"
 	for _, code := range []int{0, 1, 2} {
 		h := &fakeZapHost{run: zapRun(t, api.StatusSucceeded, "", &api.ZapBaselineResult{ReportID: rid, Size: 11, ExitCode: code}), report: []byte(`{"site":[]}`)}
-		w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+		w := exposureWebScan{host: h}
 		got, err := w.Baseline(t.Context(), webDomTarget, webDomPage)
 		if err != nil || string(got.Report) != `{"site":[]}` || h.reportID != rid {
 			t.Fatalf("exit %d: %q %v (report %s)", code, got.Report, err, h.reportID)
 		}
-		want := api.ZapBaselineArgs{URL: webDomPage.URL, Host: "www.example.com", IP: "93.184.216.34", Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: "0123456789abcdef"}
+		want := api.ZapBaselineArgs{URL: webDomPage.URL, Host: "www.example.com", IP: "93.184.216.34", Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"}
 		if h.got != want || h.actor != "exposure:us_admin" {
 			t.Fatalf("args %+v actor %q", h.got, h.actor)
 		}
-	}
-	// review r1 M of #941: a child covered only by its parent (git.example.com by example.com) has its pages checked against
-	// the parent's record: the host is asked for the parent's domain and token, and the page's name stays the child's
-	child := exposure.ScanTarget{ID: "t3", Kind: exposure.KindDomain, Value: "git.example.com", User: "us_admin", Proof: &exposure.ProofOwner{Domain: "example.com", Token: "fedcba9876543210"}}
-	childPage := exposure.WebPage{URL: "https://git.example.com/", Host: "git.example.com", IP: netip.MustParseAddr("93.184.216.34"), Port: 443}
-	hc := &fakeZapHost{run: zapRun(t, api.StatusSucceeded, "", &api.ZapBaselineResult{ReportID: rid}), report: []byte(`{}`)}
-	if _, err := (exposureWebScan{host: hc, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}).Baseline(t.Context(), child, childPage); err != nil {
-		t.Fatal(err)
-	}
-	if hc.got.Domain != "example.com" || hc.got.TXTToken != "fedcba9876543210" || hc.got.Host != "git.example.com" {
-		t.Fatalf("covered child: %+v", hc.got)
-	}
-	// A target proved by its own record on the apex: the host gets the target itself and proof_at
-	own := child
-	own.Proof = &exposure.ProofOwner{Domain: "git.example.com", Token: "0123456789abcdef", ProofAt: "example.com"}
-	ho := &fakeZapHost{run: zapRun(t, api.StatusSucceeded, "", &api.ZapBaselineResult{ReportID: rid}), report: []byte(`{}`)}
-	if _, err := (exposureWebScan{host: ho}).Baseline(t.Context(), own, childPage); err != nil {
-		t.Fatal(err)
-	}
-	if ho.got.Domain != "git.example.com" || ho.got.ProofAt != "example.com" || ho.got.TXTToken != "0123456789abcdef" {
-		t.Fatalf("own record on the apex: %+v", ho.got)
-	}
-	// A name proved by the token of another target on the name above both: the host gets that target's domain and token, the shared
-	// name as proof_at, and the page's own name; a refusal names the donor, not the scanned name
-	sib := exposure.ScanTarget{ID: "t4", Kind: exposure.KindDomain, Value: "example.com", User: "us_admin", Proof: &exposure.ProofOwner{Domain: "git.example.com", Token: "0123456789abcdef", ProofAt: "example.com"}}
-	hs := &fakeZapHost{run: zapRun(t, api.StatusSucceeded, "", &api.ZapBaselineResult{ReportID: rid}), report: []byte(`{}`)}
-	if _, err := (exposureWebScan{host: hs}).Baseline(t.Context(), sib, exposure.WebPage{URL: "https://example.com/", Host: "example.com", IP: netip.MustParseAddr("93.184.216.34"), Port: 443}); err != nil {
-		t.Fatal(err)
-	}
-	if hs.got.Domain != "git.example.com" || hs.got.ProofAt != "example.com" || hs.got.Host != "example.com" || hs.got.TXTToken != "0123456789abcdef" {
-		t.Fatalf("a name proved by another target's token: %+v", hs.got)
-	}
-	if why := webReason(api.CodeTargetNotOwned, sib, childPage); !strings.Contains(why, "example.com no longer has the vedette-verify TXT record of git.example.com") {
-		t.Fatalf("refusal text: %q", why)
 	}
 	h := &fakeZapHost{run: zapRun(t, api.StatusSucceeded, "", &api.ZapBaselineResult{ReportID: rid}), report: []byte(`{}`)}
 	if _, err := (exposureWebScan{host: h}).Baseline(t.Context(), webIPTarget, webIPPage); err != nil {
 		t.Fatal(err)
 	}
-	if h.got.Kind != api.ZapKindIP || h.got.Domain != "" || h.got.TXTToken != "" || h.got.Host != "93.184.216.34" {
+	if h.got.Kind != api.ZapKindIP || h.got.Domain != "" || h.got.Host != "93.184.216.34" {
 		t.Fatalf("an IP page sent %+v", h.got)
 	}
 }
@@ -174,9 +138,6 @@ func TestExposureWeb_HowARunThatDidNotScanReachesThePage(t *testing.T) {
 		"pull failed":       {webIPTarget, webIPPage, zapRun(t, api.StatusRefused, api.CodeZapPullFailed, nil), nil, webPullFailed},
 		"busy":              {webIPTarget, webIPPage, zapRun(t, api.StatusRefused, api.CodeBusy, nil), nil, webBusy},
 		"cleaning up":       {webIPTarget, webIPPage, zapRun(t, api.StatusRefused, api.CodeZapCleaningUp, nil), nil, webCleaningUp},
-		"IP not the box's":  {webIPTarget, webIPPage, zapRun(t, api.StatusRefused, api.CodeTargetNotOwned, nil), nil, "this box no longer reaches the Internet through 93.184.216.34, so its pages were not scanned."},
-		"TXT gone":          {webDomTarget, webDomPage, zapRun(t, api.StatusRefused, api.CodeTargetNotOwned, nil), nil, "example.com no longer has its vedette-verify TXT record, so its pages were not scanned."},
-		"not checked":       {webIPTarget, webIPPage, zapRun(t, api.StatusFailed, api.CodeOwnershipUnchecked, nil), nil, webUnchecked},
 		"no fence":          {webIPTarget, webIPPage, zapRun(t, api.StatusFailed, api.CodeZapFenceFailed, nil), nil, webFence},
 		"old host":          {webIPTarget, webIPPage, api.Run{}, &hostclient.Error{Status: 404, Code: api.CodeUnknownCommand}, webOldHost},
 		"exit 3":            {webIPTarget, webIPPage, zapRun(t, api.StatusFailed, api.CodeZapFailed, nil), nil, ""},
@@ -185,7 +146,7 @@ func TestExposureWeb_HowARunThatDidNotScanReachesThePage(t *testing.T) {
 		"host gone":         {webIPTarget, webIPPage, api.Run{}, errors.New("dial unix: no such file"), ""},
 	} {
 		h := &fakeZapHost{run: tc.run, err: tc.err}
-		w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+		w := exposureWebScan{host: h}
 		_, err := w.Baseline(t.Context(), tc.target, tc.page)
 		var un *exposure.Unavailable
 		switch {
@@ -256,33 +217,9 @@ func (z zapHostFunc) ZapBaseline(ctx context.Context, args api.ZapBaselineArgs, 
 	return z.fakeZapHost.ZapBaseline(ctx, args, id, actor)
 }
 
-// Review 2 N2: a page whose name now points elsewhere is a skip of that page alone, with a sentence that does not blame the TXT record.
-func TestExposureWeb_AMovedNameSkipsThatPageOnly(t *testing.T) {
-	t.Parallel()
-	h := &fakeZapHost{run: zapRun(t, api.StatusRefused, api.CodeZapNameMoved, nil)}
-	w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
-	_, err := w.Baseline(t.Context(), webDomTarget, webDomPage)
-	var skip *exposure.PageSkipped
-	var un *exposure.Unavailable
-	if !errors.As(err, &skip) || errors.As(err, &un) || !strings.HasPrefix(skip.Reason, "www.example.com now points at other addresses than 93.184.216.34") || strings.Contains(skip.Reason, "TXT") {
-		t.Fatalf("%v", err)
-	}
-}
-
-// A scan container older than this version refuses the proof-name shape of a job as invalid: the customer reads that the box needs an
-// update, not that DNS did not answer.
-func TestDomainErr_AnOlderScanContainerSaysUpdateTheBox(t *testing.T) {
-	t.Parallel()
-	d := &exposure.DomainScope{Domain: "git.example.com", Name: "example.com", Token: "0123456789abcdef", ProofAt: "example.com"}
-	u, ok := domainErr(&sensoractive.DomainRefusedError{Reason: domainfence.InvalidJob}, d, "93.184.216.34")
-	if !ok || !strings.Contains(u.Reason, "Update the box") {
-		t.Fatalf("%+v %v", u, ok)
-	}
-}
-
-// zap.active gets the page's args and the disruptive rules only for the box's own IP; a domain's page (a CDN or hosting address) never
-// carries them, whatever the step's mode. ZAP's cut-short flag comes back to exposure.
-func TestExposureWeb_ActiveSendsTheDisruptiveRulesOnlyForTheBoxsOwnIP(t *testing.T) {
+// zap.active gets the page's args and the disruptive rules as the step's mode allows them, for an IP page and a domain's page alike.
+// ZAP's cut-short flag comes back to exposure.
+func TestExposureWeb_ActiveSendsTheDisruptiveRulesTheModeAllows(t *testing.T) {
 	t.Parallel()
 	const rid = "0123456789abcdef0123456789abcdef"
 	ok := func() *fakeZapHost {
@@ -294,9 +231,8 @@ func TestExposureWeb_ActiveSendsTheDisruptiveRulesOnlyForTheBoxsOwnIP(t *testing
 	deep := modeAllGroups
 	ipT, domT := webIPTarget, webDomTarget
 	ipT.Mode, domT.Mode = deep, deep
-	ipT.Grant = "0123456789abcdef0123456789abcdef" // the host's grant of the press: without one the page asks for no disruptive rules
 	h := ok()
-	w := exposureWebScan{host: h, token: func(context.Context, string) (string, error) { return "0123456789abcdef", nil }}
+	w := exposureWebScan{host: h}
 	got, err := w.Active(t.Context(), ipT, webIPPage)
 	if err != nil || !got.CutShort || h.reportID != rid || !slices.Equal(got.DisruptiveRules, []string{"7", "40018"}) {
 		t.Fatalf("%+v %v", got, err)
@@ -310,7 +246,7 @@ func TestExposureWeb_ActiveSendsTheDisruptiveRulesOnlyForTheBoxsOwnIP(t *testing
 	}
 	h2 := ok()
 	w.host = h2
-	if _, err := w.Active(t.Context(), domT, webDomPage); err != nil || len(h2.active) != 1 || h2.active[0].Disruptive || h2.active[0].Kind != api.ZapKindDomain {
+	if _, err := w.Active(t.Context(), domT, webDomPage); err != nil || len(h2.active) != 1 || !h2.active[0].Disruptive || h2.active[0].Kind != api.ZapKindDomain {
 		t.Fatalf("a domain's page: %+v %v", h2.active, err)
 	}
 }

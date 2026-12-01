@@ -473,37 +473,13 @@ func TestDeepSettings_EverySettingOnTheHardRulesStillRefuse(t *testing.T) {
 	if got := m.scan(SystemUser); len(got.nmapDis) != 0 || len(got.zapActive) != 0 || got.gbConfig != gbDeep.name {
 		t.Fatalf("scheduled: nmap %v, ZAP active %d, OpenVAS %q", got.nmapDis, len(got.zapActive), got.gbConfig)
 	}
-	gw := &fakeGateway{g: GatewayDevice{IP: netip.MustParseAddr("100.64.0.1")}}
-	m.env.svc.cfg.Gateway = gw
-	if got := m.scan("admin@acme.example"); len(got.nmapDis) != 0 || slices.ContainsFunc(got.zapActive, func(s ScanTarget) bool { return s.Mode.Disruptive }) || got.gbConfig != gbDeep.name {
-		t.Fatalf("carrier-grade NAT: nmap %v, OpenVAS %q", got.nmapDis, got.gbConfig)
-	}
-	gw.g = GatewayDevice{IP: netip.MustParseAddr("192.0.2.1")}
-	m.exec(`UPDATE exp_consent SET version = ?, disruptive = 0 WHERE target_id = ? AND kind = 'terms'`, keptTermsVersions[0], m.id)
-	if mode, err := m.env.svc.ModeNow(m.ctx(), "admin@acme.example", m.id); err != nil || mode != modeDeepOnly {
-		t.Fatalf("terms without the disruptive checks: %+v %v", mode, err)
-	}
-	m.exec(`DELETE FROM exp_consent WHERE target_id = ? AND kind = 'terms'`, m.id)
-	if mode, err := m.env.svc.ModeNow(m.ctx(), "admin@acme.example", m.id); err != nil || mode.Full || mode.WebActive || mode.OpenVAS {
-		t.Fatalf("no terms: %+v %v", mode, err)
-	}
-	// A typed IP and a domain's address that is not the box's: their deep steps never carry a disruptive group.
+	// the box's own scan never carries a disruptive group; a person's scan of a domain keeps the run's groups at every public address
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, true)
 	st := d.svc.scanTarget(d.ctx(), d.loadTarget(d.dom.ID), "admin@acme.example", modeAll)
-	out, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB), []string{"www.acme.example"})
-	if err != nil || line != "" || out.Mode.Disruptive || out.Mode.DoS || out.Mode.Logins || out.Mode.Change || out.Domain == nil {
+	out, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipB))
+	if err != nil || line != "" || out.Mode != modeAll {
 		t.Fatalf("a hosting address: %+v %q %v", out.Mode, line, err)
-	}
-	o := newOMEnv(t, omTyped)
-	o.acceptTerms(o.id, true)
-	if mode, err := o.svc.ModeNow(o.ctx(), "admin@acme.example", o.id); err != nil || !mode.Full {
-		t.Fatalf("typed: %+v %v", mode, err)
-	}
-	ts := o.svc.scanTarget(o.ctx(), o.loadTarget(o.id), "admin@acme.example", modeAll)
-	if ownProvenPage(ts, WebPage{IP: netip.MustParseAddr(ipC)}) {
-		t.Fatal("a typed IP's page counts as the box's own")
 	}
 }
 
@@ -597,7 +573,7 @@ func TestDeepSettings_ADomainOnTheBoxIPTakesBothTargetsSettings(t *testing.T) {
 	box := d.loadTarget(d.idOfIP(ipA))
 	d.deepRow(box.ID, false, true, false, true, true, SpeedGentle, "[8443]", `["/admin"]`)
 	st := d.svc.scanTarget(d.ctx(), d.loadTarget(d.dom.ID), "admin@acme.example", modeAll)
-	out, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA), []string{"acme.example"})
+	out, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA))
 	if err != nil || line != "" {
 		t.Fatalf("the box's address: %q %v", line, err)
 	}
@@ -606,7 +582,7 @@ func TestDeepSettings_ADomainOnTheBoxIPTakesBothTargetsSettings(t *testing.T) {
 		t.Fatalf("the step: mode %+v, ports %v, paths %v, gentle %v", out.Mode, out.SkipPorts, out.SkipPaths, out.Gentle)
 	}
 	d.garble(box.ID, `skip_ports = 'x'`)
-	if _, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA), []string{"acme.example"}); err == nil && line != deepSettingsUnread {
+	if _, line, err := d.svc.deepGate(d.ctx(), st, netip.MustParseAddr(ipA)); err == nil && line != deepSettingsUnread {
 		t.Fatalf("unreadable settings of the address's target: %q %v", line, err)
 	}
 }

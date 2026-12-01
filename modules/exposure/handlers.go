@@ -178,30 +178,6 @@ func (h *ExposureHandlers) ExposurePostExposureTargetsIDOpenvas(context.Context,
 	return nil, ToAPIError(ErrNotImplemented)
 }
 
-// ExposurePutExposureTargetsIDTerms implements exposure_put_exposure_targets_id_terms (admin with two-step): accept the testing terms
-// of a verified target, the disruptive checks included (termsVersionOf reads the field an older page sends).
-func (h *ExposureHandlers) ExposurePutExposureTargetsIDTerms(ctx context.Context, req *oas.ExposurePutExposureTargetsIDTermsReq, params oas.ExposurePutExposureTargetsIDTermsParams) (*oas.ExposurePutExposureTargetsIDTermsOK, error) {
-	p, ok := server.PrincipalFrom(ctx)
-	if !ok {
-		return nil, apierr.Unauthenticated()
-	}
-	v, err := h.svc.AcceptTerms(ctx, Actor{ID: p.ID, Email: p.Email, Admin: p.Role == routes.Admin}, params.ID, termsVersionOf(req.Version, req.Disruptive))
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposurePutExposureTargetsIDTermsOK](v)
-}
-
-// termsVersionOf is the version a terms request accepts. A page from before the one acceptance sends its tick: false asked for the
-// deep scan without the disruptive checks, so it accepts no version (409 notice_changed: read the terms again); true or absent is
-// the one acceptance.
-func termsVersionOf(version string, tick oas.OptBool) string {
-	if tick.Set && !tick.Value {
-		return ""
-	}
-	return version
-}
-
 // ExposureDeleteExposureTargetsIDQueue implements exposure_delete_exposure_targets_id_queue (operator): the scan of the target that
 // waits in the queue leaves it (INV-36).
 func (h *ExposureHandlers) ExposureDeleteExposureTargetsIDQueue(ctx context.Context, params oas.ExposureDeleteExposureTargetsIDQueueParams) error {
@@ -210,19 +186,6 @@ func (h *ExposureHandlers) ExposureDeleteExposureTargetsIDQueue(ctx context.Cont
 		return err
 	}
 	return ToAPIError(h.svc.Unqueue(ctx, user, params.ID))
-}
-
-// ExposureDeleteExposureTargetsIDTerms implements exposure_delete_exposure_targets_id_terms (admin): withdraw the testing terms.
-func (h *ExposureHandlers) ExposureDeleteExposureTargetsIDTerms(ctx context.Context, params oas.ExposureDeleteExposureTargetsIDTermsParams) (*oas.ExposureDeleteExposureTargetsIDTermsOK, error) {
-	user, err := actor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	v, err := h.svc.RevokeTerms(ctx, user, params.ID)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposureDeleteExposureTargetsIDTermsOK](v)
 }
 
 // ExposureGetExposureScan implements exposure_get_exposure_scan (viewer): the run that runs now or the last one, null before the first.
@@ -468,23 +431,6 @@ func (h *ExposureHandlers) ExposurePostExposureTreeIDVerify(ctx context.Context,
 	}{r.Verified, r.Message, n})
 }
 
-// ExposurePutExposureTreeIDTerms implements exposure_put_exposure_tree_id_terms (admin with two-step): accept the testing terms, the
-// disruptive checks included (termsVersionOf reads the field an older page sends).
-func (h *ExposureHandlers) ExposurePutExposureTreeIDTerms(ctx context.Context, req *oas.ExposurePutExposureTreeIDTermsReq, params oas.ExposurePutExposureTreeIDTermsParams) (*oas.ExposurePutExposureTreeIDTermsOK, error) {
-	p, ok := server.PrincipalFrom(ctx)
-	if !ok {
-		return nil, apierr.Unauthenticated()
-	}
-	if _, err := h.svc.AcceptTerms(ctx, Actor{ID: p.ID, Email: p.Email, Admin: p.Role == routes.Admin}, params.ID, termsVersionOf(req.Version, req.Disruptive)); err != nil {
-		return nil, ToAPIError(err)
-	}
-	n, err := h.svc.Node(ctx, params.ID)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposurePutExposureTreeIDTermsOK](n)
-}
-
 // ExposurePutExposureTreeIDDeepSettings implements exposure_put_exposure_tree_id_deep_settings (admin; two-step sign-in to turn the
 // denial-of-service checks on): the node's deep-scan settings, whole.
 func (h *ExposureHandlers) ExposurePutExposureTreeIDDeepSettings(ctx context.Context, req *oas.ExposurePutExposureTreeIDDeepSettingsReq, params oas.ExposurePutExposureTreeIDDeepSettingsParams) (*oas.ExposurePutExposureTreeIDDeepSettingsOK, error) {
@@ -502,22 +448,6 @@ func (h *ExposureHandlers) ExposurePutExposureTreeIDDeepSettings(ctx context.Con
 		return nil, ToAPIError(err)
 	}
 	return into[oas.ExposurePutExposureTreeIDDeepSettingsOK](n)
-}
-
-// ExposureDeleteExposureTreeIDTerms implements exposure_delete_exposure_tree_id_terms (admin): withdraw the testing terms.
-func (h *ExposureHandlers) ExposureDeleteExposureTreeIDTerms(ctx context.Context, params oas.ExposureDeleteExposureTreeIDTermsParams) (*oas.ExposureDeleteExposureTreeIDTermsOK, error) {
-	user, err := actor(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := h.svc.RevokeTerms(ctx, user, params.ID); err != nil {
-		return nil, ToAPIError(err)
-	}
-	n, err := h.svc.Node(ctx, params.ID)
-	if err != nil {
-		return nil, ToAPIError(err)
-	}
-	return into[oas.ExposureDeleteExposureTreeIDTermsOK](n)
 }
 
 // ExposurePostExposureIssuesHandle implements exposure_post_exposure_issues_handle (operator): handle open issues with one resolution.

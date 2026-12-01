@@ -56,8 +56,7 @@ describe('reports: the security report (S-REP-1)', () => {
     renderApp('/reports')
     const exp = within(await report()).getByRole('region', { name: 'External exposure' })
     expect(within(exp).getAllByText('example.com').length).toBeGreaterThan(0)
-    expect(within(exp).getAllByText('Ownership proved')).toHaveLength(3)
-    expect(within(exp).getByText('Covered by example.com')).toBeInTheDocument()
+    expect(within(exp).getAllByText('Proven')).toHaveLength(4) // proven, or covered by its domain: one word
     expect(within(exp).getByText('Opened')).toBeInTheDocument()
     expect(within(exp).getByText('Closed')).toBeInTheDocument()
     expect(within(exp).getByText(/^Expires /)).toBeInTheDocument() // the certificate that ends in 12 days

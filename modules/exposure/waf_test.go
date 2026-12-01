@@ -63,7 +63,6 @@ func TestWAF_TemplatesOnABlockedPortCloseNothing(t *testing.T) {
 func TestWAF_ADomainsBlockedPageIsNotScannedAndTheOthersAre(t *testing.T) {
 	t.Parallel()
 	d := newDeepEnv(t)
-	d.svc.cfg.DomainFence = &fakeFence{}
 	d.acceptTerms(d.dom.ID, false)
 	d.run.content.Blocked = []BlockedPage{{URL: "https://www.acme.example", Host: "www.acme.example", IP: ipB, Port: 443, Status: 403, WAF: "Cloudflare"}}
 	s := d.scan()

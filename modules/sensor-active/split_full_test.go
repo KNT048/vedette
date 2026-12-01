@@ -15,7 +15,7 @@ import (
 )
 
 // A deep scan in two runs through the real worker: the port scan of every TCP port (no -sV, no script), then -sV and the scripts on
-// the 3 ports it found open, with -p naming exactly those and never -p- again. Each run is behind both fences and has its probe row.
+// the 3 ports it found open, with -p naming exactly those and never -p- again. Each run has its probe row.
 func TestDeepScanReadsTheScriptsOnlyOnTheOpenPortsTheSweepFound(t *testing.T) {
 	t.Parallel()
 	sweep := svXML(t, false, svPort(22, "ssh", ""), svPort(443, "https", ""), svPort(49152, "unknown", ""))
@@ -23,10 +23,9 @@ func TestDeepScanReadsTheScriptsOnlyOnTheOpenPortsTheSweepFound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := externalEnvWithNmap(t, boxIP, fakeOpts{cases: []fakeCase{{match: " -p- --max-rate ", file: sweep}, {match: " --script ", file: full}}})
-	own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalFull}
+	e := externalEnvWithNmap(t, fakeOpts{cases: []fakeCase{{match: " -p- --max-rate ", file: sweep}, {match: " --script ", file: full}}})
 
-	ports, err := e.svc.ScanFullPortsWith(e.ctx(), boxIP, sa.WideSettings(), own)
+	ports, err := e.svc.ScanFullPortsWith(e.ctx(), boxIP, sa.WideSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +36,7 @@ func TestDeepScanReadsTheScriptsOnlyOnTheOpenPortsTheSweepFound(t *testing.T) {
 	if !slices.Equal(open, []int{22, 443, 49152}) || ports.Ports != 65535 || len(ports.Scripts) != 0 {
 		t.Fatalf("the port scan read %v open of %d ports, %d scripts", open, ports.Ports, len(ports.Scripts))
 	}
-	got, err := e.svc.ScanFullOnWith(e.ctx(), boxIP, open, sa.WideSettings(), own)
+	got, err := e.svc.ScanFullOnWith(e.ctx(), boxIP, open, sa.WideSettings())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +58,8 @@ func TestDeepScanReadsTheScriptsOnlyOnTheOpenPortsTheSweepFound(t *testing.T) {
 	if f := e.str(`SELECT group_concat(flags, ' / ') FROM sa_probe`); !strings.Contains(f, " -p- --max-rate 300 ") || !strings.Contains(f, " -p 22,443,49152 --script ") {
 		t.Fatalf("flags = %s", f)
 	}
-	if len(own.asked) != 2 || own.ownFence.asked != 2 {
-		t.Fatalf("the fences were asked %v / %d times, want before each run", own.asked, own.ownFence.asked)
-	}
 	// a port the target's settings skip never reaches the second run; none left is not a run
-	if _, err := e.svc.ScanFullOnWith(e.ctx(), boxIP, []int{25}, sa.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: []int{25}}, own); err == nil {
+	if _, err := e.svc.ScanFullOnWith(e.ctx(), boxIP, []int{25}, sa.DeepSettings{Groups: nmapargv.AllGroups, SkipPorts: []int{25}}); err == nil {
 		t.Fatal("a full run on only skipped ports was started")
 	}
 	if n := len(e.nm.calls(t)); n != 2 {
@@ -106,11 +102,10 @@ func TestSplitDeepScanNeedsAWorkerThatSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalFull}
-	if _, err := svc.ScanFullPortsWith(e.ctx(), boxIP, sa.WideSettings(), own); !errors.Is(err, sa.ErrFullPortsUnsupported) {
+	if _, err := svc.ScanFullPortsWith(e.ctx(), boxIP, sa.WideSettings()); !errors.Is(err, sa.ErrFullPortsUnsupported) {
 		t.Fatalf("ScanFullPortsWith: err = %v", err)
 	}
-	if len(own.asked) != 0 || e.count(`SELECT count(*) FROM sa_probe`) != 0 {
-		t.Fatalf("the gate was asked %v, %d probe rows", own.asked, e.count(`SELECT count(*) FROM sa_probe`))
+	if e.count(`SELECT count(*) FROM sa_probe`) != 0 {
+		t.Fatalf("%d probe rows", e.count(`SELECT count(*) FROM sa_probe`))
 	}
 }

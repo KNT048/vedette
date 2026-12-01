@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/netip"
 	"regexp"
-	"time"
 
 	"github.com/knt048/vedette/core/events"
 )
@@ -75,23 +74,8 @@ type ScanTarget struct {
 	// scripts of these groups' (scheduled scans too, which never run the disruptive checks themselves); the disruptive checks follow
 	// Mode. Zero is none (narrowest).
 	Groups Groups
-	// Typed: the target is a public IP a person typed in (INV-35); its proof is looked for again before the steps that reach the address.
+	// Typed: the target is a public IP a person typed in (INV-35).
 	Typed bool
-	// TypedWhy is, for a typed IP whose deep steps cannot run, the line that says why (no testing terms, no fence, the proof not found): the
-	// executors take nothing without a scope, so the steps say this instead of reaching the box-only fence.
-	TypedWhy string
-	// Domain is set on a deep step of a domain's scan sent to a public address that is not the box's own verified IP:
-	// the domain, the name under it that resolved to the address at the core-side re-check right before the step, and the
-	// domain's box-bound token from DomainFence. The scanner then runs the job with scope domain_ip and its executor checks the fence
-	// itself. nil on every other step: an IP target, a domain's by-name checks, or a deep step to the box's own IP.
-	Domain *DomainScope
-	// Proof is, on a domain's scan, the domain target whose record proved it at the gate (the target itself, or a parent of the box
-	// that covers it) with that target's stored token: the host's re-check of a web page asks that domain's record (ZAP).
-	Proof *ProofOwner
-	// ProvenAt is, on the scan of an IP the box found as its own egress, the latest sighting of it that the gate took it on
-	// (Target.ownProof): the executors' own-IP fences (the host's ZAP fence) take the address on it while the box goes out through
-	// another line, for ValidDays from it. Zero on every other target.
-	ProvenAt time.Time
 	// Names is, on a domain's scan, which names under it this scan reaches (its scope, without the names its enabled children scan
 	// themselves), read when the scan starts. The runner lists the other names it finds without probing them (Content.Listed); nil on an
 	// IP target.
@@ -100,56 +84,6 @@ type ScanTarget struct {
 	// runner looks them up and checks them in place of the certificate search's names when that search gives no answer, so a name the
 	// target had is still scanned (INV-27). nil on an IP target.
 	Known []HostRow
-	// Grant is, on a page of the active web scan that asks for the disruptive rules, the host's grant of the person's press that
-	// started the scan (DisruptiveGranter); "" when none came. The host runs the disruptive rules only with one that holds.
-	Grant string
-	// dropped says why deepGate took the disruptive checks out of a step the run allowed them on (dropNotOwn, dropCNAME, dropNAT);
-	// "" when it did not. Only the lines of the deep scan read it.
-	dropped string
-}
-
-// ProofOwner is the domain whose record proves a scanned domain, and that domain's stored token. ProofAt is set when the
-// record is the domain's own on a parent name of it (the zone apex): Domain is then the scanned target itself.
-type ProofOwner struct{ Domain, Token, ProofAt string }
-
-// DomainScope is the domain_ip scope of one deep step: the job fields {domain, name, ip, token} without the
-// address and ports, which the seam call carries.
-type DomainScope struct {
-	Domain string // the verified domain (the target's value)
-	Name   string // the domain itself or a name under it that resolved to the address right before the step
-	Token  string // the domain's box-bound token (16 hex), from DomainFence
-	// ProofAt is the parent name of Domain (the zone apex) where Domain's own record sits, which the executors check instead
-	// of Domain; "" when the record is on Domain (or on _vedette-verify.<Domain>).
-	ProofAt string
-	// Chain is Name's CNAME chain as core saw it right before the step ("www.acme.example -> acme.edge.example.net"; just the name
-	// without a CNAME; "" when the lookup failed), written in the step's probe-log row.
-	Chain string
-	// Typed is set for a step to a public IP a person typed in (INV-35): Domain, Name and Chain are then the IP literal, Token is the
-	// box-bound token of that literal, and the executors check the IP's own proof (the token file, or reverse DNS) instead of a domain's record.
-	Typed *TypedScope
-}
-
-// TypedScope is the proof the executors check again for a typed IP: the method, and for reverse DNS the PTR name and the domain of this box
-// that proves it (its box-bound token, and the parent name its record sits on when it is not its own).
-type TypedScope struct {
-	Method       string // "file" or "ptr"
-	PTRName      string
-	CoverDomain  string
-	CoverToken   string
-	CoverProofAt string
-}
-
-// DomainFence gives the box-bound token of a verified domain (host op exposure.token: hex HMAC-SHA256 of the
-// host's fence key over the domain, first 16 characters). Core never holds the key. Config.DomainFence nil means
-// this box has no domain fence: no deep step goes to a public address that is not the box's own verified IP.
-type DomainFence interface {
-	Token(ctx context.Context, domain string) (string, error)
-}
-
-// HostResolver looks up a name's addresses; *net.Resolver satisfies it. The core-side re-check of a deep step to a domain's address
-// asks it through Config.Resolver: a Resolver that does not implement it fails closed. Tests pass a fake: no test asks real DNS.
-type HostResolver interface {
-	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
 }
 
 // Runner does the scan itself. It belongs to the scan module, which registers it with

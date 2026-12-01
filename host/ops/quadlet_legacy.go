@@ -39,7 +39,7 @@ var legacyTemplates = map[string][]*template.Template{
 	},
 	api.ServiceScan: {
 		mustTemplate("scan-1", scanUnitTextDefaultAppArmor), // before 2026-11-12: Podman's default AppArmor profile
-		mustTemplate("scan-2", scanUnitTextNoFenceKey),      // No read-only mount of the domain fence key
+		mustTemplate("scan-2", scanUnitTextFenceDir),        // A read-only mount of /var/lib/vedette-fence
 	},
 }
 
@@ -466,8 +466,8 @@ Restart=always
 TimeoutStartSec=300
 `
 
-// scanUnitTextNoFenceKey is the scan unit from 2026-11-12 until 2026-11-14: no mount of the domain fence key's copy.
-const scanUnitTextNoFenceKey = `[Unit]
+// scanUnitTextFenceDir is the scan unit that mounted /var/lib/vedette-fence read-only.
+const scanUnitTextFenceDir = `[Unit]
 Description=Vedette scan (active scanning)
 After=vedette-core.service
 Wants=vedette-core.service
@@ -486,6 +486,7 @@ RunInit=true
 ReadOnly=true
 Tmpfs=/tmp
 Volume=vedette-creds-active.volume:/var/lib/vedette-creds:ro
+Volume=/var/lib/vedette-fence:/var/lib/vedette-fence:ro
 LogDriver=journald
 PodmanArgs=--memory=1g --memory-swap=1g --cpus=2 --pids-limit=512 --cpu-shares=128
 HealthCmd=["/vedette-sensor","healthcheck"]

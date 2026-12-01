@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -18,10 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/knt048/vedette/core/domainfence"
-	"github.com/knt048/vedette/core/domainfence/proofat"
-	"github.com/knt048/vedette/core/egressip"
 	vexec "github.com/knt048/vedette/core/exec"
+	"github.com/knt048/vedette/core/localnet"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
 )
@@ -30,15 +27,12 @@ import (
 // target, in a one-shot container the host starts with a fixed argv. The fences, in the order a run takes them:
 //
 //  1. The arguments (Validate): the URL is exactly http(s)://Host[:Port]/ (no user, query or fragment), IP is a public IPv4 address
-//     (egressip.IsPublicIPv4), Port 1-65535, Host is the IP itself (kind ip) or the verified domain or a name under it (kind domain).
+//     (localnet.Public), Port 1-65535, Host is the IP itself (kind ip) or the domain or a name under it (kind domain).
 //     Everything of one page up to the end of the run fits in zapPageLimit, inside exposure's 8 minutes.
 //  2. One run at a time (busy otherwise), and the image is on the box: when it is not, the host starts its download by digest in the
 //     background and refuses (zap_image_pulling): the ~1.2 GB download happens only for a box whose owner pressed Scan now.
-//  3. The host's own re-check of ownership, right before the run: kind ip, core's proof of the box's own IP holds (proven_at, the
-//     latest sighting of IP as the box's egress, inside 90 days: egressip.ProofHolds; the box may go out through another line now),
-//     else the box leaves the Internet through IP now (core/egressip, two of three services agree); kind domain, the domain still has its TXT record vedette-verify=<token> AND the page's name
-//     resolves (A records, system resolver) to the IP ZAP is pinned to. Core asked the same moments before (exposure INV-13); the
-//     host does not take core's word for the IP it opens the fence to.
+//  3. No ownership check: core decides that when the scan starts; the host scans the IP and port it is given, and the network
+//     fence below is its only boundary.
 //  4. The fence: the podman network vedette-zap (made by the host with zapLabel; bridge vedette-zap0, no DNS, no options, one IPv4
 //     subnet, not internal) and the nft table inet vedette_zap, loaded in one transaction (its text checked against zapRuleset
 //     before nft sees it) and read back, which drops everything that enters the host from that bridge (forward and input) except TCP to
@@ -112,24 +106,17 @@ const (
 
 var (
 	zapHostRE  = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`) // a domain name, as exposure's domainRE
-	zapTokenRE = regexp.MustCompile(`^[0-9a-f]{16,64}$`)
 	errZapArgv = errors.New("not one of the fixed zap command lines")
 )
 
 // zapPage is a validated zap.baseline request.
 type zapPage struct {
-	url     string
-	host    string
-	ip      netip.Addr
-	port    int
-	kind    string
-	domain  string
-	token   string
-	proofAt string // The parent name where the domain's own record sits; "" = on the domain
-	// typed is the proof of an IP page's typed IP (kind ip); token is then its box-bound token. nil for the box's own IP.
-	typed *api.ExposureTyped
-	// provenAt is, for the box's own IP, the latest sighting of it as the box's egress that core's gate took it on (zero: none sent).
-	provenAt time.Time
+	url    string
+	host   string
+	ip     netip.Addr
+	port   int
+	kind   string
+	domain string
 	// skip are the validated URL path prefixes ZAP never requests (api.ZapSettings.SkipPaths); nil: none.
 	skip []string
 }
@@ -164,7 +151,7 @@ func zapURL(raw string) (host string, port int, ok bool) {
 // zapArgs validates the args at the edge: every refusal names the field.
 func zapArgs(a api.ZapBaselineArgs) (zapPage, error) {
 	ip, err := netip.ParseAddr(a.IP)
-	if err != nil || !ip.Is4() || !egressip.IsPublicIPv4(ip) {
+	if err != nil || !ip.Is4() || !localnet.Public(ip) {
 		return zapPage{}, server.Invalid(fieldIP, "must be a public IPv4 address")
 	}
 	if a.Port < 1 || a.Port > 65535 {
@@ -183,54 +170,22 @@ func zapArgs(a api.ZapBaselineArgs) (zapPage, error) {
 		return zapPage{}, err
 	}
 	p := zapPage{url: a.URL, host: a.Host, ip: ip, port: a.Port, kind: a.Kind, skip: skip}
-	if a.ProvenAt != "" && (a.Kind != api.ZapKindIP || a.Typed != nil) {
-		return zapPage{}, server.Invalid("proven_at", "is for the box's own IP only (kind ip, not a typed IP)")
-	}
 	switch a.Kind {
 	case api.ZapKindIP:
 		if a.Host != ip.String() {
 			return zapPage{}, server.Invalid("host", "must be the IP itself for an IP target")
 		}
-		if a.Typed != nil { // a typed public IP: the host checks its own proof, with the token bound to this box
-			if a.Domain != "" || a.ProofAt != "" || !zapTokenRE.MatchString(a.TXTToken) {
-				return zapPage{}, server.Invalid("txt_token", "must be the hex token of the typed IP, with no domain")
-			}
-			if err := (domainfence.Job{Domain: a.Host, Name: a.Host, IP: ip, Token: a.TXTToken, Typed: typedProof(a.Typed)}).Valid(); err != nil {
-				return zapPage{}, server.Invalid("typed", err.Error())
-			}
-			p.token, p.typed = a.TXTToken, a.Typed
-			break
-		}
-		if a.Domain != "" || a.TXTToken != "" {
+		if a.Domain != "" {
 			return zapPage{}, server.Invalid("domain", "is for a domain target only")
-		}
-		if a.ProvenAt != "" {
-			at, err := time.Parse(time.RFC3339, a.ProvenAt)
-			if err != nil {
-				return zapPage{}, server.Invalid("proven_at", "must be an RFC 3339 time")
-			}
-			p.provenAt = at
 		}
 	case api.ZapKindDomain:
 		if len(a.Domain) > 253 || !zapHostRE.MatchString(a.Domain) {
 			return zapPage{}, server.Invalid("domain", "must be a domain name")
 		}
-		// The page's host is the domain or a name under it; with a proof name (ProofAt, a name above the domain where its token sits)
-		// it may be any name under that name, the record covering them all (the same bound as domainfence.Job.Valid).
-		bound := a.Domain
-		if a.ProofAt != "" {
-			bound = a.ProofAt
+		if len(a.Host) > 253 || !zapHostRE.MatchString(a.Host) || (a.Host != a.Domain && !strings.HasSuffix(a.Host, "."+a.Domain)) {
+			return zapPage{}, server.Invalid("host", "must be the domain or a name under it")
 		}
-		if len(a.Host) > 253 || !zapHostRE.MatchString(a.Host) || (a.Host != bound && !strings.HasSuffix(a.Host, "."+bound)) {
-			return zapPage{}, server.Invalid("host", "must be the domain or a name under it (under the proof name when there is one)")
-		}
-		if !zapTokenRE.MatchString(a.TXTToken) {
-			return zapPage{}, server.Invalid("txt_token", "must be the hex token of the domain")
-		}
-		if a.ProofAt != "" && (a.ProofAt == a.Domain || !proofat.Within(a.Domain, a.ProofAt) || !proofat.Within(a.Host, a.ProofAt)) { // the same bound as core
-			return zapPage{}, server.Invalid("proof_at", "must be a parent name of the domain and of the page's host, down to its registered domain")
-		}
-		p.domain, p.token, p.proofAt = a.Domain, a.TXTToken, a.ProofAt
+		p.domain = a.Domain
 	default:
 		return zapPage{}, server.Invalid("kind", "must be ip or domain")
 	}
@@ -319,7 +274,7 @@ func isZapRunArgv(stateDir string, a []string) bool {
 		addHost = a[i+1]
 		name, ip, ok := strings.Cut(addHost, ":")
 		addr, err := netip.ParseAddr(ip)
-		if !ok || len(name) > 253 || !zapHostRE.MatchString(name) || err != nil || !egressip.IsPublicIPv4(addr) || addr.String() != ip {
+		if !ok || len(name) > 253 || !zapHostRE.MatchString(name) || err != nil || !localnet.Public(addr) || addr.String() != ip {
 			return false
 		}
 	}
@@ -341,7 +296,7 @@ func isZapRunArgv(stateDir string, a []string) bool {
 
 func isIPv4Text(s string) bool {
 	a, err := netip.ParseAddr(s)
-	return err == nil && a.Is4() && egressip.IsPublicIPv4(a) && a.String() == s
+	return err == nil && a.Is4() && localnet.Public(a) && a.String() == s
 }
 
 // isZapPodmanArgv says whether args is one of the fixed podman shapes of zap.baseline other than the run.
@@ -394,7 +349,7 @@ const (
 // TCP to ip:port. IPv6 from the bridge is dropped too (the family is inet). Replies to the container are not touched (they enter from
 // another interface).
 func zapRuleset(ip netip.Addr, port int) (string, error) {
-	if !ip.Is4() || !egressip.IsPublicIPv4(ip) || port < 1 || port > 65535 {
+	if !ip.Is4() || !localnet.Public(ip) || port < 1 || port > 65535 {
 		return "", errZapArgv
 	}
 	allow := fmt.Sprintf("\t\tiifname %q ip daddr %s tcp dport %d accept\n\t\tiifname %q drop\n", zapBridge, ip, port, zapBridge)
@@ -526,8 +481,6 @@ type zapPass struct {
 	active     bool
 	disruptive bool
 	req        string // the request id of the run (RunContext.RequestID): zap.stop names it
-	actor      string // the run's actor label (RunContext.Actor): a grant holds only for runs of the actor it was minted for
-	grant      string // the grant of zap.authorize that came with a run asking for the disruptive rules
 	// noDoS, noChange and gentle are the deep-scan settings of an active run (api.ZapSettings): they only narrow its plan.
 	noDoS, noChange, gentle bool
 	// passive runs the page's passive pass in the same active run (api.ZapActiveArgs.Passive).
@@ -575,9 +528,6 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 	if ref := o.zapImageReady(ctx); ref != nil {
 		return nil, ref
 	}
-	if err := o.zapOwned(ctx, logf, p); err != nil {
-		return nil, err
-	}
 	if err := o.zapClearStale(ctx); err != nil {
 		return nil, err
 	}
@@ -603,13 +553,6 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		return nil, fail(api.CodeZapFailed, "The host could not prepare the work folder of the web scan.")
 	}
 	argv := p.runArgv(wrk)
-	refused := ""
-	if pass.active && pass.disruptive { // the host's own checks, right before the run (zapgrant.go): a refusal runs the page without them
-		if refused = o.zapDisruptiveRefusal(p, pass); refused != "" {
-			pass.disruptive = false
-			logf("the disruptive rules do not run on " + p.url + ": " + zapRefusalText(refused))
-		}
-	}
 	opts := zapActiveOpts{disruptive: pass.disruptive, noDoS: pass.noDoS, noChange: pass.noChange, gentle: pass.gentle, passive: pass.passive}
 	switch {
 	case pass.active:
@@ -620,7 +563,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		argv = p.activeArgv(wrk)
 		rules := "the disruptive rules off"
 		if pass.disruptive {
-			rules = "the disruptive rules on (the box's own IP)"
+			rules = "the disruptive rules on"
 		}
 		threads, delay := zapPace(opts)
 		if pass.passive {
@@ -654,7 +597,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 			}
 		} else {
 			passive = &api.ZapActiveResult{PassiveReportID: pid, PassiveSize: psize, ExitCode: code, CutShort: true, DisruptiveRules: zapDisruptiveRuleIDs(),
-				DisruptiveRefused: refused, SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
+				SkippedRules: zapSkippedRules(p, opts), Rules: zapPlanRules(p, opts)}
 		}
 	}
 	switch {
@@ -710,15 +653,7 @@ func (o *Ops) zapRun(ctx context.Context, logf func(string), p zapPage, pass zap
 		if cut {
 			logf(fmt.Sprintf("the active scan reached its limit of %d minutes: the report holds what it found until then", zapActiveMinutes))
 		}
-		if refused == api.ZapRefusedGrantMissing {
-			// A request for the disruptive rules without a grant is how a core older than the grant asks (the host is updated first). Such
-			// a core reads only cut_short to know that a page did not run every rule it asked for, and then closes no issue with it: so
-			// the page is answered as one that did not, and that core can neither close an issue of a rule that never ran nor count the
-			// page as attacked with the disruptive rules. A core that knows the grant never sends this request (it asks without
-			// disruptive when it has no grant).
-			cut = true
-		}
-		out := api.ZapActiveResult{ReportID: id, Size: size, ExitCode: code, CutShort: cut, DisruptiveRules: zapDisruptiveRuleIDs(), DisruptiveRefused: refused,
+		out := api.ZapActiveResult{ReportID: id, Size: size, ExitCode: code, CutShort: cut, DisruptiveRules: zapDisruptiveRuleIDs(),
 			SkippedRules: zapSkippedRules(p, opts)}
 		if passive != nil {
 			out.PassiveReportID, out.PassiveSize, out.Rules = passive.PassiveReportID, passive.PassiveSize, passive.Rules
@@ -826,109 +761,6 @@ func (o *Ops) zapPull() {
 		return
 	}
 	o.note(api.CmdZapBaseline, "zap_image_pulled", map[string]any{"image": zapImage})
-}
-
-// zapOwned is the host's own re-check of ownership, right before the run.
-func (o *Ops) zapOwned(ctx context.Context, logf func(string), p zapPage) error {
-	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	if p.kind == api.ZapKindIP && p.typed != nil {
-		return o.zapTypedOwned(cctx, logf, p)
-	}
-	if p.kind == api.ZapKindIP && !p.provenAt.IsZero() && egressip.ProofHolds(p.provenAt, o.d.Now()) {
-		logf("own IP " + p.ip.String() + " proven by the box's sighting at " + p.provenAt.UTC().Format(time.RFC3339) + ", inside 90 days; the public IP services were not asked")
-		return nil
-	}
-	if p.kind == api.ZapKindIP {
-		got, err := o.zapEgress(cctx)
-		switch {
-		case err != nil:
-			return fail(api.CodeOwnershipUnchecked, "The host could not reach the public IP services to check that "+p.ip.String()+" is still this box's address, so nothing was sent.")
-		case got != p.ip:
-			return refuse412(api.CodeTargetNotOwned, "This box no longer reaches the Internet through "+p.ip.String()+", so its pages were not scanned.")
-		}
-		return nil
-	}
-	// A page of a domain whose token is the box-bound one (a domain added since the fence) goes through the domain fence: the
-	// host's list, the TXT record, the name's address. A domain verified before it keeps its own token for this passive scan, exactly as
-	// in older releases (the old token keeps its scope; only the new domain_ip jobs need the box-bound one).
-	bound := o.fence != nil && p.token == o.fence.Token(p.domain)
-	switch {
-	case !bound && p.proofAt != "": // review r1 M2 of #960: a record on a parent name proves a page only through the fence, never the legacy path
-		return refuse412(api.CodeTokenForeign, p.domain+"'s token is not the one this box binds to it, so its record on "+p.proofAt+" cannot prove its pages, and they were not scanned.")
-	case !bound:
-		logf("legacy_token: " + p.domain + "'s token is not the box-bound one; checked the older way (TXT record and the name's address)")
-		return o.zapOwnedLegacy(cctx, p)
-	}
-	res := o.fence.Check(cctx, domainfence.Job{Domain: p.domain, Name: p.host, IP: p.ip, Token: p.token, ProofAt: p.proofAt}, true)
-	logf("domain fence of " + p.host + " (" + p.domain + ") at " + p.ip.String() + ", CNAME chain " + res.ChainText() + ": " + orYes(res.Reason))
-	switch res.Reason {
-	case "":
-		return nil
-	case domainfence.TokenForeign, domainfence.InvalidJob:
-		return refuse412(api.CodeTokenForeign, "The host has not issued the token of "+p.domain+", so its pages were not scanned.")
-	case domainfence.NotOwned:
-		return refuse412(api.CodeTargetNotOwned, p.domain+" no longer has its vedette-verify TXT record, so its pages were not scanned.")
-	case domainfence.NameMoved:
-		return refuse412(api.CodeZapNameMoved, p.host+" no longer points at "+p.ip.String()+", so this page was not scanned.")
-	case domainfence.Unchecked:
-		return fail(api.CodeOwnershipUnchecked, "A DNS lookup of "+p.domain+" or "+p.host+" failed, so the host could not check them and nothing was sent.")
-	}
-	return refuse412(api.CodeTargetNotOwned, "The domain fence refused "+p.host+" ("+res.Reason+"), so this page was not scanned.")
-}
-
-// zapOwnedLegacy is the older check of a domain page: the domain still has its TXT record vedette-verify=<token> (domainfence.Owned)
-// AND the page's name resolves (A records, system resolver) to the IP ZAP is pinned to. Core's word for the address is not enough
-// (review M1): a name that now answers with other addresses stops this page only (zap_name_moved).
-func (o *Ops) zapOwnedLegacy(ctx context.Context, p zapPage) error {
-	// The one ownership rule of core/domainfence (on the domain or on _vedette-verify.<domain>, never through a CNAME or a
-	// wildcard), with the token core sends for a domain verified before the fence.
-	switch pr := domainfence.Owned(ctx, fenceResolver{o}, p.domain, p.token, domainfence.LookupTimeout); {
-	case pr.Unchecked:
-		return fail(api.CodeOwnershipUnchecked, "The DNS lookup of "+p.domain+" failed, so its TXT record could not be checked and nothing was sent.")
-	case pr.At == "":
-		return refuse412(api.CodeTargetNotOwned, p.domain+" no longer has its vedette-verify TXT record, so its pages were not scanned.")
-	}
-	addrs, err := o.zapLookupIP(ctx, p.host)
-	if err != nil && !dnsNotFound(err) {
-		return fail(api.CodeOwnershipUnchecked, "The DNS lookup of "+p.host+" failed, so the host could not check that it points at "+p.ip.String()+", and nothing was sent.")
-	}
-	if !slices.ContainsFunc(addrs, func(a netip.Addr) bool { return a.Unmap() == p.ip }) {
-		return refuse412(api.CodeZapNameMoved, p.host+" no longer points at "+p.ip.String()+", so this page was not scanned.")
-	}
-	return nil
-}
-
-// dnsNotFound is the resolver's "no such name / no such record": an answer, not a failure.
-func dnsNotFound(err error) bool {
-	var de *net.DNSError
-	var nf interface{ NotFound() bool }
-	return errors.As(err, &de) && de.IsNotFound || errors.As(err, &nf) && nf.NotFound()
-}
-
-func (o *Ops) zapLookupIP(ctx context.Context, name string) ([]netip.Addr, error) {
-	if o.d.ZapLookupIP != nil {
-		return o.d.ZapLookupIP(ctx, name)
-	}
-	return lookupIPv4(ctx, name)
-}
-
-func (o *Ops) zapEgress(ctx context.Context) (netip.Addr, error) {
-	if o.d.ZapEgress != nil {
-		return o.d.ZapEgress(ctx)
-	}
-	pr, err := egressip.New(nil, nil, 0)
-	if err != nil {
-		return netip.Addr{}, err
-	}
-	return pr.Round(ctx)
-}
-
-func (o *Ops) zapTXT(ctx context.Context, name string) ([]string, error) {
-	if o.d.ZapTXT != nil {
-		return o.d.ZapTXT(ctx, name)
-	}
-	return lookupTXT(ctx, name)
 }
 
 // zapFence makes sure the network is the host's own and loads and reads back the egress rule of this page.
@@ -1185,22 +1017,4 @@ func zapOutTail(wrk string) string {
 	b := make([]byte, tail)
 	n, _ := f.ReadAt(b, off)
 	return lastLines(b[:n], 15, tail)
-}
-
-// zapTypedOwned is the host's own re-check of a typed IP page: the fence (the box-bound token, the host's list, the IP's proof now).
-func (o *Ops) zapTypedOwned(ctx context.Context, logf func(string), p zapPage) error {
-	if o.fence == nil {
-		return fail(api.CodeFenceUnavailable, "The host has no usable domain fence key; its log says why.")
-	}
-	res := o.fence.Check(ctx, domainfence.Job{Domain: p.host, Name: p.host, IP: p.ip, Token: p.token, Typed: typedProof(p.typed)}, true)
-	logf("typed IP fence of " + p.ip.String() + " (" + p.typed.Method + "): " + orYes(res.Reason))
-	switch res.Reason {
-	case "":
-		return nil
-	case domainfence.TokenForeign, domainfence.InvalidJob:
-		return refuse412(api.CodeTokenForeign, "The host has not issued the token of "+p.ip.String()+", so its pages were not scanned.")
-	case domainfence.Unchecked:
-		return fail(api.CodeOwnershipUnchecked, "The host could not check the proof of "+p.ip.String()+", so nothing was sent.")
-	}
-	return refuse412(api.CodeTargetNotOwned, "The proof of "+p.ip.String()+" (its token file or reverse DNS name) is not found now, so its pages were not scanned.")
 }

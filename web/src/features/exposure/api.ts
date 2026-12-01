@@ -81,16 +81,6 @@ export function useStopRun() {
   return useMutation({ mutationFn: (runId: string) => api.post<unknown>(`/runs/${enc(runId)}/stop`), onSuccess: inv, onError: inv })
 }
 
-/** Accept the testing terms of a node (admin with two-step), the disruptive checks included, or withdraw them. */
-export function useAcceptTerms(id: string) {
-  const inv = useInvalidate()
-  return useMutation({ mutationFn: (b: { version: string }) => api.put<TargetNode>(`/exposure/tree/${enc(id)}/terms`, b), onSuccess: inv })
-}
-export function useRevokeTerms(id: string) {
-  const inv = useInvalidate()
-  return useMutation({ mutationFn: () => api.del<TargetNode>(`/exposure/tree/${enc(id)}/terms`), onSuccess: inv })
-}
-
 /** Save the deep-scan settings of a node, whole (admin; turning the denial-of-service group on needs two-step sign-in). */
 export function useSaveDeepSettings(id: string) {
   const inv = useInvalidate()

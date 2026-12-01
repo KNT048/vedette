@@ -61,7 +61,7 @@ export function ProofPanel({ node }: { node: TargetNode }) {
         {/* Verify again of the box's IP is a full check, 5 rounds of three public services; a DNS lookup is quick */}
         {own ? null : <BusyNote busy={verify.isPending} className="basis-full">{t('verify.ipWaiting')}</BusyNote>}
       </div>
-      {p.last_check && p.state !== 'not_current' ? <LastCheck check={p.last_check} own={own} /> : null}
+      {p.last_check ? <LastCheck check={p.last_check} own={own} /> : null}
     </Panel>
   )
 }
@@ -139,20 +139,16 @@ function FileSteps({ node, file }: { node: TargetNode; file: FileProof }) {
   )
 }
 
-/** The box's own IP: valid while the box goes out through it (renewed each time it does), not in use now (still scannable), or expired
- *  after 90 days unseen. */
+/** The box's own IP: proven for 90 days from the last time the box went out through it (each sighting renews it), then not proven. */
 function BoxIpState({ node }: { node: TargetNode }) {
   const { t } = useTranslation('exposure')
   const p = node.proof
   const days = p.expires_at ? Math.max(0, Math.ceil((Date.parse(p.expires_at) - Date.now()) / 864e5)) : null
-  const state = p.state === 'expired' ? <Chip tone="danger">{t('proof.state.expired')}</Chip>
-    : p.state === 'not_current' ? <Chip tone="warn">{t('verify.pausedChip')}</Chip>
+  const state = p.state === 'expired' ? <Chip tone="warn">{t('proof.state.notProven')}</Chip>
     : days !== null && days <= 5 ? <Chip tone="warn">{t('status.expiresIn', { count: days })}</Chip> : <Chip tone="ok">{t('verify.valid')}</Chip>
   return (
     <>
-      {p.state === 'not_current' ? <InfoLine className="max-w-3xl text-sm text-warn" topic={t('verify.pausedChip')} info={t('verify.pausedInfo')}>{t('verify.paused', { time: fmtDateTime(p.verified_at) })}</InfoLine>
-        : p.state === 'expired' ? <InfoLine className="max-w-3xl text-sm text-danger" topic={t('proof.state.expired')} info={t('verify.ipExpiredInfo')}>{t('verify.ipExpired')}</InfoLine> : null}
-      {p.replaced ? <p className="max-w-3xl text-sm text-warn" data-testid="proof-replaced">{t('verify.replaced', { ip: p.replaced.by, date: fmtDate(p.replaced.at) })}</p> : null}
+      {p.state === 'expired' ? <InfoLine className="max-w-3xl text-sm text-warn" topic={t('proof.state.notProven')} info={t('verify.ipExpiredInfo')}>{t('verify.ipExpired')}</InfoLine> : null}
       <KeyValue items={[
         { label: t('verify.ipStatus'), value: state },
         { label: t('verify.verifiedOn'), value: fmtDateTime(p.verified_at) },

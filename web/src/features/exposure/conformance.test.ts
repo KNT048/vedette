@@ -90,7 +90,7 @@ const steps: Step[] = [
   { name: 'the tree', role: 'viewer', method: 'GET', path: '/exposure/tree', status: 200, schema: TargetTree },
   { name: 'add a subdomain', role: 'admin', method: 'POST', path: '/exposure/tree', body: { value: CHILD, scope_mode: 'self' }, status: 201, schema: TargetNode,
     keep: (b, c) => { c.child = b.id },
-    check: (b) => { expect(b).toMatchObject({ value: CHILD, kind: 'domain', scope_mode: 'self', parent_id: null, blocked: 'proof', deep: false }); expect(b.proof.state).toBe('missing') } },
+    check: (b) => { expect(b).toMatchObject({ value: CHILD, kind: 'domain', scope_mode: 'self', parent_id: null, blocked: 'proof', deep: true }); expect(b.proof.state).toBe('missing') } },
   { name: 'add its apex: the subdomain moves under it', role: 'admin', method: 'POST', path: '/exposure/tree', body: { value: APEX }, status: 201, schema: TargetNode,
     keep: (b, c) => { c.apex = b.id },
     check: (b) => { expect(b).toMatchObject({ value: APEX, scope_mode: 'all', parent_id: null }); expect(b.schedule_key).toBe(`exposure.target:${b.id}`); expect(b.proof.dns.host).toBe('@') } },

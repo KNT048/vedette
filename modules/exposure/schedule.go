@@ -125,9 +125,6 @@ func (s *Service) startScheduled(ctx context.Context, tx *sql.Tx, f schedule.Fir
 		}
 		return "", schedule.Skip(t.Value + " cannot be scanned now.")
 	}
-	if f.Trigger == corerun.Schedule && !t.Terms.current() {
-		return "", schedule.Skip("The testing terms of " + t.Value + " are not accepted in their current version; they are what lets the box scan it on its schedule. An administrator accepts them on its page.")
-	}
 	if _, live := s.activeRunTx(ctx, tx, t.ID); live {
 		return "", schedule.Skip("A scan of " + t.Value + " was already queued or running.")
 	}
@@ -138,11 +135,7 @@ func (s *Service) startScheduled(ctx context.Context, tx *sql.Tx, f schedule.Fir
 	if f.Trigger == corerun.Schedule {
 		by = corerun.System
 	}
-	runID, err := s.createScanRun(ctx, tx, t, f.Trigger, by, f.ScheduleID)
-	if err == nil && f.Trigger == corerun.Manual {
-		s.askGrant(ctx, runID, by, t) // Run once now is a person's press: the host's own witness of it (askGrant does not wait)
-	}
-	return runID, err
+	return s.createScanRun(ctx, tx, t, f.Trigger, by, f.ScheduleID)
 }
 
 // createScanRun creates, in tx, the run of a scan of t with its exp_scan row; the run starts when the lane is free.

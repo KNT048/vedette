@@ -1,21 +1,25 @@
 package ops
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
+	"github.com/knt048/vedette/host/server/servertest"
 )
 
 // The deep-scan settings of a target, as zap.baseline and zap.active take them (args.settings): rule classes turned off (no_dos,
 // no_change), web paths to skip (skip_paths) and the gentle speed. Each only narrows what the run does; the host builds every pattern itself from
-// validated prefixes, and the grant and gateway checks of the disruptive rules stay exactly as they are.
+// validated prefixes, and the disruptive rules run as core asks.
 
 // The rules of the split that request fixed file names (not a page the spider found): ZAP does not apply the context's excludes to
 // them, so a run with paths to skip leaves them out.
@@ -29,16 +33,55 @@ var (
 )
 
 type narrowResult struct {
-	Refused string `json:"disruptive_refused"`
-	Skipped []int  `json:"skipped_rules"`
-	Cut     bool   `json:"cut_short"`
+	Skipped []int `json:"skipped_rules"`
+	Cut     bool  `json:"cut_short"`
 }
 
-// activeWith runs zap.active on the box's own IP with the disruptive rules and a person's grant, plus extra wire args.
+const zapPerson = "exposure:admin@example.com"
+
+type zapAuthz struct {
+	*zapWorld
+	h *servertest.Harness
+}
+
+// newZapAuthz is a host with every command behind its socket.
+func newZapAuthz(t *testing.T) *zapAuthz {
+	t.Helper()
+	w := newZapWorld(t, Deps{})
+	w.report = cleanZapReport()
+	return &zapAuthz{zapWorld: w, h: servertest.Start(t, w.o.Commands())}
+}
+
+func zapReqID(t *testing.T) string {
+	t.Helper()
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		t.Fatal(err)
+	}
+	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// call sends one command and follows its run to its end.
+func (a *zapAuthz) call(cmd string, args any, actor string) (api.Run, error) {
+	a.t.Helper()
+	run, err := a.h.Client.Run(a.t.Context(), cmd, args, zapReqID(a.t), actor)
+	for err == nil && !run.Status.Terminal() {
+		select {
+		case <-a.t.Context().Done():
+			return run, a.t.Context().Err()
+		case <-time.After(2 * time.Millisecond):
+		}
+		run, err = a.h.Client.GetRun(a.t.Context(), run.RunID)
+	}
+	return run, err
+}
+
+// activeWith runs zap.active on an IP with the disruptive rules, plus extra wire args.
 func (a *zapAuthz) activeWith(extra map[string]any) (narrowResult, string) {
 	a.t.Helper()
 	args := map[string]any{"url": "https://" + zapTestIP + ":8443/", "host": zapTestIP, "ip": zapTestIP, "port": 8443, "kind": "ip",
-		"disruptive": true, "grant": a.mustGrant(zapTestIP)}
+		"disruptive": true}
 	for k, v := range extra {
 		args[k] = v
 	}
@@ -101,7 +144,7 @@ func TestZapArgs_SkipPaths(t *testing.T) {
 // disruptive rules.
 func TestZapActive_ClassesOffLeaveTheirRules(t *testing.T) {
 	t.Parallel()
-	a := newZapAuthz(t, routeLAN)
+	a := newZapAuthz(t)
 	r, plan := a.activeWith(map[string]any{"settings": map[string]any{"no_dos": true}})
 	rules := planRules(t, plan)
 	for _, id := range zapDoSRules {
@@ -117,8 +160,8 @@ func TestZapActive_ClassesOffLeaveTheirRules(t *testing.T) {
 			t.Errorf("denial of service off took rule %d of data change", id)
 		}
 	}
-	if rules[zapSQLi] != "medium" || !strings.Contains(plan, "postForm: true") || r.Refused != "" || r.Cut {
-		t.Fatalf("denial of service off changed the rest: SQLi %q, refused %q, cut %v", rules[zapSQLi], r.Refused, r.Cut)
+	if rules[zapSQLi] != "medium" || !strings.Contains(plan, "postForm: true") || r.Cut {
+		t.Fatalf("denial of service off changed the rest: SQLi %q, cut %v", rules[zapSQLi], r.Cut)
 	}
 
 	r, plan = a.activeWith(map[string]any{"settings": map[string]any{"no_change": true}})
@@ -144,13 +187,6 @@ func TestZapActive_ClassesOffLeaveTheirRules(t *testing.T) {
 	if plan != zapActivePlan(zapActivePage(t, api.ZapKindIP), false) {
 		t.Error("both classes off is not the plan without the disruptive rules")
 	}
-	// the settings narrow; they never stand in for the grant: without one the page runs without the disruptive rules, as before
-	run, err := a.call("zap.active", map[string]any{"url": "https://" + zapTestIP + ":8443/", "host": zapTestIP, "ip": zapTestIP, "port": 8443,
-		"kind": "ip", "disruptive": true, "settings": map[string]any{"no_dos": true}}, zapPerson)
-	var nr narrowResult
-	if err != nil || json.Unmarshal(run.Result, &nr) != nil || nr.Refused != api.ZapRefusedGrantMissing {
-		t.Fatalf("no grant with a class off: %+v %v", run, err)
-	}
 	// without the disruptive rules a class off changes nothing and skips nothing
 	p := zapActivePage(t, api.ZapKindIP)
 	if zapPlanActive(p, zapActiveOpts{noDoS: true, noChange: true}) != zapActivePlan(p, false) || len(zapSkippedRules(p, zapActiveOpts{noDoS: true, noChange: true})) != 0 {
@@ -163,7 +199,7 @@ func TestZapActive_ClassesOffLeaveTheirRules(t *testing.T) {
 // request fixed file names are left out (ZAP sends them without asking the context), and named in skipped_rules.
 func TestZapActive_SkipPathsAreExcluded(t *testing.T) {
 	t.Parallel()
-	a := newZapAuthz(t, routeLAN)
+	a := newZapAuthz(t)
 	r, plan := a.activeWith(map[string]any{"settings": map[string]any{"skip_paths": []string{"/admin", "/robots.txt", "/a.b"}}})
 	ex := planExcludes(t, plan)
 	if len(ex) != 3 {
@@ -213,7 +249,7 @@ func TestZapActive_SkipPathsAreExcluded(t *testing.T) {
 // the same report. Without paths to skip it is zap-baseline.py exactly as before.
 func TestZapBaseline_SkipPathsRunThePassivePlan(t *testing.T) {
 	t.Parallel()
-	a := newZapAuthz(t, routeLAN)
+	a := newZapAuthz(t)
 	page := map[string]any{"url": "https://" + zapTestIP + ":8443/", "host": zapTestIP, "ip": zapTestIP, "port": 8443, "kind": "ip"}
 	run, err := a.call("zap.baseline", page, zapPerson)
 	a.mu.Lock()
@@ -256,7 +292,7 @@ func TestZapBaseline_SkipPathsRunThePassivePlan(t *testing.T) {
 // Gentle: the active scan and its spider run on one thread with 500 ms between requests. Fixed in the host, never a number of core's.
 func TestZapActive_Gentle(t *testing.T) {
 	t.Parallel()
-	a := newZapAuthz(t, routeLAN)
+	a := newZapAuthz(t)
 	_, plan := a.activeWith(map[string]any{"settings": map[string]any{"gentle": true}})
 	for _, want := range []string{"threadPerHost: 1", "delayInMs: 500", "threadCount: 1"} {
 		if !strings.Contains(plan, "      "+want+"\n") {

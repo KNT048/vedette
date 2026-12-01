@@ -1000,7 +1000,7 @@ func TestContract_INV25_WhenItDoesNotRun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if h.dialCount() != dials || !slices.ContainsFunc(snap.NotChecked, func(n NotCheckedRow) bool { return n.Text == notGBDomain }) {
+		if h.gvm.seen("create_task") || !slices.ContainsFunc(snap.NotChecked, func(n NotCheckedRow) bool { return n.Text == notGBNoDeep }) {
 			t.Fatalf("dials %d -> %d, not checked %+v", dials, h.dialCount(), snap.NotChecked)
 		}
 	})
@@ -1266,23 +1266,6 @@ func TestGreenboneProbePortsAreClipped(t *testing.T) {
 	}
 }
 
-// ipTarget is the id of the target of ipA (scanIP's).
-func (e *env) ipTarget() string {
-	e.t.Helper()
-	ip := ipA
-	all, err := e.svc.Targets(e.ctx())
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	for _, v := range all {
-		if v.Value == ip {
-			return v.ID
-		}
-	}
-	e.t.Fatalf("no target %s", ip)
-	return ""
-}
-
 // ---- more Greenbone cases ----
 
 // The brute-force and default-account checkboxes must be read back "yes", a config of another GMP user is not taken, and a
@@ -1475,20 +1458,15 @@ func TestContract_INV25_GreenboneEnabled(t *testing.T) {
 
 // ---- Greenbone setting and feed ----
 
-// Greenbone can be enabled (no review gate any more) but scans only a target whose testing terms are accepted: without
-// them "Not checked" says so and gvmd is never asked; with the disruptive tick its own config turns on brute force, default accounts
-// and DoS, the brute-force options and safe_checks off, all read back; withdrawn terms are seen right before the step.
-func TestContract_INV25_TermsDecideGreenbone(t *testing.T) {
+// Greenbone can be enabled (no review gate any more); the testing terms are accepted by default, so a target whose settings allow it
+// gets its own config with brute force, default accounts and DoS, the brute-force options and safe_checks off, all read back.
+func TestContract_INV25_DisruptiveConfigForAnAllowingTarget(t *testing.T) {
 	t.Parallel()
 	e, h := gbEnv(t)
 	e.terms = nil
 	e.enable()
-	before := h.dialCount() // reading the setting may ask gvmd whether it is ready; the scan must not
-	s := e.scanIP(gbOpen())
-	if !slices.Contains(notChecked(s), notGBTerms) || len(s.Greenbone) != 0 || h.dialCount() != before {
-		t.Fatalf("not checked %q, dials %d -> %d", notChecked(s), before, h.dialCount())
-	}
-	id := e.ipTarget()
+	id := e.committedIP(ipA).ID
+	e.svc.SetRunner(&fakeRunner{content: gbOpen()})
 	e.acceptTerms(id, true)
 	e.advance(ScanEvery)
 	if _, err := e.svc.Scan(e.ctx(), "admin@acme.example", id); err != nil {
@@ -1518,15 +1496,6 @@ func TestContract_INV25_TermsDecideGreenbone(t *testing.T) {
 	got := snap
 	if !slices.ContainsFunc(notChecked(got), func(l string) bool { return strings.Contains(l, "did not keep safe checks off") }) {
 		t.Fatalf("not checked %q", notChecked(got))
-	}
-	// withdrawn: the step checks the terms again and sends nothing
-	if _, err := e.svc.RevokeTerms(e.ctx(), "admin@acme.example", id); err != nil {
-		t.Fatal(err)
-	}
-	dials := h.dialCount()
-	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: id, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: modeAll}, []int{443})
-	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBTerms || h.dialCount() != dials {
-		t.Fatalf("step = %+v, %v, dials %d -> %d", o, err, dials, h.dialCount())
 	}
 }
 
@@ -1916,14 +1885,14 @@ func TestGMPFeedsNVTVersion(t *testing.T) {
 func personStop(by string) *GreenboneStop { return &GreenboneStop{Reason: StopPerson, By: &by} }
 
 // An IP of the box proved within its days that the box no longer goes out through (a second Internet line, a router that balances
-// two lines) stays scannable for its whole proof window (INV-13), OpenVAS included: its step rests on the same proof as the other
-// steps, not on a sighting right before it. Past its days the gate refuses it, and OpenVAS never starts.
+// two lines) stays scannable for its whole proof window (INV-13), OpenVAS included: its step rests on the same stored proof as the
+// other steps, not on a sighting right before it.
 func TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow(t *testing.T) {
 	t.Parallel()
 	e, h := gbEnv(t)
 	e.enable()
 	e.twoLines(ipA, ipB) // the box now goes out through its other line B; A is still inside its days and the lines overlapped
-	id := e.detectedID(ipA)
+	id := e.detectedID()
 	e.acceptTerms(id, false)
 	e.advance(ScanEvery)
 	e.svc.SetRunner(&fakeRunner{content: gbOpen()})
@@ -1931,64 +1900,7 @@ func TestContract_INV25_OpenVASScansAProvenIPTheBoxDoesNotGoOutThroughNow(t *tes
 	if err != nil {
 		t.Fatalf("the surface scan of an IP inside its days: %v", err)
 	}
-	if !h.gvm.seen("create_target") || !h.gvm.seen("create_task") || slices.Contains(notChecked(s), notGBNotOwn) {
+	if !h.gvm.seen("create_target") || !h.gvm.seen("create_task") {
 		t.Fatalf("cmds %q, not checked %q", h.gvm.cmds, notChecked(s))
-	}
-	// past its days, the step asked directly: the gate refuses and nothing is sent
-	h.gvm.mu.Lock()
-	h.gvm.cmds = nil
-	h.gvm.mu.Unlock()
-	e.advance(ValidDays * 24 * time.Hour)
-	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: id, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: modeDeepOnly}, []int{443})
-	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBGate || len(o.missed) != 0 || h.gvm.seen("create_target") { // a refusal: a plain skip
-		t.Fatalf("step = %+v, %v, cmds %q", o, err, h.gvm.cmds)
-	}
-}
-
-// An address the provider took back (last seen before the box's current egress address was first seen) gets no OpenVAS scan: the
-// lines never overlapped, so it may be someone else's now. Its other steps keep their own sighting (nothing without it).
-func TestContract_INV25_OpenVASNeverScansAReplacedAddress(t *testing.T) {
-	t.Parallel()
-	e, h := gbEnv(t)
-	e.enable()
-	ips := e.detect(ipA)
-	if _, err := e.commit(ips[0].ID); err != nil {
-		t.Fatal(err)
-	}
-	e.acceptTerms(ips[0].ID, false)
-	e.advance(ScanEvery)
-	e.fullAs(ipB) // B is new: A was never seen while B was in use
-	o, err := e.svc.greenboneStep(e.ctx(), ScanTarget{ID: ips[0].ID, Kind: KindIP, Value: ipA, User: "admin@acme.example", Mode: modeDeepOnly}, []int{443})
-	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBNotOwn || len(o.missed) != 0 || h.gvm.seen("create_target") || h.gvm.seen("create_task") {
-		t.Fatalf("step = %+v, %v, cmds %q", o, err, h.gvm.cmds)
-	}
-}
-
-// A typed IP reaches OpenVAS only with its live proof as the domain scope: the step asked without that scope (the proof's cached
-// live result ran out between planning and starting) never starts OpenVAS on the bare address, whatever the 90-day gate says.
-func TestContract_INV25_OpenVASNeverScansATypedIPWithoutItsScope(t *testing.T) {
-	t.Parallel()
-	w, v := typedWithFence(t)
-	gvm := &fakeGVM{report: gbFixture(t)}
-	h := &fakeGB{gvm: gvm}
-	l := &gbLog{}
-	gvm.log = l
-	w.svc.cfg.Greenbone, w.svc.cfg.Probes, w.svc.cfg.DataDir = h, l, "/data"
-	w.svc.cfg.TwoStep = func(context.Context, string) (string, error) { return "app", nil }
-	g := w.svc.gb()
-	g.memInfo = func() (int64, int64, error) { return 16 * gib, 0, nil }
-	g.diskFree = func(string) (int64, error) { return 200e9, nil }
-	g.poll = 0
-	w.files.serve(ipC, "http", v.Token)
-	w.verify(v.ID)
-	if _, err := w.commit(v.ID); err != nil {
-		t.Fatal(err)
-	}
-	w.acceptTerms(v.ID, false)
-	w.enable()
-	o, err := w.svc.greenboneStep(w.ctx(), ScanTarget{ID: v.ID, Kind: KindIP, Value: ipC, User: "admin@acme.example", Mode: modeDeepOnly, Typed: true}, []int{443})
-	if err != nil || len(o.not) != 1 || o.not[0].Text != notGBNotOwn || h.gvm.seen("create_target") || h.gvm.seen("create_task") ||
-		!strings.Contains(o.not[0].Text, "not the box's own proven address") || !strings.Contains(o.audit, "not the box's own proven IP") {
-		t.Fatalf("step = %+v, %v, cmds %q", o, err, h.gvm.cmds)
 	}
 }

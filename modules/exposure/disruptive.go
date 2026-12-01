@@ -17,16 +17,14 @@ import (
 )
 
 // nmap's disruptive scripts (password guessing, denial of service and the login and crash checks) are the last step of a deep scan
-// whose run allows the disruptive checks (runMode: a person's scan, the terms include them, the box's own IP not behind carrier-grade
-// NAT). They used to run inside the deep scan's first nmap run, before every other engine: a firewall that bans the box, or that the
+// whose run allows the disruptive checks (runMode: a person's scan; scheduled scans never run them). They used to run inside the deep scan's first nmap run, before every other engine: a firewall that bans the box, or that the
 // brute-force load overwhelms, then made the templates, ZAP and OpenVAS talk to nothing. Now the first nmap run is the sweep of every
 // port with service identification and the safe scripts, and the disruptive scripts run after OpenVAS, on the open ports the scan
 // found, so such a ban costs only this step.
 
-// DisruptiveScanner is implemented by a ServiceScanner that runs nmap's disruptive scripts on the open ports of the box's own verified
-// public IP (cmd/vedette: sensor-active's ScanDisruptive). The implementation keeps its fences: the own-IP check and the terms (they
-// must still allow the disruptive checks) right before the job leaves, the probe row, the worker's own fence. A step that could not run
-// for a reason the page may show returns *Unavailable. ServiceScan.Scripts holds the script results.
+// DisruptiveScanner is implemented by a ServiceScanner that runs nmap's disruptive scripts on the open ports of an address
+// (cmd/vedette: sensor-active's ScanDisruptive), with the probe row before the job. A step that could not run for a reason the page
+// may show returns *Unavailable. ServiceScan.Scripts holds the script results.
 type DisruptiveScanner interface {
 	ScanDisruptive(ctx context.Context, t ScanTarget, ip netip.Addr, ports []int) (ServiceScan, error)
 }
@@ -43,18 +41,17 @@ const keyScriptDisruptive = "nse-disruptive:"
 // The notes of the step.
 const (
 	notDisruptiveScheduled  = "Scheduled scans never run the disruptive checks; they run when a person presses Scan now."
-	notDisruptiveOff        = "The disruptive checks are not part of this scan: they run only on the box's own public IP, when its testing terms include them and the box is not behind carrier-grade NAT."
+	notDisruptiveOff        = "The disruptive checks are not part of this scan: they run only in a scan a person starts."
 	notDisruptiveNoScanner  = "nmap's disruptive scripts are not set up on this box."
-	notDisruptiveNoAddress  = "No address of this scan is the box's own public IP with the disruptive checks allowed, so nmap's disruptive scripts did not run."
+	notDisruptiveNoAddress  = "No address of this scan got the deep scan with the disruptive checks allowed, so nmap's disruptive scripts did not run."
 	notDisruptiveNoPorts    = "No open port was found for nmap's disruptive scripts to check."
 	notDisruptiveEverywhere = "More than 40 ports answered, more than a normal box exposes (a router or firewall that answers for every port looks like this), so nmap's disruptive scripts were not sent over them."
 	notDisruptiveFail       = "nmap's disruptive scripts failed, so they checked nothing. The box log has the error."
 	notDisruptiveSlow       = "nmap's disruptive scripts did not finish within %d minutes, so what they found is not shown."
 )
 
-// disruptiveStep is the last step of a deep scan: nmap's disruptive scripts on the open ports this scan found on the box's own public IP
-// (an IP target, or the box's own address among a domain's deep-scanned ones), each address re-checked right before (the gate or the
-// domain's deep gate), then the liveness check. What they confirm is written as issues of the surface engine (keyScriptDisruptive).
+// disruptiveStep is the last step of a deep scan: nmap's disruptive scripts on the open ports this scan found on the target (an IP
+// target, or each deep-scanned address of a domain), then the liveness check. What they confirm is written as issues of the surface engine (keyScriptDisruptive).
 // A stop of the run leaves the step to the run's end (close).
 func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanExec, user string, t Target, c Content, deep []deepAddr) {
 	rs := runStepsOf(ctx)
@@ -92,32 +89,21 @@ func (s *Service) disruptiveStep(ctx context.Context, x *corerun.Exec, ex *scanE
 		if err != nil {
 			return
 		}
-		st := s.scanTarget(ctx, t, user, mode)
-		if _, reason, gerr := s.gate(ctx, user, t.ID); gerr != nil || reason != "" { // the gate of the run is an hour old by now
-			if ctx.Err() != nil {
-				return
-			}
-			rs.skip(ctx, stepKeyDisruptive, "nmap's disruptive scripts did not run: this IP can no longer be scanned (it was removed, paused, no longer verified or needs the scan confirmed again), so nothing was sent.")
-			return
-		}
-		addrs = append(addrs, addr{st, ip})
+		addrs = append(addrs, addr{s.scanTarget(ctx, t, user, mode), ip})
 	} else {
 		st := s.scanTarget(ctx, t, user, mode)
 		for _, a := range deep {
-			if !a.box || !a.inZone {
-				continue
-			}
 			if src := s.observerOf(ctx).reusedOf(a.ip.String()); src != nil { // INV-47: nothing is sent again
 				if src.disruptive {
 					reused = append(reused, clipText("Not run again on "+a.ip.String()+": "+s.reuseLine(src)+".", maxLineText))
 				}
 				continue
 			}
-			stD, line, err := s.deepGate(ctx, deepMode(st, a), a.ip, a.names)
+			stD, line, err := s.deepGate(ctx, st, a.ip)
 			if err != nil {
 				return
 			}
-			if line == "" && stD.Mode.Disruptive && stD.Domain == nil { // the box's own IP, reached through a name of the domain
+			if line == "" && stD.Mode.Disruptive { // every deep-scanned address of the proven domain
 				addrs = append(addrs, addr{stD, a.ip})
 			}
 		}

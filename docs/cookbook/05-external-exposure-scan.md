@@ -29,17 +29,17 @@
 
    ① Ownership ② the proof this target needs ③ the TXT record to add ④ Check
 
-4. **Scan it.** On the target page, read the sentence next to **Scan now**: a standard scan is non-intrusive (services, versions, safe checks for exploited vulnerabilities, a passive web scan) and aimed only at this target. Pressing **Scan now** records that you confirm it and starts the scan at once.
+4. **Scan it.** On the target page, read the sentence next to **Scan now**: every scan is a deep scan (every port, versions, vulnerability checks, web scanning) aimed only at this target, and the box's scheduled scans never run the disruptive checks. Pressing **Scan now** records that you confirm it and starts the scan at once.
 
-   ![A target page before its testing terms are accepted](images/05-target.webp)
+   ![A target page](images/05-target.webp)
 
-   ① Scan now ② what the scan does ③ the schedule, paused until the testing terms are accepted ④ the tabs: Issues, Services, Names, Scans, Ownership
+   ① Scan now ② what the scan does ③ the schedule ④ the tabs: Issues, Services, Names, Scans, Ownership
 
-5. **Optional deep scan:** tab **Ownership → Testing terms (deep scan)**. Read the terms (every port, vulnerability checks, web scanning, sign-in checks) and accept them once for this target. From then on every scan of it, including the scheduled ones, is a deep scan, and a scan you start with **Scan now** also runs the disruptive checks (denial of service, password guessing, default passwords), which can crash a service or lock an account. Scheduled scans never run them. Accept only if you can accept that.
+5. **Testing terms:** by adding a target you accept its testing terms, shown on tab **Ownership → Testing terms**. Every scan of it is a deep scan, and a scan you start with **Scan now** also runs the disruptive checks (denial of service, password guessing, default passwords), which can crash a service or lock an account; scheduled scans never run them. You can turn groups off in the target's Deep scan settings. To withdraw the terms, remove the target. Add a target only if you can accept that.
 
    ![The testing terms of a target](images/05-testing-terms.webp)
 
-   ① the testing terms and who accepted them ② the one button that accepts them, disruptive checks included
+   ① the testing terms of the target
 
 ## Check that it worked
 

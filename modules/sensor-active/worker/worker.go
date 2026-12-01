@@ -26,7 +26,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/knt048/vedette/core/domainfence"
 	"github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/core/sensorlink"
 	"github.com/knt048/vedette/modules/sensor-active/nmapargv"
@@ -91,17 +90,6 @@ type Config struct {
 	// SNMPTimeout is how long one SNMP request waits for its answer (default SNMPTimeout; tests make it short).
 	SNMPTimeout time.Duration
 
-	// Egress is the public-IP check of the own-IP fence of the external shape: *egressip.Prober in production, a fake in
-	// tests. nil: every external job is refused (not_own_ip).
-	Egress EgressProber
-	// EgressTicks, when set, drives the re-check of a running full job instead of a ticker of EgressRecheck (tests send one tick
-	// at a time).
-	EgressTicks <-chan time.Time
-	// Fence is the domain fence of domain_ip jobs (core/domainfence): the box's fence key, mounted read-only into the scan
-	// container by vedette-host, and the system resolver. nil: the heartbeat does not say domain_ip and every domain_ip job is
-	// refused (invalid_job). The re-check of a running domain_ip full job is driven by EgressTicks too.
-	Fence *domainfence.Fence
-
 	Now       func() time.Time // the clock of the lease
 	Sleep     func(ctx context.Context, d time.Duration) error
 	Wait      time.Duration // long-poll wait (default 25 s)
@@ -128,13 +116,6 @@ type Worker struct {
 	tick      time.Duration
 
 	progressEvery time.Duration
-
-	egress      EgressProber
-	egressTicks <-chan time.Time // the re-check of a running full job; nil: every EgressRecheck
-	egressMu    sync.Mutex       // one fence check at a time; guards the two fields below
-	egressIP    netip.Addr       // the address the latest yes was for
-	egressAt    time.Time        // when
-	fence       *domainfence.Fence
 
 	mu     sync.Mutex
 	lastOK time.Time            // the latest successful poll
@@ -164,7 +145,7 @@ func New(c Config) (*Worker, error) {
 	if c.Link == nil {
 		return nil, errors.New("worker: a Link is required")
 	}
-	w := &Worker{link: c.Link, nmapPath: c.NmapPath, snmpDial: c.SNMPDial, snmpWait: cmp.Or(c.SNMPTimeout, SNMPTimeout), version: c.Version, log: c.Log, now: c.Now, sleep: c.Sleep, wait: c.Wait, heartbeat: c.Heartbeat, tick: c.Tick, egress: c.Egress, egressTicks: c.EgressTicks, fence: c.Fence}
+	w := &Worker{link: c.Link, nmapPath: c.NmapPath, snmpDial: c.SNMPDial, snmpWait: cmp.Or(c.SNMPTimeout, SNMPTimeout), version: c.Version, log: c.Log, now: c.Now, sleep: c.Sleep, wait: c.Wait, heartbeat: c.Heartbeat, tick: c.Tick}
 	if w.log == nil {
 		w.log = slog.New(slog.DiscardHandler)
 	}
@@ -442,49 +423,7 @@ func (w *Worker) execute(ctx, jctx context.Context, cur *activeJob) *sensorlink.
 			return &sensorlink.JobResult{Status: "refused", Reason: "invalid_job", ExitCode: -1}
 		}
 	}
-	if cur.job.Scope == sensorlink.ScopeDomainIP { // argvOf proved it is a full shape with one public target: the domain fence
-		if res := w.domainFence(ctx, rctx, jctx, cur, w.domainJob(cur.job), "nmap"); res != nil {
-			return res
-		}
-	} else if kind.IsExternal() { // argvOf proved it has one public target (external, external_full, external_disruptive)
-		if ok, reason := w.ownIP(rctx, netip.MustParseAddr(cur.job.Targets[0]), cur.job.ProvenAt); !ok {
-			if context.Cause(jctx) != nil {
-				return stopped()
-			}
-			w.log.WarnContext(ctx, "sensor_active_external_job_refused", "id", cur.job.ID, "reason", reason)
-			return &sensorlink.JobResult{Status: "refused", Reason: reason, ExitCode: -1}
-		}
-	}
-	if !kind.IsFull() {
-		out, err := w.runNmap(rctx, cur.job.ID, argv)
-		return w.finish(ctx, jctx, rctx, cur, out, err, "nmap_missing", (*sensorlink.JobResult).SetXML)
-	}
-	// A full job runs up to an hour: the fence is asked again every EgressRecheck while nmap runs. The first
-	// answer that is not a yes kills nmap, and the whole result is dropped: the job is "stopped" with the fence's reason (at the
-	// start it is "refused": nothing ran).
-	ticks := w.egressTicks
-	if ticks == nil {
-		tk := time.NewTicker(EgressRecheck)
-		defer tk.Stop()
-		ticks = tk.C
-	}
-	nctx, kill := context.WithCancel(rctx)
-	defer kill()
-	lost := make(chan string, 1)
-	if cur.job.Scope == sensorlink.ScopeDomainIP { // TXT and name -> address again every Recheck while nmap runs
-		dj := w.domainJob(cur.job)
-		go func() { lost <- w.watchDomain(nctx, dj, ticks, kill) }()
-	} else {
-		go func() {
-			lost <- w.watchEgress(nctx, netip.MustParseAddr(cur.job.Targets[0]), cur.job.ProvenAt, ticks, kill)
-		}()
-	}
-	out, err := w.runNmap(nctx, cur.job.ID, argv)
-	kill()
-	if reason := <-lost; reason != "" && context.Cause(jctx) == nil {
-		w.log.WarnContext(ctx, "sensor_active_external_job_stopped", "id", cur.job.ID, "reason", reason)
-		return &sensorlink.JobResult{Status: "stopped", Reason: reason, ExitCode: -1} // stopped, not refused: nmap had run (review r2 LOW-5)
-	}
+	out, err := w.runNmap(rctx, cur.job.ID, argv)
 	return w.finish(ctx, jctx, rctx, cur, out, err, "nmap_missing", (*sensorlink.JobResult).SetXML)
 }
 
@@ -582,14 +521,8 @@ func argvOf(j sensorlink.Job) ([]string, error) {
 	if kind.IsGentle() && j.Rate != 1 {
 		return nil, fmt.Errorf("a gentle job carries rate 1, got %d", j.Rate)
 	}
-	switch { // A domain_ip job is a full shape with its fence fields; no other job carries any
-	case j.Scope == "" && j.Domain == nil:
-	case j.Scope == sensorlink.ScopeDomainIP && j.Domain != nil && kind.IsFull():
-	default:
+	if j.Scope != "" {
 		return nil, fmt.Errorf("scope %.20q is not a scope of shape %s", j.Scope, kind.Name())
-	}
-	if j.ProvenAt != nil && (!kind.IsExternal() || j.Scope != "") { // core's proof is of the box's own IP: an external shape only
-		return nil, fmt.Errorf("a %s job of scope %.20q carries no ownership proof", kind.Name(), j.Scope)
 	}
 	targets, err := parseTargets(j.Targets)
 	if err != nil {
@@ -644,12 +577,11 @@ func (w *Worker) heartbeats(ctx context.Context) {
 
 func (w *Worker) beat(ctx context.Context) {
 	present, ver := w.nmapVersion(ctx)
-	// SNMP is in this binary (gosnmp): a worker of protocol 5 always runs snmp jobs. So are the full nmap shapes:
-	// their grammar is nmapargv's, and the own-IP fence covers them like the external shape; they are advertised only with the
-	// nmap version their script lists were reviewed against (review r2 LOW-3).
+	// SNMP is in this binary (gosnmp): a worker of protocol 5 always runs snmp jobs. So are the full nmap shapes: their grammar is
+	// nmapargv's; they are advertised only with the nmap version their script lists were reviewed against (review r2 LOW-3). Which
+	// public address may be scanned is core's decision, made once when the scan starts: the worker checks no ownership itself.
 	full := present && ver == nmapargv.ReviewedNmapVersion
-	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true, DomainIP: w.fence != nil, TypedIP: w.fence != nil,
-		OwnProof: true} // core's proof of the box's own IP is read by the own-IP fence of every external and own_ip job
+	hb := &sensorlink.ActiveHeartbeat{Version: w.version, Nmap: sensorlink.HeartbeatNmap{Present: present, Version: ver, Full: full, Ports: true, Narrow: full, FullPorts: full}, Nuclei: w.nucleiStatus(ctx), SNMP: true}
 	inst, err := w.link.ActiveHeartbeat(ctx, hb)
 	if err != nil {
 		if ctx.Err() == nil {

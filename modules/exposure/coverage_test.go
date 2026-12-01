@@ -1,10 +1,7 @@
 package exposure
 
 import (
-	"errors"
-	"slices"
 	"testing"
-	"time"
 )
 
 // topThousand is a stand-in for the ports the default scan's nmap says it probed (its own most common ports): 1 to 1000.
@@ -83,103 +80,5 @@ func TestCoverage_ScanThatDidNotProbeThePortIsNotAMiss(t *testing.T) {
 	}
 	if out := e.replay("xt-ip", "2026-11-23T02:00:00.000Z", Content{Ports: []PortRow{port(80)}, NotChecked: partial, Probed: probed}); out.counts.ClosedServices != 1 {
 		t.Fatalf("the second scan that probed 18443 did not close it: %+v", out.counts)
-	}
-}
-
-// The whole default scan, through the service step and the run's items: a port whose -sV batch did not finish is said under Not
-// checked and is not counted as probed, even when the scanner also lists it as probed; scans like that never close it. Once two
-// scans probe it and miss it, it is closed. A scan whose service step failed probes only the fixed list.
-func TestCoverage_UnfinishedBatchNeverClosesAService(t *testing.T) {
-	t.Parallel()
-	scan, state666 := defaultScans(t)
-	state := func() string { return state666(666) }
-	open := ServiceScan{Ports: 1000, Probed: topThousand(), Services: []ServiceRow{{IP: ipA, Port: 666, Name: "http", Product: "nginx", Version: "1.27.0"}}}
-	scan(open, nil)
-	if state() != ServiceOpen {
-		t.Fatalf("666 found open: %s", state())
-	}
-	unfinished := ServiceScan{Ports: 1000, Probed: topThousand(), Unfinished: []int{666}} // the scanner lists 666 in both: unfinished wins
-	for i := range 3 {
-		r := scan(unfinished, nil)
-		if !slices.Contains(notChecked(r), "Service identification of 1 port did not finish this time (nmap's time limit for each batch of ports, or too little time left); the next scan reads them first.") {
-			t.Fatalf("scan %d: not checked = %q", i+1, notChecked(r))
-		}
-		if _, in := slices.BinarySearch(r.Probed[ipA], 666); in || state() != ServiceOpen {
-			t.Fatalf("scan %d with 666 unfinished: probed has 666 %v, 666 %s", i+1, in, state())
-		}
-	}
-	scan(ServiceScan{}, errors.New("nmap failed")) // probes only the fixed list
-	if state() != ServiceOpen {
-		t.Fatalf("a failed service step closed 666")
-	}
-	scan(ServiceScan{Ports: 1000, Probed: topThousand()}, nil)
-	if state() != ServiceOpen {
-		t.Fatalf("one scan that probed 666 closed it")
-	}
-	scan(ServiceScan{Ports: 1000, Probed: topThousand()}, nil)
-	if state() != ServiceClosed {
-		t.Fatalf("two scans that probed 666 and missed it left it %s", state())
-	}
-}
-
-// defaultScans verifies ipA and records its commitment; scan runs one default scan with the runner reporting port 80 and the service
-// step answering services (or err), then moves the clock past ScanEvery; state is the state of the service on a port of ipA.
-func defaultScans(t *testing.T) (scan func(ServiceScan, error) ScanResult, state func(int) string) {
-	t.Helper()
-	e := newEnv(t)
-	ips := e.detect(ipA)
-	if _, err := e.commit(ips[0].ID); err != nil {
-		t.Fatal(err)
-	}
-	scan = func(services ServiceScan, err error) ScanResult {
-		t.Helper()
-		e.svc.cfg.Services = &fakeServices{scan: services, err: err}
-		e.svc.SetRunner(&fakeRunner{content: Content{Ports: []PortRow{{IP: ipA, Port: 80, Service: "http", Ident: IdentProbed}}}})
-		r, scanErr := e.svc.Scan(e.ctx(), "admin@acme.example", ips[0].ID)
-		if scanErr != nil {
-			t.Fatal(scanErr)
-		}
-		e.advance(ScanEvery + time.Minute)
-		return r
-	}
-	state = func(port int) string {
-		t.Helper()
-		var st string
-		if err := e.db.Reader().QueryRowContext(e.ctx(), `SELECT state FROM exp_service WHERE ip = ? AND port = ?`, ipA, port).Scan(&st); err != nil {
-			t.Fatal(err)
-		}
-		return st
-	}
-	return scan, state
-}
-
-// When the address answers on almost every port, the scanner drops the ports where -sV named no service, though they stay in its
-// Probed: such a port is not counted as checked, so a real service nmap cannot name (8444) found by a normal scan stays open through
-// any number of those scans. A port of the fixed list is still checked there (the runner TCP-connects it): 8443, named by the first
-// such scan, is closed once two of them miss it.
-func TestCoverage_AnswersEverywhereDoesNotCheckDroppedPorts(t *testing.T) {
-	t.Parallel()
-	scan, state := defaultScans(t)
-	probed := append(topThousand(), 8443, 8444)
-	scan(ServiceScan{Ports: len(probed), Probed: probed, Services: []ServiceRow{{IP: ipA, Port: 8444, Name: "unknown"}}}, nil)
-	if state(8444) != ServiceOpen {
-		t.Fatalf("8444 found open: %s", state(8444))
-	}
-	named := ServiceRow{IP: ipA, Port: 8443, Name: "https", Product: "nginx", Version: "1.27.0"}
-	r := scan(ServiceScan{Ports: len(probed), Probed: probed, AnswersEverywhere: true, Services: []ServiceRow{named}}, nil)
-	if !slices.Contains(notChecked(r), notAnswersEverywhereKept) {
-		t.Fatalf("not checked = %q", notChecked(r))
-	}
-	if _, in := slices.BinarySearch(r.Probed[ipA], 8444); in {
-		t.Fatalf("8444, dropped by the scanner, counts as checked")
-	}
-	for i := range 3 {
-		scan(ServiceScan{Ports: len(probed), Probed: probed, AnswersEverywhere: true}, nil)
-		if state(8444) != ServiceOpen {
-			t.Fatalf("answers-everywhere scan %d closed 8444", i+2)
-		}
-		if i == 1 && state(8443) != ServiceClosed {
-			t.Fatalf("8443 (fixed list), named once and then missed by two scans, is %s", state(8443))
-		}
 	}
 }

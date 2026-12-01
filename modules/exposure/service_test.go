@@ -59,7 +59,7 @@ func TestContract_INV1_NoScanWithoutProof(t *testing.T) {
 		t.Fatalf("CheckScannable = %v %v %v", ok, why, err)
 	}
 
-	// (c) verified, but the record is looked up again before every scan, and (d) the commitment is missing
+	// (c) verified, and (d) the commitment is missing
 	e.dns.put("acme.example", txtRecord(v.Token))
 	if r, err := e.svc.Verify(e.ctx(), "operator@acme.example", v.ID); err != nil || !r.Verified {
 		t.Fatalf("verify = %+v %v", r, err)
@@ -77,29 +77,23 @@ func TestContract_INV1_NoScanWithoutProof(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if e.dns.lookups() != before+2 || run.calls != 1 || snap.Counts.Subdomains != 3 { // checked when asked, and again right before it starts
+	if e.dns.lookups() != before || run.calls != 1 || snap.Counts.Subdomains != 3 { // the stored proof is read, nothing is looked up
 		t.Fatalf("lookups %d->%d, runner calls %d, counts %+v", before, e.dns.lookups(), run.calls, snap.Counts)
 	}
 
-	// the record disappears: inside the 90 days of its last pass the next scan goes on, and the target says the check failed
+	// the record disappears: the scan reads the stored proof and looks nothing up, so it goes on; the box's own re-check renews it
 	e.dns.put("acme.example")
 	e.advance(ScanEvery)
-	if _, err = e.svc.Scan(e.ctx(), "operator@acme.example", v.ID); err != nil || run.calls != 2 {
-		t.Fatalf("scan inside the 90 days: %v, runner calls %d", err, run.calls)
+	before = e.dns.lookups()
+	if _, err = e.svc.Scan(e.ctx(), "operator@acme.example", v.ID); err != nil || run.calls != 2 || e.dns.lookups() != before {
+		t.Fatalf("scan inside the 90 days: %v, runner calls %d, lookups %d->%d", err, run.calls, before, e.dns.lookups())
 	}
-	if got := e.target(v.ID); !got.Scannable || got.BlockedReason != nil || got.LastCheck.OK || !strings.Contains(got.LastCheck.Message, "stays valid until") {
-		t.Fatalf("target after the failed recheck = %+v", got)
-	}
-	// a lookup that fails is not a yes (fail closed)
-	e.dns.put("acme.example", txtRecord(v.Token))
+	// a lookup that fails changes nothing for the gate
 	e.dns.err = errors.New("dns down")
-	if ok, why, _ := e.svc.CheckScannable(e.ctx(), "scan@acme.example", v.ID); !ok || why != "" { // a warning inside the 90 days
+	if ok, why, _ := e.svc.CheckScannable(e.ctx(), "scan@acme.example", v.ID); !ok || why != "" {
 		t.Fatalf("CheckScannable with DNS down = %v %v", ok, why)
 	}
 	e.dns.err = nil
-	if ok, _, _ := e.svc.CheckScannable(e.ctx(), "scan@acme.example", v.ID); !ok {
-		t.Fatal("not scannable although the record is back")
-	}
 
 	// (b) an IP: not more than 90 days since the box last saw it
 	ip := e.detect(ipA)[0]
@@ -557,6 +551,9 @@ func TestContract_INV7_Commitment(t *testing.T) {
 	// deleting removes the snapshots and the commitment, not the audit log
 	e.svc.SetRunner(&fakeRunner{content: sampleContent()})
 	e.dns.put("acme.example", txtRecord(d.Token))
+	if _, err := e.svc.Verify(e.ctx(), "operator@acme.example", d.ID); err != nil { // the proof is renewed by a check, never by a scan
+		t.Fatal(err)
+	}
 	if _, err := e.svc.Scan(e.ctx(), "operator@acme.example", d.ID); err != nil {
 		t.Fatal(err)
 	}

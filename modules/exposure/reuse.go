@@ -124,17 +124,13 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 	case now.Sub(at) > ReuseWindow:
 		return nil, "its newest deep scan started more than 24 hours ago"
 	}
-	// The IP target's terms and settings as that run had them: a change since (a group turned on, fewer ports skipped) is never reused.
-	var setAt, termsAt string
-	var termsDisruptive bool
+	// The IP target's settings as that run had them: a change since (a group turned on, fewer ports skipped) is never reused.
+	var setAt string
 	if err := q.QueryRowContext(ctx, `SELECT updated_at FROM exp_deep_setting WHERE target_id = ?`, it.ID).Scan(&setAt); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, "its settings could not be read"
 	}
-	if err := q.QueryRowContext(ctx, `SELECT at, disruptive IS 1 FROM exp_consent WHERE target_id = ? AND kind = 'terms'`, it.ID).Scan(&termsAt, &termsDisruptive); err != nil {
-		return nil, "its testing terms are not accepted now"
-	}
-	if setAt >= started || termsAt >= started {
-		return nil, "its testing terms or deep-scan settings changed after its deep scan started"
+	if setAt >= started {
+		return nil, "its deep-scan settings changed after its deep scan started"
 	}
 	var sum scanSummary
 	if json.Unmarshal([]byte(summary), &sum) != nil || sum.Settings == nil {
@@ -178,7 +174,7 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 		return nil, "OpenVAS did not run in its deep scan"
 	}
 	_, canD := s.cfg.Services.(DisruptiveScanner) // the disruptive step's own conditions for a domain's address (disruptiveStep)
-	needD := canD && stD.Mode.Disruptive && stD.Domain == nil && a.box && a.inZone && st.User != SystemUser
+	needD := canD && stD.Mode.Disruptive && st.User != SystemUser
 	src.disruptive = needD && steps[stepNameDisruptive] == corerun.Done
 	if needD && open && !src.disruptive {
 		return nil, "nmap's disruptive scripts did not run in its deep scan"
@@ -201,7 +197,7 @@ func (s *Service) reuseFor(ctx context.Context, st, stD ScanTarget, a deepAddr, 
 	if !open && len(src.issues) > 0 { // every open port it saw is one the step skips: the step would send nothing there
 		return nil, "this scan skips every open port its deep scan saw there"
 	}
-	if why := reuseNarrower(stD, it.Deep, termsDisruptive && by != SystemUser, src.issues); why != "" {
+	if why := reuseNarrower(stD, it.Deep, by != SystemUser, src.issues); why != "" {
 		return nil, why
 	}
 	if why, err := s.reuseKeepsRows(ctx, q, st.ID, src, reported, stD); err != nil {

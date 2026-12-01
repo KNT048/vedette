@@ -129,7 +129,7 @@ func TestContract_INV19_NoServiceScannerSaysNotSetUp(t *testing.T) {
 	if !slices.Contains(notChecked(s), "Service identification (nmap -sV) is not set up on this box yet.") {
 		t.Fatalf("not checked = %q", notChecked(s))
 	}
-	for _, want := range []string{notUDP, notOtherPortsIP, notNonExploited} {
+	for _, want := range []string{notUDP, notNonExploited} {
 		if !slices.Contains(notChecked(s), want) {
 			t.Errorf("missing %q in %q", want, notChecked(s))
 		}
@@ -180,7 +180,7 @@ func TestContract_INV19_ServicesThroughTheSeamAndComparedOnRead(t *testing.T) {
 	if !slices.Equal(checkKinds(s), []string{"ports", "services", "cve"}) {
 		t.Fatalf("checks = %+v", s.Checks)
 	}
-	if got := s.Checks[1].Text; got != "Service identification (nmap -sV) on 98 TCP ports: 2 services identified, 1 not identified." {
+	if got := s.Checks[1].Text; got != "Service identification (nmap -sV) on 98 TCP ports: 2 services identified, 1 not identified. nmap's scripts: 0 results, 0 saying VULNERABLE." {
 		t.Fatalf("services line = %q", got)
 	}
 	if got := s.Checks[2].Text; got != "2 of 3 services compared with today's CISA list of exploited vulnerabilities (1500 entries) and its NVD version ranges: 1 exploited CVE matched. 1 service could not be checked: no version was read. 1 service gave no product to look up, so not compared." {

@@ -7,7 +7,7 @@ import { makeQueryClient } from '@/app/App'
 import { renderApp, expectNoA11yViolations } from '@/test/render'
 import { assetsStore, auditStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { inventorySettingsStore } from '@/features/inventory/mocks'
-import { exposureTermsStore, greenboneChoiceStore } from '@/features/exposure/mocks'
+import { exposureTargetsStore, exposureTreeStore, greenboneChoiceStore } from '@/features/exposure/mocks'
 import { scanningPoll } from './api'
 import { ScanNowButton, ScansRunningIndicator } from './ScanNow'
 
@@ -476,13 +476,14 @@ describe('#877', () => {
   })
 
 
-  it('OpenVAS on by default and waiting for testing terms holds no memory: its switch is on, its card says why it has not started', async () => {
+  it('OpenVAS on by default and waiting for the first proven target holds no memory: its switch is on, its card says why it has not started', async () => {
     greenboneChoiceStore.set({ enabled: false, changed_by: null, changed_at: null }) // nobody chose: on by default
-    exposureTermsStore.set({}) // no target with accepted terms
+    exposureTargetsStore.set([]) // no proven target
+    exposureTreeStore.set([])
     renderApp('/settings/scanning#openvas')
     const row = await card(/OpenVAS deep scan/)
     expect(within(row).getByRole('switch')).toBeChecked()
-    expect(await within(row).findByText(/starts once an administrator accepts the testing terms of a target/)).toBeInTheDocument()
+    expect(await within(row).findByText(/starts once the first target is proven/)).toBeInTheDocument()
     expect(screen.getByText(/^Engines that are on: up to [0-9.]+ GB of this box's 8.1 GB of memory\.$/)).toBeInTheDocument()
   })
 })

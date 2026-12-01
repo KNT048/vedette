@@ -15,7 +15,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/knt048/vedette/core/domainfence"
 	vexec "github.com/knt048/vedette/core/exec"
 	"github.com/knt048/vedette/host/api"
 	"github.com/knt048/vedette/host/server"
@@ -24,12 +23,6 @@ import (
 // zap.baseline: the argv, the egress rule and the flow of a run, against a fake podman and nft that never run anything.
 
 const zapTestIP = "93.184.216.34"
-
-// zapTestKey is the fence key of every zap world (Deps.FenceKey); zapTestTok is example.com's box-bound token under it.
-var (
-	zapTestKey = []byte("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")
-	zapTestTok = domainfence.Token(zapTestKey, "example.com")
-)
 
 func zapIP(t *testing.T) netip.Addr { t.Helper(); return netip.MustParseAddr(zapTestIP) }
 
@@ -43,7 +36,7 @@ func TestZapArgs(t *testing.T) {
 		return a
 	}
 	dom := func(m func(*api.ZapBaselineArgs)) api.ZapBaselineArgs {
-		a := api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: zapTestTok}
+		a := api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"}
 		if m != nil {
 			m(&a)
 		}
@@ -83,8 +76,6 @@ func TestZapArgs(t *testing.T) {
 		"ip with a name":      {ip(func(a *api.ZapBaselineArgs) { a.URL, a.Host = "https://www.example.com:8443/", "www.example.com" }), "args.host"},
 		"ip with a domain":    {ip(func(a *api.ZapBaselineArgs) { a.Domain = "example.com" }), "args.domain"},
 		"domain not a domain": {dom(func(a *api.ZapBaselineArgs) { a.Domain = "example" }), "args.domain"},
-		"token not hex":       {dom(func(a *api.ZapBaselineArgs) { a.TXTToken = "$(reboot)" }), "args.txt_token"},
-		"no token":            {dom(func(a *api.ZapBaselineArgs) { a.TXTToken = "" }), "args.txt_token"},
 		"unknown kind":        {ip(func(a *api.ZapBaselineArgs) { a.Kind = "cidr" }), "args.kind"},
 	} {
 		_, err := zapArgs(tc.a)
@@ -98,7 +89,7 @@ func TestZapArgs(t *testing.T) {
 func TestZapRunArgvIsFixedAndValidated(t *testing.T) {
 	t.Parallel()
 	wrk := "/var/lib/vedette-host/zap/wrk"
-	p, err := zapArgs(api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: zapTestTok})
+	p, err := zapArgs(api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,31 +318,8 @@ func newZapWorld(t *testing.T, d Deps) *zapWorld {
 		t.Fatal(err)
 	}
 	d.Root, d.ChainTop, d.ZapUID = base, base, os.Getuid()
-	if d.ZapEgress == nil {
-		d.ZapEgress = func(context.Context) (netip.Addr, error) { return netip.MustParseAddr(zapTestIP), nil }
-	}
-	if d.ZapLookupIP == nil {
-		d.ZapLookupIP = func(context.Context, string) ([]netip.Addr, error) {
-			return []netip.Addr{netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr(zapTestIP)}, nil
-		}
-	}
 	if d.FreeBytes == nil {
 		d.FreeBytes = func(string) (uint64, error) { return 64 << 30, nil }
-	}
-	if d.FenceKey == nil {
-		d.FenceKey = zapTestKey
-		// the host issued example.com's token (review r1 H1: the fence takes only a listed domain)
-		if err := os.WriteFile(filepath.Join(state, fenceListName), []byte("example.com\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if d.FenceCNAME == nil { // no CNAME: the name is its own canonical name
-		d.FenceCNAME = func(_ context.Context, name string) (string, error) { return name + ".", nil }
-	}
-	if d.ZapTXT == nil {
-		d.ZapTXT = func(context.Context, string) ([]string, error) {
-			return []string{"v=spf1 -all", "vedette-verify=" + zapTestTok}, nil
-		}
 	}
 	o, err := NewWithDeps(Config{StateDir: state, CoreUnit: "vedette-core.service", OwnerUID: os.Getuid()}, d)
 	if err != nil {
@@ -512,7 +480,7 @@ func (w *zapWorld) Calls() []string {
 
 func zapDomainPage(t *testing.T) zapPage {
 	t.Helper()
-	p, err := zapArgs(api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com", TXTToken: zapTestTok})
+	p, err := zapArgs(api.ZapBaselineArgs{URL: "https://www.example.com/", Host: "www.example.com", IP: zapTestIP, Port: 443, Kind: api.ZapKindDomain, Domain: "example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -650,50 +618,6 @@ func TestZapBaseline_AFailureStillCleansUp(t *testing.T) {
 		w.cleanedUp(t)
 		if ents, _ := os.ReadDir(w.o.zapDir()); len(ents) != 0 {
 			t.Errorf("%s: zap/ keeps %v", name, ents)
-		}
-	}
-}
-
-func TestZapBaseline_TheHostChecksOwnershipBeforeAnythingIsSent(t *testing.T) {
-	t.Parallel()
-	other := func(context.Context) (netip.Addr, error) { return netip.MustParseAddr("1.1.1.1"), nil }
-	down := func(context.Context) (netip.Addr, error) { return netip.Addr{}, errors.New("no answer") }
-	noTXT := func(context.Context, string) ([]string, error) {
-		return []string{"vedette-verify=ffffffffffffffff"}, nil
-	}
-	dnsDown := func(context.Context, string) ([]string, error) { return nil, errors.New("timeout") }
-	elsewhere := func(context.Context, string) ([]netip.Addr, error) {
-		return []netip.Addr{netip.MustParseAddr("1.1.1.1")}, nil
-	}
-	aDown := func(context.Context, string) ([]netip.Addr, error) { return nil, errors.New("timeout") }
-	for name, tc := range map[string]struct {
-		d    Deps
-		page func(*testing.T) zapPage
-		code string
-	}{
-		"not the box's egress":      {Deps{ZapEgress: other}, zapIPPage, api.CodeTargetNotOwned},
-		"egress unknown":            {Deps{ZapEgress: down}, zapIPPage, api.CodeOwnershipUnchecked},
-		"the token is gone":         {Deps{ZapTXT: noTXT}, zapDomainPage, api.CodeTargetNotOwned},
-		"DNS did not answer":        {Deps{ZapTXT: dnsDown}, zapDomainPage, api.CodeOwnershipUnchecked},
-		"the name points elsewhere": {Deps{ZapLookupIP: elsewhere}, zapDomainPage, api.CodeZapNameMoved},
-		"A lookup did not answer":   {Deps{ZapLookupIP: aDown}, zapDomainPage, api.CodeOwnershipUnchecked},
-	} {
-		w := newZapWorld(t, tc.d)
-		_, err := w.o.zapBaseline(t.Context(), nolog, tc.page(t))
-		var ref *server.Refusal
-		var f *server.Failure
-		got := ""
-		switch {
-		case errors.As(err, &ref):
-			got = ref.Code
-		case errors.As(err, &f):
-			got = f.Code
-		}
-		if got != tc.code {
-			t.Errorf("%s: %v, want %s", name, err, tc.code)
-		}
-		if calls := w.Calls(); !slices.Equal(calls, []string{"podman image exists " + zapImage}) {
-			t.Errorf("%s: calls after a failed re-check: %q", name, calls)
 		}
 	}
 }

@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -39,49 +38,30 @@ func discoveryFixture(t *testing.T, ip netip.Addr) string {
 	return p
 }
 
-// ownFence is the core side of the own-IP fence (exposure's gate in production): yes for the addresses in ok.
-type ownFence struct {
-	mu    sync.Mutex
-	ok    []netip.Addr
-	asked int
-}
-
-func (f *ownFence) OwnEgress(_ context.Context, ip netip.Addr) (bool, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.asked++
-	return slices.Contains(f.ok, ip), nil
-}
-
-// workerEgress is the worker's public-IP check: every round names addr.
-type workerEgress struct{ addr netip.Addr }
-
-func (w workerEgress) Round(context.Context) (netip.Addr, error) { return w.addr, nil }
-
 // externalEnv is an env whose Service hands nmap jobs to a real worker over the real mutual-TLS link, with the fake nmap
-// printing testdata/external.xml and the worker's own-IP fence seeing egress.
-func externalEnv(t *testing.T, egress netip.Addr) *env {
+// printing testdata/external.xml.
+func externalEnv(t *testing.T) *env {
 	t.Helper()
-	return externalEnvWith(t, egress, "external.xml")
+	return externalEnvWith(t, "external.xml")
 }
 
 // externalEnvWith is externalEnv with the fake nmap printing testdata/name.
-func externalEnvWith(t *testing.T, egress netip.Addr, name string) *env {
+func externalEnvWith(t *testing.T, name string) *env {
 	t.Helper()
 	fx, err := filepath.Abs(filepath.Join("testdata", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return externalEnvWithNmap(t, egress, fakeOpts{always: fx, topPorts: discoveryFixture(t, boxIP)})
+	return externalEnvWithNmap(t, fakeOpts{always: fx, topPorts: discoveryFixture(t, boxIP)})
 }
 
 // externalEnvWithNmap is externalEnv with the fake nmap of o.
-func externalEnvWithNmap(t *testing.T, egress netip.Addr, o fakeOpts) *env {
+func externalEnvWithNmap(t *testing.T, o fakeOpts) *env {
 	t.Helper()
 	e := newEnv(t, o)
 	d := sa.NewDispatcher(sa.DispatcherOptions{Tick: 20 * time.Millisecond})
 	link := linktest.New(t, activeBackend{d})
-	w, err := worker.New(worker.Config{Link: link.Client(t, sensorlink.Active), NmapPath: e.nm.path, Version: "1.0.0", Wait: time.Second, Egress: workerEgress{egress}})
+	w, err := worker.New(worker.Config{Link: link.Client(t, sensorlink.Active), NmapPath: e.nm.path, Version: "1.0.0", Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,8 +140,8 @@ func sVArgvs(calls [][]string) [][]string {
 }
 
 // The default scan of the box's own public IP through the scan container, under one job row and one nmap slot: the discovery (SYN
-// only, --top-ports 1000; 22, 443 and 666 open), then -sV in batches, each its own nmap job with its own host timeout and probe row
-// and core's fence asked right before it: the surface list in three batches (22 and 443 in the first), the admin ports in two, then
+// only, --top-ports 1000; 22, 443 and 666 open), then -sV in batches, each its own nmap job with its own host timeout and probe row:
+// the surface list in three batches (22 and 443 in the first), the admin ports in two, then
 // the open port found outside both (666). The services come from the batches, the probed ports from the discovery's scaninfo and
 // every finished batch, and nothing is written to the inventory. The LAN settings do not bind it.
 func TestScanExternalThroughTheWorker(t *testing.T) {
@@ -171,13 +151,12 @@ func TestScanExternalThroughTheWorker(t *testing.T) {
 		t.Fatalf("batches %v %v", batches, err)
 	}
 	empty := svXML(t, false)
-	e := externalEnvWithNmap(t, boxIP, fakeOpts{always: empty, topPorts: discoveryFixture(t, boxIP), cases: []fakeCase{
+	e := externalEnvWithNmap(t, fakeOpts{always: empty, topPorts: discoveryFixture(t, boxIP), cases: []fakeCase{
 		batchCase(batches[0], svXML(t, false, svPort(22, "ssh", "OpenSSH"), svPort(443, "https", "nginx"))),
 		batchCase(batches[5], svXML(t, false, svPort(666, "http", "Apache httpd"))),
 	}})
 	e.inv.set(func(s *sa.Settings) { s.Enabled, s.LANRanges = false, nil })
-	own := &ownFence{ok: []netip.Addr{boxIP}}
-	got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, own)
+	got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,9 +165,6 @@ func TestScanExternalThroughTheWorker(t *testing.T) {
 	}
 	if got.Ports != len(got.Probed) || got.Ports < 1000 || !slices.Contains(got.Probed, 666) || !slices.Contains(got.Probed, 37777) || len(got.Unfinished) != 0 {
 		t.Fatalf("probed %d ports, unfinished %v", got.Ports, got.Unfinished)
-	}
-	if own.asked != 1+len(batches) {
-		t.Fatalf("the fence was asked %d times", own.asked)
 	}
 	calls := e.nm.calls(t)
 	if len(calls) != 1+len(batches) ||
@@ -268,8 +244,8 @@ func TestScanExternalAlwaysReadsTheFixedList(t *testing.T) {
 			if !c.every {
 				first = svXML(t, false, svPort(22, "ssh", "OpenSSH"), svPort(443, "https", "nginx"))
 			}
-			e := externalEnvWithNmap(t, boxIP, fakeOpts{always: svXML(t, false), topPorts: discoveryVariant(t, c.edit), cases: []fakeCase{batchCase(fixed[0], first)}})
-			got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, &ownFence{ok: []netip.Addr{boxIP}})
+			e := externalEnvWithNmap(t, fakeOpts{always: svXML(t, false), topPorts: discoveryVariant(t, c.edit), cases: []fakeCase{batchCase(fixed[0], first)}})
+			got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -308,12 +284,11 @@ func TestScanExternalBatchTimeoutKeepsTheRestAndRotates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := externalEnvWithNmap(t, boxIP, fakeOpts{always: svXML(t, false), topPorts: discoveryFixture(t, boxIP), cases: []fakeCase{
+	e := externalEnvWithNmap(t, fakeOpts{always: svXML(t, false), topPorts: discoveryFixture(t, boxIP), cases: []fakeCase{
 		batchCase(batches[0], svXML(t, false, svPort(22, "ssh", "OpenSSH"))),
 		batchCase(batches[1], svXML(t, true)),
 	}})
-	own := &ownFence{ok: []netip.Addr{boxIP}}
-	got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, own)
+	got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +310,7 @@ func TestScanExternalBatchTimeoutKeepsTheRestAndRotates(t *testing.T) {
 		t.Fatalf("%d -sV batches ran, want all %d", n, len(batches))
 	}
 	before := len(e.nm.calls(t))
-	if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, own); err != nil {
+	if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External); err != nil {
 		t.Fatal(err)
 	}
 	second := sVArgvs(e.nm.calls(t)[before:])
@@ -346,8 +321,8 @@ func TestScanExternalBatchTimeoutKeepsTheRestAndRotates(t *testing.T) {
 		}
 	}
 
-	none := externalEnvWithNmap(t, boxIP, fakeOpts{always: svXML(t, true), topPorts: discoveryFixture(t, boxIP)})
-	if _, err := none.svc.ScanExternal(none.ctx(), boxIP, nmapargv.External, own); !errors.Is(err, sa.ErrHostTimedOut) {
+	none := externalEnvWithNmap(t, fakeOpts{always: svXML(t, true), topPorts: discoveryFixture(t, boxIP)})
+	if _, err := none.svc.ScanExternal(none.ctx(), boxIP, nmapargv.External); !errors.Is(err, sa.ErrHostTimedOut) {
 		t.Fatalf("no batch finished: err = %v", err)
 	}
 }
@@ -360,7 +335,7 @@ func TestScanExternalNotStartedBatchRotates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := externalEnvWithNmap(t, boxIP, fakeOpts{always: svXML(t, false), topPorts: discoveryFixture(t, boxIP)})
+	e := externalEnvWithNmap(t, fakeOpts{always: svXML(t, false), topPorts: discoveryFixture(t, boxIP)})
 	at := "2026-11-01T10:00:00.000Z"
 	flags := strings.Join(batchArgv(batches[3], "60s")[:13], " ") + " --stats-every 5s"
 	e.exec(runRow("r-old", sa.RunService, "event", "done", at, ""),
@@ -369,7 +344,7 @@ func TestScanExternalNotStartedBatchRotates(t *testing.T) {
 	later := "2026-11-02T10:00:00.000Z"
 	e.exec(runRow("r-stopped", sa.RunService, "event", "done", later, ""),
 		`INSERT INTO sa_probe (time, run_id, shape, rate, hosts, flags, targets, result) VALUES ('`+later+`', 'r-stopped', 'external', 100, 1, '--privileged -sS -Pn -n --max-rate 100 --max-retries 2 --host-timeout 2m --top-ports 1000 --stats-every 5s', '8.8.8.8', 'stopped: the window closed, the scope changed or the module was turned off')`)
-	if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, &ownFence{ok: []netip.Addr{boxIP}}); err != nil {
+	if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External); err != nil {
 		t.Fatal(err)
 	}
 	if sv := sVArgvs(e.nm.calls(t)); len(sv) == 0 || !slices.Equal(sv[0], batchArgv(batches[3], "120s")) {
@@ -377,74 +352,44 @@ func TestScanExternalNotStartedBatchRotates(t *testing.T) {
 	}
 }
 
-// deepFence is ownFence with the DeepGate of a full run: the shape the target's terms allow now, as exposure's ModeNow
-// says it in production; err fails the check.
-type deepFence struct {
-	ownFence
-	now   nmapargv.Kind
-	err   error
-	asked []nmapargv.Kind
-}
-
-func (f *deepFence) ShapeNow(_ context.Context, asked nmapargv.Kind) (nmapargv.Kind, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.asked = append(f.asked, asked)
-	return f.now, f.err
-}
-
-// The deep scan of an accepted target through the real worker: both fences asked right before the job, the probe row with
-// the full shape and its flags (migration 0006), every TCP port and the scripts read. A gate that allows more than asked never
-// widens the run.
+// The deep scan of an accepted target through the real worker: the probe row with
+// the full shape and its flags (migration 0006), every TCP port and the scripts read.
 func TestScanExternalFullThroughTheWorker(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct {
-		asked, now, want nmapargv.Kind
-	}{
-		"full":                  {nmapargv.ExternalFull, nmapargv.ExternalFull, nmapargv.ExternalFull},
-		"never more than asked": {nmapargv.ExternalFull, nmapargv.ExternalDisruptive, nmapargv.ExternalFull},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			e := externalEnvWith(t, boxIP, "external_full.xml")
-			own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: c.now}
-			got, err := e.svc.ScanExternal(e.ctx(), boxIP, c.asked, own)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got.Ports != 65535 || len(got.Services) != 3 || len(got.Scripts) != 5 || own.asked[0] != c.asked || len(own.asked) != 1 || own.ownFence.asked != 1 {
-				t.Fatalf("got %d ports %d services %d scripts, gate asked %v", got.Ports, len(got.Services), len(got.Scripts), own.asked)
-			}
-			want, _ := nmapargv.Build(c.want, nmapargv.FullRate, []netip.Addr{boxIP})
-			if calls := e.nm.calls(t); len(calls) != 1 || !slices.Equal(calls[0], want) {
-				t.Fatalf("nmap argv = %q, want %q", calls, want)
-			}
-			if s := e.str(`SELECT shape || '|' || rate || '|' || result FROM sa_probe`); s != c.want.Name()+"|300|ok: 3 open ports, 5 script results" {
-				t.Fatalf("probe row = %s", s)
-			}
-			if f := e.str(`SELECT flags FROM sa_probe`); !strings.Contains(f, " -p- --script ") {
-				t.Fatalf("flags = %s", f)
-			}
-		})
+	e := externalEnvWith(t, "external_full.xml")
+	got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.ExternalFull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ports != 65535 || len(got.Services) != 3 || len(got.Scripts) != 5 {
+		t.Fatalf("got %d ports %d services %d scripts", got.Ports, len(got.Services), len(got.Scripts))
+	}
+	want, _ := nmapargv.Build(nmapargv.ExternalFull, nmapargv.FullRate, []netip.Addr{boxIP})
+	if calls := e.nm.calls(t); len(calls) != 1 || !slices.Equal(calls[0], want) {
+		t.Fatalf("nmap argv = %q, want %q", calls, want)
+	}
+	if s := e.str(`SELECT shape || '|' || rate || '|' || result FROM sa_probe`); s != nmapargv.ExternalFull.Name()+"|300|ok: 3 open ports, 5 script results" {
+		t.Fatalf("probe row = %s", s)
+	}
+	if f := e.str(`SELECT flags FROM sa_probe`); !strings.Contains(f, " -p- --script ") {
+		t.Fatalf("flags = %s", f)
 	}
 }
 
-// The disruptive scripts are the deep scan's last step, on the open ports its full run found: both fences asked right before the
-// job, the probe row with the disruptive shape and its port list, never -p-. The disruptive tick taken back meanwhile (the gate says
-// the full shape) sends nothing and says so; the disruptive shape is never asked without its ports, nor through a domain_ip job.
+// The disruptive scripts are the deep scan's last step, on the open ports its full run found: the probe row with the
+// disruptive shape and its port list, never -p-. The disruptive shape is never asked without its ports.
 func TestScanDisruptiveRunsOnTheOpenPortsOnly(t *testing.T) {
 	t.Parallel()
 	ports := []int{21, 22, 443, 49152}
 	t.Run("allowed", func(t *testing.T) {
 		t.Parallel()
-		e := externalEnvWith(t, boxIP, "external_full.xml")
-		own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalDisruptive}
-		got, err := e.svc.ScanDisruptive(e.ctx(), boxIP, ports, own)
+		e := externalEnvWith(t, "external_full.xml")
+		got, err := e.svc.ScanDisruptive(e.ctx(), boxIP, ports)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got.Ports != len(ports) || !slices.Equal(got.Probed, ports) || len(got.Scripts) != 5 || own.asked[0] != nmapargv.ExternalDisruptive {
-			t.Fatalf("got %d ports %v probed, %d scripts, gate asked %v", got.Ports, got.Probed, len(got.Scripts), own.asked)
+		if got.Ports != len(ports) || !slices.Equal(got.Probed, ports) || len(got.Scripts) != 5 {
+			t.Fatalf("got %d ports %v probed, %d scripts", got.Ports, got.Probed, len(got.Scripts))
 		}
 		want, _ := nmapargv.BuildFor(nmapargv.ExternalDisruptive, nmapargv.FullRate, ports, []netip.Addr{boxIP})
 		if calls := e.nm.calls(t); len(calls) != 1 || !slices.Equal(calls[0], want) {
@@ -454,54 +399,19 @@ func TestScanDisruptiveRunsOnTheOpenPortsOnly(t *testing.T) {
 			t.Fatalf("probe row = %s", f)
 		}
 	})
-	t.Run("the tick taken back", func(t *testing.T) {
-		t.Parallel()
-		e := externalEnvWith(t, boxIP, "external_full.xml")
-		own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalFull}
-		if _, err := e.svc.ScanDisruptive(e.ctx(), boxIP, ports, own); !errors.Is(err, sa.ErrNotDisruptive) {
-			t.Fatalf("err = %v", err)
-		}
-		if calls := e.nm.calls(t); len(calls) != 0 {
-			t.Fatalf("nmap ran: %q", calls)
-		}
-	})
 	t.Run("never without its ports", func(t *testing.T) {
 		t.Parallel()
-		e := externalEnvWith(t, boxIP, "external_full.xml")
-		own := &deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalDisruptive}
-		if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.ExternalDisruptive, own); err == nil {
+		e := externalEnvWith(t, "external_full.xml")
+		if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.ExternalDisruptive); err == nil {
 			t.Fatal("the disruptive shape ran without its ports")
 		}
-		if _, err := e.svc.ScanDisruptive(e.ctx(), boxIP, nil, own); err == nil {
+		if _, err := e.svc.ScanDisruptive(e.ctx(), boxIP, nil); err == nil {
 			t.Fatal("the disruptive shape ran on no port")
 		}
 		if calls := e.nm.calls(t); len(calls) != 0 {
 			t.Fatalf("nmap ran: %q", calls)
 		}
 	})
-}
-
-// The terms withdrawn or of an older version right before the job (the gate says External), a gate that fails, or a fence
-// without a DeepGate: nothing is sent, no probe row, and the run never falls back to the External shape by itself.
-func TestScanExternalFullRefusedByTheDeepGate(t *testing.T) {
-	t.Parallel()
-	e := externalEnvWith(t, boxIP, "external_full.xml")
-	for name, c := range map[string]struct {
-		own  sa.OwnEgress
-		want error
-	}{
-		"terms withdrawn": {&deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.External}, sa.ErrNotDeep},
-		"no DeepGate":     {&ownFence{ok: []netip.Addr{boxIP}}, sa.ErrNotDeep},
-		"the gate fails":  {&deepFence{ownFence: ownFence{ok: []netip.Addr{boxIP}}, now: nmapargv.ExternalFull, err: errors.New("database is locked")}, nil},
-	} {
-		_, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.ExternalFull, c.own)
-		if err == nil || c.want != nil && !errors.Is(err, c.want) || c.want == nil && errors.Is(err, sa.ErrNotDeep) {
-			t.Fatalf("%s: err = %v", name, err)
-		}
-	}
-	if n := len(e.nm.calls(t)); n != 0 || e.count(`SELECT count(*) FROM sa_probe`) != 0 {
-		t.Fatalf("nmap ran %d times, %d probe rows", n, e.count(`SELECT count(*) FROM sa_probe`))
-	}
 }
 
 // A worker whose heartbeat does not say it runs the full shapes (older than protocol 5's field) never gets one: Probe refuses
@@ -525,47 +435,13 @@ func TestFullShapeNeedsAWorkerThatSaysSo(t *testing.T) {
 	}
 }
 
-// INV-13 of exposure, the core half of the fence: an address that is not the box's own now gets no job, no probe row, no packet.
-func TestScanExternalRefusedByTheCoreFence(t *testing.T) {
-	t.Parallel()
-	e := externalEnv(t, boxIP)
-	for name, own := range map[string]sa.OwnEgress{"not the box's": &ownFence{}, "no fence": nil} {
-		if _, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, own); !errors.Is(err, sa.ErrNotOwnIP) {
-			t.Fatalf("%s: err = %v", name, err)
-		}
-	}
-	if n := len(e.nm.calls(t)); n != 0 || e.count(`SELECT count(*) FROM sa_probe`) != 0 {
-		t.Fatalf("nmap ran %d times, %d probe rows", n, e.count(`SELECT count(*) FROM sa_probe`))
-	}
-	if s := e.str(`SELECT group_concat(status) FROM jobs_v`); s != "failed" {
-		t.Fatalf("jobs = %s", s)
-	}
-}
-
-// The worker half of the fence (a core that was taken over gains nothing): core said yes, the worker sees the box leave through
-// another address, refuses not_own_ip and nmap never starts. The probe row was written before the job and says so.
-func TestScanExternalRefusedByTheWorkerFence(t *testing.T) {
-	t.Parallel()
-	e := externalEnv(t, netip.MustParseAddr("1.1.1.1"))
-	_, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, &ownFence{ok: []netip.Addr{boxIP}})
-	if !errors.Is(err, sa.ErrNotOwnIP) {
-		t.Fatalf("err = %v", err)
-	}
-	if n := len(e.nm.calls(t)); n != 0 {
-		t.Fatalf("nmap ran %d times", n)
-	}
-	if r := e.str(`SELECT result FROM sa_probe`); !strings.HasPrefix(r, "refused: the scan worker found the address is not the box's own public IP") {
-		t.Fatalf("probe result = %s", r)
-	}
-}
-
 // Only a public address goes in the external shape: a LAN address, CGNAT or loopback is refused before anything else.
 func TestScanExternalRefusesANonPublicAddress(t *testing.T) {
 	t.Parallel()
-	e := externalEnv(t, boxIP)
+	e := externalEnv(t)
 	for _, s := range []string{"192.168.10.20", "100.64.0.1", "127.0.0.1", "203.0.113.5"} {
 		ip := netip.MustParseAddr(s)
-		if _, err := e.svc.ScanExternal(e.ctx(), ip, nmapargv.External, &ownFence{ok: []netip.Addr{ip}}); err == nil || errors.Is(err, sa.ErrNotOwnIP) {
+		if _, err := e.svc.ScanExternal(e.ctx(), ip, nmapargv.External); err == nil {
 			t.Fatalf("%s: err = %v", s, err)
 		}
 	}
@@ -608,9 +484,9 @@ func TestExternalSaysTheAddressAnsweredWithClosedPorts(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, discovery := range map[string]string{"closed replies": closed, "no reply": discoveryFixture(t, boxIP)} {
-		e := externalEnvWithNmap(t, boxIP, fakeOpts{always: svXML(t, false), topPorts: discovery})
+		e := externalEnvWithNmap(t, fakeOpts{always: svXML(t, false), topPorts: discovery})
 		e.inv.set(func(s *sa.Settings) { s.Enabled, s.LANRanges = false, nil })
-		got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External, &ownFence{ok: []netip.Addr{boxIP}})
+		got, err := e.svc.ScanExternal(e.ctx(), boxIP, nmapargv.External)
 		if err != nil {
 			t.Fatal(err)
 		}

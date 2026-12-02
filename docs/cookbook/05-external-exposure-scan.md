@@ -7,7 +7,8 @@
 ## Before you start
 
 - The **External exposure** module is on (Mid-size bundle, or Settings → Modules).
-- You own the IP or domain and are allowed to scan it. An address your provider shares between customers (carrier-grade NAT) is not yours to test.
+- You own the IP or domain and are allowed to test it in depth. An address your provider shares between customers (carrier-grade NAT) is not yours to test: ask your provider first.
+- The first scan of a target needs an administrator with two-step sign-in turned on (**My account → Sign-in and two-step**): that scan records who confirmed the ownership and the authorization.
 
 ## Steps
 
@@ -15,7 +16,7 @@
 
    ![The External exposure targets](images/05-exposure.webp)
 
-   ① the box's own IP, ownership proven ② a target that still needs its ownership proof ③ Add target ④ Settings: automatic detection of the box's public IP, and the optional OpenVAS scan
+   ① the box's own IP, ownership proven ② a target that still needs its ownership proof ③ Add target ④ Settings: automatic detection of the box's public IPs, and OpenVAS (on by default once a target's testing terms are accepted; **Turn off OpenVAS** there)
 
 2. **Add a domain or another public IP:** **Add target**, choose **Domain** or **Public IP**, choose what to scan (the name and every name found under it, only this name, or the names you choose) and press **Add**.
 
@@ -29,21 +30,30 @@
 
    ① Ownership ② the proof this target needs ③ the TXT record to add ④ Check
 
-4. **Scan it.** On the target page, read the sentence next to **Scan now**: every scan is a deep scan (every port, versions, vulnerability checks, web scanning) aimed only at this target, and the box's scheduled scans never run the disruptive checks. Pressing **Scan now** records that you confirm it and starts the scan at once.
+4. **Scan it.** Once the target is proven, its page says what a scan does: every scan is a deep scan (every TCP port, service versions, vulnerability checks, web scanning and OpenVAS when it is on), and a scan you start also runs the disruptive checks. Press **Deep scan now**. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
 
    ![A target page](images/05-target.webp)
 
-   ① Scan now ② what the scan does ③ the schedule ④ the tabs: Issues, Services, Names, Scans, Ownership
+   ① Deep scan now ② what the scan does ③ Deep scan settings ④ the tabs: Issues, Services, Names (for a domain), Scans, Ownership ⑤ the schedule, on the Scans tab
 
-5. **Testing terms:** by adding a target you accept its testing terms, shown on tab **Ownership → Testing terms**. Every scan of it is a deep scan, and a scan you start with **Scan now** also runs the disruptive checks (denial of service, password guessing, default passwords), which can crash a service or lock an account; scheduled scans never run them. You can turn groups off in the target's Deep scan settings. To withdraw the terms, remove the target. Add a target only if you can accept that.
+   The box also scans each target by itself on a schedule: **Scans → Change** sets how often and when. Scheduled scans never run the disruptive checks. **Scan this target** turns both off for a target without removing it.
+
+5. **Choose how hard it may hit** (optional): **Deep scan settings**. Turn off a group of checks for a production router, a fragile device or a site with a delete link, slow it down with **Gentle**, and list ports or web paths no scan engine may touch. Tick **Email the report after each scan** to have each scan's report mailed to the email channel's recipients (the email channel must be on, [recipe 04](04-alerts-email-telegram-zalo.md)). Press **Save settings**.
+
+   ![The Deep scan settings dialog](images/05-deep-settings.webp)
+
+   ① a group of checks: denial of service is off unless you turn it on ② Speed ③ ports to skip ④ Email the report after each scan ⑤ Save settings
+
+6. **Testing terms:** adding a target accepts its testing terms by default, shown on tab **Ownership → Testing terms (deep scan)**. Every scan of it is a deep scan, and a scan you start also runs the disruptive checks (denial of service when you turned it on, password guessing, default passwords, exploit checks that may change data), which can slow or crash a service or lock an account. To withdraw the terms, an administrator presses **Withdraw**, which removes the target. Add a target only if you can accept that.
 
    ![The testing terms of a target](images/05-testing-terms.webp)
 
-   ① the testing terms of the target
+   ① accepted by default ② Withdraw, which removes the target
 
 ## Check that it worked
 
-- **Scans** lists each run with its depth and result.
+- **Scans** lists each run with who started it, its depth, its state and its result. A run that could not test everything ends **Partly done** and says why (for example a firewall that blocked the box's public IP: allow it in the site's WAF or firewall during scans).
+- **Open the run** shows its steps and, at the head of the page, the scan's **Report**: what is newly open or closed since the previous scan and the new issues.
 - **Services** lists the open ports and versions; **Issues** lists what is exposed, with its severity and **Mark as handled…**.
 - The exposure page's counters show the open services, open issues and the time of the last scan.
 

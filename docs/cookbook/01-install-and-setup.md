@@ -2,23 +2,26 @@
 
 **Goal:** a running Vedette box that watches your network, with you as its first administrator.
 
-**Time:** about 15 minutes: 5 for the install, a few for the wizard.
+**Time:** about 15 minutes: 5 to 10 for the install, a few for the wizard.
 
 ## Before you start
 
-- A spare machine (amd64 or arm64) with a fresh Ubuntu 26.04 (Ubuntu 24.04 and Debian 13 also install), at least 4 GB of memory (8 GB recommended), 6 GB free under `/var` and a wired network port.
-- Free TCP ports 8443 (web interface), 8444 (sensor link) and 8765 (MCP server, local only).
-- Root access (sudo) on that machine, and the version of the release you want (GitHub, Releases).
+- A spare machine (amd64 or arm64) with a fresh Ubuntu 26.04, Ubuntu 24.04 or Debian 13. The installer refuses any other system and changes nothing.
+- At least 4 GB of memory (8 GB recommended), 6 GB free under `/var` and a wired network port.
+- Free ports 8443 (web interface), 8444 (sensor link), 8765 (MCP server, local only), 514 (syslog, UDP and TCP) and 6514 (syslog over TLS). If rsyslog listens on 514, turn its network input off first.
+- Root access (sudo) on that machine.
 
 ## Steps
 
-1. **Run the installer** on the machine, with the version of the release in the address:
+1. **Run the installer** on the machine. Take `install.sh` from the newest release on the [Releases page](https://github.com/KNT048/vedette/releases) (1.0.0 is the first stable release):
 
    ```
-   curl -fsSL https://github.com/KNT048/vedette/releases/download/v<version>/install.sh | sudo sh
+   VERSION=1.0.0
+   curl -fsSLO https://github.com/KNT048/vedette/releases/download/v$VERSION/install.sh
+   sudo sh install.sh
    ```
 
-   To read and check the script first, download `install.sh` and `install.sh.minisig` and verify them with minisign, as the README shows. At the end the installer prints the address of the box (`https://<box>:8443`) and a **one-time setup code**.
+   To check the script first, also download `install.sh.minisig` and verify it with minisign, as the README shows. The installer checks the machine before it changes anything. At the end it prints the address of the box (`https://<box>:8443`) and a **one-time setup code**. Keep `install.sh`: running it again repairs an install. `sudo sh install.sh --uninstall --yes` removes Vedette and deletes its data (add `--keep-data` to keep it).
 
 2. **Open the address** in a browser. The certificate is self-signed: accept it once.
 
@@ -28,41 +31,50 @@
 
    ① the steps of the wizard ② the tick box ③ Continue
 
-4. **Account** (step 2). Enter the setup code, the organization name, your name, your sign-in email and a password of at least 12 characters.
+4. **Account** (step 2). Enter the setup code, the organization name, the time zone (every page, mail, schedule and report of the box uses it), your name, your sign-in email and a password of at least 12 characters.
 
    ![The Account step with its setup code field](images/01-setup-account.webp)
 
-   ① **Use sample data** opens a demo box with made-up devices instead (nothing is scanned) ② **Restore from a backup** brings back the data of an old box (recipe 08) ③ the setup code: lost it? run `journalctl -u vedette-core | grep setup_code` on the box ④ the password
+   ① **Use sample data** opens a demo box with made-up devices instead (nothing is scanned) ② **Restore from a backup** brings back the data of an old box (recipe 08) ③ the setup code: lost it? run `journalctl -u vedette-core | grep setup_code` on the box ④ the time zone ⑤ the password
 
-5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges: a first pass then starts right away. Without the tick Vedette only listens.
+5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges. With active scanning in your bundle (Mid-size business, or Active sensor under Custom), a first pass then starts right away; Small business only listens either way, and so does Vedette without the tick.
 
    ![The Network step with the range list and the scan confirmation](images/01-setup-network.webp)
 
    ① the box's own network ② Add range ③ the confirmation and the line that says what it does now
 
-6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes) or **Mid-size business** (adds active scanning and your Internet exposure). Press **Finish setup**.
+6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes), **Mid-size business** (adds active scanning and your Internet exposure) or **Custom** (tick each module yourself; a module that needs another ticks it too).
 
-   ![The Modules step with the two bundles](images/01-setup-modules.webp)
+   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. It controls **sending**: once you add an AI profile, the box sends what its own AI research settled about products, at most once a day, to the relay named under the box. Per claim that is the CVE, the product's standard ID, the versions a public page states as affected or not, the page's address and a short quote found on it, plus the model family (never your model's own name), the dates of the research and of the CVE record, the Vedette version and a random contributor ID that changes every month. Never your devices, addresses, users, organization, installed versions, keys or prompts. **Example of what is sent** shows one submission. Untick it to send nothing.
 
-   ① the bundles ② Finish setup
+   Unticking does not stop **receiving**: every 6 hours the box still downloads the signed shared feed from GitHub (which sees the box's IP address), and that feed can still open a finding marked "From the community". To stop the download too, turn off **Use the shared feed** under **Settings → Privacy**, where the sharing switch also is. Press **Finish setup**.
 
-   Internal traps, reports, logs and the AI assistant are Preview modules: no bundle turns them on. Turn each on later from its row in **Settings → Modules**.
+   ![The Modules step with the bundles and the sharing box](images/01-setup-modules.webp)
 
-7. **Extras (optional)**. Connect what you already have: a VulnCheck key (more exploited CVEs, often before CISA lists them), an AI profile, an alert channel. Each opens the same form as its page in **Settings**. Only the ones your bundle uses are offered. Press **Skip for now** if you have none at hand; Settings keeps each of them.
+   ① the bundles ② sharing of researched product facts ③ Finish setup
+
+   Vulnerability scan, Internal traps, Logs, Intrusion detection, AI assistant and Reports are Preview modules: the two bundles leave them off. Pick them under **Custom**, or turn each on later from its row in **Settings → Modules**.
+
+7. **Extras (optional)**. The box is set up and you are signed in. Connect what you already have: a **VulnCheck key** (more exploited CVEs, often before CISA lists them; the community key is free), an **AI profile** (offered when the AI assistant module is on) and an **alert channel**. Each opens the same form as its page in **Settings**, and shows **Added** once it is saved. Press **Go to Home** when you are done, or **Skip for now**: Settings keeps each of them, and Home reminds you of the alert channel until one is on.
+
+   ![The optional Extras step](images/01-setup-extras.webp)
+
+   ① VulnCheck key ② alert channel ③ Skip for now
 
 ## Check that it worked
 
-You land on **Home**. Its title answers the first question ("Today: … of your devices run software being exploited"), and the line under it says when the vulnerability data was last updated.
+You land on **Home**. **Today at a glance** answers the first question: how many findings are open on how many devices, by status, and how that changed. Under it, **Fix first** lists the updates to install first, and **Newly exploited** says when the CISA list of exploited vulnerabilities was last checked.
 
 ![Home after setup](images/01-home.webp)
 
-① the answer of the day ② the time of the last data update and its sources
+① today at a glance: open findings, devices watched, alerts sent, open incidents ② how many CVEs Vedette decided, how many your AI researched, how many are still unknown ③ Fix first ④ when the exploited list was last checked
 
-Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted.
+Within the first hour **Devices** starts to fill with what the sensor hears. **Settings → General** shows when the terms of use were accepted. Home also asks you to turn on two-step sign-in for your administrator account: do it, an external scan needs it ([recipe 05](05-external-exposure-scan.md)).
 
 ## Next
 
 **Help** in the menu lists these guides, and each main screen has a **How-to guide** link to its own.
 
 - No alert channel yet (skipped in Extras): set one up now ([recipe 04](04-alerts-email-telegram-zalo.md)).
+- Keep the box updated and backed up ([recipe 08](08-updates-backup-restore.md)).
 - Add the devices the sensor cannot see ([recipe 02](02-add-devices-and-agents.md)).

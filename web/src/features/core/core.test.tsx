@@ -1411,16 +1411,16 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     const banner = await screen.findByRole('alert')
     expect(banner).toHaveTextContent('1 known vulnerability')
-    expect(banner).toHaveTextContent('Update the software to get the fix for VSA-2026-003 (fixed in 0.9.4).')
+    expect(banner).toHaveTextContent('Update the software to get the fix for VSA-2026-003 (fixed in 1.0.1).')
     await u.click(screen.getByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / })) // the confirm step
     // The software update is a run with steps; Apply and Rollback wait for it, the toast comes at its end
-    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
     expect(screen.getByText(/^Step 1 of 4: update the system helper/)).toBeInTheDocument() // The release brings a newer helper
     expect(screen.getByRole('button', { name: /^Back to .*Vedette software/i })).toBeDisabled()
     expect(await screen.findByText(/switched to the new build/, undefined, { timeout: 8000 })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-    expect(screen.getByRole('table', { name: 'Versions in use' })).toHaveTextContent('0.9.4')
+    expect(screen.getByRole('table', { name: 'Versions in use' })).toHaveTextContent('1.0.1')
   })
 
   it('Update asks first: the version, what restarts, about how long, the backup; Cancel changes nothing', async () => {
@@ -1431,7 +1431,7 @@ describe('core: updates (S-CORE-2)', () => {
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...base, available: base.available.map((a) => (a.component === 'software' ? { ...a, note: long } : a)) })))
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
-    const dlg = await screen.findByRole('dialog', { name: 'Update Vedette to 0.9.4?' })
+    const dlg = await screen.findByRole('dialog', { name: 'Update Vedette to 1.0.1?' })
     expect(dlg).toHaveTextContent('Every part of Vedette restarts')
     expect(dlg).toHaveTextContent(/about 4 minutes/)
     expect(dlg).toHaveTextContent(/backed up first/)
@@ -1440,9 +1440,9 @@ describe('core: updates (S-CORE-2)', () => {
     // a long token (an advisory URL) wraps inside the dialog too: overflow-wrap anywhere, not break-word, which does not shrink a
     // grid item's min-content width and so lets the token run past the dialog
     expect(within(dlg).getByText(/taken just before\./)).toHaveClass('[overflow-wrap:anywhere]')
-    expect(within(dlg).getByRole('link', { name: 'Full notes of 0.9.4' })).toHaveAttribute('href', 'https://github.com/KNT048/vedette/releases/tag/v0.9.4')
+    expect(within(dlg).getByRole('link', { name: 'Full notes of 1.0.1' })).toHaveAttribute('href', 'https://github.com/KNT048/vedette/releases/tag/v1.0.1')
     await u.click(within(dlg).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeNull()
     // in the table the notes are two lines with Show all
     await u.click(screen.getByRole('button', { name: 'Show all' }))
     expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
@@ -1468,7 +1468,7 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('1 known vulnerability')
-    expect(alert).toHaveTextContent(/See VSA-2026-003 below for how to get the fix \(fixed in 0\.9\.4\)\./)
+    expect(alert).toHaveTextContent(/See VSA-2026-003 below for how to get the fix \(fixed in 1\.0\.1\)\./)
     expect(alert).not.toHaveTextContent('Update the software')
   })
 
@@ -1477,8 +1477,8 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / })) // the confirm step
-    expect(await screen.findByRole('heading', { name: 'Vedette software updated to 0.9.4' }, { timeout: 8000 })).toBeInTheDocument() // not a toast: one of the test before may still show
-    await u.click(await screen.findByRole('button', { name: /^Back to 0\.9\.3/ }))
+    expect(await screen.findByRole('heading', { name: 'Vedette software updated to 1.0.1' }, { timeout: 8000 })).toBeInTheDocument() // not a toast: one of the test before may still show
+    await u.click(await screen.findByRole('button', { name: /^Back to 1\.0\.0/ }))
     const dlg = await screen.findByRole('dialog')
     expect(dlg).toHaveTextContent('Data written since the update is lost.')
     const go = within(dlg).getByRole('button', { name: 'Roll back' })
@@ -1487,7 +1487,7 @@ describe('core: updates (S-CORE-2)', () => {
     expect(go).toBeEnabled()
     await u.click(go)
     expect(await screen.findByText('Vedette software rolled back.', undefined, { timeout: 8000 })).toBeInTheDocument()
-    expect(within(screen.getByRole('table', { name: 'Versions in use' })).getByText('0.9.3')).toBeInTheDocument()
+    expect(within(screen.getByRole('table', { name: 'Versions in use' })).getByText('1.0.0')).toBeInTheDocument()
   })
 
   it('a rollback that restores the database without confirm_data_loss is refused with 409 confirm_required', async () => {
@@ -1495,7 +1495,7 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / })) // the confirm step
-    expect(await screen.findByRole('heading', { name: 'Vedette software updated to 0.9.4' }, { timeout: 8000 })).toBeInTheDocument() // not a toast: one of the test before may still show
+    expect(await screen.findByRole('heading', { name: 'Vedette software updated to 1.0.1' }, { timeout: 8000 })).toBeInTheDocument() // not a toast: one of the test before may still show
     const r = await fetch(`${location.origin}/api/v1/core/updates/rollback`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ component: 'software' }) })
     expect(r.status).toBe(409)
     expect(((await r.json()) as { error: { code: string } }).error.code).toBe('confirm_required')
@@ -1503,10 +1503,10 @@ describe('core: updates (S-CORE-2)', () => {
 
   it('a run that went back shows why and no success toast', async () => {
     const success = vi.spyOn(toast, 'success')
-    const run = { id: 'ur1', action: 'update', component: 'software', from: '0.9.3', to: '0.9.4', status: 'reverted', steps: ['download', 'restart', 'start'], step: null, started_at: '2026-11-12T08:00:00Z', finished_at: '2026-11-12T08:09:00Z', user: 'admin@acme.example', error: 'core did not pass its health check, so the box went back to 0.9.3.' }
+    const run = { id: 'ur1', action: 'update', component: 'software', from: '1.0.0', to: '1.0.1', status: 'reverted', steps: ['download', 'restart', 'start'], step: null, started_at: '2026-11-12T08:00:00Z', finished_at: '2026-11-12T08:09:00Z', user: 'admin@acme.example', error: 'core did not pass its health check, so the box went back to 1.0.0.' }
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ channel: 'stable', mode: 'manual', check_enabled: true, last_check: '2026-11-12T08:00:00Z', components: [], available: [], history: [], advisories: [], managed: [], run })))
     renderApp('/settings/updates')
-    expect(await screen.findByRole('heading', { name: 'Update to 0.9.4 did not start; back on 0.9.3' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Update to 1.0.1 did not start; back on 1.0.0' })).toBeInTheDocument()
     expect(screen.getByText('Went back')).toBeInTheDocument()
     expect(screen.getByText(/did not pass its health check/)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull() // an old end is not announced on every visit
@@ -1520,11 +1520,11 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / })) // the confirm step
-    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.error(), { once: true }))
     expect(await screen.findByText('Reconnecting to Vedette…', undefined, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByRole('table', { name: 'Versions in use' })).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Vedette software updated to 0.9.4' }, { timeout: 8000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Vedette software updated to 1.0.1' }, { timeout: 8000 })).toBeInTheDocument()
     expect(await screen.findAllByText(/switched to the new build/)).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: 'Reload' })).toHaveLength(2) // in the toast and in the panel
   })
@@ -1534,12 +1534,12 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Update Vedette software' }))
     await u.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Update to / })) // the confirm step
-    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
     const post = (path: string, b: unknown) => fetch(`${location.origin}/api/v1/core/updates/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
     const again = await post('apply', { component: 'software' })
     expect(again.status).toBe(409)
     expect(((await again.json()) as { error: { code: string } }).error.code).toBe('busy')
-    const items = [{ component: 'software', version: '0.9.4', channel: 'stable' }]
+    const items = [{ component: 'software', version: '1.0.1', channel: 'stable' }]
     const created_at = '2026-11-06T00:00:00Z'
     const content = toBase64(JSON.stringify({ format: 'vedette-bundle/1', created_at, items, signature: mockSign(JSON.stringify(items) + created_at) }))
     expect((await post('bundle', { name: 'b.json', size: 10, sha256: '0'.repeat(64), content })).status).toBe(409)
@@ -1552,12 +1552,12 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: /^Back to .*Vedette software/i }))
     const dlg = await screen.findByRole('dialog')
-    expect(dlg).toHaveTextContent('0.9.3')
+    expect(dlg).toHaveTextContent('1.0.0')
     expect(dlg).not.toHaveTextContent('Data written since the update is lost.')
     await u.click(within(dlg).getByRole('button', { name: 'Roll back' }))
     expect(await screen.findByText('Vedette software rolled back.', undefined, { timeout: 8000 })).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Versions in use' })
-    expect(within(table).getByText('0.9.2')).toBeInTheDocument()
+    expect(within(table).getByText('0.1.10')).toBeInTheDocument()
   })
 
   it('changes the channel and mode; on an automatic box the check button says it installs, and the check starts the install', async () => {
@@ -1567,8 +1567,8 @@ describe('core: updates (S-CORE-2)', () => {
     expect(await screen.findByText(/a check you start here too, inside the maintenance window/)).toBeInTheDocument()
     await u.click(screen.getByRole('tab', { name: /^Vedette/ }))
     await u.click(screen.getByRole('button', { name: 'Check and install new releases' }))
-    expect(await screen.findByText('Found Vedette 0.9.4. Updates are automatic, so the box is installing it now.')).toBeInTheDocument()
-    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(await screen.findByText('Found Vedette 1.0.1. Updates are automatic, so the box is installing it now.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
   })
 
   it('every check leaves a result line under the settings, not only a time', async () => {
@@ -1577,7 +1577,7 @@ describe('core: updates (S-CORE-2)', () => {
     const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: 'Check for Vedette releases' }))
-    expect(await screen.findByText(/^Last checked .+\. Vedette 0\.9\.4 is available\./)).toBeInTheDocument()
+    expect(await screen.findByText(/^Last checked .+\. Vedette 1\.0\.1 is available\./)).toBeInTheDocument()
     const running = s.components.find((c: { id: string }) => c.id === 'software').version
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, last_check: new Date().toISOString(), last_check_error: null, available: [] })))
     renderApp('/settings/updates')
@@ -1589,7 +1589,7 @@ describe('core: updates (S-CORE-2)', () => {
     renderApp('/settings/updates')
     await u.click(await screen.findByRole('button', { name: /^Back to .*Vedette software/i }))
     const dlg = await screen.findByRole('dialog')
-    expect(dlg).toHaveTextContent('Your data is kept: 0.9.2 reads the database as it is now')
+    expect(dlg).toHaveTextContent('Your data is kept: 0.1.10 reads the database as it is now')
     expect(dlg).toHaveTextContent('Every part of Vedette restarts, its sensor, scanner and traps too')
     await u.click(within(dlg).getByRole('button', { name: 'Roll back' }))
     expect(await screen.findByText(/^Step 1 of 2: switch the sensor, scanner and traps back first/)).toBeInTheDocument()
@@ -1599,7 +1599,7 @@ describe('core: updates (S-CORE-2)', () => {
   it('one update has one time: the ended run shows when it finished, and the version in use links to its notes', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
-    const run = { id: 'ur1', action: 'update', component: 'software', from: '0.9.2', to: '0.9.3', status: 'done', steps: ['download', 'restart', 'start'], step: null, started_at: '2026-11-12T08:00:00Z', finished_at: '2026-11-12T08:06:00Z', user: 'admin@acme.example', error: null }
+    const run = { id: 'ur1', action: 'update', component: 'software', from: '0.1.10', to: '1.0.0', status: 'done', steps: ['download', 'restart', 'start'], step: null, started_at: '2026-11-12T08:00:00Z', finished_at: '2026-11-12T08:06:00Z', user: 'admin@acme.example', error: null }
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, run })))
     renderApp('/settings/updates')
     expect(await screen.findByText(`Finished ${fmtDateTime('2026-11-12T08:06:00Z')}, admin@acme.example`)).toBeInTheDocument()
@@ -1682,12 +1682,12 @@ describe('core: updates (S-CORE-2)', () => {
   it('an install that is running shows on every tab', async () => {
     sessionStore.set({ userId: 'u-admin' })
     const s = await (await fetch(`${location.origin}/api/v1/core/updates`)).json()
-    const run = { id: 'run-1', component: 'software', action: 'update', status: 'running', from: '0.9.3', to: '0.9.4', step: 'download', steps: ['download', 'verify', 'restart'], started_at: new Date().toISOString(), finished_at: null, user: 'admin@acme.example', error: null }
+    const run = { id: 'run-1', component: 'software', action: 'update', status: 'running', from: '1.0.0', to: '1.0.1', step: 'download', steps: ['download', 'verify', 'restart'], started_at: new Date().toISOString(), finished_at: null, user: 'admin@acme.example', error: null }
     server.use(http.get('*/api/v1/core/updates', () => HttpResponse.json({ ...s, run })))
     renderApp('/settings/updates')
-    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
     await user().click(screen.getByRole('tab', { name: 'Settings' }))
-    expect(screen.getByRole('heading', { name: 'Updating Vedette software to 0.9.4' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Updating Vedette software to 1.0.1' })).toBeInTheDocument()
   })
 
   describe('Packages managed: why the list can be empty', () => {

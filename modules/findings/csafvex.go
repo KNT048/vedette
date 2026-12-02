@@ -101,7 +101,9 @@ func ownDocument(origin, page string, id CheckID, vendorDomains []string) bool {
 // vendorPage says the page u is the vendor's own word by its address: on a registrable domain of domains (ownDomain), and not a page
 // anyone can publish or write on (communityfeed.OpenToAnyone: a forum, a question site, a wiki, a bug tracker, a hosting service on
 // a vendor's domain) nor on a site of many projects (communityfeed.Tenant: a code host, a package registry, a model host), where a
-// page is its project's or uploader's, whoever owns the site. The same test as the shared feed's aggregator (cmd/vedette-feed).
+// page is its project's or uploader's, whoever owns the site. The shared feed's aggregator (cmd/vedette-feed, evidence.VendorRule)
+// reads the same two tables, and accepts a page only on a site the CNA list or the vendor's own CVE record names; here the domain
+// stands, as the hosts vendors publish CSAF and OpenVEX documents on are rarely ones the list names.
 func vendorPage(u string, domains []string) bool {
 	p, err := url.Parse(strings.TrimSpace(u))
 	if err != nil || !ownDomain(p.Hostname(), domains) || communityfeed.OpenToAnyone(u) {

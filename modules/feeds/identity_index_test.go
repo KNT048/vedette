@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/store"
 )
@@ -621,7 +622,7 @@ func TestVendorDomains_TheVendorsOwnCNA(t *testing.T) {
 }
 
 // The CNA list read in memory (CNAIndex, the shared feed's aggregator) gives the same vendor domains as the stored list (Store,
-// every box), and a CNA's own domains only when the list says it may be a vendor.
+// every box), whatever a vendor's scope says of others' reports; it tells a vendor's own CNA and the sites its addresses name.
 func TestCNAIndex_SameAnswerAsTheStoredList(t *testing.T) {
 	t.Parallel()
 	list := cnaListWith(t,
@@ -647,10 +648,28 @@ func TestCNAIndex_SameAnswerAsTheStoredList(t *testing.T) {
 			t.Errorf("%q: %q, the stored list %q", vendors, got, want)
 		}
 	}
-	for short, want := range map[string][]string{"f5": {"f5.com"}, "ZZ": {"zenith.example"}, "acmelab": nil, "coord": nil, "nobody": nil} {
-		if got := x.CNADomains(short); !slices.Equal(got, want) {
-			t.Errorf("CNADomains(%q) = %q, want %q", short, got, want)
+	if got := x.VendorDomains([]string{"coord"}); !slices.Equal(got, []string{"coord.example"}) {
+		t.Errorf("a vendor whose scope also takes others' reports: %q", got)
+	}
+	for _, c := range []struct {
+		short   string
+		vendors []string
+		want    bool
+	}{{"f5", []string{"f5"}, true}, {"F5", []string{"F5"}, true}, {"zz", []string{"zenith widgets"}, true}, {"zz", []string{"f5"}, false},
+		{"acmelab", []string{"acme lab"}, false}, {"nobody", []string{"nobody"}, false}} {
+		if got := x.VendorCNA(c.short, c.vendors); got != c.want {
+			t.Errorf("VendorCNA(%q, %q) = %v, want %v", c.short, c.vendors, got, c.want)
 		}
+	}
+	// the sites of a vendor's own addresses on its own domains; a code host's page (a platform's) is none
+	if got := x.VendorSites([]string{"f5"}); !slices.Equal(got, []communityfeed.Site{{Host: "my.f5.com", First: "manage"}}) {
+		t.Errorf("VendorSites(f5) = %v", got)
+	}
+	if got := x.VendorSites([]string{"zenith widgets"}); len(got) != 0 {
+		t.Errorf("VendorSites(zenith) = %v, want none (github.com is a platform)", got)
+	}
+	if n, digest := x.Summary(); n != 4 || len(digest) != 64 {
+		t.Errorf("Summary() = %d, %q", n, digest)
 	}
 	if _, err := ReadCNAIndex(strings.NewReader(`{"not":"the list"}`)); err == nil {
 		t.Error("a file that is not the list was read")

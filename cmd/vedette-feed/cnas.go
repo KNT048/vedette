@@ -29,5 +29,6 @@ func (a *aggregator) readCNAs(ctx context.Context, rep *report) *feeds.CNAIndex 
 		rep.cnasFailed = err.Error()
 		return nil
 	}
+	rep.cnas, rep.cnasDigest = x.Summary()
 	return x
 }

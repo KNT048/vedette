@@ -262,6 +262,21 @@ func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 			t.Errorf("%s: vendor domain %v, want %v", c.url, got, c.want)
 		}
 	}
+	// the page as this box read it: an address on the vendor's site that redirects to a page anyone writes there is not the vendor's
+	for final, want := range map[string]bool{"": true, quillSA: true, "https://quillfeather.example/questions/1": false} {
+		item := communityfeed.FeedItem{Item: communityfeed.Item{CVE: cveQuill, Product: communityfeed.Product{CPE: "cpe:2.3:a:quillfeather:mail"},
+			Verdict: communityfeed.VerdictFixed, URL: quillSA, Quote: "the 115 line is fixed in Quillfeather Mail 115.12",
+			QuoteCheck: communityfeed.QuoteTool, AppliesTo: communityfeed.AppliesRanges, Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "115.12"}}}, Contributors: 2}
+		pages := []FetchedPage{{URL: quillSA, Status: "ok", Text: cveQuill + "\n" + item.Quote, Final: final}}
+		cand := communityCandidates(item, id)[0]
+		st, ok := communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, CVERecordText{Description: item.Quote}, pages, item.Quote, nil, domains, time.Now())
+		if !ok {
+			t.Fatalf("read from %q: not read", final)
+		}
+		if got := st.Research.Detail.Community.VendorDomain; got != want {
+			t.Errorf("read from %q: vendor domain %v, want %v", final, got, want)
+		}
+	}
 }
 
 // The census of the shared feed's marks: only goneVia ends a finding as shared_research_withdrawn, only community.go builds a proof of

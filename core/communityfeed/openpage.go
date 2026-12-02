@@ -2,7 +2,10 @@ package communityfeed
 
 import (
 	"net/url"
+	"path"
 	"strings"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 // Who can write on a cited page. A page on a vendor's own domain is the vendor's word only where the vendor alone publishes: many
@@ -41,7 +44,9 @@ var openLabels = map[string]bool{
 	"community": true, "communities": true, "techcommunity": true, "discuss": true, "discourse": true, "discussions": true,
 	"discussion": true, "lists": true, "lore": true, "mailman": true, "groups": true, "answers": true, "ask": true, "qa": true,
 	"feedback": true, "ideas": true, "wiki": true, "wikis": true, "cwiki": true, "review": true, "reviews": true, "gerrit": true,
-	"codereview": true, "paste": true,
+	"codereview": true, "paste": true, "patchwork": true, "phabricator": true, "upload": true, "uploads": true, "feedbackportal": true,
+	"zentalk": true, "trailblazer": true, "events": true, "marketplace": true, "addons": true, "extensions": true, "plugins": true,
+	"apex": true, "express": true,
 }
 
 // openSegments are path segments of pages where anyone can write, on a vendor's domain or a code host: issues, pull or merge
@@ -53,7 +58,8 @@ var openSegments = map[string]bool{
 	"tickets": true, "ticket": true, "bugs": true, "topic": true, "topics": true, "questions": true, "question": true, "thread": true,
 	"threads": true, "answers": true, "t5": true, "snippets": true, "snippet": true, "fork": true, "forks": true, "uploads": true,
 	"user-attachments": true, "attachment": true, "attachments": true, "attachment.cgi": true, "community": true, "communities": true,
-	"profile": true, "profiles": true, "members": true,
+	"profile": true, "profiles": true, "members": true, "reviews": true, "review": true, "message-id": true, "dashboards": true,
+	"trailblazer-community": true, "sharing": true, "user": true, "users": true,
 }
 
 // tenantSites are sites of many projects, owners or packages, each under its own path (code hosts, package registries, file and model
@@ -63,22 +69,49 @@ var tenantSites = map[string]int{
 	"github.com": 1, "gitlab.com": 1, "bitbucket.org": 1, "codeberg.org": 1, "gitee.com": 1, "launchpad.net": 1, "pagure.io": 1,
 	"sr.ht": 1, "notabug.org": 1, "framagit.org": 1, "gitea.com": 1, "huggingface.co": 1, "dev.azure.com": 1, "kaggle.com": 1,
 	"githubusercontent.com": 1, "sourceforge.net": 2, "npmjs.com": 2, "pypi.org": 2, "rubygems.org": 2, "crates.io": 2,
-	"packagist.org": 2, "nuget.org": 2, "docker.com": 2, "wordpress.org": 2, "pkg.go.dev": 2,
+	"packagist.org": 2, "nuget.org": 2, "hub.docker.com": 2, "wordpress.org": 2, "pkg.go.dev": 2, "drupal.org": 2, "metacpan.org": 2,
+	"pretix.eu": 1, "hub.knime.com": 1, "apps.apple.com": 2, "podcasts.apple.com": 2, "apps.microsoft.com": 1,
 }
 
 // tenantLabels are the first labels of a project's or community's own code forge, where anyone can open an account and a project of
 // their own (gitlab.gnome.org, salsa.debian.org, invent.kde.org): a site of many projects, one segment each.
 var tenantLabels = map[string]bool{"gitlab": true, "salsa": true, "invent": true, "gitea": true, "forgejo": true, "codeberg": true}
 
-// pageHost is the lower-case host of u without a final dot, and its path's segments in lower case; ok false when u does not parse or
-// has no host.
+// pageHost is the lower-case host of u and its path's segments, decoded, cleaned of dot segments and of ";" parameters, in lower
+// case: what a server reads, so an escaped letter ("/%69ssues") or a parameter ("/issues;x") hides nothing. ok false when u does not
+// parse, has no host, has a host that is not plain ASCII (an IDN host is written in its xn-- form; fullwidth letters are not a name),
+// or a path that still holds an escape once decoded (a server that decodes twice would read something else).
 func pageHost(u string) (host string, segs []string, ok bool) {
 	p, err := url.Parse(strings.TrimSpace(u))
 	if err != nil || p.Hostname() == "" {
 		return "", nil, false
 	}
 	host = strings.TrimSuffix(strings.ToLower(p.Hostname()), ".")
-	return host, strings.Split(strings.Trim(strings.ToLower(p.EscapedPath()), "/"), "/"), true
+	for i := 0; i < len(host); i++ {
+		if c := host[i]; c >= 0x80 || c <= ' ' {
+			return "", nil, false
+		}
+	}
+	if strings.Contains(p.Path, "%") {
+		return "", nil, false
+	}
+	clean := path.Clean("/" + strings.ToLower(p.Path))
+	for _, s := range strings.Split(strings.Trim(clean, "/"), "/") {
+		s, _, _ = strings.Cut(s, ";")
+		segs = append(segs, s)
+	}
+	return host, segs, true
+}
+
+// hostLabels are the labels of host left of its registrable domain (Public Suffix List, both sections): "eu" and "community" of
+// eu.community.example.com; the host's first label when it has no registrable domain.
+func hostLabels(host string) []string {
+	dom, err := publicsuffix.EffectiveTLDPlusOne(host)
+	if err != nil || dom == host {
+		first, _, _ := strings.Cut(host, ".")
+		return []string{first}
+	}
+	return strings.Split(strings.TrimSuffix(host, "."+dom), ".")
 }
 
 // under says host is site or a host under it.
@@ -101,17 +134,21 @@ func siteOf[V any](m map[string]V, host string) string {
 	return ""
 }
 
-// OpenToAnyone says anyone can publish or write on the page u: on a site of openSites, a host whose first label is an openLabel, or a
-// path with an openSegment; true for an address that does not parse. A page on a site of many projects is not open by itself
+// OpenToAnyone says anyone can publish or write on the page u: on a site of openSites, a host with an openLabel left of its
+// registrable domain, or a path with an openSegment; true for an address pageHost refuses. A page on a site of many projects is not open by itself
 // (Tenant says whose it is).
 func OpenToAnyone(u string) bool {
 	host, segs, ok := pageHost(u)
 	if !ok {
 		return true
 	}
-	label, _, _ := strings.Cut(host, ".")
-	if siteOf(openSites, host) != "" || openLabels[label] {
+	if siteOf(openSites, host) != "" {
 		return true
+	}
+	for _, l := range hostLabels(host) {
+		if openLabels[l] {
+			return true
+		}
 	}
 	for _, s := range segs {
 		if openSegments[s] {
@@ -133,8 +170,12 @@ func Tenant(u string) (host, path, name string, ok bool) {
 	n := 0
 	if s := siteOf(tenantSites, host); s != "" {
 		n = tenantSites[s]
-	} else if label, _, _ := strings.Cut(host, "."); tenantLabels[label] && strings.Contains(host, ".") {
-		n = 1
+	} else if strings.Contains(host, ".") {
+		for _, l := range hostLabels(host) {
+			if tenantLabels[l] {
+				n = 1
+			}
+		}
 	}
 	if n == 0 {
 		return host, "", "", false
@@ -155,4 +196,33 @@ func Tenant(u string) (host, path, name string, ok bool) {
 		name = segs[1]
 	}
 	return host, strings.Join(segs[:n], "/"), name, true
+}
+
+// Site is a part of a host where an organization publishes: the host and the first segment of the path ("" for the whole host). It
+// is drawn from an address the organization itself gives (its entry in the CVE Program's CNA list, a reference of a CVE record its own
+// CNA wrote): https://www.ibm.com/support/pages/bulletin/ gives www.ibm.com under /support, https://securityadvisories.example.com/
+// the whole host. A site is exact: another host of the same domain, or another first segment, is not part of it.
+type Site struct {
+	Host  string // lower-case ASCII host
+	First string // the path's first segment, lower case; "" for the whole host
+}
+
+// SiteOf is the site of the address an organization gives (https or http only): its host, and its path's first segment when the
+// path has one; ok false for any other address.
+func SiteOf(u string) (Site, bool) {
+	p, err := url.Parse(strings.TrimSpace(u))
+	if err != nil || p.Scheme != "https" && p.Scheme != "http" {
+		return Site{}, false
+	}
+	host, segs, ok := pageHost(u)
+	if !ok || !strings.Contains(host, ".") {
+		return Site{}, false
+	}
+	return Site{Host: host, First: segs[0]}, true
+}
+
+// Holds says the page u is on the site: the same host and, unless the site is the whole host, the same first path segment.
+func (s Site) Holds(u string) bool {
+	host, segs, ok := pageHost(u)
+	return ok && host == s.Host && (s.First == "" || segs[0] == s.First)
 }

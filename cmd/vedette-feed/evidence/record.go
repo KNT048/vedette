@@ -41,6 +41,7 @@ type Record struct {
 	refs    []string        // the CNA's references
 	hosts   map[string]bool // the hosts of every reference of the record (CNA and ADP): the sites a receiving box re-reads
 	tenants map[string]bool // host and project path ("github.com/bminor") of every reference on a site of many projects (communityfeed.Tenant)
+	repos   map[string]bool // host, project path and name ("github.com/bminor/bash") of the CNA's affected[].repo and collectionURL
 	updated time.Time       // the record's dateUpdated (UTC); zero when it states none that reads
 }
 
@@ -73,6 +74,10 @@ type rawContainer struct {
 	References []struct {
 		URL string `json:"url"`
 	} `json:"references"`
+	Affected []struct {
+		Repo          string `json:"repo"`
+		CollectionURL string `json:"collectionURL"`
+	} `json:"affected"`
 }
 
 func (c rawContainer) text() string {
@@ -112,6 +117,14 @@ func ParseRecord(data, cve string) (*Record, bool) {
 			rec.refs = append(rec.refs, r.URL)
 		}
 	}
+	rec.repos = map[string]bool{}
+	for _, a := range raw.Containers.CNA.Affected {
+		for _, u := range []string{a.Repo, a.CollectionURL} {
+			if h, p, n, ok := communityfeed.Tenant(u); ok && p != "" && len(rec.repos) < 500 {
+				rec.repos[h+"/"+p+"/"+n] = true
+			}
+		}
+	}
 	rec.tenants = map[string]bool{}
 	for _, c := range append([]rawContainer{raw.Containers.CNA}, raw.Containers.ADP...) {
 		for _, r := range c.References {
@@ -146,45 +159,62 @@ func Rereadable(u string, rec *Record) bool {
 	return true
 }
 
-// VendorRule says how the page u is the vendor's own domain for a not affected item about product, "" when it is not. The rule is the
-// one a CVE Program CNA's scope draws: the vendor speaks for its products on the domains the CNA list gives for it, and the record's
-// CNA on its own.
+// VendorRule says how the page u is the vendor's own word for a not affected item about product, "" when it is not. A page is the
+// vendor's only where the vendor itself says it publishes, never by its name alone:
 //   - A page anyone can publish or write on (communityfeed.OpenToAnyone: a forum, a question site, a wiki, a bug tracker, a hosting
-//     service) never is, whatever its domain.
-//   - On a site of many projects (communityfeed.Tenant: a code host, a package registry, a model host) the page is the project's own
-//     only under the project path of a reference the record's CNA gives, and only when that project is named like the product (the
-//     CPE product or the purl's name): a record also cites a researcher's repository, which speaks for no product.
-//   - Elsewhere the page's registrable domain (Public Suffix List, both sections: the whole domain, never its first label alone) must
-//     be one the CNA list gives for the CPE vendor's own CNA, or for the record's CNA when the list says it may be a vendor (cnas: the
-//     list as the box reads it, feeds.CNAIndex; nil when it was not read, and then no page is).
+//     service, a marketplace) never is, whatever its host.
+//   - On a site of many projects (communityfeed.Tenant: a code host, a package registry, a model host) the page must be in a project
+//     named like the product (the CPE product or the purl's name) that the record's CNA gives as the product's repository
+//     (affected[].repo, collectionURL), or that a reference names when the record's CNA is the product vendor's own CNA: a third
+//     party's record also cites a researcher's or an attacker's repository, which speaks for no product.
+//   - Elsewhere the page must be on a site (communityfeed.Site: an exact host, and the first segment of the path unless the vendor
+//     names the whole host) that the CVE Program's CNA list gives for the product vendor's own CNA (its advisories, policy and
+//     contact pages: cnas.VendorSites), or that a reference of the record names when the record's CNA is the vendor's own CNA
+//     (cnas.VendorCNA) and the reference is on one of the vendor's registrable domains (cnas.VendorDomains).
 //
-// A domain the record merely cites is not the vendor's: a researcher's blog, a coordinator's advisory, a domain that lapsed and was
-// registered again. Such a page counts only as a page the record references (Rereadable), where two boxes must agree.
+// cnas is the list as the box reads it (feeds.CNAIndex); nil when it was not read, and then no page is. A domain the record merely
+// cites, a CNA that assigns for an ecosystem of others' products, and another host of the vendor's domain are not the vendor's word: such
+// a page counts only as a page the record references (Rereadable), where two boxes must agree.
 func VendorRule(u string, product communityfeed.Product, rec *Record, cnas *feeds.CNAIndex) string {
-	host := HostOf(u)
-	if host == "" || communityfeed.OpenToAnyone(u) {
+	if HostOf(u) == "" || communityfeed.OpenToAnyone(u) || cnas == nil {
 		return ""
 	}
-	if _, _, name, ok := communityfeed.Tenant(u); ok {
-		if rec == nil || !namesProduct(name, product) {
+	vendors := []string{cpeVendor(product.CPE)}
+	if vendors[0] == "" {
+		vendors = nil
+	}
+	vendorCNA := rec != nil && len(vendors) > 0 && cnas.VendorCNA(rec.cna, vendors)
+	if h, p, name, ok := communityfeed.Tenant(u); ok {
+		if rec == nil || p == "" || !namesProduct(name, product) {
 			return ""
 		}
-		for _, r := range rec.refs {
-			if _, _, rn, _ := communityfeed.Tenant(r); sameTenant(u, r) && rn == name {
-				return "the project of a reference in the CVE record"
+		if rec.repos[h+"/"+p+"/"+name] {
+			return "the product's repository in the CVE record"
+		}
+		if vendorCNA {
+			for _, r := range rec.refs {
+				if _, _, rn, _ := communityfeed.Tenant(r); sameTenant(u, r) && rn == name {
+					return "the project of a reference in the vendor's own CVE record"
+				}
 			}
 		}
 		return ""
 	}
-	dom := regDomain(host)
-	if dom == "" || cnas == nil {
+	if len(vendors) == 0 {
 		return ""
 	}
-	if v := cpeVendor(product.CPE); v != "" && slices.Contains(cnas.VendorDomains([]string{v}), dom) {
-		return "the product vendor's domain"
+	for _, s := range cnas.VendorSites(vendors) {
+		if s.Holds(u) {
+			return "the product vendor's site in the CNA list"
+		}
 	}
-	if rec != nil && rec.cna != "" && slices.Contains(cnas.CNADomains(rec.cna), dom) {
-		return "the domain of the CVE record's CNA"
+	if vendorCNA {
+		domains := cnas.VendorDomains(vendors)
+		for _, r := range rec.refs {
+			if s, ok := communityfeed.SiteOf(r); ok && s.Holds(u) && slices.Contains(domains, regDomain(s.Host)) {
+				return "the vendor's site its own CVE record cites"
+			}
+		}
 	}
 	return ""
 }

@@ -110,6 +110,8 @@ func summaryMarkdown(r *report) string {
 
 	if r.cnasFailed != "" {
 		w("No page counted as a vendor's own domain this run (the CVE Program's CNA list: %s).\n\n", md(r.cnasFailed, 120))
+	} else if r.cnasDigest != "" {
+		w("The CVE Program's CNA list read this run: %d CNAs, sha256 %s.\n\n", r.cnas, md(r.cnasDigest, 64))
 	}
 	if r.questions.kevFailed != "" {
 		w("The open questions are not marked exploited: %s.\n\n", md(r.questions.kevFailed, 120))

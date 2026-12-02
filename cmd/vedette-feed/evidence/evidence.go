@@ -20,6 +20,9 @@ type Page struct {
 	OK   bool
 	Text string
 	Note string
+	// Final is the address the page was read from after redirects ("" when not read, or not known: the address asked); whose page it
+	// is is judged on both addresses
+	Final string
 }
 
 // ReadFunc reads one page. A test replaces the network with its own function.
@@ -34,7 +37,7 @@ func ReaderOn(n ai.PageNetwork) ReadFunc {
 	r := ai.NewPageReader(n)
 	return func(ctx context.Context, url string) Page {
 		p := r.Read(ctx, url)
-		return Page{OK: p.Status == "ok", Text: p.Text, Note: cmp.Or(p.Note, "the page could not be read")}
+		return Page{OK: p.Status == "ok", Text: p.Text, Note: cmp.Or(p.Note, "the page could not be read"), Final: p.Final}
 	}
 }
 

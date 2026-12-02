@@ -53,9 +53,10 @@ var domainCapNote = fmt.Sprintf("not fetched: more than %d pages of one domain i
 
 // pageResult is one page as this run read it.
 type pageResult struct {
-	ok   bool
-	text string
-	note string
+	ok    bool
+	text  string
+	note  string
+	final string // the address read after redirects, "" when it is the address asked
 }
 
 // candidate is a submitted item whose quote this run checked (or that the reviewed feed already holds with the same page and quote).
@@ -65,6 +66,7 @@ type candidate struct {
 	inCNA    bool   // a record quote found in the CNA's own text
 	namesCVE string // "yes" or "no": the page's text names the CVE; "" when the page was not read this run
 	vendor   string // how the page is the vendor's own domain (only worked out for not affected items); "" when it is not
+	final    string // the address the page was read from after redirects this run; "" when the address asked, or not read
 }
 
 // group is the candidates that state the same fact (groupKey).
@@ -123,6 +125,8 @@ type report struct {
 	notFound       []notFound
 	recordsFailed  []string
 	cnasFailed     string // why the CNA list could not be read this run ("" when it was): no page counted as a vendor's own
+	cnas           int    // CNAs of the list read this run
+	cnasDigest     string // sha256 of the list read this run
 	questions      questionsReport
 	added          []entry
 	updated        []change
@@ -245,7 +249,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 				rep.notFound = append(rep.notFound, notFound{item: s, where: "not on the page"})
 				continue
 			}
-			c.where, c.namesCVE = "page", "no"
+			c.where, c.namesCVE, c.final = "page", "no", p.final
 			if evidence.NamesCVE(p.text, s.CVE) {
 				c.namesCVE = "yes"
 			}
@@ -341,6 +345,9 @@ func (a *aggregator) fetchAll(ctx context.Context, urls []string, slot func(stri
 					if ctx.Err() == nil {
 						pg := a.read(ctx, u)
 						r = pageResult{ok: pg.OK, text: pg.Text, note: cmp.Or(pg.Note, "the page could not be read")}
+						if pg.Final != u {
+							r.final = pg.Final
+						}
 					}
 					mu.Lock()
 					out[u] = r
@@ -587,11 +594,14 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex)
 			m.vendor = "the CNA's own text in the CVE record"
 		case m.where == "page" && m.namesCVE == "yes": // a page that does not name the CVE may be quoted for another one
 			m.vendor = evidence.VendorRule(m.URL, m.Product, rec, cnas)
+			if m.final != "" && evidence.VendorRule(m.final, m.Product, rec, cnas) == "" {
+				m.vendor = "" // redirected off the vendor's site: the page read is not the vendor's
+			}
 		}
 		if m.vendor != "" {
 			vendor = append(vendor, *m)
 		}
-		if m.where == "record" || evidence.Rereadable(m.URL, rec) {
+		if m.where == "record" || evidence.Rereadable(m.URL, rec) && (m.final == "" || evidence.Rereadable(m.final, rec)) {
 			counted = append(counted, *m)
 		}
 	}

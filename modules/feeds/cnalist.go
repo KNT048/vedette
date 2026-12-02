@@ -81,6 +81,7 @@ type rawCNA struct {
 type cnaList struct {
 	Rows    []cnaRow
 	Domains []cnaDomain
+	raw     []rawCNA // the entries as read (CNAIndex reads their addresses)
 }
 
 // parseCNAList reads the list, at most maxBytes. It is refused whole when it is longer, is not one JSON array, or holds no usable
@@ -129,7 +130,7 @@ func readCNAList(r io.Reader, maxBytes int64) (cnaList, error) {
 	for _, k := range slices.Sorted(maps.Keys(byShort)) {
 		out = append(out, byShort[k])
 	}
-	return cnaList{Rows: out, Domains: cnaDomainsOf(raw, out)}, nil
+	return cnaList{Rows: out, Domains: cnaDomainsOf(raw, out), raw: raw}, nil
 }
 
 // cnaCoordinator is a scope that defines itself against other CNAs' scopes: "vulnerabilities discovered by X that are not in another

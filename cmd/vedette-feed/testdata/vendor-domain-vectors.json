@@ -1,292 +1,646 @@
 {
- "comment": "Vendor-domain rule of the shared research feed (evidence.VendorRule) against the CNA list in cna-list.json: want is the rule a page passes, empty when the page is not the vendor's own domain. cpe empty: a vendor named like the site's registrable domain.",
+ "comment": "Vendor-page rule of the shared research feed (evidence.VendorRule) against the CVE Program's CNA list of 2026-12-02 (cna-list-2026-12-02.json.gz, the file as published): want is the rule a page passes, empty when the page is not the vendor's own word. cna and refs are the record's CNA and references, repos its affected[].repo. cpe empty: a vendor named like the site's registrable domain, whose CNA (added by the test) names the whole host.",
  "vectors": [
   {
-   "name": "Palo Alto Networks advisories",
-   "url": "https://security.paloaltonetworks.com/CVE-2024-3400",
-   "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "Cisco advisories",
-   "url": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z",
-   "cpe": "cpe:2.3:o:cisco:ios_xe",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "FortiGuard PSIRT",
-   "url": "https://www.fortiguard.com/psirt/FG-IR-24-015",
-   "cpe": "cpe:2.3:o:fortinet:fortios",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "Microsoft Security Response Center",
-   "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-21412",
-   "cpe": "cpe:2.3:o:microsoft:windows_11_23h2",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "Red Hat security data",
-   "url": "https://access.redhat.com/security/cve/CVE-2024-3094",
-   "cpe": "cpe:2.3:o:redhat:enterprise_linux",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "Ubuntu security",
-   "url": "https://ubuntu.com/security/CVE-2024-6387",
-   "cpe": "cpe:2.3:o:canonical:ubuntu_linux",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "Debian security tracker",
-   "url": "https://security-tracker.debian.org/tracker/CVE-2024-6387",
-   "cpe": "cpe:2.3:o:debian:debian_linux",
-   "want": "the product vendor's domain"
-  },
-  {
-   "name": "Arista advisories",
-   "url": "https://www.arista.com/en/support/advisories-notices/security-advisory/19038-security-advisory-0092",
-   "cpe": "cpe:2.3:o:arista:eos",
-   "want": "the product vendor's domain"
+   "name": "Mozilla advisories",
+   "url": "https://www.mozilla.org/en-US/security/advisories/mfsa2024-01/",
+   "cpe": "cpe:2.3:a:mozilla:firefox",
+   "want": "the product vendor's site in the CNA list"
   },
   {
    "name": "Apple security releases",
    "url": "https://support.apple.com/en-us/120895",
    "cpe": "cpe:2.3:o:apple:macos",
-   "want": "the product vendor's domain"
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "VMware advisories",
-   "url": "https://www.vmware.com/security/advisories/VMSA-2024-0006.html",
-   "cpe": "cpe:2.3:o:vmware:esxi",
-   "want": "the product vendor's domain"
+   "name": "Arista advisories",
+   "url": "https://www.arista.com/en/support/advisories-notices/security-advisory/19038-security-advisory-0092",
+   "cpe": "cpe:2.3:o:arista:eos",
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "Broadcom advisories for VMware",
-   "url": "https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/24308",
-   "cpe": "cpe:2.3:o:vmware:esxi",
-   "want": "the product vendor's domain"
+   "name": "Red Hat CVE pages",
+   "url": "https://access.redhat.com/security/cve/CVE-2024-3094",
+   "cpe": "cpe:2.3:o:redhat:enterprise_linux",
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "Mozilla advisories",
-   "url": "https://www.mozilla.org/en-US/security/advisories/mfsa2024-01/",
-   "cpe": "cpe:2.3:a:mozilla:firefox",
-   "want": "the product vendor's domain"
+   "name": "Ubuntu security",
+   "url": "https://ubuntu.com/security/CVE-2024-6387",
+   "cpe": "cpe:2.3:o:canonical:ubuntu_linux",
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "Apache Tomcat security pages",
-   "url": "https://tomcat.apache.org/security-10.html",
-   "cpe": "cpe:2.3:a:apache:tomcat",
-   "want": "the product vendor's domain"
+   "name": "Ubuntu security notices",
+   "url": "https://usn.ubuntu.com/6859-1/",
+   "cpe": "cpe:2.3:o:canonical:ubuntu_linux",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Debian security advisories",
+   "url": "https://www.debian.org/security/2024/dsa-5718",
+   "cpe": "cpe:2.3:o:debian:debian_linux",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "FortiGuard PSIRT",
+   "url": "https://www.fortiguard.com/psirt/FG-IR-24-015",
+   "cpe": "cpe:2.3:o:fortinet:fortios",
+   "want": "the product vendor's site in the CNA list"
   },
   {
    "name": "IBM security bulletin",
    "url": "https://www.ibm.com/support/pages/node/7145365",
    "cpe": "cpe:2.3:a:ibm:websphere_application_server",
-   "want": "the product vendor's domain"
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "Google Chrome help article",
-   "url": "https://support.google.com/chrome/answer/95414",
-   "cpe": "cpe:2.3:a:google:chrome",
-   "want": "the product vendor's domain"
+   "name": "Broadcom advisories for VMware",
+   "url": "https://www.broadcom.com/support/vmware-security-advisories",
+   "cpe": "cpe:2.3:o:vmware:esxi",
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "the record's CNA on its own domain",
-   "url": "https://access.redhat.com/security/cve/CVE-2014-6278",
-   "cpe": "cpe:2.3:a:gnu:bash",
-   "cna": "redhat",
-   "want": "the domain of the CVE record's CNA"
+   "name": "Oracle critical patch updates",
+   "url": "https://www.oracle.com/security-alerts/cpujul2024.html",
+   "cpe": "cpe:2.3:a:oracle:mysql",
+   "want": "the product vendor's site in the CNA list"
   },
   {
-   "name": "the referenced project on a code host",
+   "name": "Adobe security bulletins",
+   "url": "https://helpx.adobe.com/security/products/acrobat/apsb24-07.html",
+   "cpe": "cpe:2.3:a:adobe:acrobat_reader_dc",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Grafana security advisories",
+   "url": "https://grafana.com/security/security-advisories/cve-2024-9264/",
+   "cpe": "cpe:2.3:a:grafana:grafana",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "PostgreSQL security page",
+   "url": "https://www.postgresql.org/support/security/CVE-2024-10979/",
+   "cpe": "cpe:2.3:a:postgresql:postgresql",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "JetBrains fixed security issues",
+   "url": "https://www.jetbrains.com/privacy-security/issues-fixed/",
+   "cpe": "cpe:2.3:a:jetbrains:teamcity",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Salesforce security advisories",
+   "url": "https://trust.salesforce.com/en/security/security-advisories/",
+   "cpe": "cpe:2.3:a:salesforce:mulesoft",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Palo Alto Networks advisory site",
+   "url": "https://securityadvisories.paloaltonetworks.com/CVE-2024-3400",
+   "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Cisco security center",
+   "url": "https://tools.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Google Cloud security bulletins",
+   "url": "https://cloud.google.com/support/bulletins#gcp-2024-040",
+   "cpe": "cpe:2.3:a:google:kubernetes_engine",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "Jenkins security advisories",
+   "url": "https://jenkins.io/security/advisory/2024-01-24/",
+   "cpe": "cpe:2.3:a:jenkins:jenkins",
+   "want": "the product vendor's site in the CNA list"
+  },
+  {
+   "name": "MSRC update guide, from Microsoft's record",
+   "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-21412",
+   "cpe": "cpe:2.3:o:microsoft:windows_11_23h2",
+   "cna": "microsoft",
+   "refs": [
+    "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-21412"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "Cisco advisory host, from Cisco's record",
+   "url": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "cisco",
+   "refs": [
+    "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "Palo Alto Networks advisory, from its record",
+   "url": "https://security.paloaltonetworks.com/CVE-2024-3400",
+   "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
+   "cna": "palo_alto",
+   "refs": [
+    "https://security.paloaltonetworks.com/CVE-2024-3400"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "Debian security tracker, from Debian's record",
+   "url": "https://security-tracker.debian.org/tracker/CVE-2024-6387",
+   "cpe": "cpe:2.3:o:debian:debian_linux",
+   "cna": "debian",
+   "refs": [
+    "https://security-tracker.debian.org/tracker/CVE-2025-0001"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "Broadcom support portal, from VMware's record",
+   "url": "https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/24308",
+   "cpe": "cpe:2.3:o:vmware:esxi",
+   "cna": "vmware",
+   "refs": [
+    "https://support.broadcom.com/web/ecx/support-content-notification/-/external/content/SecurityAdvisories/0/24266"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "Apache Tomcat security page, from Apache's record",
+   "url": "https://tomcat.apache.org/security-10.html",
+   "cpe": "cpe:2.3:a:apache:tomcat",
+   "cna": "apache",
+   "refs": [
+    "https://tomcat.apache.org/security-10.html"
+   ],
+   "want": "the vendor's site its own CVE record cites"
+  },
+  {
+   "name": "the repository the record gives for the product",
    "url": "https://github.com/bminor/bash/blob/master/CHANGES",
    "cpe": "cpe:2.3:a:gnu:bash",
-   "refs": [
-    "https://github.com/bminor/bash/commit/1"
+   "cna": "mitre",
+   "repos": [
+    "https://github.com/bminor/bash"
    ],
-   "want": "the project of a reference in the CVE record"
+   "want": "the product's repository in the CVE record"
   },
   {
-   "name": "the referenced project's raw file",
-   "url": "https://raw.githubusercontent.com/bminor/bash/master/NEWS",
-   "cpe": "cpe:2.3:a:gnu:bash",
+   "name": "the project of a reference in the vendor's own record",
+   "url": "https://github.com/openssl/openssl/blob/master/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
    "refs": [
-    "https://raw.githubusercontent.com/bminor/bash/master/CHANGES"
+    "https://github.com/openssl/openssl/commit/1"
    ],
-   "want": "the project of a reference in the CVE record"
+   "want": "the project of a reference in the vendor's own CVE record"
   },
   {
-   "name": "the referenced package, named by the purl",
-   "url": "https://www.npmjs.com/package/left-pad",
-   "cpe": "",
-   "purl": "pkg:npm/left-pad@1.3.0",
+   "name": "the vendor's advisory host cited by a third party's record",
+   "url": "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-21412",
+   "cpe": "cpe:2.3:o:microsoft:windows_11_23h2",
+   "cna": "mitre",
    "refs": [
-    "https://www.npmjs.com/package/left-pad"
+    "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-21412"
    ],
-   "want": "the project of a reference in the CVE record"
-  },
-  {
-   "name": "the vendor's name under another top-level domain",
-   "url": "https://cisco.lol/advisory",
-   "cpe": "cpe:2.3:o:cisco:ios_xe",
    "want": ""
   },
   {
-   "name": "the vendor's name under a new generic top-level domain",
-   "url": "https://fortinet.security/advisory",
-   "cpe": "cpe:2.3:o:fortinet:fortios",
+   "name": "a user review on the vendor's add-on store",
+   "url": "https://addons.mozilla.org/en-US/firefox/addon/x/reviews/1/",
+   "cpe": "cpe:2.3:a:mozilla:firefox",
+   "cna": "mitre",
    "want": ""
   },
   {
-   "name": "the vendor's name as a label of another domain",
-   "url": "https://cisco.example.net/advisory",
-   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "name": "a podcast on the vendor's podcast directory",
+   "url": "https://podcasts.apple.com/us/podcast/x/id1",
+   "cpe": "cpe:2.3:o:apple:macos",
+   "cna": "mitre",
    "want": ""
   },
   {
-   "name": "a vendor the CNA list does not hold",
-   "url": "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030",
-   "cpe": "cpe:2.3:a:gnu:bash",
+   "name": "an app page on the vendor's app store",
+   "url": "https://apps.apple.com/us/app/x/id1",
+   "cpe": "cpe:2.3:o:apple:macos",
+   "cna": "mitre",
    "want": ""
   },
   {
-   "name": "a CNA whose scope defers to other CNAs",
-   "url": "https://www.coordination.example/advisories/1",
-   "cpe": "cpe:2.3:a:gnu:bash",
-   "cna": "coordinator",
+   "name": "the vendor's feedback portal",
+   "url": "https://feedbackportal.microsoft.com/feedback/idea/1",
+   "cpe": "cpe:2.3:o:microsoft:windows_11_23h2",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "an app page on the vendor's store",
+   "url": "https://apps.microsoft.com/detail/x",
+   "cpe": "cpe:2.3:o:microsoft:windows_11_23h2",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a contributed project on the vendor's site",
+   "url": "https://www.drupal.org/project/attacker",
+   "cpe": "cpe:2.3:a:drupal:drupal",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "community documentation on the vendor's site",
+   "url": "https://drupal.org/docs/x",
+   "cpe": "cpe:2.3:a:drupal:drupal",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a plugin page on the vendor's plugin index",
+   "url": "https://plugins.jenkins.io/attacker/",
+   "cpe": "cpe:2.3:a:jenkins:jenkins",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a plugin page on the vendor's marketplace",
+   "url": "https://plugins.jetbrains.com/plugin/1-x",
+   "cpe": "cpe:2.3:a:jetbrains:teamcity",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "an app on the vendor's marketplace",
+   "url": "https://marketplace.atlassian.com/apps/1/x",
+   "cpe": "cpe:2.3:a:atlassian:jira",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a customer's workspace on the vendor's cloud",
+   "url": "https://apex.oracle.com/pls/apex/attacker/r/x",
+   "cpe": "cpe:2.3:a:oracle:mysql",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a user's item on the vendor's content service",
+   "url": "https://www.arcgis.com/sharing/rest/content/items/1/data",
+   "cpe": "cpe:2.3:a:esri:arcgis_enterprise",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a user's page on the vendor's page builder",
+   "url": "https://express.adobe.com/page/x/",
+   "cpe": "cpe:2.3:a:adobe:acrobat_reader_dc",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a mailing-list message on the vendor's site",
+   "url": "https://www.postgresql.org/message-id/x@example.com",
+   "cpe": "cpe:2.3:a:postgresql:postgresql",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a patch on the vendor's patch tracker",
+   "url": "https://patchwork.kernel.org/project/x/patch/1/",
+   "cpe": "cpe:2.3:o:linux:linux_kernel",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a task on the vendor's tracker",
+   "url": "https://phabricator.wikimedia.org/T1",
+   "cpe": "cpe:2.3:a:wikimedia-foundation:mediawiki",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "an upload on the vendor's file host",
+   "url": "https://upload.wikimedia.org/x.pdf",
+   "cpe": "cpe:2.3:a:wikimedia-foundation:mediawiki",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a post on the vendor's forum",
+   "url": "https://zentalk.asus.com/t5/x/y/td-p/1",
+   "cpe": "cpe:2.3:o:asus:rt-ax88u_firmware",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a community dashboard on the vendor's site",
+   "url": "https://grafana.com/grafana/dashboards/1-x/",
+   "cpe": "cpe:2.3:a:grafana:grafana",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a user's workflow on the vendor's hub",
+   "url": "https://hub.knime.com/attacker/spaces/x",
+   "cpe": "cpe:2.3:a:knime:knime_analytics_platform",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a customer's shop on the vendor's service",
+   "url": "https://pretix.eu/attacker/event/",
+   "cpe": "cpe:2.3:a:pretix:pretix",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a customer's event on the vendor's service",
+   "url": "https://events.zoom.us/ev/x",
+   "cpe": "cpe:2.3:a:zoom:meetings",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "the vendor's community",
+   "url": "https://trailhead.salesforce.com/trailblazer-community/feed/1",
+   "cpe": "cpe:2.3:a:salesforce:mulesoft",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a question on the vendor's Q&A site",
    "url": "https://learn.microsoft.com/en-us/answers/questions/1/x",
    "cpe": "cpe:2.3:a:microsoft:exchange_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a post on the vendor's community site",
    "url": "https://techcommunity.microsoft.com/t5/x/y/m-p/1",
    "cpe": "cpe:2.3:a:microsoft:exchange_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a fullwidth community host",
+   "url": "https://\uff54\uff45\uff43\uff48\uff43\uff4f\uff4d\uff4d\uff55\uff4e\uff49\uff54\uff59.microsoft.com/t5/x",
+   "cpe": "cpe:2.3:a:microsoft:exchange_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a thread on the vendor's help forum",
    "url": "https://support.google.com/chrome/thread/123/x",
    "cpe": "cpe:2.3:a:google:chrome",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a question on the vendor's support forum",
    "url": "https://support.mozilla.org/en-US/questions/123",
    "cpe": "cpe:2.3:a:mozilla:firefox",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a question on the vendor's support community",
    "url": "https://www.ibm.com/mysupport/s/question/0D5x/y",
    "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a question under a path the vendor names",
+   "url": "https://www.ibm.com/support/pages/question/1",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a discussion on the vendor's customer portal",
    "url": "https://access.redhat.com/discussions/1",
    "cpe": "cpe:2.3:o:redhat:enterprise_linux",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "an attachment on the vendor's bug tracker",
    "url": "https://bugzilla.redhat.com/attachment.cgi?id=1",
    "cpe": "cpe:2.3:o:redhat:enterprise_linux",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "the wiki the vendor names as its contact page",
+   "url": "https://wiki.ubuntu.com/SecurityTeam/FAQ",
+   "cpe": "cpe:2.3:o:canonical:ubuntu_linux",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "the mailing-list archive the vendor names as its advisories",
+   "url": "https://www.openwall.com/lists/oss-security/2024/01/01/1",
+   "cpe": "cpe:2.3:a:apache:http_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "the vendor's wiki",
    "url": "https://wiki.debian.org/X",
    "cpe": "cpe:2.3:o:debian:debian_linux",
-   "want": ""
-  },
-  {
-   "name": "the vendor's community wiki",
-   "url": "https://wiki.ubuntu.com/X",
-   "cpe": "cpe:2.3:o:canonical:ubuntu_linux",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "the vendor's project wiki",
    "url": "https://cwiki.apache.org/confluence/display/X",
    "cpe": "cpe:2.3:a:apache:tomcat",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a personal project on the vendor's code forge",
    "url": "https://salsa.debian.org/x-guest/r/-/raw/main/a.html",
    "cpe": "cpe:2.3:o:debian:debian_linux",
-   "want": ""
-  },
-  {
-   "name": "a project on the vendor's code forge",
-   "url": "https://gitlab.gnome.org/x/r/-/blob/main/a",
-   "cpe": "cpe:2.3:a:gnome:glib",
-   "want": ""
-  },
-  {
-   "name": "a user's repository on the vendor's model host",
-   "url": "https://huggingface.co/attacker/r/blob/main/README.md",
-   "cpe": "cpe:2.3:a:huggingface:transformers",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "an organization on the vendor's code host",
    "url": "https://dev.azure.com/attacker/proj/_apis/git/repositories/r/items?path=/a.html",
    "cpe": "cpe:2.3:a:microsoft:azure_devops_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a customer's host on the vendor's cloud",
    "url": "https://x.westus.cloudapp.azure.com/p.html",
    "cpe": "cpe:2.3:a:microsoft:azure_devops_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a customer's intranet on the vendor's service",
    "url": "https://x.sharepoint.com/sites/a/p.aspx",
    "cpe": "cpe:2.3:a:microsoft:sharepoint_server",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a file on the vendor's drive",
    "url": "https://drive.google.com/file/d/x/view",
    "cpe": "cpe:2.3:a:google:chrome",
-   "want": ""
-  },
-  {
-   "name": "a script on the vendor's script host",
-   "url": "https://script.google.com/macros/s/x/exec",
-   "cpe": "cpe:2.3:a:google:chrome",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a notebook on the vendor's notebook host",
    "url": "https://colab.research.google.com/drive/x",
    "cpe": "cpe:2.3:a:google:chrome",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a site on the vendor's site builder",
    "url": "https://sites.google.com/view/x",
    "cpe": "cpe:2.3:a:google:chrome",
+   "cna": "mitre",
    "want": ""
   },
   {
    "name": "a customer's tracker on the vendor's cloud",
    "url": "https://x.atlassian.net/browse/X-1",
    "cpe": "cpe:2.3:a:atlassian:jira",
+   "cna": "mitre",
    "want": ""
   },
   {
-   "name": "a customer's help center on the vendor's service",
-   "url": "https://x.zendesk.com/hc/en-us/articles/1",
-   "cpe": "cpe:2.3:a:zendesk:zendesk",
+   "name": "an escaped question segment under a path the vendor names",
+   "url": "https://www.ibm.com/support/pages/%71uestion/1",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a question segment with a parameter under a path the vendor names",
+   "url": "https://www.ibm.com/support/pages/question;jsessionid=1/1",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a twice-escaped segment under a path the vendor names",
+   "url": "https://www.ibm.com/support/pages/%2571uestion/1",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a dot segment out of a path the vendor names",
+   "url": "https://www.ibm.com/support/../mysupport/s/question/1",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "an escaped dot segment out of a path the vendor names",
+   "url": "https://www.ibm.com/support/%2e%2e/blog/x",
+   "cpe": "cpe:2.3:a:ibm:websphere_application_server",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "an escaped issues segment",
+   "url": "https://github.com/openssl/openssl/%69ssues/1",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
+   "want": "",
+   "refs": [
+    "https://github.com/openssl/openssl/commit/1"
+   ]
+  },
+  {
+   "name": "an escaped community segment",
+   "url": "https://www.dell.com/%63ommunity/en/conversations/x",
+   "cpe": "cpe:2.3:a:dell:x",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "the vendor's name under another top-level domain",
+   "url": "https://cisco.lol/advisory",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "the vendor's name under a new generic top-level domain",
+   "url": "https://fortinet.security/advisory",
+   "cpe": "cpe:2.3:o:fortinet:fortios",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "the vendor's name as a label of another domain",
+   "url": "https://cisco.example.net/advisory",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "another host of the vendor's domain",
+   "url": "https://blogs.cisco.com/security/x",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "another path of a host the vendor names",
+   "url": "https://www.paloaltonetworks.com/blog/x",
+   "cpe": "cpe:2.3:o:paloaltonetworks:pan-os",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "a vendor the CNA list does not hold",
+   "url": "https://ftp.gnu.org/gnu/bash/bash-4.3-patches/bash43-030",
+   "cpe": "cpe:2.3:a:gnu:bash",
+   "cna": "mitre",
+   "want": ""
+  },
+  {
+   "name": "an ecosystem CNA's package page",
+   "url": "https://metacpan.org/pod/Attacker::Mod",
+   "cpe": "cpe:2.3:a:attacker:mod",
+   "cna": "CPANSec",
+   "refs": [
+    "https://metacpan.org/pod/Attacker::Mod"
+   ],
+   "want": ""
+  },
+  {
+   "name": "an ecosystem CNA's advisory host for another's plugin",
+   "url": "https://wpscan.com/vulnerability/1",
+   "cpe": "cpe:2.3:a:someone:plugin",
+   "cna": "WPScan",
+   "refs": [
+    "https://wpscan.com/vulnerability/1"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a database CNA's entry",
+   "url": "https://patchstack.com/database/vulnerability/x",
+   "cpe": "cpe:2.3:a:someone:plugin",
+   "cna": "Patchstack",
+   "refs": [
+    "https://patchstack.com/database/vulnerability/x"
+   ],
    "want": ""
   },
   {
@@ -300,29 +654,42 @@
    "want": ""
   },
   {
+   "name": "a repository named like the product a third party's record cites",
+   "url": "https://github.com/attacker/openssl/blob/main/NEWS.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "mitre",
+   "refs": [
+    "https://github.com/attacker/openssl"
+   ],
+   "want": ""
+  },
+  {
    "name": "a researcher's repository the record cites",
    "url": "https://github.com/researcher/poc/blob/main/README.md",
    "cpe": "cpe:2.3:a:gnu:bash",
+   "cna": "mitre",
    "refs": [
     "https://github.com/researcher/poc"
    ],
    "want": ""
   },
   {
-   "name": "another repository of a referenced owner",
-   "url": "https://github.com/bminor/notes/blob/main/bash.md",
-   "cpe": "cpe:2.3:a:gnu:bash",
+   "name": "another repository of the vendor's referenced owner",
+   "url": "https://github.com/openssl/notes/blob/main/x.md",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
    "refs": [
-    "https://github.com/bminor/bash/commit/1"
+    "https://github.com/openssl/openssl/commit/1"
    ],
    "want": ""
   },
   {
-   "name": "an issue of the referenced project",
-   "url": "https://github.com/bminor/bash/issues/12",
-   "cpe": "cpe:2.3:a:gnu:bash",
+   "name": "an issue of the vendor's referenced project",
+   "url": "https://github.com/openssl/openssl/issues/12",
+   "cpe": "cpe:2.3:a:openssl:openssl",
+   "cna": "openssl",
    "refs": [
-    "https://github.com/bminor/bash/commit/1"
+    "https://github.com/openssl/openssl/commit/1"
    ],
    "want": ""
   },
@@ -330,278 +697,199 @@
    "name": "an attachment the record cites",
    "url": "https://github.com/user-attachments/files/1/advisory.pdf",
    "cpe": "cpe:2.3:a:gnu:bash",
+   "cna": "mitre",
    "refs": [
     "https://github.com/user-attachments/files/1/advisory.pdf"
    ],
    "want": ""
   },
   {
-   "name": "a page on attacker.github.io, by a vendor named like the site",
+   "name": "a vendor's other host its own record cites on another domain",
+   "url": "https://www.example-researcher.org/advisory",
+   "cpe": "cpe:2.3:o:cisco:ios_xe",
+   "cna": "cisco",
+   "refs": [
+    "https://www.example-researcher.org/advisory"
+   ],
+   "want": ""
+  },
+  {
+   "name": "a page on attacker.github.io, the whole host named by a CNA named like the site",
    "url": "https://attacker.github.io/x",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on github.com, by a vendor named like the site",
+   "name": "a page on github.com, the whole host named by a CNA named like the site",
    "url": "https://github.com/attacker/x",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on gitlab.com, by a vendor named like the site",
+   "name": "a page on gitlab.com, the whole host named by a CNA named like the site",
    "url": "https://gitlab.com/attacker/x",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.pages.dev, by a vendor named like the site",
+   "name": "a page on x.pages.dev, the whole host named by a CNA named like the site",
    "url": "https://x.pages.dev/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.vercel.app, by a vendor named like the site",
+   "name": "a page on x.vercel.app, the whole host named by a CNA named like the site",
    "url": "https://x.vercel.app/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.azurewebsites.net, by a vendor named like the site",
+   "name": "a page on x.azurewebsites.net, the whole host named by a CNA named like the site",
    "url": "https://x.azurewebsites.net/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.blob.core.windows.net, by a vendor named like the site",
+   "name": "a page on x.blob.core.windows.net, the whole host named by a CNA named like the site",
    "url": "https://x.blob.core.windows.net/c/p.html",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.z13.web.core.windows.net, by a vendor named like the site",
+   "name": "a page on x.z13.web.core.windows.net, the whole host named by a CNA named like the site",
    "url": "https://x.z13.web.core.windows.net/p.html",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.s3.amazonaws.com, by a vendor named like the site",
+   "name": "a page on x.s3.amazonaws.com, the whole host named by a CNA named like the site",
    "url": "https://x.s3.amazonaws.com/p.html",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on s3.amazonaws.com, by a vendor named like the site",
-   "url": "https://s3.amazonaws.com/x/p.html",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on s3.us-east-1.amazonaws.com, by a vendor named like the site",
+   "name": "a page on s3.us-east-1.amazonaws.com, the whole host named by a CNA named like the site",
    "url": "https://s3.us-east-1.amazonaws.com/x/p.html",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on s3-us-west-2.amazonaws.com, by a vendor named like the site",
-   "url": "https://s3-us-west-2.amazonaws.com/x/p.html",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on storage.googleapis.com, by a vendor named like the site",
+   "name": "a page on storage.googleapis.com, the whole host named by a CNA named like the site",
    "url": "https://storage.googleapis.com/x/p.html",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.notion.site, by a vendor named like the site",
+   "name": "a page on x.notion.site, the whole host named by a CNA named like the site",
    "url": "https://x.notion.site/p",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on www.notion.so, by a vendor named like the site",
+   "name": "a page on www.notion.so, the whole host named by a CNA named like the site",
    "url": "https://www.notion.so/x",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on medium.com, by a vendor named like the site",
+   "name": "a page on medium.com, the whole host named by a CNA named like the site",
    "url": "https://medium.com/@x/p",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.medium.com, by a vendor named like the site",
+   "name": "a page on x.medium.com, the whole host named by a CNA named like the site",
    "url": "https://x.medium.com/p",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on src.fedoraproject.org, by a vendor named like the site",
+   "name": "a page on src.fedoraproject.org, the whole host named by a CNA named like the site",
    "url": "https://src.fedoraproject.org/fork/x/rpms/openssh/blob/rawhide/f/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.cloudfront.net, by a vendor named like the site",
-   "url": "https://x.cloudfront.net/a",
+   "name": "a page on x.zendesk.com, the whole host named by a CNA named like the site",
+   "url": "https://x.zendesk.com/hc/en-us/articles/1",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.netlify.app, by a vendor named like the site",
-   "url": "https://x.netlify.app/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.web.app, by a vendor named like the site",
-   "url": "https://x.web.app/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.readthedocs.io, by a vendor named like the site",
-   "url": "https://x.readthedocs.io/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.gitbook.io, by a vendor named like the site",
-   "url": "https://x.gitbook.io/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.gitlab.io, by a vendor named like the site",
-   "url": "https://x.gitlab.io/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.sourceforge.io, by a vendor named like the site",
+   "name": "a page on x.sourceforge.io, the whole host named by a CNA named like the site",
    "url": "https://x.sourceforge.io/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.blogspot.com, by a vendor named like the site",
-   "url": "https://x.blogspot.com/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on dev.to, by a vendor named like the site",
+   "name": "a page on dev.to, the whole host named by a CNA named like the site",
    "url": "https://dev.to/x/p",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.hashnode.dev, by a vendor named like the site",
+   "name": "a page on x.hashnode.dev, the whole host named by a CNA named like the site",
    "url": "https://x.hashnode.dev/p",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on news.ycombinator.com, by a vendor named like the site",
+   "name": "a page on news.ycombinator.com, the whole host named by a CNA named like the site",
    "url": "https://news.ycombinator.com/item?id=1",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.workers.dev, by a vendor named like the site",
-   "url": "https://x.workers.dev/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on pub-x.r2.dev, by a vendor named like the site",
-   "url": "https://pub-x.r2.dev/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.wixsite.com, by a vendor named like the site",
-   "url": "https://x.wixsite.com/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.myshopify.com, by a vendor named like the site",
-   "url": "https://x.myshopify.com/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.webflow.io, by a vendor named like the site",
-   "url": "https://x.webflow.io/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.firebaseapp.com, by a vendor named like the site",
-   "url": "https://x.firebaseapp.com/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.herokuapp.com, by a vendor named like the site",
-   "url": "https://x.herokuapp.com/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.onrender.com, by a vendor named like the site",
-   "url": "https://x.onrender.com/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.fly.dev, by a vendor named like the site",
-   "url": "https://x.fly.dev/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on x.surge.sh, by a vendor named like the site",
+   "name": "a page on x.surge.sh, the whole host named by a CNA named like the site",
    "url": "https://x.surge.sh/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.glitch.me, by a vendor named like the site",
+   "name": "a page on x.glitch.me, the whole host named by a CNA named like the site",
    "url": "https://x.glitch.me/a",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on x.replit.app, by a vendor named like the site",
-   "url": "https://x.replit.app/a",
-   "cpe": "",
-   "want": ""
-  },
-  {
-   "name": "a page on bsky.app, by a vendor named like the site",
+   "name": "a page on bsky.app, the whole host named by a CNA named like the site",
    "url": "https://bsky.app/profile/x/post/1",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on mastodon.social, by a vendor named like the site",
+   "name": "a page on mastodon.social, the whole host named by a CNA named like the site",
    "url": "https://mastodon.social/@x/1",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on t.me, by a vendor named like the site",
+   "name": "a page on t.me, the whole host named by a CNA named like the site",
    "url": "https://t.me/x/1",
    "cpe": "",
    "want": ""
   },
   {
-   "name": "a page on discord.com, by a vendor named like the site",
+   "name": "a page on discord.com, the whole host named by a CNA named like the site",
    "url": "https://discord.com/channels/1/2",
+   "cpe": "",
+   "want": ""
+  },
+  {
+   "name": "a page on huggingface.co, the whole host named by a CNA named like the site",
+   "url": "https://huggingface.co/attacker/r/blob/main/README.md",
+   "cpe": "",
+   "want": ""
+  },
+  {
+   "name": "a page on eu.community.example.com, the whole host named by a CNA named like the site",
+   "url": "https://eu.community.example.com/x",
+   "cpe": "",
+   "want": ""
+  },
+  {
+   "name": "a page on gitlab.gnome.org, the whole host named by a CNA named like the site",
+   "url": "https://gitlab.gnome.org/x/r/-/blob/main/a",
    "cpe": "",
    "want": ""
   }

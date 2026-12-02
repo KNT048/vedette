@@ -29,8 +29,8 @@ type aggregator struct {
 	hostGap   time.Duration // between two requests to one registrable domain
 	recordGap time.Duration // between two requests for CVE records (one host, the CVE Program's repository)
 	workers   int           // registrable domains read at the same time
-	maxTime   time.Duration // for every fetch of the run; a page not reached by then keeps its items out of this run
-	// maintainer is the feed maintainer's own directory of submissions (maintainer/ on the submissions branch); "" when there is none
+	maxTime   time.Duration // for every fetch of the run; a page not reached by then keeps its claims out of this run
+	// maintainer is the feed maintainer's own directory of withdrawals (maintainer/ on the submissions branch); "" when there is none
 	maintainer string
 	// cnas reads the CVE Program's CNA list: which domains are a vendor's own (evidence.VendorRule); nil, or an error, and no page is
 	cnas func(ctx context.Context) (*feeds.CNAIndex, error)
@@ -56,17 +56,17 @@ type pageResult struct {
 	final string // the address read after redirects, "" when it is the address asked
 }
 
-// candidate is a submitted item whose quote this run checked (or that the reviewed feed already holds with the same page and quote).
+// candidate is a submitted claim whose quote this run checked (or that the reviewed feed already holds with the same page and quote).
 type candidate struct {
 	submitted
 	where    string // where the quote was checked: "page", "record", "feed" (the same page and quote are in the reviewed feed)
 	inCNA    bool   // a record quote found in the CNA's own text
 	namesCVE string // "yes" or "no": the page's text names the CVE; "" when the page was not read this run
-	vendor   string // how the page is the vendor's own domain (only worked out for not affected items); "" when it is not
+	vendor   string // how the page is the vendor's own domain; "" when it is not
 	final    string // the address the page was read from after redirects this run; "" when the address asked, or not read
 }
 
-// group is the candidates that state the same fact (groupKey).
+// group is the candidates that state the same fact (communityfeed.GroupKey).
 type group struct {
 	key          string
 	members      []candidate
@@ -79,34 +79,36 @@ type group struct {
 	withdrawn    bool // the maintainer withdrew the fact (held, withdrawnHeld)
 }
 
-// entry is one item as the summary lists it.
+// entry is one claim as the summary lists it.
 type entry struct {
-	item     communityfeed.FeedItem
+	claim    communityfeed.FeedClaim
 	why      string
 	vendor   string
 	namesCVE string
 	inFeed   bool
 	sent     string
+	both     bool // the product has affected and unaffected claims of the CVE (bothStatuses)
 }
 
 type change struct {
-	old, new communityfeed.FeedItem
+	old, new communityfeed.FeedClaim
 	what     string
 }
 
+// conflict is the claims held back on one point: the same bounds (or one page's default) stated both affected and unaffected.
 type conflict struct {
-	cve, product, line string
+	cve, product, what string
 	sides              []entry
 }
 
 type failedPage struct {
-	url   string
-	note  string
-	items int
+	url    string
+	note   string
+	claims int
 }
 
 type notFound struct {
-	item  submitted
+	claim submitted
 	where string
 }
 
@@ -115,7 +117,7 @@ type report struct {
 	subs           submissions
 	oldVersion     string
 	newVersion     string
-	feedItems      int
+	feedClaims     int
 	pagesRead      int
 	alreadyChecked int
 	failed         []failedPage
@@ -130,11 +132,11 @@ type report struct {
 	conflicts      []conflict
 	groups         int
 	withdrawals    []*withdrawal // every valid withdrawal of the maintainer's files, with what it did this run
-	withdrawn      []removal     // the reviewed items the withdrawals removed
+	withdrawn      []removal     // the reviewed claims the withdrawals removed
 }
 
 // aggregate reads the current feed at outPath (none yet, or "": an empty feed), the submissions under subsDir ("": none), the
-// maintainer's files, and returns the run's report and the new feed file, nil when the feed does not change.
+// maintainer's withdrawals, and returns the run's report and the new feed file, nil when the feed does not change.
 func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*report, []byte, error) {
 	old, err := readFeed(outPath)
 	if err != nil {
@@ -159,38 +161,35 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		}
 		subs.files += own.files
 		subs.badFiles += own.badFiles
-		subs.items = append(subs.items, own.items...)
 		subs.rejected = append(subs.rejected, own.rejected...)
 		subs.withdrawals = own.withdrawals
 	}
-	// the maintainer's withdrawals in force, decided from the items as read (not from this run's reading of pages)
-	active, read, badWithdrawals := inForce(subs.withdrawals, subs.items, a.now())
+	active, read, badWithdrawals := inForce(subs.withdrawals, a.now())
 	subs.rejected = append(subs.rejected, badWithdrawals...)
-	rep := &report{subs: subs, oldVersion: old.Version, feedItems: len(old.Items), withdrawals: read}
+	rep := &report{subs: subs, oldVersion: old.Version, feedClaims: len(old.Claims), withdrawals: read}
 	ctx, cancel := context.WithTimeout(ctx, a.maxTime)
 	defer cancel()
 
-	known := map[string]bool{} // page and quote of every reviewed item not withdrawn: checked when it entered the feed
-	for _, it := range old.Items {
-		if active[groupKey(it.Item)] == nil {
-			known[it.URL+"\x00"+it.Quote] = true
+	known := map[string]bool{} // page and quote of every reviewed claim not withdrawn: checked when it entered the feed
+	for _, c := range old.Claims {
+		if active[communityfeed.GroupKey(c.Fact)] == nil {
+			known[c.URL+"\x00"+c.Quote] = true
 		}
 	}
 	// how many boxes sent each fact (before any check): what is read first when the run cannot read everything
-	support := supportOf(subs.items)
-	// the CVE records first: of a quote that cites the record, of every fact that needs agreement (the pages the record references,
-	// the vendor's domains), and of every page read this run (a page the record references is read first)
+	support := supportOf(subs.claims)
+	// the CVE records first, of every claim: a quote that cites the record, the pages the record references (a page a receiving box
+	// can re-read is read first, and only boxes quoted on such pages count as the contributors published), the vendor's domains, and
+	// the record's last change (no claim may be newer)
 	recordNeed := map[string]int{}
-	for _, s := range subs.items {
-		if s.URL == communityfeed.RecordURL(s.CVE) || needsAgreement(s.Item) || !known[s.URL+"\x00"+s.Quote] {
-			recordNeed[s.CVE] = max(recordNeed[s.CVE], support[groupKey(s.Item)])
-		}
+	for _, s := range subs.claims {
+		recordNeed[s.CVE] = max(recordNeed[s.CVE], support[communityfeed.GroupKey(s.Fact)])
 	}
 	records := map[string]*evidence.Record{}
 	a.fetchRecords(ctx, byNeed(recordNeed, a.now().UTC().Format(time.DateOnly)), records, rep)
 	cnas := a.readCNAs(ctx, rep)
 
-	pages := a.fetchAll(ctx, a.pageQueue(subs.items, known, support, records, cnas), evidence.Slot, maxPagesPerDomain, a.hostGap)
+	pages := a.fetchAll(ctx, a.pageQueue(subs.claims, known, support, records, cnas), evidence.Slot, maxPagesPerDomain, a.hostGap)
 	for _, p := range pages {
 		if p.ok {
 			rep.pagesRead++
@@ -199,21 +198,19 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 
 	failed := map[string]*failedPage{}
 	var cands []candidate
-	for _, s := range subs.items {
+	for _, s := range subs.claims {
 		c := candidate{submitted: s}
 		switch {
-		case s.maintainer && s.QuoteCheck == communityfeed.QuotePerson: // the maintainer read it on a page no program reads
-			c.where = "person"
 		case s.URL == communityfeed.RecordURL(s.CVE):
 			rec := records[s.CVE]
 			if rec == nil {
-				rep.notFound = append(rep.notFound, notFound{item: s, where: "the CVE record could not be read"})
+				rep.notFound = append(rep.notFound, notFound{claim: s, where: "the CVE record could not be read"})
 				continue
 			}
 			found, inCNA := rec.QuoteInRecord(s.Quote)
 			c.where, c.inCNA = "record", inCNA
 			if !found {
-				rep.notFound = append(rep.notFound, notFound{item: s, where: "not in the CVE record's text"})
+				rep.notFound = append(rep.notFound, notFound{claim: s, where: "not in the CVE record's text"})
 				continue
 			}
 		case known[s.URL+"\x00"+s.Quote]:
@@ -227,11 +224,11 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 					f = &failedPage{url: s.URL, note: p.note}
 					failed[s.URL] = f
 				}
-				f.items++
+				f.claims++
 				continue
 			}
 			if !evidence.QuoteOnPage(s.Quote, p.text) {
-				rep.notFound = append(rep.notFound, notFound{item: s, where: "not on the page"})
+				rep.notFound = append(rep.notFound, notFound{claim: s, where: "not on the page"})
 				continue
 			}
 			c.where, c.namesCVE, c.final = "page", "no", p.final
@@ -248,13 +245,14 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	groups := groupCandidates(cands)
 	rep.groups = len(groups)
 	for _, g := range groups {
-		decide(g, records, cnas)
+		decide(g, records, cnas, a.now())
 	}
-	// the maintainer's withdrawals first: a withdrawn item conflicts with nothing (its correction may state the opposite verdict)
+	// the maintainer's withdrawals first: a withdrawn fact conflicts with nothing (its correction may state the opposite status)
 	holdWithdrawn(groups, active)
-	reviewed := withdrawFromFeed(old.Items, active, rep)
+	reviewed := withdrawFromFeed(old.Claims, active, rep)
 	markConflicts(groups, reviewed, rep)
-	items := merge(reviewed, groups, rep)
+	claims := merge(reviewed, groups, rep)
+	markBoth(rep, groups, reviewed)
 
 	if len(rep.added) == 0 && len(rep.updated) == 0 && len(rep.withdrawn) == 0 {
 		rep.newVersion = old.Version
@@ -266,7 +264,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	}
 	rep.newVersion = version
 	out, err := encodeFeed(communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: version,
-		Published: a.now().UTC().Format(time.RFC3339), Items: items})
+		Published: a.now().UTC().Format(time.RFC3339), Claims: claims})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -274,7 +272,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 }
 
 // readFeed reads the reviewed feed; a missing file is an empty feed. A feed this aggregator cannot read whole is an error: it never
-// writes over reviewed items it would drop.
+// writes over reviewed claims it would drop.
 func readFeed(path string) (communityfeed.Feed, error) {
 	if path == "" {
 		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil
@@ -291,7 +289,7 @@ func readFeed(path string) (communityfeed.Feed, error) {
 		return communityfeed.Feed{}, fmt.Errorf("the current feed: %w", err)
 	}
 	if dropped > 0 {
-		return communityfeed.Feed{}, fmt.Errorf("the current feed has %d items that do not validate: fix them by hand first", dropped)
+		return communityfeed.Feed{}, fmt.Errorf("the current feed has %d claims that do not validate: fix them by hand first", dropped)
 	}
 	return f, nil
 }
@@ -385,10 +383,10 @@ func (a *aggregator) fetchRecords(ctx context.Context, cves []string, records ma
 
 // supportOf is, per fact (groupKey), how many distinct boxes sent it before any check, at most rankIDs: it only orders the reading,
 // and senders choose how many ids they use (acceptance counts every id, distinctContributors).
-func supportOf(items []submitted) map[string]int {
+func supportOf(claims []submitted) map[string]int {
 	byKey := map[string][]candidate{}
-	for _, s := range items {
-		k := groupKey(s.Item)
+	for _, s := range claims {
+		k := communityfeed.GroupKey(s.Fact)
 		byKey[k] = append(byKey[k], candidate{submitted: s})
 	}
 	out := make(map[string]int, len(byKey))
@@ -421,7 +419,7 @@ func dayTurn(day, key string) uint64 {
 // vendor's own domain, then the pages of facts more boxes sent; ties in an order that turns with the
 // day, so a domain with more pages than its cap has every page read over a few runs. A page whose quote the reviewed feed already
 // holds, and the CVE record itself, are not read.
-func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support map[string]int, records map[string]*evidence.Record,
+func (a *aggregator) pageQueue(claims []submitted, known map[string]bool, support map[string]int, records map[string]*evidence.Record,
 	cnas *feeds.CNAIndex) []string {
 	type rank struct {
 		tier, support int
@@ -429,8 +427,8 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 	}
 	ranks := map[string]rank{}
 	day := a.now().UTC().Format(time.DateOnly)
-	for _, s := range items {
-		if s.URL == communityfeed.RecordURL(s.CVE) || known[s.URL+"\x00"+s.Quote] || s.maintainer && s.QuoteCheck == communityfeed.QuotePerson {
+	for _, s := range claims {
+		if s.URL == communityfeed.RecordURL(s.CVE) || known[s.URL+"\x00"+s.Quote] {
 			continue
 		}
 		r, seen := ranks[s.URL]
@@ -441,7 +439,7 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 		if evidence.Rereadable(s.URL, rec, evidence.OwnRecord(s.Product, rec, cnas)) || evidence.VendorRule(s.URL, s.Product, rec, cnas) != "" {
 			r.tier = 0
 		}
-		r.support = max(r.support, support[groupKey(s.Item)])
+		r.support = max(r.support, support[communityfeed.GroupKey(s.Fact)])
 		ranks[s.URL] = r
 	}
 	urls := slices.Sorted(maps.Keys(ranks))
@@ -452,40 +450,10 @@ func (a *aggregator) pageQueue(items []submitted, known map[string]bool, support
 	return urls
 }
 
-// groupKey is the fact an item states, as a receiving box applies it. An affected or fixed item that applies by its ranges speaks for
-// every version through those ranges, whatever release line its sender had: the line is not part of the fact. An item that applies
-// to its line (and every not affected item: a box never reads a not affected item's ranges) states the verdict and scope of that
-// line, read by its line rule. Bounds are compared as written, with their scheme: Validate admits only their canonical form in the
-// item's scheme (communityfeed.CanonicalVersion), so two boxes that read the same page write the same bounds. The scope note, the
-// reason, the page, the quote, the model and the dates describe the evidence, not the fact.
-func groupKey(it communityfeed.Item) string {
-	parts := []string{it.CVE, it.Product.CPE, it.Product.Purl, it.Verdict, it.Basis, it.Scheme} // bounds are canonical in their scheme
-	if it.AppliesTo == communityfeed.AppliesRanges && it.Verdict != communityfeed.VerdictNotAffected {
-		rs := make([]string, 0, len(it.Ranges))
-		for _, r := range it.Ranges {
-			rs = append(rs, r.Introduced+"/"+r.Fixed+"/"+r.LastAffected)
-		}
-		slices.Sort(rs)
-		parts = append(parts, "ranges", strings.Join(slices.Compact(rs), ","))
-	} else {
-		parts = append(parts, "line", strings.ToLower(it.Line), strconv.Itoa(it.LineRule), it.Scope.FixedIn, it.Scope.Introduced,
-			it.Scope.LastAffected)
-	}
-	return strings.Join(parts, "\x1f")
-}
-
-// levelKey is a product's release line on which two facts with opposite verdicts conflict ("" for an item with no line).
-func levelKey(it communityfeed.Item) string {
-	if it.Line == "" {
-		return ""
-	}
-	return strings.Join([]string{it.CVE, it.Product.CPE, it.Product.Purl, strings.ToLower(it.Line), strconv.Itoa(it.LineRule)}, "\x1f")
-}
-
 func groupCandidates(cands []candidate) []*group {
 	byKey := map[string]*group{}
 	for _, c := range cands {
-		k := groupKey(c.Item)
+		k := communityfeed.GroupKey(c.Fact)
 		g := byKey[k]
 		if g == nil {
 			g = &group{key: k}
@@ -521,56 +489,74 @@ func distinctContributors(members []candidate) int {
 	return n
 }
 
-// best is the item a group publishes: the reading of the newest record, then of the newest page, then the newest research, then
-// the first by its encoding (so the choice never depends on the order of the files).
+// best is the evidence a group publishes: a quote on the vendor's own site first, then the page and quote the most boxes sent, then
+// the reading of the newest record, then the newest research, then the first by its encoding (so the choice never depends on the
+// order of the files).
 func best(members []candidate) candidate {
+	boxes := map[string]map[string]bool{} // page and quote -> the contributors that sent them
+	for _, m := range members {
+		k := m.URL + "\x00" + m.Quote
+		if boxes[k] == nil {
+			boxes[k] = map[string]bool{}
+		}
+		boxes[k][m.month+"\x00"+m.contributor] = true
+	}
+	vendorFirst := func(c candidate) int {
+		if c.vendor != "" {
+			return 0
+		}
+		return 1
+	}
 	return slices.MinFunc(members, func(a, b candidate) int {
 		return cmp.Or(
+			cmp.Compare(vendorFirst(a), vendorFirst(b)),
+			cmp.Compare(len(boxes[b.URL+"\x00"+b.Quote]), len(boxes[a.URL+"\x00"+a.Quote])),
 			cmp.Compare(b.RecordModified, a.RecordModified), // the layout sorts as text
-			cmp.Compare(b.PageFetched, a.PageFetched),
 			cmp.Compare(b.ResearchedAt, a.ResearchedAt),
-			bytes.Compare(canonical(feedItem(a.Item, 1)), canonical(feedItem(b.Item, 1))),
+			bytes.Compare(canonical(feedClaim(a.Claim, 1)), canonical(feedClaim(b.Claim, 1))),
 		)
 	})
 }
 
-// needsAgreement says a reading makes some version not affected on a receiving box: a not affected reading; an affected or fixed
-// reading that applies by its ranges (a box reads each range as "fixed in", so a version past its end on the same train is not
-// affected); a fixed reading of a line (past its fix the line is not affected). Only an affected reading of a line makes none.
-func needsAgreement(it communityfeed.Item) bool {
-	return it.Verdict == communityfeed.VerdictNotAffected || it.AppliesTo == communityfeed.AppliesRanges || it.Verdict == communityfeed.VerdictFixed
+// needsAgreement says a fact makes some version not affected on a receiving box, or speaks for versions its page lists no range for:
+// an unaffected range, or a default (either status). Only an affected range needs no more than its own checked quote: a receiving box
+// opens a finding inside it, and reads a version past its end as not affected only with two boxes or the vendor's page it read itself.
+func needsAgreement(f communityfeed.Fact) bool {
+	return f.Status == communityfeed.StatusUnaffected || f.Scope == communityfeed.ScopeDefault
 }
 
-// decide accepts or holds a group. A group with an item from the maintainer's own files is accepted with that item. A reading that makes no version not affected needs one checked quote. One that does
-// (needsAgreement) needs two distinct boxes that agree on pages a receiving box can re-read and no sender can write on (the CVE
-// record, or a rereadable page: an id costs nothing, so the page must not be the sender's to write), or a checked quote on the vendor's own
-// domain (evidence.VendorRule: a domain the CNA list gives for the product's vendor or the record's CNA, cnas; nil, and no page is)
-// read this run on a page that names the CVE; that item is then the one published.
-func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex) {
-	g.sent = sentOf(g.members)
-	// the feed's maintainer reviews every change anyway: an item from their own files, checked on its page (or read there by eye),
-	// is accepted as theirs
-	var own []candidate
-	for _, m := range g.members {
-		if m.maintainer {
-			own = append(own, m)
-		}
-	}
-	if len(own) > 0 {
-		g.rep = best(own)
-		g.accepted = "the feed's maintainer, quote checked on the page"
-		if g.rep.where == "person" {
-			g.accepted = "the feed's maintainer, quote read on the page by eye"
-		}
-		return
-	}
-	if !needsAgreement(g.rep.Item) {
-		g.accepted = "a checked quote"
-		g.sent = ""
-		return
-	}
+// decide accepts or holds a group. An affected range needs one checked quote. An unaffected range needs two distinct boxes that agree
+// on pages a receiving box can re-read and no sender can write on (the CVE record, or a rereadable page: an id costs nothing, so the
+// page must not be the sender's to write), or a checked quote on the vendor's own domain (evidence.VendorRule: a domain the CNA list
+// gives for the product's vendor or the record's CNA, cnas; nil, and no page is) read this run on a page that names the CVE. A default
+// (either status) speaks for every version its page lists no range for: it needs the vendor's own page (contributor ids are cheap). A
+// quote on the vendor's page is the one published.
+//
+// A claim read from a record newer than the CVE record's own last change (record_modified after its dateUpdated; after the next day
+// when the record was not read or states none) is left out: its date would win the published evidence and pass every box's check of
+// a stale claim. The contributors published are the distinct boxes whose quote is on a page no sender writes (the CVE record, a
+// rereadable page, the vendor's own page): ids cost nothing on a sender's own page, and a receiving box reads two contributors as two
+// boxes (at least one, the claim's own). The evidence published is one of those boxes' whenever there is one, never a page a sender
+// wrote beside them.
+func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex, now time.Time) {
 	rec := records[g.rep.CVE]
-	var vendor, counted []candidate
+	latest, why := now.UTC().Add(24*time.Hour), "its record_modified is after the next day"
+	if rec != nil {
+		if t, ok := rec.Updated(); ok {
+			latest, why = t, "its record_modified is after the CVE record's last change"
+		}
+	}
+	dated := slices.DeleteFunc(slices.Clone(g.members), func(m candidate) bool {
+		at, ok := communityfeed.ParseRecordTime(m.RecordModified)
+		return !ok || at.After(latest)
+	})
+	if len(dated) == 0 {
+		g.held, g.sent, g.contributors = why, sentOf(g.members), 1
+		return
+	}
+	g.members = dated
+	g.sent = sentOf(g.members)
+	var vendor, counted, trusted []candidate
 	for i := range g.members {
 		m := &g.members[i]
 		switch {
@@ -586,25 +572,38 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex)
 			vendor = append(vendor, *m)
 		}
 		own := evidence.OwnRecord(m.Product, rec, cnas)
-		if m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own)) {
+		rereadable := m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own))
+		if rereadable {
 			counted = append(counted, *m)
 		}
-	}
-	switch n := distinctContributors(counted); {
-	case n >= 2:
-		g.accepted = fmt.Sprintf("%d boxes agree on pages the CVE record references", n)
-		g.rep = best(counted)
-		if len(vendor) > 0 {
-			g.rep = best(vendor)
+		if rereadable || m.vendor != "" {
+			trusted = append(trusted, *m)
 		}
+	}
+	// the evidence published is a trusted member's whenever there is one (the vendor's page first): a receiving box reads the
+	// contributors as boxes on that evidence, and cannot re-read a page a sender wrote
+	g.contributors = max(1, distinctContributors(trusted))
+	g.rep = best(g.members)
+	if len(trusted) > 0 {
+		g.rep = best(trusted)
+	}
+	f := g.rep.Fact
+	switch n := distinctContributors(counted); {
+	case !needsAgreement(f):
+		g.accepted, g.sent = "a checked quote", ""
 	case len(vendor) > 0:
 		g.rep = best(vendor)
 		g.accepted = "a checked quote on " + g.rep.vendor
+	case f.Scope == communityfeed.ScopeDefault && rec == nil:
+		g.held = "a default needs a checked quote on the vendor's own page; the CVE record was not read this run"
+	case f.Scope == communityfeed.ScopeDefault:
+		g.held = "a default needs a checked quote on the vendor's own page naming the CVE"
+	case n >= 2:
+		g.accepted = fmt.Sprintf("%d boxes agree on pages the CVE record references", n)
+		g.rep = best(counted)
 	case rec == nil:
-		g.rep = best(g.members)
 		g.held = "needs two boxes on pages the CVE record references, or the vendor's page; the CVE record was not read this run"
 	default:
-		g.rep = best(g.members)
 		g.held = "needs two boxes on pages the CVE record references, or a checked quote on the vendor's own page naming the CVE"
 	}
 }
@@ -635,25 +634,33 @@ func sentOf(members []candidate) string {
 	return when + ", identical copies: no"
 }
 
-func isNegative(verdict string) bool { return verdict == communityfeed.VerdictNotAffected }
+// conflictKey is the point on which two claims with opposite statuses conflict: the same bounds of a range, or the default of one
+// page (a page's default speaks only beside that page's own ranges, so two pages may state two defaults).
+func conflictKey(c communityfeed.Claim) string {
+	parts := []string{c.CVE, c.Product.CPE, c.Product.Purl, c.Scheme, c.Scope}
+	if c.Scope == communityfeed.ScopeDefault {
+		parts = append(parts, c.URL)
+	} else {
+		parts = append(parts, c.Introduced, c.Fixed, c.LastAffected)
+	}
+	return strings.Join(parts, "\x1f")
+}
 
-// markConflicts holds every group on a release line where the submissions or the reviewed feed state opposite verdicts (not affected
-// against affected or fixed) and lists them. The reviewed items stay as they are.
-func markConflicts(groups []*group, feed []communityfeed.FeedItem, rep *report) {
+// markConflicts holds every group with a claim on a point (conflictKey) that the submissions or the reviewed feed state both affected
+// and unaffected, and lists them. The reviewed claims stay as they are. No overlap of two ranges is computed: a receiving box
+// judges the ranges of a product together.
+func markConflicts(groups []*group, feed []communityfeed.FeedClaim, rep *report) {
 	type side struct{ neg, pos bool }
-	levels := map[string]*side{}
-	note := func(it communityfeed.Item) {
-		k := levelKey(it)
-		if k == "" {
-			return
+	points := map[string]*side{}
+	note := func(c communityfeed.Claim) {
+		k := conflictKey(c)
+		if points[k] == nil {
+			points[k] = &side{}
 		}
-		if levels[k] == nil {
-			levels[k] = &side{}
-		}
-		if isNegative(it.Verdict) {
-			levels[k].neg = true
+		if c.Status == communityfeed.StatusUnaffected {
+			points[k].neg = true
 		} else {
-			levels[k].pos = true
+			points[k].pos = true
 		}
 	}
 	for _, g := range groups {
@@ -661,20 +668,23 @@ func markConflicts(groups []*group, feed []communityfeed.FeedItem, rep *report) 
 			continue
 		}
 		for _, m := range g.members {
-			note(m.Item)
+			note(m.Claim)
 		}
 	}
-	for _, it := range feed {
-		note(it.Item)
+	for _, c := range feed {
+		note(c.Claim)
 	}
-	byLevel := map[string]*conflict{}
-	add := func(k string, it communityfeed.Item, e entry) {
-		c := byLevel[k]
-		if c == nil {
-			c = &conflict{cve: it.CVE, product: productName(it.Product), line: it.Line}
-			byLevel[k] = c
+	byPoint := map[string]*conflict{}
+	add := func(k string, c communityfeed.Claim, e entry) {
+		x := byPoint[k]
+		if x == nil {
+			x = &conflict{cve: c.CVE, product: productName(c.Product), what: claimText(c.Fact)}
+			if c.Scope == communityfeed.ScopeDefault {
+				x.what += " of " + strings.TrimPrefix(c.URL, "https://")
+			}
+			byPoint[k] = x
 		}
-		c.sides = append(c.sides, e)
+		x.sides = append(x.sides, e)
 	}
 	for _, g := range groups {
 		if g.withdrawn {
@@ -682,40 +692,75 @@ func markConflicts(groups []*group, feed []communityfeed.FeedItem, rep *report) 
 		}
 		seen := map[string]bool{}
 		for _, m := range g.members {
-			k := levelKey(m.Item)
-			if s := levels[k]; s != nil && s.neg && s.pos && !seen[k] {
+			k := conflictKey(m.Claim)
+			if s := points[k]; s != nil && s.neg && s.pos && !seen[k] {
 				seen[k] = true
 				g.conflict = true
-				add(k, m.Item, entry{item: feedItem(m.Item, g.contributors), why: "submitted"})
+				add(k, m.Claim, entry{claim: feedClaim(m.Claim, g.contributors), why: "submitted"})
 			}
 		}
 	}
-	for _, it := range feed {
-		k := levelKey(it.Item)
-		if s := levels[k]; s != nil && s.neg && s.pos && byLevel[k] != nil {
-			add(k, it.Item, entry{item: it, why: "in the reviewed feed", inFeed: true})
+	for _, c := range feed {
+		k := conflictKey(c.Claim)
+		if s := points[k]; s != nil && s.neg && s.pos && byPoint[k] != nil {
+			add(k, c.Claim, entry{claim: c, why: "in the reviewed feed", inFeed: true})
 		}
 	}
-	for _, k := range slices.Sorted(maps.Keys(byLevel)) {
-		rep.conflicts = append(rep.conflicts, *byLevel[k])
+	for _, k := range slices.Sorted(maps.Keys(byPoint)) {
+		rep.conflicts = append(rep.conflicts, *byPoint[k])
 	}
 }
 
-// merge applies the accepted groups to the reviewed items (without those the maintainer withdrew, withdrawFromFeed). Policy: a
-// reviewed item is never removed or replaced by a submission; a group with the same fact raises its contributors (never lowers them)
-// and, when it read a newer CVE record, replaces its evidence. A reviewed item no submission repeats stays as it is: only a
-// withdrawal in the maintainer's own files removes one (WithdrawalSchema). A group whose fact is withdrawn is left out.
-func merge(feed []communityfeed.FeedItem, groups []*group, rep *report) []communityfeed.FeedItem {
-	items := make([]communityfeed.FeedItem, len(feed))
-	byKey := map[string]int{}
-	for i, it := range feed {
-		items[i] = normalise(it)
-		if _, dup := byKey[groupKey(it.Item)]; !dup {
-			byKey[groupKey(it.Item)] = i
+// markBoth flags the summary's new and held claims of a product that has both affected and unaffected claims of the CVE among the
+// submissions (withdrawn facts aside) and the reviewed feed: not a conflict (two ranges, or a range and a default, may well both be
+// true), but what a reviewer looks at together.
+func markBoth(rep *report, groups []*group, feed []communityfeed.FeedClaim) {
+	type side struct{ neg, pos bool }
+	products := map[string]*side{}
+	note := func(f communityfeed.Fact) {
+		k := f.CVE + "\x1f" + f.Product.CPE + "\x1f" + f.Product.Purl
+		if products[k] == nil {
+			products[k] = &side{}
+		}
+		if f.Status == communityfeed.StatusUnaffected {
+			products[k].neg = true
+		} else {
+			products[k].pos = true
 		}
 	}
 	for _, g := range groups {
-		e := entry{item: feedItem(g.rep.Item, g.contributors), why: cmp.Or(g.accepted, g.held), vendor: g.rep.vendor, namesCVE: g.rep.namesCVE,
+		if !g.withdrawn {
+			note(g.rep.Fact)
+		}
+	}
+	for _, c := range feed {
+		note(c.Fact)
+	}
+	both := func(f communityfeed.Fact) bool {
+		s := products[f.CVE+"\x1f"+f.Product.CPE+"\x1f"+f.Product.Purl]
+		return s != nil && s.neg && s.pos
+	}
+	for _, list := range [][]entry{rep.added, rep.held} {
+		for i := range list {
+			list[i].both = both(list[i].claim.Fact)
+		}
+	}
+}
+
+// merge applies the accepted groups to the reviewed claims (without those the maintainer withdrew, withdrawFromFeed). Policy: a
+// reviewed claim is never removed or replaced by a submission; a group with the same fact raises its contributors (never lowers them)
+// and, when it read a newer CVE record, replaces its evidence. A reviewed claim no submission repeats stays as it is: only a
+// withdrawal in the maintainer's own files removes one (WithdrawalSchema). A group whose fact is withdrawn is left out.
+func merge(feed []communityfeed.FeedClaim, groups []*group, rep *report) []communityfeed.FeedClaim {
+	claims := slices.Clone(feed)
+	byKey := map[string]int{}
+	for i, c := range feed {
+		if _, dup := byKey[communityfeed.GroupKey(c.Fact)]; !dup {
+			byKey[communityfeed.GroupKey(c.Fact)] = i
+		}
+	}
+	for _, g := range groups {
+		e := entry{claim: feedClaim(g.rep.Claim, g.contributors), why: cmp.Or(g.accepted, g.held), vendor: g.rep.vendor, namesCVE: g.rep.namesCVE,
 			sent: g.sent}
 		switch {
 		case g.conflict, g.withdrawn:
@@ -728,55 +773,65 @@ func merge(feed []communityfeed.FeedItem, groups []*group, rep *report) []commun
 		}
 		i, ok := byKey[g.key]
 		if !ok {
-			items = append(items, e.item)
+			claims = append(claims, e.claim)
 			rep.added = append(rep.added, e)
 			continue
 		}
-		upd, what := items[i], []string{}
+		upd, what := claims[i], []string{}
 		if g.rep.RecordModified > upd.RecordModified {
-			upd.Item = normalise(e.item).Item
+			upd.Claim = e.claim.Claim
 			what = append(what, "evidence of a newer CVE record")
 		}
 		if g.contributors > upd.Contributors {
 			what = append(what, fmt.Sprintf("contributors %d to %d", upd.Contributors, g.contributors))
 			upd.Contributors = g.contributors
 		}
-		if len(what) > 0 && !bytes.Equal(canonical(upd), canonical(items[i])) {
-			rep.updated = append(rep.updated, change{old: items[i], new: upd, what: strings.Join(what, ", ")})
-			items[i] = upd
+		if len(what) > 0 && !bytes.Equal(canonical(upd), canonical(claims[i])) {
+			rep.updated = append(rep.updated, change{old: claims[i], new: upd, what: strings.Join(what, ", ")})
+			claims[i] = upd
 		}
 	}
-	slices.SortFunc(items, compareItems)
-	return items
+	slices.SortFunc(claims, compareClaims)
+	return claims
 }
 
-func feedItem(it communityfeed.Item, contributors int) communityfeed.FeedItem {
-	return normalise(communityfeed.FeedItem{Item: it, Contributors: contributors})
+func feedClaim(c communityfeed.Claim, contributors int) communityfeed.FeedClaim {
+	return communityfeed.FeedClaim{Claim: c, Contributors: contributors}
 }
 
-// normalise writes an item's empty ranges as [] (the box's encoder may write null).
-func normalise(it communityfeed.FeedItem) communityfeed.FeedItem {
-	if it.Ranges == nil {
-		it.Ranges = []communityfeed.Range{}
-	}
-	return it
-}
-
-func canonical(it communityfeed.FeedItem) []byte {
-	b, _ := json.Marshal(normalise(it))
+func canonical(c communityfeed.FeedClaim) []byte {
+	b, _ := json.Marshal(c)
 	return b
 }
 
-func compareItems(a, b communityfeed.FeedItem) int {
+// compareClaims orders the feed: by CVE, then product, then the fact, then the encoding.
+func compareClaims(a, b communityfeed.FeedClaim) int {
 	return cmp.Or(
 		cmp.Compare(a.CVE, b.CVE),
 		cmp.Compare(a.Product.CPE, b.Product.CPE),
 		cmp.Compare(a.Product.Purl, b.Product.Purl),
-		cmp.Compare(strings.ToLower(a.Line), strings.ToLower(b.Line)),
-		cmp.Compare(a.Verdict, b.Verdict),
-		cmp.Compare(a.AppliesTo, b.AppliesTo),
+		cmp.Compare(communityfeed.GroupKey(a.Fact), communityfeed.GroupKey(b.Fact)),
 		bytes.Compare(canonical(a), canonical(b)),
 	)
+}
+
+// claimText is a fact as the summary says it: "affected range 2.55 to before 2.55.3", "unaffected default".
+func claimText(f communityfeed.Fact) string {
+	if f.Scope == communityfeed.ScopeDefault {
+		return f.Status + " default"
+	}
+	out := f.Status + " range " + f.Introduced
+	switch {
+	case f.Fixed != "":
+		out += " to before " + f.Fixed
+	case f.LastAffected == f.Introduced:
+		out = f.Status + " release " + f.Introduced
+	case f.LastAffected != "":
+		out += " to " + f.LastAffected
+	default:
+		out += " and later"
+	}
+	return out
 }
 
 func productName(p communityfeed.Product) string {
@@ -807,10 +862,10 @@ func nextVersion(cur string, now time.Time) (string, error) {
 	return "", fmt.Errorf("no version newer than the current %q can be made: set the version by hand", cur)
 }
 
-// encodeFeed writes the feed file: indented, items sorted, a final newline; it must read back whole.
+// encodeFeed writes the feed file: indented, claims sorted, a final newline; it must read back whole.
 func encodeFeed(f communityfeed.Feed) ([]byte, error) {
-	if len(f.Items) > communityfeed.MaxFeedItems {
-		return nil, fmt.Errorf("the feed would have %d items, more than a box reads (%d)", len(f.Items), communityfeed.MaxFeedItems)
+	if len(f.Claims) > communityfeed.MaxFeedClaims {
+		return nil, fmt.Errorf("the feed would have %d claims, more than a box reads (%d)", len(f.Claims), communityfeed.MaxFeedClaims)
 	}
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
@@ -821,8 +876,8 @@ func encodeFeed(f communityfeed.Feed) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the new feed does not read back: %w", err)
 	}
-	if dropped > 0 || len(back.Items) != len(f.Items) {
-		return nil, fmt.Errorf("the new feed does not read back whole: %d items dropped", dropped)
+	if dropped > 0 || len(back.Claims) != len(f.Claims) {
+		return nil, fmt.Errorf("the new feed does not read back whole: %d claims dropped", dropped)
 	}
 	return b, nil
 }

@@ -11,11 +11,12 @@ import (
 	"github.com/knt048/vedette/modules/findings"
 )
 
-// The shared vectors of the feed repository pin the relay and the aggregator together: every item gets the relay's verdict (expect),
-// including the ones where encoding/json alone knowingly differs (go_expect: a key in another letter case).
-func TestDecodeItem_SharedVectors(t *testing.T) {
+// The shared vectors of the feed repository pin the relay and the aggregator together: every claim gets the relay's verdict (expect),
+// including the ones where encoding/json alone knowingly differs (go_expect: a key in another letter case), and the aggregator's where
+// it is stricter than the relay (aggregator_expect: a scheme it knows, bounds in canonical form, bounds the quote names).
+func TestDecodeClaim_SharedVectors(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("testdata", "item-vectors.json"))
+	data, err := os.ReadFile(filepath.Join("testdata", "claim-vectors.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +27,7 @@ func TestDecodeItem_SharedVectors(t *testing.T) {
 			Reason           string          `json:"reason"`
 			AggregatorExpect string          `json:"aggregator_expect"`
 			AggregatorReason string          `json:"aggregator_reason"`
-			Item             json.RawMessage `json:"item"`
+			Claim            json.RawMessage `json:"claim"`
 		} `json:"vectors"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
@@ -36,9 +37,9 @@ func TestDecodeItem_SharedVectors(t *testing.T) {
 		t.Fatalf("only %d vectors", len(file.Vectors))
 	}
 	for _, v := range file.Vectors {
-		_, err := decodeItem(v.Item, false)
+		_, err := decodeClaim(v.Claim)
 		expect, reason := v.Expect, v.Reason
-		if v.AggregatorExpect != "" { // the aggregator is stricter than the relay: a scheme it knows, bounds in canonical form
+		if v.AggregatorExpect != "" {
 			expect, reason = v.AggregatorExpect, v.AggregatorReason
 		}
 		checkVerdict(t, v.Name, expect, reason, err)
@@ -57,22 +58,37 @@ func checkVerdict(t *testing.T, name, expect, reason string, err error) {
 	}
 }
 
-// A quote a person checked is the maintainer's alone: refused from a box's submission (as the relay refuses it), read from the
-// maintainer's own files.
-func TestDecodeItem_PersonOnlyFromTheMaintainer(t *testing.T) {
+// Every bound of a claim is named by its quote (communityfeed.NamesBound), from the vectors: the real cases a box met (Java's three
+// trains, Junos's lines and models, Git's list of fixes, an edition written as a bound, a severity score).
+func TestNamesBound_Vectors(t *testing.T) {
 	t.Parallel()
-	it := testItem()
-	it.QuoteCheck = communityfeed.QuotePerson
-	raw := json.RawMessage(itemJSON(t, it))
-	if _, err := decodeItem(raw, false); err == nil || err.Error() != "quote_check" {
-		t.Errorf("from a box: %v, want quote_check", err)
+	data, err := os.ReadFile(filepath.Join("testdata", "names-bound-vectors.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := decodeItem(raw, true); err != nil {
-		t.Errorf("from the maintainer: %v", err)
+	var file struct {
+		Vectors []struct {
+			Name         string `json:"name"`
+			Scheme       string `json:"scheme"`
+			Quote        string `json:"quote"`
+			Introduced   string `json:"introduced"`
+			Fixed        string `json:"fixed"`
+			LastAffected string `json:"last_affected"`
+			Named        bool   `json:"named"`
+		} `json:"vectors"`
 	}
-	it.Basis = "guess"
-	if _, err := decodeItem(json.RawMessage(itemJSON(t, it)), false); err == nil || err.Error() != "basis" {
-		t.Errorf("an earlier failing field: %v, want basis", err) // the relay reports the first field that fails
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Vectors) < 20 {
+		t.Fatalf("only %d vectors", len(file.Vectors))
+	}
+	for _, v := range file.Vectors {
+		c := testItem()
+		c.Status, c.Scheme, c.Quote, c.Introduced, c.Fixed, c.LastAffected = communityfeed.StatusAffected, v.Scheme, v.Quote, v.Introduced, v.Fixed, v.LastAffected
+		if got := communityfeed.NamesBound(c); got != v.Named {
+			t.Errorf("%s: named %v, want %v", v.Name, got, v.Named)
+		}
 	}
 }
 
@@ -81,21 +97,26 @@ func TestReadSubmissions_StrictAndNeverFatal(t *testing.T) {
 	dir := t.TempDir()
 	good := itemJSON(t, testItem())
 	wrongCase := strings.Replace(good, `"cve":`, `"CVE":`, 1)
-	unknown := strings.Replace(good, `"line":`, `"hostname":"pc-01","line":`, 1)
-	twice := strings.Replace(good, `"line":"5.3"`, `"line":"5.3","line":"5.4"`, 1)
+	unknown := strings.Replace(good, `"scheme":`, `"hostname":"pc-01","scheme":`, 1)
+	twice := strings.Replace(good, `"scope":"range"`, `"scope":"range","scope":"default"`, 1)
+	line := strings.Replace(good, `"scheme":`, `"line":"5.3","scheme":`, 1)
+	unnamed := strings.Replace(good, `"introduced":"4.3p30"`, `"introduced":"4.3p31"`, 1)
+	head := `{"schema":"vedette.research.v2","contributor":"` + contribA + `","box_version":"0.1.12",`
 	files := map[string]string{
-		"2026/11/28/ok.json":            submissionJSON(contribA, good, wrongCase, unknown, twice),
-		"2026/11/28/top-unknown.json":   `{"schema":"vedette.research.v1","contributor":"` + contribA + `","box_version":"0.1.12","items":[` + good + `],"ip":"10.0.0.1"}`,
-		"2026/11/28/top-case.json":      `{"Schema":"vedette.research.v1","contributor":"` + contribA + `","box_version":"0.1.12","items":[` + good + `]}`,
-		"2026/11/28/trailing.json":      submissionJSON(contribA, good) + `{}`,
-		"2026/11/28/not-json.json":      `{"schema":`,
-		"2026/11/28/bad-contrib.json":   submissionJSON("c-NOTVALID", good),
-		"2026/11/28/huge.json":          submissionJSON(contribA, good) + strings.Repeat(" ", maxSubmissionFile),
-		"2026/11/28/deep.json":          strings.Repeat("[", 100) + strings.Repeat("]", 100),
-		"2026/11/28/ignored.txt":        "not a submission",
-		"2026/11/28/schema-other.json":  strings.Replace(submissionJSON(contribA, good), "vedette.research.v1", "vedette.research.v2", 1),
-		"2026/11/28/items-object.json":  `{"schema":"vedette.research.v1","contributor":"` + contribA + `","box_version":"0.1.12","items":{"a":1}}`,
-		"2026/11/28/item-array-in.json": submissionJSON(contribA, `[1,2]`),
+		"2026/11/28/ok.json":             submissionJSON(contribA, good, wrongCase, unknown, twice, line, unnamed),
+		"2026/11/28/top-unknown.json":    head + `"claims":[` + good + `],"ip":"10.0.0.1"}`,
+		"2026/11/28/top-case.json":       `{"schema":"vedette.research.v2","Contributor":"` + contribA + `","box_version":"0.1.12","claims":[` + good + `]}`,
+		"2026/11/28/trailing.json":       submissionJSON(contribA, good) + `{}`,
+		"2026/11/28/not-json.json":       `{"schema":`,
+		"2026/11/28/bad-contrib.json":    submissionJSON("c-NOTVALID", good),
+		"2026/11/28/huge.json":           submissionJSON(contribA, good) + strings.Repeat(" ", maxSubmissionFile),
+		"2026/11/28/deep.json":           strings.Repeat("[", 100) + strings.Repeat("]", 100),
+		"2026/11/28/ignored.txt":         "not a submission",
+		"2026/11/28/schema-v1.json":      `{"schema":"vedette.research.v1","contributor":"` + contribA + `","box_version":"0.1.12","items":[]}`,
+		"2026/11/28/claims-object.json":  head + `"claims":{"a":1}}`,
+		"2026/11/28/claim-array-in.json": submissionJSON(contribA, `[1,2]`),
+		"2026/11/28/questions.json":      head + `"claims":[` + good + `],"questions":[]}`,
+		"2026/11/28/none.json":           head + `"claims":[]}`,
 	}
 	for name, body := range files {
 		writeText(t, filepath.Join(dir, name), body)
@@ -104,81 +125,58 @@ func TestReadSubmissions_StrictAndNeverFatal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if subs.files != 11 {
-		t.Errorf("files = %d, want 11 (the .txt is not read)", subs.files)
+	if subs.files != 13 {
+		t.Errorf("files = %d, want 13 (the .txt is not read)", subs.files)
 	}
-	if len(subs.items) != 1 || subs.items[0].month != "2026-11" || subs.items[0].contributor != contribA {
-		t.Fatalf("items = %+v, want the one good item of ok.json; rejected %+v", subs.items, subs.rejected)
+	if len(subs.claims) != 1 || subs.claims[0].month != "2026-11" || subs.claims[0].contributor != contribA {
+		t.Fatalf("claims = %+v, want the one good claim of ok.json; rejected %+v", subs.claims, subs.rejected)
 	}
 	reasons := map[string]string{}
 	for _, r := range subs.rejected {
 		reasons[r.file+"#"+itoa(r.index)] = r.reason
 	}
 	want := map[string]string{
-		"2026/11/28/ok.json#1":            `unknown field "CVE"`,
-		"2026/11/28/ok.json#2":            `unknown field "hostname"`,
-		"2026/11/28/ok.json#3":            `field "line" given twice`,
-		"2026/11/28/top-unknown.json#-1":  `unknown field "ip"`,
-		"2026/11/28/top-case.json#-1":     `unknown field "Schema"`,
-		"2026/11/28/trailing.json#-1":     "data after the JSON value",
-		"2026/11/28/bad-contrib.json#-1":  "contributor",
-		"2026/11/28/schema-other.json#-1": "schema",
-		"2026/11/28/deep.json#-1":         "nested too deep",
-		"2026/11/28/item-array-in.json#0": "a value of the wrong type",
+		"2026/11/28/ok.json#1":             `unknown field "CVE"`,
+		"2026/11/28/ok.json#2":             `unknown field "hostname"`,
+		"2026/11/28/ok.json#3":             `field "scope" given twice`,
+		"2026/11/28/ok.json#4":             `unknown field "line"`,
+		"2026/11/28/ok.json#5":             errNotNamed,
+		"2026/11/28/top-unknown.json#-1":   `unknown field "ip"`,
+		"2026/11/28/top-case.json#-1":      `unknown field "Contributor"`,
+		"2026/11/28/trailing.json#-1":      "data after the JSON value",
+		"2026/11/28/bad-contrib.json#-1":   "contributor",
+		"2026/11/28/schema-v1.json#-1":     "schema",
+		"2026/11/28/deep.json#-1":          "nested too deep",
+		"2026/11/28/claim-array-in.json#0": "a value of the wrong type",
+		"2026/11/28/questions.json#-1":     `unknown field "questions"`,
+		"2026/11/28/none.json#-1":          "claims: none",
 	}
 	for k, v := range want {
 		if reasons[k] != v {
 			t.Errorf("%s: reason %q, want %q", k, reasons[k], v)
 		}
 	}
-	for _, k := range []string{"2026/11/28/not-json.json#-1", "2026/11/28/huge.json#-1", "2026/11/28/items-object.json#-1"} {
+	for _, k := range []string{"2026/11/28/not-json.json#-1", "2026/11/28/huge.json#-1", "2026/11/28/claims-object.json#-1"} {
 		if reasons[k] == "" {
 			t.Errorf("%s: not rejected", k)
 		}
 	}
-	if subs.badFiles != 9 {
-		t.Errorf("bad files = %d, want 9", subs.badFiles)
+	if subs.badFiles != 11 {
+		t.Errorf("bad files = %d, want 11", subs.badFiles)
 	}
 }
 
-// A file the relay wrote before the feed took items only may carry the CVEs a box could not settle ("questions"): its items are
-// read as usual and the questions never are, whatever they hold; a file of questions only reads nothing and is no error. Any other
-// unknown top-level key still refuses the file, and a file with neither items nor questions is still refused.
-func TestReadSubmissions_AnOlderFilesQuestionsAreIgnored(t *testing.T) {
+// The maintainer's directory holds withdrawals only: a file of claims there is refused as a whole.
+func TestReadSubmissions_TheMaintainerSendsNoClaims(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	good := itemJSON(t, testItem())
-	head := `{"schema":"vedette.research.v1","contributor":"` + contribA + `","box_version":"0.1.12",`
-	question := `{"cve":"CVE-2024-3400","product":{"cpe":"cpe:2.3:o:paloaltonetworks:pan-os"},"line":"10.2","line_rule":1,"cause":"vendor_silent","record_modified":"2026-11-20T10:15:00Z","asked_at":"2026-11-30"}`
-	files := map[string]string{
-		"2026/12/01/items-and-questions.json": head + `"items":[` + good + `],"questions":[` + question + `]}`,
-		"2026/12/01/questions-only.json":      head + `"items":[],"questions":[` + question + `]}`,
-		"2026/12/01/questions-any-shape.json": head + `"items":[` + good + `],"questions":{"installed_version":"10.2.9"}}`,
-		"2026/12/01/empty.json":               head + `"items":[]}`,
-		"2026/12/01/other-key.json":           head + `"items":[` + good + `],"asked":[]}`,
-	}
-	for name, body := range files {
-		writeText(t, filepath.Join(dir, name), body)
-	}
-	subs, err := readSubmissions(dir, false)
+	writeText(t, filepath.Join(dir, "own.json"), submissionJSON(contribA, itemJSON(t, testItem())))
+	subs, err := readSubmissions(dir, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(subs.items) != 2 {
-		t.Errorf("items = %d, want the item of each file that carries questions beside it", len(subs.items))
-	}
-	reasons := map[string]string{}
-	for _, r := range subs.rejected {
-		reasons[r.file] = r.reason
-	}
-	want := map[string]string{"2026/12/01/empty.json": "items: none", "2026/12/01/other-key.json": `unknown field "asked"`}
-	if len(reasons) != len(want) || subs.badFiles != len(want) {
-		t.Errorf("rejected %v (%d bad files), want only %v", reasons, subs.badFiles, want)
-	}
-	for k, v := range want {
-		if reasons[k] != v {
-			t.Errorf("%s: reason %q, want %q", k, reasons[k], v)
-		}
+	if len(subs.claims) != 0 || subs.badFiles != 1 || len(subs.rejected) != 1 || subs.rejected[0].reason != errMaintainerClaims {
+		t.Errorf("claims %d, bad files %d, rejected %+v", len(subs.claims), subs.badFiles, subs.rejected)
 	}
 }
 

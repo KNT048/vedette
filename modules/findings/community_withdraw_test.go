@@ -14,8 +14,20 @@ import (
 // own logic as shared_research_withdrawn (never a "not affected"), the CVE is undecided again on the line and researched here, a finding
 // other data detects stays, a proposal leaves Review AI answers, and a person's answer stays as given.
 
-// otherItem is a valid item about another CVE: a feed that carries it, and not the line's item, has dropped the line's item.
-func otherItem(item communityfeed.FeedItem) communityfeed.FeedItem {
+// correctedClaim is the claim corrected to start at from, its quote naming the new start.
+func correctedClaim(c communityfeed.FeedClaim, from string) communityfeed.FeedClaim {
+	c.Introduced, c.Quote = from, "Quillfeather Mail "+from+" up to 115.11 is affected; the 115 line is fixed in Quillfeather Mail 115.12."
+	return c
+}
+
+// coveringCorrection is the claim corrected to another range that still covers 115.3.0, from another sentence of the same advisory.
+func coveringCorrection(c communityfeed.FeedClaim) communityfeed.FeedClaim {
+	c.Introduced, c.Fixed, c.LastAffected, c.Quote = "115.0", "", "115.11", quillAffected
+	return c
+}
+
+// otherItem is a valid claim about another CVE: a feed that carries it, and not the line's claim, has dropped the line's claim.
+func otherItem(item communityfeed.FeedClaim) communityfeed.FeedClaim {
 	item.CVE = "CVE-2026-991077"
 	return item
 }
@@ -38,14 +50,14 @@ func TestCommunity_RemovedItemClosesTheFindingItAloneOpened(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		exploited bool
-		feed      func(communityfeed.FeedItem) []communityfeed.FeedItem
+		feed      func(communityfeed.FeedClaim) []communityfeed.FeedClaim
 	}{
-		"removed from the next feed": {feed: func(it communityfeed.FeedItem) []communityfeed.FeedItem {
-			return []communityfeed.FeedItem{otherItem(it)}
+		"removed from the next feed": {feed: func(it communityfeed.FeedClaim) []communityfeed.FeedClaim {
+			return []communityfeed.FeedClaim{otherItem(it)}
 		}},
-		"feed switched off": {feed: func(communityfeed.FeedItem) []communityfeed.FeedItem { return nil }},
-		"exploited CVE": {exploited: true, feed: func(it communityfeed.FeedItem) []communityfeed.FeedItem {
-			return []communityfeed.FeedItem{otherItem(it)}
+		"feed switched off": {feed: func(communityfeed.FeedClaim) []communityfeed.FeedClaim { return nil }},
+		"exploited CVE": {exploited: true, feed: func(it communityfeed.FeedClaim) []communityfeed.FeedClaim {
+			return []communityfeed.FeedClaim{otherItem(it)}
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -110,9 +122,8 @@ func TestCommunity_CorrectedItemThatStillCoversKeepsTheFinding(t *testing.T) {
 		if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE cve = ?`, cveQuill).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		corrected := item
-		corrected.Ranges = []communityfeed.Range{{Introduced: "115.1", Fixed: "115.12"}}
-		if communityfeed.ItemKey(corrected.Item) == communityfeed.ItemKey(item.Item) {
+		corrected := coveringCorrection(item)
+		if communityfeed.ClaimKey(corrected.Claim) == communityfeed.ClaimKey(item.Claim) {
 			t.Fatal("the correction kept the item's key")
 		}
 		if restarted {
@@ -120,7 +131,7 @@ func TestCommunity_CorrectedItemThatStillCoversKeepsTheFinding(t *testing.T) {
 			b.svc.community.standing = nil
 			b.svc.community.smu.Unlock()
 		}
-		b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{corrected})
+		b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{corrected})
 		if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
 			t.Fatalf("restarted %v: applied %d (%v), want the corrected item read for the line", restarted, n, err)
 		}
@@ -142,7 +153,7 @@ func TestCommunity_CorrectedItemThatStillCoversKeepsTheFinding(t *testing.T) {
 		if withdrawnReadings(b) > 1 || len(fc.research) != 0 {
 			t.Errorf("restarted %v: %d withdrawn readings, %d research calls", restarted, withdrawnReadings(b), len(fc.research))
 		}
-		if n := b.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.community.item') = '` + communityfeed.ItemKey(corrected.Item) +
+		if n := b.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.community.item') = '` + communityfeed.ClaimKey(corrected.Claim) +
 			`' AND json_extract(detail, '$.community.withdrawn') IS NULL`); n != 1 {
 			t.Errorf("restarted %v: %d standing readings of the corrected item, want 1", restarted, n)
 		}
@@ -155,9 +166,8 @@ func TestCommunity_CorrectedItemThatNoLongerCoversClosesIt(t *testing.T) {
 	t.Parallel()
 	b, _ := communityFinding(t)
 	item := quillFeedItem(t, mustShared(t))
-	corrected := item
-	corrected.Ranges = []communityfeed.Range{{Introduced: "115.4", Fixed: "115.12"}} // 115.3.0 is outside it now
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{corrected})
+	corrected := correctedClaim(item, "115.4") // 115.3.0 is outside it now
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{corrected})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -199,14 +209,14 @@ func TestCommunity_OwnAIFindingIsNotTouchedByWithdrawal(t *testing.T) {
 }
 
 // boxPastTheFix is a box past the item's fix: the item is a "not affected" proposal in Review AI answers.
-func boxPastTheFix(t *testing.T) (*env, *fakeChecker, communityfeed.FeedItem) {
+func boxPastTheFix(t *testing.T) (*env, *fakeChecker, communityfeed.FeedClaim) {
 	t.Helper()
 	item := quillFeedItem(t, mustShared(t))
 	b, fc := quillWorld(t, "115.14.0")
 	rec := fc.records[cveQuill]
 	rec.Stamp, rec.Modified = "stamp-1", quillModified
 	fc.records[cveQuill] = rec
-	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
 	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
 		t.Fatalf("applied %d: %v", n, err)
 	}
@@ -229,7 +239,7 @@ func TestCommunity_WithdrawnProposalLeavesReview(t *testing.T) {
 	if _, n := reviewTotal(t, b); n != 1 {
 		t.Fatalf("%d review rows, want the feed's proposal", n)
 	}
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{otherItem(item)})
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{otherItem(item)})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +249,7 @@ func TestCommunity_WithdrawnProposalLeavesReview(t *testing.T) {
 	if it := quillItem(t, b); it.CVE != cveQuill || !it.Due {
 		t.Errorf("possible %+v: want the line due for research", it)
 	}
-	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedItem{item})
+	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedClaim{item})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +275,7 @@ func TestCommunity_FeedOffWithdrawsEveryReadingAndTheItemBackClearsTheMark(t *te
 	if withdrawnReadings(b) != 1 {
 		t.Fatalf("%d withdrawn readings after the second look", withdrawnReadings(b))
 	}
-	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedItem{item})
+	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedClaim{item})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +302,7 @@ func TestConfirm_PersonAnswerStaysAfterWithdrawalAndRecordChange(t *testing.T) {
 	if answered() != 1 {
 		t.Fatal("the confirmation did not answer the question")
 	}
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{otherItem(item)})
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{otherItem(item)})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +337,7 @@ func TestCommunity_StaleItemIsNotUsedAndChangesNothingElse(t *testing.T) {
 	if _, err := b.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{item})
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{item})
 	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 0 {
 		t.Fatalf("applied %d (%v): a stale item is never read", n, err)
 	}
@@ -359,12 +369,11 @@ func TestCommunity_AFailedReadHoldsTheWithdrawalOfItsCVE(t *testing.T) {
 	t.Parallel()
 	b, fc := communityFinding(t)
 	item := quillFeedItem(t, mustShared(t))
-	corrected := item
-	corrected.Ranges = []communityfeed.Range{{Introduced: "115.1", Fixed: "115.12"}}
+	corrected := coveringCorrection(item)
 	fc.mu.Lock()
 	fc.recordErr = map[string]error{cveQuill: errors.New("record store busy")}
 	fc.mu.Unlock()
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{corrected})
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{corrected})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -394,21 +403,21 @@ func TestCommunity_AReadingOfAReplacedFeedIsNotStored(t *testing.T) {
 	rec := fc.records[cveQuill]
 	rec.Stamp, rec.Modified = "stamp-1", quillModified
 	fc.records[cveQuill] = rec
-	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
 	old := b.svc.community.idx.Load()
 	units := checkUnits([]PossibleItem{quillItem(t, b)}, nil)
 	readings, _, _, err := b.svc.communityCVE(t.Context(), old, cveQuill, units, nil)
 	if err != nil || len(readings) != 1 {
 		t.Fatalf("%d readings from the old feed: %v", len(readings), err)
 	}
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{otherItem(item)}) // swapped before the write
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{otherItem(item)}) // swapped before the write
 	if err := b.svc.storeChecks(t.Context(), nil, readings, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n := b.count(`SELECT count(*) FROM fnd_line_statement WHERE cve = '` + cveQuill + `'`); n != 0 {
 		t.Fatalf("%d readings stored from a feed that no longer carries the item", n)
 	}
-	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedItem{item}) // the item is carried again: the same reading is stored
+	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedClaim{item}) // the item is carried again: the same reading is stored
 	if err := b.svc.storeChecks(t.Context(), nil, readings, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -423,16 +432,15 @@ func TestCommunity_AKeylessReadingStandsWhileItsProductHasAnItem(t *testing.T) {
 	b, _ := communityFinding(t)
 	item := quillFeedItem(t, mustShared(t))
 	b.exec(`UPDATE fnd_line_research SET detail = json_remove(detail, '$.community.item', '$.community.feed')`)
-	corrected := item
-	corrected.Ranges = []communityfeed.Range{{Introduced: "115.1", Fixed: "115.12"}}
-	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedItem{corrected})
+	corrected := coveringCorrection(item)
+	b.svc.SetCommunityFeed(t.Context(), "2", []communityfeed.FeedClaim{corrected})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if withdrawnReadings(b) != 0 || quillFindings(t, b) != 1 {
 		t.Fatalf("%d withdrawn readings, %d open findings: a keyless reading stands while its product has an item", withdrawnReadings(b), quillFindings(t, b))
 	}
-	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedItem{otherItem(item)})
+	b.svc.SetCommunityFeed(t.Context(), "3", []communityfeed.FeedClaim{otherItem(item)})
 	if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 		t.Fatal(err)
 	}

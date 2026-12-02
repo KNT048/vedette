@@ -29,11 +29,12 @@ import (
 
 // The box side of the shared research feed (PRIVACY.md flow 17, S-CORE-4). Two daily runs, both about products, never about the box:
 //
-//   - share: at most once a day, the research readings findings may share (findings.SharedReadings: product facts with a checked
-//     quote) go to the relay (relayOf: the address an administrator set, else the one built into this version,
-//     DefaultRelayURL), as one vedette.research.v1 submission (communityfeed) under a random contributor id that rotates on the first of
-//     each month. No relay address at all: nothing is sent. Off under Privacy: nothing is sent. A network error, a 5xx or a 429 is
-//     tried again the next day; items the relay rejects are dropped. One audit row per submission, with its counts only.
+//   - share: at most once a day, the claims findings may share (findings.SharedReadings: what a public page the box's research read
+//     states about a product, with a checked quote that names every bound) go to the relay (relayOf: the address an administrator set,
+//     else the one built into this version, DefaultRelayURL), as one vedette.research.v2 submission (communityfeed: each fact once,
+//     sorted) under a random contributor id that rotates on the first of each month. No relay address at all: nothing is sent. Off
+//     under Privacy: nothing is sent. A network error, a 5xx or a 429 is tried again the next day; claims the relay rejects are dropped.
+//     One audit row per submission, with its counts only.
 //   - feed: the signed feed (research.json and its minisign signature, release assets of the feed repository) is downloaded, its
 //     signature checked with the release keys over communityfeed.FeedStatement, and handed to findings, which reads the due lines it
 //     covers. An older feed than the one seen is refused. Off under Privacy: findings holds no feed.
@@ -59,16 +60,16 @@ const (
 // The statuses of the last submission.
 const (
 	SubmitSent    = "sent"    // the relay accepted the submission (202)
-	SubmitRetry   = "retry"   // a network error, a 5xx or a 429: the same items go again the next day
-	SubmitRefused = "refused" // the relay refused the submission as a whole (400): its items are dropped
+	SubmitRetry   = "retry"   // a network error, a 5xx or a 429: the same claims go again the next day
+	SubmitRefused = "refused" // the relay refused the submission as a whole (400): its claims are dropped
 	SubmitFailed  = "failed"  // another answer (a wrong address): tried again the next day
 )
 
 // CommunitySource is findings' side (cmd/vedette wires findings.Service): the readings it may share and the feed it applies.
 type CommunitySource interface {
 	// SharedReadings: after since, in the order of their marks, with the mark of each and the mark of the last reading looked at.
-	SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Item, []communityfeed.Mark, communityfeed.Mark, error)
-	SetCommunityFeed(ctx context.Context, version string, items []communityfeed.FeedItem) int
+	SharedReadings(ctx context.Context, since communityfeed.Mark, limit int) ([]communityfeed.Claim, []communityfeed.Mark, communityfeed.Mark, error)
+	SetCommunityFeed(ctx context.Context, version string, claims []communityfeed.FeedClaim) int
 	ApplyCommunity(ctx context.Context) (int, error)
 }
 
@@ -97,7 +98,7 @@ type feedRecord struct {
 	At      time.Time `json:"at"`
 	Version string    `json:"version,omitempty"`
 	Items   int       `json:"items"`
-	Matched int       `json:"matched"` // items about a CVE this box has a possible question of
+	Matched int       `json:"matched"` // claims about a CVE this box has a possible question of
 	Error   string    `json:"error,omitempty"`
 }
 
@@ -288,17 +289,17 @@ func (m *Community) Share(ctx context.Context) error {
 		s.SentMark = communityfeed.Mark{At: s.SentUpTo, Key: "\U0010FFFF"} // every reading of that time was looked at
 	}
 	s.SentUpTo = time.Time{}
-	items, itemMarks, lastItem, err := m.c.Source.SharedReadings(ctx, s.SentMark, communityfeed.MaxItems)
+	claims, claimMarks, lastClaim, err := m.c.Source.SharedReadings(ctx, s.SentMark, communityfeed.MaxClaims)
 	if err != nil {
 		return err
 	}
-	body, sent, _, err := communityfeed.Encode(s.Contributor, m.c.Version, items)
+	body, sent, _, err := communityfeed.Encode(s.Contributor, m.c.Version, claims)
 	if err != nil {
 		return err
 	}
 	// where the readings start next: past what was sent (or refused as a whole), never past one cut for the body's size
-	sentMark := upTo(s.SentMark, lastItem, itemMarks, len(sent), func(i int) bool {
-		return items[i].Validate() == nil && items[i].QuoteCheck != communityfeed.QuotePerson // Encode's own rule
+	sentMark := upTo(s.SentMark, lastClaim, claimMarks, len(sent), func(i int) bool {
+		return communityfeed.Sendable(claims[i]) // Encode's own rule
 	})
 	if len(sent) == 0 { // nothing that qualifies: what was looked at is not looked at again
 		if sentMark == s.SentMark {
@@ -314,7 +315,7 @@ func (m *Community) Share(ctx context.Context) error {
 		s.SentMark = sentMark
 	}
 	entry := audit.Entry{User: "system", Action: "privacy.community_submit", Target: "shared research",
-		Detail: fmt.Sprintf("%s: %d items, %d accepted, %d rejected", rec.Status, rec.Items, rec.Accepted, rec.Rejected)}
+		Detail: fmt.Sprintf("%s: %d claims, %d accepted, %d rejected", rec.Status, rec.Items, rec.Accepted, rec.Rejected)}
 	if err := m.save(ctx, s, &entry); err != nil {
 		return err
 	}
@@ -352,7 +353,7 @@ func upTo(cur, last communityfeed.Mark, marks []communityfeed.Mark, n int, valid
 	return next
 }
 
-// post sends one submission (n items) and reads the answer.
+// post sends one submission (n claims) and reads the answer.
 func (m *Community) post(ctx context.Context, target string, body []byte, n int) submitRecord {
 	ctx, cancel := context.WithTimeout(ctx, relayTimeout)
 	defer cancel()
@@ -382,7 +383,7 @@ func (m *Community) post(ctx context.Context, target string, body []byte, n int)
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 		return submitRecord{Status: SubmitRetry, Message: fmt.Sprintf("The relay answered %d; the box tries again tomorrow.", resp.StatusCode)}
 	case resp.StatusCode == http.StatusBadRequest:
-		return submitRecord{Status: SubmitRefused, Rejected: n, Message: "The relay refused the submission as not well formed; its items are dropped."}
+		return submitRecord{Status: SubmitRefused, Rejected: n, Message: "The relay refused the submission as not well formed; its claims are dropped."}
 	}
 	return submitRecord{Status: SubmitFailed, Message: fmt.Sprintf("The relay answered %d; check its address. The box tries again tomorrow.", resp.StatusCode)}
 }
@@ -413,8 +414,8 @@ func (m *Community) Feed(ctx context.Context) error {
 	case communityfeed.NewerVersion(s.FeedVersion, f.Version):
 		rec.Error = fmt.Sprintf("The feed offered (%s) is older than the one already applied (%s), so it was refused.", f.Version, s.FeedVersion)
 	default:
-		rec.Version, rec.Items = f.Version, len(f.Items)
-		rec.Matched = m.c.Source.SetCommunityFeed(ctx, f.Version, f.Items)
+		rec.Version, rec.Items = f.Version, len(f.Claims)
+		rec.Matched = m.c.Source.SetCommunityFeed(ctx, f.Version, f.Claims)
 		s.FeedVersion = f.Version
 	}
 	s.Feed = &rec
@@ -470,7 +471,7 @@ func (m *Community) fetchFeed(ctx context.Context) (communityfeed.Feed, error) {
 		return communityfeed.Feed{}, errors.New("the signed feed is not well formed, so it was refused")
 	}
 	if dropped > 0 {
-		m.c.Log.InfoContext(ctx, "core: shared feed items that are not well formed were skipped", "count", dropped)
+		m.c.Log.InfoContext(ctx, "core: shared feed claims that are not well formed were skipped", "count", dropped)
 	}
 	return f, nil
 }
@@ -527,15 +528,13 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 	return v, nil
 }
 
-// CommunityExample is the submission shown before anything is sent (first-run setup and Privacy): one item with the shape and the
-// fields real ones have, of well-known public CVEs, and a contributor id that is not this box's.
+// CommunityExample is the submission shown before anything is sent (first-run setup and Privacy): one claim with the shape and the
+// fields real ones have, of a well-known public CVE, and a contributor id that is not this box's.
 func CommunityExample() communityfeed.Submission {
-	return communityfeed.Submission{Schema: communityfeed.Schema, Contributor: "c-abcdefghijklmnopqrstuv", BoxVersion: "0.1.12", Items: []communityfeed.Item{{
-		CVE: "CVE-2014-6278", Product: communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash"}, Line: "4.3", Verdict: communityfeed.VerdictFixed,
-		Scope: communityfeed.Scope{FixedIn: "4.3p30", Note: "the quoted page states these versions"}, Basis: communityfeed.BasisStated,
+	return communityfeed.Submission{Schema: communityfeed.Schema, Contributor: "c-abcdefghijklmnopqrstuv", BoxVersion: "0.1.12", Claims: []communityfeed.Claim{{
+		Fact: communityfeed.Fact{CVE: "CVE-2014-6278", Product: communityfeed.Product{CPE: "cpe:2.3:a:gnu:bash"}, Scheme: communityfeed.SchemeDotted,
+			Status: communityfeed.StatusAffected, Scope: communityfeed.ScopeRange, Introduced: "0", Fixed: "4.3p30"},
 		URL: "https://bugzilla.redhat.com/show_bug.cgi?id=1147414", Quote: "This parser bug was corrected upstream in bash 4.3p30.",
-		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "4.3p30"}},
-		AppliesTo: communityfeed.AppliesRanges, Reason: communityfeed.ReasonStatedRange, RecordModified: "2026-11-20T08:59:00Z", PageFetched: "2026-11-28",
-		LineRule: communityfeed.LineRule, Scheme: communityfeed.SchemeDotted,
+		QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku", ResearchedAt: "2026-11-28", RecordModified: "2026-11-20T08:59:00Z",
 	}}}
 }

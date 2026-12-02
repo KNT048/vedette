@@ -77,10 +77,8 @@ func addFields(s *shape, t reflect.Type) {
 }
 
 var (
-	itemShape = shapeOf(reflect.TypeFor[communityfeed.Item]())
-	// submissionShape: a file the relay wrote before the feed took items only may also carry "questions" (the CVEs a box could not
-	// settle); that key is allowed whatever it holds and never read.
-	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "items": {}, "questions": nil}}
+	claimShape      = shapeOf(reflect.TypeFor[communityfeed.Claim]())
+	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "claims": {}}}
 )
 
 // checkKeys reads one JSON document and refuses a key its shape does not have, in any letter case other than its own (encoding/json
@@ -126,7 +124,7 @@ func scanKeys(dec *json.Decoder, s *shape, depth int) error {
 				}
 				child = c
 			}
-			if seen[key] && s != nil && s.fields != nil { // an object of no shape here is checked on its own later (an item)
+			if seen[key] && s != nil && s.fields != nil { // an object of no shape here is checked on its own later (a claim)
 				return fmt.Errorf("field %s given twice", printable(key))
 			}
 			seen[key] = true
@@ -179,44 +177,44 @@ func decodeStrict(data []byte, v any) error {
 	return nil
 }
 
-// decodeItem reads one item of a submission: its keys exactly the schema's, then Item.Validate. A quote a person checked
-// (communityfeed.QuotePerson) is valid only in the maintainer's own files (maintainer): anywhere else it is refused as the relay
-// refuses it, by the first field that fails with quote_check counted as failing.
-func decodeItem(raw json.RawMessage, maintainer bool) (communityfeed.Item, error) {
-	var it communityfeed.Item
-	if err := checkKeys(raw, itemShape); err != nil {
-		return it, err
+// decodeClaim reads one claim of a submission: its keys exactly the schema's, then Claim.Validate (the relay's rules, then the scheme
+// known and the bounds canonical), then communityfeed.NamesBound (every bound named by the quote).
+func decodeClaim(raw json.RawMessage) (communityfeed.Claim, error) {
+	var c communityfeed.Claim
+	if err := checkKeys(raw, claimShape); err != nil {
+		return c, err
 	}
-	if err := decodeStrict(raw, &it); err != nil {
-		return it, err
+	if err := decodeStrict(raw, &c); err != nil {
+		return c, err
 	}
-	check := it
-	if !maintainer && check.QuoteCheck == communityfeed.QuotePerson {
-		check.QuoteCheck = ""
+	if err := c.Validate(); err != nil {
+		return c, validationError(err)
 	}
-	if err := check.Validate(); err != nil {
-		return it, validationError(err)
+	if !communityfeed.NamesBound(c) {
+		return c, errors.New(errNotNamed)
 	}
-	return it, nil
+	return c, nil
 }
+
+// errNotNamed is the reason of a claim whose quote does not name its bounds (communityfeed.NamesBound).
+const errNotNamed = "bounds: not named by the quote"
 
 // validationError is a validation failure as the relay names it: the message without the package's prefix.
 func validationError(err error) error {
 	return errors.New(strings.TrimPrefix(err.Error(), communityfeed.ErrInvalid.Error()+": "))
 }
 
-// submitted is one valid item of a submission, with who sent it and when.
+// submitted is one valid claim of a submission, with who sent it and when.
 type submitted struct {
-	communityfeed.Item
+	communityfeed.Claim
 	contributor string
-	maintainer  bool   // from the feed maintainer's own files (maintainer/ on the submissions branch), not from the relay
 	month       string // the month of the relay's day directory ("2026-11"): a contributor id is one box only within one month
 	day         string // the relay's day directory ("2026-11-28"), "unknown" outside that layout
 	file        string // the file's path under the submissions directory
-	index       int    // the item's place in the file
+	index       int    // the claim's place in the file
 }
 
-// rejection is one file or item that was not read, and why.
+// rejection is one file or claim that was not read, and why.
 type rejection struct {
 	file       string
 	index      int // -1: the whole file
@@ -227,15 +225,15 @@ type rejection struct {
 // submissions is everything read from the submissions directory.
 type submissions struct {
 	files       int
-	items       []submitted
+	claims      []submitted
 	withdrawals []*withdrawal // from the maintainer's directory only
 	rejected    []rejection
 	badFiles    int
 }
 
-// readSubmissions reads every JSON file under dir, in path order. A file or an item that fails is skipped and listed, never fatal;
-// only a directory that cannot be listed at all is an error. maintainer: dir is the feed maintainer's own directory (its items may
-// carry a quote a person checked; only there a file may be a withdrawal file, WithdrawalSchema).
+// readSubmissions reads every JSON file under dir, in path order. A file or a claim that fails is skipped and listed, never fatal;
+// only a directory that cannot be listed at all is an error. maintainer: dir is the feed maintainer's own directory, which holds
+// withdrawal files only (WithdrawalSchema); a withdrawal file anywhere else is refused.
 func readSubmissions(dir string, maintainer bool) (submissions, error) {
 	var out submissions
 	paths, rejected, err := jsonFiles(dir)
@@ -252,7 +250,7 @@ func readSubmissions(dir string, maintainer bool) (submissions, error) {
 			out.rejected = append(out.rejected, rejection{file: name, index: -1, reason: err.Error()})
 			continue
 		}
-		out.items = append(out.items, f.items...)
+		out.claims = append(out.claims, f.claims...)
 		out.withdrawals = append(out.withdrawals, f.withdrawals...)
 		out.rejected = append(out.rejected, f.rejected...)
 	}
@@ -294,7 +292,7 @@ func rel(dir, p string) string {
 
 // fileContent is what one submission file gave.
 type fileContent struct {
-	items       []submitted
+	claims      []submitted
 	withdrawals []*withdrawal
 	rejected    []rejection
 }
@@ -327,56 +325,64 @@ func schemaOf(data []byte) string {
 	return head.Schema
 }
 
-const errWithdrawalElsewhere = "a withdrawal is read only from the maintainer's own files"
+const (
+	errWithdrawalElsewhere = "a withdrawal is read only from the maintainer's own files"
+	errMaintainerClaims    = "the maintainer's files hold withdrawals only"
+)
 
+// readSubmissionFile reads one file: a withdrawal file of the maintainer's directory, or a submission of the schema this aggregator
+// reads (any other schema, an older one included, rejects the whole file).
 func readSubmissionFile(path, name string, maintainer bool) (fileContent, error) {
 	var out fileContent
 	data, err := readCapped(path)
 	if err != nil {
 		return out, err
 	}
-	if schemaOf(data) == WithdrawalSchema {
-		if !maintainer {
-			return out, errors.New(errWithdrawalElsewhere)
-		}
+	schema := schemaOf(data)
+	switch {
+	case schema == WithdrawalSchema && !maintainer:
+		return out, errors.New(errWithdrawalElsewhere)
+	case schema == WithdrawalSchema:
 		return readWithdrawalFile(data, name)
+	case maintainer:
+		return out, errors.New(errMaintainerClaims)
 	}
-	if err := checkKeys(data, submissionShape); err != nil {
+	switch err := checkKeys(data, submissionShape); {
+	case err != nil && (schema == communityfeed.Schema || schema == ""): // what is wrong with a file of this schema, or with no schema
 		return out, err
+	case schema != communityfeed.Schema:
+		return out, errors.New("schema") // another schema, an older one included
 	}
 	var sub struct {
 		Schema      string            `json:"schema"`
 		Contributor string            `json:"contributor"`
 		BoxVersion  string            `json:"box_version"`
-		Items       []json.RawMessage `json:"items"`
-		Questions   json.RawMessage   `json:"questions"` // an older file's questions: never read (submissionShape)
+		Claims      []json.RawMessage `json:"claims"`
 	}
 	if err := decodeStrict(data, &sub); err != nil {
 		return out, err
 	}
 	switch {
-	case sub.Schema != communityfeed.Schema:
-		return out, errors.New("schema")
 	case !communityfeed.ValidContributor(sub.Contributor):
 		return out, errors.New("contributor")
 	case !boxVersionRE.MatchString(sub.BoxVersion):
 		return out, errors.New("box_version")
-	case len(sub.Items) == 0 && sub.Questions == nil: // an older file of questions only has nothing to read, and is no error
-		return out, errors.New("items: none")
-	case len(sub.Items) > communityfeed.MaxItems:
-		return out, fmt.Errorf("items: more than %d", communityfeed.MaxItems)
+	case len(sub.Claims) == 0:
+		return out, errors.New("claims: none")
+	case len(sub.Claims) > communityfeed.MaxClaims:
+		return out, fmt.Errorf("claims: more than %d", communityfeed.MaxClaims)
 	}
 	month, day := "unknown", "unknown"
 	if m := dayPathRE.FindStringSubmatch(name); m != nil {
 		month, day = m[1]+"-"+m[2], m[1]+"-"+m[2]+"-"+m[3]
 	}
-	for i, raw := range sub.Items {
-		it, err := decodeItem(raw, maintainer)
+	for i, raw := range sub.Claims {
+		c, err := decodeClaim(raw)
 		if err != nil {
 			out.rejected = append(out.rejected, rejection{file: name, index: i, reason: err.Error()})
 			continue
 		}
-		out.items = append(out.items, submitted{Item: it, contributor: sub.Contributor, maintainer: maintainer, month: month, day: day, file: name, index: i})
+		out.claims = append(out.claims, submitted{Claim: c, contributor: sub.Contributor, month: month, day: day, file: name, index: i})
 	}
 	return out, nil
 }

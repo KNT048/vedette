@@ -23,7 +23,7 @@ func sharedQuill(version string) (LineStatement, CheckID) {
 	st := LineStatement{Key: "shared-1", CVE: cveQuill, Product: "quillfeather|mail", Line: version, StatedLine: "115", RecordHash: recordHash("stamp-1"),
 		Status: StatementFixed, Basis: BasisStated, Introduced: "115.0", FixedIn: "115.12", Quote: "Quillfeather Mail 115.0 through 115.11 is affected; the 115 line is fixed in Quillfeather Mail 115.12.",
 		URL: quillSA, Host: "quillfeather.example", QuoteFound: true, Profile: communityProfile, AskedAt: quillModified,
-		Research: &LineResearch{QuoteCheck: QuoteLive, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: communityfeed.VerdictFixed,
+		Research: &LineResearch{QuoteCheck: QuoteLive, Detail: ResearchDetail{Mode: ModeCommunity, Verdict: VerdictAffected,
 			Community: &CommunityResearch{Contributors: 2, VendorDomain: true, Verified: true, Feed: "1", Item: "item-1",
 				CPE: "cpe:2.3:a:quillfeather:mail"}}}}
 	return st, CheckID{Product: "quillfeather|mail", Line: version, Version: version, Record: recordHash("stamp-1")}
@@ -250,30 +250,24 @@ func TestCommunity_VendorDomainIsComputedNotTrusted(t *testing.T) {
 		{quillSA, nil, false},
 		{communityfeed.RecordURL(cveQuill), domains, false},
 	} {
-		item := communityfeed.FeedItem{Item: communityfeed.Item{CVE: cveQuill, Product: communityfeed.Product{CPE: "cpe:2.3:a:quillfeather:mail"},
-			Verdict: communityfeed.VerdictFixed, URL: c.url, Quote: "the 115 line is fixed in Quillfeather Mail 115.12",
-			QuoteCheck: communityfeed.QuoteTool, AppliesTo: communityfeed.AppliesRanges, Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "115.12"}}}, Contributors: 2}
-		cand := communityCandidates(item, id)[0]
-		st, ok := communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, CVERecordText{Description: item.Quote}, nil, item.Quote, nil, c.domains, time.Now())
+		claim := guardClaim(c.url)
+		sc, ok := sharedClaimOf(cveQuill, id, claim, CVERecordText{Description: claim.Quote}, nil, claim.Quote, nil, c.domains, time.Now())
 		if !ok {
 			t.Fatalf("%s: not read", c.url)
 		}
-		if got := st.Research.Detail.Community.VendorDomain; got != c.want {
+		if got := sc.vendorDomain; got != c.want {
 			t.Errorf("%s: vendor domain %v, want %v", c.url, got, c.want)
 		}
 	}
 	// the page as this box read it: an address on the vendor's site that redirects to a page anyone writes there is not the vendor's
 	for final, want := range map[string]bool{"": true, quillSA: true, "https://quillfeather.example/questions/1": false} {
-		item := communityfeed.FeedItem{Item: communityfeed.Item{CVE: cveQuill, Product: communityfeed.Product{CPE: "cpe:2.3:a:quillfeather:mail"},
-			Verdict: communityfeed.VerdictFixed, URL: quillSA, Quote: "the 115 line is fixed in Quillfeather Mail 115.12",
-			QuoteCheck: communityfeed.QuoteTool, AppliesTo: communityfeed.AppliesRanges, Ranges: []communityfeed.Range{{Introduced: "0", Fixed: "115.12"}}}, Contributors: 2}
-		pages := []FetchedPage{{URL: quillSA, Status: "ok", Text: cveQuill + "\n" + item.Quote, Final: final}}
-		cand := communityCandidates(item, id)[0]
-		st, ok := communityStatement(cveQuill, id, []CheckID{id}, Question{}, item, cand, CVERecordText{Description: item.Quote}, pages, item.Quote, nil, domains, time.Now())
+		claim := guardClaim(quillSA)
+		pages := []FetchedPage{{URL: quillSA, Status: "ok", Text: cveQuill + "\n" + claim.Quote, Final: final}}
+		sc, ok := sharedClaimOf(cveQuill, id, claim, CVERecordText{Description: claim.Quote}, pages, claim.Quote, nil, domains, time.Now())
 		if !ok {
 			t.Fatalf("read from %q: not read", final)
 		}
-		if got := st.Research.Detail.Community.VendorDomain; got != want {
+		if got := sc.vendorDomain; got != want {
 			t.Errorf("read from %q: vendor domain %v, want %v", final, got, want)
 		}
 	}
@@ -376,7 +370,7 @@ func TestCommunity_AFindingOnlySharedResearchCallsNotAffectedStaysHeld(t *testin
 		named.Stamp, named.Signalled = "stamp-1", exploited
 		b.feeds.vulns = []Vuln{named}
 		// the shared feed states the line fixed in 115.12: a proposal for a person
-		b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+		b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
 		if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
 			t.Fatalf("setup: applied %d: %v", n, err)
 		}
@@ -434,11 +428,11 @@ func TestCommunity_TheVendorsOwnAffectedQuoteHoldsAClose(t *testing.T) {
 			rec.Stamp, rec.Modified = "stamp-1", quillModified
 			if live {
 				rec.Refs = []RefLink{{URL: "https://quillfeather.example/security/"}}
-				fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSAText}}
+				fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSharedText}}
 			}
 			fc.records[cveQuill] = rec
 			b.feeds.vulns[0].Stamp = "stamp-1"
-			b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+			b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
 			if _, err := b.svc.ApplyCommunity(t.Context()); err != nil {
 				t.Fatal(err)
 			}

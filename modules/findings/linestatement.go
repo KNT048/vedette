@@ -903,12 +903,15 @@ func (st LineStatement) webBeforeOldRule() bool {
 }
 
 // toResearch says the reading is one the previous reader made from the record's first references (no research behind it) that decides
-// nothing: unsure, or its quote was not found. The research engine researches such a line once, by itself (P-12); a previous reading
+// nothing: unsure, or its quote was not found; or a reading of the shared feed that does not call the line affected. The research engine researches such a line once, by itself (P-12); a previous reading
 // that decides is kept, and a line with a research reading is researched again only when the record or a cited page changes (an unsure
 // research is not asked again by age alone).
 func (st LineStatement) toResearch() bool {
 	if st.RejectedBy != "" {
 		return false
+	}
+	if st.IsCommunity() { // a shared "not affected" waits beside the box's own research, which it never replaces (P-14)
+		return st.Research.Detail.Verdict != VerdictAffected
 	}
 	if st.Research != nil { // a research by an older version is researched once again (researchReader)
 		r := st.Research.Detail.Reader

@@ -8,7 +8,7 @@ import (
 	"github.com/knt048/vedette/core/communityfeed"
 )
 
-// An item of the shared feed that cites a vendor's CSAF document is only a pointer: the box reads the document itself and decides the
+// A claim of the shared feed that cites a vendor's CSAF document is only a pointer: the box reads the document itself and decides the
 // version from it exactly as a document it found (the vendor's "affected" from any page, its "not affected" only from the vendor's own
 // domain, through the closing gate). A document it cannot read leaves the item read as before.
 
@@ -31,13 +31,13 @@ func pyDocBox(t *testing.T, version, url, doc string) (*env, *fakeChecker) {
 	if doc != "" {
 		pages = []FetchedPage{{URL: url, Status: "ok", Text: doc, JSON: true}}
 	}
-	return pyBox(t, version, pages, func(it *communityfeed.FeedItem) { it.URL = url })
+	return pyBox(t, version, pages, func(it *communityfeed.FeedClaim) { it.URL = url })
 }
 
 // pyBox is that workstation with the pages the box can fetch, and one item per change (each a valid shared item about Python's 3.12
 // line, fixed in 3.12.5, changed so). The CVE record references a page of python.example and the document at pyDocURL, and one
 // document each on python-security.example, security.python.example and python.example.evil.example.
-func pyBox(t *testing.T, version string, pages []FetchedPage, changes ...func(*communityfeed.FeedItem)) (*env, *fakeChecker) {
+func pyBox(t *testing.T, version string, pages []FetchedPage, changes ...func(*communityfeed.FeedClaim)) (*env, *fakeChecker) {
 	t.Helper()
 	e := newEnv(t)
 	sw := Software{ID: "s-py", Display: "Python " + version, Vendor: "Python", Product: "Python", Version: version, Source: "agent"}
@@ -55,14 +55,14 @@ func pyBox(t *testing.T, version string, pages []FetchedPage, changes ...func(*c
 				{URL: "https://security.python.example/advisories/psf-2026-17.json"}, {URL: "https://python.example.evil.example/mirror/psf-2026-17.json"}}}}}
 	e.svc.SetChecker(fc)
 	base := quillFeedItem(t, mustShared(t)) // a valid shared item, then made about Python
-	base.Product.CPE, base.URL, base.Quote, base.Line = "cpe:2.3:a:python:python", pyDocURL, "Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5.", "3.12"
-	base.QuoteCheck, base.Ranges = communityfeed.QuoteTool, []communityfeed.Range{{Introduced: "3.12.0", Fixed: "3.12.5"}}
-	var items []communityfeed.FeedItem
+	base.Product.CPE, base.URL, base.Quote = "cpe:2.3:a:python:python", pyDocURL, "Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5."
+	base.QuoteCheck, base.Introduced, base.Fixed = communityfeed.QuoteTool, "3.12.0", "3.12.5"
+	var items []communityfeed.FeedClaim
 	for _, change := range changes {
 		it := base
 		change(&it)
-		if err := it.Validate(); err != nil {
-			t.Fatal(err)
+		if !communityfeed.Sendable(it.Claim) {
+			t.Fatalf("not a valid claim: %+v", it)
 		}
 		items = append(items, it)
 	}
@@ -155,16 +155,16 @@ func TestCommunity_ItemCitingVendorCSAFSettlesThroughTheDocument(t *testing.T) {
 	})
 }
 
-// One CVE, three products, each an item of ranges with no release line: a box running one of them, at any version inside its range,
-// reads exactly that product's item; a box running none of them reads nothing.
+// One CVE, three products, each a claim of one range: a box running one of them, at any version inside its range, reads exactly that
+// product's claim; a box running none of them reads nothing.
 func TestCommunity_AnItemIsReadOnlyForItsOwnProduct(t *testing.T) {
 	t.Parallel()
 	base := quillFeedItem(t, mustShared(t))
-	var items []communityfeed.FeedItem
+	var items []communityfeed.FeedClaim
 	for _, p := range []string{"mail", "browser", "calendar"} {
 		it := base
-		it.Product.CPE, it.Line = "cpe:2.3:a:quillfeather:"+p, ""
-		it.Ranges = []communityfeed.Range{{Introduced: "0", Fixed: "300.0"}}
+		it.Product.CPE, it.Quote = "cpe:2.3:a:quillfeather:"+p, "Every Quillfeather release before 300.0 is affected."
+		it.Introduced, it.Fixed = "0", "300.0"
 		items = append(items, it)
 	}
 	for _, c := range []struct {
@@ -222,7 +222,7 @@ func TestCommunity_APointedDocumentIsReadOnlyOnTheRecordsSites(t *testing.T) {
 	t.Parallel()
 	const evil = "https://evil.example/csaf/psf-2026-17.json"
 	notAffected := pyCSAF("https://python.example", "3.12.7", "known_not_affected")
-	b, fc := pyBox(t, "3.12.7", []FetchedPage{{URL: evil, Status: "ok", Text: notAffected, JSON: true}}, func(it *communityfeed.FeedItem) { it.URL = evil })
+	b, fc := pyBox(t, "3.12.7", []FetchedPage{{URL: evil, Status: "ok", Text: notAffected, JSON: true}}, func(it *communityfeed.FeedClaim) { it.URL = evil })
 	pyApply(t, b)
 	if slices.Contains(fc.fetched, evil) {
 		t.Errorf("fetched %v: a site the record does not reference was contacted", fc.fetched)
@@ -231,7 +231,7 @@ func TestCommunity_APointedDocumentIsReadOnlyOnTheRecordsSites(t *testing.T) {
 		t.Errorf("a check %s from a site the record does not reference", by)
 	}
 	// an open redirect on the vendor's site to another one: the vendor's address, another site's document
-	b, fc = pyBox(t, "3.12.7", []FetchedPage{{URL: pyDocURL, Final: evil, Status: "ok", Text: notAffected, JSON: true}}, func(*communityfeed.FeedItem) {})
+	b, fc = pyBox(t, "3.12.7", []FetchedPage{{URL: pyDocURL, Final: evil, Status: "ok", Text: notAffected, JSON: true}}, func(*communityfeed.FeedClaim) {})
 	pyApply(t, b)
 	if !slices.Contains(fc.fetched, pyDocURL) {
 		t.Fatal("setup: the vendor's address was not fetched")
@@ -265,15 +265,15 @@ func TestCommunity_PointedDocumentsDecideTogether(t *testing.T) {
 		{URL: other, Status: "ok", Text: pyCSAF("https://security.python.example", "3.12.7", "known_affected"), JSON: true},
 	}
 	for _, first := range []int{1, 3} {
-		b, _ := pyBox(t, "3.12.7", pages, func(it *communityfeed.FeedItem) { it.Contributors = first },
-			func(it *communityfeed.FeedItem) { it.URL, it.Contributors = other, 4-first })
+		b, _ := pyBox(t, "3.12.7", pages, func(it *communityfeed.FeedClaim) { it.Contributors = first },
+			func(it *communityfeed.FeedClaim) { it.URL, it.Contributors = other, 4-first })
 		pyApply(t, b)
 		if by, v, src := quillCheck(t, b); by != DecidedAdvisory || v != VerdictAffected || !strings.Contains(src, other) {
 			t.Errorf("%s first: check %s %s %s, want affected from the document that says so", map[int]string{1: "not affected", 3: "affected"}[4-first], by, v, src)
 		}
 	}
 	// the record's own reference page says affected: the pointed "not affected" does not settle in the feed's pass either
-	b, fc := pyBox(t, "3.12.7", pages[:1], func(*communityfeed.FeedItem) {})
+	b, fc := pyBox(t, "3.12.7", pages[:1], func(*communityfeed.FeedClaim) {})
 	fc.pages[cveQuill] = []FetchedPage{{URL: "https://python.example/security/", Status: "ok", Text: pyCSAF("https://python.example", "3.12.7", "known_affected"), JSON: true}}
 	pyApply(t, b)
 	if by, v, _ := quillCheck(t, b); by != DecidedAdvisory || v != VerdictAffected {
@@ -288,18 +288,18 @@ func TestCommunity_TheDocumentNotTheItemDecides(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name, version, url, doc, want string
-		item                          func(*communityfeed.FeedItem)
+		item                          func(*communityfeed.FeedClaim)
 	}{
 		{"item not affected, document affected", "3.12.7", pyDocURL, pyCSAF("https://python.example", "3.12.7", "known_affected"), VerdictAffected,
-			func(it *communityfeed.FeedItem) { it.Verdict = communityfeed.VerdictNotAffected }},
+			func(it *communityfeed.FeedClaim) { it.Status = communityfeed.StatusUnaffected }},
 		{"item affected, the vendor's document not affected", "3.12.3", pyDocURL, pyCSAF("https://python.example", "3.12.3", "known_not_affected"),
-			VerdictNotAffected, func(*communityfeed.FeedItem) {}},
+			VerdictNotAffected, func(*communityfeed.FeedClaim) {}},
 		{"the vendor's subdomain", "3.12.7", "https://security.python.example/advisories/psf-2026-17.json",
-			pyCSAF("https://security.python.example", "3.12.7", "known_not_affected"), VerdictNotAffected, func(*communityfeed.FeedItem) {}},
+			pyCSAF("https://security.python.example", "3.12.7", "known_not_affected"), VerdictNotAffected, func(*communityfeed.FeedClaim) {}},
 		{"a host that only carries the vendor's name", "3.12.7", "https://python.example.evil.example/mirror/psf-2026-17.json",
-			pyCSAF("https://python.example.evil.example", "3.12.7", "known_not_affected"), "", func(*communityfeed.FeedItem) {}},
+			pyCSAF("https://python.example.evil.example", "3.12.7", "known_not_affected"), "", func(*communityfeed.FeedClaim) {}},
 	} {
-		b, _ := pyBox(t, c.version, []FetchedPage{{URL: c.url, Status: "ok", Text: c.doc, JSON: true}}, func(it *communityfeed.FeedItem) {
+		b, _ := pyBox(t, c.version, []FetchedPage{{URL: c.url, Status: "ok", Text: c.doc, JSON: true}}, func(it *communityfeed.FeedClaim) {
 			c.item(it)
 			it.URL = c.url
 		})
@@ -322,7 +322,7 @@ func TestCommunity_TheDocumentNotTheItemDecides(t *testing.T) {
 func TestCommunity_APersonsAnswerIsNotAskedAgainByAPointedDocument(t *testing.T) {
 	t.Parallel()
 	b, _ := pyBox(t, "3.12.7", []FetchedPage{{URL: pyDocURL, Status: "ok", Text: pyCSAF("https://python.example", "3.12.7", "known_affected"), JSON: true}},
-		func(*communityfeed.FeedItem) {})
+		func(*communityfeed.FeedClaim) {})
 	var id string
 	if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_question WHERE cve = ?`, cveQuill).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -363,7 +363,7 @@ func TestCommunity_APathTheFeedChoseIsNoVendorDocument(t *testing.T) {
 		// the page carries the item's quote too, so the item's own reading stands on it (a quote this box found there)
 		doc := strings.Replace(pyCSAF("https://python.example", c.version, c.status), `"category":"csaf_vex",`,
 			`"category":"csaf_vex","notes":[{"text":"Python 3.12.0 through 3.12.4 is affected; fixed in Python 3.12.5."}],`, 1)
-		b, _ := pyBox(t, c.version, []FetchedPage{{URL: upload, Status: "ok", Text: doc, JSON: true}}, func(it *communityfeed.FeedItem) { it.URL = upload })
+		b, _ := pyBox(t, c.version, []FetchedPage{{URL: upload, Status: "ok", Text: doc, JSON: true}}, func(it *communityfeed.FeedClaim) { it.URL = upload })
 		pyApply(t, b)
 		if by, v, _ := quillCheck(t, b); by != "" {
 			t.Errorf("%s: check %s %s from a path the feed chose", c.name, by, v)

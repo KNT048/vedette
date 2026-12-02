@@ -21,8 +21,8 @@ func communityFinding(t *testing.T) (*env, *fakeChecker) {
 	rec.Stamp, rec.Modified = "stamp-1", quillModified
 	rec.Refs = []RefLink{{URL: "https://quillfeather.example/security/"}}
 	fc.records[cveQuill] = rec
-	fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSAText}}
-	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedItem{item})
+	fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSharedText}}
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
 	runCheck(t, b)
 	if len(fc.research) != 0 || quillFindings(t, b) != 1 {
 		t.Fatalf("%d research calls, %d findings: want the feed's finding and no call", len(fc.research), quillFindings(t, b))

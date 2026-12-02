@@ -483,6 +483,10 @@ var families = []struct{ words []string }{
 	{[]string{"gemini", "pro"}}, {[]string{"gemini", "flash"}},
 }
 
+// vendorFamilies are the hosted families whose tiers are renamed between generations (gemini-4-hydrogen has no "pro" or "flash"):
+// a model of the vendor that names no known tier is the vendor's family, never "other".
+var vendorFamilies = []string{"claude", "gemini"}
+
 // gptRE is OpenAI's model ids: gpt-<generation>, an o-series reasoning model.
 var gptRE = regexp.MustCompile(`(?:^|[/:])(gpt-[0-9](?:\.[0-9])?o?|o[1-9])(?:$|[-.])`)
 
@@ -496,6 +500,11 @@ func ModelFamily(model string) string {
 	for _, f := range families {
 		if strings.Contains(m, f.words[0]) && strings.Contains(m, f.words[1]) {
 			return f.words[0] + "-" + f.words[1]
+		}
+	}
+	for _, f := range vendorFamilies {
+		if strings.Contains(m, f) {
+			return f
 		}
 	}
 	if g := gptRE.FindStringSubmatch(m); g != nil {

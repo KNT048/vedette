@@ -41,16 +41,16 @@ func NewFinding(m Match, at time.Time) (Record, []Event) {
 // Validate checks the finding behind a record.
 func (r Record) Validate() error { return r.Row.Validate() }
 
-// migrateWithInventory migrates core, inventory and findings, with the test-only triggers that create the device and software line
-// rows a finding or a question points at (findingstest.ParentRows): these tests describe devices only through the fake ports.
-func migrateWithInventory(t testing.TB, db *store.DB) {
+// migratedWithInventory is a database of its own with core, inventory and findings migrated, and the test-only triggers that create
+// the device and software line rows a finding or a question points at (findingstest.ParentRows): these tests describe devices only
+// through the fake ports. The migrations run once per test process and each database is a copy of the result (storetest.Migrated):
+// hundreds of tests open one, and under -race migrating three modules took longer than most of the tests themselves.
+func migratedWithInventory(t testing.TB) *store.DB {
 	t.Helper()
-	for _, m := range []storetest.Migration{{Module: "core", FS: core.Migrations}, {Module: "inventory", FS: inventory.Migrations}, {Module: "findings", FS: Migrations}} {
-		if err := store.Migrate(t.Context(), db, m.Module, m.FS); err != nil {
-			t.Fatal(err)
-		}
-	}
+	db := storetest.Migrated(t, storetest.Migration{Module: "core", FS: core.Migrations}, storetest.Migration{Module: "inventory", FS: inventory.Migrations},
+		storetest.Migration{Module: "findings", FS: Migrations})
 	findingstest.ParentRows(t, db)
+	return db
 }
 
 // writeTestFinding inserts f straight into fnd_finding inside tx, the unset detection and urgency columns filled with plain values.

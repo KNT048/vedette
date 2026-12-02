@@ -1774,8 +1774,8 @@
     "share": {
       "label": "Share what my AI researches about products with other Vedette boxes, and use what they share",
       "hint": "Only facts about products: the CVE, the product's standard ID, the versions and verdict a public page states, its address and a short quote. Never your devices, addresses, users, installed versions or prompts. You can turn this off at any time under Settings → Privacy.",
-      "to": "Sent at most once a day to the Vedette project's relay, {{relay}}. It publishes what it accepts as a public file in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.",
-      "toUnknown": "Sends to the Vedette project's relay. It publishes what it accepts as a public file in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.",
+      "to": "Sent at most once a day to the Vedette project's relay, {{relay}}, which publishes it publicly in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.",
+      "toUnknown": "Sends to the Vedette project's relay, which publishes it publicly in github.com/KNT048/vedette-feed. Untick the box and nothing is sent.",
       "toNone": "This version has no relay address built in, so nothing is sent until an administrator sets one under Settings → Privacy."
     },
     "title": "First-time Vedette setup",

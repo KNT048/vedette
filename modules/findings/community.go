@@ -24,7 +24,8 @@ import (
 //   - SharedReadings: what the pages the customer's own research read state about a product (P-12), as communityfeed claims: from a
 //     reading of the box's own research that is affected or fixed with a stated end (never not affected, never inferred or unpaired,
 //     never a rejected reading, never a reading another box shared), one affected range of the product, its bounds named by the quote in
-//     the scheme a receiver reads them by (wireBounds, communityfeed.NamesBound); never the line, the box's verdict or its version.
+//     the scheme a receiver reads them by (wireBounds, communityfeed.NamesBound); never the box's verdict or its version (no field names
+//     its line, though a range's start may show the train it researched).
 //     Core sends them to the relay (modules/core community.go).
 //   - SetCommunityFeed and the community readings: the signed feed core received. When a line of an installed product is due for
 //     research, the affected ranges the feed holds for the CVE, product and scheme are judged together for the line's versions
@@ -529,8 +530,9 @@ func communityReading(idx *communityIndex, cve string, id CheckID, units []check
 			continue // another product, or bounds written in a scheme this box does not read the product's versions by
 		}
 		// A record whose last change this box does not know cannot be compared (the sender's rule too): the line is researched here.
-		if at, ok := communityfeed.ParseRecordTime(c.RecordModified); !ok || rec.Modified.IsZero() || rec.Modified.Truncate(time.Second).After(at) { // claims carry whole seconds
-			continue // this box's record changed since the research read it
+		if at, ok := communityfeed.ParseRecordTime(c.RecordModified); !ok || rec.Modified.IsZero() || rec.Modified.Truncate(time.Second).After(at) || // claims carry whole seconds
+			at.After(now.Add(24*time.Hour)) {
+			continue // this box's record changed since the research read it, or a date no record has yet
 		}
 		if sc, ok := sharedClaimOf(cve, id, c, rec, pages, recText, fetch, domains, now); ok {
 			claims = append(claims, sc)
@@ -1204,8 +1206,8 @@ func wireBounds(product string) (scheme string, canon func(string) string) {
 }
 
 // shareClaim is the strict builder: one stored reading to one affected range, field by field from an allowlist. Nothing of the reading
-// that the box or the model wrote in its own words (the reason, the profile, who asked, the research's steps and pages), and nothing of
-// this box (its release line, its version, its verdict), is read. The range ends at the reading's fix (or its last affected release)
+// that the box or the model wrote in its own words (the reason, the profile, who asked, the research's steps and pages), nor this
+// box's version or verdict, is read; no field names its release line, though a range's start may show the train it researched. The range ends at the reading's fix (or its last affected release)
 // and starts at the reading's introduced release when the quote names it; else at the line start of the end when the quote names that
 // line; else at "0" (every release before the end) only when the quote names no release of another train, else at the line start of
 // the end (communityfeed.LineStart): a quote that lists the fixes
@@ -1253,32 +1255,19 @@ func shareClaim(st LineStatement, rec CVERecordText) (communityfeed.Claim, bool)
 		c.Introduced = intro
 	case lsOK && slices.Contains(named, ls): // the quote names the end's own line ("the 115 line is fixed in 115.12")
 		c.Introduced = ls
-	case oneTrain(scheme, named, end):
-		c.Introduced = "0"
-	case !lsOK:
-		return communityfeed.Claim{}, false
 	default:
-		c.Introduced = ls
+		// "0" only while the quote names no release of another train (communityfeed.NamesBound), else the end's line start
+		if c.Introduced = "0"; !communityfeed.NamesBound(c) {
+			if !lsOK {
+				return communityfeed.Claim{}, false
+			}
+			c.Introduced = ls
+		}
 	}
 	if !communityfeed.Sendable(c) {
 		return communityfeed.Claim{}, false
 	}
 	return c, true
-}
-
-// oneTrain says every release the quote names (named, canonical in scheme) is end or on end's train (its line start, or a release of
-// that line): the quote names no release of another train.
-func oneTrain(scheme string, named []string, end string) bool {
-	ls, _ := communityfeed.LineStart(scheme, end)
-	for _, r := range named {
-		if r == end {
-			continue
-		}
-		if l, _ := communityfeed.LineStart(scheme, r); ls == "" || r != ls && l != ls {
-			return false
-		}
-	}
-	return true
 }
 
 // recordRow says quote is from one of the CVE record's rows (a CNA's or NVD's, as the research's digest renders them).

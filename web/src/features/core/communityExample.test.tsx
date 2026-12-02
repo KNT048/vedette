@@ -32,6 +32,6 @@ describe('the shared research example', () => {
     const what = line.replace(/^\||\|$/g, '').split(/ \| /).map((c) => c.trim())[2]!.replaceAll('**', '')
     const screenText = (core as { privacy: { flow: Record<string, { what: string }> } }).privacy.flow['17']!.what
     expect(screenText).toBe(what)
-    for (const part of ['the scheme they are written in', 'derived from nothing on the box', 'or the CVEs the box could not settle', 'the release line', "this box's own verdict"]) expect(what).toContain(part)
+    for (const part of ['the scheme they are written in', 'derived from nothing on the box', 'or the CVEs the box could not settle', 'which release line the box researched', "this box's own verdict"]) expect(what).toContain(part)
   })
 })

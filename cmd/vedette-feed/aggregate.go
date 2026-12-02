@@ -178,13 +178,12 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	}
 	// how many boxes sent each fact (before any check): what is read first when the run cannot read everything
 	support := supportOf(subs.claims)
-	// the CVE records first: of a quote that cites the record, of every fact that needs agreement or the vendor's page (the pages
-	// the record references, the vendor's domains), and of every page read this run (a page the record references is read first)
+	// the CVE records first, of every claim: a quote that cites the record, the pages the record references (a page a receiving box
+	// can re-read is read first, and only boxes quoted on such pages count as the contributors published), the vendor's domains, and
+	// the record's last change (no claim may be newer)
 	recordNeed := map[string]int{}
 	for _, s := range subs.claims {
-		if s.URL == communityfeed.RecordURL(s.CVE) || needsAgreement(s.Fact) || !known[s.URL+"\x00"+s.Quote] {
-			recordNeed[s.CVE] = max(recordNeed[s.CVE], support[communityfeed.GroupKey(s.Fact)])
-		}
+		recordNeed[s.CVE] = max(recordNeed[s.CVE], support[communityfeed.GroupKey(s.Fact)])
 	}
 	records := map[string]*evidence.Record{}
 	a.fetchRecords(ctx, byNeed(recordNeed, a.now().UTC().Format(time.DateOnly)), records, rep)
@@ -246,7 +245,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	groups := groupCandidates(cands)
 	rep.groups = len(groups)
 	for _, g := range groups {
-		decide(g, records, cnas)
+		decide(g, records, cnas, a.now())
 	}
 	// the maintainer's withdrawals first: a withdrawn fact conflicts with nothing (its correction may state the opposite status)
 	holdWithdrawn(groups, active)
@@ -532,10 +531,31 @@ func needsAgreement(f communityfeed.Fact) bool {
 // gives for the product's vendor or the record's CNA, cnas; nil, and no page is) read this run on a page that names the CVE. A default
 // (either status) speaks for every version its page lists no range for: it needs the vendor's own page (contributor ids are cheap). A
 // quote on the vendor's page is the one published.
-func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex) {
-	g.sent = sentOf(g.members)
+//
+// A claim read from a record newer than the CVE record's own last change (record_modified after its dateUpdated; after the next day
+// when the record was not read or states none) is left out: its date would win the published evidence and pass every box's check of
+// a stale claim. The contributors published are the distinct boxes whose quote is on a page no sender writes (the CVE record, a
+// rereadable page, the vendor's own page): ids cost nothing on a sender's own page, and a receiving box reads two contributors as two
+// boxes (at least one, the claim's own).
+func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex, now time.Time) {
 	rec := records[g.rep.CVE]
-	var vendor, counted []candidate
+	latest, why := now.UTC().Add(24*time.Hour), "its record_modified is after the next day"
+	if rec != nil {
+		if t, ok := rec.Updated(); ok {
+			latest, why = t, "its record_modified is after the CVE record's last change"
+		}
+	}
+	dated := slices.DeleteFunc(slices.Clone(g.members), func(m candidate) bool {
+		at, ok := communityfeed.ParseRecordTime(m.RecordModified)
+		return !ok || at.After(latest)
+	})
+	if len(dated) == 0 {
+		g.held, g.sent, g.contributors = why, sentOf(g.members), 1
+		return
+	}
+	g.members = dated
+	g.sent = sentOf(g.members)
+	var vendor, counted, trusted []candidate
 	for i := range g.members {
 		m := &g.members[i]
 		switch {
@@ -551,10 +571,15 @@ func decide(g *group, records map[string]*evidence.Record, cnas *feeds.CNAIndex)
 			vendor = append(vendor, *m)
 		}
 		own := evidence.OwnRecord(m.Product, rec, cnas)
-		if m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own)) {
+		rereadable := m.where == "record" || evidence.Rereadable(m.URL, rec, own) && (m.final == "" || evidence.Rereadable(m.final, rec, own))
+		if rereadable {
 			counted = append(counted, *m)
 		}
+		if rereadable || m.vendor != "" {
+			trusted = append(trusted, *m)
+		}
 	}
+	g.contributors = max(1, distinctContributors(trusted))
 	g.rep = best(g.members)
 	f := g.rep.Fact
 	switch n := distinctContributors(counted); {

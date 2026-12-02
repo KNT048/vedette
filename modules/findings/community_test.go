@@ -14,7 +14,7 @@ import (
 // The shared research feed with a synthetic product (Quillfeather Mail, quillWorld): one box researches the 115 line and shares the
 // fixed release its vendor states; another box on another version of the line reuses it with no AI call.
 
-var quillModified = time.Date(2026, 11, 20, 8, 59, 0, 0, time.UTC)
+var quillModified = time.Date(2026, 11, 5, 8, 59, 0, 0, time.UTC) // before the tests' clock (t0): no record is newer than the box's own day
 
 // quillSharedQuote is the vendor's sentence the sharing box's research quotes: every release it names follows the product's own name,
 // so the box's reading is stated for the product (an unpaired reading is never shared); quillSharedText is the advisory with it.
@@ -98,7 +98,7 @@ func TestCommunity_TheSharedPayloadCarriesNoBoxData(t *testing.T) {
 	want := communityfeed.Claim{Fact: communityfeed.Fact{CVE: cveQuill, Product: communityfeed.Product{CPE: "cpe:2.3:a:quillfeather:mail"},
 		Scheme: communityfeed.SchemeDotted, Status: communityfeed.StatusAffected, Scope: communityfeed.ScopeRange, Introduced: "115", Fixed: "115.12"},
 		URL: quillSA, Quote: quillSharedQuote, QuoteCheck: communityfeed.QuoteTool, Model: "claude-haiku",
-		ResearchedAt: claims[0].ResearchedAt, RecordModified: "2026-11-20T08:59:00Z"}
+		ResearchedAt: claims[0].ResearchedAt, RecordModified: "2026-11-05T08:59:00Z"}
 	if claims[0] != want {
 		t.Errorf("claim %+v, want %+v", claims[0], want)
 	}
@@ -205,6 +205,54 @@ func TestCommunity_ASingleBoxsFixIsNoProposal(t *testing.T) {
 	}
 	if n := b.count(`SELECT count(*) FROM fnd_line_research WHERE json_extract(detail, '$.mode') = 'community'`); n != 0 {
 		t.Errorf("%d community readings stored", n)
+	}
+}
+
+// One box's range past its fix is a proposal when this box found the quote itself on the vendor's own domain: the vendor's word read
+// here, not the feed's.
+func TestCommunity_OneBoxsFixReadOnTheVendorsSiteIsAProposal(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a)
+	item.Contributors = 1
+	b, fc := quillWorld(t, "115.14.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-1", quillModified
+	rec.Refs = []RefLink{{URL: "https://quillfeather.example/security/"}} // the vendor's site is one the record references
+	fc.records[cveQuill] = rec
+	fc.pages["elsewhere"] = []FetchedPage{{URL: quillSA, Status: "ok", Text: quillSharedText}}
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 1 {
+		t.Fatalf("applied %d (%v), want the proposal", n, err)
+	}
+	var verdict, check string
+	var vendor bool
+	if err := b.db.Reader().QueryRowContext(t.Context(), `SELECT json_extract(detail, '$.verdict'), quote_check, json_extract(detail, '$.community.vendor_domain')
+		FROM fnd_line_research`).Scan(&verdict, &check, &vendor); err != nil {
+		t.Fatal(err)
+	}
+	if verdict != VerdictNotAffected || check != QuoteLive || !vendor {
+		t.Fatalf("verdict %s, quote check %s, vendor domain %v: want a not affected proposal read live on the vendor's site", verdict, check, vendor)
+	}
+	rev, err := b.svc.Review(t.Context(), ReviewFilter{}, Page{Limit: PageMax})
+	if err != nil || rev.Total != 1 {
+		t.Fatalf("review %+v %v: want the proposal for a person", rev, err)
+	}
+}
+
+// A claim dated after tomorrow is no record any box has read yet: it is never read.
+func TestCommunity_AClaimFromTheFutureIsNotRead(t *testing.T) {
+	t.Parallel()
+	a, _ := quillShared(t)
+	item := quillFeedItem(t, a)
+	item.RecordModified = "2099-01-01T00:00:00Z"
+	b, fc := quillWorld(t, "115.3.0")
+	rec := fc.records[cveQuill]
+	rec.Stamp, rec.Modified = "stamp-1", quillModified
+	fc.records[cveQuill] = rec
+	b.svc.SetCommunityFeed(t.Context(), "1", []communityfeed.FeedClaim{item})
+	if n, err := b.svc.ApplyCommunity(t.Context()); err != nil || n != 0 {
+		t.Errorf("applied %d (%v), want the claim not read", n, err)
 	}
 }
 

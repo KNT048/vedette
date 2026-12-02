@@ -8,7 +8,8 @@
 // guarded page reader and checks each quote with the box's own quote check, groups the claims that state the same fact and counts the
 // distinct boxes that sent it, accepts what the rules allow (an affected range: a checked quote; an unaffected range: two boxes that
 // agree on pages a box can re-read, or a checked quote on the vendor's own domain as the CVE Program's CNA list gives it, read once a
-// run as a box reads it; a default: the vendor's own domain only), holds back the same bounds (or one page's default) stated both
+// run as a box reads it; a default: the vendor's own domain only; a claim dated after its CVE record's last change is held; the
+// contributors published count only boxes quoted on pages no sender writes), holds back the same bounds (or one page's default) stated both
 // affected and unaffected, and merges the result into the reviewed feed at --out. The feed file is rewritten only when its claims
 // change, sorted and with a newer version. The summary at --summary is Markdown for the person who reviews the change.
 //

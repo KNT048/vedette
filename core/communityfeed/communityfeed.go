@@ -216,6 +216,13 @@ func (f Fact) validKnown() error {
 			return invalid("bounds: not canonical")
 		}
 	}
+	end := f.Fixed
+	if end == "" {
+		end = f.LastAffected
+	}
+	if f.Scope == ScopeRange && end != "" && f.Introduced != "0" && !startsBefore(f.Scheme, f.Introduced, end, f.Fixed != "") {
+		return invalid("bounds: introduced not before the end")
+	}
 	return nil
 }
 

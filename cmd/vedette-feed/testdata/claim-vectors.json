@@ -1,5 +1,5 @@
 {
-  "description": "Shared test vectors of one claim (schema vedette.research.v2) as a box sends it: each claim is decoded with unknown fields refused at every level (keys matched in their own letter case), then validated. A claim is {cve, product {cpe, purl}, scheme, status (affected | unaffected), scope (range | default), introduced, fixed, last_affected, url, quote, quote_check (tool | digest | live), model, researched_at, record_modified}. A default has no bound; a range has introduced (\"0\": every release before the end) and at most one end (fixed excluded, last_affected included; none: an open range); an empty range (introduced is the fix), an end of \"0\" and an unaffected range from \"0\" with no end (that is a default) are refused. The quote is 12 to 300 plain characters. expect is the relay's verdict; reason is the validation message of the first field that fails, in the order cve, product, scheme, status, scope, introduced, fixed, last_affected, the range's rules, url, quote, quote_check, model, researched_at, record_modified (not given for a decoding failure, decode true). go_expect, when present, is the reference decoder's verdict where it knowingly differs. aggregator_expect and aggregator_reason, when present, are the aggregator's verdict where it is stricter than the relay: it reads only the schemes it knows (communityfeed.Schemes), only bounds in their canonical form (communityfeed.CanonicalVersion, version-vectors.json) and only bounds the quote names (communityfeed.NamesBound, names-bound-vectors.json); those checks come after every check the relay makes.",
+  "description": "Shared test vectors of one claim (schema vedette.research.v2) as a box sends it: each claim is decoded with unknown fields refused at every level (keys matched in their own letter case), then validated. A claim is {cve, product {cpe, purl}, scheme, status (affected | unaffected), scope (range | default), introduced, fixed, last_affected, url, quote, quote_check (tool | digest | live), model, researched_at, record_modified}. A default has no bound; a range has introduced (\"0\": every release before the end) and at most one end (fixed excluded, last_affected included; none: an open range); an empty range (introduced is the fix), an end of \"0\" and an unaffected range from \"0\" with no end (that is a default) are refused. The quote is 12 to 300 plain characters. expect is the relay's verdict; reason is the validation message of the first field that fails, in the order cve, product, scheme, status, scope, introduced, fixed, last_affected, the range's rules, url, quote, quote_check, model, researched_at, record_modified (not given for a decoding failure, decode true). go_expect, when present, is the reference decoder's verdict where it knowingly differs. aggregator_expect and aggregator_reason, when present, are the aggregator's verdict where it is stricter than the relay: it reads only the schemes it knows (communityfeed.Schemes), only bounds in their canonical form (communityfeed.CanonicalVersion, version-vectors.json) only ranges whose start is before their end in the scheme's order, and only bounds the quote names (communityfeed.NamesBound, names-bound-vectors.json); those checks come after every check the relay makes.",
   "vectors": [
     {
       "name": "valid claim",
@@ -4131,8 +4131,10 @@
       }
     },
     {
-      "name": "java's train 8 from 0 (the quote's other trains are left out)",
+      "name": "java's train 8 from 0 (the quote names other trains: refused)",
       "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: not named by the quote",
       "claim": {
         "cve": "CVE-2014-6278",
         "product": {
@@ -4291,6 +4293,129 @@
         "last_affected": "",
         "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
         "quote": "All other releases of Git are not affected by this flaw.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a range that runs backwards",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: introduced not before the end",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "5.0",
+        "fixed": "4.3p30",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Bash 5.0 and 4.3p30 are named on this page.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a patch before its own release",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: introduced not before the end",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "4.3p30",
+        "fixed": "4.3",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Bash 4.3p30 and 4.3 are named on this page.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a release after its own pre-release",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: introduced not before the end",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "2.4.0",
+        "fixed": "2.4.0-rc1",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Fixed in 2.4.0-rc1; 2.4.0 is the next release.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a named scheme's line after the fix",
+      "expect": "accept",
+      "aggregator_expect": "reject",
+      "aggregator_reason": "bounds: introduced not before the end",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "juniper-junos/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "22.2",
+        "fixed": "21.4R3-S7",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
+        "quote_check": "tool",
+        "model": "gpt-4o",
+        "researched_at": "2026-11-28",
+        "record_modified": "2026-11-20T10:15:00Z"
+      }
+    },
+    {
+      "name": "a pre-release from the line before its release",
+      "expect": "accept",
+      "claim": {
+        "cve": "CVE-2014-6278",
+        "product": {
+          "cpe": "cpe:2.3:a:gnu:bash",
+          "purl": "pkg:generic/bash"
+        },
+        "scheme": "dotted/1",
+        "status": "affected",
+        "scope": "range",
+        "introduced": "2.4",
+        "fixed": "2.4.1-rc1",
+        "last_affected": "",
+        "url": "https://bugzilla.redhat.com/show_bug.cgi?id=1147414",
+        "quote": "Fixed in 2.4.1-rc1 for the 2.4 line.",
         "quote_check": "tool",
         "model": "gpt-4o",
         "researched_at": "2026-11-28",

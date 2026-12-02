@@ -874,3 +874,62 @@ func TestRecordQueue_TurnsWithTheDay(t *testing.T) {
 		t.Error("the CVEs within the cap are the same on two days")
 	}
 }
+
+// A claim read from a record newer than the CVE record's own last change (or, the record unread, dated after the next day) is held:
+// its date would win the published evidence and pass every receiving box's check of a stale claim.
+func TestAggregate_AClaimFromTheFutureIsHeld(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		modified string
+		dated    bool // the CVE record states its dateUpdated (2026-11-20T10:15:00Z)
+		accepted bool
+	}{
+		"the record's own date":               {"2026-11-20T10:15:00Z", true, true},
+		"after the record's last change":      {"2026-11-21T00:00:00Z", true, false},
+		"a record that states no date, today": {"2026-11-29T09:00:00Z", false, true},
+		"a record that states no date, 2099":  {"2099-01-01T00:00:00Z", false, false},
+	} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		it := affectedItem()
+		it.RecordModified = c.modified
+		submit(t, dir, "2026/11/28", contribA, it)
+		web := pageWeb()
+		if c.dated {
+			web.pages[evidence.RecordURL(it.CVE)] = strings.Replace(web.pages[evidence.RecordURL(it.CVE)], `"state":"PUBLISHED",`,
+				`"state":"PUBLISHED","dateUpdated":"2026-11-20T10:15:00.000Z",`, 1)
+		}
+		r := aggregateOnce(t, newTestAggregator(web), dir, out)
+		if got := len(r.feed.Claims) == 1; got != c.accepted {
+			t.Errorf("%s: accepted %v, want %v (held %+v)", name, got, c.accepted, r.rep.held)
+		}
+		if !c.accepted && (len(r.rep.held) != 1 || !strings.Contains(r.rep.held[0].why, "record_modified is after")) {
+			t.Errorf("%s: held %+v", name, r.rep.held)
+		}
+	}
+}
+
+// The contributors published count only the boxes whose quote is on a page no sender writes: two ids on a page of their own are one
+// contributor to a receiving box (which reads two as two boxes), however many ids sent it.
+func TestAggregate_ContributorsCountOnlyPagesNoSenderWrites(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		url  string
+		want int
+	}{
+		"a page the record references":       {testItem().URL, 2},
+		"a page the record does not cite":    {"https://notes.example.org/bash", 1},
+		"the sender's own project on a host": {"https://github.com/someone/notes/blob/main/bash.md", 1},
+	} {
+		dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+		web := pageWeb()
+		it := affectedItem()
+		it.URL = c.url
+		web.pages[c.url] = "CVE-2014-6278\n" + it.Quote
+		submit(t, dir, "2026/11/28", contribA, it)
+		submit(t, dir, "2026/11/28", contribB, it)
+		r := aggregateOnce(t, newTestAggregator(web), dir, out)
+		if len(r.feed.Claims) != 1 || r.feed.Claims[0].Contributors != c.want {
+			t.Errorf("%s: feed %+v, want one claim of %d contributors", name, r.feed.Claims, c.want)
+		}
+	}
+}

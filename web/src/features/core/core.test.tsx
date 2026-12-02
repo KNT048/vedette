@@ -643,7 +643,7 @@ describe('core: privacy (S-CORE-4)', () => {
     expect(within(section).getByTestId('community-relay')).toHaveTextContent('No relay configured yet: nothing is sent.')
     expect(within(section).getByTestId('community-last')).toHaveTextContent('No relay configured yet, so nothing has been sent.')
     expect(within(section).getByRole('switch', { name: /Share researched product facts/ })).toBeChecked()
-    expect(within(section).getByTestId('community-example').textContent).toContain('"applies_to": "ranges"')
+    expect(within(section).getByTestId('community-example').textContent).toContain('"scope": "range"')
     await user.click(within(section).getByRole('button', { name: 'Set relay address' }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByLabelText('Relay address'), 'http://10.0.0.5')

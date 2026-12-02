@@ -1,5 +1,5 @@
 {
-  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart). named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
+  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart: in dotted/1 the release a qualified bound qualifies, else the numbers without their last, and only a start before the bound), and introduced \"0\" only when the quote names no release of another train than the end's. named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
   "vectors": [
     {
       "name": "java 6u113 from its line start",
@@ -29,13 +29,13 @@
       "named": true
     },
     {
-      "name": "java 8u77 from 0",
+      "name": "java 8u77 from 0 (the quote names releases of other trains)",
       "scheme": "java/1",
       "quote": "Java SE: 6u113, 7u99, and 8u77; Java SE Embedded: 8u77.",
       "introduced": "0",
       "fixed": "",
       "last_affected": "1.8.0_77",
-      "named": true
+      "named": false
     },
     {
       "name": "java one range over three trains (8u77 read as the end of all)",
@@ -128,13 +128,13 @@
       "named": true
     },
     {
-      "name": "junos from 0",
+      "name": "junos from 0 (the quote names a release of another line)",
       "scheme": "juniper-junos/1",
       "quote": "This issue affects Junos OS on SRX5800, SRX5600 and SRX4600: 21.4 versions before 21.4R3-S7, 22.2 versions before 22.2R3-S4.",
       "introduced": "0",
       "fixed": "22.2R3-S4",
       "last_affected": "",
-      "named": true
+      "named": false
     },
     {
       "name": "junos a line the quote does not name",
@@ -164,13 +164,13 @@
       "named": false
     },
     {
-      "name": "the edition's year alone",
+      "name": "a year from 0 beside another number of the quote (no train to tell them apart)",
       "scheme": "dotted/1",
       "quote": "Microsoft SQL Server 2016 Service Pack 2 (GDR) is affected.",
       "introduced": "0",
       "fixed": "",
       "last_affected": "2016",
-      "named": true
+      "named": false
     },
     {
       "name": "a severity score",
@@ -322,6 +322,87 @@
       "quote": "Fixed in Apache Tomcat 9.0.1.",
       "introduced": "0",
       "fixed": "9.0.1",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "one train from 0",
+      "scheme": "dotted/1",
+      "quote": "Fixed in Git 2.55.4; Git 2.55.0 through 2.55.3 are affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a patch from the release it patches",
+      "scheme": "dotted/1",
+      "quote": "Bash 4.3p30 and 5.0p1 fix this flaw.",
+      "introduced": "4.3",
+      "fixed": "4.3p30",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a patch from the numbers before its release",
+      "scheme": "dotted/1",
+      "quote": "Bash 4.3p30 and 5.0p1 fix this flaw.",
+      "introduced": "4",
+      "fixed": "4.3p30",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a build from its line",
+      "scheme": "dotted/1",
+      "quote": "Fixed in 13.1-49.13 and 14.1-12.30.",
+      "introduced": "13.1",
+      "fixed": "13.1-49.13",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a build from the build's series",
+      "scheme": "dotted/1",
+      "quote": "Fixed in 13.1-49.13 and 14.1-12.30.",
+      "introduced": "13.1-49",
+      "fixed": "13.1-49.13",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a letter release from its release",
+      "scheme": "dotted/1",
+      "quote": "OpenSSL 1.1.1n and 3.0.2 fix this flaw.",
+      "introduced": "1.1.1",
+      "fixed": "1.1.1n",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a pre-release from the line before its release",
+      "scheme": "dotted/1",
+      "quote": "Fixed in 2.4.1-rc1 and 2.3.9.",
+      "introduced": "2.4",
+      "fixed": "2.4.1-rc1",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a pre-release from its own release (after it)",
+      "scheme": "dotted/1",
+      "quote": "Fixed in 2.4.0-rc1 and 2.3.9.",
+      "introduced": "2.4.0",
+      "fixed": "2.4.0-rc1",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a first pre-release of a line has no line start (the line's start is its release, after it)",
+      "scheme": "dotted/1",
+      "quote": "Fixed in 2.4.0-rc1 and 2.3.9.",
+      "introduced": "2.4",
+      "fixed": "2.4.0-rc1",
       "last_affected": "",
       "named": false
     }

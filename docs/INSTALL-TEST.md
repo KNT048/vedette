@@ -28,7 +28,7 @@ Nothing else is changed.
 | `/etc/subuid` and `/etc/subgid`: one `containers:2147483647:2147483648` line when the box has no `containers:` line | removed only when the installer added it; an administrator's own line is never touched |
 | Folders and users: `/etc/vedette`, `/var/lib/vedette` (database and key), `/var/lib/vedette-host`, `/var/lib/vedette-honeypot`, `/var/lib/vedette-install` (installer state), `/var/log/vedette-host`, `/run/vedette`, network namespace `vedette-hp` (honeypot decoy links live in it) | removed (`--keep-data` keeps the data and the users) |
 | The installed `vedette-host` package is kept at `/var/lib/vedette-host/selfupdate/packages/vedette-host_<version>_<arch>.deb` (0600 root, its folders 0700 root; the SemVer name of the release asset, never Debian's `~`), written on every install, repair and upgrade before apt installs it (temporary name, synced, renamed; taken out again when apt fails; a reinstall of the same version restarts a running vedette-host that has not recorded it); the installer refuses to start while a self-update is under way (`selfupdate/journal.json`, `vedette-host-upgrade.service`); vedette-host records it in `selfupdate/versions.json` when it starts and goes back to it when a later self-update fails | removed with `/var/lib/vedette-host` (`--keep-data` keeps it with the rest of `/var/lib/vedette-host`) |
-| TCP 8443 (interface, API) and 8444 (sensor link, on 127.0.0.1) | closed when the containers are removed |
+| TCP 8443 (interface, API), 8444 (sensor link) and 8765 (MCP server), both on 127.0.0.1, and syslog 514 (UDP and TCP) and 6514 (TCP), published for core | closed when the containers are removed |
 | During the install only: `/etc/containers/registries.conf.d/vedette-test-mirror.conf` and the unit `vedette-testregistry.service` (a loopback registry on 127.0.0.1:5077). The mirror is system-wide, so it also redirects pulls of `ghcr.io/knt048/*` by any rootless podman on the machine for the minutes of the install; nothing else. | removed when the install ends, also when it fails or the SSH session drops (the next run of either channel removes a leftover one) |
 
 **What it never touches** (the default is no network hand-over; do not add `--network-handover` on a machine you reach over SSH):
@@ -40,7 +40,7 @@ Nothing else is changed.
   under `/root/vedette-test`.
 - No reboot, and no scan of anything outside the machine: this procedure runs no scan; leave active scanning off.
 
-If the preflight refuses (for example port 8443 or 8444 is already in use), that is the answer: the refusal changes nothing.
+If the preflight refuses (for example port 8443, 8444 or 8765 is already in use, or rsyslog holds 514), that is the answer: the refusal changes nothing.
 
 ## Before and after snapshot
 
@@ -51,7 +51,7 @@ snap() { d=$1; mkdir -p "$d"
   getent passwd | sort >"$d/passwd"; getent group | sort >"$d/group"
   systemctl list-unit-files --no-legend --no-pager | awk '{print $1,$2}' | sort >"$d/units"
   # sockets: other programs on the machine may listen on ports of their own; only these are compared
-  ss -H -ltnu | awk '{print $1,$5}' | grep -E ':(8443|8444|5077)$' | sort >"$d/sockets"
+  ss -H -ltnu | awk '{print $1,$5}' | grep -E ':(8443|8444|8765|514|6514|5077)$' | sort >"$d/sockets"
   ip -o link | awk '{print $2}' | sort >"$d/links"; ls /run/netns 2>/dev/null | sort >"$d/netns"
   ip -4 -o addr | awk '{print $2,$4}' | sort >"$d/addr"; ip -4 route | sort >"$d/routes"
   cat /proc/sys/net/ipv4/ip_forward /proc/sys/net/ipv6/conf/all/forwarding >"$d/sysctl"
@@ -80,10 +80,10 @@ cleaning up by hand.
 
 ## Install, check, uninstall
 
-0. **Build the folder** on a Linux machine with podman and bash 4 or later (macOS has neither by default, #298):
-   `make install-artifacts`. It builds core with the real interface, sensor and scan, and includes the honeypot image when
-   `localhost/vedette-honeypot:$TEST_VERSION` exists. The architecture follows the build machine; for an amd64 test machine on an
-   arm64 build machine use `make install-artifacts ARCH=amd64`. The result is `dist/install/`. Copy it to the test machine
+0. **Build the folder** on a machine with podman (Linux, or macOS with a podman machine; the script runs on bash 3.2 and the BSD
+   tools of a stock macOS too): `make install-artifacts`. It builds core with the real interface, sensor and scan, and includes the
+   honeypot image when `localhost/vedette-honeypot:$TEST_VERSION` exists. Through `make` the architecture is amd64 unless you say
+   otherwise; for an arm64 test machine use `make install-artifacts ARCH=arm64`. The result is `dist/install/`. Copy it to the test machine
    (`rsync -a dist/install/ root@192.0.2.10:/root/vedette-test/art/`), make root own it
    (`ssh root@192.0.2.10 'chown -R root:root /root/vedette-test/art && chmod -R go-w /root/vedette-test/art'`; the rsync of macOS has
    no `--chown`), and check it: `ssh root@192.0.2.10 'cd /root/vedette-test/art && sha256sum -c SHA256SUMS'`. The installer refuses a
@@ -96,7 +96,7 @@ cleaning up by hand.
    changes nothing. If a step fails, run the same command again: it repairs what stopped; only `--uninstall --yes` removes.
 3. **Effects, on the machine**: `systemctl is-active vedette-host`; `podman ps` (vedette-core healthy);
    `curl -ks https://127.0.0.1:8443/api/v1/setup` answers 200, and so does `curl -k https://192.0.2.10:8443/api/v1/setup` from your
-   own computer; `ss -ltn` shows 8443 and `127.0.0.1:8444`; `cat /etc/vedette/host.conf` matches
+   own computer; `ss -ltn` shows 8443, `127.0.0.1:8444` and `127.0.0.1:8765`; `cat /etc/vedette/host.conf` matches
    `getent passwd vedette vedette-sensor`; `cat /etc/containers/systemd/vedette-int.network` (a `172.30.x.0/24` that clashes with
    nothing in `ip route`); `chronyc sources`, with `sha256sum /etc/chrony/chrony.conf` equal to the snapshot; `ls /etc/netplan` and
    `ip -4 addr` unchanged; `/etc/containers/registries.conf.d/vedette-test-mirror.conf` no longer exists;
@@ -121,7 +121,7 @@ cleaning up by hand.
    expect `stopping vedette-host for the bootstrap` and core healthy. `make install-check` runs both paths in systemd containers.
 8. **Uninstall**: `sh /root/vedette-test/art/install.sh --uninstall` only says what it would do;
    `sh /root/vedette-test/art/install.sh --uninstall --yes` does it and deletes the test database and key.
-9. **After**: the snapshot `diff` says IDENTICAL (apart from the noise above); `ss -ltn` has no 8443 or 8444; `ip -o link` has no
+9. **After**: the snapshot `diff` says IDENTICAL (apart from the noise above); `ss -ltnu` has no 8443, 8444, 8765, 514 or 6514; `ip -o link` has no
    leftover macvlan or decoy link; `ls /run/netns` has no `vedette-hp`; `ip_forward` and `nft list tables` are as in the snapshot.
 
 ## Update and rollback: install test.1, update to test.2 from the interface, roll back
@@ -154,7 +154,8 @@ test keys, 0600, never to be committed or reused for a release):
 6. Point core and podman at it:
    `echo "http://$BR:5078/release" > /var/lib/vedette/test-release-base` (core reads it on each check, no restart), and
    `printf '[[registry]]\nprefix = "ghcr.io/knt048"\nlocation = "ghcr.io/knt048"\n[[registry.mirror]]\nlocation = "%s:5078"\ninsecure = true\n' "$BR" > /etc/containers/registries.conf.d/vedette-test-mirror.conf`.
-7. **In the interface**: Settings → Updates → Software channel → **Beta** (the test channel signs only a `beta` channel), then Check.
+7. **In the interface**: Settings → Updates → Software channel must say **Beta** (the test channel signs only a `beta` channel, and a
+   new box follows the channel of the release it was installed from; choose Beta if it does not), then Check.
    Expect `0.0.1-test.2` offered. If nothing is offered or the source is unreachable: `journalctl -u vedette-testupdate` and
    `podman logs vedette-core | grep -i 'release\|test-release-base'` (a bad address in the file is ignored with one warning, and core
    then asks GitHub).

@@ -6,7 +6,7 @@ Related documents: [`DEPLOYMENT.md`](DEPLOYMENT.md) (containers, installation, u
 
 ## 1. Overview
 
-Vedette is an **appliance** placed in a business's LAN (one site): it pulls exploited-vulnerability feeds, matches them against the device inventory, runs confirming scans, honeypots, logs, approved responses and a BYOK AI assistant. It is **not inline and does not block traffic**. Every connection to the Internet is opened by the box itself; no inbound port from the Internet is needed.
+Vedette is an **appliance** placed in a business's LAN (one site): it pulls exploited-vulnerability feeds, matches them against the device inventory, researches the CVEs its own data cannot decide with the customer's own AI, shares and receives that research of public pages through the shared research feed, runs confirming scans and deep scans of verified external targets, honeypots, logs, approved responses and a BYOK AI assistant. It is **not inline and does not block traffic**. Every connection to the Internet is opened by the box itself; no inbound port from the Internet is needed.
 
 ```
                          Internet (outbound connections only, HTTPS 443)
@@ -14,6 +14,7 @@ Vedette is an **appliance** placed in a business's LAN (one site): it pulls expl
    │ feed sources (CISA, FIRST, NVD, abuse.ch…)        GitHub Releases + registry │
    │ the customer's AI provider (BYOK)                 (signed software only)     │
    │ channels: the customer's Slack/Telegram/Zalo/SMTP                            │
+   │ the project's shared-research relay and signed research feed (flow 17)       │
    └──────────────────────────────▲──────────────────────────────────────────────┘
                                   │ only the box opens connections
 ┌─────────────────────────────────┴────────────────── customer LAN ───────────────┐
@@ -46,8 +47,9 @@ The box is **not** on the network path: it is a host in the LAN that optionally 
 | `core` | Go + embedded SPA + SQLite: auth, module registry, jobs, audit, secrets, feeds, inventory, matching, mitigation, notify, ai, response, reports, mcp-server | Container, internal bridge network, publishes 8443 | non-root, cap_drop ALL, read-only rootfs | — |
 | `sensor` | passive packet capture: the `capture` half of `sensor-passive` (DHCP/ARP/mDNS/SSDP/LLDP, a SPAN metadata analyzer written in Go), `vedette-sensor passive`, sends observations and heartbeats to `core` over the sensor protocol; syslog is received by `core` (the `logs` module), not by the sensor | Container, **host network** | `User=<sensor_uid>:<sensor_gid>`, no `UserNS`, only `CAP_NET_RAW` (ambient; no `NET_BIND_SERVICE`, no `NET_ADMIN`) | — |
 | `honeypot` | One OpenCanary process + honey tokens; configuration read from a file `core` writes, hits written to a file `core` reads | Container in the `vedette-hp` namespace held by the host: each secondary IP/decoy gets its own **macvlan** link and MAC, nft blocks new outbound connections | no capabilities (`ip_unprivileged_port_start=0` in the namespace) | — |
-| `scan` | the nmap worker of `sensor-active` (`vedette-sensor active`): receives nmap jobs by long-poll, returns XML; policy and consent live in `core`. Also: the `scan` module's nuclei jobs on the same channel (the `exposure` external-surface scanner runs inside `core`) | Container, host network; image **built on the box** from the signed base image + nmap from the OS package repository | like `sensor`: `User=<sensor_uid>:<sensor_gid>`, no `UserNS`, only `CAP_NET_RAW` | — |
-| `greenbone` | OpenVAS (Greenbone Community Edition): the optional deep scan of External exposure, run without logging in on the box's own verified public IP (credentialed scanning, S-SCAN-5, is not offered in v1) | Upstream container group that `vedette-host` starts when an administrator enables it, internal network | GPL/AGPL, unmodified | S-EXP-2 |
+| `scan` | the nmap worker of `sensor-active` (`vedette-sensor active`): receives nmap jobs by long-poll, returns XML; policy and consent live in `core`. Also: the `scan` module's nuclei jobs, and the nmap and nuclei steps of External exposure's deep scans, on the same channel (exposure's own surface runner, pure Go, runs inside `core`) | Container, host network; image **built on the box** from the signed base image + nmap from the OS package repository | like `sensor`: `User=<sensor_uid>:<sensor_gid>`, no `UserNS`, only `CAP_NET_RAW` | — |
+| `greenbone` | OpenVAS (Greenbone Community Edition): a step of External exposure's deep scan, run without logging in on every verified public address of a target (credentialed scanning, S-SCAN-5, is not offered in v1) | Upstream container group that `vedette-host` starts; on by default from the first proven target, never on a box below its memory or disk floor; an administrator can turn it off (PRIVACY flow 16) | GPL/AGPL, unmodified | S-EXP-2 |
+| `zap` | ZAP: the passive web scan of External exposure's pages and, in a scan a person starts, the active web scan | One-shot container that `vedette-host` starts per page (`zap.baseline`, `zap.active`, `specs/host-api.md`), pulled by digest the first time a scan needs it | Apache-2.0, unmodified; only its JSON report is read | S-EXP-2 |
 | SPA (`web/`) | React, a single `en` locale via i18next | Embedded in `core` | — | — |
 
 One Go codebase, packaged as several images: `core` (`cmd/vedette`) and `sensor`/`scan` (`cmd/vedette-sensor`, subcommands `passive`/`active`/`healthcheck`) are the same Go module with different entrypoints; the sensor binary does not link `database/sql`/SQLite.
@@ -67,7 +69,7 @@ One Go codebase, packaged as several images: `core` (`cmd/vedette`) and `sensor`
 | Honeypot | OpenCanary (BSD-3) as a separate process, configuration generated from the DB | The honeypot is not rewritten |
 | AI | Anthropic / OpenAI-compatible / Gemini / custom adapters; harness | BYOK: the customer chooses the provider |
 
-Not used: Zeek, Suricata, a central builder/Cloudflare/CDN, A/B binary slots, fleet/tenant mechanisms.
+Not used: Zeek, Suricata, a central builder or CDN, A/B binary slots, fleet/tenant mechanisms. The project's one hosted service is the relay of the shared research feed (a Cloudflare Worker that writes accepted submissions to the public feed repository; `PRIVACY.md` flow 17); the box works without it.
 
 ## 4. Module map
 
@@ -82,7 +84,7 @@ Modules are switched on and off individually (`MODULES.md`): off = no routes, no
 | `sensor-passive` | standard | sensor (capture) + core (`sp_*`) | inventory | raw socket; SPAN | S-INV-1, S-INV-3, S-LOG-4 |
 | `sensor-active` | standard | core (policy) + scan (nmap) | inventory | raw socket; nmap | S-INV-1, S-SCAN-4 |
 | `mitigation` | standard | core | feeds, inventory | — | S-MIT-1, S-MIT-3, S-MIT-4 (S-MIT-2 dropped) |
-| `exposure` | optional | core (its scanner runs in `core`; nmap, nuclei and ZAP steps run in containers on the box) | inventory | outbound to the Internet | S-EXP-1, S-EXP-2 |
+| `exposure` | optional | core (its surface runner runs in `core`; the nmap and nuclei steps run in `scan`, ZAP and OpenVAS in containers `vedette-host` starts) | inventory | outbound to the Internet | S-EXP-1, S-EXP-2 |
 | `scan` | optional | scan | inventory, feeds | LAN/Internet within scope | S-SCAN-1…4 |
 | `scan-credentialed` | optional | greenbone | scan | separate container | S-SCAN-5 |
 | `honeypot` | optional | honeypot | inventory | the service ports of each Trap IP (INV-2: 18 TCP/UDP services) | S-HP-1, S-HP-2 |
@@ -110,7 +112,7 @@ A new device (manual entry, CSV, osquery, scan) is matched at once against the e
 
 **5.2 Device inventory (S-INV-1…5)**: observation sources (manual > agent > snmp > nmap > passive) write to `inv_observation` (append-only), and a device is the merged view. Passive: DHCP/ARP/mDNS/SSDP/LLDP + SPAN metadata (DNS queries, TLS SNI, HTTP Host, IP flows; **payloads are not stored**). Active: nmap only inside a confirmed `inv_scope` (a CIDR must carry its prefix), fragile devices get one light scan and are then only listened to. Agents: osquery (the box is the TLS server) or the read-only Wazuh API. **"This box"** is the first device, with its package list read from dpkg through `vedette-host` (S-INV-5).
 
-**5.3 Confirming scans (S-SCAN-1…4)**: `core` queues the work → `scan` polls and receives it → nuclei (safe tags) / nmap → condensed evidence → `core`. External targets only once verified: a domain by DNS TXT, an IP the box itself uses to reach the Internet (probed every 60 minutes and renewed on its own), or a typed IP by a token file or reverse DNS; each proof is looked for again right before each scan and holds for 90 days from its last pass. Every probe is logged (SYS-7).
+**5.3 Confirming scans (S-SCAN-1…4)**: `core` queues the work → `scan` polls and receives it → nuclei (safe tags) / nmap → condensed evidence → `core`. External targets only once verified: a domain by DNS TXT, an IP the box itself uses to reach the Internet (probed every 60 minutes and renewed on its own), or a typed IP by a token file or reverse DNS; a proof holds for 90 days from its last pass and is read from what is stored, once, when a scan is queued and when its run starts (exposure INV-1); the box looks for it again by itself before it runs out. Adding a target accepts its testing terms, so every scan of a proven target is a deep scan (every port, nmap service detection and safe scripts, nuclei, ZAP, OpenVAS); the disruptive checks run only in a scan a person starts. Every probe is logged (SYS-7).
 
 **5.4 Log / SPAN → IOC → incident (S-LOG-1…4)**: `core` receives syslog (UDP/TCP 514, TLS 6514) and `sensor` reads SPAN metadata → `core` aggregates by window, 7-day baseline, matches IOCs → incident. Raw logs are not kept long term.
 
@@ -119,6 +121,8 @@ A new device (manual entry, CSV, osquery, scan) is matched at once against the e
 **5.6 One AI call**: task → pre-hook (blocks personal data, out-of-scope security topics) → choose a profile (primary → fallback; logs/devices go only to an internal profile if enabled) → RAG (BM25) + memory + rules → provider → **read-only** tools → post-hook + schema check + "AI-generated" label → the AI log's hash chain.
 
 **5.7 Update**: `core` asks `vedette-host` over the socket → the host pulls the signed manifest → verifies cosign → backs up the DB → swaps images by digest → health check → on failure, goes back to the old tag. Details in `DEPLOYMENT.md` §9 and `UPDATES.md`.
+
+**5.8 CVE research and the shared research feed**: for a possible CVE the box's own data cannot decide (no range it can compare with the installed version), `findings` first fetches the CVE's public reference pages and reads the vendor's ranges itself; when that does not decide it, the `research-cves` job of the `ai` module asks the customer's own profile once per CVE and release line, and the box looks up the quote the answer relies on in what it read. An affected answer with a quote the box found opens a finding labelled "Found by your AI"; a "not affected" answer never closes anything and waits for a person. While sharing is on, what the public pages the research read state about the product (the CVE, the product's CPE, version bounds the quote names, the page and the quote; never the installed version or anything of the box) goes at most once a day to the project's relay (`core/communityfeed`, schema `vedette.research.v2`); every 6 hours the box downloads the signed feed that `cmd/vedette-feed` builds from every box's claims in the public feed repository, verifies it with the release keys and reads it as it reads its own research: a shared affected range opens a finding only with a quote the box can check, and a shared "not affected" is a proposal for a person. What leaves the box: `PRIVACY.md` flows 3 and 17.
 
 ## 6. Separable sensor / server
 
@@ -141,7 +145,7 @@ A new device (manual entry, CSV, osquery, scan) is matched at once against the e
 | SYS-4 | Secrets only through `core/secrets` (AES-256-GCM), never logged or exported | Key file 0600 outside the DB, mounted read-only into `core`; not part of the default backup |
 | SYS-5 | A disabled module has no routes/jobs/ports, data kept | When every module using a container is off, the container does not start (honeypot, scan, greenbone) |
 | SYS-6 | Feeds/logs/web/agents are untrusted | Fail-closed parsers, size/time limits, fuzzing |
-| SYS-7 | Network actions outside the LAN only within a verified scope or a declared feed source | `scan` egress is checked against the scope table; egress tests |
+| SYS-7 | Scans outside the LAN only within a verified scope; other requests out of the LAN only to a destination `PRIVACY.md` lists for its flow | `scan` egress is checked against the scope table; egress tests |
 | SYS-8 | AI has no write tools | The only exception: `response` (§7.2) |
 
 ### 7.2 Exception: executing approved actions
@@ -227,11 +231,12 @@ Parameters controlled by an attacker (IPs, domains in logs) are type-checked and
 |---|---|---|
 | Vedette code | Apache-2.0 | |
 | nuclei, nuclei-templates | MIT | separate process in the `scan` container (pinned binary + template pack signed with the image) |
+| ZAP | Apache-2.0 (the image also carries OpenJDK under GPL-2.0 with the Classpath Exception) | its own upstream one-shot container, pulled by digest on the box, unmodified, not embedded or redistributed |
 | httpx, naabu, subfinder, dnsx | MIT | not used: the external-surface scanner (`modules/scan/surface`) is the Go standard library |
 | recog / recog-go | BSD-2 | embedded |
 | nmap | NPSL 0.95 | **separate process** in `scan`; installed from the OS package repository into the `scan` image that `vedette-host` builds on the box; the project does not distribute it |
 | OpenCanary | BSD-3 | separate process in the `honeypot` image |
-| Greenbone CE | GPL-2/AGPL-3 | its own upstream container group, unmodified, not embedded |
+| Greenbone CE | GPL-2/AGPL-3 | its own upstream container group, pulled on the box from Greenbone's registry, unmodified, not embedded |
 | Podman, Quadlet, cosign, netavark | Apache-2.0 | host tools, not redistributed in images |
 | Zeek, Suricata | — | **not installed**; a customer's Suricata logs still arrive through syslog like any source, and IPS events in them become alerts of the `ids` module |
 | Wazuh, osquery | GPL-2 / Apache-2.0+GPL-2 | not shipped; osquery reports to the box, Wazuh is read through its API |

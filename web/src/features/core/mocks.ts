@@ -986,7 +986,7 @@ function communityView(p: PrivacyStore) {
   const builtin = builtInRelayStore.get().url
   return {
     share: p.community_share ?? true, feed: p.community_feed ?? true, relay_url: relay, relay_default: !p.community_relay, relay_builtin: builtin,
-    last_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 12, questions: 3, accepted: 14, rejected: 1, message: null } : null,
+    last_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 12, accepted: 11, rejected: 1, message: null } : null,
     next_due: relay ? daysAgo(-1, 0.4) : null,
     last_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 1840, matched: 6, error: null },
     example: COMMUNITY_EXAMPLE,

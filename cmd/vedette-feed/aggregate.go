@@ -32,9 +32,6 @@ type aggregator struct {
 	maxTime   time.Duration // for every fetch of the run; a page not reached by then keeps its items out of this run
 	// maintainer is the feed maintainer's own directory of submissions (maintainer/ on the submissions branch); "" when there is none
 	maintainer string
-	// community is the directory of community files (community/ on main, CommunitySchema); "" when there is none
-	community string
-	kev       func(ctx context.Context) (map[string]bool, string, error) // the CVE ids of the KEV catalog and its version
 	// cnas reads the CVE Program's CNA list: which domains are a vendor's own (evidence.VendorRule); nil, or an error, and no page is
 	cnas func(ctx context.Context) (*feeds.CNAIndex, error)
 }
@@ -127,7 +124,6 @@ type report struct {
 	cnasFailed     string // why the CNA list could not be read this run ("" when it was): no page counted as a vendor's own
 	cnas           int    // CNAs of the list read this run
 	cnasDigest     string // sha256 of the list read this run
-	questions      questionsReport
 	added          []entry
 	updated        []change
 	held           []entry
@@ -135,11 +131,10 @@ type report struct {
 	groups         int
 	withdrawals    []*withdrawal // every valid withdrawal of the maintainer's files, with what it did this run
 	withdrawn      []removal     // the reviewed items the withdrawals removed
-	community      []communityResult
 }
 
 // aggregate reads the current feed at outPath (none yet, or "": an empty feed), the submissions under subsDir ("": none), the
-// maintainer's files and the community files, and returns the run's report and the new feed file, nil when the feed does not change.
+// maintainer's files, and returns the run's report and the new feed file, nil when the feed does not change.
 func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*report, []byte, error) {
 	old, err := readFeed(outPath)
 	if err != nil {
@@ -167,16 +162,6 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 		subs.items = append(subs.items, own.items...)
 		subs.rejected = append(subs.rejected, own.rejected...)
 		subs.withdrawals = own.withdrawals
-	}
-	if a.community != "" {
-		com, err := readCommunity(a.community, a.now())
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, err
-		}
-		subs.files += com.files
-		subs.badFiles += com.badFiles
-		subs.items = append(subs.items, com.items...)
-		subs.rejected = append(subs.rejected, com.rejected...)
 	}
 	// the maintainer's withdrawals in force, decided from the items as read (not from this run's reading of pages)
 	active, read, badWithdrawals := inForce(subs.withdrawals, subs.items, a.now())
@@ -270,8 +255,6 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	reviewed := withdrawFromFeed(old.Items, active, rep)
 	markConflicts(groups, reviewed, rep)
 	items := merge(reviewed, groups, rep)
-	rep.community = communityResults(subs, rep, pages, known, groups, items)
-	rep.questions = a.openQuestions(ctx, subs.questions, items, records, rep)
 
 	if len(rep.added) == 0 && len(rep.updated) == 0 && len(rep.withdrawn) == 0 {
 		rep.newVersion = old.Version

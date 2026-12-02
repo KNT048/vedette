@@ -95,13 +95,6 @@ func summaryMarkdown(r *report) string {
 		{"Withdrawals rejected", strconv.Itoa(rejectedWithdrawals(r.subs.rejected))},
 		{"Boxes held back by a withdrawal", strconv.Itoa(heldByWithdrawals(r.withdrawals))},
 		{"CVE records that could not be read", strconv.Itoa(len(r.recordsFailed))},
-		{"Valid questions", strconv.Itoa(r.questions.asked)},
-		{"Questions rejected", strconv.Itoa(rejectedQuestions(r.subs.rejected))},
-		{"Unresolved CVE questions (unresolved/, feed/questions.json)", strconv.Itoa(openCount(r.questions))},
-		{"Questions the feed answers", strconv.Itoa(r.questions.answered)},
-		{"Questions whose CVE record changed since", strconv.Itoa(r.questions.changed)},
-		{"Community items and files (community/)", strconv.Itoa(len(r.community))},
-		{"Community items accepted this run", strconv.Itoa(communityAccepted(r.community))},
 	}
 	for _, row := range rows {
 		w("| %s | %s |\n", row[0], row[1])
@@ -112,31 +105,6 @@ func summaryMarkdown(r *report) string {
 		w("No page counted as a vendor's own domain this run (the CVE Program's CNA list: %s).\n\n", md(r.cnasFailed, 120))
 	} else if r.cnasDigest != "" {
 		w("The CVE Program's CNA list read this run: %d CNAs, sha256 %s.\n\n", r.cnas, md(r.cnasDigest, 64))
-	}
-	if r.questions.kevFailed != "" {
-		w("The open questions are not marked exploited: %s.\n\n", md(r.questions.kevFailed, 120))
-	}
-	if r.questions.cut > 0 {
-		w("%d open questions past the first %d are not listed.\n\n", r.questions.cut, maxOpenQuestions)
-	}
-
-	w("## Community answers\n\n")
-	if len(r.community) == 0 {
-		w("None.\n\n")
-	} else {
-		w("Files under community/ on main, proposed by anyone with a pull request: checked like a box's submission (the page read again, the quote checked, the same rules to enter the feed), never taken on the maintainer's word. Each counts as one contributor.\n\n")
-		table("| File | Item | CVE | Product | Verdict | Applies to | Page | Result |\n|---|---|---|---|---|---|---|---|\n", len(r.community), func(i int) string {
-			c := r.community[i]
-			item, cve, product, verdict, applies, page := "the whole file", "", "", "", "", ""
-			if c.index >= 0 {
-				item = strconv.Itoa(c.index)
-			}
-			if c.item != nil {
-				cve, product, verdict, applies, page = c.item.CVE, productName(c.item.Product), c.item.Verdict, appliesTo(*c.item), pageRef(c.item.URL)
-			}
-			return fmt.Sprintf("| %s | %s | %s | %s | %s | %s | %s | %s |\n", md(c.file, 120), item, md(cve, 20), md(product, 120), md(verdict, 20),
-				md(applies, 120), page, md(c.result, 200))
-		})
 	}
 
 	w("## Held back: conflicts\n\n")
@@ -259,7 +227,7 @@ func summaryMarkdown(r *report) string {
 		w("CVE records that could not be read: %s.\n\n", md(strings.Join(first(r.recordsFailed, 20), ", "), 600))
 	}
 
-	w("## Rejected files, items and questions\n\n")
+	w("## Rejected files and items\n\n")
 	if len(r.subs.rejected) == 0 {
 		w("None.\n")
 	} else {
@@ -268,9 +236,6 @@ func summaryMarkdown(r *report) string {
 			item := "the whole file"
 			if x.index >= 0 {
 				item = strconv.Itoa(x.index)
-			}
-			if x.question {
-				item = "question " + item
 			}
 			if x.withdrawal {
 				item = "withdrawal " + item
@@ -318,17 +283,7 @@ func appliesTo(it communityfeed.Item) string {
 func rejectedItems(rs []rejection) int {
 	n := 0
 	for _, r := range rs {
-		if r.index >= 0 && !r.question && !r.withdrawal {
-			n++
-		}
-	}
-	return n
-}
-
-func rejectedQuestions(rs []rejection) int {
-	n := 0
-	for _, r := range rs {
-		if r.question {
+		if r.index >= 0 && !r.withdrawal {
 			n++
 		}
 	}
@@ -351,23 +306,6 @@ func heldByWithdrawals(ws []*withdrawal) int {
 		n += w.held
 	}
 	return n
-}
-
-func communityAccepted(rs []communityResult) int {
-	n := 0
-	for _, r := range rs {
-		if strings.HasPrefix(r.result, "accepted: ") {
-			n++
-		}
-	}
-	return n
-}
-
-func openCount(q questionsReport) int {
-	if q.file == nil {
-		return 0
-	}
-	return len(q.file.Questions)
 }
 
 func orNone(s string) string {

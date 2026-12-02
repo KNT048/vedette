@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -595,13 +594,6 @@ func (s *Service) unreadKeys() map[string]bool {
 		out[k] = true
 	}
 	return out
-}
-
-// unreadTimes is unreadKeys with when each read failed.
-func (s *Service) unreadTimes() map[string]time.Time {
-	s.check.mu.Lock()
-	defer s.check.mu.Unlock()
-	return maps.Clone(s.check.unread)
 }
 
 func (s *Service) markUnread(keys []string, unread bool, now time.Time) {

@@ -131,7 +131,7 @@ func TestEncode_DropsInvalidCapsItemsAndBytes(t *testing.T) {
 		it.Quote = strings.Repeat("q", 300)
 		items = append(items, it)
 	}
-	body, sent, _, dropped, err := Encode(c, "0.1.12", items, nil)
+	body, sent, dropped, err := Encode(c, "0.1.12", items)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestEncode_DropsInvalidCapsItemsAndBytes(t *testing.T) {
 	if err := json.Unmarshal(body, &sub); err != nil || sub.Schema != Schema || sub.Contributor != c || len(sub.Items) != len(sent) {
 		t.Fatalf("body does not read back: %v", err)
 	}
-	if _, _, _, _, err := Encode("box-01", "0.1", items, nil); err == nil {
+	if _, _, _, err := Encode("box-01", "0.1", items); err == nil {
 		t.Fatal("a contributor id that is not random was accepted")
 	}
 }

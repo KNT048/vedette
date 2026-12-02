@@ -57,33 +57,6 @@ func checkVerdict(t *testing.T, name, expect, reason string, err error) {
 	}
 }
 
-// The shared question vectors: every question gets the relay's verdict and reason.
-func TestDecodeQuestion_SharedVectors(t *testing.T) {
-	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("testdata", "question-vectors.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var file struct {
-		Vectors []struct {
-			Name     string          `json:"name"`
-			Expect   string          `json:"expect"`
-			Reason   string          `json:"reason"`
-			Question json.RawMessage `json:"question"`
-		} `json:"vectors"`
-	}
-	if err := json.Unmarshal(data, &file); err != nil {
-		t.Fatal(err)
-	}
-	if len(file.Vectors) < 50 {
-		t.Fatalf("only %d vectors", len(file.Vectors))
-	}
-	for _, v := range file.Vectors {
-		_, err := decodeQuestion(v.Question)
-		checkVerdict(t, v.Name, v.Expect, v.Reason, err)
-	}
-}
-
 // A quote a person checked is the maintainer's alone: refused from a box's submission (as the relay refuses it), read from the
 // maintainer's own files.
 func TestDecodeItem_PersonOnlyFromTheMaintainer(t *testing.T) {
@@ -165,6 +138,47 @@ func TestReadSubmissions_StrictAndNeverFatal(t *testing.T) {
 	}
 	if subs.badFiles != 9 {
 		t.Errorf("bad files = %d, want 9", subs.badFiles)
+	}
+}
+
+// A file the relay wrote before the feed took items only may carry the CVEs a box could not settle ("questions"): its items are
+// read as usual and the questions never are, whatever they hold; a file of questions only reads nothing and is no error. Any other
+// unknown top-level key still refuses the file, and a file with neither items nor questions is still refused.
+func TestReadSubmissions_AnOlderFilesQuestionsAreIgnored(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	good := itemJSON(t, testItem())
+	head := `{"schema":"vedette.research.v1","contributor":"` + contribA + `","box_version":"0.1.12",`
+	question := `{"cve":"CVE-2024-3400","product":{"cpe":"cpe:2.3:o:paloaltonetworks:pan-os"},"line":"10.2","line_rule":1,"cause":"vendor_silent","record_modified":"2026-11-20T10:15:00Z","asked_at":"2026-11-30"}`
+	files := map[string]string{
+		"2026/12/01/items-and-questions.json": head + `"items":[` + good + `],"questions":[` + question + `]}`,
+		"2026/12/01/questions-only.json":      head + `"items":[],"questions":[` + question + `]}`,
+		"2026/12/01/questions-any-shape.json": head + `"items":[` + good + `],"questions":{"installed_version":"10.2.9"}}`,
+		"2026/12/01/empty.json":               head + `"items":[]}`,
+		"2026/12/01/other-key.json":           head + `"items":[` + good + `],"asked":[]}`,
+	}
+	for name, body := range files {
+		writeText(t, filepath.Join(dir, name), body)
+	}
+	subs, err := readSubmissions(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(subs.items) != 2 {
+		t.Errorf("items = %d, want the item of each file that carries questions beside it", len(subs.items))
+	}
+	reasons := map[string]string{}
+	for _, r := range subs.rejected {
+		reasons[r.file] = r.reason
+	}
+	want := map[string]string{"2026/12/01/empty.json": "items: none", "2026/12/01/other-key.json": `unknown field "asked"`}
+	if len(reasons) != len(want) || subs.badFiles != len(want) {
+		t.Errorf("rejected %v (%d bad files), want only %v", reasons, subs.badFiles, want)
+	}
+	for k, v := range want {
+		if reasons[k] != v {
+			t.Errorf("%s: reason %q, want %q", k, reasons[k], v)
+		}
 	}
 }
 

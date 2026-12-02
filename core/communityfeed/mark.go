@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Mark is a box's place in its own list of what it may share (readings or questions): the time of an entry and a key that orders
+// Mark is a box's place in its own list of what it may share (its readings): the time of an entry and a key that orders
 // entries of the same time, so a share run starts right after the last entry it sent and never skips one of the same time. It stays
 // on the box: nothing of it is in a submission.
 type Mark struct {

@@ -3,6 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
 
 	"github.com/knt048/vedette/modules/feeds"
 )
@@ -31,4 +35,30 @@ func (a *aggregator) readCNAs(ctx context.Context, rep *report) *feeds.CNAIndex 
 	}
 	rep.cnas, rep.cnasDigest = x.Summary()
 	return x
+}
+
+// getFixed reads one of the fixed public files a run reads besides the cited pages (the CNA list), at most maxBytes
+// and a minute; what names it in an error.
+func getFixed(ctx context.Context, address string, maxBytes int64, what string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Vedette")
+	client := &http.Client{Timeout: time.Minute}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%s could not be reached", what)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s answered %d", what, resp.StatusCode)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
+	if err != nil || int64(len(data)) > maxBytes {
+		return nil, fmt.Errorf("%s could not be read whole", what)
+	}
+	return data, nil
 }

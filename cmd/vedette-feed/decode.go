@@ -77,9 +77,10 @@ func addFields(s *shape, t reflect.Type) {
 }
 
 var (
-	itemShape       = shapeOf(reflect.TypeFor[communityfeed.Item]())
-	questionShape   = shapeOf(reflect.TypeFor[communityfeed.Question]())
-	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "items": {}, "questions": {}}}
+	itemShape = shapeOf(reflect.TypeFor[communityfeed.Item]())
+	// submissionShape: a file the relay wrote before the feed took items only may also carry "questions" (the CVEs a box could not
+	// settle); that key is allowed whatever it holds and never read.
+	submissionShape = &shape{fields: map[string]*shape{"schema": nil, "contributor": nil, "box_version": nil, "items": {}, "questions": nil}}
 )
 
 // checkKeys reads one JSON document and refuses a key its shape does not have, in any letter case other than its own (encoding/json
@@ -199,21 +200,6 @@ func decodeItem(raw json.RawMessage, maintainer bool) (communityfeed.Item, error
 	return it, nil
 }
 
-// decodeQuestion reads one question of a submission: its keys exactly the schema's, then Question.Validate.
-func decodeQuestion(raw json.RawMessage) (communityfeed.Question, error) {
-	var q communityfeed.Question
-	if err := checkKeys(raw, questionShape); err != nil {
-		return q, err
-	}
-	if err := decodeStrict(raw, &q); err != nil {
-		return q, err
-	}
-	if err := q.Validate(); err != nil {
-		return q, validationError(err)
-	}
-	return q, nil
-}
-
 // validationError is a validation failure as the relay names it: the message without the package's prefix.
 func validationError(err error) error {
 	return errors.New(strings.TrimPrefix(err.Error(), communityfeed.ErrInvalid.Error()+": "))
@@ -224,34 +210,24 @@ type submitted struct {
 	communityfeed.Item
 	contributor string
 	maintainer  bool   // from the feed maintainer's own files (maintainer/ on the submissions branch), not from the relay
-	community   bool   // from a community file (community/ on main, CommunitySchema): untrusted like the relay's
 	month       string // the month of the relay's day directory ("2026-11"): a contributor id is one box only within one month
 	day         string // the relay's day directory ("2026-11-28"), "unknown" outside that layout
 	file        string // the file's path under the submissions directory
 	index       int    // the item's place in the file
 }
 
-// rejection is one file, item or question that was not read, and why.
+// rejection is one file or item that was not read, and why.
 type rejection struct {
 	file       string
 	index      int // -1: the whole file
-	question   bool
 	withdrawal bool
 	reason     string
-}
-
-// asked is one valid question of a submission, with who sent it.
-type asked struct {
-	communityfeed.Question
-	contributor string
-	month       string
 }
 
 // submissions is everything read from the submissions directory.
 type submissions struct {
 	files       int
 	items       []submitted
-	questions   []asked
 	withdrawals []*withdrawal // from the maintainer's directory only
 	rejected    []rejection
 	badFiles    int
@@ -259,7 +235,7 @@ type submissions struct {
 
 // readSubmissions reads every JSON file under dir, in path order. A file or an item that fails is skipped and listed, never fatal;
 // only a directory that cannot be listed at all is an error. maintainer: dir is the feed maintainer's own directory (its items may
-// carry a quote a person checked; its questions are not read; only there a file may be a withdrawal file, WithdrawalSchema).
+// carry a quote a person checked; only there a file may be a withdrawal file, WithdrawalSchema).
 func readSubmissions(dir string, maintainer bool) (submissions, error) {
 	var out submissions
 	paths, rejected, err := jsonFiles(dir)
@@ -277,7 +253,6 @@ func readSubmissions(dir string, maintainer bool) (submissions, error) {
 			continue
 		}
 		out.items = append(out.items, f.items...)
-		out.questions = append(out.questions, f.questions...)
 		out.withdrawals = append(out.withdrawals, f.withdrawals...)
 		out.rejected = append(out.rejected, f.rejected...)
 	}
@@ -320,7 +295,6 @@ func rel(dir, p string) string {
 // fileContent is what one submission file gave.
 type fileContent struct {
 	items       []submitted
-	questions   []asked
 	withdrawals []*withdrawal
 	rejected    []rejection
 }
@@ -375,7 +349,7 @@ func readSubmissionFile(path, name string, maintainer bool) (fileContent, error)
 		Contributor string            `json:"contributor"`
 		BoxVersion  string            `json:"box_version"`
 		Items       []json.RawMessage `json:"items"`
-		Questions   []json.RawMessage `json:"questions"`
+		Questions   json.RawMessage   `json:"questions"` // an older file's questions: never read (submissionShape)
 	}
 	if err := decodeStrict(data, &sub); err != nil {
 		return out, err
@@ -387,12 +361,10 @@ func readSubmissionFile(path, name string, maintainer bool) (fileContent, error)
 		return out, errors.New("contributor")
 	case !boxVersionRE.MatchString(sub.BoxVersion):
 		return out, errors.New("box_version")
-	case len(sub.Items) == 0 && len(sub.Questions) == 0:
+	case len(sub.Items) == 0 && sub.Questions == nil: // an older file of questions only has nothing to read, and is no error
 		return out, errors.New("items: none")
 	case len(sub.Items) > communityfeed.MaxItems:
 		return out, fmt.Errorf("items: more than %d", communityfeed.MaxItems)
-	case len(sub.Questions) > communityfeed.MaxQuestions:
-		return out, fmt.Errorf("questions: more than %d", communityfeed.MaxQuestions)
 	}
 	month, day := "unknown", "unknown"
 	if m := dayPathRE.FindStringSubmatch(name); m != nil {
@@ -405,17 +377,6 @@ func readSubmissionFile(path, name string, maintainer bool) (fileContent, error)
 			continue
 		}
 		out.items = append(out.items, submitted{Item: it, contributor: sub.Contributor, maintainer: maintainer, month: month, day: day, file: name, index: i})
-	}
-	if maintainer {
-		return out, nil // the maintainer answers questions, never asks them
-	}
-	for i, raw := range sub.Questions {
-		q, err := decodeQuestion(raw)
-		if err != nil {
-			out.rejected = append(out.rejected, rejection{file: name, index: i, question: true, reason: err.Error()})
-			continue
-		}
-		out.questions = append(out.questions, asked{Question: q, contributor: sub.Contributor, month: month})
 	}
 	return out, nil
 }

@@ -88,7 +88,7 @@ func TestSummary_FitsAndPutsWhatNeedsALookFirst(t *testing.T) {
 	if len(out) > maxSummaryBytes {
 		t.Fatalf("summary is %d bytes, over %d", len(out), maxSummaryBytes)
 	}
-	for _, want := range []string{"## Held back: conflicts", "CVE-2014-7777", "## Held back: needs a second box or the vendor's page", "## Rejected files, items and questions", "more not shown"} {
+	for _, want := range []string{"## Held back: conflicts", "CVE-2014-7777", "## Held back: needs a second box or the vendor's page", "## Rejected files and items", "more not shown"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the summary lacks %q", want)
 		}

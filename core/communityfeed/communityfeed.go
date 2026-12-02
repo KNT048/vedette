@@ -73,11 +73,11 @@ const (
 	AppliesRanges = "ranges" // the verdict follows from Ranges for any version: a receiver compares its own version
 	AppliesLine   = "line"   // the verdict holds for the whole release line Line
 
-	ReasonStatedRange      = "stated_range"
-	ReasonStatedUnaffected = "stated_unaffected"
-	ReasonReleasedAfterFix = "released_after_fix"
-	ReasonVendorListOmits  = "vendor_list_omits_later_line"
-	ReasonOther            = "other"
+	ReasonStatedRange       = "stated_range"
+	ReasonStatedUnaffected  = "stated_unaffected"
+	ReasonReleasedAfterFix  = "released_after_fix"
+	ReasonVendorListOmits   = "vendor_list_omits_later_line"
+	ReasonOther             = "other"
 	recordModifiedLayout    = "2006-01-02T15:04:05Z"
 	dayLayout               = "2006-01-02"
 	contributorPrefix       = "c-"

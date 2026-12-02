@@ -37,7 +37,7 @@
 
    ① **Use sample data** opens a demo box with made-up devices instead (nothing is scanned) ② **Restore from a backup** brings back the data of an old box (recipe 08) ③ the setup code: lost it? run `journalctl -u vedette-core | grep setup_code` on the box ④ the time zone ⑤ the password
 
-5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges: a first pass then starts right away. Without the tick Vedette only listens.
+5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges. With active scanning in your bundle (Mid-size business, or Active sensor under Custom), a first pass then starts right away; Small business only listens either way, and so does Vedette without the tick.
 
    ![The Network step with the range list and the scan confirmation](images/01-setup-network.webp)
 
@@ -45,7 +45,9 @@
 
 6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes), **Mid-size business** (adds active scanning and your Internet exposure) or **Custom** (tick each module yourself; a module that needs another ticks it too).
 
-   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. Ticked, the box reads the signed feed of what other boxes researched, and, once you add an AI profile, sends what its own AI settled about products: the CVE, the product, the versions a public page states, the page's address and a short quote. Never your devices, addresses, users, installed versions or prompts. It sends at most once a day, to the relay named under the box; **Example of what is sent** shows one submission. Untick it to send nothing. Settings → Privacy has the same switches later. Press **Finish setup**.
+   Under the bundles, **Share what my AI researches about products with other Vedette boxes, and use what they share** is ticked. It controls **sending**: once you add an AI profile, the box sends what its own AI research settled about products, at most once a day, to the relay named under the box. Per claim that is the CVE, the product's standard ID, the versions a public page states as affected or not, the page's address and a short quote found on it, plus the model family (never your model's own name), the dates of the research and of the CVE record, the Vedette version and a random contributor ID that changes every month. Never your devices, addresses, users, organization, installed versions, keys or prompts. **Example of what is sent** shows one submission. Untick it to send nothing.
+
+   Unticking does not stop **receiving**: every 6 hours the box still downloads the signed shared feed from GitHub (which sees the box's IP address), and that feed can still open a finding marked "From the community". To stop the download too, turn off **Use the shared feed** under **Settings → Privacy**, where the sharing switch also is. Press **Finish setup**.
 
    ![The Modules step with the bundles and the sharing box](images/01-setup-modules.webp)
 

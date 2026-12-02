@@ -30,7 +30,7 @@
 
    ① Ownership ② the proof this target needs ③ the TXT record to add ④ Check
 
-4. **Scan it.** Once the target is proven, its page says what a scan does: every scan is a deep scan (every TCP port, service versions, vulnerability checks, web scanning and OpenVAS when it is on), and a scan you start also runs the disruptive checks. Press **Deep scan now**. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**.
+4. **Scan it.** Once the target is proven, its page says what a scan does: every scan is a deep scan (every TCP port, service versions, vulnerability checks, web scanning and OpenVAS when it is on), and a scan you start also runs the disruptive checks. Press **Deep scan now**. The first time, Vedette shows the sentence you confirm (that your company owns the target and that you may scan it) and keeps who confirmed it and when; press **Confirm and scan**. Later deep scans ask once more before they start, because a deep scan can load the router or firewall in front of the target: press **Start deep scan**.
 
    ![A target page](images/05-target.webp)
 

@@ -75,6 +75,6 @@ When the **Logs** module (a Preview module) receives syslog from your devices, s
 
 ## Check that it worked
 
-- After an update: **Settings → Update history** lists the change and who made it, **Versions in use** shows the new version with Signature "Valid", and the sidebar shows the version you run.
+- After an update: **Updates → Settings tab → Update history** lists the change and who made it, **Versions in use** shows the new version with Signature "Valid", and the sidebar shows the version you run.
 - Scheduled backups: **Settings → Data** shows the last scheduled backup and its size, and a Scheduled row a day under **Backups on this box**.
 - After a restore: the page says the backup was restored and a new "Before restore" row appears under **Backups on this box**.

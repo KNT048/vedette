@@ -48,10 +48,10 @@
 
    ① the five outcomes ② the note ③ Mark 1 finding
 
-8. **CVEs Vedette cannot decide (optional, with your own AI).** Some vendors state the affected versions only on their own pages. With an AI profile (**Settings → AI assistant**, a Preview module, your provider and your key), your AI reads those pages for such CVEs and Vedette keeps an answer only when it finds the quoted sentence on the page. Under **Settings → AI assistant**, **Research CVEs Vedette cannot decide** sets whether it runs by itself after each match, how thorough it is and how many tokens it may use.
+8. **CVEs Vedette cannot decide (optional, with your own AI).** Some vendors state the affected versions only on their own pages. With an AI profile (**Settings → AI assistant**, a Preview module, your provider and your key), the box fetches the vendor's public pages for such CVEs itself and sends your AI provider the page text with the CVE and the product's name, vendor and version (never device names, addresses or users); Vedette keeps an answer only when it finds the quoted sentence on the page. Under **Settings → AI assistant**, **Research CVEs Vedette cannot decide** sets whether it runs by itself after each match, how thorough it is and how many tokens it may use.
    - A finding your AI found is marked **Found by your AI**; one that comes from research other Vedette boxes shared is marked **From the community**. Open it to see the source page and the quote. **Not right?** rejects it on this box: the finding closes and the CVE is undecided again.
    - An answer that your software is not affected waits in **Review AI answers**: nothing changes until you press **Confirm not affected** (or **Not right?**). Research shared by other boxes never closes a finding by itself.
-   - Without an AI profile, these CVEs stay under **Not decided**: check them against the vendor's advisory yourself.
+   - Without an AI profile, the signed shared feed of other boxes' research can still decide some of these CVEs (unless **Use the shared feed** is off under Settings → Privacy). The rest stay under **Not decided**: check them against the vendor's advisory yourself.
 
 ## Check that it worked
 

@@ -22,7 +22,7 @@ modules/<name>/*_contract_test.go   one test per INV/POST
 - SYS-4: Secrets only through `core/secrets` (AES-GCM), never logged, never exported.
 - SYS-5: A module that is off: no route, no job, no port; the data is kept, except deletion of data past a retention period the customer has set or the product has published (CONTRACT and GUI), or past a storage cap recorded in the documentation, with an audit line for that deletion (the `Housekeeping` job of `core/jobs`).
 - SYS-6: Data from feeds/logs/web/agents is untrusted: parsers fail closed, with size limits.
-- SYS-7: Every network action outside the LAN (scan, fetch) must stay inside a scope whose ownership is verified or a declared feed source.
+- SYS-7: Every scan outside the LAN must stay inside a scope whose ownership is verified; every other request out of the LAN (a fetch) goes only to a destination `PRIVACY.md` lists for its flow: a declared feed source, an address the customer typed, the public pages a CVE record references or a research cites, the project's relay and feed.
 - SYS-8: AI has no write tools.
 
 Template: `modules/_template/`.

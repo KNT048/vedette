@@ -5,7 +5,8 @@ components built once in `web/src/components/` and `web/src/app/` → Devices as
 screenshots) → other pages in groups → dashboard (#825). Done for each step = before/after screenshots of every
 top-level page in the PR, checked on a real box. A page never styles itself; it composes the components named here.
 `docs/FRONTEND.md` keeps the stack, voice and generic-look checklist; every visual rule lives here.
-**exists** = use as is, **fix** = change named here, **build** = new, name given.
+**exists** = use as is, **fix** = change named here, **build** = new, name given. These markers record the plan; as of 1.0.0 every
+component marked **build** exists, so read a **build** name as the place that rule is implemented.
 
 ## 0. Customer ease first: every page follows these (on the #849 drafts)
 
